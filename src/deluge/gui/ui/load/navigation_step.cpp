@@ -16,6 +16,8 @@
  */
 
 #include "gui/ui/load/navigation_step.h"
+#include <cstdint>
+#include <span>
 
 namespace deluge::gui {
 

@@ -2,6 +2,7 @@
 /// @brief The host's `TrackAudition`: a track auditioned from its arrangement row, by its id. The arranger's audition
 ///        pad and its landings call the same functions, so each has one copy.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -19,8 +20,10 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "util/string.h"
+#include <cstdint>
 
 namespace deluge::gui::shell_host {
 

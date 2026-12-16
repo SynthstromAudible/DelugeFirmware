@@ -2,6 +2,7 @@
 /// @brief The host's `PresetSave`: the preset and kit-row saves, through `documentSaver`. See
 ///        `ui/scenes/bind/ports/preset_save.h`.
 
+#include "gui/ui/save/document_jobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/save/document_saver.h"
@@ -13,8 +14,16 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save_dispatch.h"
+#include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/song_save.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::gui::shell_host {

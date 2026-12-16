@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "processing/players/param_reads.h"
 
 #include "definitions_cxx.hpp" // Error

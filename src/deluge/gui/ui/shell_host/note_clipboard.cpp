@@ -7,7 +7,10 @@
 ///        `kPatternFileVersion` names, and read back into it.
 
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "board_config.h"
@@ -42,12 +45,15 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
 #include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"

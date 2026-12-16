@@ -1,14 +1,18 @@
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // SequenceDirection
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <utility>
 
 namespace deluge::bridge {
 struct RowTarget;

@@ -1,5 +1,8 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/project_bridge/lane_target.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
 #include "processing/players/playing_value.h"
 
 #include "definitions_cxx.hpp"
@@ -24,11 +27,18 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baseline_address.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "ui/controls/facts.h"
+#include "ui/controls/takeover.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/param_info.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>

@@ -16,9 +16,17 @@
  */
 #include "modulation/automation/lane_ops.h"
 
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "model/lane_change.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
+#include "project/interpolation.h"
+#include "project/lane_records.h"
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
@@ -59,9 +67,13 @@
 #include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/lane_play.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
+#include "project/param_layers.h"
 #include "storage/storage_manager.h"
+#include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -70,6 +82,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <math.h>
+#include <optional>
 #include <string>
 #include <utility>
 

@@ -1,5 +1,8 @@
 #include "gui/ui/notify_drain.h"
 
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/row_colours.h"
@@ -22,6 +25,8 @@
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
+#include <atomic>
+#include <cstdint>
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
 	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before

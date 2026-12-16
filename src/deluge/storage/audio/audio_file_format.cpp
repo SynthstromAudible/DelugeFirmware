@@ -16,7 +16,9 @@
  */
 
 #include "storage/audio/audio_file_format.h"
+#include "definitions_cxx.hpp"
 #include "libdeluge/audio_format.h" // the Rust WAV/AIFF decoder's C ABI
+#include "libdeluge/types.h"
 #include "storage/audio/audio_byte_source.h"
 #include <algorithm>
 #include <array>

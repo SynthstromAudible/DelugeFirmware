@@ -22,10 +22,13 @@
 #include "DX7Cartridge.h"
 #include "util/misc.h"
 
+#include <algorithm>
+#include <array>
 #include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <ranges>
 #include <span>
 

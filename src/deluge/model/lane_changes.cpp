@@ -1,9 +1,12 @@
 #include "model/lane_changes.h"
 
+#include "arp/params.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/lane_change.h"
 #include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/project_bridge/lane_target.h"
@@ -20,8 +23,12 @@
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/set_kind.h"
 #include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
+#include "project/owner_key.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::model {
 namespace {

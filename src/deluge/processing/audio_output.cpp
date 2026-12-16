@@ -22,12 +22,18 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
+#include "instruments/classic/params.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/fx/chain_codec.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/fx/track_channel.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
@@ -39,22 +45,28 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "project/lane_write_scope.h"
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
 #include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
+#include "util/misc.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <new>
+#include <optional>
 #include <ranges>
 #include <span>
 

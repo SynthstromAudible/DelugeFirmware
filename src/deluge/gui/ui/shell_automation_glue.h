@@ -32,6 +32,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "hid/button.h"
 #include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "synth/types/synth_mode.h"
 
 #include <cstdint>

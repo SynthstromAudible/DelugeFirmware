@@ -9,6 +9,7 @@
 /// started from, so leaving puts it back. `InstrumentLoad` calls the session's decide and swaps; the browser binds
 /// the session as it opens and asks it where to land, what may change type, and to revert.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "project/note_address.h"

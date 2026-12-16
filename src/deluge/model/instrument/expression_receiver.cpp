@@ -17,6 +17,7 @@
 
 #include "model/instrument/expression_receiver.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/melodic_instrument.h"

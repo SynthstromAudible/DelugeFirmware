@@ -1,11 +1,18 @@
 #include "storage/directory_open.h"
 
+#include "base/error.h"
+#include "io/file.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_directory.h"
+#include "libdeluge/types.h"
 #include "storage/byte_channel.h"
 #include "util/boot.h"
 #include "util/functions.h"
 
+#include <cstdint>
 #include <cstring>
+#include <expected>
+#include <utility>
 
 namespace deluge::storage {
 

@@ -17,10 +17,15 @@
 
 #include "io/midi/device_app.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "midi/device.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
 #include "storage/storage_manager.h"
+#include <cstdint>
 #include <cstring>
 #include <optional>
 

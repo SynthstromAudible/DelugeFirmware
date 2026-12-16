@@ -2,6 +2,7 @@
 
 #include "util/etl_string.h"
 #include <cstdint>
+#include <etl/string.h>
 
 #include "util/c_string.h"
 

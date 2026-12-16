@@ -18,6 +18,7 @@
 
 #include "libdeluge/system.h"
 #include "model/topology/instance_list.h"
+#include "model/topology/topology_snapshot.h"
 #include "project/topology/ids.h"
 
 #include <cstddef>

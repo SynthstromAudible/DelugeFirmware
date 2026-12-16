@@ -16,28 +16,39 @@
  */
 
 #include "model/fx/track_channel.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
+#include "effects/delay.h"
 #include "effects/mod_fx.h"
+#include "effects/param_fragment.h"
+#include "effects/track_chain.h"
 #include "memory/stack_guard.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/channel_setup.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <limits>
+#include <span>
 
 namespace params = deluge::modulation::params;
 

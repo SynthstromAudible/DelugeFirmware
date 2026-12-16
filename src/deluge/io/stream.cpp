@@ -1,9 +1,18 @@
 #include "io/stream.hpp"
 
 #include "io/c_path.h"
+#include "io/file.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_stream.h"
+#include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <string_view>
 
 namespace deluge::io {
 

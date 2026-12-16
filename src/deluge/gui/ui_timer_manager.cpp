@@ -29,13 +29,16 @@
 #include "hid/led/pad_leds.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "runtime/app_loop.h"
 #include "util/functions.h"
 
 #include <algorithm>
+#include <cstdint>
 
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
 #include "libdeluge/tier.h"
+#include "util/misc.h"
 
 UITimerManager uiTimerManager{};
 extern void inputRoutine();

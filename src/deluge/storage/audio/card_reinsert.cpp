@@ -17,13 +17,17 @@
 
 #include "storage/audio/card_reinsert.h"
 
+#include "definitions_cxx.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/clock.h"
 #include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/byte_channel.h"
+#include <cstdint>
 
 deluge::storage::CardReinsert cardReinsert;
 

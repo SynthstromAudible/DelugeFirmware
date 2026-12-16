@@ -16,6 +16,8 @@
  */
 
 #include "playback/playhead_checks.h"
+#include "definitions.h"
+#include <cstdint>
 
 #if ALPHA_OR_BETA_VERSION
 #include "libdeluge/system.h"

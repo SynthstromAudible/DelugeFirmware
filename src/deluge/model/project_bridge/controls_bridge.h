@@ -19,6 +19,7 @@
 
 #include "base/function_ref.h"
 #include "instruments/classic/pages.h"
+#include "instruments/classic/words.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/owner_plugin.h"
@@ -29,6 +30,7 @@
 #include "project/param_address.h"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <vector>
 

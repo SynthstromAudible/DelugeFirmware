@@ -5,9 +5,16 @@
 
 #include "arp/params.h"
 #include "arp/values.h"
+#include "definitions_cxx.hpp"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
+#include "processing/players/set_kind.h"
 
 #include <array>
+#include <cstdint>
 
 /// @brief The runtime store of one arp's params: a sound's, a kit's, a kit row's, or a MIDI or CV clip's. It sits in
 ///        its owner's ParamManager as the last main collection, so playback, undo, cloning and stealing carry it as

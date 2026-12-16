@@ -1,9 +1,15 @@
 #include "model/edits/set_mod_knob_mode.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
+#include "project/setting_group.h"
+#include <cstdint>
+#include <variant>
 
 namespace deluge::edits {
 

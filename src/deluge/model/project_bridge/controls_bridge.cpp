@@ -17,28 +17,52 @@
 
 #include "model/project_bridge/controls_bridge.h"
 
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "host/chains/naming.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
+#include "instruments/classic/pages.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
 #include "io/debug/log.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_controls.h"
 #include "model/fx/effects_binding.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param_naming.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/param_address.h"
+#include "serialization/firmware_version.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace deluge::bridge {
 

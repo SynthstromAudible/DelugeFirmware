@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "midi/device.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 
@@ -37,6 +39,10 @@
 #include <cstdint>
 #include <list>
 #include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 
 class InstrumentClip;
 class Song;

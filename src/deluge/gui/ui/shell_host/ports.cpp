@@ -1,3 +1,6 @@
+#include "ui/scenes/bind/ports/ports.h"
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
@@ -18,6 +21,7 @@
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/services/record_arming.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 

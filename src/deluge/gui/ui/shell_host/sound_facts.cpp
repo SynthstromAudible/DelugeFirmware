@@ -1,6 +1,8 @@
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/dx_cartridge_bank.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "instruments/classic/sound_state.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/cable_model.h"
@@ -13,10 +15,15 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "storage/DX7Cartridge.h"
 #include "storage/multi_range/multisample_range.h"
+#include "synth/modulation/cable.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>

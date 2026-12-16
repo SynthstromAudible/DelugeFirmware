@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/timestretch/perc_analysis.h"
+#include <cstdint>
 
 class SamplePercCacheZone {
 public:

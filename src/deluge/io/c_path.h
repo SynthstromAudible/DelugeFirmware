@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <libdeluge/channel.h>
 
 #include <algorithm>

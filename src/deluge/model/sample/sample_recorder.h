@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 #include "model/sample/level_handoff.h"
 #include "model/sample/recorder_create_policy.h"
 #include "model/sample/recorder_finalize_policy.h"
@@ -32,6 +34,7 @@
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <gsl/gsl>
 #include <optional>
 #include <span>

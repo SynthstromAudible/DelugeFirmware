@@ -18,9 +18,11 @@
 /// @file
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip_minder.h"
 
 #include "base/panic.h"
@@ -35,14 +37,21 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
+#include "music/scales.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
 #include "util/notify.h"
 
+#include <atomic>
+#include <cstdint>
+#include <expected>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 extern void setUIForNewSong(Song* song);

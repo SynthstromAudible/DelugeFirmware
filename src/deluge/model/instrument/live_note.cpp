@@ -1,5 +1,8 @@
 #include "model/instrument/live_note.h"
 
+#include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -15,6 +18,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "util/notify.h"
+#include <cstdint>
 
 namespace deluge::model::live_note {
 

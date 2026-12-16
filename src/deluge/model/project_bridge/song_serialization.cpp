@@ -16,6 +16,9 @@
  */
 
 #include "model/project_bridge/song_serialization.h"
+#include "base/error.h"
+#include "model/project_bridge/param_ids.h"
+#include "music/scales.h"
 #include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
@@ -39,6 +42,9 @@
 #include "project/baselines.h"
 #include "project/codec.h"
 #include "project/groove.h"
+#include "project/mapping_table.h"
+#include "project/midi_device_ref.h"
+#include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
@@ -48,11 +54,13 @@
 #include "storage/value_tree_deserializer.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::bridge {

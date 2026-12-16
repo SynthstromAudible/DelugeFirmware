@@ -4,6 +4,11 @@
 ///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/clip/clip_array.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/launch_command.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
@@ -22,11 +27,14 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/launch_style.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 
 namespace deluge::gui::shell_host {
 

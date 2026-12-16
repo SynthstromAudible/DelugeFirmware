@@ -19,10 +19,12 @@
 
 #include "definitions_cxx.hpp"
 #include "storage/audio/sample_load_walk.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_range_array.h"
 #include "synth/sources/input/live/live_inputs.h"
 
 #include "instruments/classic/sound_state.h"
+#include <cstdint>
 
 class ParamManagerForTimeline;
 class WaveTable;

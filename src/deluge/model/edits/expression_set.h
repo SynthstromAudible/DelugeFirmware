@@ -1,9 +1,13 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_stack.h"
 #include "project/param_address.h"
 
+#include <cstddef>
+#include <expected>
 #include <optional>
 
 class Song;

@@ -16,6 +16,8 @@
  */
 
 #pragma once
+#include "base/string_format.h"
+#include "libdeluge/types.h"
 #include "music/western/spelling.h"
 
 #include "const_functions.h"
@@ -35,6 +37,7 @@
 #include <bit>
 #include <cstdint>
 #include <cstring>
+#include <etl/string.h>
 #include <optional>
 #include <string>
 

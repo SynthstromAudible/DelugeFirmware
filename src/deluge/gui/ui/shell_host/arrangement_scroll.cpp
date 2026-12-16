@@ -9,7 +9,9 @@
 #include "gui/views/arranger_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include <cstdint>
 
 namespace deluge::gui::shell_host {
 

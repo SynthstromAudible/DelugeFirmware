@@ -17,16 +17,19 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
+#include <utility>
 
 class InstrumentClip;
 class Kit;

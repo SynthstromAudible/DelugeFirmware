@@ -23,6 +23,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "hid/led/indicator_leds.h"
+#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
@@ -45,28 +46,37 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_targets.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/clip_address.h"
 #include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/widgets/core/led_frame.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include <cstddef>
 #include <etl/string.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 

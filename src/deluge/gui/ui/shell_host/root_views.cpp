@@ -1,3 +1,6 @@
+#include "ui/scenes/bind/ports/root_views.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -25,8 +28,13 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
+#include "project/clip_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -34,6 +42,9 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace deluge::gui::shell_host {

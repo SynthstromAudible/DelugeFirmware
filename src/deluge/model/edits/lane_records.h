@@ -3,6 +3,7 @@
 /// @file
 /// @brief The exact way back of an edit of lanes: each changed lane's record, undone or redone node for node.
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
@@ -10,6 +11,8 @@
 #include "project/param_address.h"
 #include "project/param_edit.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

@@ -17,7 +17,10 @@
 
 #include "model/note/note_row_vector.h"
 #include "libdeluge/system.h"
+#include "model/note/note_row.h"
 #include "modulation/params/param_collection.h"
+#include "project/edit_guard.h"
+#include <cstdint>
 #include <utility>
 
 // Each structural change announces itself (ParamCollection::noteSetChanged): the rows after it move, so the players of

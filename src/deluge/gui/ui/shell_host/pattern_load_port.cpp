@@ -2,6 +2,7 @@
 /// @brief The host's `bind::PatternLoad`: the pattern load browser's reads, through `PatternLoader`, into the current
 ///        clip as the clip view shows it.
 
+#include "base/error.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -11,9 +12,11 @@
 #include "hid/display/display.h"
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include "util/notify.h"
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>

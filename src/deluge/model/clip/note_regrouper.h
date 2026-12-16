@@ -21,6 +21,7 @@
 #include "model/note/note_row.h"
 #include "music/accidentals.h"
 #include "music/scale_change.h"
+#include "project/topology/ids.h"
 
 #include <cstdint>
 #include <expected>

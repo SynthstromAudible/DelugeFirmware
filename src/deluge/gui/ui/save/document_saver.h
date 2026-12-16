@@ -18,6 +18,7 @@
 #include "gui/ui/save/document_save_seam.h"
 #include "io/stall_bound.h"
 #include "storage/readback_check.h"
+#include "storage/readback_policy.h"
 #include "storage/save_dispatch.h"
 #include "storage/temp_swap.h"
 

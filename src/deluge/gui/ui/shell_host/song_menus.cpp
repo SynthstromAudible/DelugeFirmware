@@ -2,6 +2,9 @@
 /// @brief The song context menus, opened as the context menu scene through the guest. See `gui/ui/song_menus.h`.
 
 #include "gui/ui/song_menus.h"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "ui/scenes/menu/context.h"
 #include "util/scale_list_open.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"

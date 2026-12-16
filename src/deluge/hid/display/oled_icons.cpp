@@ -16,6 +16,7 @@
  */
 
 #include "oled.h"
+#include <cstdint>
 #include <util/containers.h>
 
 namespace deluge::hid::display {

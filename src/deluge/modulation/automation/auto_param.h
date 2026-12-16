@@ -24,7 +24,9 @@
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
+#include "project/param_layers.h"
 #include <cstdint>
+#include <iterator>
 #include <optional>
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes

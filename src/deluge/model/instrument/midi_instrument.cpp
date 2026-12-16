@@ -16,21 +16,28 @@
  */
 
 #include "model/instrument/midi_instrument.h"
+#include "base/string_format.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
+#include "midi/protocol/member_channel_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_mod_knob_cc.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/lane_target.h"
@@ -38,23 +45,36 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
 #include "processing/players/reaction_counts.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/setting_group.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
+#include "util/functions.h"
+#include "util/misc.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <etl/string.h>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <strings.h>
+#include <utility>
+#include <vector>
 
 int16_t lastNoteOffOrder = 1;
 

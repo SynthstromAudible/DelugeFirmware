@@ -16,7 +16,11 @@
  */
 
 #include "processing/players/sound_player.h"
+#include "arp/params.h"
+#include "arp/values.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/output.h"
 #include "modulation/automation/auto_param.h"
@@ -25,6 +29,7 @@
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -33,12 +38,25 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
+#include "processing/players/lane_engine.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/published_source.h"
+#include "processing/players/set_kind.h"
 #include "processing/sound/sound.h"
+#include "project/lane_play.h"
 #include "synth/matrix/program.h"
+#include "synth/modulation/patch_routing.h"
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
+#include <optional>
+#include <span>
 
 namespace deluge::players {
 

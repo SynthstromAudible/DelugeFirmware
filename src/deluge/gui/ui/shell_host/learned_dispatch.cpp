@@ -7,6 +7,10 @@
 #include "io/midi/midi_device.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/learned.h"
 #include "util/containers.h"
 

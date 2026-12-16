@@ -1,5 +1,9 @@
 #include "gui/ui/load/preset_load_session.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -26,6 +30,9 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 
 namespace deluge::gui {
 

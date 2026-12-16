@@ -17,8 +17,12 @@
 
 #include "model/control_write.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/control_layer.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -28,10 +32,12 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -42,13 +48,20 @@
 #include "project/baseline_address.h"
 #include "project/baselines.h"
 #include "project/lane_view.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "project/song.h"
+#include "synth/modulation/cable.h"
 #include "util/notify.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::model {

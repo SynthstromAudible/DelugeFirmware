@@ -3,6 +3,7 @@
 /// @file
 /// @brief Making folders on the card where blocking is legal.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 
 #include <string_view>

@@ -23,6 +23,7 @@
 /// definition, rather than a second copy in whichever translation unit collects a result.
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // Error
 #include <cstdint>
 

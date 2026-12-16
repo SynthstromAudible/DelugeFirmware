@@ -1,4 +1,10 @@
 #include "model/edits/set_engine_setting.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/sound_state.h"
+#include "model/edits/edit.h"
+#include "plugin/plugin.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
 #include "effects/settings.h"
@@ -14,6 +20,12 @@
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "serialization/value.h"
+#include <expected>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::edits {
 

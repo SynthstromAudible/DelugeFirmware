@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_load_context.h"

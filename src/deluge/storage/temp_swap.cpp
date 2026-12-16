@@ -18,10 +18,15 @@
 #include "storage/temp_swap.h"
 
 #include "io/file.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "storage/byte_channel.h"
 
+#include <cstddef>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::storage {

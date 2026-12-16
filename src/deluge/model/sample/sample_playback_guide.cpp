@@ -23,6 +23,8 @@
 #include "model/voice/voice_sample.h"
 #include "playback/playback_handler.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/cluster/cluster.h"
+#include <cstdint>
 
 SamplePlaybackGuide::SamplePlaybackGuide() {
 	// TODO Auto-generated constructor stub

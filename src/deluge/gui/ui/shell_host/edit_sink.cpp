@@ -1,3 +1,4 @@
+#include "base/error.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
@@ -43,12 +44,14 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_set.h"
@@ -56,22 +59,40 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 // The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
 extern AudioInputChannel defaultAudioOutputInputChannel;

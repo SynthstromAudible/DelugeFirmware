@@ -1,6 +1,9 @@
 #include "util/string.h"
 
+#include "base/string_format.h"
+#include "definitions_cxx.hpp"
 #include "hid/display/display.h" // the global `display` (was previously seen transitively via lookuptables.h)
+#include "music/western/spelling.h"
 #include "printf.h"
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
@@ -12,8 +15,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <etl/string.h>
 #include <expected>
 #include <string>
+#include <string_view>
 #include <strings.h> // strncasecmp
 #include <system_error>
 

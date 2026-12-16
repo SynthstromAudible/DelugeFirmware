@@ -19,11 +19,20 @@
 
 #include "arp/params.h"
 
+#include "effects/words.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/owner_plugin.h"
+#include "synth/modulation/envelope_state.h"
 
+#include <array>
+#include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace deluge::l10n {
 

@@ -1,5 +1,6 @@
 #include "processing/players/unplayed_reactions.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/expression_receiver.h"
@@ -11,7 +12,9 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/set_kind.h"
 #include "processing/sound/sound.h"
+#include <cstdint>
 
 namespace deluge::players {
 

@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "effects/delay.h"
 #include "processing/players/param_reads.h"
 
 #include "effects/fx_section.h"

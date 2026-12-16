@@ -18,8 +18,10 @@
 
 #include "definitions_cxx.hpp" // X_PITCH_BEND
 
+#include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
+#include <cstdint>
 
 namespace deluge::modulation::params {
 

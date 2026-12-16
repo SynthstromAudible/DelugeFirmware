@@ -16,6 +16,9 @@
  */
 
 #include "processing/recording/foreground_recording.h"
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -23,6 +26,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
+#include <cstdint>
 
 namespace deluge::recording {
 

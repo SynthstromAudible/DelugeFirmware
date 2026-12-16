@@ -1,9 +1,12 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note.h"
 #include "project/note_address.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/browser/sample_claim.h"
+#include "base/error.h"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -36,6 +37,7 @@
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/sample/pitch_scan.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -44,15 +46,23 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/notify.h"
 
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <string.h>
+#include <string>
 #include <utility>
 
 namespace params = deluge::modulation::params;

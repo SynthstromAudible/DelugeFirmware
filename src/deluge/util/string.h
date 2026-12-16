@@ -1,8 +1,10 @@
 #pragma once
 #include "music/western/spelling.h"
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
+#include <string_view>
 #include <system_error>
 
 namespace deluge {

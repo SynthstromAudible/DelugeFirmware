@@ -18,12 +18,15 @@
 #include "model/mod_controllable/delay_arena_app.h"
 
 #include "deluge_base_alloc.h"
+#include "effects/delay_arena.h"
 #include "libdeluge/system.h"
 #include "memory/memory_allocator_interface.h"
 #include "runtime/app_loop.h"
 #include "util/structural_edit_probe.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::model {
 namespace {

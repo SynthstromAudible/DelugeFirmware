@@ -1,7 +1,10 @@
 #include "model/edits/set_kit_lane_setting.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_setting.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -12,6 +15,9 @@
 #include "plugin/types/setting.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace deluge::edits {
 

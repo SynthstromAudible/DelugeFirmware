@@ -22,6 +22,7 @@
 ///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
 ///        a clip's view and back.
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "ui/gfx/grid/rgb.h"

@@ -1,5 +1,6 @@
 #include "storage/readback_policy.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace deluge::storage {

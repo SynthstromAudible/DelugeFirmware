@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/take_actions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/sample/sample_recorder.h"

@@ -17,15 +17,21 @@
 
 #include "io/midi/midi_settings_files.h"
 
+#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
+#include "project/midi_settings_store.h"
 #include "runtime/app_loop.h"
 #include "serialization/parse_json.h"
 #include "serialization/release_version.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "storage/byte_channel.h"
 #include "storage/directory_open.h"
@@ -33,6 +39,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <iterator>
@@ -40,6 +48,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 

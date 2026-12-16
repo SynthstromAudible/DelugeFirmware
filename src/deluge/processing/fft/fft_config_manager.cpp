@@ -16,11 +16,14 @@
  */
 
 #include "processing/fft/fft_config_manager.h"
+#include "dsp/fixed/fft/real_fft.h"
+#include "dsp/fixed/fft/twiddles.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/engines/audio_engine.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <new>
 #include <span>
 

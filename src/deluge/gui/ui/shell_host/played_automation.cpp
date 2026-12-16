@@ -4,7 +4,9 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "project/owner_key.h"
 #include "project/param_notices.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "util/sound_menu_open.h"
 
 namespace deluge::gui::ui {

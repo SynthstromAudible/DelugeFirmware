@@ -20,6 +20,7 @@
 #include "extern.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/encoders.h"
@@ -35,6 +36,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace deluge::hid::encoders {

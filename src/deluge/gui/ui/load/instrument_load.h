@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/cancel_result.h"
 #include "gui/ui/shell_host/host_lister.h"

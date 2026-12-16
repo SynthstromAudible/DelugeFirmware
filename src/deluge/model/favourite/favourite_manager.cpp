@@ -17,17 +17,29 @@
 
 #include "model/favourite/favourite_manager.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "io/file.hpp"
+#include "model/favourite/favourites_policy.h"
+#include "runtime/app_loop.h"
+#include "storage/byte_channel.h"
+#include "storage/deserializer.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
 #include "util/notify.h"
 
+#include <array>
+#include <atomic>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string.h>
+#include <string>
+#include <utility>
+#include <vector>
 
 FavouritesManager favouritesManager{};
 

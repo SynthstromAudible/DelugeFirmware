@@ -1,5 +1,6 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "base/notify/dirty_set.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
@@ -8,6 +9,7 @@
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -18,7 +20,12 @@
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "storage/preset_acquisition.h"
+#include "ui/controls/knob_focus.h"
 #include "util/functions.h"
+#include <cstdint>
+#include <optional>
+#include <variant>
 
 namespace deluge::gui {
 

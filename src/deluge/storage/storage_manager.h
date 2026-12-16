@@ -22,9 +22,11 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "modulation/sync.h"
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 #include "storage/document_format.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

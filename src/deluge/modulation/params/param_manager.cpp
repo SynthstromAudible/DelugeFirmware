@@ -16,6 +16,8 @@
  */
 
 #include "modulation/params/param_manager.h"
+#include "arp/params.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -32,9 +34,12 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
+#include "project/owner_key.h"
 #include "util/played_automation.h"
 #include <algorithm>
+#include <cstdint>
 #include <new>
+#include <optional>
 #include <span>
 
 ParamManager::ParamManager() {

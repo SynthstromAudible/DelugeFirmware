@@ -21,6 +21,7 @@
 #include "effects/words.h"
 #include "util/misc.h"
 #include <cstddef>
+#include <cstdint>
 
 using deluge::effects::FilterRoute;
 

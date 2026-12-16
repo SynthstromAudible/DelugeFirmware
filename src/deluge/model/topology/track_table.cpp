@@ -16,6 +16,8 @@
  */
 #include "model/topology/track_table.h"
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -25,14 +27,21 @@
 #include "model/song/song.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
 #include "processing/engines/audio_engine.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace deluge::model {
 namespace {

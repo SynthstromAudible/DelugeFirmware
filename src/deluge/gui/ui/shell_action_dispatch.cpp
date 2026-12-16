@@ -51,8 +51,10 @@
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h" // SceneKind
+#include "ui/widgets/core/style.h"
 #include "util/notify.h"
 
 #include <optional>

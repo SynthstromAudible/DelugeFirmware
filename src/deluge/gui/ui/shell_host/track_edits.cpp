@@ -4,8 +4,12 @@
 ///        row changes them (its type buttons, LOAD, SELECT turned and pressed, the vertical encoder, SAVE and the empty
 ///        row's pad). The views call these, so each has one copy.
 
+#include "base/error.h"
+#include "definitions.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/topology/topology_snapshot.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 
 #include "base/notify/dirty_set.h"
@@ -35,11 +39,18 @@
 #include "model/topology/render_instances.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/next_free_channel.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "storage/preset_acquisition.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/notify.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::gui::shell_host {
 

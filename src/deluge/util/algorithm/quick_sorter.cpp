@@ -20,7 +20,10 @@
  */
 
 #include "util/algorithm/quick_sorter.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "hid/display/display.h"
+#include <cstdint>
 #include <string.h>
 
 QuickSorter::QuickSorter(int32_t newElementSize, int32_t keyNumBits, void* newMemory)

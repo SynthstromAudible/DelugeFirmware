@@ -17,12 +17,17 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
+#include "model/lane_change.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
+#include "processing/players/set_kind.h"
+#include "project/param_automation.h"
 #include <array>
+#include <cstdint>
 #include <initializer_list>
 #include <memory>
 

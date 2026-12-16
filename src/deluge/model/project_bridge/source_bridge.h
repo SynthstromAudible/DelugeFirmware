@@ -17,8 +17,10 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // Error
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 
 #include <cstdint>
 #include <optional>

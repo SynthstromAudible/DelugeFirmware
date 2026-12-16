@@ -16,6 +16,7 @@
  */
 
 #include "playback/mode/arrangement.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -23,9 +24,12 @@
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -41,8 +45,12 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/recording/foreground_recording.h"
+#include "project/topology/ids.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <iterator>
 #include <optional>
 

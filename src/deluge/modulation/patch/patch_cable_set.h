@@ -17,17 +17,26 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/cable_structure.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable.h"
+#include "processing/players/set_kind.h"
 #include "project/param_automation.h"
 #include "synth/matrix/program.h"
+#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
+#include <utility>
 #include <vector>
 
 class Song;

@@ -17,6 +17,7 @@
 
 #include "storage/audio/stream/async_fill.h"
 
+#include "deluge_storage_sample_fill.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_resource_manager
 
 #include "io/debug/log.h"
@@ -26,6 +27,7 @@
 #include "storage/audio/stream/stitch.h"
 #include "storage/cluster/cluster.h"
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 

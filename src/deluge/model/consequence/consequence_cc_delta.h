@@ -17,9 +17,12 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "model/edits/midi_cc_model.h"
 #include "project/param_address.h"
+#include "project/param_node.h"
+#include <cstddef>
 
 /// @brief The undo record of one CC structure edit on one MIDI clip: reverting puts the model's CC list as the edit had
 /// it (edits::midi_ccs::apply), the clip found by its address; the collection follows at once.

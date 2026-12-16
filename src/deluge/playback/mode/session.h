@@ -20,6 +20,7 @@
 #include "gui/colour/colour.h"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
+#include <cstdint>
 
 class InstrumentClip;
 class Clip;

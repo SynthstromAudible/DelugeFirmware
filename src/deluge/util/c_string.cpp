@@ -1,4 +1,5 @@
 #include "util/c_string.h"
+#include <cstdint>
 
 /**********************************************************************************************************************\
  * Hexadecimal formatting and parsing helpers

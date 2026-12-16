@@ -16,6 +16,8 @@
  */
 
 #include "util/menu_entry.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/colour/colour.h"
@@ -27,6 +29,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -42,11 +45,17 @@
 #include "model/output.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "project/device_settings.h"
+#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
@@ -55,6 +64,7 @@
 #include "util/sound_menu_open.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 

@@ -6,6 +6,10 @@
 /// turn keeps the clip's end on screen as the encoder's other scrolls do, and the rows scroll with the held auditions
 /// following.
 
+#include "ui/scenes/bind/ports/note_row_edits.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
@@ -26,6 +30,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/repeat_note_edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
@@ -36,11 +41,13 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "util/c_string.h"
 #include "util/note_editor_open.h"

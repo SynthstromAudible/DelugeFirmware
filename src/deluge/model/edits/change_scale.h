@@ -17,10 +17,15 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
 #include "model/edits/scale_snapshot.h"
 
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <utility>
 #include <variant>
 
 class Song;

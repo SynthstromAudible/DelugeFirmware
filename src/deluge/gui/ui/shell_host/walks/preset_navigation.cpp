@@ -17,9 +17,18 @@
 
 #include "gui/ui/shell_host/walks/preset_navigation.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/load/navigation_step.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/walks/walk_listing.h"
+#include "storage/preset_acquisition.h"
+#include "ui/scenes/bind/ports/lister.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
 #include <utility>
 #include <variant>
 #include <vector>

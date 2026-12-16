@@ -16,21 +16,29 @@
  */
 
 #include "modulation/patch/patch_cable_set.h"
+#include "base/function_ref.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/param_address_for.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/mode/playback_mode.h"
 #include "plugin/types/param_mapping.h"
@@ -42,20 +50,30 @@
 #include "processing/sound/sound.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "synth/matrix/compiler.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_routing.h"
 #include "util/exceptions.h"
+#include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
 #include <libdeluge/system.h>
 #include <new>
+#include <optional>
 #include <span>
 #include <string.h>
+#include <utility>
+#include <vector>
 
 namespace params = deluge::modulation::params;
 using deluge::project::EditGuard;

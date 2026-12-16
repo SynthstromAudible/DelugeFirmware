@@ -17,13 +17,19 @@
 
 #include "model/drum/non_audio_drum.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
+#include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include <cstdint>
+#include <cstring>
+#include <optional>
 
 // The engine's copy of the record's channel (the drum is bound before any read: adopt precedes tag reads at load;
 // runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.

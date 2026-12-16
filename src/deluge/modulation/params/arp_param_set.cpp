@@ -1,4 +1,9 @@
 #include "modulation/params/arp_param_set.h"
+#include "arp/params.h"
+#include "arp/values.h"
+#include "definitions_cxx.hpp"
+#include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/unplayed_reactions.h"
 
@@ -9,8 +14,11 @@
 #include "model/project_bridge/lane_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound.h"
+#include "project/param_layers.h"
 #include "util/exceptions.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <new>
 
 ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::arp::Owner owner)

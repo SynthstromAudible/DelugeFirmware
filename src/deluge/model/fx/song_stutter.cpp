@@ -16,8 +16,14 @@
  */
 
 #include "model/fx/song_stutter.h"
+#include "base/error.h"
 #include "dsp/core/fixed_point.h"
+#include "effects/chain_core.h"
+#include "effects/param_fragment.h"
+#include "effects/state.h"
+#include "effects/stutter.h"
 #include "modulation/params/param_behaviour.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/playing_value.h"
 
 #include "libdeluge/system.h" // AudioExcludedSection
@@ -31,6 +37,7 @@
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace params = deluge::modulation::params;
 

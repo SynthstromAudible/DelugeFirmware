@@ -1,8 +1,14 @@
 #include "model/edits/set_clip_section.h"
 
+#include "base/error.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/song/song.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <expected>
 
 namespace deluge::edits {
 

@@ -17,6 +17,7 @@
 
 #include "util/cfunctions.h"
 #include "libdeluge/clock.h"
+#include <stdint.h>
 
 // Busy-wait delays are a board concern: they route through the libdeluge clock
 // boundary. The pure number

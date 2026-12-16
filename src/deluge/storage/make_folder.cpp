@@ -1,7 +1,10 @@
 #include "storage/make_folder.h"
 
+#include "base/error.h"
 #include "io/file.hpp"
 #include "util/functions.h"
+#include <cstddef>
+#include <string_view>
 
 namespace deluge::storage {
 

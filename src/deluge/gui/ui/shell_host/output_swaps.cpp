@@ -1,6 +1,12 @@
 #include "gui/ui/shell_host/output_swaps.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "base/string_format.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -17,6 +23,7 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -25,14 +32,19 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 
+#include <cstdint>
 #include <cstring>
 #include <optional>
 

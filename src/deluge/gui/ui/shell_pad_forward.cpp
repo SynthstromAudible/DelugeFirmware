@@ -22,6 +22,7 @@
 #include "gui/ui/shell_pad_forward.h"
 
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "extern.h"            // picFirmwareVersion
 #include "gui/ui/note_edit_seam.h"
@@ -38,14 +39,19 @@
 #include "model/song/song.h" // currentSong, getCurrentClip()
 #include "processing/engines/audio_engine.h"
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h" // nodes::firmware_version
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 
 #include <charconv>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string_view>
 
 namespace deluge::gui::ui {

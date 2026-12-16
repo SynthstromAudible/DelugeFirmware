@@ -18,6 +18,7 @@
  */
 
 #include "io/midi/sysex.h"
+#include "definitions.h"
 #include "hid/display/screensaver.h"
 #include "io/debug/log.h"
 #include "io/debug/print.h"
@@ -27,6 +28,10 @@
 #include "storage/flash_storage.h"
 
 #include "util/pack.h"
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 #if MEM_GUARD
 // Baseline for the leak snapshot/diff workflow (Debug sysex subcommand 3). Persists between sysex calls so a developer

@@ -31,10 +31,13 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "storage/readback_check.h"
+#include "storage/readback_policy.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/boot.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <vector>

@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/param_tree.h"
 
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -28,12 +29,21 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/param_address.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::bridge {
 

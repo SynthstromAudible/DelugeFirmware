@@ -17,16 +17,22 @@
 
 #include "hid/display/screensaver.h"
 #include "base/notify/notice_queue.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h"
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
+#include "ui/widgets/oled/rainfall.h"
+#include "ui/widgets/oled/starfield.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::hid::display {
 

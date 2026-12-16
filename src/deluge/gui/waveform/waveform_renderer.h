@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "ui/views/waveform/peaks.h"

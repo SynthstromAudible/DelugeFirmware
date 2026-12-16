@@ -10,6 +10,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "project/clip_address.h"
 
 namespace deluge::gui::shell_host {
 

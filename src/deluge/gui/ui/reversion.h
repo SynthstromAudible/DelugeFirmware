@@ -22,6 +22,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/latest_sample_load.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>

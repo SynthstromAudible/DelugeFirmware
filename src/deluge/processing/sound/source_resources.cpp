@@ -25,13 +25,18 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/ranges_retype.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/cluster/cluster.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/functions.h"
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <utility>
+#include <vector>
 
 SourceResources::SourceResources() = default;
 

@@ -17,11 +17,13 @@
 
 #include "processing/dx7/held_dx_patch.h"
 
+#include "instruments/classic/source_constants.h"
 #include "memory/memory_allocator_interface.h"
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 
 #include <algorithm>
+#include <optional>
 
 HeldDxPatch::~HeldDxPatch() {
 	if (patch_ != nullptr) {

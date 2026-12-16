@@ -8,6 +8,10 @@
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -25,6 +29,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/note_params.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note.h"
@@ -33,21 +38,27 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "util/c_string.h" // snprintf
+#include "util/note_editor_open.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {

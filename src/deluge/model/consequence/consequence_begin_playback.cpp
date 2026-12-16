@@ -16,6 +16,8 @@
  */
 
 #include "model/consequence/consequence_begin_playback.h"
+#include "definitions_cxx.hpp"
+#include "model/consequence/consequence.h"
 #include "playback/playback_handler.h"
 
 ConsequenceBeginPlayback::ConsequenceBeginPlayback() {

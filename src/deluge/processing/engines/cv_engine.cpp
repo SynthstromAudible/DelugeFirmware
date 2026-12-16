@@ -16,6 +16,7 @@
  */
 
 #include "processing/engines/cv_engine.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "libdeluge/cv_gate.h"
@@ -24,6 +25,8 @@
 #include "util/comparison.h"
 #include "util/functions.h"
 #include "util/output_trace.h"
+#include <algorithm>
+#include <cstdint>
 #include <math.h>
 #include <string.h>
 // #include <algorithm>

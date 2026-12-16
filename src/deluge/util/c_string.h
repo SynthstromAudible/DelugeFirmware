@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include <cctype>
 #include <cstdint>

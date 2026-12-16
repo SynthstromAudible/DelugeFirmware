@@ -7,7 +7,9 @@
 ///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's redraw a gesture
 ///        asks for is the clip root's (`redraw_clip_grid`).
 
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -19,8 +21,10 @@
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/scale_commands.h"
+#include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -35,6 +39,7 @@
 #include "model/edits/move_notes.h"
 #include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/scale_change_request.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -42,14 +47,22 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "music/key.h"
+#include "music/pitch.h"
+#include "music/scales.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
 #include "project/doc_drum.h"
 #include "project/drum_type.h"
+#include "project/keyboard_state.h"
 #include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "util/notify.h"
@@ -63,6 +76,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host {

@@ -16,12 +16,15 @@
  */
 
 #include "hid/buttons.h"
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -29,10 +32,14 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "storage/flash_storage.h"
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
 #include <map>
 #include <string>
 
 #include "io/debug/log.h"
+#include "util/functions.h"
 #include "util/notify.h"
 
 namespace Buttons {

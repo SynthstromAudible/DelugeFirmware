@@ -17,6 +17,11 @@
 
 #pragma once
 
+#include "midi/protocol/group_protocol.h"
+#include "model/lane_owner.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #ifdef __cplusplus
 
 #include "definitions_cxx.hpp"

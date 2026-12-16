@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "gui/ui/save/song_saver.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_browser_seams.h"
@@ -25,18 +26,24 @@
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_settings_app.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_load_context.h"
 #include "storage/byte_channel.h"
+#include "storage/document_format.h"
 #include "storage/existence_policy.h"
 #include "storage/flash_storage.h"
 #include "storage/readback_check.h"
+#include "storage/readback_policy.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
@@ -46,8 +53,14 @@
 #include "util/try.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
+#include <span>
+#include <strings.h>
+#include <utility>
+#include <vector>
 
 using namespace deluge;
 using namespace gui;

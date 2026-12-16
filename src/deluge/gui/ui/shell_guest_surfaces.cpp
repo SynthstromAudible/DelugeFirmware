@@ -17,15 +17,27 @@
 
 #include "gui/ui/shell_guest_surfaces.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/oled/geometry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <optional>
+#include <span>
 
 namespace deluge::gui::ui {
 

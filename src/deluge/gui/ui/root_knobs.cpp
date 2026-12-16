@@ -16,10 +16,14 @@
  */
 
 #include "gui/ui/root_knobs.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/session_root.h"
 
 #include "board_controls.hpp"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "ui/controls/board.h"
 
 #include "base/notify/notice_queue.h"
@@ -42,15 +46,21 @@
 #include "hid/led/pad_leds.h"
 #include "model/project_bridge/param_ids.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/scenes/services/mod_target.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 
 namespace deluge::gui::ui::root_knobs {

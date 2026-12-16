@@ -22,6 +22,7 @@
 /// layer the control edits and applies that layer's edit, so a knob, a menu, learned MIDI, MIDI Follow, the automation
 /// editor's encoders and a performance pad agree on what they change and what they show.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "model/control_layer.h"

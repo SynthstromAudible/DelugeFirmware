@@ -16,6 +16,8 @@
  */
 #pragma once
 
+#include "base/error.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "io/debug/log.h"
 #include "model/edits/change_effect.h"
@@ -25,20 +27,31 @@
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/song/song.h"
+#include "plugin/types/setting.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the

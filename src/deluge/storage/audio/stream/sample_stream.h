@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"                    // Error, ClusterLoad (CLUSTER_ENQUEUE et al.)
 #include "libdeluge/types.h"                      // DelugeStreamBacking
 #include "storage/audio/stream/chunk_residency.h" // deluge_streaming_define_asset() + the chunk Source callbacks

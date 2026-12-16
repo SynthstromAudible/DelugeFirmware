@@ -30,7 +30,10 @@
 
 #include "storage/audio/sample_build.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // kFilenameBufferSize
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_format.h" // RawDataFormat
 #include "storage/audio/audio_file_manager.h"
@@ -42,10 +45,12 @@
 
 #include <algorithm>
 #include <cstddef> // offsetof
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 static_assert(DELUGE_PATH_MAX == kFilenameBufferSize,
               "DELUGE_PATH_MAX documents itself as matching this codebase's existing whole-path ceiling");

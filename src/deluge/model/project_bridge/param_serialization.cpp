@@ -19,10 +19,15 @@
 
 #include "arp/element_names.h"
 #include "arp/params.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cable_codec.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/engine_params.h"
 #include "model/preset_rebase.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
 #include "project/lane_write_scope.h"
 
 #include "host/chains/element_names.h"
@@ -41,12 +46,17 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "storage/storage_manager.h"
+#include "synth/modulation/cable.h"
+#include "synth/types/synth_mode.h"
 #include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace deluge::bridge {
 

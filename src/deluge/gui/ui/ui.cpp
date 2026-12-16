@@ -15,6 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/ui.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
@@ -24,12 +26,19 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
+#include "midi/device.h"
 #include "model/song/song.h"
 #include "util/misc.h"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 using deluge::hid::display::OLED;

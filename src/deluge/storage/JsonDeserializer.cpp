@@ -27,6 +27,8 @@
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
+#include <algorithm>
+#include <cstdint>
 #include <string.h>
 
 /*******************************************************************************

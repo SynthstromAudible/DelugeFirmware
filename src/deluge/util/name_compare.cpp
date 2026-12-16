@@ -16,6 +16,7 @@
  */
 
 #include "util/name_compare.h"
+#include <cstdint>
 #include <cstring>
 
 // Returns 100000 if the string is not a note name.

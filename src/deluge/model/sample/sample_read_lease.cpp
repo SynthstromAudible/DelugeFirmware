@@ -17,11 +17,17 @@
 
 #include "model/sample/sample_read_lease.h"
 
+#include "deluge_storage_sample_source.h"
 #include "harness/streaming_underrun.h"
+#include "libdeluge/types.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_playback_guide.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "storage/cluster/cluster.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 SampleReadLease::~SampleReadLease() {

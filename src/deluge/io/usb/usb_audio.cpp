@@ -16,13 +16,19 @@
  */
 
 #include "io/usb/usb_audio.h"
+#include "board_config.h"
 #include "definitions.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/audio_ports.h"
+#include "libdeluge/types.h"
 #include "libdeluge/usb.h"
 #include "libdeluge/usb_audio.h"
 #include "storage/flash_storage.h"
+#include "util/functions.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <span>
 
 static_assert(sizeof(StereoSample) == sizeof(DelugeStereoSample));
 

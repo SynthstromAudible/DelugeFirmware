@@ -16,7 +16,11 @@
  */
 
 #include "playback/mode/session.h"
+#include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -26,13 +30,17 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
@@ -44,6 +52,11 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <string.h>
@@ -56,7 +69,10 @@
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"
 #include "playback/mode/arrangement.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/containers.h"
 #include "util/notify.h"
 

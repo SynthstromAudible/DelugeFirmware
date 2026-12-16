@@ -16,6 +16,14 @@
  */
 
 #include "storage/audio/async_sample_load.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <variant>
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"

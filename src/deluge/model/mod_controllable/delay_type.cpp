@@ -17,11 +17,17 @@
 
 #include "model/mod_controllable/delay_type.h"
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "effects/delay.h"
+#include "effects/param_fragment.h"
+#include "effects/words.h"
 #include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -33,6 +39,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
@@ -43,7 +50,11 @@
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>

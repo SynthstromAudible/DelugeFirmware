@@ -15,7 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -41,6 +44,11 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "util/menu_entry.h"

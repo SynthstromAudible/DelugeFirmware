@@ -4,6 +4,9 @@
 ///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
 ///        presses to where their notes went.
 
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -22,6 +25,7 @@
 #include "model/edits/add_note.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/pad_notes.h"
@@ -35,6 +39,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "music/western/accidental_display.h"
 #include "playback/move_section.h"
@@ -43,11 +48,14 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

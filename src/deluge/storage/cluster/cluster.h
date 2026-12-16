@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"

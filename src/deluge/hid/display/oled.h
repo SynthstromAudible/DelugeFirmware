@@ -17,7 +17,13 @@
 
 #pragma once
 
+#include "base/error.h"
+#include "board_config.h"
 #include "gui/l10n/language.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
 #include "display.h"

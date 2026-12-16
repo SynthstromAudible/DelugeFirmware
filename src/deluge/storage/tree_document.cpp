@@ -17,12 +17,16 @@
 
 #include "storage/tree_document.h"
 
+#include "base/error.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/parse_json.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
+#include "storage/value_tree_deserializer.h"
 
+#include <cstdint>
 #include <cstring>
+#include <span>
 #include <string_view>
 
 namespace deluge::storage {

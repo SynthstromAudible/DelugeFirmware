@@ -16,10 +16,23 @@
  */
 
 #include "model/fx/chain_inputs.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/vca/pan.h"
+#include "effects/chain_core.h"
+#include "effects/delay.h"
+#include "effects/filter.h"
+#include "effects/master_chain.h"
+#include "effects/mod_fx.h"
+#include "effects/param_fragment.h"
+#include "effects/state.h"
+#include "effects/track_chain.h"
+#include "host/chains/params.h"
+#include "model/fx/chain_conversions.h"
 #include "model/fx/effect_reads.h"
+#include "model/fx/effects_binding.h"
+#include "processing/players/param_reads.h"
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/synth_noise.h"
 
@@ -36,6 +49,7 @@
 #include "processing/render_scratch.h"
 #include "util/functions.h"
 
+#include <cstdint>
 #include <limits>
 
 namespace params = deluge::modulation::params;

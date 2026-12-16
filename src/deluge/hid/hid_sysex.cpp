@@ -1,4 +1,7 @@
 #include "hid/hid_sysex.h"
+#include "base/notify/notice_queue.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -7,9 +10,13 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/storage_manager.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include "util/pack.h"
+#include <cstdint>
 #include <cstring>
 
 deluge::midi::Device* midiDisplayCable = nullptr;

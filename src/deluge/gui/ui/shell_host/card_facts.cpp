@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/card_facts.h"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/load/output_replacement.h"

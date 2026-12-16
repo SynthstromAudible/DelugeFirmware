@@ -16,19 +16,26 @@
  */
 
 #include "storage/audio/stream/sample_stream.h"
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "io/c_path.h"
 #include "io/debug/log.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h" // releaseUnleasedAudioFiles() on a full handle table
+#include "storage/audio/stream/chunk_residency.h"
+#include "storage/audio/stream/read_source.h"
 #include "storage/cluster/cluster.h"
+#include <cstdint>
 #include <memory>
 #include <new>
+#include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 
 #include "deluge_storage_resource.h"    // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks

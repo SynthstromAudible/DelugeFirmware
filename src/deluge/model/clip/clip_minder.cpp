@@ -19,6 +19,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
+#include "model/song/song.h"
 
 ActionResult ClipMinder::buttonAction(deluge::hid::Button b, bool on) {
 	return ActionResult::NOT_DEALT_WITH;

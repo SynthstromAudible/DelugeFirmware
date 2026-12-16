@@ -16,10 +16,15 @@
  */
 
 #include "storage/song_preview.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 
+#include <cstdint>
 #include <cstring>
+#include <span>
 
 namespace deluge::storage {
 

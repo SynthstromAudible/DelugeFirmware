@@ -16,6 +16,7 @@
  */
 
 #include "hid/matrix/matrix_driver.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui_timer_manager.h"
@@ -35,6 +36,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
+#include <cstdint>
 #include <cstring>
 
 MatrixDriver matrixDriver{};

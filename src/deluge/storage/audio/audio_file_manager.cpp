@@ -16,6 +16,24 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "dsp/float/wavetable/table.h"
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/stream/sample_stream.h"
+#include "util/audio_format_helpers.h"
+#include "util/exceptions.h"
+#include "util/functions.h"
+#include "util/misc.h"
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"

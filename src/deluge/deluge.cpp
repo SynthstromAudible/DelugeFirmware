@@ -17,6 +17,7 @@
 
 #include "deluge.h"
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
@@ -35,6 +36,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -55,9 +57,16 @@
 #include "io/midi/midi_settings_files.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
+#include "memory/heaps.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/lane_write_hooks.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
 #include "project/edit_keep_alive.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"

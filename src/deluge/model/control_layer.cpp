@@ -20,10 +20,13 @@
 #include "model/clip/clip.h"
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "model/timeline_counter.h"
 #include "modulation/params/param.h"
 #include "playback/playback_handler.h"
+#include "project/param_address.h"
 #include "project/track_link.h"
 
 #include <optional>

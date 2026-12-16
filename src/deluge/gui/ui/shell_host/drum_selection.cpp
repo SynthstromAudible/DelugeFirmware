@@ -2,6 +2,8 @@
 /// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/note_edit_seam.h"

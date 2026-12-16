@@ -16,6 +16,10 @@
  */
 
 #include "model/project_bridge/topology_bridge.h"
+#include "definitions_cxx.hpp"
+#include "model/clip/clip_array.h"
+#include "model/topology/topology_generation.h"
+#include "project/containers.h"
 #include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
@@ -28,8 +32,11 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 

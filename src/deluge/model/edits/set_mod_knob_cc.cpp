@@ -1,7 +1,11 @@
 #include "model/edits/set_mod_knob_cc.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include <cstdint>
 
 namespace deluge::edits {
 

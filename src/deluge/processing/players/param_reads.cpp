@@ -17,8 +17,12 @@
 
 #include "processing/players/param_reads.h"
 #include "arp/params.h"
+#include "arp/values.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/compiled_routing.h"
@@ -26,8 +30,12 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "storage/flash_storage.h"
+#include "synth/modulation/patch_routing.h"
 #include "synth/voice/param_view.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
 namespace deluge::players {

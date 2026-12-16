@@ -21,13 +21,16 @@
 // arriving in a running song brings, the table's side of the runtime's structural steps (a preset change, a clone, a
 // kit change), the sections' launch commands, and the table's entries projected onto the engine fields that play them.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // Error
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/param_address.h"
 #include "serialization/value.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

@@ -16,12 +16,19 @@
  */
 
 #include "model/instrument/kit.h"
+#include "arp/params.h"
+#include "arp/values.h"
+#include "base/notify/dirty_set.h"
+#include "base/panic.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
+#include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -29,6 +36,7 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "midi/protocol/expression_config.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -40,9 +48,15 @@
 #include "model/edits/row_mute.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/fx/track_channel.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/instrument/live_note.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/baseline_codec.h"
@@ -62,24 +76,40 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
+#include "util/string.h"
 #include "util/structural_edit_probe.h"
 #include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <limits>
+#include <optional>
+#include <span>
 #include <variant>
+#include <vector>
 
 namespace params = deluge::modulation::params;
 

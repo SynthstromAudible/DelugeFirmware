@@ -21,6 +21,7 @@
 /// @brief Where a sample's sidecar lives on the card.
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 

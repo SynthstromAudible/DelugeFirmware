@@ -22,9 +22,12 @@
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
 #include "project/fx_chain.h"
+#include "project/song.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 class Output;
 class Song;

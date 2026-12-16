@@ -16,8 +16,11 @@
  */
 
 #include "gui/ui/load/instrument_load.h"
+#include "base/error.h"
+#include "gui/ui/load/cancel_result.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load/preset_load_session.h"
+#include "gui/ui/shell_host/walks/walk_listing.h"
 #include "model/project_bridge/param_held.h"
 
 #include "base/notify/dirty_set.h"
@@ -35,11 +38,17 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "runtime/app_loop.h"
+#include "serialization/value.h"
 #include "storage/directory_open.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <utility>
 

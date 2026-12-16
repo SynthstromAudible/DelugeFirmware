@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"

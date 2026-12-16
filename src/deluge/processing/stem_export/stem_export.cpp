@@ -17,6 +17,7 @@
 
 #include "processing/stem_export/stem_export.h"
 #include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
 #include "extern.h"
@@ -27,10 +28,12 @@
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "io/file.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/file_stream.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
+#include "libdeluge/types.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -40,20 +43,30 @@
 #include "model/sample/sample_recorder.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
+#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
+#include "processing/stem_export/stem_search_policy.h"
+#include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
+#include "storage/storage_manager.h"
 #include "util/boot.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include "util/string.h"
 #include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <etl/string.h>
 #include <iterator>
 #include <libdeluge/scheduler.h>
 #include <new>

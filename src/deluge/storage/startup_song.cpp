@@ -17,8 +17,11 @@
 
 #include "storage/startup_song.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_action_dispatch.h"
@@ -29,13 +32,17 @@
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/recorder_write_policy.h" // kMaxUnproductiveUs
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
+#include "storage/document_format.h"
 #include "storage/existence_policy.h"
 #include "storage/flash_storage.h"
 #include "storage/startup_song_policy.h"
@@ -45,6 +52,8 @@
 
 #include <cstring>
 #include <expected>
+#include <optional>
+#include <span>
 #include <string>
 
 namespace deluge::storage {

@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -6,11 +7,17 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "midi/device_id.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/device_settings.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "util/misc.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>

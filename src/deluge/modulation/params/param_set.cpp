@@ -16,8 +16,11 @@
  */
 
 #include "modulation/params/param_set.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "deluge/model/settings/runtime_feature_settings.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -25,6 +28,8 @@
 #include "model/instrument/expression_receiver.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/lane_change.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
@@ -54,7 +59,14 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
+#include <memory>
 #include <new>
+#include <optional>
+#include <utility>
 
 namespace params = deluge::modulation::params;
 

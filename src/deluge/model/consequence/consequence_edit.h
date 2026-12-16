@@ -1,7 +1,10 @@
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "model/edits/reversible_edit.h"
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
 /// @brief One ReversibleEdit's inverse, held in an Action's Consequence list beside the legacy records.

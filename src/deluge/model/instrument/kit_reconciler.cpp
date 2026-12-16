@@ -16,6 +16,10 @@
  */
 
 #include "model/instrument/kit_reconciler.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
+#include "model/clip/clip_array.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
 #include "project/lane_write_scope.h"
@@ -39,10 +43,18 @@
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
 #include <ranges>
+#include <span>
+#include <utility>
+#include <vector>
 
 namespace deluge::model {
 

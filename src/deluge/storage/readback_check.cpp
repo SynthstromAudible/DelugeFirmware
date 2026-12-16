@@ -2,9 +2,12 @@
 
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "storage/byte_channel.h"
+#include "storage/readback_policy.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace deluge::storage {

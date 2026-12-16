@@ -16,7 +16,11 @@
  */
 
 #include "hid/led/pad_leds.h"
+#include "base/notify/notice_queue.h"
+#include "base/panic.h"
 #include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
@@ -45,11 +49,21 @@
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/flash_storage.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/widgets/grid/sidebar.h"
+#include "util/c_string.h"
+#include "util/const_functions.h"
+#include "util/functions.h"
+#include "util/misc.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cstring>
 #include <limits>
+#include <optional>
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 using deluge::dsp::fixed::kSineTable;

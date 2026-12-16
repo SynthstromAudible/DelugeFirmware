@@ -22,6 +22,7 @@
 #include "processing/ranges_retype.h"
 
 #include <cstdint>
+#include <optional>
 
 class ArpeggiatorSettings;
 class AudioFileHolder;

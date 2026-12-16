@@ -34,6 +34,7 @@
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_load_context.h"
+#include "storage/directory_open.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 

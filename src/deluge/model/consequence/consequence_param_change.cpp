@@ -27,9 +27,12 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_node_vector.h"
 #include "processing/players/playing_value.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include <new>
+#include <optional>
 
 ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song,
                                                deluge::project::DocAutoParam& lane, bool stealData)

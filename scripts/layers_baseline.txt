@@ -2,6 +2,8 @@
 src/arp	library-readme	1
 src/base	library-readme	1
 src/deluge	legacy-shrinks	1152
+src/deluge/gui/ui/slice_core.cpp	legacy-includes-port	1
+src/deluge/hid/led/pad_leds.cpp	legacy-includes-port	1
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-includes-ui	1
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.h	model-includes-ui	1
 src/deluge/io/midi/midi_device_manager.cpp	model-includes-ui	1
@@ -13,9 +15,10 @@ src/deluge/model/action/action_logger.cpp	model-includes-ui	9
 src/deluge/model/clip/audio_clip.cpp	model-includes-ui	1
 src/deluge/model/clip/clip.cpp	model-includes-ui	4
 src/deluge/model/clip/clip.h	model-includes-ui	1
-src/deluge/model/clip/clip_minder.cpp	model-includes-ui	2
+src/deluge/model/clip/clip_minder.cpp	model-includes-ui	3
 src/deluge/model/clip/clip_minder.h	model-includes-ui	1
 src/deluge/model/clip/instrument_clip.cpp	model-includes-ui	4
+src/deluge/model/clip/instrument_clip_minder.cpp	legacy-includes-port	1
 src/deluge/model/clip/instrument_clip_minder.cpp	model-includes-ui	9
 src/deluge/model/clip/instrument_clip_minder.h	model-includes-ui	2
 src/deluge/model/consequence/consequence_clip_begin_linear_record.cpp	model-includes-ui	1
@@ -33,8 +36,8 @@ src/deluge/model/note/note_row.cpp	model-includes-ui	2
 src/deluge/model/note/note_row.h	model-includes-ui	1
 src/deluge/model/output.h	model-includes-ui	1
 src/deluge/model/sample/sample_holder.cpp	model-includes-ui	1
-src/deluge/model/sample/sample_recorder.cpp	model-includes-ui	2
-src/deluge/model/song/song.cpp	model-includes-ui	10
+src/deluge/model/sample/sample_recorder.cpp	model-includes-ui	3
+src/deluge/model/song/song.cpp	model-includes-ui	11
 src/deluge/modulation/automation/lane_ops.cpp	model-includes-ui	2
 src/deluge/modulation/params/param_manager.cpp	model-includes-ui	1
 src/deluge/modulation/params/param_set.cpp	model-includes-ui	1

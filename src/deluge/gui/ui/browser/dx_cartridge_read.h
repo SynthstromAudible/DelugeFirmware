@@ -19,6 +19,7 @@
 #pragma once
 
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"
 #include "runtime/app_loop.h"
 

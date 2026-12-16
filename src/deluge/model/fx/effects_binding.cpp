@@ -16,11 +16,18 @@
  */
 
 #include "model/fx/effects_binding.h"
+#include "definitions_cxx.hpp"
+#include "effects/chain_core.h"
+#include "effects/state.h"
 #include "libdeluge/system.h" // AudioExcludedSection
 #include "model/song/song.h"
 #include "modulation/sidechain/sidechain.h"
+#include "modulation/sync.h"
 #include "storage/flash_storage.h"
 #include "util/structural_edit_probe.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::model {
 

@@ -17,12 +17,16 @@
 
 #include "processing/players/player_commands.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "libdeluge/system.h"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_collection.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/binding.h"
 #include "processing/players/playing_value.h"
+#include "project/param_address.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::players {
 

@@ -1,5 +1,7 @@
+#include "ui/scenes/bind/ports/track_facts.h"
 #include "definitions_cxx.hpp"
 #include "effects/plugin.h"
+#include "effects/state.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -12,12 +14,17 @@
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/setting_group.h"
 #include "project/track_kind.h"
 #include "storage/flash_storage.h"
 #include "util/functions.h"
 
+#include <cstdint>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {

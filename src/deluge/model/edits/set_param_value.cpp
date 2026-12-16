@@ -1,4 +1,9 @@
 #include "model/edits/set_param_value.h"
+#include "base/error.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/params.h"
+#include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 
 #include "host/chains/params.h"
@@ -9,21 +14,32 @@
 #include "model/clip/clip.h" // Clip::getCurrentlyRecordingLinearly (region context)
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/snapshot/param_snapshot.h" // ParamSnapshot::applyPatch
 #include "model/song/song.h"               // engine Song (tc != song comparison)
 #include "model/timeline_counter.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
+#include "project/interpolation.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_automation.h" // DocAutoParam::nodes
-#include "project/song.h"             // Song::resolveParam
+#include "project/param_edit.h"
+#include "project/song.h" // Song::resolveParam
+#include <cstdint>
+#include <optional>
 
 namespace deluge::edits {
 

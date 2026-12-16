@@ -26,6 +26,8 @@
 #include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 #include <atomic>
 #include <cstdint>
 #include <optional>

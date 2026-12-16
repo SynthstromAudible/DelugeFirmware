@@ -1,10 +1,12 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "serialization/value.h"
 
 #include <cstdint>
 #include <string>
+#include <utility>
 
 namespace deluge::edits {
 

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 

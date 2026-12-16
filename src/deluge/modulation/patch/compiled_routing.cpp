@@ -18,8 +18,13 @@
 #include "modulation/patch/compiled_routing.h"
 #include "memory/heaps.h"
 #include "synth/matrix/compiler.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/patch_routing.h"
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <new>
 
 namespace deluge::modulation {

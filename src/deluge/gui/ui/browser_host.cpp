@@ -20,7 +20,18 @@
 ///        browser.
 
 #include "gui/ui/browser_host.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "gui/ui/sound_target.h"
+#include "model/fx/master_channel.h"
+#include "model/lane_owner.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
@@ -62,6 +73,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
@@ -69,6 +81,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::ui {

@@ -7,6 +7,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 

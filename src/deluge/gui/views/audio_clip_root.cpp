@@ -19,7 +19,10 @@
 /// @brief The audio clip view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/audio_clip_root.h"
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
@@ -30,6 +33,7 @@
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include <cstdint>
 
 namespace {
 

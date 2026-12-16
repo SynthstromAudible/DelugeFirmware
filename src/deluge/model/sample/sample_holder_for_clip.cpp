@@ -16,12 +16,15 @@
  */
 
 #include "model/sample/sample_holder_for_clip.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/pitch/fine_tune.h"
 #include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
+#include "storage/audio/audio_file.h"
 #include "util/lookuptables/lookuptables.h"
+#include <cstdint>
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 

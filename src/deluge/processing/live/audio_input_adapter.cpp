@@ -17,6 +17,7 @@
 #include "processing/live/audio_input_adapter.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/sample/stretch_context.h"
+#include <cstdint>
 
 uint32_t AudioInputAdapter::sample_time() const {
 	return AudioEngine::audioSampleTimer;

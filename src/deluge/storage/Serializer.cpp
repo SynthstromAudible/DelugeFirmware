@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
@@ -29,6 +30,8 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/sync.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -36,8 +39,10 @@
 #include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
+#include "util/c_string.h"
 #include "util/functions.h"
 #include "util/try.h"
+#include <cstdint>
 #include <string.h>
 
 /*******************************************************************************

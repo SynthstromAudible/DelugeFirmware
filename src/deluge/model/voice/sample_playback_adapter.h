@@ -16,7 +16,8 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"                         // LoopType / MarkerType
+#include "definitions_cxx.hpp" // LoopType / MarkerType
+#include "dsp/core/fixed_point.h"
 #include "synth/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
 #include "synth/voice/sound_config.h"                  // synth::SourceConfig
 #include <cstdint>

@@ -16,16 +16,23 @@
  */
 
 #include "model/voice/voice_setup.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/voice/voice_part.h"
+#include "model/voice/voice_sample_playback_guide.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "storage/multi_range/multi_range.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/voice_inputs.h"
+#include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <span>
 

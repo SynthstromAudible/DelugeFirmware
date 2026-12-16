@@ -37,8 +37,10 @@
 #include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
+#include "util/c_string.h"
 #include "util/functions.h"
 #include "util/try.h"
+#include <cstdint>
 #include <string.h>
 #include <string>
 

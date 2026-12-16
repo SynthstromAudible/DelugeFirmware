@@ -12,6 +12,7 @@
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
 
 #include <optional>

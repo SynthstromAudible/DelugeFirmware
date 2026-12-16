@@ -19,6 +19,7 @@
 /// @brief A sound's voices as the sound drives them: each step builds what the kernel reads from the sound
 /// (voice_setup.h) and hands it over, and the host the sound's voice pool draws on.
 
+#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
@@ -28,12 +29,25 @@
 #include "model/sample/sample_holder_for_voice.h"
 #include "model/voice/voice_part.h"
 #include "model/voice/voice_setup.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/param_dump.h"
 #include "processing/sound/sound.h"
+#include "storage/audio/audio_file_holder.h"
 #include "storage/wave_table/wave_table.h"
+#include "synth/matrix/matrix_block.h"
+#include "synth/modulation/envelope.h"
+#include "synth/modulation/patch_routing.h"
+#include "synth/sources/source_slot.h"
+#include "synth/voice/voice_clock.h"
+#include "util/exceptions.h"
+#include "util/misc.h"
 #include "util/synth_noise.h"
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <new>
 

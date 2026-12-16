@@ -16,6 +16,13 @@
  */
 
 #include "model/preset_rebase.h"
+#include "base/error.h"
+#include "model/consequence/consequence.h"
+#include "model/edits/reversible_edit.h"
+#include "model/project_bridge/param_tree.h"
+#include "plugin/types/param.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/lane_write_scope.h"
 
 #include "model/action/action.h"
@@ -29,13 +36,24 @@
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_layers.h"
+#include "project/preset_baselines.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
+#include <initializer_list>
+#include <optional>
+#include <span>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::save {
 

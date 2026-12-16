@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/lane_view.h"
+#include "project/param_layers.h"
 #include <cstdint>
 
 class ParamCollection;

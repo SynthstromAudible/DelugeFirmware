@@ -1,5 +1,8 @@
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "base/error.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 
 #include "definitions_cxx.hpp"
@@ -17,11 +20,16 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
 #include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace deluge::gui::shell_host {
 namespace {

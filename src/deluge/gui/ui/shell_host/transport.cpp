@@ -1,9 +1,12 @@
+#include "ui/scenes/bind/ports/transport.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 
+#include <cstdint>
 #include <optional>
 #include <utility>
 

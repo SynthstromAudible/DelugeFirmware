@@ -2,6 +2,7 @@
 /// @brief The host's `KeyboardFacts`, and the keyboard's note colours, incoming-note highlights and recording tick
 ///        square, which the legacy keyboard reads from here too, so each has one copy.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_runtime.h"
@@ -17,10 +18,19 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "music/pitch.h"
+#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/sound_menu_open.h"
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace deluge::gui::shell_host {
 

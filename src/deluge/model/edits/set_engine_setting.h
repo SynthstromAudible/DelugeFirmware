@@ -1,13 +1,16 @@
 #pragma once
 
+#include "base/error.h"
 #include "instruments/classic/codec.h"
 #include "model/edits/edit.h"
+#include "plugin/plugin.h"
 #include "project/instrument_slot.h"
 #include "serialization/value.h"
 
 #include <expected>
 #include <string>
 #include <string_view>
+#include <utility>
 
 class Song;
 class Sound;

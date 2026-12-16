@@ -16,10 +16,13 @@
  */
 #pragma once
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/cable_structure.h"
 #include "project/lane_view.h"
 #include "project/node_state.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "synth/modulation/cable.h"
 
 #include <atomic>

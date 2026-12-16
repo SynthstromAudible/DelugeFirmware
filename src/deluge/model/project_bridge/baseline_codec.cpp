@@ -16,6 +16,9 @@
  */
 
 #include "model/project_bridge/baseline_codec.h"
+#include "definitions_cxx.hpp"
+#include "plugin/types/param.h"
+#include "project/baselines.h"
 #include "project/lane_write_scope.h"
 
 #include "base/panic.h"
@@ -33,17 +36,25 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString, stringToSource
+#include "util/misc.h"
 
 #include <algorithm>
 #include <charconv>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace deluge::bridge {
 

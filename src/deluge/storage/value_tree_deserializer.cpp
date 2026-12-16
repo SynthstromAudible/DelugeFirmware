@@ -17,10 +17,15 @@
 
 #include "storage/value_tree_deserializer.h"
 
+#include "base/error.h"
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 
 #include <charconv>
+#include <cstdint>
 #include <cstring>
+#include <string>
+#include <system_error>
 
 // Defined in storage_manager.cpp; forward-declared here to keep this lean adapter free of the
 // FatFS-heavy storage_manager.h. tryReadingFirmwareTagFromFile sets it, exactly as XMLDeserializer does.

@@ -16,6 +16,7 @@
  */
 
 #include "gui/waveform/waveform_renderer.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "io/debug/log.h"
@@ -27,7 +28,9 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/views/waveform/peaks.h"
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
 #include <libdeluge/scheduler.h>
 #include <limits>

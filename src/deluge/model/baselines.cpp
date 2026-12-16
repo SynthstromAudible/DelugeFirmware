@@ -18,15 +18,22 @@
 #include "model/baselines.h"
 
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <type_traits>
 #include <utility>

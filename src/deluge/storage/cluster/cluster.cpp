@@ -16,6 +16,9 @@
  */
 
 #include "storage/cluster/cluster.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
@@ -26,6 +29,7 @@
 #include "deluge_storage_resource.h" // resource manager: manager-owned clusters lease instead of queueing
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <type_traits>
 

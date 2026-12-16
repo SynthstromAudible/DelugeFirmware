@@ -16,8 +16,12 @@
  */
 
 #include "memory/alloc_metadata.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "libdeluge/system.h"
 #include "util/structural_edit_probe.h"
+#include <cstddef>
+#include <cstdint>
 
 #if MEM_GUARD
 

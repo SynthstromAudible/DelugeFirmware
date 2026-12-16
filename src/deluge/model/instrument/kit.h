@@ -18,17 +18,31 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <string_view>
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "midi/device.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/rendering_drums.h"
+#include "model/output.h"
 #include "modulation/arpeggiator.h"
+#include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
 #include "util/containers.h"
 #include "util/functions.h"
 class InstrumentClip;

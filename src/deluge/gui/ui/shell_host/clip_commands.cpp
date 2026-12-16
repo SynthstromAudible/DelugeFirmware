@@ -5,7 +5,10 @@
 /// The clip screen's own movements a command asks for stay the clip root's (`instrument_clip_root.h`): its zoom and the
 /// menu note editors' entries.
 
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
 
@@ -32,6 +35,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/scale_change_request.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
@@ -39,10 +43,12 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"

@@ -20,6 +20,7 @@
 #include "project/topology/ids.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <utility>
 #include <vector>

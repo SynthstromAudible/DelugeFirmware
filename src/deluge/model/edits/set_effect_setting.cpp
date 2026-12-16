@@ -1,7 +1,11 @@
 #include "model/edits/set_effect_setting.h"
 
+#include "base/error.h"
 #include "effects/chain.h"
 #include "effects/settings.h"
+#include "effects/state.h"
+#include "model/edits/edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/main_values.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -9,8 +13,11 @@
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "project/fx_chain.h"
 
 #include <algorithm>
+#include <optional>
+#include <string_view>
 
 namespace deluge::edits {
 

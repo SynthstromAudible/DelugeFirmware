@@ -5,6 +5,7 @@
 #include "storage/byte_channel.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace deluge::gui::save {
 

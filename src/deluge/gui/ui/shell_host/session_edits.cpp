@@ -3,8 +3,18 @@
 ///        session view ran for its create, clone, remove, convert, overdub and arrangement-insert gestures, moved here
 ///        so the view and the session scene run one copy.
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
+#include "gui/ui/ui.h"
+#include "memory/heaps.h"
+#include "model/edits/reversible_edit.h"
+#include "model/topology/instance_list.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/playback_mode.h"
 #include "project/lane_write_scope.h"
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -46,8 +56,14 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/next_free_channel.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_menus.h"
+#include "ui/scenes/services/follow.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
@@ -55,9 +71,13 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <new>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace deluge::gui::session_model {
 

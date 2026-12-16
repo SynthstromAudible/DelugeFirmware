@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -8,6 +9,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
+#include "project/clip_address.h"
 
 #include <cstdint>
 

@@ -17,11 +17,16 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // Error
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
+#include "plugin/plugin.h"
 #include "project/instrument_slot.h"
+#include "serialization/firmware_version.h"
+#include "serialization/value.h"
 
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>

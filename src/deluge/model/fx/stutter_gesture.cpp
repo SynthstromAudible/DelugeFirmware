@@ -16,16 +16,24 @@
  */
 
 #include "model/fx/stutter_gesture.h"
+#include "base/error.h"
+#include "effects/chain_core.h"
+#include "effects/state.h"
+#include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_ui.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "project/owner_key.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::model {
 

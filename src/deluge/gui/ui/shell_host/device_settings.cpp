@@ -1,4 +1,5 @@
 #include "project/device_settings.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_action_dispatch.h"
@@ -14,6 +15,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
+#include "libdeluge/usb.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "music/scales.h"
@@ -26,15 +28,19 @@
 #include "processing/stem_export/stem_export.h"
 #include "project/features.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/bind/ports/device_settings.h"
 #include "util/value_scaling.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {

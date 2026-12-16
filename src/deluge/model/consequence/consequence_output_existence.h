@@ -19,6 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
+#include <cstddef>
+#include <cstdint>
 
 class Output;
 

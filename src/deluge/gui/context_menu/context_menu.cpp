@@ -16,13 +16,18 @@
  */
 
 #include "gui/context_menu/context_menu.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/ui.h"
+#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "storage/flash_storage.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::gui {
 

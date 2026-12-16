@@ -2,6 +2,8 @@
 #include "music/note_length.h"
 #include "plugin/types/display_mapping.h"
 
+#include <cstdint>
+#include <etl/string.h>
 #include <utility>
 
 int32_t wrapSwingIntervalSyncLevel(int32_t value) {

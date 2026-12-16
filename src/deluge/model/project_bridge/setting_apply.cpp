@@ -16,6 +16,12 @@
  */
 
 #include "model/project_bridge/setting_apply.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "libdeluge/system.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
@@ -34,6 +40,7 @@
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/sync.h"
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -41,10 +48,16 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "util/comparison.h"
 #include "util/notify.h"
+#include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::bridge {
 

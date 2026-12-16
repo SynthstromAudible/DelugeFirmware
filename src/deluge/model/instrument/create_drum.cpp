@@ -3,6 +3,7 @@
 
 #include "model/instrument/create_drum.h"
 
+#include "base/error.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +18,7 @@
 
 #include <new>
 #include <string>
+#include <utility>
 
 namespace deluge::model {
 

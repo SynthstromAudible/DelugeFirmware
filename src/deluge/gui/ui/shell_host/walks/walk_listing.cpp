@@ -1,8 +1,12 @@
 #include "gui/ui/shell_host/walks/walk_listing.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include <cstddef>
+#include <string_view>
 
 namespace deluge::gui::shell_host {
 

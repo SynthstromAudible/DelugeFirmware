@@ -17,18 +17,24 @@
 
 #include "model/sample/pitch_scan.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "deluge_storage_sample_reader.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/clock.h" // deluge_clock_now
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
+#include "model/sample/sample_reader_bridge.h"
 #include "processing/engines/audio_engine.h"
 #include "util/lookuptables/lookuptables.h" // hanningWindow
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <optional>
 
 namespace deluge::sample {
 

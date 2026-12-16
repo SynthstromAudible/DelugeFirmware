@@ -2,6 +2,8 @@
 /// @brief The host's song-browser ports: the song loader, the song saver and the song preview reader, each over the
 ///        legacy machine that does the work.
 
+#include "base/error.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
@@ -17,15 +19,25 @@
 #include "libdeluge/file_prefix.h"
 #include "model/song/song.h"
 #include "storage/document_format.h"
+#include "storage/save_dispatch.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "util/boot.h"
 #include "util/notify.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::gui::shell_host {
 namespace {

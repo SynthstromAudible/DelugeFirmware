@@ -1,9 +1,13 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 
 namespace deluge::edits {

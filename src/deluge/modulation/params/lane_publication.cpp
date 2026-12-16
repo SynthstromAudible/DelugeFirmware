@@ -16,12 +16,20 @@
  */
 
 #include "modulation/params/lane_publication.h"
+#include "base/function_ref.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/address_index.h"
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -50,6 +58,10 @@
 #include "processing/sound/sound_drum.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "util/spsc_ring.h"
 
 #include <algorithm>

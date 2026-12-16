@@ -12,7 +12,10 @@
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 

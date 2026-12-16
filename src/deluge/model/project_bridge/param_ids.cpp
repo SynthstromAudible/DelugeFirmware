@@ -17,6 +17,11 @@
 
 #include "model/project_bridge/param_ids.h"
 
+#include "model/project_bridge/owner_plugin.h"
+#include "modulation/params/param.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "ui/controls/follow.h"
 
 #include "arp/params.h"
@@ -28,6 +33,8 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 

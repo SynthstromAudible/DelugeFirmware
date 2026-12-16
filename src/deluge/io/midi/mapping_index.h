@@ -22,16 +22,21 @@
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
+#include "midi/protocol/expression_config.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "ui/controls/takeover.h"
 #include "util/containers.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <ranges>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 class Song;

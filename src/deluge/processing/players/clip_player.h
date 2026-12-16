@@ -25,7 +25,10 @@
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
+#include "processing/players/set_kind.h"
+#include "project/lane_play.h"
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>

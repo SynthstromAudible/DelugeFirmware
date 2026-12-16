@@ -16,7 +16,12 @@
  */
 
 #pragma once
+#include "board_config.h"
 #include "libdeluge/midi_io.h" // DelugeMidiPort
+#include "midi/endpoint.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/group_protocol.h"
+#include <cstdint>
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"

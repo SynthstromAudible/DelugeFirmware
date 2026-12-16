@@ -17,8 +17,11 @@
 
 #pragma once
 
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
+#include "libdeluge/types.h"
 #include "model/sample/pitch_results.h"
+#include <cstddef>
 #include <optional>
 
 #include "definitions_cxx.hpp"
@@ -26,6 +29,7 @@
 #include "model/sample/sample_length_sentinel.h"
 #include "model/sample/sample_perc_cache_zone.h"
 #include "storage/audio/audio_file.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/convert.h"
 #include "storage/audio/stream/sample_stream.h"
 #include "storage/cluster/cluster.h" // Cluster::size_magnitude, for geometricClusterCount()
@@ -34,6 +38,8 @@
 #include "util/functions.h"
 #include <array>
 #include <cstdint>
+#include <span>
+#include <string>
 
 /// A sample's waveform peak index (`deluge_storage_sample_peaks.h`).
 struct DelugePeakIndex;

@@ -23,6 +23,7 @@
 #include "memory/fast_allocator.h"
 #include "memory/object_pool.h"
 #include "model/output.h"
+#include "model/sample/sample_recorder.h"
 #include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
@@ -31,6 +32,7 @@
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 #include <atomic>
+#include <clap/plugin.h>
 #include <cstddef>
 #include <cstdint>
 #include <libdeluge/scheduler.h>

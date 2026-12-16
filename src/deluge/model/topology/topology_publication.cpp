@@ -17,17 +17,22 @@
 
 #include "model/topology/topology_publication.h"
 
+#include "model/clip/clip_array.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_generation.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #ifdef DELUGE_HOST
 #include "model/clip/clip.h"

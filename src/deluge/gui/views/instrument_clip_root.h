@@ -20,6 +20,7 @@
 /// @brief The instrument clip view, `InstrumentClipScene` hosted on the shared shell as a root view, and what the code
 ///        outside the view asks of it.
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/colour/rgb.h"
 #include "gui/ui/shell_root_view.h"

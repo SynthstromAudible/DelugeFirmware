@@ -16,12 +16,14 @@
  */
 
 #include "model/clip/instrument_clip_minder.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -30,6 +32,7 @@
 #include "io/midi/midi_transpose.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
+#include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/change_scale.h"
@@ -37,6 +40,7 @@
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/move_mod_knob_cc.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
@@ -49,15 +53,27 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "music/scales.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/etl_string.h"
+#include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
+#include <cstdint>
 #include <cstring>
+#include <etl/string.h>
 #include <string.h>
+#include <string>
 
 using namespace deluge;
 

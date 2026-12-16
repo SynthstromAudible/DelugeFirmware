@@ -21,6 +21,7 @@
 #include "model/edits/reversible_edit.h"
 #include "playback/mode/playback_mode.h"
 #include "project/topology/ids.h"
+#include <cstdint>
 #include <optional>
 
 namespace deluge::model {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "memory/heaps.h"
 #include "model/action/step_owner.h"
 #include "model/edits/edit.h"

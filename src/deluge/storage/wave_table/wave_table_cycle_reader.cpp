@@ -16,11 +16,16 @@
  */
 
 #include "storage/wave_table/wave_table_cycle_reader.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "deluge_storage_sample_reader.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/wavetable/band_builder.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/file_byte_source.h"
 #include "storage/cluster/cluster.h"
 #include "util/audio_format_helpers.h"
@@ -28,7 +33,9 @@
 #include <algorithm>
 #include <bit>
 #include <cassert>
+#include <cstdint>
 #include <cstring>
+#include <span>
 
 namespace {
 

@@ -16,6 +16,8 @@
  */
 
 #pragma once
+#include "board_layout.hpp"
+#include "dsp/core/fixed_point.h"
 #include "music/accidentals.h"
 
 #include "base/notify/notice_queue.h"
@@ -44,14 +46,22 @@
 #include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "util/c_string.h"
 #include "util/containers.h"
 #include "util/etl_string.h"
 #include <atomic>
+#include <cstdint>
+#include <etl/string.h>
 #include <optional>
+#include <span>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 class MidiCommand;
 namespace deluge::storage {

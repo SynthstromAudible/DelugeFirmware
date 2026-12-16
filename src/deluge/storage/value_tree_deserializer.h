@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "base/panic.h"
 #include "storage/deserializer.h"
 #include "storage/value.h"

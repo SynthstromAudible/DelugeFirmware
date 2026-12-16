@@ -17,6 +17,10 @@
 
 #include "modulation/params/staged_repeat.h"
 
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
@@ -35,6 +39,9 @@
 #include "project/param_edit.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 
 namespace deluge::modulation {
 

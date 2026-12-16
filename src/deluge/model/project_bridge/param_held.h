@@ -20,10 +20,12 @@
 #include "base/function_ref.h"
 #include "modulation/params/param_manager.h" // ParamManager (stored by value)
 #include "project/backed_params.h"           // BackedParamKey
-#include "util/containers.h"                 // deluge::fast_map
+#include "project/param_address.h"
+#include "util/containers.h" // deluge::fast_map
 #include <cstdint>
 #include <list>
 #include <optional>
+#include <utility>
 #include <variant>
 
 class Clip;

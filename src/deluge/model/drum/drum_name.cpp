@@ -18,6 +18,7 @@
 #include "model/drum/drum_name.h"
 #include <cstdint>
 #include <string.h>
+#include <string_view>
 
 DrumName::DrumName(std::string_view newName) {
 	next = nullptr;

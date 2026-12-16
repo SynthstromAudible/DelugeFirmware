@@ -1,8 +1,14 @@
 #include "model/edits/set_euclidean_events.h"
 
+#include "base/error.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp" // kDefaultLiftValue
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
@@ -13,6 +19,13 @@
 #include "model/project_bridge/row_target.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "project/param_address.h"
+#include "util/container/ordered_pos_vector.h"
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace deluge::edits {
 

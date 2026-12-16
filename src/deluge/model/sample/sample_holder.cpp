@@ -16,14 +16,22 @@
  */
 
 #include "model/sample/sample_holder.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "deluge_storage_sample_reader.h"
 #include "hid/display/display.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "storage/audio/audio_file_holder.h"
 #include "util/functions.h"
+#include <algorithm>
+#include <cstdint>
 
 static DelugeLoadMode loadModeFor(int32_t clusterLoadInstruction) {
 	switch (clusterLoadInstruction) {

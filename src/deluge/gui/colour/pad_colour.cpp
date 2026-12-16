@@ -1,7 +1,9 @@
 #include "gui/colour/pad_colour.h"
 
 #include "gui/colour/colour.h"
+#include "storage/flash_storage.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace deluge::gui {

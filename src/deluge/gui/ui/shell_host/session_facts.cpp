@@ -2,8 +2,14 @@
 /// @brief The host's `SessionFacts`: the session clips, the grid's tracks, the sections and the resting screen, read
 ///        from the song and the transport as legacy's session view reads them.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "playback/mode/playback_mode.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/global_controls.h"
 
 #include "definitions_cxx.hpp"
@@ -29,11 +35,14 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 
+#include <cstdint>
 #include <etl/string.h>
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 #include <span>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 

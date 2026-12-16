@@ -27,6 +27,7 @@
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 

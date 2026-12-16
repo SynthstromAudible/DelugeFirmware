@@ -17,6 +17,7 @@
 
 #include "gui/ui/sound_target.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "instruments/classic/words.h"
 #include "model/clip/audio_clip.h"
@@ -33,13 +34,17 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
+#include "processing/ranges_retype.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "project/param_address.h"
 #include "storage/multi_range/multi_range.h"
 
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <string>

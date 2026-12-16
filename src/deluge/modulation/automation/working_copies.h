@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/channel/working_copy_table.h"
 

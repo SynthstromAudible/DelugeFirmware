@@ -16,11 +16,13 @@
  */
 #pragma once
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/project_bridge/lane_target.h"
 
+#include <cstddef>
 #include <cstdint>
 
 /// How the interaction tier moves the playhead while the render can tick.

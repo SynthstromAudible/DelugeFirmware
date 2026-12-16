@@ -16,7 +16,10 @@
  */
 
 #include "modulation/midi/midi_param_vector.h"
+#include "modulation/midi/midi_param.h"
 #include "modulation/params/param_collection.h"
+#include "project/param_layers.h"
+#include <cstdint>
 #include <iterator>
 
 MIDIParam* MIDIParamVector::getParamFromCC(int32_t cc) {

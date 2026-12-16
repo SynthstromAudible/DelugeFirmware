@@ -16,7 +16,12 @@
  */
 
 #include "gui/ui/browser/folder_import.h"
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
@@ -38,9 +43,12 @@
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/sample/pitch_scan.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "music/pitch.h"
@@ -48,14 +56,23 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/param_address.h"
+#include "runtime/app_loop.h"
+#include "serialization/value.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
+#include <utility>
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;

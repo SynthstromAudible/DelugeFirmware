@@ -5,6 +5,8 @@
 
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_knobs.h"
@@ -29,10 +31,12 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include <cstdint>
 #include <optional>
 #include <utility>
 

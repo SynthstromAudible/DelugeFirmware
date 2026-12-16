@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "deluge.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host/shell_host.h"

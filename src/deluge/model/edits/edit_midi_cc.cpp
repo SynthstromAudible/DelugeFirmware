@@ -17,11 +17,15 @@
 
 #include "model/edits/edit_midi_cc.h"
 
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h" // alloc_sdram
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_cc_delta.h"
+#include "model/edits/midi_cc_model.h"
+#include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
+#include "project/param_address.h"
 
 #include <new>
 #include <utility>

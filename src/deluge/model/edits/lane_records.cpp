@@ -1,15 +1,29 @@
 #include "model/edits/lane_records.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_states.h"
+#include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/baselines.h"
+#include "project/lane_records.h"
+#include "project/node_state.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_edit.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <iterator>
+#include <optional>
+#include <span>
 #include <utility>
+#include <vector>
 
 namespace deluge::edits {
 

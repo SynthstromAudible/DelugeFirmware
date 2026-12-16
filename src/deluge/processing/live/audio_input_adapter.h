@@ -17,6 +17,7 @@
 #pragma once
 
 #include "synth/sources/input/audio_input_port.h" // synth::AudioInputPort
+#include <cstdint>
 
 /// @brief The firmware adapter behind @ref deluge::synth::AudioInputPort: exposes AudioEngine's live-input ring,
 /// frame clock and plug-state to the (library) live-input DSP.

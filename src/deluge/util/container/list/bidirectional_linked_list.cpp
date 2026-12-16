@@ -16,9 +16,12 @@
  */
 
 #include "util/container/list/bidirectional_linked_list.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "storage/cluster/cluster.h"
+#include <cstdint>
 
 BidirectionalLinkedList::BidirectionalLinkedList() {
 	first = &endNode;

@@ -27,6 +27,7 @@
 #include "model/sample/sample_playback_guide.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
 #include "project/doc_clip.h"
 #include "project/owner_plugin.h"
 #include "project/topology/topology.h"

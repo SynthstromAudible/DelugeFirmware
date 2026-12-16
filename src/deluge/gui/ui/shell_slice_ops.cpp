@@ -16,10 +16,13 @@
  */
 
 #include "gui/ui/shell_slice_ops.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/slice_core.h"
+#include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
@@ -27,14 +30,19 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace deluge::gui::ui {
 

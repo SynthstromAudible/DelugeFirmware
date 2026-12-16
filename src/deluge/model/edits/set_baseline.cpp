@@ -16,6 +16,11 @@
  */
 
 #include "model/edits/set_baseline.h"
+#include "base/error.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "plugin/types/param.h"
+#include "project/baseline_address.h"
 #include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
@@ -25,11 +30,14 @@
 #include "modulation/params/structure_follow.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baselines.h"
+#include "project/param_address.h"
 #include "project/param_layers.h"
 #include "project/song.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <expected>
 #include <iterator>
 #include <limits>
 #include <span>
