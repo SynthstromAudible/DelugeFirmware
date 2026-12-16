@@ -20,6 +20,7 @@
 #include "model/edits/clip_edits.h"
 #include "playback/recording_pass.h"
 #include "project/lane_write_scope.h"
+#include "project/version_capture.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -32,6 +33,7 @@
 #include "model/consequence/consequence_edit.h"
 #include "model/consequence/consequence_overdub_begun.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
@@ -39,6 +41,7 @@
 #include "playback/playback_handler.h"
 #include "project/containers.h"
 #include "project/song.h"
+#include "util/exceptions.h"
 
 #include <algorithm>
 #include <array>
@@ -367,20 +370,22 @@ void commit_instance_copies(::Song& song) {
 		Output& output = *slot.payload.output;
 		const project::TrackId track{output.id().value_or(0)};
 		Action* record_step = nullptr;
-		const auto record = [&](std::expected<edits::Inverse, Error>& inverse) {
+		// Applies @p edit; an undoable one's track versions either side go to the pass's step
+		const auto apply_noted = [&](edits::ReversibleEdit& edit, bool undoable) {
+			project::VersionCapture frame{song.project, undoable ? project::VersionCapture::Keeps::Versions
+			                                                     : project::VersionCapture::Keeps::Nothing};
+			const bool applied = edit.apply(ctx).has_value();
+			project::CapturedVersions taken = frame.take();
+			if (!applied || taken.empty()) {
+				return applied;
+			}
 			if (record_step == nullptr) {
 				record_step = actionLogger.step_for(ActionType::RECORD, playback::current_pass());
 			}
-			if (record_step == nullptr || !inverse || !*inverse) {
-				return;
+			if (record_step != nullptr) {
+				edits::record_pairs(*record_step, std::move(taken));
 			}
-			ConsequenceRecord made = make_consequence<ConsequenceEdit>(std::move(*inverse));
-			if (made) {
-				record_step->add_consequence(std::move(made));
-			}
-			else {
-				actionLogger.note_record_failed();
-			}
+			return applied;
 		};
 		std::array<std::optional<project::InstanceId>, kTakeEntries> applied{};
 		for (uint8_t i = 0; i < count; i++) {
@@ -389,10 +394,7 @@ void commit_instance_copies(::Song& song) {
 			if (entry.removed) {
 				if (entry.applied) {
 					edits::RemoveInstance remove{track, *entry.applied};
-					std::expected<edits::Inverse, Error> inverse = remove.apply(ctx);
-					if (inverse && entry.undoable) {
-						record(inverse);
-					}
+					(void)apply_noted(remove, entry.undoable);
 				}
 				continue;
 			}
@@ -401,22 +403,15 @@ void commit_instance_copies(::Song& song) {
 			}
 			if (!entry.applied) {
 				edits::AddInstance add{track, {.clip = clip_id(entry.clip), .pos = entry.pos, .length = entry.length}};
-				std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
-				if (inverse) {
+				// after its clip's addition, in the same step: undo takes the instance out first
+				if (apply_noted(add, entry.undoable)) {
 					applied[i] = add.added();
-					if (entry.undoable) {
-						record(
-						    inverse); // after its clip's addition, in the same step: undo takes the instance out first
-					}
 				}
 				continue;
 			}
 			if (entry.length != entry.applied_length || entry.clip != entry.applied_clip) {
 				edits::SetInstanceClip set{track, *entry.applied, clip_id(entry.clip), entry.length};
-				std::expected<edits::Inverse, Error> inverse = set.apply(ctx);
-				if (inverse && entry.undoable) {
-					record(inverse);
-				}
+				(void)apply_noted(set, entry.undoable);
 			}
 		}
 		// What the store now holds, and the entries it holds whole leave the copy (their ids kept for the take's undo)
@@ -495,18 +490,24 @@ void finish_take(::Song& song) {
 				}
 			}
 		}
-		for (const Added& added : g_added) {
-			const project::TrackId track{added.output->id().value_or(0)};
-			for (const project::InstanceId id : added.ids) {
-				ConsequenceRecord made =
-				    make_consequence<ConsequenceEdit>(edits::make_inverse<edits::RemoveInstance>(track, id));
-				if (made) {
-					step->add_consequence(std::move(made));
+		// Each track the take added to, as its versions: before, the track without the take's instances
+		project::CapturedVersions taken;
+		try {
+			for (const Added& added : g_added) {
+				const project::TrackId track{added.output->id().value_or(0)};
+				project::Shared<project::Track> now = song.project.topology.track_version(track);
+				if (!now || added.ids.empty()) {
+					continue;
 				}
-				else {
-					actionLogger.note_record_failed();
-				}
+				taken.tracks.push_back(
+				    {.key = track, .before = edits::without_instances(*now, added.ids), .after = std::move(now)});
 			}
+		} catch (deluge::exception&) {
+			actionLogger.note_record_failed();
+			taken = {};
+		}
+		if (!taken.empty()) {
+			edits::record_pairs(*step, std::move(taken));
 		}
 	}
 	g_added.clear();

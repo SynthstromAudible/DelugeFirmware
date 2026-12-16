@@ -15,11 +15,16 @@ namespace deluge::edits {
 namespace {
 
 /// @return What a record holding @p live goes back to by @p before and @p after: @p before where it holds @p after
-///         (or already holds @p before), else @p live with the parts the step changed taken back; none for a clash.
+///         (or already holds @p before), by value, else @p live with the parts the step changed taken back; none for a
+///         clash.
 template <class T>
 [[nodiscard]] std::optional<project::Shared<T>>
 outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live) {
-	if (live == after || live == before) {
+	// A record written since to the value it held is at that version still (a write that copied and changed nothing)
+	const auto holds = [&](const project::Shared<T>& version) {
+		return live == version || (live && version && *live == *version);
+	};
+	if (holds(after) || holds(before)) {
 		return before;
 	}
 	if (!before || !after || !live) {
