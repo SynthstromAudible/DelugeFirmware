@@ -577,7 +577,9 @@ def disassemble(objdump: str, elf: str, nm_text: str) -> str:
 
 
 # A named module's attachment in a demangled name: `@` and the module name, with a partition after a single colon.
-ATTACHMENT = re.compile(r"@[A-Za-z_][\w.]*(?::(?!:)[A-Za-z_][\w.]*)?(?=::|[(<\s,)]|$)")
+ATTACHMENT = re.compile(
+    r"@[A-Za-z_][\w.]*(?::(?!:)[A-Za-z_][\w.]*)?(?=::|[(<>\s,)&*\[\]]|$)"
+)
 
 
 def compose(outer, inner):

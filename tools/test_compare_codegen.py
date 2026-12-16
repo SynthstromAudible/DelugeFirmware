@@ -2229,6 +2229,26 @@ class ModuleAttachments(unittest.TestCase):
             "deluge::music::western::spell(int)",
         )
 
+    def test_an_attachment_inside_template_arguments_is_dropped(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "std::operator==<deluge::music::ScaleId@deluge.music, deluge::music::UserScale@deluge.music>"
+            ),
+            "std::operator==<deluge::music::ScaleId, deluge::music::UserScale>",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "std::optional<deluge::music::Key@deluge.music&>::value() const&"
+            ),
+            "std::optional<deluge::music::Key&>::value() const&",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "f(deluge::music::Key@deluge.music*, deluge::music::Key@deluge.music[2])"
+            ),
+            "f(deluge::music::Key*, deluge::music::Key[2])",
+        )
+
     def test_a_demangled_name_without_one_is_unchanged(self):
         self.assertEqual(
             compare_codegen.strip_attachments("deluge::dsp::f(int)"),
