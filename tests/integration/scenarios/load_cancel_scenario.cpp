@@ -87,13 +87,13 @@ DELUGE_SCENARIO_DECLARE(load_cancel);
 
 namespace {
 
-using deluge::gui::CancelResult;
 using deluge::gui::instrumentLoad;
 using deluge::gui::LoadTicket;
 using deluge::harness::guestTick;
 using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;
 using deluge::scenarios::WaitState;
+using deluge::storage::CancelResult;
 using deluge::ui::scenes::preset_load::preset_load_scene;
 
 /// The presets, written through the firmware's serialisers once the boot song has its synth; each names a sample of

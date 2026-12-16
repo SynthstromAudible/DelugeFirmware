@@ -28,6 +28,7 @@ src/deluge/gui/ui/shell_host/note_writes.cpp	interaction-model-stacks	15
 src/deluge/gui/ui/shell_host/pattern_load_port.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/preset_load_port.cpp	host-drives-clip-root	3
 src/deluge/gui/ui/shell_host/root_views.cpp	host-drives-clip-root	2
+src/deluge/gui/ui/shell_host/song_actions_port.cpp	host-drives-clip-root	2
 src/deluge/gui/ui/shell_host/song_clip_timeline.cpp	host-drives-clip-root	1
 src/deluge/gui/ui/shell_host/track_audition.cpp	interaction-model-stacks	4
 src/deluge/gui/ui/shell_host/track_edits.cpp	interaction-model-stacks	4
@@ -314,13 +315,6 @@ src/deluge/storage/load/preset_load_session.cpp	model-calls-ui	1
 src/deluge/storage/load/randomize_drums.cpp	engines-no-ui	6
 src/deluge/storage/load/randomize_drums.cpp	engines-raise-outcomes	3
 src/deluge/storage/load/randomize_drums.cpp	model-calls-ui	5
-src/deluge/storage/load/song_actions.cpp	engines-no-ui	6
-src/deluge/storage/load/song_actions.cpp	engines-raise-outcomes	1
-src/deluge/storage/load/song_actions.cpp	host-drives-clip-root	2
-src/deluge/storage/load/song_actions.cpp	model-calls-ui	3
-src/deluge/storage/load/song_loader.cpp	engines-no-ui	27
-src/deluge/storage/load/song_loader.cpp	engines-raise-outcomes	15
-src/deluge/storage/load/song_loader.cpp	model-calls-ui	19
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
 src/deluge/storage/storage_manager.cpp	notices-outside-ui	4
 src/deluge/util/functions.h	model-calls-ui	1

@@ -91,6 +91,10 @@
 #include <optional>
 #include <string>
 
+using deluge::storage::load::recordLastOpened;
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoader;
+
 using deluge::storage::save::documentSaver;
 using deluge::storage::save::songSaver;
 
@@ -448,7 +452,7 @@ void runTick() {
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool browserStayed = getCurrentUI() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
-		const deluge::gui::CancelResult idle = songLoader.cancelLoad();
+		const deluge::storage::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",
 		       songKept ? 1 : 0, playing ? 1 : 0, browserStayed ? 1 : 0, songLoader.loadInFlight() ? 1 : 0, parked,
 		       static_cast<int>(idle));
@@ -458,7 +462,7 @@ void runTick() {
 		if (parked != 0) {
 			g_report.fail("CANCEL the parked staging buffer was not freed once the byte channel let it go");
 		}
-		if (idle != deluge::gui::CancelResult::Stale) {
+		if (idle != deluge::storage::CancelResult::Stale) {
 			g_report.fail("CANCEL a cancel with no load in flight was not Stale");
 		}
 		const bool settingsWritten = fileExists(kSettingsPath);
@@ -485,10 +489,10 @@ void runTick() {
 		if (!g_refuseTried && SongLoadChannelProbe::pastStaging()) {
 			g_refuseTried = true;
 			const int32_t phase = SongLoadChannelProbe::phase();
-			const deluge::gui::CancelResult result = songLoader.cancelLoad();
+			const deluge::storage::CancelResult result = songLoader.cancelLoad();
 			const bool carriesOn = songLoader.loadInFlight() && SongLoadChannelProbe::pastStaging();
 			printf("SL-REFUSED phase=%d result=%d carriesOn=%d\n", phase, static_cast<int>(result), carriesOn ? 1 : 0);
-			if (result != deluge::gui::CancelResult::Refused || !carriesOn) {
+			if (result != deluge::storage::CancelResult::Refused || !carriesOn) {
 				g_report.fail("REFUSED a cancel past STAGE was not refused, or stopped the load");
 			}
 		}
@@ -687,12 +691,12 @@ void runTick() {
 		const uint8_t modeBefore = currentUIMode;
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
-		const deluge::gui::CancelResult result = songLoader.cancelLoad();
+		const deluge::storage::CancelResult result = songLoader.cancelLoad();
 		const bool dropped = !songLoader.loadInFlight() && !songLoader.listingNextSong();
 		const bool animation = deluge::base::notify::working_up();
 		printf("SL-NEXT-CANCEL listing=%d result=%d dropped=%d animation=%d\n", listing ? 1 : 0,
 		       static_cast<int>(result), dropped ? 1 : 0, animation ? 1 : 0);
-		if (!listing || result != deluge::gui::CancelResult::Cancelled || !dropped || animation
+		if (!listing || result != deluge::storage::CancelResult::Cancelled || !dropped || animation
 		    || currentUIMode != modeBefore) {
 			g_report.fail("NEXT-CANCEL a cancel while NEXT_SONG listed did not drop it with nothing shown");
 		}
@@ -973,7 +977,7 @@ void runTick() {
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		const bool dropped = !songLoader.loadInFlight() && !songLoader.listingNextSong();
 		printf("SL-NEXT-CLEAR listing=%d dropped=%d\n", listing ? 1 : 0, dropped ? 1 : 0);
 		if (!listing || !dropped) {

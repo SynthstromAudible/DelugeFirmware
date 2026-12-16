@@ -16,23 +16,30 @@
  */
 
 #include "storage/load/song_loader.h"
+
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "libdeluge/scheduler.h"
+#include "memory/heaps.h"
 #include "model/fx/chain_params.h"
+#include "project/metadata.h"
+#include "project/song.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/value_tree_deserializer.h"
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #endif
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <new>
+#include <span>
+#include <utility>
+
 #include "board_config.h"            // PLACE_SDRAM_BSS
 #include "deluge_storage_resource.h" // deluge_resource_loader_has_lowest
-#include "extern.h"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -50,22 +57,22 @@
 #include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "util/notify.h"
-#include "util/try.h"
+#include "util/outcome.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
+namespace deluge::storage::load {
 
 PLACE_SDRAM_DATA SongLoader songLoader{};
 
-char loopsRemainingText[] = "Loops remaining: xxxxxxxxxxx";
-
-extern void setUIForLoadedSong(Song* song);
-extern void setUIForNewSong(Song* song);
-extern void setupBlankSong();
-
 using namespace deluge::gui;
+using deluge::base::notify::ArmOutcome;
+using deluge::base::notify::ArmState;
+using deluge::base::notify::Document;
+using deluge::base::notify::FlagOutcome;
+using deluge::base::notify::FollowUp;
+using deluge::base::notify::GateOutcome;
+using deluge::base::notify::GateOwner;
+using deluge::base::notify::LoopsOutcome;
+using deluge::base::notify::OutcomeKind;
 
 /// How long a load waits for the sample loader to settle before swapping anyway: a backstop so a card
 /// that never settles still lets the song through.
@@ -86,7 +93,7 @@ void SongLoader::failStage(Error error) {
 	activeDeserializer = stagingPrevious_;
 	releaseSongStaging();
 	stageFailure_ = error;
-	deluge::base::notify::notice(error);
+	error_ = error;
 	endLoad(SongLoadOutcome::NotLoaded);
 }
 
@@ -103,27 +110,22 @@ std::string_view SongLoader::stagedName() const {
 	return leaf.substr(0, leaf.rfind('.'));
 }
 
-ActionResult SongLoader::loadButtonAction(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-	if (b != LOAD && b != SELECT_ENC) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
+void SongLoader::loadButtonAction(bool on) {
 	// Released with every essential sample loaded: the swap the load is waiting on can be armed.
-	if (!on && currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+	if (!on && armState() == ArmState::Unarmed) {
 		// Not armable, because the song has already swapped...
 		if (!session.armForSongSwap()) {
-			currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
+			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::NewSongPlaying});
 		}
 		else {
-			currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED;
+			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Armed});
 			displayArmedPopup();
 		}
 	}
-	return ActionResult::DEALT_WITH;
 }
 
 void SongLoader::armedSelectEncoderAction(int8_t offset) {
-	if (currentUIMode != UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
+	if (armState() != ArmState::Armed) {
 		return;
 	}
 	session.numRepeatsTilLaunch = std::clamp<int32_t>(session.numRepeatsTilLaunch + offset, 1, 9999);
@@ -152,13 +154,12 @@ void SongLoader::queueLoadNextSongIfAvailable(int8_t offset) {
 	nextSongDir_ = dir;
 	nextSongFrom_ = dir + "/" + current;
 	nextSongFromSong_ = currentSong;
-	nextSong_.arm(nextSongLister_, dir, current, offset > 0 ? 1 : -1);
+	nextSong_.arm(*lister_, dir, current, offset > 0 ? 1 : -1);
 	listDeadlineUs_ = deluge::runtime::nowUs() + kListBoundUs;
 	performingLoad = true;
 	loadPhase_ = LoadPhase::LIST;
 	// Up from the command, as the load's start raises it: the listing is part of the wait.
-	deluge::base::notify::notice_working("Loading");
-	listAnimation_ = deluge::hid::display::OLED::workingAnimationRaises();
+	deluge::outcome::raise(OutcomeKind::ListBegan);
 	deluge::runtime::appLoop.request(jobId);
 }
 
@@ -190,7 +191,7 @@ void SongLoader::runListSegment() {
 	// The completion owns the post-load settings write and the UI-mode reset.
 	startLoadOf(path, [](SongLoadOutcome outcome) {
 		recordLastOpened(outcome);
-		currentUIMode = UI_MODE_NONE;
+		deluge::outcome::raise(OutcomeKind::GateChanged, GateOutcome{false, GateOwner::SongLoad});
 	});
 }
 
@@ -199,10 +200,9 @@ void SongLoader::endListing() {
 	nextSongFromSong_ = nullptr;
 	loadPhase_ = LoadPhase::NONE;
 	performingLoad = false;
-	// The UI stays live through LIST: another feature may have raised the one animation since, and keeps it.
-	if (deluge::hid::display::OLED::workingAnimationRaises() == listAnimation_) {
-		deluge::base::notify::notice_clear_working();
-	}
+	// The UI stays live through LIST: the engine host takes the animation down only if no other feature has raised it
+	// since.
+	deluge::outcome::raise(OutcomeKind::ListEnded);
 }
 
 void SongLoader::endLoad(SongLoadOutcome outcome) {
@@ -222,7 +222,8 @@ void SongLoader::endLoad(SongLoadOutcome outcome) {
 	// beginLoad() raised the loading animation. While it runs, the display timer animates it instead of
 	// timing out popups, so a failure's error popup would stay up for good.
 	if (outcome == SongLoadOutcome::NotLoaded) {
-		deluge::base::notify::notice_clear_working();
+		deluge::outcome::raise(OutcomeKind::LoadEnded,
+		                       deluge::outcome::document(Document::Song, std::exchange(error_, Error::NONE)));
 	}
 
 	// Cleared before the call so a completion that starts another load doesn't inherit this one's.
@@ -263,7 +264,8 @@ void SongLoader::startLoadOf(std::string_view path, void (*onComplete)(SongLoadO
 	// stops the load before anything has been destroyed.
 	// Raised here, not in startLoad(), because the waiting starts here: a large song stages for
 	// many ticks before its parse even begins, and would otherwise do it in silence.
-	deluge::base::notify::notice_working("Loading");
+	error_ = Error::NONE;
+	deluge::outcome::raise(OutcomeKind::LoadBegan, deluge::outcome::document(Document::Song));
 
 	loadPhase_ = LoadPhase::STAGE;
 
@@ -352,7 +354,7 @@ void SongLoader::armNextRun() {
 	case LoadPhase::LIST:
 		// The listing's answer wakes the job. The recheck runs for the whole of LIST: a listing held behind another
 		// lister raises no wake, and the deadline needs a run to be seen.
-		next = std::min({nextSongLister_.waitDeadlineUs(), now + kRecheckUs, listDeadlineUs_});
+		next = std::min({swapHost_->list_wait_deadline_us(), now + kRecheckUs, listDeadlineUs_});
 		break;
 	case LoadPhase::STAGE:
 		next = StorageManager::stagingNextRunUs(songStaging_);
@@ -429,8 +431,7 @@ void SongLoader::runPhase() {
 		// The rest of the samples arrive WHILE the user decides, ticked here a walk at a time rather than run
 		// to completion up front.
 		tickRest();
-		if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED
-		    || currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED) {
+		if (armState() == ArmState::Armed || armState() == ArmState::Unarmed) {
 			return;
 		}
 		runFinishSegment();
@@ -461,7 +462,7 @@ void SongLoader::runBeginSegment() {
 		songDocument_.release();
 		activeDeserializer = stagingPrevious_;
 		releaseSongStaging();
-		deluge::base::notify::notice(Error::FILE_CORRUPTED);
+		error_ = Error::FILE_CORRUPTED;
 		endLoad(SongLoadOutcome::NotLoaded);
 		return;
 	}
@@ -474,15 +475,14 @@ void SongLoader::runBeginSegment() {
 	// now, through the UIs that started it, while the song it plays is still alive. Before the mode below, which
 	// would hide an audition from the release that ends it, and before the undo history goes: a release can record an
 	// action (a tap on a note deletes it), and none may outlive the song it would revert.
-	matrixDriver.noPressesHappening();
+	deluge::outcome::follow_up(FollowUp::EndHeldPresses);
 	actionLogger.deleteAllLogs();
 
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-	indicator_leds::setLedState(IndicatorLED::LOAD, false);
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
+	// The essential-samples gate closes and the LOAD and BACK LEDs go out.
+	deluge::outcome::raise(OutcomeKind::SongReleasing);
 	playbackHandler.dropHeldNextSong();
 
-	nullifyUIs();
+	deluge::outcome::follow_up(FollowUp::ReleaseUis);
 
 	deletedPartsOfOldSong = true;
 
@@ -500,7 +500,7 @@ void SongLoader::runBeginSegment() {
 		AudioEngine::logAction("arming for song swap");
 		AudioEngine::songSwapAboutToHappen();
 		AudioEngine::logAction("song swap armed");
-		playbackHandler.songSwapShouldPreserveTempo = Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC);
+		playbackHandler.songSwapShouldPreserveTempo = swapHost_->tempo_held();
 	}
 
 #if DELUGE_STREAM_BENCH
@@ -512,7 +512,7 @@ ramError:
 		error = Error::INSUFFICIENT_RAM;
 
 someError:
-		deluge::base::notify::notice(error);
+		error_ = error;
 		songDocument_.release();
 		releaseSongStaging();
 		activeDeserializer = stagingPrevious_;
@@ -533,7 +533,7 @@ fail:
 
 		// If we already deleted the old song, make a new blank one. This will take us back to the instrument clip view.
 		if (!currentSong) {
-			setupBlankSong();
+			deluge::outcome::raise(OutcomeKind::SongFellBack, FlagOutcome{true});
 			audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 		}
 		// Otherwise the old song survived (a load during playback deletes it only once the swap is done), but its UIs
@@ -541,12 +541,10 @@ fail:
 		// it, so the render's reverb update may walk it again.
 		else {
 			currentSong->soundsDeletedForSwap.store(false, std::memory_order_release);
-			if (uiStackEmpty()) {
-				setUIForLoadedSong(currentSong);
-			}
+			deluge::outcome::raise(OutcomeKind::SongFellBack, FlagOutcome{false});
 		}
 
-		currentUIMode = UI_MODE_NONE;
+		deluge::outcome::raise(OutcomeKind::GateChanged, GateOutcome{false, GateOwner::SongLoad});
 		endLoad(SongLoadOutcome::NotLoaded);
 		return;
 	}
@@ -652,7 +650,7 @@ void SongLoader::runArmSegment() {
 	if (playbackHandler.isEitherClockActive()) {
 
 		// If load button was already released while that loading was happening, arm for song-swap now
-		if (!Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
+		if (!swapHost_->load_held()) {
 			bool result = session.armForSongSwap();
 
 			// If arming couldn't really be done, e.g. because current song had no Clips currently playing, swap has
@@ -662,16 +660,14 @@ void SongLoader::runArmSegment() {
 				return;
 			}
 
-			currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED;
+			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Armed});
 			displayArmedPopup();
 		}
 
 		// Otherwise, set up so that the song-swap will be armed as soon as the user releases the load button
 		else {
-			deluge::base::notify::notice_clear_working();
-			(void)deluge::base::notify::notice_popup("Loading complete", static_cast<uint8_t>(PopupType::LOADING),
-			                                         true);
-			currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED;
+			deluge::outcome::raise(OutcomeKind::SongHeld);
+			deluge::outcome::raise(OutcomeKind::SongArmChanged, ArmOutcome{ArmState::Unarmed});
 		}
 
 		// We're now waiting, either for the user to arm, or for the arming to launch the song-swap. Get loading all the
@@ -679,7 +675,7 @@ void SongLoader::runArmSegment() {
 		// all the old samples yet)
 		AudioEngine::logAction("asking for samples");
 		restLoad_.emplace(deluge::storage::AsyncSampleLoad::forSong(*loadedSong, &sampleLoadContext_));
-		// Park until currentUIMode leaves the two loading modes - the arming, or the swap the arming
+		// Park until the swap stops waiting on the arm - the arming, or the swap the arming
 		// launches, is what moves it. The rest pass walks on while we wait, ticked from loadRoutine().
 		loadPhase_ = LoadPhase::AWAIT_ARM;
 		return;
@@ -707,12 +703,9 @@ void SongLoader::runFinishSegment() {
 	// The swap's interaction side let go of the knobs (deluge::playback::songSwappedOut()); nothing is under them until
 	// the new song's UI is up, so the panel must not go on showing the old song's values. Here rather than at the swap,
 	// which an armed launch runs on the audio tier.
-	indicator_leds::clearKnobIndicatorLevels();
-	for (auto led : indicator_leds::modLed) {
-		indicator_leds::setLedState(led, false);
-	}
-	// To override our popup if we did one. (Still necessary?)
-	deluge::base::notify::notice_working("Loading");
+	deluge::outcome::raise(OutcomeKind::SongSwapped);
+	// "Loading" again, over the arm's popup if one is up.
+	deluge::outcome::raise(OutcomeKind::LoadBegan, deluge::outcome::document(Document::Song));
 	// The swap's been done and the first tick of the new song has been done; any samples wanting data
 	// loaded are drained by the async fill task.
 
@@ -767,17 +760,15 @@ void SongLoader::tickFinish() {
 
 	sampleLoadContext_ = {};
 
-	PadLEDs::doGreyoutInstantly(); // This will get faded out of just below
-	setUIForNewSong(currentSong);
-	currentUIMode = UI_MODE_NONE;
-
-	deluge::base::notify::notice_clear_working();
+	// The new song's UI comes up, the gate opens, and "Loading" comes down.
+	deluge::outcome::raise(OutcomeKind::SongLoaded);
+	deluge::outcome::raise(OutcomeKind::LoadEnded, deluge::outcome::document(Document::Song));
 
 	endLoad(SongLoadOutcome::Loaded);
 }
 
-deluge::gui::CancelResult SongLoader::cancelLoad() {
-	using deluge::gui::CancelResult;
+deluge::storage::CancelResult SongLoader::cancelLoad() {
+	using deluge::storage::CancelResult;
 	switch (loadPhase_) {
 	case LoadPhase::NONE:
 		return CancelResult::Stale;
@@ -796,16 +787,17 @@ deluge::gui::CancelResult SongLoader::cancelLoad() {
 }
 
 void SongLoader::displayArmedPopup() {
-	deluge::base::notify::notice_clear_working();
-	(void)deluge::base::notify::notice_popup("Song will begin...", static_cast<uint8_t>(PopupType::LOADING), true);
+	deluge::outcome::raise(OutcomeKind::SongWillBegin, LoopsOutcome{0});
 }
 
 void SongLoader::displayLoopsRemainingPopup() {
-	if (currentUIMode == UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED) {
-		deluge::base::notify::notice_clear_working();
-		intToString(session.numRepeatsTilLaunch, &loopsRemainingText[17]);
-		(void)deluge::base::notify::notice_popup(loopsRemainingText, static_cast<uint8_t>(PopupType::LOADING), true);
+	if (armState() == ArmState::Armed) {
+		deluge::outcome::raise(OutcomeKind::SongWillBegin, LoopsOutcome{session.numRepeatsTilLaunch});
 	}
+}
+
+ArmState SongLoader::armState() const {
+	return swapHost_->arm_state();
 }
 
 /// @brief The completion of a load the user asked for: with LASTOPENED, record the song in the settings file.
@@ -817,3 +809,5 @@ void recordLastOpened(SongLoadOutcome outcome) {
 		runtimeFeatureSettings.writeSettingsToFile();
 	}
 }
+
+} // namespace deluge::storage::load

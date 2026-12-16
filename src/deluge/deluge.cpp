@@ -112,6 +112,8 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 
+using deluge::storage::load::songLoader;
+
 namespace encoders = deluge::hid::encoders;
 
 Song* currentSong = nullptr;

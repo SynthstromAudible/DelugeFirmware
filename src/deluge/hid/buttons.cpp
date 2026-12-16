@@ -35,6 +35,8 @@
 #include "io/debug/log.h"
 #include "util/notify.h"
 
+using deluge::storage::load::songLoader;
+
 namespace Buttons {
 
 bool recordButtonPressUsedUp;
@@ -93,8 +95,6 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 		considerCrossScreenReleaseForCrossScreenMode = false;
 	}
 
-	ActionResult result;
-
 	// See if it was one of the mod buttons
 	for (int32_t i = 0; i < kNumModButtons; i++) {
 
@@ -131,9 +131,14 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 	}
 
 	// With every UI taken down by a load, the only UI behaviour a button still has is the one the load answers.
-	result = uiStackEmpty() ? songLoader.loadButtonAction(b, on) : getCurrentUI()->buttonAction(b, on);
-
-	if (result == ActionResult::DEALT_WITH) {
+	// Every other button goes on to the global handling below.
+	if (uiStackEmpty()) {
+		if (b == LOAD || b == SELECT_ENC) {
+			songLoader.loadButtonAction(on);
+			goto dealtWith;
+		}
+	}
+	else if (getCurrentUI()->buttonAction(b, on) == ActionResult::DEALT_WITH) {
 		goto dealtWith;
 	}
 

@@ -80,6 +80,7 @@
 #include "extern.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
@@ -120,6 +121,8 @@
 #include <string>
 #include <string_view>
 #include <unistd.h>
+
+using deluge::storage::load::songLoader;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf
@@ -523,10 +526,12 @@ void stepInertRun() {
 			deluge::hid::encoders::functionEncoderAt(3).applyEdges(4);
 			(void)deluge::hid::encoders::interpretEncoders();
 			g_repeatsMoved = session.numRepeatsTilLaunch == before + 1;
-			// That put the LOADING popup up; a knob turn on the still-playing song must leave it there.
+			// That raised the LOADING popup; a knob turn on the still-playing song must leave it the one shown once the
+			// pass's outcomes are presented.
 			g_popupTried = true;
 			deluge::hid::encoders::modEncoderAt(0).applyEdges(1);
 			(void)deluge::hid::encoders::interpretEncoders();
+			deluge::gui::ui::shellRuntime().shell().drain_outcomes();
 			g_popupKept = loadingPopupUp();
 		}
 		// A mod encoder button held across the swap: pressed on the playing song, released once it is swapped out.

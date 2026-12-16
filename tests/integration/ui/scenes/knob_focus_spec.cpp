@@ -111,6 +111,8 @@
 #include <variant>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
 using namespace deluge;
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included

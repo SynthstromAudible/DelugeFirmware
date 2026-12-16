@@ -97,6 +97,9 @@ enum class FollowUp : uint8_t {
 	ArmTickSoon,            ///<
 	ArrangementRecordBegan, ///< clip = the play position's low 32 bits
 	ArrangementRecordEnded, ///<
+	ReleaseUis,             ///< every UI taken down (`nullifyUIs`), the song about to be replaced
+	UiForNewSong,           ///< the new song's root UI set up (`setUIForNewSong`)
+	EndHeldPresses,         ///< every held pad's press ended through the UI that started it, before the UIs go
 };
 
 /// Where a one-off failure happened, so its presenter can word it.

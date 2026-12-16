@@ -2971,7 +2971,7 @@ void runBlankTick() {
 			deluge_audio_load_set_latency_ms(kHoldMs);
 			deluge_file_bytes_set_latency_ms(kDocumentHoldMs);
 		}
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		printf("PL-PROBE leg=%s cleared=1\n", legName(g_leg));
 		startWait("the cleared song's preset arriving", kMaxLegTicks);
 		g_blankStep = BlankStep::Wait;

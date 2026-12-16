@@ -22,7 +22,7 @@ namespace deluge::gui::shell_host {
 /// @brief The next song's folder, listed through a lister, and the neighbour picked from the whole listing.
 ///
 /// One folder, song files only (XML and JSON), no folders, no song instruments, and no default folder: a folder that
-/// has gone lists nothing. The firmware lists through `SongLoader`'s yielding lister.
+/// has gone lists nothing. The firmware lists through the engine host's yielding lister.
 class NextSongListing {
 public:
 	/// @brief Ask @p lister for @p dir, to pick the song @p direction away from @p currentFileName.

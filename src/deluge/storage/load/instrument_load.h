@@ -188,7 +188,7 @@ public:
 	/// @return Cancelled; Refused for a creation, a revert or a device definition, which always complete; Stale when
 	///         the load has finished or a newer request replaced it (even one still queued behind it), in which case
 	///         nothing changes.
-	CancelResult cancel(LoadTicket ticket);
+	deluge::storage::CancelResult cancel(LoadTicket ticket);
 
 	/// @brief Abandon the browser's load in flight and any browser load queued behind it, telling no one: the
 	///        browser is closing. An acquisition, a revert or a device definition is not the browser's, and is left

@@ -137,7 +137,7 @@ bool g_unBoundToFile = false;
 int32_t g_unPreloadsBefore = 0;
 int32_t g_unPreloads = 0;
 
-/// What the clear was seen to have done by the time `shell_host::clearSong()` returned.
+/// What the clear was seen to have done by the time `deluge::storage::load::clearSong()` returned.
 bool g_swappedOnReturn = false;
 bool g_modeReleasedOnReturn = false;
 /// Whether a next song held as the clear began was still held when it returned.
@@ -455,7 +455,7 @@ void runTick() {
 		g_runsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during a take or a slice leaves
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		g_nextHeldAfterClear = playbackHandler.nextSongPending_;
 		playbackHandler.nextSongPending_ = false;
 

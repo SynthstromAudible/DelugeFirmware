@@ -19,7 +19,7 @@
 
 #include <cstdint>
 
-namespace deluge::gui {
+namespace deluge::storage {
 
 /// @brief How a load's cancel answered: InstrumentLoad::cancel() and SongLoader::cancelLoad().
 enum class CancelResult : uint8_t {
@@ -28,4 +28,4 @@ enum class CancelResult : uint8_t {
 	Stale,     ///< the load named has finished or was replaced, or no load is in flight
 };
 
-} // namespace deluge::gui
+} // namespace deluge::storage

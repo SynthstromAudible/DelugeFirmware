@@ -24,6 +24,8 @@
 #include "storage/load/randomize_drums.h"
 #include "storage/load/song_loader.h"
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::gui {
 
 bool anOutputMayBeReplaced() {

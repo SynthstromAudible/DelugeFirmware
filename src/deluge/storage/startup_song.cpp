@@ -47,6 +47,9 @@
 #include <expected>
 #include <string>
 
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoadOutcome;
+
 namespace deluge::storage {
 
 namespace {

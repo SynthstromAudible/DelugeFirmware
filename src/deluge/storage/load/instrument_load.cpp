@@ -151,14 +151,14 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 	return ticket;
 }
 
-CancelResult InstrumentLoad::cancel(LoadTicket ticket) {
+deluge::storage::CancelResult InstrumentLoad::cancel(LoadTicket ticket) {
 	if (!ticket.accepted()) {
-		return CancelResult::Stale;
+		return deluge::storage::CancelResult::Stale;
 	}
 	if (const std::optional<InstrumentLoadRequest>& queued = coalescer_.queued();
 	    queued.has_value() && queued->generation == ticket.generation) {
 		if (neverSuperseded(*queued)) {
-			return CancelResult::Refused;
+			return deluge::storage::CancelResult::Refused;
 		}
 		const bool queuedCommit = queued->commit;
 		coalescer_.clear_queued();
@@ -173,22 +173,23 @@ CancelResult InstrumentLoad::cancel(LoadTicket ticket) {
 			openGate();
 		}
 		cancellations_++;
-		return CancelResult::Cancelled;
+		return deluge::storage::CancelResult::Cancelled;
 	}
 	if (phase_ == Phase::Idle || active_.generation != ticket.generation) {
-		return CancelResult::Stale;
+		return deluge::storage::CancelResult::Stale;
 	}
 	if (neverSuperseded(active_)) {
-		return CancelResult::Refused;
+		return deluge::storage::CancelResult::Refused;
 	}
 	if (coalescer_.queued().has_value()) {
-		return CancelResult::Stale; // a newer request has replaced it, and drops it at its next phase boundary
+		return deluge::storage::CancelResult::Stale; // a newer request has replaced it, and drops it at its next phase
+		                                             // boundary
 	}
 	// Where a navigate's walk landed is not where the clip is any more: the next navigate walks on from the clip.
 	pileOrigin_.reset();
 	cancellations_++;
 	dropActive();
-	return CancelResult::Cancelled;
+	return deluge::storage::CancelResult::Cancelled;
 }
 
 void InstrumentLoad::cancelBrowserLoads() {

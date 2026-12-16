@@ -60,6 +60,8 @@
 #include "util/containers.h"
 #include "util/notify.h"
 
+using deluge::storage::load::songLoader;
+
 Session session{};
 
 enum class LaunchStatus {

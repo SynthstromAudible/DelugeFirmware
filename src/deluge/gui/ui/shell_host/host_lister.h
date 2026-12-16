@@ -17,10 +17,10 @@ namespace deluge::gui::shell_host {
 /// @brief Lists one folder at a time through the directory channel.
 ///
 /// Three kinds of instance list: the browsers' (`lister()`), while a browser is up; `InstrumentLoad`'s, for the preset
-/// walks a view starts; and `SongLoader`'s, for the MIDI next song. The channel holds one request, keyed by its path: a
-/// lister whose request another displaced asks again when it next polls, so two listers listing at once cost each
-/// other re-requests, never a wrong folder. A walk runs only when no browser is up, so the two should never meet; a
-/// walk's request made while the browsers' lister has a job out is counted (`collisions`) and, in alpha and beta
+/// walks a view starts; and the engine host's, for the MIDI next song. The channel holds one request, keyed by its
+/// path: a lister whose request another displaced asks again when it next polls, so two listers listing at once cost
+/// each other re-requests, never a wrong folder. A walk runs only when no browser is up, so the two should never meet;
+/// a walk's request made while the browsers' lister has a job out is counted (`collisions`) and, in alpha and beta
 /// builds, refused with `Error::BUG`. The browsers' lister is never refused: a browser that opens over a walk still
 /// out lists, and the walk's open asks again. A yielding lister (the next song's, which can arrive at any time) never
 /// contends: it waits while any other lister has a job out, and lets its own open go when one starts (`yields`).

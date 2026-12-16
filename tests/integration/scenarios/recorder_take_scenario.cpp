@@ -87,6 +87,8 @@
 #include <utility>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf
 #undef printf

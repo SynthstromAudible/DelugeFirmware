@@ -39,6 +39,9 @@
 #include <unistd.h>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoader;
+
 namespace {
 
 /// Start/finished latch for deluge_scenario_start_song_load()/

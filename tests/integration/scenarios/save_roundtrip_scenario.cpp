@@ -68,6 +68,8 @@
 #include <utility>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
 using deluge::storage::save::documentSaver;
 using deluge::storage::save::SongSaveEvent;
 using deluge::storage::save::songSaver;

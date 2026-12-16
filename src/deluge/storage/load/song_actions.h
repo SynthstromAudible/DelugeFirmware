@@ -18,29 +18,12 @@
 #pragma once
 
 /// @file
-/// @brief The host's SongActions: the song's own actions, and the clear-song action they queue outside any tick.
+/// @brief CLEAR SONG: the song replaced by a new default one.
 
-#include "ui/scenes/bind/ports/ports.h"
-
-namespace deluge::gui::shell_host {
-
-/// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
-[[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
-/// @brief A stem export of the song's tracks begun, or its mixdown when the export settings ask for one: RECORD with
-///        SAVE held, from the arranger.
-void start_stem_export();
+namespace deluge::storage::load {
 
 /// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
-///        queue for `runPendingSongActions`. Must not run inside a shell's tick.
+///        queue for `deluge::gui::shell_host::runPendingSongActions`. Must not run inside a shell's tick.
 void clearSong();
 
-/// @brief Run what the song actions queued for outside any tick: the clear-song menu's OK. The app's drain calls it.
-void runPendingSongActions();
-
-/// @return Whether a song action is queued for `runPendingSongActions`.
-[[nodiscard]] bool songActionsPending();
-
-/// @brief Drop what the song actions queued, unrun: a spec that queued a clear over a song it owns.
-void forgetPendingSongActions();
-
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::load

@@ -131,7 +131,7 @@ public:
 		    {.target = snapshot(target), .clone = true, .commit = true, .completion = &cloned});
 	}
 	bool cancel(uint32_t ticket) override {
-		return instrumentLoad.cancel(LoadTicket{.generation = ticket}) == CancelResult::Cancelled;
+		return instrumentLoad.cancel(LoadTicket{.generation = ticket}) == deluge::storage::CancelResult::Cancelled;
 	}
 	void cancel_loads() override { instrumentLoad.cancelBrowserLoads(); }
 	void revert(const LoadTarget& at) override {

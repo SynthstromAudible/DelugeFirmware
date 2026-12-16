@@ -22,32 +22,52 @@
 ///
 /// One loader for every way a song is loaded: the song browser's SELECT or LOAD, the startup song, the MIDI next-song
 /// command (which first lists the song's folder, LIST), and the host drivers. Each hands it a path; nothing here reads
-/// a browser. After BEGIN the loader has taken every UI down (`nullifyUIs`), and the rest of the load -- the essential
-/// samples, the arming with LOAD released or held, the loops remaining, the swap -- has no browser: the loader's UI
-/// modes are the device's, and the button and encoder dispatchers send presses here while the UI stack is empty.
-
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_lister.h"
-#include "hid/button.h"
-#include "runtime/app_loop.h"
-#include "storage/audio/async_sample_load.h"
-#include "storage/audio/audio_load_context.h"
-#include "storage/browse/walks/next_song_listing.h"
-#include "storage/load/cancel_result.h"
-#include "storage/storage_manager.h"
-#include "storage/tree_document.h"
+/// a browser. The loader reports each step as an outcome (`deluge::outcome`): the engine host takes the UIs down at
+/// BEGIN, keeps the swap's arm in the device's UI mode (`SongSwapHost`), and puts the new song's UI up at the end; the
+/// load-save presenter shows its notices. While the UI stack is empty the button and encoder dispatchers send LOAD,
+/// Select and the select encoder here.
 
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
-class Song;
+#include "base/error.h"
+#include "base/notify/outcome.h"
+#include "runtime/app_loop.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/browse/walks/next_song_listing.h"
+#include "storage/directory_open.h"
+#include "storage/load/cancel_result.h"
+#include "storage/storage_manager.h"
+#include "storage/tree_document.h"
+#include "ui/scenes/bind/ports/lister.h"
+
+class SongLoadChannelProbe;
+
+namespace deluge::storage::load {
 
 /// @brief How a song load ended, as its completion is told.
 enum class SongLoadOutcome : uint8_t {
 	Loaded,    ///< The new song is the current song.
 	NotLoaded, ///< Cancelled, failed, or never started: no new song came in.
+};
+
+/// @brief What the loader reads of the UI's state, from the shell-host's engine host: the song swap's arm, which the
+///        host keeps in the one UI mode the playback paths also read and write.
+class SongSwapHost {
+public:
+	virtual ~SongSwapHost() = default;
+	/// @return Where the loaded song's swap stands: not armed, armed, or already playing.
+	[[nodiscard]] virtual deluge::base::notify::ArmState arm_state() const = 0;
+	/// @return When the next-song lister's job out gives up on the card, on the app loop's clock; `runtime::kNever`
+	///         with none out.
+	[[nodiscard]] virtual uint64_t list_wait_deadline_us() const = 0;
+	/// @return Whether LOAD is held: a load that finishes under it waits for its release to arm the swap.
+	[[nodiscard]] virtual bool load_held() const = 0;
+	/// @return Whether the tempo encoder is held: the swap then keeps the playing song's tempo.
+	[[nodiscard]] virtual bool tempo_held() const = 0;
 };
 
 class SongLoader {
@@ -83,7 +103,7 @@ public:
 	/// @return Cancelled when the load was dropped: the loading animation is taken down and, for a load staging, the
 	///         completion runs (a listing has none yet).
 	///         Refused from BEGIN on, and the load carries on. Stale when no load is in flight.
-	deluge::gui::CancelResult cancelLoad();
+	deluge::storage::CancelResult cancelLoad();
 
 	/// @return Where the load is.
 	[[nodiscard]] State state() const;
@@ -110,15 +130,14 @@ public:
 	/// each is noticed within a couple of render blocks.
 	static constexpr uint64_t kRecheckUs = 6'000;
 
-	/// @brief The LOAD and Select buttons as the load in flight answers them: released while the swap waits on them,
-	///        they arm it.
+	/// @brief The LOAD or Select button as the load in flight answers it: released while the swap waits on it, it arms
+	///        the swap.
 	///
-	/// A load takes every UI down for its whole length, so while uiStackEmpty() the button dispatcher sends presses
-	/// here. A load started by holding LOAD in the browser waits on that release; so does a MIDI NEXT_SONG that
+	/// A load takes every UI down for its whole length, so while uiStackEmpty() the button dispatcher sends those two
+	/// buttons here. A load started by holding LOAD in the browser waits on that release; so does a MIDI NEXT_SONG that
 	/// arrives with LOAD held.
-	///
-	/// @return DEALT_WITH for LOAD and Select, whatever the load's state; NOT_DEALT_WITH for every other button.
-	ActionResult loadButtonAction(deluge::hid::Button b, bool on);
+	/// @param on Pressed, or released.
+	void loadButtonAction(bool on);
 
 	/// @brief The select encoder as the load in flight answers it: while the swap is armed, it sets how many more
 	///        times the playing song loops before the swap. Does nothing otherwise. Sent here by the encoder dispatcher
@@ -149,7 +168,7 @@ public:
 	}
 	/// @brief How long LIST may wait in all, held behind other listers included, before it ends with nothing: two
 	///        directory stall bounds.
-	static constexpr uint64_t kListBoundUs = 2 * deluge::storage::kDirectoryStallUs;
+	static constexpr uint64_t kListBoundUs = 2 * kDirectoryStallUs;
 	/// @return Whether a song is being loaded or chosen: a load is in flight, or the song browser is up.
 	[[nodiscard]] bool isLoadingSong() const;
 
@@ -159,6 +178,10 @@ public:
 
 	/// @brief Tell the loader how to ask whether the song browser is up, for @ref isLoadingSong.
 	void setBrowserUp(bool (*browserUp)()) { browserUp_ = browserUp; }
+	/// @brief Install the lister the next-song listing walks with (the engine host's).
+	void setLister(deluge::ui::scenes::bind::Lister& lister) { lister_ = &lister; }
+	/// @brief Install the UI's side of the swap (the engine host's).
+	void setSwapHost(SongSwapHost& host) { swapHost_ = &host; }
 
 	/// @brief Set from BEGIN, once the outgoing song's parts may be deleted, until the render has been told.
 	bool deletedPartsOfOldSong{};
@@ -183,13 +206,15 @@ private:
 	LoadPhase loadPhase_{LoadPhase::NONE};
 
 	/// The next song's lister: it gives the channel to the browsers' and the walks' listers.
-	deluge::gui::shell_host::HostLister nextSongLister_{deluge::gui::shell_host::HostLister::Role::Yielding};
+	/// The lister the next-song listing walks the song folder with; the engine host installs it.
+	deluge::ui::scenes::bind::Lister* lister_ = nullptr;
+	/// The UI's side of the swap; the engine host installs it at boot, before any load can start.
+	SongSwapHost* swapHost_ = nullptr;
 	deluge::gui::shell_host::NextSongListing nextSong_{};
 	std::string nextSongDir_;   ///< the folder the listing is of
 	std::string nextSongFrom_;  ///< the song it was asked over, "<folder>/<file>": another at landing drops the load
 	Song* nextSongFromSong_{};  ///< and that song itself
 	uint64_t listDeadlineUs_{}; ///< when LIST gives up, held behind other listers or not
-	uint32_t listAnimation_{};  ///< the working animation's raise count once LIST raised it
 	/// @brief Start the load of @p path: @ref beginLoad without its re-entry guard, for LIST's landing.
 	void startLoadOf(std::string_view path, void (*onComplete)(SongLoadOutcome));
 	/// @brief LIST ends with nothing loaded: no completion, nothing shown, the animation it raised taken down.
@@ -199,7 +224,7 @@ private:
 
 	/// @brief The song-load channel gate, which cancels a load at a known phase and with the staging read
 	///        outstanding. See tests/integration/scenarios/song_load_channel_scenario.cpp.
-	friend class SongLoadChannelProbe;
+	friend class ::SongLoadChannelProbe;
 
 	/// @brief The outgoing song, captured before the swap and freed in FINISH.
 	Song* loadToDelete_{nullptr};
@@ -252,6 +277,8 @@ private:
 
 	/// @brief The error the last stage ended with, until @ref takeStageFailure takes it.
 	std::optional<Error> stageFailure_;
+	/// The error that ends this load, shown with its end (`endLoad`); NONE until one does.
+	Error error_ = Error::NONE;
 
 	bool (*browserUp_)() = nullptr;
 
@@ -288,6 +315,8 @@ private:
 	void endLoad(SongLoadOutcome outcome);
 
 	void displayArmedPopup();
+	/// @return Where the loaded song's swap stands, as the engine host reports it.
+	[[nodiscard]] deluge::base::notify::ArmState armState() const;
 
 	/// @return The staged song's folder: @ref stagingPath_ up to its last slash.
 	[[nodiscard]] std::string_view stagedDir() const;
@@ -300,4 +329,4 @@ extern SongLoader songLoader;
 /// @brief The post-load settings write for a song the user chose: `LASTOPENED` startup mode remembers it.
 void recordLastOpened(SongLoadOutcome outcome);
 
-extern char loopsRemainingText[];
+} // namespace deluge::storage::load

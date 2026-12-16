@@ -1935,7 +1935,7 @@ void editLeg() {
 		const bool began =
 		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
 		renderBlocks(20);
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		// The begin noted one hand-over and the end, before the old song was let go, another.
 		const bool freed = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE) >= notedBefore + 2;
 		// The scenario goes on in the new song.

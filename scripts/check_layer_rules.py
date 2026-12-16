@@ -1080,13 +1080,6 @@ RULES = [
     ),
     (
         "host-drives-clip-root",
-        ("src/deluge/storage/load/song_actions.cpp",),
-        "symbol",
-        r"\binstrumentClip[A-Z]\w*\(",
-        "2026-12-13-instrument-clip-port.md",
-    ),
-    (
-        "host-drives-clip-root",
         ("src/deluge/storage/browse/walks/**",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",

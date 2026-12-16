@@ -41,6 +41,8 @@
 #include <cstddef>
 #include <cstdint>
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::playback {
 namespace {
 /// Work on interaction-owned state the render asks the interaction tier to do.

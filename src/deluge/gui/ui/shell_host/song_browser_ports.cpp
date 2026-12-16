@@ -37,6 +37,10 @@
 #include <string_view>
 #include <utility>
 
+using deluge::storage::load::recordLastOpened;
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoader;
+
 using deluge::storage::save::SongSaveEvent;
 using deluge::storage::save::songSaver;
 

@@ -420,6 +420,8 @@ Song::~Song() {
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 
+using deluge::storage::load::songLoader;
+
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so

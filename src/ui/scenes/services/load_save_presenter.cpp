@@ -5,6 +5,7 @@
 #include "ui/shell/notices.h"
 
 #include <cstdint>
+#include <string>
 #include <variant>
 
 namespace deluge::ui::scenes::services {
@@ -48,11 +49,42 @@ void present_save_ended(const DocumentOutcome& ended) {
 	base::notify::notice_kind(Notice::Kind::ClearWorking);
 }
 
+/// @brief A load's end: its error, if any, then "Loading" comes down.
+void present_load_ended(const DocumentOutcome& ended) {
+	if (ended.error_code != 0) {
+		base::notify::notice_error_code(ended.error_code);
+	}
+	base::notify::notice_kind(Notice::Kind::ClearWorking);
+}
+
+/// @brief The armed swap's countdown, over "Loading": the launch itself at 0, else the loops still to play.
+void present_song_will_begin(int32_t loops) {
+	base::notify::notice_kind(Notice::Kind::ClearWorking);
+	if (loops == 0) {
+		(void)base::notify::notice_popup("Song will begin...", shell::kPopupTypeLoading, true);
+		return;
+	}
+	(void)base::notify::notice_popup("Loops remaining: " + std::to_string(loops), shell::kPopupTypeLoading, true);
+}
+
 } // namespace
 
 void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 	using base::notify::OutcomeKind;
 	switch (outcome.kind) {
+	case OutcomeKind::LoadBegan:
+		base::notify::notice_text("Loading", Notice::Kind::Working);
+		return;
+	case OutcomeKind::LoadEnded:
+		present_load_ended(std::get<DocumentOutcome>(outcome.payload));
+		return;
+	case OutcomeKind::SongHeld:
+		base::notify::notice_kind(Notice::Kind::ClearWorking);
+		(void)base::notify::notice_popup("Loading complete", shell::kPopupTypeLoading, true);
+		return;
+	case OutcomeKind::SongWillBegin:
+		present_song_will_begin(std::get<base::notify::LoopsOutcome>(outcome.payload).loops_remaining);
+		return;
 	case OutcomeKind::SaveBegan:
 		base::notify::notice_text("Saving", Notice::Kind::Working);
 		return;

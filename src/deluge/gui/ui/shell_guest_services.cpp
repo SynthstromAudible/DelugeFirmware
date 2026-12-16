@@ -103,6 +103,8 @@
 #include <string>
 #include <utility>
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::gui::ui {
 namespace {
 
