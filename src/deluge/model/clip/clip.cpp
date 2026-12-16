@@ -63,16 +63,20 @@ Clip::Clip(ClipType newType) : type(newType) {
 
 	// initialize automation clip view variables
 	onAutomationClipView = false;
+	lastSelectedOutputType = OutputType::NONE;
+	clearAutomationSelection();
+	// end initialize of automation clip view variables
+
+	sequenceDirectionMode = SequenceDirection::FORWARD;
+}
+
+void Clip::clearAutomationSelection() {
 	lastSelectedParamID = params::kNoParamID;
 	lastSelectedParamKind = params::Kind::NONE;
 	lastSelectedParamShortcutX = kNoSelection;
 	lastSelectedParamShortcutY = kNoSelection;
-	lastSelectedParamArrayPosition = 0;
-	lastSelectedOutputType = OutputType::NONE;
 	lastSelectedPatchSource = PatchSource::NONE;
-	// end initialize of automation clip view variables
-
-	sequenceDirectionMode = SequenceDirection::FORWARD;
+	lastSelectedParamArrayPosition = 0;
 }
 
 Clip::~Clip() {
