@@ -78,6 +78,8 @@ public:
 
 	// public so it can be called from View::sendMidiFollowFeedback
 	bool isFeedbackEnabled();
+	// Whether a CC received is the controller's echo of the value feedback just sent it.
+	bool isFeedbackEcho(int32_t ccNumber);
 	void sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation = false);
 	/// Resolve the configured MIDI Follow feedback targets and send a learned CC value to each one.
 	void sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos);

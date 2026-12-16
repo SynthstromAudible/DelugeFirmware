@@ -185,7 +185,7 @@ The Automation Overview **will:**
 - enable you to quickly access the Automation Editor for any automatable parameter by pressing any of the pads that are illuminated or by turning select
 - enable you to clear all automations using the current combo of pressing down on Horizontal Encoder at the same time as pressing the Back button (note: for kit clip the behaviour will operate differently than usual: with :key[AffectEntire] enabled you will only clear all kit level automations. with :key[AffectEntire] disabled it will clear all kit row level automations).
 
-> **Note:** When automations are cleared, Parameters are reset to the current value in the Sound Editor. E.g. if an automation playing back and you deleted it mid playback, the parameter value would be set to the last played back value. Or if you just edited the automation by pressing on the grid, the last value would be the value corresponding to the last pad you pressed.
+> **Note:** When automations are cleared, each parameter goes back to the clip's value from under its curve <Badge text="c1.4" variant="tip" />. See [Parameters: Layers](/features/parameters_layers).
 
 - enable you to quickly turn interpolation on/off by using the shift + interpolation shortcut (the interpolation shortcut pad is the interpolation pad in the first column of the grid, second from the top). The interpolation shortcut pad will blink every few seconds to remind you that interpolation is on.
 - enable you to copy paste automations and the overview grid will show you the movement of pasted automations by illuminating the pads of the params that automation was copied to white
@@ -290,7 +290,7 @@ The Automation Editor **will:**
 
 > **Note 2:** the existing master FX section is disabled in the automation editor and can only be accessed if you go back to the Automation Overview, Arranger View, Clip View, or open the keyboard screen. When you turn either of Mod Encoders (Gold Knobs) it will display the parameter value between 0 and 128 on the screen of the current parameter being edited (not the parameter selected in the master FX section).
 
-> **Note 3:** If the parameter selected is not currently automated, turning the Mod Encoders (Gold Knobs) will increase the value of every step in the automation grid in unison (e.g. same value for all steps).
+> **Note 3:** If the parameter selected is not currently automated, turning the Mod Encoders (Gold Knobs) will increase the value of every step in the automation grid in unison (e.g. same value for all steps). If it is automated, turning them with no pad selected moves the whole curve up or down, keeping its shape <Badge text="c1.4" variant="tip" />.
 
 - you can also fine tune automation values by entering **Pad Selection Mode**. You enter / exit this mode by pressing the pad selection mode shortcut (Shift + Waveform Pad in first column of grid / the very top left pad). The waveform shortcut pad will blink every few seconds to remind you that you are in pad selection mode.
 
@@ -335,7 +335,7 @@ The Automation Editor **will:**
 - enable you to quickly turn interpolation on/off by using the shift + interpolation shortcut (the interpolation shortcut pad is the interpolation pad in the first column of the grid, second from the top). The interpolation shortcut pad will blink every few seconds to remind you that interpolation is on.
 - delete automation for the current parameter being edited using shift + press on either of the Mod Encoders (Gold Knobs). You can also delete automation for the current parameter being edited by pressing down on Horizontal Encoder at the same time as pressing the Back button.
 
-> **Note:** When automation is deleted, the Parameter's value is reset to the current value in the Sound Editor. E.g. if an automation playing back and you deleted it mid playback, the parameter value would be set to the last played back value. Or if you just edited the automation by pressing on the grid, the last value would be the value corresponding to the last pad you pressed.
+> **Note:** When automation is deleted, the parameter goes back to the clip's value from under the curve <Badge text="c1.4" variant="tip" />. See [Parameters: Layers](/features/parameters_layers).
 
 - extend/shorten the arranagement / clip length using the current combo (:key[Shift] + :key[Turn Horizontal])
 
@@ -486,8 +486,6 @@ Also, similar to the Keyboard screen which uses the variable "onKeyboardScreen" 
 - Automation Shapes
 - Zoom in Vertically
 - Shading of lower node changes when viewing higher node level
-- How can we reset automation to default preset levels
-- Can automation changes work as an offset to preset levels? (Eg if you increase preset default, it shifts all automation up, if you decrease preset default, it shifts all automation down
 - Can you use the buttons in the FX bar to cycle through parameters in the automation editor
 - Can automation run at a sequence length independent of clip/row? (Currently no, the deluge isn't built that way)
 - MPE note automation view
