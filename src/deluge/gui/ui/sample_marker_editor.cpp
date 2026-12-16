@@ -21,9 +21,11 @@
 #include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
+#include "gui/ui/menus.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
 #include "gui/waveform/waveform_basic_navigator.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/buttons.h"
@@ -33,8 +35,12 @@
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/note/note_row.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "model/voice/voice.h"
@@ -356,6 +362,79 @@ void SampleMarkerEditor::selectEncoderAction(int8_t offset) {
 	}
 }
 
+namespace {
+
+/// Holding a single kit row's audition pad and pressing a waveform shortcut re-opens this editor for that row's
+/// drum, in place, without the exit / re-enter transition. Holding the row already being edited keeps the normal
+/// press behaviour (grabbing a marker while listening). Holding more than one row ignores the press.
+ActionResult potentialSwapToAuditionedDrum(int32_t x, int32_t y) {
+	if (x >= kDisplayWidth || getRootUI() != &instrumentClipView || !isUIModeActiveExclusively(UI_MODE_AUDITIONING)) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	const MenuItem* shortcut = paramShortcutsForSounds[x][y];
+	if (shortcut != &sample0StartMenu && shortcut != &sample1StartMenu) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	Clip* clip = getCurrentClip();
+	if (clip->type != ClipType::INSTRUMENT || clip->output->type != OutputType::KIT) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	// Find the single held audition pad. None held means auditioning came from elsewhere (e.g. MIDI), so leave
+	// the press alone
+	int32_t num_held = 0;
+	int32_t held_y_display = 0;
+	for (int32_t y_display = 0; y_display < kDisplayHeight; y_display++) {
+		if (instrumentClipView.auditionPadIsPressed[y_display] != 0) {
+			num_held++;
+			held_y_display = y_display;
+		}
+	}
+	if (num_held == 0) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	if (num_held > 1) {
+		return ActionResult::DEALT_WITH;
+	}
+
+	auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+	auto* kit = static_cast<Kit*>(clip->output);
+	NoteRow* note_row = instrument_clip->getNoteRowOnScreen(held_y_display, currentSong);
+	Drum* new_drum = note_row != nullptr ? note_row->drum : nullptr;
+
+	if (new_drum == nullptr || new_drum == kit->selectedDrum) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+	if (new_drum->type != DrumType::SOUND) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		return ActionResult::DEALT_WITH;
+	}
+
+	// setup() reads the drum to edit from the kit's selection. InstrumentClipView::setSelectedDrum() won't change
+	// it while this UI is open, so change it here, and put it back if the new drum can't show this waveform (no
+	// sample loaded, not in sample mode...). setup() shows the popup and leaves the editor as it was in that case
+	Drum* old_drum = kit->selectedDrum;
+	kit->selectedDrum = new_drum;
+
+	if (!soundEditor.setup(clip, shortcut, x & 1)) {
+		kit->selectedDrum = old_drum;
+		return ActionResult::DEALT_WITH;
+	}
+
+	// Mirror what selecting the row in the clip view does: point the gold knobs at the new drum
+	if (!instrument_clip->affectEntire) {
+		view.setActiveModControllableTimelineCounter(clip);
+	}
+
+	// Already in this editor, so this swaps it in place with no transition
+	soundEditor.enterOrUpdateSoundEditor(true);
+	return ActionResult::DEALT_WITH;
+}
+
+} // namespace
+
 ActionResult SampleMarkerEditor::padAction(int32_t x, int32_t y, int32_t on) {
 
 	if (sdRoutineLock) {
@@ -366,6 +445,12 @@ ActionResult SampleMarkerEditor::padAction(int32_t x, int32_t y, int32_t on) {
 		ActionResult soundEditorResult = soundEditor.potentialShortcutPadAction(x, y, on);
 		if (soundEditorResult != ActionResult::NOT_DEALT_WITH) {
 			return soundEditorResult;
+		}
+	}
+	else {
+		ActionResult swap_result = on != 0 ? potentialSwapToAuditionedDrum(x, y) : ActionResult::NOT_DEALT_WITH;
+		if (swap_result != ActionResult::NOT_DEALT_WITH) {
+			return swap_result;
 		}
 	}
 
