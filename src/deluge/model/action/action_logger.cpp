@@ -42,16 +42,28 @@
 #include "model/consequence/consequence_swing_change.h"
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/instrument/kit.h"
+#include "model/output.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include <algorithm>
+#include <array>
+#include <memory>
 #include <new>
 #include <string.h>
+
+namespace {
+// Whether the arranger's automation view, on the song's parameters, is the root view, rather than a clip's.
+bool arrangersAutomationViewIsRoot() {
+	return getRootUI() == &automationView && automationView.onArrangerView;
+}
+} // namespace
 
 ActionLogger actionLogger{};
 
@@ -83,20 +95,27 @@ void ActionLogger::deleteLastAction() {
 	delugeDealloc(toDelete);
 }
 
-Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible) {
+// Recording a note while a song plays calls this, as do linear recording and a clip reaching its end, so it stays
+// in internal RAM.
+Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addToExistingIfPossible,
+                                   ActionOrigin origin) {
 
 	if (!currentSong) {
 		return nullptr;
 	}
-	deleteLog(AFTER);
+	// A reset clears the redo history only once it has something to change.
+	if (origin != ActionOrigin::RESET_PARAM_VALUES) {
+		deleteLog(AFTER);
+	}
 
 	// If not on a View, not allowed!
 	// Exception for sound editor note editor UI which can edit notes on the grid
 	// Exception for sound editor note row editor UI which can edit note rows on the grid
 	// Exception for loadPatternUI which does edit note rows on the grid
-	if ((getCurrentUI() != getRootUI())
-	    && (!(getCurrentUI() == &soundEditor && (soundEditor.inNoteEditor() || soundEditor.inNoteRowEditor())))
-	    && (getCurrentUI() != &loadPatternUI)) {
+	if (!actionAllowedFromUI(getCurrentUI() == getRootUI(), getCurrentUI() == &soundEditor,
+	                         soundEditor.inNoteEditor() || soundEditor.inNoteRowEditor(),
+	                         getCurrentUI() == &loadPatternUI, origin,
+	                         Output::SongWrite::replaying() || Output::SongWrite::recordingInput())) {
 		return nullptr;
 	}
 
@@ -161,6 +180,9 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 			return nullptr;
 		}
 
+		// The states start their lifetime here, zeroed: grabFromClip() only fills in an instrument clip's.
+		std::uninitialized_value_construct_n(clipStates, numClips);
+
 		newAction = new (actionMemory) Action(newActionType);
 		newAction->clipStates = clipStates;
 
@@ -182,7 +204,10 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		newAction->xZoomClip[BEFORE] = currentSong->xZoom[NAVIGATION_CLIP];
 
 		newAction->yScrollArranger[BEFORE] = currentSong->arrangementYScroll;
-		newAction->xScrollArranger[BEFORE] = currentSong->xScroll[NAVIGATION_ARRANGEMENT];
+		// An instance dragged left past the arrangement's start scrolls the arranger to before it until the pad is
+		// released, which scrolls back to the start (ArrangerView::setNoSubMode()). The scroll an undo or redo returns
+		// to is the one the arranger settles on, never before the start, where a pad would make an instance.
+		newAction->xScrollArranger[BEFORE] = std::max(currentSong->xScroll[NAVIGATION_ARRANGEMENT], int32_t{0});
 		newAction->xZoomArranger[BEFORE] = currentSong->xZoom[NAVIGATION_ARRANGEMENT];
 
 		newAction->modeNotes[BEFORE] = currentSong->key.modeNotes;
@@ -193,6 +218,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		newAction->affectEntireSongView = currentSong->affectEntire;
 
 		newAction->view = getRootUI();
+		newAction->viewIsArrangersAutomation = arrangersAutomationViewIsRoot();
 		newAction->currentClip = getCurrentClip();
 	}
 
@@ -231,7 +257,7 @@ void ActionLogger::updateAction(Action* newAction) {
 	newAction->xZoomClip[AFTER] = currentSong->xZoom[NAVIGATION_CLIP];
 
 	newAction->yScrollArranger[AFTER] = currentSong->arrangementYScroll;
-	newAction->xScrollArranger[AFTER] = currentSong->xScroll[NAVIGATION_ARRANGEMENT];
+	newAction->xScrollArranger[AFTER] = std::max(currentSong->xScroll[NAVIGATION_ARRANGEMENT], int32_t{0});
 	newAction->xZoomArranger[AFTER] = currentSong->xZoom[NAVIGATION_ARRANGEMENT];
 
 	newAction->modeNotes[AFTER] = currentSong->key.modeNotes;
@@ -242,10 +268,12 @@ ActionType ActionLogger::getParameterChangeActionType() const {
 	// parameter itself has no automation. Otherwise these edits (e.g. MIDI
 	// expression) split RECORD actions, repeatedly snapshotting the same note
 	// and automation data until undo history consumes all available memory.
-	if (playbackHandler.recording == RecordingMode::NORMAL && playbackHandler.isEitherClockActive()) {
-		return ActionType::RECORD;
-	}
-	return ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE;
+	return parameterChangeActionType(playbackHandler.recording == RecordingMode::NORMAL,
+	                                 playbackHandler.isEitherClockActive());
+}
+
+Action* ActionLogger::getParameterChangeAction(ActionOrigin origin) {
+	return getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED, origin);
 }
 
 void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* modelStack, ActionType actionType) {
@@ -265,6 +293,16 @@ void ActionLogger::recordUnautomatedParamChange(ModelStackWithAutoParam const* m
 	}
 
 	action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
+}
+
+PLACE_SDRAM_TEXT void ActionLogger::recordClipValueChange(ModelStackWithAutoParam const* modelStack) {
+	if (!modelStack->paramCollection->shouldRecordUnautomatedParamChange(modelStack)) {
+		return;
+	}
+	Action* action = getNewAction(getParameterChangeActionType(), ActionAddition::ALLOWED);
+	if (action != nullptr) {
+		static_cast<void>(action->recordClipValueChange(modelStack));
+	}
 }
 
 void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
@@ -289,26 +327,33 @@ void ActionLogger::recordSwingChange(int8_t swingBefore, int8_t swingAfter) {
 	}
 }
 
-void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter) {
-
+PLACE_SDRAM_TEXT void ActionLogger::recordTempoChange(uint64_t timePerBigBefore, uint64_t timePerBigAfter,
+                                                      const int64_t* scalarBefore) {
+	// getNewAction() returns null without a current song, so read the scalar afterwards.
 	Action* action = getNewAction(ActionType::TEMPO_CHANGE, ActionAddition::ALLOWED);
 	if (!action) {
 		return;
 	}
+	int64_t scalar_after = currentSong->paramManager.getUnpatchedParamSet()
+	                           ->getClipValueStorage(deluge::modulation::params::UNPATCHED_TEMPO)
+	                           ->getUnclampedValue();
 
 	// See if there's a previous one we can update
 	if (action->firstConsequence) {
 		ConsequenceTempoChange* consequence = (ConsequenceTempoChange*)action->firstConsequence;
-		consequence->timePerBig[AFTER] = timePerBigAfter;
+		consequence->change.updateAfter(timePerBigAfter, scalar_after);
 	}
 	else {
 
 		void* consMemory = GeneralMemoryAllocator::get().allocLowSpeed(sizeof(ConsequenceTempoChange));
 
 		if (consMemory) {
-			ConsequenceTempoChange* newConsequence =
-			    new (consMemory) ConsequenceTempoChange(timePerBigBefore, timePerBigAfter);
-			action->addConsequence(newConsequence);
+			// Ownership passes to the action.
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+			auto* new_consequence = new (consMemory)
+			    ConsequenceTempoChange(timePerBigBefore, timePerBigAfter,
+			                           scalarBefore != nullptr ? *scalarBefore : scalar_after, scalar_after);
+			action->addConsequence(new_consequence);
 		}
 	}
 }
@@ -339,7 +384,7 @@ Action* ActionLogger::recordPerformanceViewPress(FXColumnPress fxPressBefore[kDi
 // Clip resize. You must not call this during the card routine - though I've lost track of the exact reason why not - is
 // it just because we could then be in the middle of executing whichever function accessed the card and we don't know if
 // things will break?
-bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
+PLACE_SDRAM_TEXT bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation) {
 	D_PRINTLN("ActionLogger::revert");
 
 	deleteLastActionIfEmpty();
@@ -354,6 +399,20 @@ bool ActionLogger::revert(TimeType time, bool updateVisually, bool doNavigation)
 		// If we're in a UI mode, and reverting this Action would mean changing UI, we have to disallow that.
 		if (toRevert->view != getRootUI() && !isNoUIModeActive()) {
 			return false;
+		}
+
+		// Memory and cable slots each consequence's revert needs, held until every one has reverted, so none fails
+		// midway for them. Reserved before anything changes: without them, the action and the history stay as they
+		// were.
+		PatchingReservation reservation;
+		{
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			Error error = toRevert->reservePatching(
+			    time, setupModelStackWithSong(model_stack_memory.data(), currentSong), reservation);
+			if (error != Error::NONE) {
+				display->displayError(error);
+				return false;
+			}
 		}
 
 		firstAction[time] = firstAction[time]->nextAction;
@@ -383,6 +442,8 @@ enum class Animation {
 	ARRANGEMENT_TO_SESSION,
 	ENTER_AUTOMATION_VIEW,
 	EXIT_AUTOMATION_VIEW,
+	ENTER_ARRANGERS_AUTOMATION_VIEW,
+	EXIT_ARRANGERS_AUTOMATION_VIEW,
 };
 
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
@@ -402,6 +463,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			// If user is in song view or arranger view, just stay in that UI.
 			if (getCurrentUI() == &arrangerView || getCurrentUI() == &sessionView) {
 				action->view = getRootUI();
+				action->viewIsArrangersAutomation = arrangersAutomationViewIsRoot();
 
 				// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
 				if (getCurrentUI() == &arrangerView) {
@@ -415,9 +477,30 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// A browser can undo its preview while still open. Restore the data underneath it without navigating
 		// away or treating the overlay as a TimelineView for scroll/zoom animations.
 		if (updateVisually && getCurrentUI() == getRootUI()) {
+			const bool inArrangersAutomation = arrangersAutomationViewIsRoot();
+
+			// The arranger's automation view belongs to the arranger, not to a clip. An action of another view undone
+			// or redone there goes where it would from the arranger, and an action of its own goes back to it.
+			if (action->viewIsArrangersAutomation && !inArrangersAutomation) {
+				whichAnimation = Animation::ENTER_ARRANGERS_AUTOMATION_VIEW;
+			}
+			else if (inArrangersAutomation && !action->viewIsArrangersAutomation) {
+				if (action->view == &arrangerView) {
+					whichAnimation = Animation::EXIT_ARRANGERS_AUTOMATION_VIEW;
+				}
+				else if (action->view == &sessionView) {
+					whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
+				}
+				else {
+					whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
+				}
+			}
+			else if (inArrangersAutomation) {
+				// Its own action: stay, with no scroll or zoom of the clip's navigation
+			}
 
 			// Switching between session / arranger
-			if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
+			else if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
 				whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
 			}
 			else if (action->view == &arrangerView && getCurrentUI() == &sessionView) {
@@ -633,6 +716,17 @@ currentClipSwitchedOver:
 		changeRootUI(&automationView);
 	}
 
+	else if (whichAnimation == Animation::ENTER_ARRANGERS_AUTOMATION_VIEW) {
+		// As the arranger's clip button opens it
+		automationView.onArrangerView = true;
+		changeRootUI(&automationView);
+	}
+
+	else if (whichAnimation == Animation::EXIT_ARRANGERS_AUTOMATION_VIEW) {
+		automationView.resetShortcutBlinking();
+		changeRootUI(&arrangerView);
+	}
+
 	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
 		automationView.resetShortcutBlinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
@@ -663,6 +757,11 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_CLIP_MINDER) {
+		// From the arranger's automation view too: a clip's view is never the arranger's
+		if (arrangersAutomationViewIsRoot()) {
+			automationView.resetShortcutBlinking();
+			automationView.onArrangerView = false;
+		}
 		if (getCurrentClip()->type == ClipType::AUDIO) {
 			changeRootUI(&audioClipView);
 		}
@@ -682,6 +781,9 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_SESSION) {
+		if (arrangersAutomationViewIsRoot()) {
+			automationView.resetShortcutBlinking();
+		}
 		changeRootUI(&sessionView);
 	}
 
@@ -702,7 +804,8 @@ currentClipSwitchedOver:
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
+				// the arranger's shows the song's parameters, with no clip's colours, and maybe no current clip
+				if (!automationView.onArrangerView && getCurrentClip()->type == ClipType::INSTRUMENT) {
 					instrumentClipView.recalculateColours();
 				}
 				if (whichAnimation == Animation::NONE) {

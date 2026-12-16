@@ -77,8 +77,10 @@ public:
 	void restoreAllDrumMutes(int32_t totalNumNoteRows);
 
 	// start exporting
+	/// a DRUM stem is either one drum, passed as `drum`, or the drums of choke group `chokeGroup` (1-8)
+	/// recorded together, with `drum` null
 	bool startCurrentStemExport(StemExportType stemExportType, Output* output, bool& muteState, int32_t fileNumber,
-	                            bool exportStem, SoundDrum* drum = nullptr);
+	                            bool exportStem, SoundDrum* drum = nullptr, uint8_t chokeGroup = 0);
 
 	// finish exporting
 	void finishCurrentStemExport(StemExportType stemExportType, bool& muteState);
@@ -100,7 +102,7 @@ public:
 	/// returns false if no valid file name could be built (e.g. the output / drum names are too long
 	/// for the file system), in which case the stem must not be exported
 	[[nodiscard]] bool setWavFileNameForStemExport(StemExportType type, Output* output, int32_t fileNumber,
-	                                               SoundDrum* drum = nullptr);
+	                                               SoundDrum* drum = nullptr, uint8_t chokeGroup = 0);
 	String wavFileNameForStemExport;
 	bool wavFileNameForStemExportSet;
 

@@ -32,6 +32,7 @@
 #include "model/sample/sample.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_holder_for_voice.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "model/voice/voice_note_locks_inline.h"
 #include "model/voice/voice_sample.h"
@@ -69,6 +70,22 @@ PLACE_INTERNAL_FRUNK int32_t spareRenderingBuffer[4][SSI_TX_BUFFER_NUM_SAMPLES]
     __attribute__((aligned(CACHE_LINE_SIZE)));
 
 namespace {
+
+/// The smooth saturation (dsp/smooth_distortion.h), in place on a voice's buffer of `channels` interleaved,
+/// Not inlined to keep it out of Voice::render's register pressure
+[[gnu::noinline]] void saturateSmoothly(const Sound& sound, int32_t* buffer, size_t frames, size_t channels,
+                                        bool withAmplitude, int32_t amplitude, int32_t increment) {
+	namespace saturation = dsp::smooth::saturation;
+	const saturation::Coefficients from = sound.saturationRamp.from();
+	const saturation::Coefficients to = sound.saturationRamp.to();
+	if (withAmplitude) {
+		saturation::process<true>(buffer, frames, channels, from, to, static_cast<float>(amplitude) * 0x1p-31f,
+		                          static_cast<float>(increment) * 0x1p-31f);
+	}
+	else {
+		saturation::process<false>(buffer, frames, channels, from, to);
+	}
+}
 
 /// Voice::render's output loop with a lowpass gate in it (dsp/filter/lpg.h), mono: per sample the gate's two stages,
 /// the level ramp (the gate's level) and the add into the sound's buffer, mono, stereo or panned. The variant is picked
@@ -160,7 +177,7 @@ uint32_t lastSoundOrder = 0;
 bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBeforeArpeggiation,
                    int32_t newNoteCodeAfterArpeggiation, uint8_t velocity, uint32_t newSampleSyncLength,
                    int32_t ticksLate, uint32_t samplesLate, bool resetEnvelopes, int32_t newFromMIDIChannel,
-                   const int16_t* mpeValues) {
+                   const int16_t* mpeValues, bool noteMightBeConstant) {
 
 	GeneralMemoryAllocator::get().checkStack("Voice::noteOn");
 
@@ -195,8 +212,8 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 
 		// If no attack-stage...
 		if (noteLocks.get(params::LOCAL_ENV_0_ATTACK + e)
-		        .value_or(paramManager->getPatchedParamSet()->getValue(params::LOCAL_ENV_0_ATTACK + e))
-		    == -2147483648) {
+		        .value_or(paramManager->getPatchedValueForRender(params::LOCAL_ENV_0_ATTACK + e))
+		    == INT32_MIN) {
 			envelopes[e].lastValue = 1.f;
 		}
 
@@ -224,6 +241,9 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 		sourceValues[util::to_underlying(PatchSource::X) + m] = combineExpressionValues(sound, m);
 	}
 
+	// A new note may ring out, even on a voice reused from one that was cut short
+	filterSet.lpg().allowTail();
+
 	if (resetEnvelopes) {
 		sourceAmplitudesLastTime.fill(0);
 		modulatorAmplitudeLastTime.fill(0);
@@ -237,7 +257,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 
 	// Porta
 	if (sound.polyphonic != PolyphonyMode::LEGATO
-	    && paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_PORTAMENTO) != -2147483648
+	    && paramManager->getUnpatchedValueForRender(params::UNPATCHED_PORTAMENTO) != -2147483648
 	    && sound.lastNoteCode != -2147483648) [[unlikely]] {
 		setupPorta(sound);
 	}
@@ -291,6 +311,27 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 				}
 
 				AudioFileHolder* holder = range->getAudioFileHolder();
+				// hasMultisampleRanges(), not oscType: setOscType() only re-types the ranges array when
+				// moving to or from SAMPLE/WAVETABLE, so the mode can say SAMPLE while the array still
+				// holds elements of the other shape - and rrCount/alternates overlap the wavetable
+				// holder, so reading them off the wrong type gives garbage. Every other site that
+				// touches round-robin fields already checks this way.
+				if (sound.sources[s].hasMultisampleRanges()) {
+					MultisampleRange* sampleRange = (MultisampleRange*)range;
+					SampleHolderForVoice* resolvedHolder;
+					if (noteMightBeConstant && sampleRange->rrCount > 0) {
+						// Don't advance the round-robin index for note continuations (drone-note wraps,
+						// resume retriggers). Use whatever slot was last resolved.
+						resolvedHolder = sampleRange->getVariantHolder(sampleRange->lastResolvedSlotIndex);
+						if (resolvedHolder == nullptr) {
+							resolvedHolder = &sampleRange->sampleHolder;
+						}
+					}
+					else {
+						resolvedHolder = sampleRange->resolveVariant(velocity);
+					}
+					holder = static_cast<AudioFileHolder*>(resolvedHolder);
+				}
 				// Only actually set the Range as ours if it has an AudioFile - so that we'll always know that any
 				// VoiceSource's range definitely has a sample
 				if (!holder || !holder->audioFile) {
@@ -353,6 +394,9 @@ activenessDetermined:
 		if (oscType == OscType::SAMPLE && guides[s].audioFileHolder) {
 			source->sampleControls.invertReversed = sound.invertReversed; // Copy the temporary flag from the sound
 			guides[s].setupPlaybackBounds(source->sampleControls.isCurrentlyReversed());
+			// Unison parts would each need to bounce at their own moment, but they share this guide, so ping-pong
+			// only bounces with one of them. With more, it just loops
+			guides[s].pingpongAllowed = source->repeatMode == SampleRepeatMode::PINGPONG && sound.numUnison == 1;
 
 			// if (source->repeatMode == SampleRepeatMode::STRETCH) samplesLateHere = 0;
 		}
@@ -411,6 +455,7 @@ activenessDetermined:
 	}
 
 	previouslyIgnoredNoteOff = false;
+	sustainDeferredNoteOff = false;
 	expressionSourcesCurrentlySmoothing.reset();
 	filterGainLastTime = 0;
 
@@ -449,7 +494,7 @@ void Voice::changeNoteCode(ModelStackWithSoundFlags* modelStack, int32_t newNote
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
 	Sound& sound = *static_cast<Sound*>(modelStack->modControllable);
 
-	if (paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_PORTAMENTO) != -2147483648) {
+	if (paramManager->getUnpatchedValueForRender(params::UNPATCHED_PORTAMENTO) != -2147483648) {
 		setupPorta(sound);
 	}
 
@@ -660,6 +705,7 @@ makeInactive: // Frequency too high to render! (Higher than 22.05kHz)
 }
 
 void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage) {
+	sustainDeferredNoteOff = false;
 
 	for (int32_t s = 0; s < kNumSources; s++) {
 		guides[s].noteOffReceived = true;
@@ -743,7 +789,13 @@ bool Voice::sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, M
 	const Source& source = sound.sources[s];
 	Sample* sample = (Sample*)holder->audioFile;
 
+	// Keep a ping-pong that's on its way back going that way. It sees the markers mirrored
+	bool pingpongReversed = guides[s].pingpongReversed;
 	guides[s].setupPlaybackBounds(source.sampleControls.isCurrentlyReversed());
+	guides[s].setPingpongReversed(pingpongReversed);
+	if (pingpongReversed) {
+		markerType = static_cast<MarkerType>(kNumMarkerTypes - 1 - util::to_underlying(markerType));
+	}
 
 	LoopType loopingType = guides[s].getLoopingType(sound.sources[s]);
 
@@ -948,7 +1000,7 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 
 		// Move envelope on. Using the "release rate" lookup table gives by far the best range of speed values
 		int32_t envelopeSpeed = lookupReleaseRate(cableToExpParamShortcut(
-		                            paramManager->getUnpatchedParamSet()->getValue(params::UNPATCHED_PORTAMENTO)))
+		                            paramManager->getUnpatchedValueForRender(params::UNPATCHED_PORTAMENTO)))
 		                        >> 13;
 		portaEnvelopePos += envelopeSpeed * numSamples;
 	}
@@ -1108,9 +1160,15 @@ skipAutoRelease: {}
 	if (lpgOn) [[unlikely]] {
 		levelFromLPG = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
 		overallOscAmplitude = filterSet.lpg().control(overallOscAmplitude, numSamples, levelFromLPG);
-		// The voice ends with envelope 1, as with any filter: its last block takes the level to 0 whatever the cell
+		// Once envelope 1 has ended (its light is 0) a gate that sets the level rings out, the cell going dark at its
+		// own speed, until it's below the floor or the voice is cut short; then its last block takes the level to 0
 		if (unassignVoiceAfter && levelFromLPG) {
-			overallOscAmplitude = 0;
+			if (filterSet.lpg().keepRinging(overallOscAmplitude)) {
+				unassignVoiceAfter = false;
+			}
+			else {
+				overallOscAmplitude = 0;
+			}
 		}
 	}
 
@@ -1160,6 +1218,24 @@ skipAutoRelease: {}
 			else {
 				sourceAmplitudes[0] = paramFinalValues[params::LOCAL_OSC_A_VOLUME] >> 4;
 				sourceAmplitudes[1] = paramFinalValues[params::LOCAL_OSC_B_VOLUME] >> 4;
+			}
+		}
+
+		// Apply each sample's own level trim, so round-robin takes recorded at different levels can be
+		// balanced against each other. The variant is resolved once at note-on and fixed for the note,
+		// so this is a constant scale folded in here - once per source per render block - rather than
+		// anything per-sample. Attenuation only, so it can't push the amplitude past the headroom the
+		// limits above are protecting.
+		for (int32_t s = 0; s < kNumSources; s++) {
+			// hasMultisampleRanges() as well as the type, as at note-on: it's what says the holder really is
+			// a sample's.
+			if (sound.sources[s].oscType != OscType::SAMPLE || !sound.sources[s].hasMultisampleRanges()
+			    || guides[s].audioFileHolder == nullptr) {
+				continue;
+			}
+			uint8_t trim = static_cast<SampleHolderForVoice*>(guides[s].audioFileHolder)->volume;
+			if (trim < kVariantVolumeUnity) {
+				sourceAmplitudes[s] = (int32_t)(((int64_t)sourceAmplitudes[s] * trim) / kVariantVolumeUnity);
 			}
 		}
 
@@ -1388,8 +1464,10 @@ skipAutoRelease: {}
 				unassignVoiceAfter = true;
 			}
 
-			// Otherwise, must do a fast-release to avoid a click
+			// Otherwise, must do a fast-release to avoid a click (and with nothing left to play, a gate has nothing to
+			// ring out)
 			else {
+				filterSet.lpg().cutTail();
 				if (envelopes[0].state < EnvelopeStage::FAST_RELEASE) {
 					envelopes[0].unconditionalRelease(EnvelopeStage::FAST_RELEASE);
 				}
@@ -1647,6 +1725,7 @@ skipUnisonPart: { } break; }
 		break;
 	}
 
+	const Sound::VoiceSaturation saturation = sound.voiceSaturation;
 	if (didStereoTempBuffer) {
 		int32_t* const oscBufferEnd = oscBuffer + (numSamples << 1);
 		// fold
@@ -1661,7 +1740,7 @@ skipUnisonPart: { } break; }
 		bool lpgDone = false;
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
-			if (!sound.clippingAmount) {
+			if (saturation == Sound::VoiceSaturation::OFF) {
 				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
 				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
 				renderLPGStereo(oscBuffer, oscBufferEnd, reinterpret_cast<StereoSample*>(soundBuffer), lpg, level,
@@ -1676,8 +1755,14 @@ skipUnisonPart: { } break; }
 
 		if (lpgDone) {}
 
-		// No clipping
-		else if (!sound.clippingAmount) {
+		// No clipping, or the smooth saturation, which runs in place first, the VCA with it
+		else if (saturation != Sound::VoiceSaturation::LEGACY) {
+			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+			if (saturation == Sound::VoiceSaturation::SMOOTH) {
+				saturateSmoothly(sound, oscBuffer, numSamples, 2, applyAmplitude, overallOscAmplitudeLastTime,
+				                 overallOscillatorAmplitudeIncrement);
+				applyAmplitude = false;
+			}
 
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			StereoSample* __restrict__ outputSample = (StereoSample*)soundBuffer;
@@ -1688,7 +1773,7 @@ skipUnisonPart: { } break; }
 				int32_t outputSampleR = *(oscBufferPos++);
 
 				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
-				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
+				if (applyAmplitude) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
 				}
@@ -1765,7 +1850,7 @@ skipUnisonPart: { } break; }
 		bool lpgDone = false;
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
-			if (!sound.clippingAmount) {
+			if (saturation == Sound::VoiceSaturation::OFF) {
 				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
 				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
 				renderLPGMono(oscBuffer, oscBufferEnd, soundBuffer, lpg, level, increment, soundRenderingInStereo,
@@ -1780,8 +1865,15 @@ skipUnisonPart: { } break; }
 
 		if (lpgDone) {}
 
-		// No clipping
-		else if (!sound.clippingAmount) {
+		// No clipping, or the smooth saturation, which runs in place first, the VCA with it
+		else if (saturation != Sound::VoiceSaturation::LEGACY) {
+			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+			if (saturation == Sound::VoiceSaturation::SMOOTH) {
+				saturateSmoothly(sound, oscBuffer, numSamples, 1, applyAmplitude, overallOscAmplitudeLastTime,
+				                 overallOscillatorAmplitudeIncrement);
+				applyAmplitude = false;
+			}
+
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			int32_t* __restrict__ outputSample = soundBuffer;
 			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
@@ -1789,7 +1881,7 @@ skipUnisonPart: { } break; }
 			do {
 				int32_t output = *oscBufferPos;
 
-				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
+				if (applyAmplitude) {
 					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
 					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
 				}
@@ -2307,8 +2399,10 @@ pitchTooHigh:
 				if (!voiceSample->doneFirstRenderYet && !tryToStartMidNote
 				    && portaEnvelopePos == 0xFFFFFFFF) { // No porta
 
-					// The cached loop would just jump, without the crossfade
-					if (sound.sources[s].loopCrossfadeMs && loopingType != LoopType::NONE) {
+					// The cache is recorded in one direction only, and a cached loop would just jump, without the
+					// crossfade
+					if (guides[s].pingpongAllowed
+					    || (sound.sources[s].loopCrossfadeMs && loopingType != LoopType::NONE)) {
 						goto dontUseCache;
 					}
 
@@ -2673,6 +2767,7 @@ dontUseCache: {}
 }
 
 bool Voice::doFastRelease(uint32_t releaseIncrement) {
+	filterSet.lpg().cutTail();
 	if (doneFirstRender) {
 		envelopes[0].unconditionalRelease(EnvelopeStage::FAST_RELEASE, releaseIncrement);
 		return true;
@@ -2688,6 +2783,7 @@ bool Voice::speedUpRelease(uint32_t minFastReleaseIncrement) {
 	if (!doneFirstRender) {
 		return false;
 	}
+	filterSet.lpg().cutTail();
 
 	auto stage = envelopes[0].state;
 	if (stage == EnvelopeStage::RELEASE) {
@@ -2711,6 +2807,7 @@ bool Voice::speedUpRelease(uint32_t minFastReleaseIncrement) {
 }
 
 bool Voice::doImmediateRelease() {
+	filterSet.lpg().cutTail();
 	if (doneFirstRender) {
 		envelopes[0].unconditionalOff();
 		return true;

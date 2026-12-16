@@ -383,7 +383,7 @@ Here is a list of general improvements that have been made, ordered from newest 
 - (#1589) <Badge text="c1.1" variant="tip" /> Added a new default setting that controls which playback mode new slices of a kit will get.
 - To change the setting, press :key[Shift + Select] : `MENU > DEFAULTS > SAMPLE SLICE MODE`.
 - every new slice in a kit using the slicer will now get one of the modes by default
-  - `CUT`, `ONCE`, `LOOP`, `STRETCH`
+  - `CUT`, `ONCE`, `LOOP`, `STRETCH`, `PINGPONG`
   - the setting is persistent after reboot
   - if a kit slice is shorter then 2s, the slicer will automatically switch to `ONCE` (default behaviour)
 - Slicing just the loop <Badge text="c1.3" variant="tip" />: when the sample has loop points saved in the file, pressing :key[Select] to slice opens a menu: `LOOP ONLY` (the default) or `WHOLE FILE`.
@@ -529,6 +529,20 @@ Here is a list of general improvements that have been made, ordered from newest 
   - The battery level menu item can be toggled on/off via the Community Features menu
   - This feature is `ON` by default and can be set to `ON` or `OFF` via `SETTINGS > COMMUNITY FEATURES > SHOW BATTERY LEVEL`
 
+### 3.38 - Numbered Choke Groups <Badge text="c1.4" variant="tip" />
+
+- Kit drums set to `Choke` under `VOICE (VOIC) > Polyphony Type (POLY)` can now be assigned to one of 8 numbered
+  choke groups instead of always sharing a single kit-wide group. Triggering a `Choke`-mode drum only silences other
+  `Choke`-mode drums in the _same_ numbered group, leaving drums in other groups unaffected.
+  - Access the `CHOKE GROUP (CGRP)` menu by selecting `Choke` in the `VOICE (VOIC) > Polyphony Type (POLY)` menu and
+    pressing :key[Select].
+  - As with `Max Voices`, holding :key[AffectEntire] while changing the choke group applies the new group number to
+    every `Choke`-mode drum in the kit at once.
+  - New drums default to choke group `1`. Since every drum that was already using `Choke` mode before this feature
+    existed also defaults to group `1`, old kits keep behaving exactly as before with no manual changes required.
+  - Kit drum exports record drums that share a choke group together into one file, so they still choke each other in
+    the exported audio. See the [Audio Export Documentation](/features/audio_export#choke-groups) for details.
+
 ## 4. New Features Added
 
 Here is a list of features that have been added to the firmware as a list, grouped by category:
@@ -614,6 +628,10 @@ Here is a list of features that have been added to the firmware as a list, group
       - `Select in green mode:` Enabling this will make allow holding clips in green (launch) mode to change their
         parameters like in blue mode, tradeoff is arming is executed on finger up (default on).
         - In addition, with this mode enabled, if you hold a clip and press the clip button you will enter that clip.
+        - From c1.4, a short tap arms the clip (starts or stops it at the next loop) and leaves the selected clip
+          unchanged. Holding the clip longer than `SETTINGS > DEFAULTS > HOLD PRESS TIME` (100 ms by default), or
+          using it while held (turning a gold knob, pressing the clip button), selects it instead of arming it.
+          MIDI follow keeps following the previously selected clip until then.
       - `Empty pad unarm:` Enabling will make pressing empty pads in a track unarm all playing tracks in that
         track (default off)
   - There are different interaction modes that change how the grid behaves
@@ -745,7 +763,7 @@ Here is a list of features that have been added to the firmware as a list, group
 
 ### 4.2.2 - Stereo Chorus
 
-- (#120) <Badge text="c1.0" variant="tip" /> New Stereo Chorus type added to Mod FX. `MOD FX DEPTH` will adjust the amount of stereo widening the effect has.
+- (#120) <Badge text="c1.0" variant="tip" /> Stereo Chorus was added to Mod FX in c1.0. It has since been removed, because it sounded the same as Chorus, which is already stereo. Songs and presets saved with Stereo Chorus load as Chorus.
 
 ### 4.2.3 - Dimension
 
@@ -1022,6 +1040,26 @@ For a detailed description of this feature, please refer to the feature document
 
 - (#3352) <Badge text="c1.3" variant="tip" /> Added ability to save / load Pattern-Files to Files. A Pattern represents all Notes of the actual Deluge Screen including Velocity, Probability, Lift, Iterance and Fill. The Patterns can be either of Type melodic Instrument (Synth, Midi, CV) or rhythmic Instrument (Kit, Drum). It's also possible to convert Midi-Files to patterns, which can then be used on the Deluge. See documentation at [Save / Load Patterns feature](/features/save_load_patterns) for more info.
 
+### 4.3.15 - Time Signatures
+
+- <Badge text="c1.4" variant="tip" /> The song, each section and each clip can
+  have a time signature, and the clip grid lays itself out by bar so that every
+  bar starts at the left edge of a page.
+- A clip uses its own time signature if it has one, otherwise its section's if the section has one, otherwise the song's.
+- Set the song's from the song menu (press `SELECT` in Song or Arranger view): `TIME SIGNATURE` > `BEATS` and `BEAT UNIT` (2, 4, 8 or 16).
+- Set a clip's from the clip's menu: `TIME SIGNATURE` > `FOLLOWS`, `BEATS` and `BEAT UNIT`. `FOLLOWS` chooses where the clip's signature comes from, and `BEATS` and `BEAT UNIT` edit that one:
+  - `SONG` (the default): editing changes the song's, and every clip that follows it. Choosing it also returns the clip's section to following the song.
+  - `SECTION N`: editing changes the section's, and every clip in it that doesn't have its own. The section's starts as a copy of the song's.
+  - `THIS CLIP`: the clip's own, which starts as a copy of the one it was following.
+- A bar longer than a page is shown as full pages followed by its remainder, with the unused columns greyed. For example, 7/4 at sixteenth-note zoom shows a page of 16 steps, then a page of 12 steps with the last 4 greyed. A bar shorter than a page is repeated as many whole times as fit, and the rest of the page is greyed.
+- Scrolling moves from page to page, and zooming keeps you on the same bar. Pressing a greyed pad does nothing.
+- The scroll position and clip length popups count bars and beats of the time signature (bar : beat : sixteenth), so the second page of a 7/4 bar shows `1 : 5 : 1` (it's beats 5, 6, 7).
+- `CROSS SCREEN` editing repeats once per bar.
+- Doubling a clip (hold `SHIFT` and press the horizontal encoder) that is not a whole number of bars long first lengthens it to the next whole bar, leaving the added steps empty. Press again to double it.
+- Triplets view, and any zoom level at which a bar is not a whole number of columns, use the normal grid.
+- 4/4 behaves exactly as before. A white clip in arranger keeps the signature it had before conversion.
+- The time signature is saved with the song. The file format can also describe how a bar is grouped (for example 7/4 as 3+4); there is no menu for grouping yet but that's planned for later.
+
 ## 4.4 - Instrument Clip View - Synth/MIDI/CV Clip Features
 
 ### 4.4.1 - Keyboard View
@@ -1267,6 +1305,15 @@ For a detailed description of this feature, please refer to the feature document
   In case of drums, it is like having a Sound row + a Midi row together triggering at the same time. And in case of synths, it is like
   having a Synth clip + a Midi clip together triggering at the same time. This feature is limited to regular MIDI (that is, not for MPE).
 
+### 4.5.11 - Round-Robin Sample Variants <Badge text="c1.4" variant="tip" />
+
+- Each oscillator sample zone in Synth and Kit sound sources can now hold up to 4 sample variants: the primary
+  sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
+  multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
+  repeated drum hits.
+- For a detailed description of this feature, please refer to the feature documentation:
+  [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
+
 ### 4.5.12 - Loop Crossfade <Badge text="c1.4" variant="tip" />
 
 - (#5308) Added a `LOOP XFADE` setting to each sample oscillator, right after `REPEAT MODE`
@@ -1276,7 +1323,9 @@ For a detailed description of this feature, please refer to the feature document
   - The crossfade is limited to half the loop length, so there are never more than two passes playing at once. With no
     loop points set, the loop is the whole sample.
   - It's measured in the sample's own time, so it gets shorter as the sample is played higher.
-  - It works when the sample loops (`LOOP` mode, or a loop end point while the note is held), forwards or reversed.
+  - It works when the sample loops (`LOOP` or `PINGPONG` mode, or a loop end point while the note is held), forwards or
+    reversed. In `PINGPONG` mode, the next pass runs the other way, so it starts from the boundary being reached and
+    each turnaround is crossfaded.
   - It needs pitch and speed linked (`PITCH/SPEED`) and `SPEED` at 0. With them unlinked, the Deluge time-stretches any
     note that isn't at the sample's own pitch (other keys, unison detune, vibrato), and the loop then jumps as usual.
   - While it's on, a looping sample doesn't use the playback cache, and the voice reads the sample twice during each
@@ -1379,6 +1428,19 @@ For a detailed description of this feature, please refer to the feature document
   - More oscillator and modulator types are planned for future releases.
   - Modulator 1 always works on oscillator 1 and modulator 2 on oscillator 2. This will expand in the future.
   - Note: The patch cable destinations keep their names from the other modes. This will be fixed in the future.
+
+### 4.5.18 - Ping-Pong Sample Repeat Mode <Badge text="c1.4" variant="tip" />
+
+- (#5309) Added a `PINGPONG` option to the sample oscillator's `REPEAT MODE` (`OSCILLATOR 1 / 2 > REPEAT MODE`), and
+  to `SAMPLE SLICE MODE` in the defaults menu.
+  - It plays like `LOOP`, but turns around at each loop boundary instead of jumping back to the loop start, so it plays
+    back and forth between the loop points. With no loop points set, it bounces between the start and end points.
+  - It works with `REVERSE`: a reversed sample plays its first pass backwards, then forwards, and so on.
+  - It also bounces while the sample is time-stretched (pitch and speed unlinked, or a `SPEED` other than 0).
+  - It only bounces with `UNISON > NUMBER` at 1. With more unison voices, it loops like `LOOP`.
+  - A ping-pong sample doesn't use the playback cache, so a transposed one uses a bit more CPU than in `LOOP` mode.
+  - With `LOOP XFADE` on, each turnaround is crossfaded: the pass heading back starts from the loop boundary alongside
+    the one arriving at it. Like the crossfade itself, that needs pitch and speed linked and `SPEED` at 0.
 
 ## 4.6 - Instrument Clip View - Kit Clip Features
 
@@ -1546,8 +1608,7 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
 - `Allow Insecure Develop Sysex Messages (SYSX)` <Badge text="c1.0" variant="tip" />
   - When On, the ability to load firmware over USB is enabled.
 - `Sync Scaling Action (SCAL)` <Badge text="c1.0" variant="tip" />
-  - When set to Fill, it changes the behaviour of the "SYNC-SCALING" button is changed to activate "FILL" mode. The
-    original Sync Scaling button function is moved to "SHIFT" + "SYNC-SCALING".
+  - When set to Fill, hold Sync Scaling to activate Fill mode. To use the button for sync scaling again, change this setting back to Sync Scaling.
 - `Highlight Incoming Notes (HIGH)` <Badge text="c1.0" variant="tip" />
   - When On, In-Key and Isometric Keyboard layouts display incoming MIDI notes with their velocity.
 - `Display Norns Layout (NORN)` <Badge text="c1.0" variant="tip" />

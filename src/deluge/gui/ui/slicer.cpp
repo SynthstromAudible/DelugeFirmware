@@ -112,6 +112,9 @@ void Slicer::redraw() {
 
 bool Slicer::renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
+	if (image == nullptr) {
+		return true;
+	}
 
 	if (slicerMode == SLICER_MODE_REGION) {
 		waveformRenderer.renderFullScreen(waveformBasicNavigator.sample, waveformBasicNavigator.xScroll,
@@ -604,6 +607,12 @@ bool Slicer::doSlice(bool loopRegionOnly) {
 
 	AudioEngine::stopAnyPreviewing();
 
+	// Make osc 1 a SAMPLE osc before claiming the file, as SampleBrowser::claimCurrentFile() does
+	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
+		soundEditor.currentSound->killAllVoices();
+		soundEditor.currentSource->setOscType(OscType::SAMPLE);
+	}
+
 	Error error = sampleBrowser.claimAudioFileForInstrument();
 	if (error != Error::NONE) {
 getOut:
@@ -615,10 +624,10 @@ getOut:
 
 	// Do the first Drum
 
-	// Ensure osc type is "sample"
-	if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
-		soundEditor.currentSound->killAllVoices();
-		soundEditor.currentSource->setOscType(OscType::SAMPLE);
+	// This drum is about to become the first slice. Any round-robin variants it had would otherwise stay, and
+	// it would alternate between its slice and them.
+	if (soundEditor.currentSource->hasMultisampleRanges() && soundEditor.currentMultiRange != nullptr) {
+		static_cast<MultisampleRange*>(soundEditor.currentMultiRange)->clearAllAlternates(*soundEditor.currentSound);
 	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];

@@ -121,13 +121,13 @@ jobs:
           jq -s '.[0] + [.[1][] | select(.file | contains("/tests/section_reorder/"))]' build/compile_commands.json build/tidy-section-reorder/compile_commands.json > build/compile_commands.merged.json
           mv build/compile_commands.merged.json build/compile_commands.json
 
-      - name: Add native parameter test commands
+      - name: Add native test commands for the tests built on the firmware
         run: |
           cmake -S tests -B build/tidy-parameters \
             -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          # Keep firmware sources on their ARM commands; add only the test adapters.
-          jq -s '.[0] + [.[1][] | select(.file | contains("/tests/unit/parameters/"))]' build/compile_commands.json build/tidy-parameters/compile_commands.json > build/compile_commands.merged.json
+          # Keep firmware sources on their ARM commands; add only the tests' own files and their host.
+          jq -s '.[0] + [.[1][] | select(.file | test("/tests/unit/(firmware|instruments|parameters)/"))]' build/compile_commands.json build/tidy-parameters/compile_commands.json > build/compile_commands.merged.json
           mv build/compile_commands.merged.json build/compile_commands.json
 
       - uses: ZehMatt/clang-tidy-annotations@v1.1.2

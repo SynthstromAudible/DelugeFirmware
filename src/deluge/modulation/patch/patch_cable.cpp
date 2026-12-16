@@ -21,36 +21,6 @@
 
 #include <storage/flash_storage.h>
 
-Polarity stringToPolarity(const std::string_view string) {
-	if (string == "unipolar") {
-		return Polarity::UNIPOLAR;
-	}
-	if (string == "bipolar") {
-		return Polarity::BIPOLAR;
-	}
-	return Polarity::BIPOLAR; // Default to bipolar
-}
-std::string_view polarityToString(const Polarity polarity) {
-	switch (polarity) {
-	case Polarity::UNIPOLAR:
-		return "unipolar";
-	case Polarity::BIPOLAR:
-		return "bipolar";
-	default:
-		return "bipolar";
-	}
-}
-std::string_view polarityToStringShort(const Polarity polarity) {
-	switch (polarity) {
-	case Polarity::UNIPOLAR:
-		return "UPLR";
-	case Polarity::BIPOLAR:
-		return "BPLR";
-	default:
-		return "BPLR";
-	}
-}
-
 bool PatchCable::hasPolarity(PatchSource source) {
 	if (source == PatchSource::Y || source == PatchSource::X) {
 		// these can't be converted so they ignore the actual setting
@@ -87,8 +57,10 @@ bool PatchCable::isActive() {
 }
 
 void PatchCable::initAmount(int32_t value) {
-	param.nodes.empty();
-	param.currentValue = value;
+	param.releaseNodes();
+	clipValue = ClipParamValue{};
+	param.rebindClipValueAfterMove(&clipValue);
+	param.setCurrentValueBasicForSetup(value);
 }
 
 void PatchCable::makeUnusable() {

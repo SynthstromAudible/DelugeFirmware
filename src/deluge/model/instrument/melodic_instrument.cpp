@@ -128,95 +128,70 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			    modelStackWithNoteRow,
 			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
 
-			// NoteRow must not already be sounding a note
-			if (!noteRow || !noteRow->sequenced) {
+			// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
+			// note, so this one sounds, and is recorded if recording
+			if (noteRow) {
+				noteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow);
+			}
 
-				if (instrumentClip) {
+			// If we wanna record...
+			if (instrumentClip && shouldRecordNotes && instrumentClip->armedForRecording) {
+				// Special case - if recording session to arrangement, then yes we do want to record to the Clip always
+				// (even if not designated as "active")
+				const bool toArrangement =
+				    playbackHandler.recording == RecordingMode::ARRANGEMENT && instrumentClip->isArrangementOnlyClip();
 
-					// If we wanna record...
-					if (shouldRecordNotes && instrumentClip->armedForRecording) {
+				// If count-in is on, we only got here if it's very nearly finished. And another special case - if
+				// there's a linear recording beginning really soon, and activeClip is not linearly recording (and maybe
+				// not even active)...
+				if (!toArrangement
+				    && (currentUIMode == UI_MODE_RECORD_COUNT_IN || linearRecordingBeginsVerySoon(instrumentClip))) {
+					earlyNotes[note] = {
+					    .velocity = static_cast<uint8_t>(velocity),
+					    .still_active = instrumentClip->allowNoteTails(modelStackWithNoteRow),
+					};
+				}
 
-						bool forcePos0 = false;
+				// Ok, special case checking is all done - do the normal thing. If Clip is active, nice and easy - we
+				// know we can record to it
+				else if (toArrangement || currentSong->isClipActive(instrumentClip)) {
+					instrumentClip->possiblyCloneForArrangementRecording(
+					    modelStack); // Will have to re-get modelStackWithNoteRow after this call
+					instrumentClip =
+					    (InstrumentClip*)modelStack->getTimelineCounter(); // Re-get it, cos it might have changed
 
-						// Special case - if recording session to arrangement, then yes we do want to record to the Clip
-						// always (even if not designated as "active")
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-						    && instrumentClip->isArrangementOnlyClip()) {
-							goto doRecord;
-
-							// If count-in is on, we only got here if it's very nearly finished
-						}
-						else if (currentUIMode == UI_MODE_RECORD_COUNT_IN) {
-recordingEarly:
-							earlyNotes[note] = {
-							    .velocity = static_cast<uint8_t>(velocity),
-							    .still_active = instrumentClip->allowNoteTails(modelStackWithNoteRow),
-							};
-							goto justAuditionNote;
-						}
-
-						// And another special case - if there's a linear recording beginning really soon,
-						// and activeClip is not linearly recording (and maybe not even active)...
-						else if (currentPlaybackMode == &session && session.launchEventAtSwungTickCount
-						         && !instrumentClip->getCurrentlyRecordingLinearly()) {
-							int32_t ticksTilLaunch =
-							    session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
-							int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
-
-							if (samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance) {
-								Clip* clipAboutToRecord =
-								    currentSong->getClipWithOutputAboutToBeginLinearRecording(this);
-								if (clipAboutToRecord) {
-									goto recordingEarly;
-								}
-							}
-						}
-
-						// Ok, special case checking is all done - do the normal thing.
-
-						// If Clip is active, nice and easy - we know we can record to it
-						if (currentSong->isClipActive(instrumentClip)) {
-doRecord:
-							instrumentClip->possiblyCloneForArrangementRecording(
-							    modelStack); // Will have to re-get modelStackWithNoteRow after this call
-							instrumentClip =
-							    (InstrumentClip*)
-							        modelStack->getTimelineCounter(); // Re-get it, cos it might have changed
-
-							// Have to re-get this anyway since called possiblyCloneForArrangementRecording(), above.
-							modelStackWithNoteRow = instrumentClip->getOrCreateNoteRowForYNote(note, modelStack);
-							noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-							if (noteRow) {
-								// midichannel is not used by instrument clip
-								instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, forcePos0,
-								                             mpeValuesOrNull, midiChannel);
-								if (getRootUI()) {
-									getRootUI()->noteRowChanged(instrumentClip, noteRow);
-								}
-							}
+					// Have to re-get this anyway since called possiblyCloneForArrangementRecording(), above.
+					modelStackWithNoteRow = instrumentClip->getOrCreateNoteRowForYNote(note, modelStack);
+					noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+					if (noteRow) {
+						// midichannel is not used by instrument clip
+						instrumentClip->recordNoteOn(modelStackWithNoteRow, velocity, false, mpeValuesOrNull,
+						                             midiChannel);
+						if (getRootUI()) {
+							getRootUI()->noteRowChanged(instrumentClip, noteRow);
 						}
 					}
 				}
-justAuditionNote:
-				/*
-				int16_t tempExpressionParams[NUM_MPE_SOURCES];
-				// If it was not MPE, then get the pitch bend and channel pressure values from the ParamManager, so e.g.
-				the synth can make the correct sound on
-				// the note-on it's going to do now.
-				if (mpeValues == zeroMPEValues) {
-				    ParamManager* paramManager = getParamManager(modelStackWithNoteRow->song);
-				    MPEParamSet* expressionParams = paramManager->getMPEParamSet();
-				    if (expressionParams) {
-				        for (int32_t m = 0; m < NUM_MPE_SOURCES; m++) {
-				            tempExpressionParams[m] = expressionParams->params[m].getCurrentValue() >> 16;
-				        }
-				        mpeValues = tempExpressionParams;
-				    }
-				}
-				*/
-				beginAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
-				                        note, velocity, mpeValues, midiChannel);
 			}
+
+			/*
+			int16_t tempExpressionParams[NUM_MPE_SOURCES];
+			// If it was not MPE, then get the pitch bend and channel pressure values from the ParamManager, so e.g.
+			the synth can make the correct sound on
+			// the note-on it's going to do now.
+			if (mpeValues == zeroMPEValues) {
+			    ParamManager* paramManager = getParamManager(modelStackWithNoteRow->song);
+			    MPEParamSet* expressionParams = paramManager->getMPEParamSet();
+			    if (expressionParams) {
+			        for (int32_t m = 0; m < NUM_MPE_SOURCES; m++) {
+			            tempExpressionParams[m] = expressionParams->params[m].getCurrentValue() >> 16;
+			        }
+			        mpeValues = tempExpressionParams;
+			    }
+			}
+			*/
+			beginAuditioningForNote(modelStack->toWithSong(), // Safe, cos we won't reference this again
+			                        note, velocity, mpeValues, midiChannel);
 		}
 
 		// Note-off
@@ -483,7 +458,11 @@ void MelodicInstrument::offerBendRangeUpdate(ModelStack* modelStack, MIDICable& 
 
 bool MelodicInstrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) {
 
-	earlyNotes.clear();
+	// The notes played just before a count-in ended are for the active Clip, which launching it again as the count-in
+	// ends sets once more (InstrumentClip::recordEarlyNotes())
+	if (modelStack == nullptr || modelStack->getTimelineCounterAllowNull() != activeClip) {
+		earlyNotes.clear();
+	}
 
 	return Instrument::setActiveClip(modelStack, maySendMIDIPGMs);
 }
@@ -647,7 +626,9 @@ void MelodicInstrument::processParamFromInputMIDIChannel(int32_t cc, int32_t new
 	    getParamToControlFromInputMIDIChannel(cc, modelStackWithThreeMainThings);
 
 	if (modelStackWithParam->autoParam) {
-		modelStackWithParam->autoParam->setValuePossiblyForRegion(
+		// Received input is a live value, like incoming expression, rather than an edit of the clip value or its
+		// baseline. A region being edited still takes it.
+		modelStackWithParam->autoParam->setLiveValuePossiblyForRegion(
 		    newValue, modelStackWithParam, modPos, modLength,
 		    false); // Don't delete nodes in linear run, cos this might need to be outputted as MIDI again
 	}
@@ -726,7 +707,8 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack,
                                                                    Clip* clip, int32_t paramID,
                                                                    deluge::modulation::params::Kind paramKind,
-                                                                   bool affectEntire, bool useMenuStack) {
+                                                                   bool affectEntire, bool useMenuStack,
+                                                                   bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
@@ -742,7 +724,7 @@ ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWit
 		}
 
 		else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {
-			modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID);
+			modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID, allowCreation);
 		}
 		else if (paramKind == deluge::modulation::params::Kind::EXPRESSION) {
 

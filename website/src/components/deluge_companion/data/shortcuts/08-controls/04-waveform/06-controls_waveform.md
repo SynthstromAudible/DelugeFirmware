@@ -82,3 +82,13 @@ hold(WAVE_LOOP_START) + press(WAVE_LOOP_END)
 ```
 
 Locks loop points together. Repeat to unlock.
+
+# Double or halve locked loop
+
+#COMMUNITY #WAVEFORM
+
+```shortcut
+hold(SHIFT) + turn(X)
+```
+
+With the loop points locked, hold Shift and turn Horizontal clockwise to double the loop length or anticlockwise to halve it. The loop start stays put.

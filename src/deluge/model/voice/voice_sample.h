@@ -96,16 +96,21 @@ public:
 	SampleCache* cache = nullptr;
 	bool doneFirstRenderYet = false;
 	bool fudging = false;
-	bool forAudioClip = false;   // This is a wee bit of a hack - but we need to be able to know this
 	bool writingToCache = false; // Value is only valid if cache assigned
+	// These two share one byte, so VoiceSample stays the same size with ping-pong (another bool would push the members
+	// after them along by 4 bytes, and the whole object up to the next 16)
+	bool forAudioClip : 1 = false; // This is a wee bit of a hack - but we need to be able to know this
 
 private:
+	bool loopIncomingTurned : 1 = false; // The loop crossfade's incoming pass runs the other way (ping-pong)
+
 	// Out of line so it doesn't bloat render() and push its hot path out of the instruction cache
 	[[gnu::noinline]] void considerStartingLoopCrossfade(SamplePlaybackGuide* guide, Sample* sample,
 	                                                     int32_t wantedLength, int32_t priorityRating);
 	[[nodiscard]] bool isLoopCrossfading() const { return loopCrossfadeLength != 0; }
 	bool finishLoopCrossfade(SamplePlaybackGuide* guide, Sample* sample, LoopType loopingType, int32_t priorityRating);
 	void cancelLoopCrossfade();
+	bool turnTimeStretcherAround(SamplePlaybackGuide* guide, Sample* sample, int32_t priorityRating);
 	void freeLoopIncoming();
 	bool readLoopCrossfadeIncoming(SamplePlaybackGuide* guide, Sample* sample, int32_t* outputBuffer,
 	                               int32_t numSamples, int32_t numChannels, int32_t numChannelsInOutputBuffer,

@@ -795,6 +795,11 @@ void updateWorkingAnimation() {
 }
 
 void OLED::displayWorkingAnimation(char const* word) {
+	// A popup showing, e.g. an error a load showed as it read its file, stays: the animation, a popup itself, would
+	// replace it, and removing the animation would remove it. The load goes on without the animation.
+	if (isPopupPresent() && popupType != PopupType::NOTIFICATION) {
+		return;
+	}
 	loading = !strcmp(word, "Loading");
 	if (working_animation_count) {
 		uiTimerManager.unsetTimer(TimerName::LOADING_ANIMATION);

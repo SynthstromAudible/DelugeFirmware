@@ -8,7 +8,7 @@ guidebook:
   chapter: 10
   pdfPages: [144, 145]
   printedPages: [138, 139]
-  firmware: "C1.0.0"
+  firmware: "c1.0.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -48,12 +48,22 @@ As per example 1, plus also demonstrates multiple modulators LFO and ENV 1 to on
   page={139}
 />
 
-## Unipolar and bipolar cables <Badge text="C1.3" variant="tip" />
+## Unipolar and bipolar cables <Badge text="c1.3" variant="tip" />
 
 Each patch cable is either bipolar or unipolar. A bipolar cable moves the destination both ways around its own
 setting: an LFO pushes it up and down, and velocity raises it for notes above the middle and lowers it for notes
 below. A unipolar cable only moves the destination one way from its setting, up for a positive amount and down for a
 negative one: an LFO then sweeps from the setting upwards, and velocity has no effect at 0 and the full amount at 127.
+
+A unipolar cable's amount is a share of the destination's whole range, wherever its knob is set. At 50, with the
+source all the way up, it moves the destination by the full sweep of its knob: an LPF set to 0 with a unipolar LFO at
+50 opens all the way at the top of the LFO, and an oscillator level at 0 with unipolar velocity at 50 plays at full
+level at velocity 127. At 25 it moves the destination by half its range, and so on. A negative amount moves it down by
+the same share. <Badge text="c1.5" variant="tip" />
+
+Songs, synths and kits saved with earlier firmware are converted when they're loaded, so their unipolar cables sound
+the same as before; the amounts you see may change. Once saved with this firmware, unipolar cables play as bipolar on
+c1.4 and older.
 
 <Steps>
 

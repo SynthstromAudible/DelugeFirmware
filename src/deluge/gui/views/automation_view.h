@@ -90,6 +90,9 @@ public:
 	void renderDisplay(int32_t knobPosLeft = kNoSelection, int32_t knobPosRight = kNoSelection,
 	                   bool modEncoderAction = false);
 	void displayAutomation(bool padSelected = false, bool updateDisplay = true);
+	// Shows the value the editor's selection has: in pad selection mode, the selected pad's or the two selected pads',
+	// and otherwise the parameter's (displayAutomation())
+	void displaySelectedAutomation(bool updateDisplay = true);
 
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		InstrumentClipMinder::renderOLED(canvas);
@@ -130,20 +133,28 @@ public:
 
 	// called by playback_handler.cpp
 	void notifyPlaybackBegun() override;
+	void playbackEnded() override;
 
 	bool interpolation;
-	bool interpolationBefore;
-	bool interpolationAfter;
 
-	// public to midi follow and editor layouts can access it
+	// public to midi follow and editor layouts can access it. Looking a route or MIDI CC the clip lacks up creates
+	// nothing unless allowCreation: only an edit does, e.g. a paste or a pad's region written.
 	ModelStackWithAutoParam*
 	getModelStackWithParamForClip(ModelStackWithTimelineCounter* modelStack, Clip* clip,
 	                              int32_t paramID = deluge::modulation::params::kNoParamID,
-	                              deluge::modulation::params::Kind paramKind = deluge::modulation::params::Kind::NONE);
+	                              deluge::modulation::params::Kind paramKind = deluge::modulation::params::Kind::NONE,
+	                              bool allowCreation = false);
 
 	// public so instrument clip view can access it
 	void initParameterSelection(bool updateDisplay = true);
 	bool onArrangerView;
+	// The clip whose parameters the view edits, or none in the arranger's, which edits the song's: there the song may
+	// have no current clip at all, e.g. once the clip last entered is deleted.
+	Clip* getEditedClip();
+	// The edited clip's output, or none with no clip.
+	static Output* getEditedOutput(Clip* clip);
+	// The edited output's kind, or NONE with no output, for the song's parameters.
+	static OutputType getEditedOutputType(Output* output);
 
 	// public so uiTimerManager and editor layouts can access it
 	void blinkInterpolationShortcut();
@@ -155,7 +166,6 @@ public:
 	int32_t getAutomationParameterKnobPos(ModelStackWithAutoParam* modelStack, uint32_t pos);
 	void setAutomationKnobIndicatorLevels(ModelStackWithAutoParam* modelStack, int32_t knobPosLeft,
 	                                      int32_t knobPosRight);
-	void initInterpolation();
 	void resetInterpolationShortcutBlinking();
 	void initPadSelection();
 	void resetPadSelectionShortcutBlinking();

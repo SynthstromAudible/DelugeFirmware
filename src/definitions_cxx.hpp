@@ -413,12 +413,12 @@ enum class ModFXType : uint8_t {
 	FLANGER,
 	CHORUS,
 	PHASER,
-	CHORUS_STEREO,
 	WARBLE,
 	DIMENSION,
-	GRAIN, // Look below if you want to add another one
+	GRAIN,
+	TRIO, ///< Three resonant band-passes (dsp/trio/trio_fx.h). Look below if you want to add another one
 };
-constexpr int32_t kNumModFXTypes = util::to_underlying(ModFXType::GRAIN) + 1;
+constexpr int32_t kNumModFXTypes = util::to_underlying(ModFXType::TRIO) + 1;
 
 /// To add a mode, append it and update kNumSynthModes. The build then stops at each predicate in
 /// processing/sound/synth_mode_traits.h, and at each switch on SynthMode, until the new mode's behaviour is decided.
@@ -501,8 +501,13 @@ enum class SampleRepeatMode {
 	ONCE,
 	LOOP,
 	STRETCH,
+	PINGPONG,
 };
-constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::STRETCH) + 1;
+constexpr auto kNumRepeatModes = util::to_underlying(SampleRepeatMode::PINGPONG) + 1;
+
+constexpr bool isLoopingRepeatMode(SampleRepeatMode mode) {
+	return mode == SampleRepeatMode::LOOP || mode == SampleRepeatMode::PINGPONG;
+}
 constexpr int32_t kMaxLoopCrossfadeMs = 1000;
 
 enum class FilterType {

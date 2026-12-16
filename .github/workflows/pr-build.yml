@@ -25,6 +25,8 @@ jobs:
     name: Build check - Release
     needs: changes
     uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
     with:
       skip: ${{ needs.changes.outputs.firmware != 'true' }}
       # Keep baseline builds around longer so PRs can be compared against them
@@ -34,6 +36,8 @@ jobs:
     name: Build check - Debug
     needs: changes
     uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
     with:
       skip: ${{ needs.changes.outputs.firmware != 'true' }}
       firmware-retention-days: 5

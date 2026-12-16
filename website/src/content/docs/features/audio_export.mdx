@@ -40,6 +40,8 @@ Automatically export your clips in Session View, tracks in Arranger View, and dr
 
 Added `AUDIO EXPORT`, an automated process for exporting `CLIP's` while in `SESSION VIEW`, `TRACK's` while in `ARRANGER VIEW`, and `DRUM's` (<Badge text="c1.3" variant="tip" />) while in `KIT INSTRUMENT CLIP VIEW`. Press :key[SAVE] + :key[RECORD] to start exporting.
 
+In `KIT INSTRUMENT CLIP VIEW`, drums that share a [choke group](/features/community_features#338---numbered-choke-groups) (<Badge text="c1.4" variant="tip" />) are exported together into one file, so that they still cut each other off the way they do when the song plays (see [Choke Groups](#choke-groups)).
+
 Now with one quick action you can start an export job, walk away from your Deluge and come back to a collection of renders from all your clips, arranger tracks, and kit drums.
 
 ## Exports Folder
@@ -65,6 +67,7 @@ SYNTH_CLIP_PRESETNAME_###BPM_Root Note-Scale Name_000.WAV
 SYNTH_TRACK_PRESETNAME_###BPM_Root Note-Scale Name_000.WAV
 MIXDOWN_###BPM_Root Note-Scale Name.WAV
 KIT_DRUM_KITNAME_DRUMNAME_Root Note-Scale Name_000.WAV
+KIT_DRUM_KITNAME_ChokeGroupN_Root Note-Scale Name_000.WAV
 ```
 
 ## Shortcuts to Start/Stop Exporting
@@ -96,7 +99,7 @@ KIT_DRUM_KITNAME_DRUMNAME_Root Note-Scale Name_000.WAV
 - In terms of the length of each rendered audio file:
   - In Arranger, a track is played until the end of the arrangement's length is reached.
   - In Session, a clip is played until the end of the longest note row with notes in it is reached.
-  - In Kit Instrument Clip View, a drum is played until the end of the drum row is reached.
+  - In Kit Instrument Clip View, a drum is played until the end of the drum row is reached. Drums that share a choke group are played together until the end of the longest drum row in the group is reached.
   - If `EXPORT TO SILENCE` is enabled, tails will be allowed to ring out and recording will continue past the track, clip or drum length until silence is reached (see below).
 
 ### Silence
@@ -141,6 +144,12 @@ KIT_DRUM_KITNAME_DRUMNAME_Root Note-Scale Name_000.WAV
 - This is only applicable when exporting from Arranger
 - Exporting all unmuted tracks as a single stereo file is disabled by default.
 - This can be enabled in the export configuration menu located at: `SONG/EXPORT AUDIO/CONFIGURE EXPORT/EXPORT MIXDOWN`
+
+### Choke Groups <Badge text="c1.4" variant="tip" />
+
+- When exporting drums, drums set to `Choke` that share a [choke group](/features/community_features#338---numbered-choke-groups) are recorded together into one file. Recorded one at a time, nothing would be left to cut them off, and the files would not sound like the kit does when the song plays.
+- The file is named after the group (e.g. `ChokeGroup1`) instead of a drum, and numbered after the topmost drum row in the group.
+- A drum alone in its choke group, and any drum not set to `Choke`, is exported on its own as usual.
 
 ## Audio Export Menu
 

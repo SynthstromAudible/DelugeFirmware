@@ -18,12 +18,18 @@
 #pragma once
 
 #include "model/consequence/consequence.h"
+#include "playback/tempo.h"
 #include <cstdint>
 
 class ConsequenceTempoChange final : public Consequence {
 public:
-	ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter);
-	Error revert(TimeType time, ModelStack* modelStack) override;
+	ConsequenceTempoChange(uint64_t before, uint64_t after);
+	ConsequenceTempoChange(uint64_t newTimePerBigBefore, uint64_t newTimePerBigAfter, int64_t scalarBefore,
+	                       int64_t scalarAfter);
+	// Restores the tempo and its clock once the rest of the action, e.g. the tempo's curve, has reverted, so the clock
+	// and the tempo it caches follow the restored automation.
+	Error revert(TimeType /*time*/, ModelStack* /*modelStack*/) override { return Error::NONE; }
+	void actionReverted(TimeType time, ModelStack* modelStack) override;
 
-	uint64_t timePerBig[2];
+	deluge::tempo::Change change;
 };

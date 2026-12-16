@@ -37,6 +37,10 @@ public:
 	Stutterer() = default;
 	static void initParams(ParamManager* paramManager);
 	inline bool isStuttering(void* source) { return stutterSource == source; }
+	// A quantized stutter centres the stutter rate's clip value while it runs.
+	[[nodiscard]] bool isQuantizedStutter(const void* source) const {
+		return stutterSource == source && stutterConfig.quantized;
+	}
 	// These calls are slightly awkward with the magniture & timePerTickInverse, but that's the price for not depending
 	// on currentSong and playbackhandler...
 	[[nodiscard]] Error beginStutter(void* source, ParamManagerForTimeline* paramManager, StutterConfig stutterConfig,
@@ -44,6 +48,9 @@ public:
 	void processStutter(std::span<StereoSample> audio, ParamManager* paramManager, int32_t magnitude,
 	                    uint32_t timePerTickInverse);
 	void endStutter(ParamManagerForTimeline* paramManager = nullptr);
+	/// The rate a stutter of paramManager's stutter rate plays at, given magnitude and timePerTickInverse as
+	/// beginStutter() is.
+	[[nodiscard]] int32_t getStutterRate(ParamManager* paramManager, int32_t magnitude, uint32_t timePerTickInverse);
 
 private:
 	enum class Status {
@@ -51,7 +58,6 @@ private:
 		RECORDING,
 		PLAYING,
 	};
-	int32_t getStutterRate(ParamManager* paramManager, int32_t magnitude, uint32_t timePerTickInverse);
 	bool currentReverse;
 	DelayBuffer buffer;
 	Status status = Status::OFF;
@@ -60,7 +66,7 @@ private:
 	uint8_t sync = 7;
 	StutterConfig stutterConfig;
 	int32_t sizeLeftUntilRecordFinished = 0;
-	int32_t valueBeforeStuttering = 0;
+	int64_t clip_value_before_stuttering_ = 0;
 	int32_t lastQuantizedKnobDiff = 0;
 	/// This functions as cookie, allowing different users to know who is currently stuttering, so only those who
 	/// are will send audio here.

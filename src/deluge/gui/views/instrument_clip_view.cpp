@@ -73,6 +73,7 @@
 #include "model/note/note_row.h"
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
@@ -96,6 +97,7 @@
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <array>
 #include <new>
 #include <string.h>
 #include <vector>
@@ -344,7 +346,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 					getCurrentInstrumentClip()->wrapEditing = false;
 				}
 				else {
-					getCurrentInstrumentClip()->wrapEditLevel = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+					getCurrentInstrumentClip()->wrapEditLevel = getCrossScreenEditLevel();
 					// Ensure that there are actually multiple screens to edit across
 					if (getCurrentInstrumentClip()->wrapEditLevel < getCurrentClip()->loopLength) {
 						getCurrentInstrumentClip()->wrapEditing = true;
@@ -1362,6 +1364,13 @@ void InstrumentClipView::pasteAutomation(int32_t whichModEncoder, int32_t navSys
 		return;
 	}
 
+	// A page past the clip's end, or the drum's row's, which a longer row lets the grid scroll to, has nothing of the
+	// automation to paste onto.
+	if (startPos >= view.activeModControllableModelStack.getLoopLength()) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+		return;
+	}
+
 	ModelStackWithAutoParam* modelStackWithAutoParam =
 	    view.activeModControllableModelStack.modControllable->getParamFromModEncoder(
 	        whichModEncoder, &view.activeModControllableModelStack, true);
@@ -1453,6 +1462,8 @@ ramError:
 		endPos = getPosFromSquare(kDisplayWidth);
 		pastedScreenWidth = endPos - startPos;
 	}
+	// Where the notes go from: the page shown, which may have moved as it zoomed
+	int32_t pasteStartPos = getShownScroll();
 
 	Action* action;
 
@@ -1502,7 +1513,8 @@ ramError:
 				                       getCurrentInstrumentClip()->loopLength); // No cross-screen
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -1536,7 +1548,8 @@ ramError:
 				goto ramError;
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -1690,7 +1703,7 @@ ramError:
 
 							{
 								char const* firstChars = reader.readNextCharsOfTagOrAttributeValue(2);
-								if (!firstChars || *(uint16_t*)firstChars != charsToIntegerConstant('0', 'x')) {
+								if (firstChars == nullptr || !startsHex(firstChars)) {
 									goto getOut;
 								}
 							}
@@ -1754,6 +1767,12 @@ getOut: {}
 
 void InstrumentClipView::doubleClipLengthAction() {
 
+	// In an odd time signature, a clip that isn't whole bars long is first lengthened to the next whole bar, so that
+	// doubling it then repeats whole bars. 4/4 doubles as it always has.
+	if (lengthenToWholeBars()) {
+		return;
+	}
+
 	// If too big...
 	if (getCurrentClip()->loopLength > (kMaxSequenceLength >> 1)) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
@@ -1789,6 +1808,43 @@ void InstrumentClipView::doubleClipLengthAction() {
 	if (display->haveOLED()) {
 		display->consoleText("Clip multiplied");
 	}
+}
+
+bool InstrumentClipView::lengthenToWholeBars() {
+	Clip* clip = getCurrentClip();
+	const TimeSignature& signature = clip->getEffectiveTimeSignature(*currentSong);
+	if (signature.isDefault()) {
+		return false;
+	}
+	const auto bar = static_cast<int32_t>(signature.barLength(currentSong->getBarLength()));
+	const int32_t remainder = clip->loopLength % bar;
+	if (remainder == 0) {
+		return false;
+	}
+
+	const int32_t newLength = clip->loopLength - remainder + bar;
+	if (newLength > kMaxSequenceLength) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
+		return true;
+	}
+
+	Action* action = lengthenClip(newLength);
+
+	if (!zoomToMax(false)) {
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+	}
+
+	if (action) {
+		action->xZoomClip[AFTER] = currentSong->xZoom[NAVIGATION_CLIP];
+		action->xScrollClip[AFTER] = currentSong->xScroll[NAVIGATION_CLIP];
+	}
+
+	displayZoomLevel();
+
+	if (display->haveOLED()) {
+		display->consoleText("Clip lengthened to whole bars");
+	}
+	return true;
 }
 
 bool InstrumentClipView::createNewInstrument(OutputType newOutputType, bool is_dx) {
@@ -5726,6 +5782,22 @@ int32_t InstrumentClipView::getVelocityToSound(int32_t velocity) {
 	return velocityToSound;
 }
 
+// Stops the note a row of the Instrument's active Clip is playing, as a press on that row sounds instead
+void InstrumentClipView::stopNoteOnActiveClip(NoteRow* noteRow) {
+	auto* active_clip = static_cast<InstrumentClip*>(getCurrentInstrument()->getActiveClip());
+	for (int32_t i = 0; i < active_clip->noteRows.getNumElements(); ++i) {
+		if (active_clip->noteRows.getElement(i) == noteRow) {
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			ModelStackWithNoteRow* model_stack_with_note_row =
+			    setupModelStackWithSong(model_stack_memory.data(), currentSong)
+			        ->addTimelineCounter(active_clip)
+			        ->addNoteRow(active_clip->getNoteRowId(noteRow, i), noteRow);
+			noteRow->stopCurrentlyPlayingNote(model_stack_with_note_row);
+			return;
+		}
+	}
+}
+
 // sub-function of AuditionPadAction
 // audition pad is pressed, we'll either do a silent audition or non-silent audition
 bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, bool isKit,
@@ -5737,31 +5809,24 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	auditionPadIsPressed[yDisplay] = velocityToSound; // Yup, need to do this even if we're going to do a
 	                                                  // "silent" audition, so pad lights up etc.
 
-	if (noteRowOnActiveClip != nullptr) {
-		// Ensure our auditioning doesn't override a note playing in the sequence
-		if (playbackHandler.isEitherClockActive() && noteRowOnActiveClip->sequenced) {
-			doSilentAudition = true;
-		}
+	// Audition silently for shortcut presses (shift or euclidean), which won't actually sound the Instrument
+	if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+		fileBrowserShouldNotPreview = true;
+
+		doSilentAudition = true;
 	}
+	else if (!auditioningSilently) {
+		fileBrowserShouldNotPreview = false;
 
-	// if we aren't auditioning silently due to sequenced notes, check if we should be auditioning silently
-	// because of shortcut presses (shift or euclidean)
-	if (!doSilentAudition) {
-		// If won't be actually sounding Instrument...
-		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
-			fileBrowserShouldNotPreview = true;
-
-			doSilentAudition = true;
+		// A press on a row playing one of its notes replaces it, recorded or not, so what's played is heard: the row
+		// stops its note
+		if (noteRowOnActiveClip != nullptr && noteRowOnActiveClip->sequenced) {
+			stopNoteOnActiveClip(noteRowOnActiveClip);
 		}
-		else {
-			if (!auditioningSilently) {
-				fileBrowserShouldNotPreview = false;
 
-				sendAuditionNote(true, yDisplay, velocityToSound, 0);
+		sendAuditionNote(true, yDisplay, velocityToSound, 0);
 
-				lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
-			}
-		}
+		lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
 	}
 
 	// if we are auditioning silently
@@ -5930,6 +5995,9 @@ doDisplayError:
 		}
 	}
 	else {
+		sampleBrowser.targetRoundRobinSlot =
+		    0; // Reset stale slot index — this path bypasses FileSelector::beginSession()
+
 		success = openUI(&sampleBrowser);
 		if (success) {
 			PadLEDs::skipGreyoutFade(); // Greyout can't be done at same time as horizontal scroll, which is now
@@ -6007,6 +6075,7 @@ void InstrumentClipView::deleteDrum(SoundDrum* drum) {
 
 	// Delete the Drum we came here to delete
 	currentSong->deleteBackedUpParamManagersForModControllable(drum);
+	currentSong->checkNothingBoundToBaselinesOf(drum, kit);
 	void* toDealloc = dynamic_cast<void*>(drum);
 	drum->~SoundDrum();
 	delugeDealloc(toDealloc);
@@ -6741,10 +6810,43 @@ ActionResult InstrumentClipView::commandTransposeKey(int32_t offset, bool inCard
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	auto nudgeType = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
-	if (!clip->nudgeNotesVertically(offset, nudgeType, modelStack)) {
-		// Out of range, so nothing changed - leave the undo history alone.
-		return ActionResult::DEALT_WITH;
+	auto nudge_type = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
+	clip->nudgeNotesVertically(offset, nudge_type, modelStack);
+
+	if (display->haveOLED()) {
+		DEF_STACK_STRING_BUF(buffer, 40);
+		buffer.append(offset < 0 ? "--" : "++");
+
+		if (nudge_type == VerticalNudgeType::ROW) {
+			// int32_t note = clip->getYNoteFromYDisplay(0, currentSong);
+			if (getCurrentInstrumentClip()->inScaleMode) {
+				buffer.append("INTERVAL");
+			}
+			else {
+				buffer.append("SEMITONE");
+			}
+		}
+		else {
+			buffer.append("OCTAVE");
+		}
+		char top_note[7];
+		char bottom_note[7];
+		InstrumentClip* clip = getCurrentInstrumentClip(); // so we can account for the scale
+		int32_t top_note_code = clip->getYNoteFromYDisplay(7, currentSong);
+		int32_t bottom_note_code = clip->getYNoteFromYDisplay(0, currentSong);
+		noteCodeToString(top_note_code, top_note, nullptr, true, useSharpsForNoteNames());
+		noteCodeToString(bottom_note_code, bottom_note, nullptr, true, useSharpsForNoteNames());
+		buffer.append(" ");
+		if (nudge_type == VerticalNudgeType::OCTAVE
+		    || (nudge_type == VerticalNudgeType::ROW && strlen(bottom_note) == 2)) {
+			// Add padding to keep things more stable with the note switching between natural and flat,
+			// or just to keep things spaced out a bit more
+			buffer.append(" ");
+		}
+		buffer.append(bottom_note);
+		buffer.append(":");
+		buffer.append(top_note);
+		static_cast<deluge::hid::display::OLED*>(display)->displayNotification(buffer, std::nullopt);
 	}
 
 	actionLogger.deleteAllLogs(); // Can't undo past this
@@ -6765,6 +6867,11 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	uint32_t xZoom = currentSong->xZoom[NAVIGATION_CLIP];
 	int32_t screenStartPos = xScroll;
 	int32_t screenEndPos = xScroll + (xZoom * kDisplayWidth);
+	if (getBarPageLayout(xZoom).active()) {
+		// Bar by bar, the screen is the page holding xScroll, up to the bar's end.
+		screenStartPos = getPosFromSquare(0);
+		screenEndPos = getPosFromSquare(kDisplayWidth);
+	}
 
 	auto num_note_rows = clip->getNumNoteRows();
 

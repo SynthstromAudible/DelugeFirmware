@@ -1,0 +1,68 @@
+---
+title: Round-Robin Sample Variants
+---
+
+Each oscillator sample zone in Synth and Kit sound sources can hold up to 4 sample variants. This lets them be triggered round robin or
+in velocity layers, providing more variety to drum loops and avoiding the machine gun effect.
+
+## Importing folders
+
+When importing a whole folder as a multisample synth, samples that land on the same note become round-robin
+variants of one zone (up to 4 per note: one primary plus 3 alternates).
+Each sample's note comes from the root-note tag embedded in its WAV/AIFF header when present or from pitch detection otherwise.
+
+A folder of at most 4 files that all carry the _same_ embedded root note is treated as a deliberately
+prepared round-robin set - for example four takes of one kick, all tagged C3 - and imports as a single
+full-keyboard zone with the takes as variants.
+
+If every sample that lands on a note has a velocity tag in its filename - `vel` (or `velocity`) followed by a
+number from 1 to 127, such as `Snare_vel40.wav` and `Snare_vel100.wav` - that zone is set to `VELOCITY` mode
+and 1-127 is split between its tags, each boundary falling halfway between neighbouring ones. Samples with the
+same tag are takes of the same layer and will round robin. If any sample
+on the note is untagged the zone stays in `CYCLE` with every slot on the full range.
+
+## The Variants menu
+
+With an oscillator in `SAMPLE` mode, a new `VARIANTS` submenu is available under `OSC1`/`OSC2`, alongside the
+existing `FILE` browser item.
+
+- `MODE` - selects how the next variant is chosen each time the zone is triggered. Only shown once at least one
+  alternate is loaded.
+  - `CYCLE` - play the loaded slots in order, wrapping around.
+  - `RANDOM` - pick any loaded slot at random.
+  - `NO REPEAT` - pick a random slot but never repeat the slot that just played.
+  - `VELOCITY` - pick a slot whose velocity range covers the incoming note's velocity.
+- `SLOT 1` through `SLOT 4` - each opens a submenu for that slot:
+  - `FILE` - opens the sample browser to load (or replace) that slot's sample.
+  - `STRT` and `END` - each opens the sample marker editor for that slot
+  - `TRANSPOSE` - a per-slot pitch offset in semitones and cents.
+  - `VMIN` and `VMAX` - the two ends of this slot's velocity range, 1-127. Shown only while `MODE` is `VELOCITY`.
+  - `VOL` - a per-slot level trim
+- Pressing `SHIFT` + `SAVE/DELETE` while an alternate slot (2-4) is selected clears that variant and shifts
+  later slots down to fill the gap.
+
+### Overlapping velocity ranges
+
+Velocity ranges may overlap. Put slots 1 and 2 on 1-64 and slots 3 and 4 on 65-127 and you get two velocity
+layers of two alternating takes each.
+
+Velocities that fall in a gap between configured ranges default to slot 1.
+
+## Shortcuts
+
+On an oscillator with variants, the oscillator's `FILE`, `START`, `END` and `TRANSPOSE` shortcut pads still work.
+As before, a multi-zone sound first asks which zone, the slot picker then lists that
+zone's slots, and the pad's own item opens for the slot you pick:
+
+- `FILE` lists every slot with a sample plus the next empty one, so you can add a variant, or replace any sample
+  in a full zone. After loading you're back on the picker, ready to fill the next slot.
+- `START` and `END` open that slot's marker editor (`END` has a pad on the older shortcut layout).
+- `TRANSPOSE` opens that slot's page with `TRANSPOSE` highlighted.
+
+On oscillators without variants the pads are unchanged.
+
+## Auditioning a specific variant
+
+While a slot's submenu (or its marker editor) is open, or a slot is highlighted in the shortcut slot picker,
+auditioning the drum or note plays that exact slot without advancing the round-robin cycle - so you can always
+hear exactly what you're editing, regardless of which mode is selected or where the cycle currently is.

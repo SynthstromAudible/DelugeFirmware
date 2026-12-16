@@ -40,6 +40,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/file_item.h"
 
+#include "util/exceptions.h"
 #include "util/firmware_version.h"
 #include "util/functions.h"
 #include "util/try.h"
@@ -346,7 +347,16 @@ Error StorageManager::loadInstrumentFromFile(Song* song, InstrumentClip* clip, O
 		return Error::INSUFFICIENT_RAM;
 	}
 
-	error = newInstrument->readFromFile(smDeserializer, song, clip, 0);
+	try {
+		error = newInstrument->readFromFile(smDeserializer, song, clip, 0);
+	} catch (deluge::exception e) {
+		// Reading an instrument also allocates through the STL - drum names, for one - and that goes through
+		// the throwing operator new (memory/operators.cpp), not the checked allocator calls guarded below.
+		// Uncaught, running out of memory there reached std::terminate() and froze the device with
+		// "ERROR: TERM"; it was seen on hardware loading a kit with many variants while RAM was short. Report
+		// it like every other allocation failure in this function.
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	FRESULT fileSuccess = activeDeserializer->closeWriter();
 
@@ -405,6 +415,18 @@ paramManagersMissing:
 				// If no backedUpParamManager...
 				if (!currentSong->getBackedUpParamManagerPreferablyWithClip(soundDrum, NULL)) {
 					goto paramManagersMissing;
+				}
+			}
+		}
+	}
+
+	// A preset from before the distortion modes runs the legacy distortions if it uses them
+	if (outputType == OutputType::SYNTH || outputType == OutputType::KIT) {
+		song->resolveLoadedDistortionModes(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
+		if (outputType == OutputType::KIT) {
+			for (Drum* thisDrum = ((Kit*)newInstrument)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
+				if (thisDrum->type == DrumType::SOUND) {
+					song->resolveLoadedDistortionModes((SoundDrum*)thisDrum);
 				}
 			}
 		}
@@ -574,7 +596,12 @@ Error StorageManager::loadSynthToDrum(Song* song, InstrumentClip* clip, bool may
 
 	AudioEngine::logAction("loadInstrumentFromFile");
 
-	error = newDrum->readFromFile(smDeserializer, song, clip, 0);
+	try {
+		error = newDrum->readFromFile(smDeserializer, song, clip, 0);
+	} catch (deluge::exception e) {
+		// Out of memory in an STL allocation while reading - see the catch in loadInstrumentFromFile() above.
+		error = Error::INSUFFICIENT_RAM;
+	}
 
 	// If that somehow didn't work...
 	if (activeDeserializer->closeWriter() != FR_OK && error == Error::NONE) {
@@ -588,6 +615,8 @@ deleteDrumAndGetOut:
 		delugeDealloc(newDrum);
 		return error;
 	}
+	song->resolveLoadedDistortionModes(newDrum); // A preset from before the distortion modes
+
 	// The caller owns whatever drum this replaces - it may still be referenced by NoteRows in several Clips, so it's up
 	// to the caller to move those over before deleting it
 	*getInstrument = newDrum;
@@ -946,6 +975,7 @@ void FileWriter::resetWriter() {
 	fileWriteBufferCurrentPos = 0;
 	fileTotalBytesWritten = 0;
 	fileAccessFailedDuringWrite = false;
+	reportedError = Error::NONE;
 }
 
 FRESULT FileWriter::closeWriter() {
@@ -1021,7 +1051,9 @@ Error FileWriter::writeBufferToFile() {
 	return Error::NONE;
 }
 
-// Returns Error::WRITE_FAIL on any error, including errors while writing
+// Returns Error::WRITE_FAIL if the file couldn't be written, closed or verified. Otherwise it returns any error
+// reported while serializing (reportError()), e.g. a value there wasn't memory to copy, or NONE. A reported error
+// leaves the file written and closed on disk, holding what could be written, so the caller decides what to do with it.
 Error FileWriter::closeAfterWriting(char const* path, char const* beginningString, char const* endString) {
 
 	if (fileAccessFailedDuringWrite) {
@@ -1029,7 +1061,7 @@ Error FileWriter::closeAfterWriting(char const* path, char const* beginningStrin
 		                          // don't want it to flush any data to the card or anything
 	}
 	if (memoryBased)
-		return Error::NONE;
+		return reportedError;
 	Error error = writeBufferToFile();
 	if (error != Error::NONE) {
 		return Error::WRITE_FAIL;
@@ -1042,7 +1074,7 @@ Error FileWriter::closeAfterWriting(char const* path, char const* beginningStrin
 
 	// Read-back verification needs a path to reopen the file
 	if (!path) {
-		return Error::NONE;
+		return reportedError;
 	}
 
 	result = f_open(&writeFIL, path, FA_READ);
@@ -1057,7 +1089,7 @@ Error FileWriter::closeAfterWriting(char const* path, char const* beginningStrin
 		error = Error::WRITE_FAIL;
 	}
 
-	return error;
+	return error != Error::NONE ? error : reportedError;
 }
 
 // Expects writeFIL to be open for reading; leaves closing it to the caller

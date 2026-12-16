@@ -18,13 +18,14 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
 
 class Clip;
 
+// What an Action keeps of each clip's view. The action logger constructs an action's states in memory it allocates
+// and frees without destroying them, so this has nothing to construct or destroy, and nothing virtual.
 class ActionClipState {
 public:
-	ActionClipState();
-	virtual ~ActionClipState();
 	void grabFromClip(Clip* thisClip);
 
 	int32_t yScrollSessionView[2];
@@ -34,3 +35,7 @@ public:
 	uint32_t wrapEditLevel;
 	int32_t selectedDrumIndex; // -1 means none
 };
+
+static_assert(std::is_aggregate_v<ActionClipState>);
+static_assert(std::is_trivially_default_constructible_v<ActionClipState>);
+static_assert(std::is_trivially_destructible_v<ActionClipState>);

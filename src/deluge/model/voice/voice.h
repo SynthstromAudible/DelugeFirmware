@@ -87,6 +87,7 @@ public:
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
 	bool previouslyIgnoredNoteOff;
+	bool sustainDeferredNoteOff{false}; // Key released while the pedal was down
 
 	uint32_t orderSounded;
 
@@ -107,7 +108,8 @@ public:
 	bool sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, MarkerType markerType);
 	bool noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBeforeArpeggiation,
 	            int32_t newNoteCodeAfterArpeggiation, uint8_t velocity, uint32_t newSampleSyncLength, int32_t ticksLate,
-	            uint32_t samplesLate, bool resetEnvelopes, int32_t fromMIDIChannel, const int16_t* mpeValues);
+	            uint32_t samplesLate, bool resetEnvelopes, int32_t fromMIDIChannel, const int16_t* mpeValues,
+	            bool noteMightBeConstant = false);
 	void noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage = true);
 
 	void randomizeOscPhases(const Sound& sound);
@@ -129,9 +131,11 @@ public:
 
 	/// Already fading at (or faster than) the soft-cull rate. Cull victim selection and the voice limit
 	/// must treat such a voice as already gone, or it soaks up culls meant for live voices (issue #4721).
+	/// Not a lowpass gate's tail: its envelope 1 is off (after a soft-cull-rate note-off, maybe) but it's still
+	/// sounding, so it counts toward the limits and is the first to be stolen.
 	[[nodiscard]] bool isCullFading() const {
 		return envelopes[0].state >= EnvelopeStage::FAST_RELEASE
-		       && envelopes[0].fastReleaseIncrement >= SOFT_CULL_INCREMENT;
+		       && envelopes[0].fastReleaseIncrement >= SOFT_CULL_INCREMENT && !filterSet.lpg().ringingOut();
 	}
 
 	bool speedUpRelease(uint32_t minFastReleaseIncrement = SOFT_CULL_INCREMENT);

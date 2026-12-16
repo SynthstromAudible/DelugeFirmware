@@ -19,25 +19,24 @@
 
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_descriptor.h"
+#include "modulation/patch/polarity.h"
 #include "util/fixedpoint.h"
+#include <algorithm>
 #include <cstdint>
 
 class Sound;
 class ParamManagerForTimeline;
 class InstrumentClip;
 
-enum class Polarity : uint8_t {
-	UNIPOLAR = 0,
-	BIPOLAR = 1,
-};
-
-Polarity stringToPolarity(std::string_view string);
-std::string_view polarityToString(Polarity polarity);
-std::string_view polarityToStringShort(const Polarity polarity);
-
 class PatchCable {
 public:
-	PatchCable() = default;
+	PatchCable() { param.rebindClipValueAfterMove(&clipValue); }
+	// Layering a clip adjustment over a changed baseline can exceed the strength range
+	// which patching assumes. Clamp what rendering sees; the stored layers stay intact.
+	[[nodiscard]] [[gnu::noinline]] int32_t getValue() const {
+		return std::clamp(param.getValueForRender(), -kMaxStrength, kMaxStrength);
+	}
+	static constexpr int32_t kMaxStrength = 1073741824;
 	void setDefaultPolarity();
 	static bool hasPolarity(PatchSource source);
 	static Polarity getDefaultPolarity(PatchSource source);
@@ -50,7 +49,7 @@ public:
 	int32_t toPolarity(int32_t value) {
 		// aftertouch is stored unipolar, all others are stored bipolar
 		if (from == PatchSource::AFTERTOUCH) {
-			if (polarity == Polarity::UNIPOLAR) {
+			if (polarity != Polarity::BIPOLAR) {
 				return value;
 			}
 			return (value - (std::numeric_limits<int32_t>::max() / 2)) * 2; // Convert from unipolar to bipolar
@@ -61,6 +60,11 @@ public:
 		}
 		return (value / 2) + (std::numeric_limits<int32_t>::max() / 2); // Convert from bipolar to unipolar
 	}
+	/// Whether this cable adds a fraction of its destination's whole range (see modulation/patch/unipolar_cable.h)
+	/// rather than combining like a bipolar cable. X and Y ignore polarity.
+	[[gnu::always_inline]] [[nodiscard]] bool isAdditiveUnipolar() const {
+		return polarity == Polarity::UNIPOLAR && from != PatchSource::X && from != PatchSource::Y;
+	}
 	[[gnu::always_inline]] [[nodiscard]] int32_t applyRangeAdjustment(int32_t value) const {
 		int32_t small = multiply_32x32_rshift32(value, *this->rangeAdjustmentPointer);
 		return signed_saturate<32 - 5>(small) << 3; // Not sure if these limits are as wide as they could be...
@@ -69,6 +73,7 @@ public:
 	PatchSource from{PatchSource::NONE};
 	Polarity polarity{Polarity::BIPOLAR};
 	ParamDescriptor destinationParamDescriptor;
+	ClipParamValue clipValue;
 	AutoParam param; // Amounts have to be within +1073741824 and -1073741824
 	int32_t const* rangeAdjustmentPointer = nullptr;
 };

@@ -39,6 +39,17 @@ uint32_t ClipView::getMaxZoom() {
 	return getCurrentClip()->getMaxZoom();
 }
 
+const TimeSignature* ClipView::getLayoutTimeSignature() const {
+	if (getNavSysId() != NAVIGATION_CLIP || !supportsTriplets()) {
+		return nullptr;
+	}
+	Clip* clip = getCurrentClip();
+	if (clip == nullptr || clip->type != ClipType::INSTRUMENT) {
+		return nullptr;
+	}
+	return &clip->getEffectiveTimeSignature(*currentSong);
+}
+
 uint32_t ClipView::getMaxLength() {
 	return getCurrentClip()->getMaxLength();
 }
@@ -381,8 +392,11 @@ int32_t ClipView::getTickSquare() {
 				xScrollBeforeFollowingAutoExtendingLinearRecording = currentSong->xScroll[NAVIGATION_CLIP];
 			}
 
+			// The next page: with bar pages, the end of the one shown, as they differ in width
 			int32_t newXScroll =
-			    currentSong->xScroll[NAVIGATION_CLIP] + currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+			    getBarPageLayout(currentSong->xZoom[NAVIGATION_CLIP]).active()
+			        ? getPosFromSquare(kDisplayWidth)
+			        : currentSong->xScroll[NAVIGATION_CLIP] + currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
 
 			horizontalScrollForLinearRecording(newXScroll);
 		}

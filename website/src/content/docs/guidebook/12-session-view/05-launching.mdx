@@ -8,7 +8,7 @@ guidebook:
   chapter: 12
   pdfPages: []
   printedPages: []
-  firmware: "C1.2.0"
+  firmware: "c1.2.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -20,7 +20,7 @@ import { Badge, Steps } from "@astrojs/starlight/components"
 
 <StepFocus />
 
-## Launch playhead and bars remaining <Badge text="C1.2" variant="tip" />
+## Launch playhead and bars remaining <Badge text="c1.2" variant="tip" />
 
 When a clip or section is armed to start or stop, the display counts down the bars, then the beats, to the launch. The countdown appears in row view, grid view and performance view.
 
@@ -28,7 +28,7 @@ In grid view and performance view a white playhead also runs along the top row o
 
 The playhead is on by default. To turn it off, set `SETTINGS > COMMUNITY FEATURES > LAUNCH EVENT PLAYHEAD` (`PLAY` on 7SEG) to off. See [Render Clip / Section Launch Event Playhead in Song Grid and Performance Views](/features/community_features#324---render-clip--section-launch-event-playhead-in-song-grid-and-performance-views) for the details.
 
-## Launch exclusively <Badge text="C1.3" variant="tip" />
+## Launch exclusively <Badge text="c1.3" variant="tip" />
 
 Launching a section normally stops the clips of every other section. A section set to launch exclusively is left out of this. Launching another section doesn't stop its clips, and launching it doesn't stop anything else. When a section with a repeat count finishes, the Deluge skips exclusive sections as it moves on to the next one. Use it for a part that should carry on whatever the rest of the song does, such as a drone, a percussion loop or a group of clips you start and stop by hand.
 
@@ -44,11 +44,11 @@ Compare `LAUNCH NON-EXCLUSIVELY`: a non-exclusive section also leaves other sect
 
 <span id="24-sections"></span>
 
-A song can have up to 24 sections <Badge text="C1.3" variant="tip" />, each with its own colour. In row view :key[Shift + Section Pad] steps a clip through the sections already in use and the next free one. In grid view, :key[Turn Vertical] scrolls to the sections beyond the eight on screen.
+A song can have up to 24 sections <Badge text="c1.3" variant="tip" />, each with its own colour. In row view :key[Shift + Section Pad] steps a clip through the sections already in use and the next free one. In grid view, :key[Turn Vertical] scrolls to the sections beyond the eight on screen.
 
 See [Launch Exclusively](/features/community_features#4210---launch-exclusively) for the details.
 
-## Catch notes <Badge text="C1.0" variant="tip" />
+## Catch notes <Badge text="c1.0" variant="tip" />
 
 When you launch a clip instantly with :key[Shift + Launch Pad], or a clip starts or unmutes partway through its loop, the playhead often lands in the middle of a note. By default the Deluge catches these notes: it starts them late, from where the playhead is, so a held chord or bass note sounds straight away instead of waiting for the next note.
 

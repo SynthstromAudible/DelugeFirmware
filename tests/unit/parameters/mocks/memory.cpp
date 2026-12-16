@@ -1,5 +1,5 @@
-// Host adapters for firmware memory and fatal-error services. Parameter and
-// container algorithms are compiled from src/deluge, not reproduced here.
+// The firmware's allocator, which the tests built on the firmware (../../firmware) don't build: blocks the tests can
+// make fail, check for leaks and check frees against.
 #include "mocks/memory.h"
 
 #include "CppUTest/TestHarness.h"
@@ -7,7 +7,6 @@
 #include "util/functions.h"
 #include <algorithm>
 #include <cstddef>
-#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <memory>
@@ -24,6 +23,7 @@ std::vector<Allocation> allocations;
 size_t attempts = 0;
 size_t frees = 0;
 size_t fail_at = std::numeric_limits<size_t>::max();
+size_t fail_until = 0; // One past the last attempt to fail.
 uintptr_t addressValue(void const* address) {
 	// Comparing integer addresses avoids ordering unrelated allocation pointers.
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -38,9 +38,14 @@ namespace parameter_test {
 void resetAllocator() {
 	attempts = frees = 0;
 	fail_at = std::numeric_limits<size_t>::max();
+	fail_until = 0;
 }
 void failAllocationAfter(size_t successful_attempts) {
+	failAllocationsAfter(successful_attempts, 1);
+}
+void failAllocationsAfter(size_t successful_attempts, size_t failures) {
 	fail_at = attempts + successful_attempts;
+	fail_until = fail_at + failures;
 }
 size_t allocationAttempts() {
 	return attempts;
@@ -61,11 +66,6 @@ bool contains(void const* address, size_t size) {
 		return value >= start && value - start <= allocation.size && size <= allocation.size - (value - start);
 	});
 }
-size_t finishAllocatorTest() {
-	size_t leaked = allocations.size();
-	allocations.clear();
-	return leaked;
-}
 } // namespace parameter_test
 MemoryRegion::MemoryRegion() : start(0), end(0), name(nullptr), cache_manager_(nullptr) {
 }
@@ -75,7 +75,8 @@ GeneralMemoryAllocator::GeneralMemoryAllocator() : lock(false) {
 // NOLINTBEGIN(readability-convert-member-functions-to-static)
 void* GeneralMemoryAllocator::alloc(uint32_t requiredSize, bool /*mayUseOnChipRam*/, bool /*makeStealable*/,
                                     void* /*thingNotToStealFrom*/) {
-	if (attempts++ == fail_at) {
+	size_t attempt = attempts++;
+	if (attempt >= fail_at && attempt < fail_until) {
 		return nullptr;
 	}
 	try {
@@ -133,16 +134,11 @@ extern "C" void delugeDealloc(void* address) {
 void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
 	return alloc(size, false, false, nullptr);
 }
+// Its containers (memory/external_allocator.h) give it back here.
+void GeneralMemoryAllocator::deallocExternal(void* address) {
+	dealloc(address);
+}
 // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 int32_t GeneralMemoryAllocator::getRegion(void* /*address*/) {
 	return MEMORY_REGION_EXTERNAL;
 }
-extern "C" void freezeWithError(char const* errmsg) {
-	std::fputs("Firmware invariant failed: ", stderr);
-	std::fputs(errmsg, stderr);
-	std::fputc('\n', stderr);
-	std::abort();
-}
-// Matches the production extern array declaration.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
-alignas(CACHE_LINE_SIZE) char miscStringBuffer[kFilenameBufferSize];

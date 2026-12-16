@@ -177,10 +177,9 @@
   "stutterMenu": "c1.3",
   "stutterDirectionMenu": "c1.3",
   "stutterQuantizedMenu": "c1.3",
-  "virtualSelector_modFXTypeMenu_4": "c1.0",
+  "virtualSelector_modFXTypeMenu_4": "c1.3",
   "virtualSelector_modFXTypeMenu_5": "c1.3",
-  "virtualSelector_modFXTypeMenu_6": "c1.3",
-  "virtualSelector_modFXTypeMenu_7": "c1.0",
+  "virtualSelector_modFXTypeMenu_6": "c1.0",
 
   "__subsection_02_03_swingIntervalMenu": "Subsection: Swing Interval",
   "swingIntervalMenu": "c1.2",
@@ -289,6 +288,10 @@
   "__subsection_05_05_soundFXMenu": "Subsection: FX",
   "foldMenu": "c1.0",
 
+  "__subsection_05_05a_oscillatorMenus": "Subsection: Oscillator 1 / Oscillator 2",
+  "sample0RoundRobinMenu": "c1.4",
+  "sample1RoundRobinMenu": "c1.4",
+
   "__subsection_05_06_oscMixerMenu": "Subsection: Osc mixer",
   "oscMixerMenu": "c1.3",
 
@@ -322,6 +325,7 @@
 
   "__subsection_05_13_voiceMenu": "Subsection: Voice",
   "polyphonicVoiceCountMenu": "c1.1",
+  "chokeGroupMenu": "c1.4",
   "stereoSpreadMenu": "c1.0",
 
   "__subsection_05_14_outputMidiSubmenu": "Subsection: MIDI",

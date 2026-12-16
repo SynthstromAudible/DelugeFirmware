@@ -8,7 +8,7 @@ guidebook:
   chapter: 15
   pdfPages: []
   printedPages: []
-  firmware: "C1.3.0"
+  firmware: "c1.3.0"
   communityEquivalent: null
   mergeStatus: "unreviewed"
 ---
@@ -20,7 +20,7 @@ import { Badge, FileTree } from "@astrojs/starlight/components"
 
 <StepFocus />
 
-<Badge text="C1.3" variant="tip" />
+<Badge text="c1.3" variant="tip" />
 
 Everything the Deluge saves goes on the SD card: songs, presets, samples, recordings and settings. Each kind of file has its own folder in the root of the card. The Deluge creates a folder the first time it needs it, so a new card fills up as you use it. Knowing the layout helps when you back up the card, copy files from a computer or move work to another Deluge.
 
@@ -77,5 +77,5 @@ Audio clip recordings start out in `SAMPLES/CLIPS/TEMP` and move into `SAMPLES/C
 
 - `PATTERNS` holds patterns saved from clip view, sorted by type: `MELODIC` for synth, MIDI and CV clips, and `RHYTHMIC/KIT` and `RHYTHMIC/DRUM` for whole kits and single drum rows. See [Save / Load Patterns](/features/save_load_patterns).
 - `DX7` is where the DX7 synth's browser looks for patch banks in `.syx` format.
-- `MIDI_DEVICES/DEFINITION` <Badge text="C1.3" variant="tip" /> holds MIDI device definition files, which store the CC names for an external device. See [MIDI Device Definition Files](/features/midi_device_definition_files).
+- `MIDI_DEVICES/DEFINITION` <Badge text="c1.3" variant="tip" /> holds MIDI device definition files, which store the CC names for an external device. See [MIDI Device Definition Files](/features/midi_device_definition_files).
 - A firmware update file (`.bin`) goes in the root of the card only while you update. See [Updating Deluge Firmware](/guidebook/21-settings-and-system/03-updating-deluge-firmware).

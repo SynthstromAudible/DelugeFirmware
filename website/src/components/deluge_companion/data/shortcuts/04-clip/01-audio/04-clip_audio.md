@@ -103,6 +103,56 @@ press(GRID), press(GRID)
 
 Tap the pad at the clip's current end (the column just after the waveform) to show the red end point marker, then tap a new position on the grid to shorten or lengthen the audio clip.
 
+# Start point (trim from start)
+
+#COMMUNITY #AUDIO
+
+```shortcut
+press(GRID), press(GRID)
+```
+
+Tap a pad in the clip's first column to show the start marker (it flashes), then tap a later column to trim the start of the clip to there. Tap the first column again to cancel. Requires SETTINGS > COMMUNITY FEATURES > TRIM FROM START OF AUDIO CLIPS (on by default).
+
+# Load audio file into clip
+
+#OFFICIAL #AUDIO
+
+```shortcut
+hold(SHIFT) + press(GRID), turn(SELECT), press(SELECT)
+```
+
+Hold Shift and press either Browse pad (third pad down in the first two columns) to open the file browser and choose a different audio file for the clip.
+
+# Change audio output mode in clip view
+
+#COMMUNITY #AUDIO
+
+```shortcut
+turn(SELECT)
+```
+
+Steps the clip's audio track through the output modes PLAYER, SAMPLER and LOOPER.
+
+# Move audio clip to another audio track
+
+#COMMUNITY #AUDIO
+
+```shortcut
+hold(SHIFT) + turn(SELECT)
+```
+
+Moves the clip to a different audio track in the song.
+
+# Set song tempo from audio clip
+
+#OFFICIAL #AUDIO
+
+```shortcut
+hold(TEMPO) + press(GRID)
+```
+
+Hold the Tempo knob down and press any grid pad to set the song tempo to fit the audio clip's length.
+
 # Waveform start / end point
 
 #OFFICIAL #AUDIO
