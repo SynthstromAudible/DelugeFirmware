@@ -1943,6 +1943,87 @@ TEST(AutomationViewTests, AGoldKnobTurnedWhileRecordingIsRecordedAndPlayedBack) 
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
+// A clip the arrangement isn't playing records no automation: a gold knob turned on it while recording sets its value.
+// An instance taken from under the playhead, its making undone or the instance deleted, takes its clip out of
+// playback, as the instance's end does (Arrangement::doTickForward()), and an instance made under the playhead on a
+// track muted in the arrangement leaves its clip out, as the arrangement plays nothing of the track. Either way the
+// clip was active with nothing moving it on, its position counted on from the arrangement's last event: once that was
+// further back than the clip's length, a turn recorded past the clip's end (iiii, or E428, on the device, in all but
+// release builds).
+TEST(AutomationViewTests, AClipTheArrangementIsntPlayingRecordsNoAutomation) {
+	enum class Way : uint8_t { UNDONE, DELETED, MUTED };
+	for (const Way way : {Way::UNDONE, Way::DELETED, Way::MUTED}) {
+		Instruments world;
+		world.song->setCurrentClip(world.synth_clip);
+		world.song->xZoom[NAVIGATION_ARRANGEMENT] = 12;
+		world.song->xScroll[NAVIGATION_ARRANGEMENT] = 0;
+		world.song->arrangementYScroll = 0;
+		deluge::gui::setRootUILowLevel(&arrangerView);
+		arrangerView.opened();
+		struct Leave {
+			~Leave() {
+				playbackHandler.recording = RecordingMode::OFF;
+				view.setActiveModControllableTimelineCounter(nullptr);
+				currentUIMode = UI_MODE_NONE;
+				currentSong->setCurrentClip(nullptr);
+				firmware_host::showNoUI();
+			}
+		} leave;
+		int32_t y = 0;
+		while (y < kDisplayHeight && arrangerView.outputsOnScreen[y] != world.synth) {
+			++y;
+		}
+		CHECK(y < kDisplayHeight);
+		if (way == Way::MUTED) {
+			// The synth's row's mute pad, right of the grid.
+			arrangerView.padAction(kDisplayWidth, y, 127);
+			arrangerView.padAction(kDisplayWidth, y, 0);
+		}
+		const bool muted = world.synth->mutedInArrangementMode;
+		press(button::RECORD);
+		release(button::RECORD);
+		bool made = false;
+		bool active_once_made = false;
+		bool taken_out = true;
+		bool automated = true;
+		{
+			Playback playback(world, nullptr);
+			playback.play(1);
+			// The synth's row's first pad tapped: an instance of its clip from the arrangement's start, which the
+			// playhead is in, so the clip plays at once unless the track is muted.
+			arrangerView.padAction(0, y, 127);
+			arrangerView.padAction(0, y, 0);
+			made = world.synth->clipInstances.getNumElements() == 1;
+			active_once_made = world.song->isClipActive(world.synth_clip);
+			if (way == Way::UNDONE) {
+				undo();
+			}
+			else if (way == Way::DELETED) {
+				// The instance's head tapped deletes it.
+				arrangerView.padAction(0, y, 127);
+				arrangerView.padAction(0, y, 0);
+			}
+			if (way != Way::MUTED) {
+				taken_out =
+				    world.synth->clipInstances.getNumElements() == 0 && !world.song->isClipActive(world.synth_clip);
+			}
+			// Four times the clip's length on, with nothing playing in the arrangement and recording keeping playback
+			// going, a gold knob turned on the clip's LPF frequency in its automation editor.
+			playback.play(4 * world.synth_clip->loopLength * kSamplesPerTick);
+			ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ,
+			                   world.synth_clip->loopLength);
+			automationView.modEncoderAction(0, 8);
+			automated = editor.automated();
+		}
+
+		CHECK_EQUAL(way == Way::MUTED, muted);
+		CHECK(made);
+		CHECK_EQUAL(way != Way::MUTED, active_once_made);
+		CHECK(taken_out);
+		CHECK(!automated);
+	}
+}
+
 // Entering automation on the grid during playback --------------------------------------------------------------
 
 namespace {
