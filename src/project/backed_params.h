@@ -50,6 +50,8 @@ struct BackedParamKey {
 struct BackedParams {
 	model_map<BackedParamKey, DocParamManager> by_owner;
 
+	bool operator==(const BackedParams&) const = default;
+
 	/// @brief Find the store for exactly (owner, clipSerial).
 	/// @param owner The owning instrument or drum.
 	/// @param clipSerial The clip's id, or nullopt for the owner's shared default.

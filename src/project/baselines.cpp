@@ -16,7 +16,9 @@
  */
 
 #include "project/baselines.h"
+#include "project/document.h"
 #include "project/lane_write_scope.h"
+#include "project/param_holder.h"
 
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -64,14 +66,17 @@ int32_t Baselines::cc(const OwnerId& owner, uint8_t cc) const {
 	return value == table->ccs.end() ? 0 : value->second;
 }
 
-std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
+namespace {
+
+template <param_holder Holder>
+std::optional<OwnerId> baseline_owner_in(const Holder& song, const OwnerKey& lane_owner) {
 	switch (lane_owner.owner.kind) {
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
 		return lane_owner.owner;
 	case OwnerId::Kind::CLIP:
 		// An audio, MIDI or CV clip keeps its lanes itself, over its track's baselines
-		if (const std::optional<TrackId> track = song.topology.track_of(ClipId{lane_owner.owner.id})) {
+		if (const std::optional<TrackId> track = song.track_of(ClipId{lane_owner.owner.id})) {
 			return OwnerId::instrument(static_cast<uint32_t>(*track));
 		}
 		return std::nullopt;
@@ -81,6 +86,16 @@ std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_
 		return std::nullopt;
 	}
 	return std::nullopt;
+}
+
+} // namespace
+
+std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
+	return baseline_owner_in(song, lane_owner);
+}
+
+std::optional<OwnerId> baseline_owner_of(const SongDocument& song, const OwnerKey& lane_owner) {
+	return baseline_owner_in(song, lane_owner);
 }
 
 int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space, plugin::ParamId id) {
@@ -143,10 +158,11 @@ struct OwnerSets {
 };
 
 /// @brief Each owner with baselines and its sets.
-model_map<OwnerId, OwnerSets> owners_of(Song& song) {
+template <param_holder Holder>
+model_map<OwnerId, OwnerSets> owners_of(Holder& song) {
 	model_map<OwnerId, OwnerSets> owners;
 	for (auto& [key, sets] : song.backed_params.by_owner) {
-		const std::optional<OwnerId> owner = baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id});
+		const std::optional<OwnerId> owner = baseline_owner_in(song, {.owner = key.owner, .clip_id = key.clip_id});
 		if (!owner) {
 			continue;
 		}
@@ -159,7 +175,7 @@ model_map<OwnerId, OwnerSets> owners_of(Song& song) {
 	}
 	for (auto& [id, sets] : song.clip_params.by_id) {
 		if (const std::optional<OwnerId> owner =
-		        baseline_owner_of(song, {.owner = OwnerId::clip(id), .clip_id = std::nullopt})) {
+		        baseline_owner_in(song, {.owner = OwnerId::clip(id), .clip_id = std::nullopt})) {
 			owners[*owner].clips.emplace_back(id, &sets);
 		}
 	}
@@ -264,9 +280,8 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 	}
 }
 
-} // namespace
-
-void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
+template <param_holder Holder>
+void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (const auto& [owner, sets] : owners_of(song)) {
 		const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(owner);
@@ -290,6 +305,16 @@ void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named,
 		}
 		sets.each([&](DocParamManager& set) { rebase_set(set, baselines); });
 	}
+}
+
+} // namespace
+
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
+	take_baselines_in(song, named, depth_of);
+}
+
+void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
+	take_baselines_in(song, named, depth_of);
 }
 
 namespace {
@@ -354,7 +379,10 @@ bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& own
 	});
 }
 
-void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) {
+namespace {
+
+template <param_holder Holder>
+void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word_of) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (auto& [owner, sets] : owners_of(song)) {
 		sets.each([&](DocParamManager& set) {
@@ -372,7 +400,8 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) 
 	}
 }
 
-void take_song_baselines(Song& song) {
+template <param_holder Holder>
+void take_song_baselines_in(Holder& song) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(OwnerId::song());
 	DocBaselines& table = *writer;
@@ -392,6 +421,24 @@ void take_song_baselines(Song& song) {
 	table = {};
 	take_from(song.master_params, table, nullptr);
 	rebase_set(song.master_params, table);
+}
+
+} // namespace
+
+void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) {
+	pin_lacking_routes_in(song, depth_of, word_of);
+}
+
+void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of) {
+	pin_lacking_routes_in(song, depth_of, word_of);
+}
+
+void take_song_baselines(Song& song) {
+	take_song_baselines_in(song);
+}
+
+void take_song_baselines(SongDocument& song) {
+	take_song_baselines_in(song);
 }
 
 bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::optional<OwnerId>& owner,

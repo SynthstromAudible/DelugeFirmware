@@ -34,6 +34,8 @@ namespace deluge::project {
 struct ClipParams {
 	model_map<uint32_t, DocParamManager> by_id;
 
+	bool operator==(const ClipParams&) const = default;
+
 	/// @brief Find the clip's store.
 	/// @param id The clip's stable `Clip::id`.
 	/// @return The clip's DocParamManager, or nullptr if this clip has no tree-resident store.

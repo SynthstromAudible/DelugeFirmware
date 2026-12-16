@@ -19,6 +19,9 @@
 
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
+#include "project/clip_params.h"
 #include "project/codec.h"
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"
@@ -27,6 +30,7 @@
 #include "project/doc_output.h"
 #include "project/groove.h"
 #include "project/mapping_table.h"
+#include "project/param_automation.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
@@ -91,6 +95,15 @@ struct SongDocument {
 	MappingTable mappings;
 	/// The song master's effects.
 	FxChain master_effects;
+	/// The song's own params: the host chain's, its automation over the song's baselines. Named and typed as the live
+	/// song's (project::Song), so a document becomes a live song without regrouping.
+	DocParamManager master_params;
+	/// Each audio, MIDI or CV clip's own params, by clip id.
+	ClipParams clip_params;
+	/// Each instrument's and drum's sets: its clipless set, and each clip's set of it, by (owner, clip).
+	BackedParams backed_params;
+	/// Each owner's baselines: the values its sets' lanes are offsets from.
+	Baselines baselines;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 	/// The entry of the clip with @p id, or nullptr.

@@ -31,6 +31,7 @@
 #include "project/parts.h"
 #include "project/record_store.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -41,6 +42,7 @@
 namespace deluge::project {
 
 class Song;
+struct SongDocument;
 
 /// @brief A cable route's baseline: its amount, and its polarity with it (#5425 keeps the two together).
 struct RouteBaseline {
@@ -78,12 +80,21 @@ struct Baselines {
 	/// polarity.
 	[[nodiscard]] bool holds_route(const OwnerId& owner, plugin::ParamId depth) const;
 	[[nodiscard]] int32_t cc(const OwnerId& owner, uint8_t cc) const;
+
+	/// @brief Whether @p a and @p b hold the same owners with the same tables, whichever versions hold them.
+	friend bool operator==(const Baselines& a, const Baselines& b) {
+		return std::ranges::equal(a.by_owner, b.by_owner, [](const auto& x, const auto& y) {
+			return x.first == y.first && x.second == y.second;
+		});
+	}
 };
 
 /// @brief The owner whose baselines the lanes of @p lane_owner are offsets from: a synth's, kit's or audio or MIDI
 /// track's (a clip's lanes over its track's), a sound drum's, the song's for its own params; nullopt for a melodic
 /// row's (its baseline is 0).
 [[nodiscard]] std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner);
+/// @copydoc baseline_owner_of(const Song&, const OwnerKey&)
+[[nodiscard]] std::optional<OwnerId> baseline_owner_of(const SongDocument& song, const OwnerKey& lane_owner);
 
 /// @brief The baseline the lane at @p address is an offset from: its owner's for its param, route or CC; 0 for
 /// expression, the arp and an owner with none.
@@ -152,6 +163,9 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 /// @param named    Each owner's tables, for a file that names its baselines in part.
 /// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
 void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
+/// @brief As take_baselines(Song&, …), on a decoded document: the same steps, so a decode holds what a load holds.
+void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named = {},
+                    CableDepthOf depth_of = nullptr);
 
 /// @brief How a set's cable list names the cable of depth id @p depth: the runtime's word for it.
 using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
@@ -163,11 +177,15 @@ using CableWordOf = plugin::ParamId (*)(plugin::ParamId depth);
 /// @param depth_of How a set's cable list names a cable's depth.
 /// @param word_of  How a set's cable list names the cable of a depth.
 void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of);
+/// @brief As pin_lacking_routes(Song&, …), on a decoded document.
+void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of);
 
 /// @brief Take the song's own params (`master_params`) as its baselines: each its lane's value as read, clamped to
 /// the int32 range, the lane holding the rest as its offset (#5425's song baselines, taken at every load and new song,
 /// never saved). Replaces any it held. A tempo lane's absolute nodes stay as they are.
 void take_song_baselines(Song& song);
+/// @brief As take_song_baselines(Song&), on a decoded document.
+void take_song_baselines(SongDocument& song);
 
 /// @brief Return @p set's values to @p owner's baselines (#5425's Reset Param Values): every param, cable depth and CC
 /// lane gets clip offset 0, its automation kept (an absolute tempo lane's nodes stay the tempos they are). A cable or
