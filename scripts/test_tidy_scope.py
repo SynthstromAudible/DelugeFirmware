@@ -398,6 +398,20 @@ class Flags(unittest.TestCase):
         self.assertEqual(directory, build)
         self.assertEqual(flags, ["-DRelease", "@Release/m.cpp.o.modmap"])
 
+    def test_an_own_entry_whose_map_is_not_built_takes_every_module_its_configuration_built(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as build:
+            maps = Path(build) / "lib" / "Debug"
+            maps.mkdir(parents=True)
+            (maps / "x.cpp.o.modmap").write_text('-fmodule-file="m=lib/Debug/m.pcm"\n')
+            entry = self.module_entry(build, "Debug", "m.cpp")
+            entry["arguments"][3:3] = ["-o", "app/Debug/m.cpp.o"]
+            ts.built_modules.cache_clear()
+            directory, flags = ts.flags_for([entry], self.config, "src/lib/m.cpp")
+        self.assertEqual(directory, build)
+        self.assertEqual(flags, ["-DDebug", "-fmodule-file=m=lib/Debug/m.pcm"])
+
     def test_a_module_interface_is_not_passed_as_an_input_twice(self):
         with tempfile.TemporaryDirectory() as build:
             (Path(build) / "Debug").mkdir()
@@ -463,6 +477,140 @@ class Flags(unittest.TestCase):
         db = [self.module_entry("/b/lib", "Debug", "m.cpp")]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-DDebug"])
+
+
+class ModuleBuild(unittest.TestCase):
+    def setUp(self):
+        ts._BUILT.clear()
+
+    def entry(self, directory: str, file: str, output: str) -> dict:
+        return {
+            "directory": directory,
+            "file": file,
+            "arguments": ["cc", "-o", output, "-c", file],
+        }
+
+    def test_the_targets_that_own_module_interfaces(self):
+        db = [
+            self.entry(
+                "/b",
+                "/r/src/music/music.cppm",
+                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
+            ),
+            self.entry(
+                "/b",
+                "/r/src/music/key.cppm",
+                "src/music/CMakeFiles/deluge_music.dir/Release/key.cppm.obj",
+            ),
+            self.entry(
+                "/b",
+                "/r/src/music/key.cpp",
+                "src/music/CMakeFiles/deluge_music.dir/Debug/key.cpp.obj",
+            ),
+            self.entry(
+                "/t", "/r/src/s/v.cppm", "libs/s/CMakeFiles/deluge_s.dir/Debug/v.cppm.o"
+            ),
+        ]
+        self.assertEqual(
+            ts.module_targets(db), {"/b": ["deluge_music"], "/t": ["deluge_s"]}
+        )
+
+    def test_the_module_targets_are_built_for_each_tree_and_configuration_in_use(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / "CMakeCache.txt").write_text(
+                "CMAKE_COMMAND:INTERNAL=/tools/cmake\n"
+            )
+            db = [
+                self.entry(
+                    build,
+                    "/r/src/music/music.cppm",
+                    "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
+                ),
+                self.entry(
+                    build,
+                    "/r/src/lib/x.cpp",
+                    "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj",
+                ),
+                self.entry(
+                    build,
+                    "/r/src/lib/y.c",
+                    "src/lib/CMakeFiles/lib.dir/Release/y.c.obj",
+                ),
+            ]
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            problem = ts.build_modules(db, [db[1], db[1]], run)
+        self.assertIsNone(problem)
+        self.assertEqual(
+            calls,
+            [
+                [
+                    "/tools/cmake",
+                    "--build",
+                    build,
+                    "--config",
+                    "Debug",
+                    "--target",
+                    "deluge_music",
+                ]
+            ],
+        )
+
+    def test_a_tree_without_modules_builds_nothing(self):
+        db = [
+            self.entry(
+                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
+            )
+        ]
+        calls = []
+        self.assertIsNone(
+            ts.build_modules(db, db, lambda command, **kwargs: calls.append(command))
+        )
+        self.assertEqual(calls, [])
+
+    def test_a_failed_build_says_so(self):
+        db = [
+            self.entry(
+                "/b",
+                "/r/src/music/music.cppm",
+                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
+            ),
+            self.entry(
+                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
+            ),
+        ]
+
+        def run(command, **kwargs):
+            return subprocess.CompletedProcess(command, 1, "", "error: boom\n")
+
+        problem = ts.build_modules(db, [db[1]], run)
+        self.assertIn("deluge_music", problem)
+        self.assertIn("error: boom", problem)
+
+    def test_a_tree_and_configuration_is_built_once(self):
+        db = [
+            self.entry(
+                "/b",
+                "/r/src/music/music.cppm",
+                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
+            ),
+            self.entry(
+                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
+            ),
+        ]
+        calls = []
+
+        def run(command, **kwargs):
+            calls.append(command)
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        ts.build_modules(db, [db[1]], run)
+        ts.build_modules(db, [db[1]], run)
+        self.assertEqual(len(calls), 1)
 
 
 class StagedLines(unittest.TestCase):

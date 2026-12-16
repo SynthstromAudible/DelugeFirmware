@@ -36,6 +36,8 @@ from pathlib import Path
 import check_layers
 from tidy_scope import (
     build_compiler,
+    build_modules,
+    entry_for,
     flags_for,
     general_checks,
     in_scope,
@@ -119,11 +121,19 @@ def main() -> int:
 
     with open(DATABASE) as f:
         database = json.load(f)
-    jobs = []
+    checked = []
     for path in files:
         ranges = None if options.all_lines else staged_lines(path)
-        if ranges == []:
-            continue
+        if ranges != []:
+            checked.append((path, ranges))
+    problem = build_modules(
+        database, [entry_for(database, config, path) for path, _ in checked]
+    )
+    if problem:
+        print(f"check_tidy: {problem}", file=sys.stderr)
+        return 1
+    jobs = []
+    for path, ranges in checked:
         directory, flags = flags_for(database, config, path)
         jobs.append((path, directory, flags, ranges))
 

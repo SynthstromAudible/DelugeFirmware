@@ -60,6 +60,8 @@ from tidy_scope import (
     SHAPE_CHECKS,
     Finding,
     build_compiler,
+    build_modules,
+    entry_for,
     flags_for,
     in_scope,
     parse_findings,
@@ -217,6 +219,9 @@ def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
     checks = "-*," + ",".join(SHAPE_CHECKS)
 
     def run(path: str) -> tuple[list[Finding], list[str]]:
+        problem = build_modules(database, [entry_for(database, config, path)])
+        if problem:
+            return [], [f"check_shape: {problem}"]
         directory, flags = flags_for(database, config, path)
         return parse_findings(
             run_tidy(repo, path, directory, flags, checks), repo, path

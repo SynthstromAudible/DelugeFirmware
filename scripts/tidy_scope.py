@@ -19,6 +19,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -139,18 +140,14 @@ def scope_files(config: check_layers.Config, repo: Path) -> list[str]:
     return sorted(f for f in files if in_scope(config, repo, f))
 
 
-def flags_for(
-    database: list[dict], config: check_layers.Config, rel_path: str
-) -> tuple[str, list[str]]:
-    """The directory and arguments to compile @p rel_path with, minus the input and output.
+def entry_for(database: list[dict], config: check_layers.Config, rel_path: str) -> dict:
+    """The compile entry @p rel_path is checked with.
 
-    A file that imports a C++ module needs its own entry, whose module map (an `@….modmap` argument, relative to the
-    entry's directory) names the built module interfaces: it takes the one of its entries whose map has been built,
-    else its first. Any other file borrows: the libraries are unity-built, so their own files are not database
-    entries, and a file takes an entry naming its library's root in the same language (a C file a C entry, anything
-    else a C++ one), else the app's (an entry under the legacy tree), whose include path sees every library. A
-    borrowed entry's module map is left behind (it names that entry's imports); a borrowed C++ entry takes every module
-    its configuration built instead (built_modules), so a header may import any of them.
+    A file that imports a C++ module has its own entries, whose module maps (an `@….modmap` argument, relative to the
+    entry's directory) name the module interfaces it imports: it takes the one whose map has been built, else its
+    first. Any other file borrows: the libraries are unity-built, so their own files are not database entries, and a
+    file takes an entry naming its library's root in the same language (a C file a C entry, anything else a C++ one),
+    else the app's (an entry under the legacy tree), whose include path sees every library.
     """
     own = [
         e
@@ -159,17 +156,7 @@ def flags_for(
         and any(is_module_map(a) for a in arguments(e))
     ]
     if own:
-        built = (
-            e
-            for e in own
-            if all(
-                (Path(e["directory"]) / a[1:]).exists()
-                for a in arguments(e)
-                if is_module_map(a)
-            )
-        )
-        entry = next(built, own[0])
-        return entry["directory"], compile_flags(entry, keep_module_map=True)
+        return next((e for e in own if map_built(e)), own[0])
     library = check_layers.owner(config, rel_path)
     is_c = Path(rel_path).suffix == ".c"
     entry = None
@@ -187,13 +174,124 @@ def flags_for(
     if entry is None:
         legacy = "/" + config.tree.legacy.rstrip("/") + "/"
         entry = next((e for e in database if legacy in e["file"]), None)
-    if entry is None:
-        entry = database[0]
+    return entry if entry is not None else database[0]
+
+
+def map_built(entry: dict) -> bool:
+    """Whether every module map @p entry names has been written (the build writes it, with the interfaces it names)."""
+    return all(
+        (Path(entry["directory"]) / a[1:]).exists()
+        for a in arguments(entry)
+        if is_module_map(a)
+    )
+
+
+def flags_for(
+    database: list[dict], config: check_layers.Config, rel_path: str
+) -> tuple[str, list[str]]:
+    """The directory and arguments to compile @p rel_path with (entry_for()), minus the input and output.
+
+    An entry whose module map is built keeps it. Any other C++ entry leaves its map behind (a borrowed entry's names
+    that entry's imports; an unbuilt one names nothing yet) and takes every module its configuration built instead
+    (built_modules), so the file may import any of them: build_modules() builds them first.
+    """
+    entry = entry_for(database, config, rel_path)
+    if (
+        any(is_module_map(a) for a in arguments(entry))
+        and map_built(entry)
+        and entry["file"].endswith("/" + rel_path)
+    ):
+        return entry["directory"], compile_flags(entry, keep_module_map=True)
     flags = compile_flags(entry, keep_module_map=False)
     configuration = configuration_of(entry)
-    if not is_c and configuration is not None:
+    if Path(rel_path).suffix != ".c" and configuration is not None:
         flags += built_modules(entry["directory"], configuration)
     return entry["directory"], flags
+
+
+def output_of(entry: dict) -> str | None:
+    """The object @p entry writes (its -o argument), or None."""
+    args = arguments(entry)
+    if "-o" in args[:-1]:
+        return args[args.index("-o") + 1]
+    return entry.get("output")
+
+
+# A target's objects are under CMakeFiles/<target>.dir/.
+TARGET_DIR = re.compile(r"(?:^|/)CMakeFiles/([^/]+)\.dir/")
+
+
+def module_targets(database: list[dict]) -> dict[str, list[str]]:
+    """The targets that own module interfaces (a `.cppm` entry's object names its target), by build directory."""
+    found: dict[str, set[str]] = {}
+    for entry in database:
+        if not entry["file"].endswith(".cppm"):
+            continue
+        match = TARGET_DIR.search(output_of(entry) or "")
+        if match:
+            found.setdefault(entry["directory"], set()).add(match.group(1))
+    return {directory: sorted(targets) for directory, targets in found.items()}
+
+
+def cmake_of(directory: str) -> str:
+    """The cmake that configured the build tree at @p directory (its cache's CMAKE_COMMAND), else `cmake`."""
+    cache = Path(directory) / "CMakeCache.txt"
+    if cache.exists():
+        for line in cache.read_text(errors="replace").splitlines():
+            if line.startswith("CMAKE_COMMAND:"):
+                return line.partition("=")[2]
+    return "cmake"
+
+
+def build_modules(
+    database: list[dict], entries: list[dict], run=subprocess.run
+) -> str | None:
+    """Build, for every build tree and configuration @p entries compile in, the targets of that tree that own module
+    interfaces, so the interfaces a checked file imports exist; None, or why the build failed. A built tree is a
+    no-op for ninja. The C entries need no module."""
+    targets = module_targets(database)
+    wanted = sorted(
+        {
+            (e["directory"], configuration)
+            for e in entries
+            if not e["file"].endswith(".c")
+            and (configuration := configuration_of(e)) is not None
+            and e["directory"] in targets
+        }
+    )
+    with _BUILD_LOCK:
+        for directory, configuration in wanted:
+            if (directory, configuration) in _BUILT:
+                continue
+            problem = _build(directory, configuration, targets[directory], run)
+            if problem:
+                return problem
+            _BUILT.add((directory, configuration))
+            built_modules.cache_clear()
+    return None
+
+
+# The trees and configurations build_modules() has built in this process, each built once.
+_BUILT: set[tuple[str, str]] = set()
+_BUILD_LOCK = threading.Lock()
+
+
+def _build(directory: str, configuration: str, targets: list[str], run) -> str | None:
+    """Build @p targets of the tree at @p directory for @p configuration; None, or why it failed."""
+    command = [
+        cmake_of(directory),
+        "--build",
+        directory,
+        "--config",
+        configuration,
+        "--target",
+        *targets,
+    ]
+    result = run(command, capture_output=True, text=True)
+    if result.returncode == 0:
+        return None
+    tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
+    return f"building the module interfaces failed ({' '.join(command)}); run ./dbt configure?\n{tail}"
 
 
 def configuration_of(entry: dict) -> str | None:
