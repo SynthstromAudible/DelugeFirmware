@@ -1,11 +1,16 @@
 #include "project/clean_codec.h"
 
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/note_codec.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 
 #include "project/schema/song_schema.h"
 #include "serialization/schema/codec.h"
 #include "serialization/tree.h"
 
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -75,6 +80,19 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	for (const SongDocument::DrumEntry& drum : entry->drums) {
 		preset.drums.emplace(drum.id, song.drums.at(drum.id));
 		drums.insert(drum.id);
+	}
+	// The output's and its drums' param state: their baselines and clipless sets (a clip's sets stay in the song)
+	const auto carry = [&](const OwnerId& owner) {
+		if (const DocParamManager* set = song.backed_params.find(owner, std::nullopt)) {
+			preset.backed_params.by_owner.emplace(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set);
+		}
+		if (const DocBaselines* table = song.baselines.of(owner)) {
+			*preset.baselines.by_owner.write(owner) = *table;
+		}
+	};
+	carry(OwnerId::instrument(output_id));
+	for (const uint32_t drum : drums) {
+		carry(OwnerId::drum(drum));
 	}
 	const auto own = [&](const Mapping& mapping) {
 		return std::visit(

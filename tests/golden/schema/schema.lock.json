@@ -1,5 +1,5 @@
 {
- "revision": 12,
+ "revision": 13,
  "records": [
   {
    "name": "transport",
@@ -863,6 +863,18 @@
       "min": 0,
       "max": 96
      }
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/output",
+     "version": 1
+    },
+    {
+     "key": "ownParams",
+     "kind": "plugin",
+     "plugin": "deluge.params/output",
+     "version": 1
     }
    ]
   },
@@ -910,6 +922,18 @@
       "kind": "record",
       "record": "arp"
      }
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/drum",
+     "version": 1
+    },
+    {
+     "key": "ownParams",
+     "kind": "plugin",
+     "plugin": "deluge.params/drum",
+     "version": 1
     }
    ]
   },
@@ -1096,6 +1120,18 @@
       "min": 0,
       "max": 4294967295
      }
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/output",
+     "version": 1
+    },
+    {
+     "key": "ownParams",
+     "kind": "plugin",
+     "plugin": "deluge.params/output",
+     "version": 1
     }
    ]
   },
@@ -1201,6 +1237,18 @@
       "plugin": "deluge.effects/track",
       "version": 1
      }
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/output",
+     "version": 1
+    },
+    {
+     "key": "ownParams",
+     "kind": "plugin",
+     "plugin": "deluge.params/output",
+     "version": 1
     }
    ]
   },
@@ -1385,6 +1433,18 @@
       "min": 0,
       "max": 96
      }
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/output",
+     "version": 1
+    },
+    {
+     "key": "ownParams",
+     "kind": "plugin",
+     "plugin": "deluge.params/output",
+     "version": 1
     }
    ]
   },
@@ -1703,6 +1763,12 @@
       "kind": "record",
       "record": "note"
      }
+    },
+    {
+     "key": "params",
+     "kind": "plugin",
+     "plugin": "deluge.params/row",
+     "version": 1
     }
    ]
   },
@@ -1780,6 +1846,12 @@
      "form": "integer",
      "min": 0,
      "max": 255
+    },
+    {
+     "key": "params",
+     "kind": "plugin",
+     "plugin": "deluge.params/clip",
+     "version": 1
     },
     {
      "key": "inKit",
@@ -1870,6 +1942,12 @@
      "form": "integer",
      "min": 0,
      "max": 255
+    },
+    {
+     "key": "params",
+     "kind": "plugin",
+     "plugin": "deluge.params/clip",
+     "version": 1
     },
     {
      "key": "filePath",
@@ -2216,6 +2294,18 @@
      "key": "masterEffects",
      "kind": "plugin",
      "plugin": "deluge.effects/master",
+     "version": 1
+    },
+    {
+     "key": "baselines",
+     "kind": "plugin",
+     "plugin": "deluge.baselines/song",
+     "version": 1
+    },
+    {
+     "key": "params",
+     "kind": "plugin",
+     "plugin": "deluge.params/song",
      "version": 1
     },
     {

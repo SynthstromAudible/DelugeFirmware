@@ -24,6 +24,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/shared.h"
+#include "serialization/schema/extras.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -291,6 +292,9 @@ struct DocParamManager {
 	/// The clip's cables in the order the routing compile leaves them (the order a save walks): its patching.
 	std::vector<DocCable> cables;
 	std::vector<DocMidiParam> midi_params;
+	/// What a clean document's set held that this firmware does not name (a lane of a later param), kept to be
+	/// written back.
+	serialization::schema::Extras extras;
 
 	bool operator==(const DocParamManager&) const = default;
 
