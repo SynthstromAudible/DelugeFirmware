@@ -10,6 +10,7 @@
 #include "firmware_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
+#include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
@@ -200,6 +201,22 @@ public:
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 		ModelStackWithAutoParam* param = lane(memory);
 		return param->autoParam->isAutomated();
+	}
+	// What's wrong with where the parameter's automation nodes are, which must run strictly up from 0 to before a
+	// length: empty if nothing. For the song's, whose loop is the largest position, the longest arrangement
+	// (kMaxSequenceLength).
+	[[nodiscard]] std::string nodesMisplaced(int32_t length) const {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithAutoParam* param = lane(memory);
+		std::string wrong;
+		for (int32_t i = 0; param->autoParam != nullptr && i < param->autoParam->nodeCount(); ++i) {
+			const int32_t pos = param->autoParam->nodeAt(i)->pos;
+			if (pos < 0 || pos >= length || (i > 0 && pos <= param->autoParam->nodeAt(i - 1)->pos)) {
+				wrong +=
+				    "node " + std::to_string(i) + " at " + std::to_string(pos) + " of " + std::to_string(length) + "; ";
+			}
+		}
+		return wrong;
 	}
 	// Another of the clip's parameters, as the editor would edit it.
 	[[nodiscard]] AutoParam* other(params::Kind kind, int32_t id) const {
@@ -637,6 +654,60 @@ TEST(AutomationViewTests, LearnAndTheHorizontalEncodersPressCopyAndPasteAutomati
 	release(button::SHIFT);
 
 	CHECK(lpf == editor.steps());
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// In the arrangement's editor, the song's automation pasted at the arrangement's start, over a value there other than
+// the one copied, stays within the longest arrangement, so time inserted at the start in the arranger moves all of it a
+// step later. The paste kept the value before it with a node a tick before the start, which it wrapped round to the
+// song's last tick, 2147483646, as in a clip's loop, though the song's doesn't loop round (Song::getLoopLength()).
+// Inserting time then took that node past the largest position, to a negative one, and the parameter's next edit froze
+// (E441).
+TEST(AutomationViewTests, TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger) {
+	Instruments world;
+	ParamEditor editor(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, (x * 3) % kDisplayHeight);
+	}
+	const std::array<int32_t, kDisplayWidth> copied = editor.steps();
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	tap(0, kDisplayHeight - 1);
+	press(button::SHIFT);
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	release(button::SHIFT);
+	const std::array<int32_t, kDisplayWidth> pasted = editor.steps();
+	const std::string pasted_nodes = editor.nodesMisplaced(kMaxSequenceLength);
+
+	// To the arranger, where shift and the horizontal encoder insert a step of time at the start, and back.
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	const bool in_arranger = getRootUI() == &arrangerView;
+	press(button::SHIFT);
+	arrangerView.horizontalEncoderAction(1);
+	release(button::SHIFT);
+	const int32_t instance_pos = world.synth->clipInstances.getElement(0)->pos;
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+
+	CHECK(copied == pasted);
+	STRCMP_EQUAL("", pasted_nodes.c_str());
+	CHECK(in_arranger);
+	LONGS_EQUAL(12, instance_pos);
+	CHECK(getRootUI() == &automationView);
+	CHECK(automationView.onArrangerView);
+	STRCMP_EQUAL("", editor.nodesMisplaced(kMaxSequenceLength).c_str());
+	const std::array<int32_t, kDisplayWidth> inserted = editor.steps();
+	for (int32_t x = 1; x < kDisplayWidth; ++x) {
+		LONGS_EQUAL(copied.at(x - 1), inserted.at(x));
+	}
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
