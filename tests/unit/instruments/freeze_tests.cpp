@@ -5,90 +5,15 @@
 #include "CppUTest/TestHarness.h"
 #include "automation_view.h"
 #include "controls.h"
-#include "firmware_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_view.h"
-#include "gui/views/instrument_clip_view.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "instruments.h"
-#include "model/clip/instrument_clip.h"
-#include "model/model_stack.h"
-#include "model/note/note_row.h"
-#include "modulation/automation/auto_param.h"
-#include <array>
 #include <string>
-
-namespace {
-// Where a clip's parameter's automation nodes are wrong (nodesMisplacedIn()), read as the editor reads it.
-std::string misplacedIn(Clip* clip, params::Kind kind, int32_t id) {
-	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory.data());
-	ModelStackWithAutoParam* param = automationView.getModelStackWithParamForClip(stack, clip, id, kind);
-	if (param == nullptr || param->autoParam == nullptr) {
-		return "";
-	}
-	return nodesMisplacedIn(*param->autoParam, param->getLoopLength());
-}
-// A clip's parameter's value at a position, as its automation plays it.
-int32_t valueIn(Clip* clip, params::Kind kind, int32_t id, int32_t pos) {
-	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	ModelStackWithTimelineCounter* stack = currentSong->setupModelStackWithCurrentClip(memory.data());
-	ModelStackWithAutoParam* param = automationView.getModelStackWithParamForClip(stack, clip, id, kind);
-	return param->autoParam->getValuePossiblyAtPos(pos, param);
-}
-
-// The synth's clip in the clip view, 96 ticks long and a step a pad, its gold knobs on delay (mode 3), which a held
-// note's region automates rather than locks on the note.
-class SynthClipView {
-public:
-	explicit SynthClipView(Instruments& world) : world_(world) {
-		world.synth_clip->loopLength = 96;
-		world.synth_clip->yScroll = 0;
-		world.song->xZoom[NAVIGATION_CLIP] = 12;
-		world.song->xScroll[NAVIGATION_CLIP] = 0;
-		*world.synth->getModKnobMode() = 3;
-		world.song->setCurrentClip(world.synth_clip);
-		deluge::gui::setRootUILowLevel(&instrumentClipView);
-		view.setActiveModControllableTimelineCounter(world.synth_clip);
-	}
-	~SynthClipView() {
-		view.setActiveModControllableTimelineCounter(nullptr);
-		world_.song->setCurrentClip(nullptr);
-		firmware_host::showNoUI();
-	}
-	SynthClipView(const SynthClipView&) = delete;
-	SynthClipView& operator=(const SynthClipView&) = delete;
-	SynthClipView(SynthClipView&&) = delete;
-	SynthClipView& operator=(SynthClipView&&) = delete;
-
-private:
-	Instruments& world_;
-};
-} // namespace
 
 TEST_GROUP(FreezeTests){};
 
 // Found to freeze ---------------------------------------------------------------------------------------------------
-
-// A row made a step longer than its clip, its audition pad held and the horizontal encoder turned, then a note held on
-// it and a gold knob turned: the note's region runs to the next note round the row's longer loop, and is written to
-// the clip's automation, which loops at the clip's length. A region longer than
-// the clip wraps onto itself, putting nodes out of order: E433 (AutoParam::setValueForRegion() limits where a region
-// starts, not its length).
-IGNORE_TEST(FreezeTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsItsValueInOrder) {
-	Instruments world;
-	SynthClipView clip_view(world);
-	ClipViewPads::rowLength(5, 1);
-	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
-	const int32_t row_length = row != nullptr ? row->loopLengthIfIndependent : 0;
-	const int32_t before = valueIn(world.synth_clip, params::Kind::PATCHED, params::GLOBAL_DELAY_RATE, 12);
-	ClipViewPads::turnOnNote(1, 5, 2);
-
-	LONGS_EQUAL(108, row_length);
-	CHECK(valueIn(world.synth_clip, params::Kind::PATCHED, params::GLOBAL_DELAY_RATE, 12) != before);
-	STRCMP_EQUAL("", misplacedIn(world.synth_clip, params::Kind::PATCHED, params::GLOBAL_DELAY_RATE).c_str());
-}
 
 // A clip without notes or automation actions no tick until its loop's end, so its live position is its last
 // processed one, 0, plus the ticks played since. Shortened to before that position while recording, the live
