@@ -229,10 +229,10 @@ std::string mod_fx_popup(effects::ModFxType type, effects::ModFxParam param) {
 /// The chain's record, as the focus names it.
 const project::FxChain* chain_of(const project::Song& song, const bind::KnobFocus& focus) {
 	if (std::holds_alternative<bind::SongFocus>(focus.owner)) {
-		return &song.master_effects;
+		return song.master_effects.get();
 	}
 	if (const auto* chain = std::get_if<bind::ChainFocus>(&focus.owner)) {
-		return const_cast<project::Song&>(song).resolveChain(chain->chain);
+		return song.resolveChain(chain->chain);
 	}
 	return nullptr;
 }

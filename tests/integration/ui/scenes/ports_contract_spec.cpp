@@ -1,5 +1,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "port_contracts.h"
+#include "project/lane_write_scope.h"
 #include "support/cv_gate_out_tap.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
@@ -140,7 +141,10 @@ struct RangeHeld {
 	explicit RangeHeld(Sample* sample) {
 		currentSong = synth.song;
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*synth.instrument))->sound;
-		deluge::test::set(sound->record(), "osc1/type", "sample");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		}
 		sound->deriveConfig();
 		multisample = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		multisample->sampleHolder.audioFile = sample;
@@ -173,7 +177,10 @@ struct PreviewSound {
 	SoundDrum* const saved = AudioEngine::sampleForPreview;
 	SoundDrum* drum = new (memory) SoundDrum();
 	PreviewSound() {
-		deluge::test::set(drum->record(), "osc1/type", "sample");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::test::set(drum->writeRecord().state(), "osc1/type", "sample");
+		}
 		drum->deriveConfig();
 		AudioEngine::sampleForPreview = drum;
 	}
@@ -1036,7 +1043,10 @@ describe waveforms_host("the app's waveforms port, by address", ${
 
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*synth.instrument))->sound;
 		SourceResources& source = sound->sourceResources[0];
-		deluge::test::set(sound->record(), "osc1/type", "sample");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		}
 		sound->deriveConfig();
 		auto* multisample = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		Sample* sample = make_sample();
@@ -1072,7 +1082,10 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		currentSong = synth.song;
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*synth.instrument))->sound;
 		SourceResources& source = sound->sourceResources[0];
-		deluge::test::set(sound->record(), "osc1/type", "sample");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		}
 		sound->deriveConfig();
 		auto* multisample = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		Sample* sample = make_sample();

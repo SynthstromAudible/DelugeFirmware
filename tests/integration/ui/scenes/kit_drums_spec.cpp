@@ -9,6 +9,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "project/lane_write_scope.h"
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
@@ -63,7 +64,10 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* b = spec::add_drum<GateDrum>(f);
 		GateDrum* c = spec::add_drum<GateDrum>(f);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::writes::move_kit_row(ctx, *kit, row_of(c), 0);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::edits::writes::move_kit_row(ctx, *kit, row_of(c), 0);
+		}
 		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a, b});
 		expect(kit->index_of(a)).to_equal(std::optional<int32_t>{1});
 		kit->removeDrum(b);
@@ -93,6 +97,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		{
 			deluge::model::RecordOperation operation{f.song}; // the reconciler builds the drum at its end
+			const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			const auto added = deluge::edits::writes::add_kit_row(
 			    ctx, *kit, 1, deluge::project::DocDrum{.drum_type = DrumType::GATE});
 			expect(added.has_value()).to_be_true();
@@ -134,7 +139,10 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		GateDrum* b = spec::add_drum<GateDrum>(f);
 		deluge::mapping_index_detail::mapping_index_stale.store(false);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::writes::move_kit_row(ctx, *kit, row_of(b), 0);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::edits::writes::move_kit_row(ctx, *kit, row_of(b), 0);
+		}
 		expect(deluge::mapping_index_detail::mapping_index_stale.load()).to_be_true();
 	});
 });

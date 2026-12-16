@@ -49,7 +49,14 @@ events become writes to the note records, and an undo applies a transaction's in
   - a lane's undo holds versions (P5-5 step 1a): a lane's nodes are a shared, immutable version (`LaneVersion`), and
     each lane record (`LaneRecord`, a recorded param snapshot's `AutoParamState`) holds the version before and after
     rather than steps or a copy. Undo gives the lane its version back, refused where the lane no longer holds the
-    version the record left it at; it allocates nothing. The owners' records and the render's reads follow (1b, 1c).
+    version the record left it at; it allocates nothing. The owners' records follow (below), the render's reads in 1c;
+  - owner records are versions found by id (P5-5 step 1b-i): an output's record, a drum's (with its instrument slot), an
+    effect chain, each owner's baselines, the mapping table and a topology track each hold a shared payload
+    (`Record`, `RecordStore`), which a write copies only while something else holds it. The engine finds its record by
+    id (an output's and a drum's by their ids, a sound's slot by its `SlotAddress`, a chain by its `ChainAddress`)
+    rather than holding a pointer into it. Every owner-record write says how the history holds it, in a
+    `LaneWriteScope`: an edit, an undo, a recording's commit, a load, a fresh seed, a runtime-only write, or a change
+    kept out of the history; the scene specs fail on one made in none. Their undo by version pairs is step 1b-ii.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu

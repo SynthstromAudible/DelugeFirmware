@@ -144,13 +144,13 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 	PresetRebase rebase;
 	for (const auto& [owner, values] : written.owners) {
 		OwnerMove move{.owner = owner, .before = {}, .after = {}, .sets = {}};
-		if (const auto found = song.baselines.by_owner.find(owner); found != song.baselines.by_owner.end()) {
-			move.before = found->second;
+		if (const DocBaselines* table = song.baselines.of(owner); table != nullptr) {
+			move.before = *table;
 		}
 		move.after = preset_baselines(move.before, values);
 		// The new table alone, to count the routes each set lacks under it
 		Baselines trial;
-		trial.by_owner[owner] = move.after;
+		*trial.by_owner.write(owner) = move.after;
 		bool fits = true;
 		const auto prepare = [&](const OwnerKey& key, const DocParamManager& held) {
 			if (!fits || baseline_owner_of(song, key) != owner) {

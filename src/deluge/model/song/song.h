@@ -329,7 +329,7 @@ public:
 	///
 	/// Idempotent: returns early if already bound. Mints a durable id via generateNewDrumId() only if the drum has
 	/// none, then gets or creates the drum's DocDrum in project.drum_structure, seeds it from the engine drum, and
-	/// points docDrum_ at it. Called per drum from assignMissingIds (load) and Kit::addDrum (runtime).
+	/// binds it to the song's model. Called per drum from assignMissingIds (load) and Kit::addDrum (runtime).
 	///
 	/// @param drum The drum to bind.
 	/// @param arrive Whether a drum added to a running song brings what its load made now (its files, its bindings);
@@ -359,7 +359,8 @@ public:
 	///
 	/// Idempotent: returns early if already bound. Mints a durable id via generateNewOutputId() only if the output
 	/// has none, then gets or creates the output's DocOutput in project.output_structure, seeds it via
-	/// Output::seedDocOutputIdentity(), and points docOutput_ at it. Called per output from assignMissingIds (load).
+	/// Output::seedDocOutputIdentity(), and binds it to the song's model. Called per output from assignMissingIds
+	/// (load).
 	///
 	/// @param output The output to bind.
 	void adoptOutput(Output* output);

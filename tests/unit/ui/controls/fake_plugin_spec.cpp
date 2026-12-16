@@ -137,7 +137,7 @@ ui::controls::PageSources sources(const Board& board) {
 /// A song whose output 3 plays the fake in mode @p mode, its knobs mapped to the fake's sections' params.
 project::Song fake_song(uint8_t mode) {
 	project::Song song{};
-	project::DocOutput& output = song.output_structure.getOrCreate(3);
+	project::DocOutput& output = (*song.output_structure.write(3));
 	output.mod_knob_mode = mode;
 	output.controls = {{.control = {.button = 0, .knob = 0}, .target = project::engine_target(kGain.value)},
 	                   {.control = {.button = 0, .knob = 1}, .target = project::engine_target(kTone.value)},
@@ -225,7 +225,7 @@ describe fake_plugin("a second plugin's controls, on a second board", ${
 	});
 	it("gives a sound whose slot names no published plugin no page", _{
 		project::Song song = fake_song(0);
-		song.output_structure.getOrCreate(3).instrument->plugin = "test.unpublished";
+		(*song.output_structure.write(3)).instrument->plugin = "test.unpublished";
 		const ui::controls::SectionPages pages = ui::controls::section_pages(song, kFake, sources(kSmallBoard));
 		expect(std::ranges::none_of(pages.current.slots, [](const ui::controls::Slot& s) { return s.target.has_value(); }))
 		    .to_be_true();

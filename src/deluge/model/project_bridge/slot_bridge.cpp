@@ -22,6 +22,7 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
+#include "project/lane_write_scope.h"
 
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
@@ -59,32 +60,38 @@ std::expected<void, deluge::plugin::StateError> readSoundElement(const deluge::s
 	return {};
 }
 
-void adoptSoundState(::Sound& sound, std::optional<deluge::project::InstrumentSlot>& slot, const ::Song& song) {
-	if (slot && slot->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr
-	    && slot->state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state()) {
+void adoptSoundState(::Sound& sound, deluge::project::SlotAddress address, ::Song& song) {
+	if (sound.slotModel() == &song.project && sound.slotAddress() == address
+	    && song.project.resolveSlot(address) != nullptr) {
 		return; // the sound plays this slot's state already
+	}
+	{
+		std::optional<deluge::project::SlotWriter> slot = song.project.writeSlot(address);
+		if (!slot) {
+			return;
+		}
+		slot->slot() = deluge::project::InstrumentSlot{
+		    .plugin = std::string(deluge::plugin::kDelugeInstrument.name),
+		    .state = deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>({}),
+		    .tick_magnitude = song.getInputTickMagnitude()};
 	}
 	// What the sound plays moves into the record, which it then plays: its own state, or a copy of the record it
 	// plays now, which stays that record's.
-	slot = deluge::project::InstrumentSlot{
-	    .plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-	    .state = deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>({}),
-	    .tick_magnitude = song.getInputTickMagnitude()};
-	sound.bindState(*slot->state.as<deluge::instruments::classic::DelugeSynth>(), slot->routing);
+	sound.bindSlot(song.project, address);
 }
 
 namespace {
 
 /// The record slot of @p sound, when a track or kit row has adopted it.
-deluge::project::InstrumentSlot* slotOf(::Sound& sound) {
-	std::optional<deluge::project::InstrumentSlot>* slot = nullptr;
+const deluge::project::InstrumentSlot* slotOf(::Sound& sound) {
+	const std::optional<deluge::project::InstrumentSlot>* slot = nullptr;
 	if (sound.isDrum()) {
-		auto& drum = static_cast<SoundDrum&>(sound);
-		slot = drum.docDrum_ != nullptr ? &drum.docDrum_->instrument : nullptr;
+		const auto& drum = static_cast<const SoundDrum&>(sound);
+		slot = drum.doc() != nullptr ? &drum.doc()->instrument : nullptr;
 	}
 	else {
-		auto& synth = static_cast<SoundInstrument&>(sound);
-		slot = synth.docOutput_ != nullptr ? &synth.docOutput_->instrument : nullptr;
+		const auto& synth = static_cast<const SoundInstrument&>(sound);
+		slot = synth.doc() != nullptr ? &synth.doc()->instrument : nullptr;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
@@ -171,13 +178,12 @@ deluge::serialization::Value withLeaf(const deluge::serialization::Value& tree, 
 }
 
 Error commitState(::Sound& sound, const deluge::instruments::classic::SlotChange& change, ::Song& song) {
-	deluge::instruments::classic::SoundState& record = sound.record();
-	const deluge::instruments::classic::SoundState before = record;
-	record = change.state;
+	const deluge::instruments::classic::SoundState before = sound.state();
+	sound.writeRecord().state() = change.state;
 	Error error = applyChange(sound, before, change.state, song);
 	// The runtime reshapes ranges as it takes a type (keeping only top notes across kinds), which it reflects into the
 	// record: the gates' audit checks that the record is the change's afterwards.
-	if (error == Error::NONE && typedWriteAuditOn() && !(record == change.state)) {
+	if (error == Error::NONE && typedWriteAuditOn() && !(sound.state() == change.state)) {
 		error = Error::UNSPECIFIED;
 	}
 	return error;
@@ -258,7 +264,7 @@ void auditSettingWrite(const deluge::instruments::classic::SoundState& before, s
 
 void recordLoadedSound(::Sound& sound, ::Song& song) {
 	const std::optional<deluge::project::SlotAddress> address = slotAddressOf(sound);
-	deluge::project::InstrumentSlot* slot = address ? song.project.resolveSlot(*address) : nullptr;
+	const deluge::project::InstrumentSlot* slot = address ? song.project.resolveSlot(*address) : nullptr;
 	if (slot == nullptr) {
 		return;
 	}
@@ -285,6 +291,7 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 }
 
 void recordLoadedOutput(::Output& output, ::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load}; // a read output's records
 	auto record = [&](::Sound& sound) { recordLoadedSound(sound, song); };
 	if (output.type == OutputType::SYNTH) {
 		record(*static_cast<SoundInstrument*>(&output));

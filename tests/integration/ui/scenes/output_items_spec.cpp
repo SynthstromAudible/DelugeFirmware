@@ -23,6 +23,7 @@
 
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -498,7 +499,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		std::vector<std::string> port;
 		for (const LinkedCase& c : kLinkedCases) {
 			const std::string path = std::string{"linked/"} + c.name;
-			rig.instrument()->setDeviceDefinitionFileName(c.path);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				rig.instrument()->setDeviceDefinitionFileName(c.path);
+			}
 			frozen.push_back(path + " " + table().value(path, "value"));
 			port.push_back(path + " " + (nodes::MidiDeviceLinkedItem::linked(rig.ctx()) ? "1" : "0"));
 		}
@@ -520,7 +524,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		rig.instrument()->deviceDefinitionFileName.clear();
 		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::uncheckedBox);
 
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).to_equal(&deluge::ui::gfx::oled::icons::checkedBox);
 
 		expect(nodes::kMidiDeviceLinked.row_icon(rig.ctx())).not_().to_equal(&deluge::ui::gfx::oled::icons::submenuArrow);
@@ -543,15 +550,24 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		std::array<char, 40> buf{};
 		rig.instrument()->deviceDefinitionFileName.clear();
 		expect(nodes::kMidiDeviceLinked.row_note(rig.ctx(), buf).empty()).to_be_true();
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/BLOFELD.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/BLOFELD.XML");
+		}
 		expect(std::string{nodes::kMidiDeviceLinked.row_note(rig.ctx(), buf)}).to_equal(std::string{"BLOFELD.XML"});
-		rig.instrument()->setDeviceDefinitionFileName("NOFOLDER.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("NOFOLDER.XML");
+		}
 		expect(std::string{nodes::kMidiDeviceLinked.row_note(rig.ctx(), buf)}).to_equal(std::string{"NOFOLDER.XML"});
 	});
 
 	it("draws the DEVICE DEFINITION list with the linked file's name two rows under LINKED", _ {
 		MidiRig rig;
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/BLOFELD.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/BLOFELD.XML");
+		}
 		Rig r;
 		r.open(nodes::midi_device_definition, rig.ctx());
 		r.tick(5);
@@ -628,7 +644,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		// The unlink arm opens nothing, so nothing ever blinked LOAD.
 		CleanScenes clean;
 		MidiRig rig;
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 		Rig r;
 		press_child(r, nodes::midi_device_definition, nodes::midi_device_linked, rig.ctx());
 		r.step();
@@ -658,7 +677,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		// What `BrowserScene`'s own `accept` does when the user picks a file
 		// (`midi_device_accept`, `browser/browser_scene.cpp`).
 		const std::string loaded = "MIDI_DEVICES/DEFINITION/DEVICE1.XML";
-		rig.instrument()->setDeviceDefinitionFileName(loaded);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName(loaded);
+		}
 
 		// The state `replace_root` would carry across, taken while the menu is parked on the item.
 		deluge::ui::shell::SceneState saved{};
@@ -679,7 +701,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 		ScratchCard card;
 		MidiRig rig;
 		const std::string loaded = "MIDI_DEVICES/DEFINITION/DEVICE1.XML";
-		rig.instrument()->setDeviceDefinitionFileName(loaded);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName(loaded);
+		}
 
 		{
 			Rig r;
@@ -703,7 +728,10 @@ describe midi_device_linked_item("scenes::menu midi_device_linked", $ {
 	it("clears the linked file and opens nothing when one is already linked", _ {
 		CleanScenes clean;
 		MidiRig rig;
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 
 		Rig r;
 		press_child(r, nodes::midi_device_definition, nodes::midi_device_linked, rig.ctx());
@@ -732,7 +760,10 @@ describe specific_output_item("scenes::menu specific_output_selector", $ {
 
 	it("hands a turn to the menu's sink as a write of the track it records from", _ {
 		ClipRig rig;
-		rig.song.output->setOutputRecordingFrom(rig.synth_a);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.song.output->setOutputRecordingFrom(rig.synth_a);
+		}
 		MenuContext ctx = rig.ctx();
 		deluge::ui::scenes::bind::test::RecordingWrites recording;
 		ctx.ports.writes = &recording;
@@ -844,7 +875,10 @@ describe specific_output_item("scenes::menu specific_output_selector", $ {
 		// origin already carries `OLED_MAIN_TOPMOST_PIXEL` (5, `src/board_config.h`), so a port drawing at
 		// `ui::widgets::oled::output_name`'s rows (12 and 30) would fail here.
 		ClipRig rig;
-		rig.song.output->setOutputRecordingFrom(rig.synth_a);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.song.output->setOutputRecordingFrom(rig.synth_a);
+		}
 
 		Rig r;
 		press_child(r, nodes::root_audio_clip, nodes::specific_output_selector, rig.ctx());
@@ -862,8 +896,11 @@ describe specific_output_item("scenes::menu specific_output_selector", $ {
 		// and both sides take the "No track" arm of `SpecificSourceOutputSelector::drawPixelsForOled` -- a different
 		// branch of the renderer from the example above.
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		f.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
-		f.output->setOutputRecordingFrom(nullptr);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
+			f.output->setOutputRecordingFrom(nullptr);
+		}
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, /*kit_global_fx=*/false);
 
 		Rig r;
@@ -884,7 +921,10 @@ describe specific_output_item("scenes::menu specific_output_selector", $ {
 		for (const auto& [name, channel] : {std::pair{"specific", AudioInputChannel::SPECIFIC_OUTPUT},
 		                                    std::pair{"left", AudioInputChannel::LEFT}}) {
 			const std::string path = std::string{"selector/"} + name;
-			rig.song.output->setInputChannel(channel);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				rig.song.output->setInputChannel(channel);
+			}
 			frozen.push_back(path + " " + table().value(path, "rel"));
 			port.push_back(path + " " + (menu::relevance::audio_source_is_specific(rig.ctx()) ? "1" : "0"));
 		}
@@ -908,7 +948,7 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 		menu::bindings::write(nodes::mpe_y_to_mod_wheel, ctx, 1);
 		menu::bindings::write(nodes::midi_aftertouch_collapse, ctx, 1);
 		menu::bindings::write(nodes::midi_mpe_collapse, ctx, 0);
-		const deluge::project::DocOutput& record = *rig.instrument()->docOutput_;
+		const deluge::project::DocOutput& record = *rig.instrument()->doc();
 		expect(static_cast<int32_t>(record.output_mpe_y)).to_equal(static_cast<int32_t>(CC_EXTERNAL_MOD_WHEEL));
 		expect(record.collapse_aftertouch).to_be_true();
 		expect(record.collapse_mpe).to_be_false();
@@ -916,7 +956,10 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 
 	it("hands an unlink to the menu's sink as a text request", _ {
 		MidiRig rig;
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 		MenuContext ctx = rig.ctx();
 		deluge::ui::scenes::bind::test::RecordingWrites recording;
 		ctx.ports.writes = &recording;
@@ -931,10 +974,13 @@ describe midi_instrument_records("scenes::menu MIDI instrument writes reach the 
 
 	it("clears a linked definition from the instrument's record when it unlinks", _ {
 		MidiRig rig;
-		rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			rig.instrument()->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 		menu::MenuState state{};
 		nodes::kMidiDeviceLinked.on_focus(rig.ctx(), state);
-		expect(rig.instrument()->docOutput_->device_definition_file_name).to_equal(std::string{});
+		expect(rig.instrument()->doc()->device_definition_file_name).to_equal(std::string{});
 	});
 });
 

@@ -4,6 +4,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
@@ -212,7 +213,10 @@ describe model_targets("a model target's write reaches the record its menu names
 	it("seeds a lane's arp record from its drum before writing one of its settings", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		auto* drum = spec::add_drum<MIDIDrum>(f);
-		drum->docDrum_->arp.reset(); // as a lane the song never recorded an arp for
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			drum->writeDoc()->arp.reset(); // as a lane the song never recorded an arp for
+		}
 		drum->arpSettings.numOctaves = 3;
 		const MenuContext ctx = clip_root(*f.song, f.clip);
 		write(ctx, SettingGroupId::CLIP_ARP, "arpeggiator/stepRepeat", 2);

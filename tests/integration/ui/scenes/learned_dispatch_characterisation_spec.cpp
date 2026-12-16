@@ -43,6 +43,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_view.h"
+#include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
@@ -205,14 +206,20 @@ std::string joined(const std::vector<int32_t>& values) {
 
 /// @brief Send a CC on DIN as the app's MIDI input does, its index refreshed first.
 void sendCc(uint8_t channel, uint8_t number, uint8_t value) {
-	deluge::midi::refreshMappingIndex();
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::midi::refreshMappingIndex();
+	}
 	bool thru = false;
 	deluge::test::received::cc(deluge::test::group_of(din()), channel, number, value, &thru);
 }
 
 /// @brief Send a 14-bit pitch bend on DIN as the app's MIDI input does, its index refreshed first.
 void sendBend(uint8_t channel, uint32_t value14) {
-	deluge::midi::refreshMappingIndex();
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::midi::refreshMappingIndex();
+	}
 	bool thru = false;
 	deluge::test::received::pitch_bend(deluge::test::group_of(din()), channel, static_cast<uint8_t>(value14 & 127),
 	                                   static_cast<uint8_t>(value14 >> 7), &thru);
@@ -682,7 +689,10 @@ describe learned_cc_takeover("a learned CC through takeover (ui::controls::knob_
 		deluge::edits::learnMappingFor(source(kChannel, kCc), target);
 		if (const project::Mapping* entry = f.song->project.mappings.find(target)) {
 			// as #5425's leg sets it: no 64 first, which would read the route
-			f.song->project.mappings.learn(*entry).relative = false;
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				f.song->project.mappings.learn(*entry).relative = false;
+			}
 		}
 		const PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
 		const int32_t before = cables.numPatchCables;

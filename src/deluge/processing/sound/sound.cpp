@@ -24,6 +24,8 @@
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
 #include "project/lane_write_scope.h"
+#include "project/slot_writer.h"
+#include "project/song.h"
 
 #include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
@@ -253,7 +255,7 @@ void Sound::initParams(ParamManager* paramManager) {
 }
 
 void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
-	const deluge::instruments::classic::SoundState before = *state_;
+	const deluge::instruments::classic::SoundState before = state();
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 
@@ -293,7 +295,7 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 }
 
 void Sound::setupAsDefaultSynth(ParamManager* paramManager) {
-	const deluge::instruments::classic::SoundState before = *state_;
+	const deluge::instruments::classic::SoundState before = state();
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setBase(*patchedParams->docForParam(params::LOCAL_OSC_B_VOLUME),
@@ -368,7 +370,7 @@ void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 }
 
 void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
-	const deluge::instruments::classic::SoundState before = *state_;
+	const deluge::instruments::classic::SoundState before = state();
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
 	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setBase(*patchedParams->docForParam(params::LOCAL_OSC_B_VOLUME),
@@ -2423,7 +2425,7 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 	if (element == nullptr) {
 		return Error::FILE_CORRUPTED;
 	}
-	deluge::instruments::classic::SoundState decoded = *state_;
+	deluge::instruments::classic::SoundState decoded = state();
 	if (const auto read = deluge::bridge::readSoundElement(*element, decoded, modelStack->song->getInputTickMagnitude(),
 	                                                       song_firmware_version);
 	    !read) {
@@ -2431,7 +2433,7 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		return read.error() == deluge::plugin::StateError::LegacyForm ? Error::FILE_UNSUPPORTED : Error::FILE_CORRUPTED;
 	}
 	effectsBinding_.delay_type_pending = !deluge::effects::saves_delay_type(*element);
-	deluge::project::SoundRouting routing = deluge::project::decode_routing(*element, *routing_);
+	deluge::project::SoundRouting routing = deluge::project::decode_routing(*element, this->routing());
 	// Main's keys next does not read yet ride on the routing record, which follows the sound into its slot and back
 	routing.extras = {};
 	deluge::project::keep_sound_keys(*element, routing.extras);
@@ -2456,7 +2458,7 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 	if (Error error = applyState(decoded); error != Error::NONE) {
 		return error;
 	}
-	*routing_ = routing;
+	writeRecord().routing() = routing;
 	applyRouting();
 
 	// A sound with params files them with the Song
@@ -2520,7 +2522,7 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 }
 
 void Sound::deriveConfig() {
-	synth_.configure(*state_);
+	synth_.configure(state());
 }
 
 static_assert(deluge::instruments::classic::kMaxUnisonVoices == kMaxNumVoicesUnison
@@ -2597,18 +2599,22 @@ MultiRange* Sound::getOrCreateFirstRange(int32_t s) {
 }
 
 void Sound::recordHeldRanges(int32_t s) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the ranges the engine holds as it plays
 	const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
 	if (std::vector held = sourceResources[s].heldRanges();
-	    !std::ranges::equal(held, deluge::instruments::classic::source_ranges(*state_, id))) {
-		*state_ = deluge::instruments::classic::with_ranges(std::move(*state_), id, std::move(held));
+	    !std::ranges::equal(held, deluge::instruments::classic::source_ranges(state(), id))) {
+		const RecordWriter record = writeRecord();
+		record.state() = deluge::instruments::classic::with_ranges(std::move(record.state()), id, std::move(held));
 	}
 }
 
 void Sound::recordHeldDx7Patch() {
-	const deluge::instruments::classic::DxPatchState* recorded = deluge::instruments::classic::dx7_patch(*state_);
+	const deluge::instruments::classic::DxPatchState* recorded = deluge::instruments::classic::dx7_patch(state());
 	if (std::optional held = dx7Patch.state();
 	    held.has_value() != (recorded != nullptr) || (held && *held != *recorded)) {
-		*state_ = deluge::instruments::classic::with_dx7_patch(std::move(*state_), held);
+		const RecordWriter record = writeRecord();
+		record.state() = deluge::instruments::classic::with_dx7_patch(std::move(record.state()), held);
 	}
 }
 
@@ -2617,7 +2623,7 @@ Error Sound::play_record(const deluge::instruments::classic::SoundState& state,
 	if (Error error = applyState(state); error != Error::NONE) {
 		return error;
 	}
-	*routing_ = routing;
+	writeRecord().routing() = routing;
 	applyRouting();
 	// The sound plays the record's state but for a mod FX type the runtime could not allocate, as a load does
 	deluge::instruments::classic::SoundState played = state;
@@ -2628,27 +2634,76 @@ Error Sound::play_record(const deluge::instruments::classic::SoundState& state,
 
 void Sound::adoptState(deluge::instruments::classic::SoundState loaded) {
 	// A sound bound into a slot plays the slot's record; any other plays its own state
-	*state_ = std::move(loaded);
-	bindEffects(&deluge::instruments::classic::sound_effects(*state_));
+	{
+		const RecordWriter record = writeRecord();
+		record.state() = std::move(loaded);
+		bindEffects(&deluge::instruments::classic::sound_effects(record.state()));
+	}
 	deriveConfig();
 }
 
-void Sound::bindState(deluge::instruments::classic::SoundState& record, deluge::project::SoundRouting& routing) {
-	if (state_ == &record) {
+const deluge::instruments::classic::SoundState& Sound::state() const {
+	if (slotModel_ != nullptr) {
+		const deluge::project::InstrumentSlot* slot = slotModel_->resolveSlot(slotAddress_);
+		// A slot holding another plugin's state leaves the sound its own
+		if (const auto* state =
+		        slot != nullptr ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
+			return *state;
+		}
+	}
+	return ownedState_;
+}
+
+const deluge::project::SoundRouting& Sound::routing() const {
+	if (slotModel_ != nullptr) {
+		if (const deluge::project::InstrumentSlot* slot = slotModel_->resolveSlot(slotAddress_)) {
+			return slot->routing;
+		}
+	}
+	return ownedRouting_;
+}
+
+Sound::RecordWriter::~RecordWriter() {
+	if (binding_ != nullptr && binding_->bound()) {
+		binding_->bind(&deluge::instruments::classic::sound_effects(*state_));
+	}
+}
+
+Sound::RecordWriter Sound::writeRecord() {
+	if (slotModel_ != nullptr) {
+		if (std::optional<deluge::project::SlotWriter> writer = slotModel_->writeSlot(slotAddress_)) {
+			std::optional<deluge::project::InstrumentSlot>& slot = writer->slot();
+			if (auto* state =
+			        slot.has_value() ? slot->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr) {
+				deluge::project::SoundRouting& routing = slot->routing;
+				return RecordWriter{std::move(writer), *state, routing, &effectsBinding_};
+			}
+		}
+	}
+	return RecordWriter{std::nullopt, ownedState_, ownedRouting_, nullptr};
+}
+
+void Sound::bindSlot(deluge::project::Song& model, deluge::project::SlotAddress address) {
+	if (slotModel_ == &model && slotAddress_ == address) {
 		return;
 	}
-	const bool own = state_ == &ownedState_;
-	if (own) {
-		record = std::move(ownedState_); // the record holds it
+	const bool own = slotModel_ == nullptr;
+	// Another slot's state is copied before this one is written, and stays that slot's
+	deluge::instruments::classic::SoundState copied = own ? deluge::instruments::classic::SoundState{} : state();
+	deluge::project::SoundRouting copiedRouting = own ? deluge::project::SoundRouting{} : routing();
+	{
+		std::optional<deluge::project::SlotWriter> writer = model.writeSlot(address);
+		if (!writer || !writer->slot().has_value()) {
+			return; // the precondition: the owner has a slot
+		}
+		deluge::project::InstrumentSlot& slot = *writer->slot();
+		deluge::instruments::classic::SoundState& record = *slot.state.as<deluge::instruments::classic::DelugeSynth>();
+		record = own ? std::move(ownedState_) : std::move(copied); // the record holds it
+		slot.routing = own ? std::move(ownedRouting_) : std::move(copiedRouting);
+		bindEffects(&deluge::instruments::classic::sound_effects(record)); // copies the effects it played
 	}
-	else {
-		record = *state_; // another record's, which stays that record's
-	}
-	routing = *routing_;
-	state_ = &record;
-	routing_ = &routing;
-	bindEffects(&deluge::instruments::classic::sound_effects(
-	    record)); // copies the effects it played, which the move left in place
+	slotModel_ = &model;
+	slotAddress_ = address;
 	if (own) {
 		ownedState_ = {}; // no second copy stays behind
 		ownedRouting_ = {};
@@ -2657,40 +2712,61 @@ void Sound::bindState(deluge::instruments::classic::SoundState& record, deluge::
 	applyRouting();
 }
 
-void Sound::unbindState() {
-	if (state_ == &ownedState_) {
+void Sound::unbindSlot() {
+	if (slotModel_ == nullptr) {
 		return;
 	}
-	ownedState_ = std::move(*state_); // the record's state moves back into the sound
-	ownedRouting_ = *routing_;
-	state_ = &ownedState_;
-	routing_ = &ownedRouting_;
+	{
+		// The record goes: a record nothing else holds hands its state back where it is (no allocation, as a destructor
+		// may be what removes it); one a history holds keeps its own, and the sound takes a copy of the state alone
+		const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Load};
+		const bool held = slotModel_->slot_held(slotAddress_);
+		std::optional<deluge::project::SlotWriter> writer = held ? std::nullopt : slotModel_->writeSlot(slotAddress_);
+		std::optional<deluge::project::InstrumentSlot>* slot = writer ? &writer->slot() : nullptr;
+		auto* const moved = slot != nullptr && slot->has_value()
+		                        ? (*slot)->state.as<deluge::instruments::classic::DelugeSynth>()
+		                        : nullptr;
+		if (moved != nullptr) {
+			ownedState_ = std::move(*moved);
+			ownedRouting_ = std::move((*slot)->routing);
+		}
+		else {
+			ownedState_ = state();
+			ownedRouting_ = routing();
+		}
+	}
+	slotModel_ = nullptr;
 	bindEffects(&deluge::instruments::classic::sound_effects(ownedState_));
 	deriveConfig();
 	applyRouting();
 }
 
 void Sound::applyRouting() {
-	sideChainSendLevel = routing_->side_chain_send;
-	outputMidiChannel = routing_->midi_channel.value_or(MIDI_CHANNEL_NONE);
-	outputMidiNoteForDrum = routing_->midi_note.value_or(MIDI_NOTE_NONE);
+	const deluge::project::SoundRouting& routing = this->routing();
+	sideChainSendLevel = routing.side_chain_send;
+	outputMidiChannel = routing.midi_channel.value_or(MIDI_CHANNEL_NONE);
+	outputMidiNoteForDrum = routing.midi_note.value_or(MIDI_NOTE_NONE);
 }
 
 void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* paramManager, Song* knobsSong,
                         ArpeggiatorSettings* arpSettings, const deluge::project::ArpRecord* arpRecord,
                         const char* pathAttribute) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a save captures the sound's values into its record
 	// The instrument writes its own settings; the effects', the params, the arpeggiator and the mod knobs sit between
 	// its pieces in the file.
-	const deluge::serialization::Value routing = deluge::project::encode_routing(*routing_);
+	const deluge::project::SoundRouting& record = this->routing();
+	const deluge::serialization::Value routing = deluge::project::encode_routing(record);
 	deluge::instruments::classic::SoundPieces pieces = deluge::instruments::classic::encode_pieces(
-	    *state_, {.input_tick_magnitude = currentSong->getInputTickMagnitude()},
+	    state(), {.input_tick_magnitude = currentSong->getInputTickMagnitude()},
 	    // the threshold the render last applied, its param's
 	    core().compressor().dsp().threshold().raw(), &routing);
 
-	deluge::project::write_sound_keys(routing_->extras, pieces.body);
-	deluge::project::write_main_keys(routing_->extras, deluge::project::MainKeyHome::Effects, pieces.effect_attributes,
+	deluge::project::write_sound_keys(record.extras, pieces.body);
+	deluge::project::write_main_keys(record.extras, deluge::project::MainKeyHome::Effects, pieces.effect_attributes,
 	                                 pieces.effect_attributes);
-	deluge::bridge::writeSoundMainValues(routing_->extras, pieces);
+	// Main's kept values the written ones no longer match go from the record
+	deluge::bridge::writeSoundMainValues(writeRecord().routing().extras, pieces);
 	writer.writeValue(pieces.head);
 	writer.writeValue(pieces.effect_attributes);
 	// Community Firmware parameters (always write them after the official ones)
@@ -2704,7 +2780,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 
 	if (paramManager) {
 		writer.writeOpeningTagBeginning("defaultParams");
-		deluge::model::writeMainKeys(writer, routing_->extras, deluge::project::MainKeyHome::Params, "defaultParams");
+		deluge::model::writeMainKeys(writer, this->routing().extras, deluge::project::MainKeyHome::Params,
+		                             "defaultParams");
 		Sound::writeParamsToFile(writer, paramManager, false, getSynthMode());
 		writer.writeClosingTag("defaultParams");
 	}

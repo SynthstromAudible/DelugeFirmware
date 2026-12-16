@@ -22,6 +22,7 @@
 /// `MenuContext` built from the model state the rows were taken in.
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "project/sample_marker.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -226,16 +227,22 @@ struct SoundRig {
 			setup_source(1, 64);
 		}
 		// Set up field by field: record it as a load does, so the record the menu reads is the sound's truth.
-		deluge::bridge::recordLoadedSound(*sound, *song.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::recordLoadedSound(*sound, *song.song);
+		}
 	}
 
 	void setup_source(int32_t i, int32_t num_clusters) {
 		source[i] = &sound->sourceResources[i];
 		const std::string osc = "osc" + std::to_string(i + 1) + "/";
-		*sound->state_ = deluge::test::with_kind(*sound->state_, static_cast<deluge::instruments::classic::SourceId>(i),
-		                                         OscType::Sample);
-		deluge::test::set(*sound->state_, osc + "loopMode", "1"); // ONCE
-		deluge::test::set(*sound->state_, osc + "reversed", "0");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			sound->writeRecord().state() = deluge::test::with_kind(
+			    sound->state(), static_cast<deluge::instruments::classic::SourceId>(i), OscType::Sample);
+			deluge::test::set(sound->writeRecord().state(), osc + "loopMode", "1"); // ONCE
+			deluge::test::set(sound->writeRecord().state(), osc + "reversed", "0");
+		}
 		sound->deriveConfig();
 		sample[i] = make_sample(num_clusters);
 		range[i] = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(i));

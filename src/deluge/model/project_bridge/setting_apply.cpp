@@ -304,9 +304,9 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 			// A copy: applying them writes the sound's record, which `after` may be
 			const std::vector<synth::SourceRange> wanted = deluge::instruments::classic::source_ranges(after, id);
 			if (const Error error = applyRanges(sound, s, wanted); error != Error::NONE) {
-				deluge::instruments::classic::SoundState& record = sound.record();
-				record = deluge::instruments::classic::with_ranges(std::move(record), id,
-				                                                   sound.sourceResources[s].heldRanges());
+				const ::Sound::RecordWriter record = sound.writeRecord();
+				record.state() = deluge::instruments::classic::with_ranges(std::move(record.state()), id,
+				                                                           sound.sourceResources[s].heldRanges());
 				return error;
 			}
 		}

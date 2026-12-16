@@ -318,7 +318,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 
 		const deluge::project::ChainAddress song_chain{.kind = deluge::project::ChainAddress::Kind::SONG};
 		expect(sink.chain_view(song_chain, "currentFilterType", "hpf")).to_be_true();
-		expect(model.master_effects.filter_type).to_equal(uint8_t{1});
+		expect(model.master_effects.get()->filter_type).to_equal(uint8_t{1});
 		expect(sink.chain_view(song_chain, "currentFilterType", "none")).to_be_false();
 
 		std::vector<deluge::project::ControllerMapping> controls = model.output_structure.find(id)->controls;
@@ -390,7 +390,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		bindings::write(kMaxVoices, ctx, 7);
 		bindings::write(menu::nodes::osc0_type, ctx, 4);
-		deluge::project::InstrumentSlot* slot = f.song->project.resolveSlot(*ctx.addresses.slot);
+		const deluge::project::InstrumentSlot* slot = f.song->project.resolveSlot(*ctx.addresses.slot);
 		expect(slot).not_().to_be_null();
 		expect(slot->state.as<deluge::instruments::classic::DelugeSynth>()).to_equal(&drum->state());
 		const auto voices = deluge::instruments::classic::setting_value(*slot->state.as<deluge::instruments::classic::DelugeSynth>(), "maxVoices");

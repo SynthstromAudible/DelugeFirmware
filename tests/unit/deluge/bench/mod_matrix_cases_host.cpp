@@ -23,6 +23,10 @@ void LaneEditCase::setup(std::size_t /*n*/) {
 }
 void LaneEditCase::block(std::size_t /*n*/) {
 }
+void SlotRecordCase::setup(std::size_t /*n*/) {
+}
+void SlotRecordCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

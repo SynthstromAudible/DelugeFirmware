@@ -11,6 +11,7 @@
 /// with the same seam answering: so SAME NAME, the popups and the recorded saves come from the same code legacy's side
 /// ran, and only the write is left out. Both must draw and do the same at every step.
 
+#include "project/lane_write_scope.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -125,7 +126,10 @@ struct SongScope {
 		if (spec.saves == Saves::KitRow) {
 			drum = fx::add_drum<SoundDrum>(song);
 			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
-			drum->set_path(spec.dir);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				drum->set_path(spec.dir);
+			}
 			NoteRow* const row = song.clip->getNoteRowForDrum(drum);
 			drum_params = row != nullptr ? &row->paramManager : nullptr;
 		}

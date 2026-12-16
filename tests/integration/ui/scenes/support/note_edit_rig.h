@@ -11,6 +11,7 @@
 /// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
 /// press or audition state compares against what legacy showed.
 
+#include "project/lane_write_scope.h"
 #include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -461,6 +462,8 @@ struct Rig {
 	///        of three drums), an audio clip after it, each track its hue, the session in the rows layout showing both
 	///        clips, the transport stopped and the undo log empty.
 	void reseed() {
+		const deluge::project::LaneWriteScope seed1{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}

@@ -6,6 +6,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cable_acceptance.h"
 #include "processing/players/playing_value.h"
+#include "project/lane_write_scope.h"
 
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
@@ -122,11 +123,17 @@ int32_t disagreements_everywhere(Sound& sound, Song& song, ParamManager& manager
 			return found + 1;
 		}
 		for (const LpfMode lpf : {LpfMode::Transistor24dB, LpfMode::Off}) {
-			deluge::model::changeEffects(*sound.effectsOwner(),
-			                             [&](deluge::effects::EffectStates& e) { e.filter.lpf_mode = lpf; });
-			for (const HpfMode hpf : {HpfMode::HpLadder, HpfMode::Off}) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				deluge::model::changeEffects(*sound.effectsOwner(),
-				                             [&](deluge::effects::EffectStates& e) { e.filter.hpf_mode = hpf; });
+				                             [&](deluge::effects::EffectStates& e) { e.filter.lpf_mode = lpf; });
+			}
+			for (const HpfMode hpf : {HpfMode::HpLadder, HpfMode::Off}) {
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					deluge::model::changeEffects(*sound.effectsOwner(),
+					                             [&](deluge::effects::EffectStates& e) { e.filter.hpf_mode = hpf; });
+				}
 				for (const SyncLevel lfo1 : {SyncLevel::None, SyncLevel::Quarter}) {
 					set_lfo_sync(sound, song, slot, 1, lfo1);
 					for (const SyncLevel lfo3 : {SyncLevel::None, SyncLevel::Quarter}) {

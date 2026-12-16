@@ -25,6 +25,7 @@
 #include "model/model_stack.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "project/lane_write_scope.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
@@ -65,22 +66,24 @@ bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCha
 
 void Instrument::seedDocOutputIdentity() {
 	Output::seedDocOutputIdentity();
-	if (docOutput_ != nullptr) {
-		docOutput_->dir_path = dirPath;
-		docOutput_->default_velocity = defaultVelocity;
+	if (doc() != nullptr) {
+		writeDoc()->dir_path = dirPath;
+		writeDoc()->default_velocity = defaultVelocity;
 	}
 }
 
 void Instrument::setDirPath(std::string_view newPath) {
 	dirPath = newPath;
-	if (docOutput_ != nullptr) {
-		docOutput_->dir_path = dirPath;
+	if (doc() != nullptr) {
+		writeDoc()->dir_path = dirPath;
 	}
 }
 void Instrument::setDefaultVelocity(uint8_t v) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // the velocity the instrument remembers as it is played
 	defaultVelocity = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->default_velocity = v;
+	if (doc() != nullptr) {
+		writeDoc()->default_velocity = v;
 	}
 }
 
@@ -96,7 +99,7 @@ bool Instrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOn
 		// Read the identity record's channel when bound (rebuild-at-save); fall back to the native field when
 		// unbound. Feed the record's channel into the same zone/internalDest/numeric branching (native and
 		// record are always in sync when bound, since every write funnels through setChannel()).
-		int32_t channelToSave = docOutput_ != nullptr ? docOutput_->channel : ((NonAudioInstrument*)this)->getChannel();
+		int32_t channelToSave = doc() != nullptr ? doc()->channel : ((NonAudioInstrument*)this)->getChannel();
 		if (((MIDIInstrument*)this)->sendsToMPE()) {
 			writer.writeAttribute(slotXMLTag, (channelToSave == MIDI_CHANNEL_MPE_LOWER_ZONE) ? "lower" : "upper");
 		}
@@ -115,32 +118,30 @@ bool Instrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOn
 		char const* subSlotTag = getSubSlotXMLTag();
 		if (subSlotTag) {
 			// Read the identity record's channel_suffix when bound; fall back to the native field.
-			writer.writeAttribute(subSlotTag, docOutput_ != nullptr ? docOutput_->channel_suffix
-			                                                        : ((MIDIInstrument*)this)->channelSuffix);
+			writer.writeAttribute(subSlotTag,
+			                      doc() != nullptr ? doc()->channel_suffix : ((MIDIInstrument*)this)->channelSuffix);
 		}
 	}
 	// saving song
 	if (!clipForSavingOutputOnly) {
 		// Read the identity record's name when bound (rebuild-at-save); fall back to the native field when unbound.
-		bool hasPresetName = docOutput_ != nullptr ? !docOutput_->name.empty() : !name.empty();
+		bool hasPresetName = doc() != nullptr ? !doc()->name.empty() : !name.empty();
 		if (hasPresetName) {
-			writer.writeAttribute("presetName", docOutput_ != nullptr ? docOutput_->name.c_str() : name.c_str());
+			writer.writeAttribute("presetName", doc() != nullptr ? doc()->name.c_str() : name.c_str());
 		}
 		if (type == OutputType::CV) {
 			char const* slotXMLTag = getSlotXMLTag();
 			// Read the identity record's channel when bound; fall back to the native field.
-			writer.writeAttribute(slotXMLTag, docOutput_ != nullptr ? docOutput_->channel
-			                                                        : ((NonAudioInstrument*)this)->getChannel());
+			writer.writeAttribute(slotXMLTag,
+			                      doc() != nullptr ? doc()->channel : ((NonAudioInstrument*)this)->getChannel());
 		}
 		// Read the identity record's dir_path/default_velocity when bound (rebuild-at-save); fall back to the native
 		// field when unbound.
-		bool hasDirPath = docOutput_ != nullptr ? !docOutput_->dir_path.empty() : !dirPath.empty();
+		bool hasDirPath = doc() != nullptr ? !doc()->dir_path.empty() : !dirPath.empty();
 		if (hasDirPath && (type == OutputType::SYNTH || type == OutputType::KIT)) {
-			writer.writeAttribute("presetFolder",
-			                      docOutput_ != nullptr ? docOutput_->dir_path.c_str() : dirPath.c_str());
+			writer.writeAttribute("presetFolder", doc() != nullptr ? doc()->dir_path.c_str() : dirPath.c_str());
 		}
-		writer.writeAttribute("defaultVelocity",
-		                      docOutput_ != nullptr ? docOutput_->default_velocity : defaultVelocity);
+		writer.writeAttribute("defaultVelocity", doc() != nullptr ? doc()->default_velocity : defaultVelocity);
 	}
 
 	return Output::writeDataToFile(writer, clipForSavingOutputOnly, song);

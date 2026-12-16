@@ -67,6 +67,33 @@ Trip round_trip(std::string_view text, MappingOwner owner, const deluge::plugin:
 
 // clang-format off
 describe mapping_table("the song's mapping table", ${
+	it("a copied table shares its entries until one is written", _ {
+		MappingTable table;
+		table.learn(knob(cc(1, 5), out_param(1, 2)));
+		const MappingTable copy = table;
+		expect(copy.entries().data()).to_equal(table.entries().data());
+		table.learn(knob(cc(1, 6), out_param(1, 3)));
+		expect(std::pair{copy.entries().size(), table.entries().size()}).to_equal(std::pair{size_t{1}, size_t{2}});
+	});
+
+	it("a table moved from still holds a list, empty", _ {
+		MappingTable table;
+		table.learn(knob(cc(1, 5), out_param(1, 2)));
+		MappingTable moved = std::move(table);
+		expect(table.entries().size()).to_equal(size_t{0}); // NOLINT(bugprone-use-after-move): the moved-from state
+		expect(table.find(out_param(1, 2))).to_be_null(); // NOLINT(bugprone-use-after-move)
+		expect(moved.entries().size()).to_equal(size_t{1});
+	});
+
+	it("a move of an output's params to itself leaves a held table's version", _ {
+		MappingTable table;
+		table.learn(knob(cc(1, 5), out_param(1, 2)));
+		const auto held = table.version();
+		table.copy_params(1, 1);
+		table.retarget_output(1, 1);
+		expect(table.version().get()).to_equal(held.get());
+	});
+
 	it("replaces a knob learned again on the same source and param", _ {
 		MappingTable table;
 		table.learn(knob(cc(1, 5), out_param(1, 2)));

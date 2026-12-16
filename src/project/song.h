@@ -21,6 +21,7 @@
 #include "project/audio_clip_structure.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/chain_writer.h"
 #include "project/clip_address.h"
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
@@ -35,6 +36,7 @@
 #include "project/param_automation.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
+#include "project/slot_writer.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
 
@@ -60,25 +62,41 @@ public:
 	/// back to the engine resolution path.
 	DocAutoParam* resolveParam(const ParamAddress& address);
 
-	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), or nullptr when its owner
-	/// has no record or no slot.
+	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
+	/// its owner has no record or no slot. Valid until the owner's record is next written.
 	/// @param address The slot's address.
 	/// @return The slot, or nullptr.
-	InstrumentSlot* resolveSlot(SlotAddress address);
-	/// @copydoc resolveSlot
-	const InstrumentSlot* resolveSlot(SlotAddress address) const;
+	[[nodiscard]] const InstrumentSlot* resolveSlot(SlotAddress address) const;
+	/// @brief The slot @p address names, to write (or to make), through its owner's record write; nullopt when its
+	/// owner has no record.
+	/// @param address The slot's address.
+	/// @return The owner's slot writer, or nullopt.
+	[[nodiscard]] std::optional<SlotWriter> writeSlot(SlotAddress address);
+	/// @brief Whether something besides the song holds the version of the record the slot @p address names is in: a
+	/// write of the slot would copy the record first.
+	/// @param address The slot's address.
+	/// @return Whether the owner's record is held; false when there is none.
+	[[nodiscard]] bool slot_held(SlotAddress address) const;
 	/// @brief The controller mappings @p address names: an output's or a kit row's, or nullptr for an output or a drum
 	/// this song has no record of, and for the song, whose mod knobs hold no record.
 	/// @param address The controls' address.
 	/// @return The mappings, or nullptr.
 	std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
-	/// @brief The chain @p address names: a kit's or an audio track's, or the master's; nullptr for an output this song
-	/// has no record of or whose record holds no chain.
+	/// @brief The controls @p address names, to read; nullptr where resolveControls finds none. Valid until the owner's
+	/// record is next written.
+	/// @param address The controls' address.
+	/// @return The mappings, or nullptr.
+	[[nodiscard]] const std::vector<ControllerMapping>* controls(ControlsAddress address) const;
+	/// @brief The chain @p address names, to read: a kit's or an audio track's, or the master's; nullptr for an output
+	/// this song has no record of or whose record holds no chain. Valid until the owner's record is next written.
 	/// @param address The chain's address.
 	/// @return The chain, or nullptr.
-	[[nodiscard]] FxChain* resolveChain(ChainAddress address);
-	/// @copydoc resolveChain
 	[[nodiscard]] const FxChain* resolveChain(ChainAddress address) const;
+	/// @brief The chain @p address names, to write, through its owner's record write; nullopt where resolveChain finds
+	/// none.
+	/// @param address The chain's address.
+	/// @return The chain's writer, or nullopt.
+	[[nodiscard]] std::optional<ChainWriter> writeChain(ChainAddress address);
 
 	/// @brief Find a clip's DOM-owned structural record.
 	///
@@ -125,8 +143,10 @@ public:
 	DocParamManager master_params;
 	/// Every MIDI-learned binding of the song, keyed by what it controls.
 	MappingTable mappings;
-	/// The song master's effects: refreshed from the runtime at load, written by its Edits.
-	FxChain master_effects;
+	/// The song master's effects: refreshed from the runtime at load, written by its Edits. Always holds a chain.
+	/// Public, as every other part of the song.
+	Record<FxChain> master_effects{// NOLINT(cppcoreguidelines-non-private-member-variables-in-classes)
+	                               Shared<FxChain>::make()};
 	ClipParams clip_params;     // per-clip automation stores, keyed by Clip::id (id-addressable node storage)
 	BackedParams backed_params; // instrument-shared automation, keyed by (owner, clip) — persistent form of ParamBackup
 	/// Each owner's baselines: the values its sets' lanes are offsets from (project/baselines.h). Public, as every

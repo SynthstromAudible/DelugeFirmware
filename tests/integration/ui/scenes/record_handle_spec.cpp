@@ -71,8 +71,11 @@ describe record_handle("a working copy's handle", ${
 		if (lane) {
 			ParamCollection& collection = *lane->collection;
 			const int32_t key = lane->param_id;
-			deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
-			                            bridge::paramIdOf(collection.getParamKind(), key), 0x10000000);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
+				                            bridge::paramIdOf(collection.getParamKind(), key), 0x10000000);
+			}
 			const int64_t before =
 			    deluge::project::clip_value(collection.baselineOf(key), *collection.findDocParamForKey(key));
 			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
@@ -98,8 +101,11 @@ describe record_handle("a working copy's handle", ${
 		expect(lane.has_value()).to_be_true();
 		if (lane) {
 			ParamCollection& collection = *lane->collection;
-			deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
-			                            bridge::paramIdOf(collection.getParamKind(), lane->param_id), 0x10000000);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::set_baseline(*f.song, deluge::project::OwnerId::instrument(*f.instrument->id()),
+				                            bridge::paramIdOf(collection.getParamKind(), lane->param_id), 0x10000000);
+			}
 			const uint8_t savedState = playbackHandler.playbackState;
 			const RecordingMode savedRecording = playbackHandler.recording;
 			const bool savedActive = f.clip->activeIfNoSolo;

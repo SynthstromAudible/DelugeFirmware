@@ -18,13 +18,13 @@ Error SetEffectSetting::apply(Context& ctx) {
 	if (!deluge::effects::check_effect_setting(path_, value_)) {
 		return Error::UNSPECIFIED;
 	}
-	deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
+	const deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
 	const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainAt(chain_, ctx.song);
 	const std::optional<std::string_view> effect = deluge::effects::effect_of_setting(path_);
 	if (chain == nullptr || !owner || !effect) {
 		return Error::UNSPECIFIED;
 	}
-	if (owner->view->bound() != chain
+	if (owner->view->model() != &ctx.model || owner->view->address() != chain_
 	    || std::ranges::none_of(chain->slots, [&](const auto& s) { return s.effect == *effect; })) {
 		return Error::UNSPECIFIED;
 	}
@@ -42,8 +42,12 @@ Error SetEffectSetting::apply(Context& ctx) {
 	}
 	deluge::model::storeEffects(*owner, next);
 	// The user's value, not main's, from now: a sound keeps main's on its routing record, a host chain on its binding
-	deluge::bridge::forgetMainValue(
-	    owner->sound != nullptr ? owner->sound->routingRecord().extras : owner->binding->main_keys, path_);
+	if (owner->sound != nullptr) {
+		deluge::bridge::forgetMainValue(owner->sound->writeRecord().routing().extras, path_);
+	}
+	else {
+		deluge::bridge::forgetMainValue(owner->binding->main_keys, path_);
+	}
 	if (deluge::effects::shapes_reverb_sidechain(path_)) {
 		AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	}

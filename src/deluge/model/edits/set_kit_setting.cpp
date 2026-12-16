@@ -57,7 +57,7 @@ Error SetKitSetting::apply(Context& ctx) {
 		}
 		auto& sound = *static_cast<SoundDrum*>(drum);
 		const std::optional<deluge::project::SlotAddress> address = deluge::bridge::slotAddressOf(sound);
-		deluge::project::InstrumentSlot* slot = address ? ctx.model.resolveSlot(*address) : nullptr;
+		const deluge::project::InstrumentSlot* slot = address ? ctx.model.resolveSlot(*address) : nullptr;
 		if (slot == nullptr || !ruleHolds(fan_out_when_, sound)
 		    || !deluge::instruments::classic::takes_setting(sound.state(), path_)
 		    || !deluge::instruments::classic::allows_setting(sound.state(), path_, *value)) {

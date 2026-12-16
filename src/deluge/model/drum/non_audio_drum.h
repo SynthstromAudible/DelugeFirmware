@@ -47,10 +47,8 @@ public:
 
 	int8_t channelEncoderCurrentOffset = 0;
 
-	/// @brief The non-audio drum channel (MIDI channel for MIDIDrum, gate channel for GateDrum), read from the
-	///        authoritative store `DocDrum::channel`.
-	///
-	/// Body lives in non_audio_drum.cpp for the complete DocDrum type.
+	/// @brief The non-audio drum channel (MIDI channel for MIDIDrum, gate channel for GateDrum): the engine's copy of
+	///        `DocDrum::channel`, which projectRecord() takes after each write of the record.
 	/// @pre The drum is bound to its DocDrum.
 	/// @return The channel.
 	[[nodiscard]] uint8_t channel() const;
@@ -58,6 +56,7 @@ public:
 	/// @pre The drum is bound to its DocDrum.
 	/// @param newChannel The channel.
 	void setChannel(uint8_t newChannel);
+	void projectRecord() override;
 
 	ArpeggiatorBase* getArp() { return &arpeggiator; }
 	ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = NULL) { return &arpSettings; }
@@ -68,9 +67,12 @@ public:
 	void writeArpeggiatorToFile(Serializer& writer);
 
 protected:
-	/// @brief A gold knob's turn by @p offset, gathered in @p encoderOffset: at four detents either way it steps
-	///        @p value by one (wrapping in @p numValues), retriggering the drum's sounding note on the new value.
-	/// @return Whether @p value stepped.
-	bool modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset, uint8_t* value,
-	               int32_t numValues);
+	/// @brief A gold knob's turn by @p offset, gathered in @p encoderOffset: at four detents either way it steps the
+	///        record's @p field by one (wrapping in @p numValues), retriggering the drum's sounding note on the new
+	///        value.
+	/// @return Whether @p field stepped.
+	bool modChange(ModelStackWithThreeMainThings* modelStack, int32_t offset, int8_t* encoderOffset,
+	               uint8_t deluge::project::DocDrum::* field, int32_t numValues);
+
+	uint8_t channel_{0}; ///< the record's channel, as projectRecord() last took it
 };

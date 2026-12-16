@@ -190,7 +190,10 @@ struct KnobRig {
 		}
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)deluge::edits::writes::insert(ctx, *midi, arranged, 0, arranged->loopLength());
+		}
 		(void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0,
 		                                  MIDIInstrument::modKnobCcOf(static_cast<int8_t>(cc)));
 		for (InstrumentClip* clip : clips()) {
@@ -220,7 +223,7 @@ struct KnobRig {
 		return std::ranges::none_of(clips(), [&](InstrumentClip* clip) { return automated(*clip, cc); });
 	}
 	[[nodiscard]] int32_t knob() const { return midi->modKnobCCAssignments[0]; }
-	[[nodiscard]] ModKnobCc knob_record() const { return midi->docOutput_->mod_knob_ccs[0]; }
+	[[nodiscard]] ModKnobCc knob_record() const { return midi->doc()->mod_knob_ccs[0]; }
 	[[nodiscard]] std::optional<int32_t> move() const {
 		return deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0, 1);
 	}

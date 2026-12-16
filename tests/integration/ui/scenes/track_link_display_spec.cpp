@@ -18,6 +18,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "ui/controls/facts.h"
 
@@ -57,7 +58,10 @@ Loaded open(const std::vector<std::string>& clips) {
 }
 
 void link(Song& song, const Output& output, bool on = true) {
-	song.project.output_structure.find(*output.id())->track_link = on;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		song.project.output_structure.write(*output.id())->track_link = on;
+	}
 }
 
 const deluge::ui::controls::Facts& facts() {
@@ -266,7 +270,10 @@ describe track_link_display("Track Link (what a control shows)", ${
 			if (clips.empty()) {
 				return;
 			}
-			song->project.output_structure.find(*midi->id())->track_link = true;
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				song->project.output_structure.write(*midi->id())->track_link = true;
+			}
 			const project::ParamAddress cc7{.owner = project::OwnerId::clip(clips[0]->id()),
 			                                .space = project::ParamSpace::MIDI_CC,
 			                                .id = deluge::plugin::ParamId{7}};

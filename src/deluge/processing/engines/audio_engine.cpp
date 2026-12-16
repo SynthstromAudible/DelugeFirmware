@@ -605,7 +605,7 @@ void init() {
 
 	// The preview sends all of itself to the sidechain: its own routing (no record owns it), and the runtime's copy the
 	// render reads
-	sampleForPreview->routingRecord().side_chain_send = deluge::project::SoundRouting::kFullSend;
+	sampleForPreview->writeRecord().routing().side_chain_send = deluge::project::SoundRouting::kFullSend;
 	sampleForPreview->applyRouting();
 	(void)deluge::modulation::publishParamManager(*paramManagerForSamplePreview);
 	bindPreviewPlayer(); // the render reads the preview from its player

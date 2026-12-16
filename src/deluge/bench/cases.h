@@ -2139,6 +2139,27 @@ private:
 	int64_t value_{0};
 };
 
+/// @brief What a SlotRecordCase times.
+enum class SlotRecord : uint8_t {
+	Read,      ///< a synth track's slot found by its id among a song's records: what a sound's state() costs
+	WriteOwn,  ///< a write of a slot whose record nothing else holds: in place
+	WriteHeld, ///< the same after taking the record's version, as an undo step will, which the case then drops
+};
+
+/// @brief The slot record cases: what finding a synth track's instrument slot by id costs, and one write of it with and
+/// without a held version, in a song of kSlotOutputs synth tracks.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class SlotRecordCase {
+public:
+	explicit SlotRecordCase(SlotRecord kind) : kind_{kind} {}
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	SlotRecord kind_;
+	int32_t value_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {

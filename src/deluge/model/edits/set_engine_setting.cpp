@@ -1,4 +1,5 @@
 #include "model/edits/set_engine_setting.h"
+#include "project/lane_write_scope.h"
 
 #include "effects/settings.h"
 #include "instruments/classic/codec.h"
@@ -71,7 +72,8 @@ Error commitEngineSetting(::Sound& sound, const deluge::project::InstrumentSlot*
 		error = Error::NONE;
 	}
 	if (error == Error::NONE) {
-		deluge::bridge::forgetMainValue(sound.routingRecord().extras, path); // the user's value, not main's, from now
+		deluge::bridge::forgetMainValue(sound.writeRecord().routing().extras,
+		                                path); // the user's value, not main's, from now
 	}
 	if (path == "mode") {
 		// The knobs' own SetControls nests inside this Edit on purpose: the record and the engine take the remap
@@ -88,6 +90,8 @@ Error commitEngineSetting(::Sound& sound, const deluge::project::InstrumentSlot*
 
 Error setUnslottedSetting(::Sound& sound, std::string_view path, const deluge::serialization::Value& value,
                           ::Song& song) {
+	// A setting on a sound outside the current song: no Edit records it, and the song's history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	const std::optional<deluge::serialization::Value> canonical =
 	    deluge::instruments::classic::canonical_setting(path, value);
 	if (!canonical || !deluge::instruments::classic::takes_setting(sound.state(), path)
@@ -98,7 +102,7 @@ Error setUnslottedSetting(::Sound& sound, std::string_view path, const deluge::s
 }
 
 Error SetEngineSetting::apply(Context& ctx) {
-	deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
+	const deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
 	::Sound* sound = deluge::bridge::soundAt(ctx.song, slot_);
 	const std::optional<deluge::serialization::Value> value =
 	    deluge::instruments::classic::canonical_setting(path_, value_);

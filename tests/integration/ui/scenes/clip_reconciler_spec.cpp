@@ -7,6 +7,7 @@
 #include "model/clip/unlisted_clips.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/topology.h"
 
 #include "support/song_fixture.h"
@@ -63,6 +64,7 @@ std::vector<uint32_t> clip_shape(const deluge::project::Topology& topology) {
 /// The clip shape a rebuild from @p song's runtime reads.
 std::vector<uint32_t> runtime_shape(Song& song) {
 	deluge::project::Topology scratch = song.project.topology;
+	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 	return clip_shape(deluge::bridge::read_topology(song, scratch));
 }
 

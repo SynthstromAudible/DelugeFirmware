@@ -6,6 +6,7 @@
 ///        both the spec and the menu oracle freezer run.
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
@@ -60,6 +61,8 @@ struct ClipRig {
 	}
 
 	ClipRig() {
+		const deluge::project::LaneWriteScope seed1{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		currentSong = song.song;
 		song.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
 		synth_a = add_synth("A");
@@ -157,6 +160,8 @@ inline constexpr std::array<Walk, 5> kWalks{{
 
 /// @brief Put @p rig's stored source on @p start.
 inline void store_source(ClipRig& rig, Start start) {
+	const deluge::project::LaneWriteScope seed2{
+	    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 	Output* from = nullptr;
 	if (start == Start::SynthA) {
 		from = rig.synth_a;

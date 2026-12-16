@@ -58,12 +58,12 @@ ParamManager* takeOrGive(ParamManager& from, ParamManager* stealInto) {
 
 std::optional<project::OwnerId> ParamHolder::adopted() const {
 	if (const auto* output = std::get_if<::Output*>(&owner_)) {
-		return (*output)->docOutput_ != nullptr && (*output)->id()
+		return (*output)->doc() != nullptr && (*output)->id()
 		           ? std::optional{project::OwnerId::instrument(*(*output)->id())}
 		           : std::nullopt;
 	}
 	const ::Drum* drum = std::get<::Drum*>(owner_);
-	return drum->docDrum_ != nullptr && drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;
+	return drum->doc() != nullptr && drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;
 }
 
 std::optional<project::OwnerId> ParamHolder::any_id() const {
@@ -105,15 +105,15 @@ namespace {
 void recordCliplessBendRanges(ParamHolder owner, ParamManager& slot) {
 	::Output* output = owner.output();
 	const ExpressionParamSet* expression = slot.getExpressionParamSet();
-	if (output == nullptr || output->docOutput_ == nullptr || expression == nullptr) {
+	if (output == nullptr || output->doc() == nullptr || expression == nullptr) {
 		return;
 	}
 	for (const int32_t which : {BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL}) {
-		std::optional<int32_t>& record =
-		    which == BEND_RANGE_MAIN ? output->docOutput_->bend_range : output->docOutput_->bend_range_mpe;
+		auto field = which == BEND_RANGE_MAIN ? &project::DocOutput::bend_range : &project::DocOutput::bend_range_mpe;
 		const int32_t range = expression->bendRange(which);
-		if (record || range != FlashStorage::defaultBendRange[which]) {
-			record = range;
+		if (output->doc()->*field || range != FlashStorage::defaultBendRange[which]) {
+			auto record = output->writeDoc();
+			(*record).*field = range;
 		}
 	}
 }

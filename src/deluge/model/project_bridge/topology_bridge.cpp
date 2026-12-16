@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/topology_bridge.h"
+#include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -93,7 +94,7 @@ Topology read_topology(::Song& song, Topology& ids) {
 		if (!id) {
 			continue;
 		}
-		Track& track = read.tracks.emplace_back(Track{.id = TrackId{*id}, .device = device_of(*output)});
+		Track track{.id = TrackId{*id}, .device = device_of(*output), .instances = {}};
 		// The instances are the records' own: every write changes them there, so the track keeps what it held; so are a
 		// kit's rows, once the records have seen the kit
 		const Track* held = ids.track(TrackId{*id});
@@ -105,6 +106,7 @@ Topology read_topology(::Song& song, Topology& ids) {
 			track.device.kit =
 			    held != nullptr && held->device.kit ? *held->device.kit : static_cast<const ::Kit&>(*output).own_rows();
 		}
+		(void)read.add_track(std::move(track));
 	}
 	read_clips(song.live.clips.session_clips, read.session_clips, read);
 	read_clips(song.live.clips.arrangement_only_clips, read.arrangement_only_clips, read);
@@ -112,6 +114,8 @@ Topology read_topology(::Song& song, Topology& ids) {
 }
 
 void refresh_topology(::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
 	Topology& records = song.project.topology;
 	Topology read = read_topology(song, records);
 	// The clip lists are the records' own. A clip's track is still read from its output, since device replace moves a

@@ -28,6 +28,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/record_store.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -56,7 +57,11 @@ struct DocBaselines {
 
 /// @brief Every owner's baselines. An owner, param, route or CC with none reads 0 (a route: amount 0, bipolar).
 struct Baselines {
-	model_map<OwnerId, DocBaselines> by_owner;
+	/// Each owner's table, as a version a copy of the baselines shares until either side writes it.
+	RecordStore<OwnerId, DocBaselines> by_owner;
+
+	/// @return @p owner's table, or nullptr when it has none. Valid until the owner's table is next written.
+	[[nodiscard]] const DocBaselines* of(const OwnerId& owner) const { return by_owner.find(owner); }
 
 	[[nodiscard]] int32_t param(const OwnerId& owner, plugin::ParamId id) const;
 	[[nodiscard]] RouteBaseline route(const OwnerId& owner, plugin::ParamId depth) const;

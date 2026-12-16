@@ -9,6 +9,7 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
+#include "project/lane_write_scope.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -319,6 +320,8 @@ inline deluge::project::InstanceId arrange(Song& song, Output& output, Clip* cli
 
 /// @brief @p outputs as the song's track order, first to last, each with its hue.
 inline void order_tracks(Song& song, std::span<Output* const> outputs) {
+	const deluge::project::LaneWriteScope seed1{
+	    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 	for (size_t i = 0; i < outputs.size(); ++i) {
 		outputs[i]->next = i + 1 < outputs.size() ? outputs[i + 1] : nullptr;
 		outputs[i]->setColour(static_cast<int16_t>(1 + 23 * i));

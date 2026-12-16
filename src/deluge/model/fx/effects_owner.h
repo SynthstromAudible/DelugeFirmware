@@ -70,12 +70,13 @@ void bindEffects(EffectsOwner owner, effects::EffectStates* record);
 /// @param type  Which filter.
 void setChainView(EffectsOwner owner, ModFXParam param, FilterType type);
 
-/// @brief The host chain plays @p chain from now on: the record takes the settings and the view played now. Nothing
-/// when it already plays @p chain.
+/// @brief The host chain plays the chain @p address names in @p model from now on: the record takes the settings and
+/// the view played now. Nothing when it already plays that chain, or the model holds none there.
 /// @pre owner.view != nullptr.
-/// @param owner The host chain's owner.
-/// @param chain Its chain record, which outlives the binding (unbindChain() runs before it goes).
-void bindChain(EffectsOwner owner, project::FxChain& chain);
+/// @param owner   The host chain's owner.
+/// @param model   The model holding the chain, which outlives the binding (unbindChain() runs before it goes).
+/// @param address The chain's address.
+void bindChain(EffectsOwner owner, project::Song& model, project::ChainAddress address);
 
 /// @brief Takes back the settings and the view the bound record holds, before the record goes; nothing when unbound.
 /// @pre owner.view != nullptr.

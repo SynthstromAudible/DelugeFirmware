@@ -34,6 +34,7 @@
 /// `knobsOnClipContext()` false and every `EffectsOwner`-taking call fall back -- so nothing
 /// here reads `currentSong`.
 
+#include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 
@@ -319,7 +320,10 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		// A sound's ladder filters rename its morphs, as the engine-pointer overloads name them.
 		spec::SongFixture synth = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(synth.instrument);
-		deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::Transistor24dB; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::Transistor24dB; });
+		}
 		const deluge::model::EffectsOwner sound_fx = *sound->effectsOwner();
 		overlay::PopupContext of_sound;
 		of_sound.filter = sound->effects().filter;
@@ -366,7 +370,10 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		spec::SongFixture midi = spec::make_midi_song();
 		auto* instrument = static_cast<MIDIInstrument*>(midi.instrument);
 		instrument->setNameForCC(74, "Cutoff");
-		instrument->seedDocOutputIdentity();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			instrument->seedDocOutputIdentity();
+		}
 		const deluge::project::DocOutput* record = midi.song->project.output_structure.find(*instrument->id());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {

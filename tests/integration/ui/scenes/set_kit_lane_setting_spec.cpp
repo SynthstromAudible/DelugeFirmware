@@ -14,6 +14,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/menu/bindings.h"
@@ -122,7 +123,10 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 
 	it("seeds each lane's record from its drum's arp before writing", _ {
 		Lanes l;
-		l.midi->docDrum_->arp.reset();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			l.midi->writeDoc()->arp.reset();
+		}
 		l.midi->arpSettings.numOctaves = 5;
 		(void)apply(l, "arpeggiator/stepRepeat", Value::makeNumber(2));
 		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal("5");

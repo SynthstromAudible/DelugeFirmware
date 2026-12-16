@@ -22,6 +22,7 @@
 #include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "project/owner_plugin.h"
 
 #include <cstdint>
@@ -145,7 +146,10 @@ describe instrument_events_characterisation("instrument events characterisation"
 		it("sends its channel pitch bend lane", _ {
 			spec::SongFixture f = active(spec::make_midi_song());
 			auto* midi = static_cast<MIDIInstrument*>(f.instrument);
-			midi->setChannel(2);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				midi->setChannel(2);
+			}
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			set(channelLane(f, X_PITCH_BEND, memory), 0x01000000);
 			expect(midi_out::take()).to_equal(std::string{"e2 40 40"});
@@ -153,7 +157,10 @@ describe instrument_events_characterisation("instrument events characterisation"
 
 		it("sends a pressure change only when its 7-bit value moves", _ {
 			spec::SongFixture f = active(spec::make_midi_song());
-			static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			}
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* lane = channelLane(f, Z_PRESSURE, memory);
 			set(lane, 0x10000000);
@@ -166,7 +173,10 @@ describe instrument_events_characterisation("instrument events characterisation"
 
 		it("sends a pitch bend change only when its 14-bit value moves", _ {
 			spec::SongFixture f = active(spec::make_midi_song());
-			static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			}
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* lane = channelLane(f, X_PITCH_BEND, memory);
 			set(lane, 0x00040000);
@@ -179,7 +189,10 @@ describe instrument_events_characterisation("instrument events characterisation"
 
 		it("sends a CC lane's change only when its CC value moves", _ {
 			spec::SongFixture f = active(spec::make_midi_song());
-			static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				static_cast<MIDIInstrument*>(f.instrument)->setChannel(2);
+			}
 			const std::optional<deluge::bridge::LaneTarget> lane = ccLane(f, 74);
 			expect(lane.has_value()).to_equal(true);
 			if (!lane) {

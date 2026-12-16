@@ -71,24 +71,25 @@ MIDIInstrument::MIDIInstrument()
 // channel) from the current native values.
 void MIDIInstrument::seedDocOutputIdentity() {
 	NonAudioInstrument::seedDocOutputIdentity();
-	if (docOutput_ != nullptr) {
-		docOutput_->channel_suffix = channelSuffix;
-		docOutput_->device_definition_file_name = deviceDefinitionFileName;
-		docOutput_->collapse_aftertouch = collapseAftertouch;
-		docOutput_->collapse_mpe = collapseMPE;
-		docOutput_->output_mpe_y = static_cast<uint8_t>(outputMPEY);
-		docOutput_->hide_unlabeled_cc = hideUnlabeledCC;
+	if (doc() != nullptr) {
+		auto record = writeDoc();
+		record->channel_suffix = channelSuffix;
+		record->device_definition_file_name = deviceDefinitionFileName;
+		record->collapse_aftertouch = collapseAftertouch;
+		record->collapse_mpe = collapseMPE;
+		record->output_mpe_y = static_cast<uint8_t>(outputMPEY);
+		record->hide_unlabeled_cc = hideUnlabeledCC;
 		// What the track saves: every knob once it is edited, none before.
-		docOutput_->mod_knob_ccs.clear();
+		record->mod_knob_ccs.clear();
 		if (editedByUser) {
 			for (const int8_t cc : modKnobCCAssignments) {
-				docOutput_->mod_knob_ccs.push_back(modKnobCcOf(cc));
+				record->mod_knob_ccs.push_back(modKnobCcOf(cc));
 			}
 		}
-		docOutput_->cc_labels.clear();
+		record->cc_labels.clear();
 		for (const auto& [cc, label] : labels) {
 			if (!label.empty()) {
-				docOutput_->cc_labels[static_cast<uint8_t>(cc)] = label;
+				record->cc_labels[static_cast<uint8_t>(cc)] = label;
 			}
 		}
 	}
@@ -96,32 +97,32 @@ void MIDIInstrument::seedDocOutputIdentity() {
 
 void MIDIInstrument::setChannelSuffix(int32_t v) {
 	channelSuffix = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->channel_suffix = v;
+	if (doc() != nullptr) {
+		writeDoc()->channel_suffix = v;
 	}
 }
 void MIDIInstrument::setDeviceDefinitionFileName(std::string_view v) {
 	deviceDefinitionFileName = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->device_definition_file_name = deviceDefinitionFileName;
+	if (doc() != nullptr) {
+		writeDoc()->device_definition_file_name = deviceDefinitionFileName;
 	}
 }
 void MIDIInstrument::setCollapseAftertouch(bool v) {
 	collapseAftertouch = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->collapse_aftertouch = v;
+	if (doc() != nullptr) {
+		writeDoc()->collapse_aftertouch = v;
 	}
 }
 void MIDIInstrument::setCollapseMPE(bool v) {
 	collapseMPE = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->collapse_mpe = v;
+	if (doc() != nullptr) {
+		writeDoc()->collapse_mpe = v;
 	}
 }
 void MIDIInstrument::setOutputMPEY(CCNumber v) {
 	outputMPEY = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->output_mpe_y = static_cast<uint8_t>(v);
+	if (doc() != nullptr) {
+		writeDoc()->output_mpe_y = static_cast<uint8_t>(v);
 	}
 }
 
@@ -364,9 +365,8 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 
 			// The record's when bound (a knob past its end sends nothing), else the engine's own.
 			int32_t cc = modKnobCCAssignments[m];
-			if (docOutput_ != nullptr) {
-				cc =
-				    m < std::ssize(docOutput_->mod_knob_ccs) ? engineCcOf(docOutput_->mod_knob_ccs[m]) : CC_NUMBER_NONE;
+			if (doc() != nullptr) {
+				cc = m < std::ssize(doc()->mod_knob_ccs) ? engineCcOf(doc()->mod_knob_ccs[m]) : CC_NUMBER_NONE;
 			}
 
 			writer.writeOpeningTagBeginning("modKnob");
@@ -390,10 +390,10 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		// to the native fields when unbound. Stays inside the editedByUser||clipForSavingOutputOnly branch.
 		writer.writeOpeningTagBeginning("polyToMonoConversion");
 		writer.writeAttribute("aftertouch",
-		                      (int32_t)(docOutput_ != nullptr ? docOutput_->collapse_aftertouch : collapseAftertouch));
-		writer.writeAttribute("mpe", (int32_t)(docOutput_ != nullptr ? docOutput_->collapse_mpe : collapseMPE));
-		writer.writeAttribute(
-		    "yCC", (int32_t)(docOutput_ != nullptr ? docOutput_->output_mpe_y : static_cast<uint8_t>(outputMPEY)));
+		                      (int32_t)(doc() != nullptr ? doc()->collapse_aftertouch : collapseAftertouch));
+		writer.writeAttribute("mpe", (int32_t)(doc() != nullptr ? doc()->collapse_mpe : collapseMPE));
+		writer.writeAttribute("yCC",
+		                      (int32_t)(doc() != nullptr ? doc()->output_mpe_y : static_cast<uint8_t>(outputMPEY)));
 		writer.closeTag();
 
 		writeDeviceDefinitionFile(writer, true);
@@ -453,7 +453,7 @@ void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFil
 	writeCCLabelsToFile(writer);
 
 	writer.writeOpeningTagBeginning("hideUnlabeledCC");
-	writer.writeAttribute("value", (int32_t)(docOutput_ != nullptr ? docOutput_->hide_unlabeled_cc : hideUnlabeledCC));
+	writer.writeAttribute("value", (int32_t)(doc() != nullptr ? doc()->hide_unlabeled_cc : hideUnlabeledCC));
 	writer.closeTag();
 
 	writer.writeClosingTag("midiDevice");
@@ -462,8 +462,7 @@ void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFil
 void MIDIInstrument::writeDeviceDefinitionFileNameToPresetOrSong(Serializer& writer) {
 	// Read the identity record's device_definition_file_name when bound (rebuild-at-save); fall back to the native
 	// field when unbound. An empty name is still emitted.
-	std::string const& nameToSave =
-	    docOutput_ != nullptr ? docOutput_->device_definition_file_name : deviceDefinitionFileName;
+	std::string const& nameToSave = doc() != nullptr ? doc()->device_definition_file_name : deviceDefinitionFileName;
 	writer.writeOpeningTagBeginning("definitionFile");
 	if (nameToSave.empty()) {
 		writer.writeAttribute("name", "");
@@ -481,9 +480,9 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 			char ccNumber[10];
 			intToString(i, ccNumber, 1);
 			// The labels are the record's when the instrument has one.
-			if (docOutput_ != nullptr) {
-				const auto label = docOutput_->cc_labels.find(static_cast<uint8_t>(i));
-				writer.writeAttribute(ccNumber, label != docOutput_->cc_labels.end() ? label->second.c_str() : "");
+			if (doc() != nullptr) {
+				const auto label = doc()->cc_labels.find(static_cast<uint8_t>(i));
+				writer.writeAttribute(ccNumber, label != doc()->cc_labels.end() ? label->second.c_str() : "");
 				continue;
 			}
 			auto it = labels.find(i);
@@ -814,7 +813,7 @@ int32_t MIDIInstrument::getNextSelectableCC(int32_t cc, int32_t offset, bool inc
 int32_t MIDIInstrument::changeControlNumberForModKnob(int32_t offset, int32_t whichModEncoder, int32_t modKnobMode) {
 	const int32_t knob = modKnobMode * kNumPhysicalModKnobs + whichModEncoder;
 	const int32_t newCC = getNextSelectableCC(modKnobCCAssignments[knob], offset, true);
-	if (currentSong != nullptr && docOutput_ != nullptr) {
+	if (currentSong != nullptr && doc() != nullptr) {
 		(void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{currentSong->outputIdFor(*this)},
 		                                  static_cast<uint8_t>(knob), modKnobCcOf(static_cast<int8_t>(newCC)));
 	}
@@ -829,9 +828,9 @@ static_assert(deluge::project::ModKnobCc::kYAxisNumber == CC_NUMBER_Y_AXIS);
 
 void MIDIInstrument::markEdited() {
 	editedByUser = true;
-	if (docOutput_ != nullptr && docOutput_->mod_knob_ccs.empty()) {
+	if (doc() != nullptr && doc()->mod_knob_ccs.empty()) {
 		for (const int8_t cc : modKnobCCAssignments) {
-			docOutput_->mod_knob_ccs.push_back(modKnobCcOf(cc));
+			writeDoc()->mod_knob_ccs.push_back(modKnobCcOf(cc));
 		}
 	}
 }

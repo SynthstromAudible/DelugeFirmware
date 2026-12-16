@@ -67,7 +67,7 @@ const ui::controls::PageSources kSources{.publishers = kPublishers, .board = kDe
 /// sound in @p synth_mode.
 project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMode::Subtractive) {
 	project::Song song{};
-	project::DocOutput& output = song.output_structure.getOrCreate(3);
+	project::DocOutput& output = (*song.output_structure.write(3));
 	output.mod_knob_mode = mode;
 	output.controls = {{.control = {.button = mode, .knob = 0}, .target = project::engine_target(ip::kLpfFrequency.value)},
 	                   {.control = {.button = mode, .knob = 1}, .target = project::engine_target(ip::kLpfResonance.value)}};
@@ -152,7 +152,7 @@ describe pages("the pages a press moves between, from the published records and 
 		project::Song song = song_in_mode(5);
 		effects::EffectStates flanger{};
 		flanger.mod_fx.type = effects::ModFxType::Flanger;
-		song.master_effects.effects = plugin::StateHandle::of<effects::DelugeEffects>(flanger);
+		song.master_effects.write()->effects = plugin::StateHandle::of<effects::DelugeEffects>(flanger);
 		g_view = {.current = 0};
 		const ui::controls::SectionPages pages = ui::controls::section_pages(song, kSong, kSources);
 		expect(int(pages.current.page_id)).to_equal(0);
@@ -162,7 +162,7 @@ describe pages("the pages a press moves between, from the published records and 
 	});
 	it("hands the view reading the chain's record, the compressor view, the song flag and the section", _{
 		project::Song song{};
-		project::DocOutput& kit = song.output_structure.getOrCreate(8);
+		project::DocOutput& kit = (*song.output_structure.write(8));
 		kit.mod_knob_mode = 4;
 		kit.effects = project::FxChain{};
 		ui::controls::KnobFocus focus = kKitChain;
@@ -212,7 +212,7 @@ describe pages("the pages a press moves between, from the published records and 
 	});
 	it("carries the reverb button's stutter rule onto a clip chain's pages", _{
 		project::Song song{};
-		song.output_structure.getOrCreate(8).mod_knob_mode = 4;
+		(*song.output_structure.write(8)).mod_knob_mode = 4;
 		const ui::controls::SectionPages pages = ui::controls::section_pages(song, kKitChain, kSources);
 		expect(pages.cycle.size()).to_equal(size_t{1});
 		expect(pages.current.keeps_stutter).to_be_true();
@@ -230,8 +230,8 @@ describe pages("the pages a press moves between, from the published records and 
 			// are of every kind.
 			project::Song song = filter_on_lower_knob(mode);
 			song.mod_knob_mode = mode;
-			song.output_structure.getOrCreate(8).mod_knob_mode = mode;
-			project::DocOutput& midi_output = song.output_structure.getOrCreate(5);
+			(*song.output_structure.write(8)).mod_knob_mode = mode;
+			project::DocOutput& midi_output = (*song.output_structure.write(5));
 			midi_output.mod_knob_mode = mode;
 			midi_output.mod_knob_ccs.assign(16, Cc{});
 			midi_output.mod_knob_ccs[(mode * 2) % 16] = {.kind = Cc::Kind::NUMBER, .number = 7};

@@ -137,7 +137,7 @@ Result gold(deluge::ui::widgets::core::EncoderRole knob) {
 /// @brief The param mod knob @p knob moves in knob mode @p mode on @p owner, from the song's model; none if none.
 std::optional<deluge::project::ParamTarget> knob_param(deluge::project::ControlsAddress owner, uint8_t mode,
                                                        uint8_t knob) {
-	const std::vector<deluge::project::ControllerMapping>* controls = currentSong->project.resolveControls(owner);
+	const std::vector<deluge::project::ControllerMapping>* controls = currentSong->project.controls(owner);
 	if (controls == nullptr) {
 		return std::nullopt;
 	}

@@ -79,32 +79,64 @@ DocAutoParam* Song::resolveParam(const ParamAddress& address) {
 	return nullptr;
 }
 
-InstrumentSlot* Song::resolveSlot(SlotAddress address) {
-	std::optional<InstrumentSlot>* slot = nullptr;
+const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
+	const std::optional<InstrumentSlot>* slot = nullptr;
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
-		if (DocOutput* output = output_structure.find(address.id)) {
+		if (const DocOutput* output = output_structure.find(address.id)) {
 			slot = &output->instrument;
 		}
 	}
-	else if (DocDrum* drum = drum_structure.find(address.id)) {
+	else if (const DocDrum* drum = drum_structure.find(address.id)) {
 		slot = &drum->instrument;
 	}
 	return slot != nullptr && slot->has_value() ? &**slot : nullptr;
 }
 
-const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
-	return const_cast<Song*>(this)->resolveSlot(address); // a lookup: nothing is created or changed
+bool Song::slot_held(SlotAddress address) const {
+	return address.kind == SlotAddress::Kind::OUTPUT ? output_structure.held(address.id)
+	                                                 : drum_structure.held(address.id);
+}
+
+std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
+	if (address.kind == SlotAddress::Kind::OUTPUT) {
+		if (output_structure.find(address.id) == nullptr) {
+			return std::nullopt;
+		}
+		RecordWriter<DocOutput> writer = output_structure.write(address.id);
+		std::optional<InstrumentSlot>& slot = writer->instrument;
+		return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
+	}
+	if (drum_structure.find(address.id) == nullptr) {
+		return std::nullopt;
+	}
+	RecordWriter<DocDrum> writer = drum_structure.write(address.id);
+	std::optional<InstrumentSlot>& slot = writer->instrument;
+	return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
+}
+
+const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) const {
+	switch (address.kind) {
+	case ControlsAddress::Kind::OUTPUT: {
+		const DocOutput* output = output_structure.find(address.id);
+		return output != nullptr ? &output->controls : nullptr;
+	}
+	case ControlsAddress::Kind::DRUM: {
+		const DocDrum* drum = drum_structure.find(address.id);
+		return drum != nullptr ? &drum->controls : nullptr;
+	}
+	case ControlsAddress::Kind::SONG:
+		break;
+	}
+	return nullptr;
 }
 
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
-		DocOutput* output = output_structure.find(address.id);
-		return output != nullptr ? &output->controls : nullptr;
+		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
-		DocDrum* drum = drum_structure.find(address.id);
-		return drum != nullptr ? &drum->controls : nullptr;
+		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;
@@ -114,14 +146,29 @@ std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 
 const FxChain* Song::resolveChain(ChainAddress address) const {
 	if (address.kind == ChainAddress::Kind::SONG) {
-		return &master_effects;
+		return master_effects.get();
 	}
 	const DocOutput* output = output_structure.find(address.id);
 	return output != nullptr && output->effects ? &*output->effects : nullptr;
 }
 
-FxChain* Song::resolveChain(ChainAddress address) {
-	return const_cast<FxChain*>(std::as_const(*this).resolveChain(address)); // the song is not const, so neither is it
+std::optional<ChainWriter> Song::writeChain(ChainAddress address) {
+	if (address.kind == ChainAddress::Kind::SONG) {
+		RecordWriter<FxChain> writer = master_effects.write();
+		FxChain& chain = *writer;
+		return std::optional<ChainWriter>{std::in_place, std::move(writer), chain};
+	}
+	const DocOutput* output = output_structure.find(address.id);
+	if (output == nullptr || !output->effects) {
+		return std::nullopt;
+	}
+	RecordWriter<DocOutput> writer = output_structure.write(address.id);
+	std::optional<FxChain>& effects = writer->effects;
+	if (!effects) {
+		return std::nullopt;
+	}
+	FxChain& chain = *effects;
+	return std::optional<ChainWriter>{std::in_place, std::move(writer), chain};
 }
 
 // A clip's structural record is tree-resident by its durable id (clip_structure), always set at construction, so

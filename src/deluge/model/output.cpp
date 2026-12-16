@@ -44,6 +44,14 @@
 
 #include <utility>
 
+const deluge::project::DocOutput* Output::doc() const {
+	return model_ != nullptr && id_ ? model_->output_structure.find(*id_) : nullptr;
+}
+
+deluge::project::RecordWriter<deluge::project::DocOutput> Output::writeDoc() {
+	return model_->output_structure.write(*id_);
+}
+
 Output::Output(OutputType newType) : type(newType) {
 	mutedInArrangementMode = false;
 	mutedInArrangementModeBeforeStemExport = mutedInArrangementMode;
@@ -60,11 +68,11 @@ Output::Output(OutputType newType) : type(newType) {
 }
 
 Output::~Output() {
-	// Drop this output's DOM identity record on genuine destruction. Guarded on currentSong && docOutput_
+	// Drop this output's DOM identity record on genuine destruction. Guarded on currentSong && doc()
 	// so whole-song teardown (currentSong nulled first, the project destroyed wholesale) does no per-output removal.
-	if (currentSong != nullptr && docOutput_ != nullptr) {
+	if (currentSong != nullptr && doc() != nullptr) {
 		currentSong->removeDocOutput(this);
-		docOutput_ = nullptr;
+		unbindModel();
 	}
 	removeRecorder();
 	// if another output is recording this one, we need to tell the other output to clear the pointer since we don't
@@ -78,22 +86,23 @@ Output::~Output() {
 // Song::adoptOutput at bind time) plus reseed helper for sites that can't call a single setter (the clone/replace
 // families in song.cpp).
 void Output::seedDocOutputIdentity() {
-	if (docOutput_ == nullptr) {
+	if (doc() == nullptr) {
 		return;
 	}
-	docOutput_->name = name;
-	docOutput_->colour = colour;
-	docOutput_->mod_knob_mode = modKnobMode;
-	docOutput_->muted_in_arrangement = mutedInArrangementMode;
-	docOutput_->soloing_in_arrangement = soloingInArrangementMode;
-	docOutput_->armed_for_recording = armedForRecording;
+	auto record = writeDoc();
+	record->name = name;
+	record->colour = colour;
+	record->mod_knob_mode = modKnobMode;
+	record->muted_in_arrangement = mutedInArrangementMode;
+	record->soloing_in_arrangement = soloingInArrangementMode;
+	record->armed_for_recording = armedForRecording;
 }
 
 void Output::takeTrackLink(Output& replaced) {
-	const bool linked = replaced.docOutput_ != nullptr ? std::exchange(replaced.docOutput_->track_link, false)
-	                                                   : std::exchange(replaced.trackLinkPending, false);
-	if (docOutput_ != nullptr) {
-		docOutput_->track_link = linked;
+	const bool linked = replaced.doc() != nullptr ? std::exchange(replaced.writeDoc()->track_link, false)
+	                                              : std::exchange(replaced.trackLinkPending, false);
+	if (doc() != nullptr) {
+		writeDoc()->track_link = linked;
 	}
 	else {
 		trackLinkPending = linked;
@@ -102,38 +111,38 @@ void Output::takeTrackLink(Output& replaced) {
 
 void Output::setName(std::string_view newName) {
 	name = newName;
-	if (docOutput_ != nullptr) {
-		docOutput_->name = name;
+	if (doc() != nullptr) {
+		writeDoc()->name = name;
 	}
 }
 void Output::setColour(int16_t newColour) {
 	colour = newColour;
-	if (docOutput_ != nullptr) {
-		docOutput_->colour = newColour;
+	if (doc() != nullptr) {
+		writeDoc()->colour = newColour;
 	}
 }
 void Output::setModKnobMode(uint8_t newMode) {
 	modKnobMode = newMode;
-	if (docOutput_ != nullptr) {
-		docOutput_->mod_knob_mode = newMode;
+	if (doc() != nullptr) {
+		writeDoc()->mod_knob_mode = newMode;
 	}
 }
 void Output::setMutedInArrangement(bool v) {
 	mutedInArrangementMode = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->muted_in_arrangement = v;
+	if (doc() != nullptr) {
+		writeDoc()->muted_in_arrangement = v;
 	}
 }
 void Output::setSoloingInArrangement(bool v) {
 	soloingInArrangementMode = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->soloing_in_arrangement = v;
+	if (doc() != nullptr) {
+		writeDoc()->soloing_in_arrangement = v;
 	}
 }
 void Output::setArmedForRecording(bool v) {
 	armedForRecording = v;
-	if (docOutput_ != nullptr) {
-		docOutput_->armed_for_recording = v;
+	if (doc() != nullptr) {
+		writeDoc()->armed_for_recording = v;
 	}
 }
 
@@ -351,16 +360,15 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 	if (!clipForSavingOutputOnly) {
 		// Read the DOM identity record when bound (rebuild-at-save); fall back to the native field when
 		// unbound (standalone preset save before adoption, if that's even reachable here).
-		if (docOutput_ != nullptr ? docOutput_->muted_in_arrangement : mutedInArrangementMode) {
+		if (doc() != nullptr ? doc()->muted_in_arrangement : mutedInArrangementMode) {
 			writer.writeAttribute("isMutedInArrangement", 1);
 		}
-		if (docOutput_ != nullptr ? docOutput_->soloing_in_arrangement : soloingInArrangementMode) {
+		if (doc() != nullptr ? doc()->soloing_in_arrangement : soloingInArrangementMode) {
 			writer.writeAttribute("isSoloingInArrangement", 1);
 		}
-		writer.writeAttribute("isArmedForRecording",
-		                      docOutput_ != nullptr ? docOutput_->armed_for_recording : armedForRecording);
-		writer.writeAttribute("activeModFunction", docOutput_ != nullptr ? docOutput_->mod_knob_mode : modKnobMode);
-		if (docOutput_ != nullptr && docOutput_->track_link) { // a song's track only: a preset holds no Track Link
+		writer.writeAttribute("isArmedForRecording", doc() != nullptr ? doc()->armed_for_recording : armedForRecording);
+		writer.writeAttribute("activeModFunction", doc() != nullptr ? doc()->mod_knob_mode : modKnobMode);
+		if (doc() != nullptr && doc()->track_link) { // a song's track only: a preset holds no Track Link
 			writer.writeAttribute("trackLink", 1);
 		}
 
@@ -399,7 +407,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 			writer.write("\"");
 		}
 
-		writer.writeAttribute("colour", docOutput_ != nullptr ? docOutput_->colour : colour);
+		writer.writeAttribute("colour", doc() != nullptr ? doc()->colour : colour);
 	}
 
 	return false;
@@ -727,7 +735,7 @@ Clip* Output::getActiveClip() const {
 void Output::loadAllAudioFiles(bool mayActuallyReadFiles, deluge::storage::AudioLoadContext* context) {
 	deluge::storage::BlockingSampleLoad load{mayActuallyReadFiles, context};
 	(void)walkSampleDemands(load);
-	if (docOutput_ != nullptr && currentSong != nullptr) {
+	if (doc() != nullptr && currentSong != nullptr) {
 		deluge::bridge::recordLoadedOutput(*this, *currentSong); // what the load made of its sounds
 	}
 }

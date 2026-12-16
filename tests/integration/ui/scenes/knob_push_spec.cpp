@@ -7,6 +7,7 @@
 #include "arp/params.h"
 #include "board_controls.hpp"
 #include "gui/l10n/param_names.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "gui/ui/shell_host/host_ports.h"
@@ -553,7 +554,8 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		deluge::ui::scenes::spec::SongFixture a = deluge::ui::scenes::spec::make_synth_song();
 		Side side = synth_side(a);
 		currentSong = side.song;
-		deluge::project::DocOutput* record = side.song->project.output_structure.find(*a.instrument->id());
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;

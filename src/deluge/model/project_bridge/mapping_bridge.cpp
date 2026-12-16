@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/mapping_bridge.h"
+#include "project/lane_write_scope.h"
 
 #include "io/midi/mapping_index.h"
 #include "libdeluge/system.h"
@@ -554,6 +555,8 @@ void cloneOutputMappings(const ::Output& from, ::Output& to, ::Song& song) {
 }
 
 void forgetClipMappings(::Song& song, uint32_t clip) {
+	// A deleted clip's bindings go: no Edit records them yet, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	if (holdForAppLoop(song, {.kind = PendingOp::Kind::FORGET_CLIP, .id = clip})) {
 		return;
 	}
@@ -667,7 +670,9 @@ void discardPendingMappingOps() {
 }
 
 void handOverInstrument(::Song& song, uint32_t from, uint32_t to, bool knobs) {
-	applyPendingMappingOps(song); // a write the render made first lands first
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an instrument taking another's place adopts its bindings
+	applyPendingMappingOps(song);          // a write the render made first lands first
 	tableEdited(song);
 	MappingTable& mappings = song.project.mappings;
 	if (knobs) {
@@ -748,6 +753,8 @@ RowCommandMoves::RowCommandMoves(::Song& song) : song_(song) {
 }
 
 RowCommandMoves::~RowCommandMoves() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // moved rows' commands land in the records
 	rowCommandMovesOpen--;
 	applyPendingMappingOps(song_);
 }
@@ -769,12 +776,19 @@ void recordMovedDrumCommands(::Kit& kit, std::span<const Mapping> before, std::s
 }
 
 void mappingNoLongerRelative(const deluge::project::OwnerParamTarget& target, const MidiCommand& source, ::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Runtime}; // a knob found sending absolute values as it is played
 	requireAppLoop();
+	// The matches found first, then written: a write may copy the table the read was taken from
+	std::vector<size_t> matches;
 	const std::span<const Mapping> entries = song.project.mappings.entries();
 	for (size_t i = 0; i < entries.size(); i++) {
 		if (entries[i].target == deluge::project::MappingTarget{target} && entries[i].source == source) {
-			song.project.mappings.set_relative(i, false);
+			matches.push_back(i);
 		}
+	}
+	for (const size_t i : matches) {
+		song.project.mappings.set_relative(i, false);
 	}
 	// Run from the MIDI input path, maybe while it walks the index: the rebuild waits for the next message.
 	tableEdited(song);
@@ -787,7 +801,7 @@ void recordLoadedMappings(::Song& song) {
 			read.learn(entry);
 		}
 	}
-	song.project.mappings = std::move(read);
+	song.project.mappings.restore_version(read.version());
 	if (&song == currentSong) {
 		deluge::midi::takeoverStore().clear(); // a reload loses its knobs' states
 	}
@@ -806,6 +820,8 @@ MidiCommand sectionCommand(const MappingTable& mappings, uint8_t section) {
 }
 
 void setSectionCommand(MappingTable& mappings, uint8_t section, const MidiCommand& command) {
+	// A section command learned: no Edit records it yet, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	if (command.contains_something()) {
 		mappings.learn(Mapping{.source = command, .target = deluge::project::SectionLaunchTarget{section}});
 	}

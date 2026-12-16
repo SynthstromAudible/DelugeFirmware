@@ -637,10 +637,10 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	auto kept = Value::makeMap();
 	kept.set("main", Value::makeScalar("va"));
 	kept.set("as", Value::makeScalar("subtractive"));
-	sound.routingRecord().extras.keep("mode", std::move(kept));
+	sound.writeRecord().routing().extras.keep("mode", std::move(kept));
 	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::makeScalar("subtractive")};
 	check(deluge::edits::apply(ctx, mode) == Error::NONE, "setting: the mode is set");
-	check(!sound.routingRecord().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
+	check(!sound.writeRecord().routing().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
 
 	const Value before = (*deluge::harness::encodedSlot(ctx.song, *slot));
 	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::makeNumber(3)};
@@ -823,8 +823,8 @@ void testRecordsOfAbandonedKitRows(deluge::edits::Context& ctx) {
 	Instrument* abandoned = StorageManager::createNewInstrument(OutputType::KIT, &abandonedParams);
 	auto* row = static_cast<SoundDrum*>(StorageManager::createNewDrum(DrumType::SOUND));
 	static_cast<Kit*>(abandoned)->addDrum(row, &ctx.song); // adopted as a row read into the song is
-	check(row->docDrum_ != nullptr
-	          && row->docDrum_->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &row->state(),
+	check(row->doc() != nullptr
+	          && row->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &row->state(),
 	      "abandoned rows: the row plays its record's state");
 	const uint32_t rowId = *row->id();
 	void* abandonedMemory = dynamic_cast<void*>(abandoned);
@@ -841,13 +841,13 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &params);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	(void)sound.getOrCreateFirstRange(0); // a range the runtime holds and the record has recorded
-	deluge::instruments::classic::sound_effects(*sound.state_).compressor.threshold =
+	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
 	    12345; // the sound's effects come with it
 	// A square oscillator keeps its range for a switch back: the recall holds it
 	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
 	ctx.song.addOutput(synth);
 	const deluge::instruments::classic::SoundState* record =
-	    synth->docOutput_->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
+	    synth->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
 	check(record == &sound.state() && record->recall.slots[0].ranges.data() == buffer,
 	      "handover: adoption moves the sound's own state into its record");
 	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold == 12345,
@@ -858,6 +858,24 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	      "handover: a record that goes moves the state back");
 }
 
+// A record a history holds stays whole as its track goes: the sound's state comes back from a copy, not the held one.
+void testHeldStateStaysWhole(deluge::edits::Context& ctx) {
+	ParamManagerForTimeline params;
+	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &params);
+	Sound& sound = *static_cast<SoundInstrument*>(synth);
+	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold = 23456;
+	ctx.song.addOutput(synth);
+	const deluge::project::Shared<deluge::project::DocOutput> held =
+	    ctx.song.project.output_structure.version(*synth->id()); // what an undo step holds
+	ctx.song.deleteOutputThatIsInMainList(synth, false);
+	const deluge::instruments::classic::SoundState* kept =
+	    held && held->instrument ? held->instrument->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr;
+	check(kept != nullptr && deluge::instruments::classic::sound_effects(*kept).compressor.threshold == 23456,
+	      "handover: a held record keeps its state as its track goes");
+	check(deluge::instruments::classic::sound_effects(sound.state()).compressor.threshold == 23456,
+	      "handover: the sound gets its state back from a held record");
+}
+
 // A sound plays the state its record holds: a write to one is a write to the other. A record that goes while its sound
 // lives on (a deleted track or kit row, which the render frees later) hands the sound its state back first; a kit's
 // records go with it, its rows' included.
@@ -866,7 +884,7 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams);
 	ctx.song.addOutput(synth);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
-	deluge::project::InstrumentSlot& slot = *synth->docOutput_->instrument;
+	deluge::project::InstrumentSlot& slot = *synth->writeDoc()->instrument;
 	check(slot.state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state(),
 	      "ownership: a synth plays its record's state");
 	deluge::edits::SetEngineSetting toFive{*deluge::bridge::slotAddressOf(sound), "transpose",
@@ -891,9 +909,8 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	auto* removed = static_cast<SoundDrum*>(StorageManager::createNewDrum(DrumType::SOUND));
 	kit.addDrum(kept);
 	kit.addDrum(removed);
-	check(removed->docDrum_ != nullptr
-	          && removed->docDrum_->instrument->state.as<deluge::instruments::classic::DelugeSynth>()
-	                 == &removed->state(),
+	check(removed->doc() != nullptr
+	          && removed->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &removed->state(),
 	      "ownership: a kit row plays its record's state");
 	deluge::edits::SetEngineSetting rowTranspose{*deluge::bridge::slotAddressOf(*removed), "transpose",
 	                                             serialization::Value::makeNumber(-3)};
@@ -913,14 +930,14 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 // kit's, one bound outside the load) keeps its record to itself.
 void testDrumIdsAreUnique(deluge::edits::Context& ctx) {
 	const uint32_t next = ctx.song.generateNewDrumId();
-	ctx.model.drum_structure.getOrCreate(next + 1);
+	(void)ctx.model.drum_structure.write(next + 1);
 	const uint32_t minted = ctx.song.generateNewDrumId();
 	check(minted != next + 1, "drum ids: a new id is not one a record already holds");
 	check(ctx.model.drum_structure.find(minted) == nullptr, "drum ids: the new id has no record yet");
 	ctx.model.drum_structure.remove(next + 1);
 
 	const uint32_t nextOutput = ctx.song.generateNewOutputId();
-	ctx.model.output_structure.getOrCreate(nextOutput + 1);
+	(void)ctx.model.output_structure.write(nextOutput + 1);
 	const uint32_t mintedOutput = ctx.song.generateNewOutputId();
 	check(mintedOutput != nextOutput + 1, "output ids: a new id is not one a record already holds");
 	ctx.model.output_structure.remove(nextOutput + 1);
@@ -930,14 +947,16 @@ void testDrumIdsAreUnique(deluge::edits::Context& ctx) {
 // song (the outgoing one, torn down after a swap) that shares an id leaves this song's record alone.
 void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	const uint32_t id = ctx.song.generateNewDrumId();
-	deluge::project::DocDrum& ours = ctx.model.drum_structure.getOrCreate(id);
-	deluge::project::DocDrum theirs;
+	(void)ctx.model.drum_structure.write(id);
+	const auto ours = ctx.model.drum_structure.version(id);
+	deluge::project::Song theirs; // another song's model, holding a record under the same id
+	(void)theirs.drum_structure.write(id);
 	Drum* stranger = StorageManager::createNewDrum(DrumType::SOUND);
 	stranger->setId(id);
-	stranger->bindDocDrum(&theirs);
+	stranger->bindModel(theirs);
 	ctx.song.removeDocDrum(stranger);
-	check(ctx.model.drum_structure.find(id) == &ours, "removal: another song's drum leaves this song's record");
-	stranger->bindDocDrum(nullptr);
+	check(ctx.model.drum_structure.version(id) == ours, "removal: another song's drum leaves this song's record");
+	stranger->unbindModel();
 	ctx.model.drum_structure.remove(id);
 	AudioEngine::retire(static_cast<SoundDrum*>(stranger));
 
@@ -950,19 +969,22 @@ void testRemovalDropsOnlyOwnRecords(deluge::edits::Context& ctx) {
 	second->setId(shared);
 	ctx.song.adoptDrum(first);
 	ctx.song.adoptDrum(second);
-	check(second->docDrum_ != first->docDrum_, "adoption: a taken id is not shared");
+	check(second->doc() != first->doc(), "adoption: a taken id is not shared");
 	check(second->id() != first->id(), "adoption: the second drum gets an id of its own");
 
 	ParamManagerForTimeline paramManager;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	const uint32_t outputId = ctx.song.generateNewOutputId();
-	deluge::project::DocOutput& ourOutput = ctx.model.output_structure.getOrCreate(outputId);
-	deluge::project::DocOutput theirOutput;
+	(void)ctx.model.output_structure.write(outputId);
+	const auto ourOutput = ctx.model.output_structure.version(outputId);
+	deluge::project::Song theirModel;
+	(void)theirModel.output_structure.write(outputId);
 	synth->setId(outputId);
-	synth->bindDocOutput(&theirOutput);
+	synth->bindModel(theirModel);
 	ctx.song.removeDocOutput(synth);
-	check(ctx.model.output_structure.find(outputId) == &ourOutput,
+	check(ctx.model.output_structure.version(outputId) == ourOutput,
 	      "removal: another song's output leaves this song's record");
+	synth->unbindModel();
 	ctx.model.output_structure.remove(outputId);
 }
 
@@ -1105,7 +1127,7 @@ void testSetControls(deluge::edits::Context& ctx) {
 	deluge::edits::SetControls edit{address, controls};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "controls: a mapping list is applied");
 	check(sound.modKnobs[2][1].target == resonance, "controls: the runtime's mod knob follows");
-	check(*ctx.model.resolveControls(address) == controls, "controls: the record holds the list");
+	check(*ctx.model.controls(address) == controls, "controls: the record holds the list");
 	const std::vector<deluge::project::Mapping> knobs = ctx.model.mappings.params_of(address);
 	check(knobs.size() == 1 && knobs[0].source.note_or_cc == 74 && knobs[0].relative
 	          && std::get<deluge::project::OwnerParamTarget>(knobs[0].target).param
@@ -1218,7 +1240,7 @@ void testPresetChangeHandsOverKnobs(deluge::edits::Context& ctx) {
 		      "handover: the table gives the knob to the new synth");
 	}
 	check(ctx.model.mappings.params_of(*oldAddress).empty(), "handover: the table takes the knob from the old synth");
-	if (oldSynth->docOutput_ != nullptr) {
+	if (oldSynth->doc() != nullptr) {
 		check(deluge::harness::soundIncoherence(oldSound, ctx.song).empty(),
 		      "handover: the old synth's record no longer holds it");
 	}
@@ -1290,7 +1312,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		check(deluge::model::effects_owner_of(o.owner)->binding->renderEffects()
 		          == deluge::model::effects_owner_of(o.owner)->effects(),
 		      (name + ": its render copy").c_str());
-		deluge::project::FxChain* chain = ctx.model.resolveChain(o.address);
+		const deluge::project::FxChain* chain = ctx.model.resolveChain(o.address);
 		const deluge::effects::EffectStates* held =
 		    chain != nullptr ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
 		check(held != nullptr && held->filter.lpf_mode == LpfMode::SvfNotch,
@@ -1365,10 +1387,10 @@ void testTwoOutputsOneIdInFile() {
 		return;
 	}
 	const deluge::project::Topology& topology = song->project.topology;
-	check(topology.tracks.size() == 2, "topology: the loaded song's two synths are its two tracks");
-	if (topology.tracks.size() == 2) {
-		check(topology.tracks[0].id == deluge::project::TrackId{synths[0]->id().value_or(0)}
-		          && topology.tracks[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
+	check(topology.track_count() == 2, "topology: the loaded song's two synths are its two tracks");
+	if (topology.track_count() == 2) {
+		check(topology.tracks()[0].id == deluge::project::TrackId{synths[0]->id().value_or(0)}
+		          && topology.tracks()[1].id == deluge::project::TrackId{synths[1]->id().value_or(0)},
 		      "topology: the tracks are in the output list's order");
 	}
 	check(deluge::bridge::read_topology(*song, song->project.topology) == topology,
@@ -1473,7 +1495,7 @@ void testTwoOutputsOneIdInFile() {
 
 /// The effects a chain record holds for @p address, or null.
 const deluge::effects::EffectStates* recordEffects(deluge::edits::Context& ctx, deluge::project::ChainAddress address) {
-	deluge::project::FxChain* chain = ctx.model.resolveChain(address);
+	const deluge::project::FxChain* chain = ctx.model.resolveChain(address);
 	return chain != nullptr ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
 }
 
@@ -1574,7 +1596,7 @@ void testTwoHostOwnersOneIdInFile() {
 		if (owner->id()) {
 			ids.insert(*owner->id());
 		}
-		check(owner->docOutput_ != nullptr && owner->docOutput_->effects.has_value(),
+		check(owner->doc() != nullptr && owner->doc()->effects.has_value(),
 		      "read host ids: each host owner has a chain record");
 	}
 	check(ids.size() == owners.size(), "read host ids: a second host owner on one id takes an id of its own");
@@ -1837,6 +1859,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	testSetSourceRanges(ctx);
 	testReshapingWrites(ctx);
 	testStateHandedOver(ctx);
+	testHeldStateStaysWhole(ctx);
 	testRecordsOfAbandonedKitRows(ctx);
 	testRecordOwnsState(ctx);
 	testTwoOutputsOneIdInFile();

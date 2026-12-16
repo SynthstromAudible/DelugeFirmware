@@ -35,6 +35,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "support/cable_invariant.h"
 #include "support/param_values.h"
@@ -139,8 +140,12 @@ std::vector<uint32_t> listed(const PatchCableSet& set) {
 /// follow it as the publish point does.
 void set_route(spec::SongFixture& f, PatchSource source, int32_t destination, int32_t amount, Polarity polarity) {
 	const OwnerId owner = OwnerId::instrument(*f.instrument->id());
-	f.song->project.baselines.by_owner[owner].routes[deluge::bridge::cable_depth(source, just(destination))] =
-	    deluge::project::RouteBaseline{.amount = amount, .polarity = static_cast<uint8_t>(polarity)};
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		(*f.song->project.baselines.by_owner.write(owner))
+		    .routes[deluge::bridge::cable_depth(source, just(destination))] =
+		    deluge::project::RouteBaseline{.amount = amount, .polarity = static_cast<uint8_t>(polarity)};
+	}
 	deluge::model::follow_baselines(*f.song, owner);
 	deluge::modulation::followPendingStructure(*f.song).finish();
 }

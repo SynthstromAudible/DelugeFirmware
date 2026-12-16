@@ -73,7 +73,7 @@ describe baselines("an owner's baselines", ${
 		expect(baselines.param(synth, kVolume)).to_equal(0);
 		expect(baselines.route(synth, kCableDepth).amount).to_equal(0);
 		expect(baselines.cc(synth, kCc)).to_equal(0);
-		baselines.by_owner[synth].params[kVolume] = 1234;
+		(*baselines.by_owner.write(synth)).params[kVolume] = 1234;
 		expect(baselines.param(synth, kOtherParam)).to_equal(0);
 		expect(baselines.param(OwnerId::instrument(8), kVolume)).to_equal(0);
 		expect(baselines.param(synth, kVolume)).to_equal(1234);
@@ -82,7 +82,7 @@ describe baselines("an owner's baselines", ${
 	it("keeps a route's polarity with its amount", _ {
 		Baselines baselines;
 		const OwnerId drum = OwnerId::drum(3);
-		baselines.by_owner[drum].routes[kCableDepth] = RouteBaseline{.amount = -5000, .polarity = 0};
+		(*baselines.by_owner.write(drum)).routes[kCableDepth] = RouteBaseline{.amount = -5000, .polarity = 0};
 		const RouteBaseline route = baselines.route(drum, kCableDepth);
 		expect(route.amount).to_equal(-5000);
 		expect(route.polarity).to_equal(uint8_t{0});
@@ -92,9 +92,9 @@ describe baselines("an owner's baselines", ${
 	it("lists the owner's routes a set lacks, and none at amount 0", _ {
 		Baselines baselines;
 		const OwnerId synth = OwnerId::instrument(7);
-		baselines.by_owner[synth].routes[kEnvelopeToCutoff] = RouteBaseline{.amount = 0x10000000, .polarity = 0};
-		baselines.by_owner[synth].routes[kLfoToPitch] = RouteBaseline{.amount = 0, .polarity = 1};
-		baselines.by_owner[synth].routes[kCableDepth] = RouteBaseline{.amount = 0x2000, .polarity = 1};
+		(*baselines.by_owner.write(synth)).routes[kEnvelopeToCutoff] = RouteBaseline{.amount = 0x10000000, .polarity = 0};
+		(*baselines.by_owner.write(synth)).routes[kLfoToPitch] = RouteBaseline{.amount = 0, .polarity = 1};
+		(*baselines.by_owner.write(synth)).routes[kCableDepth] = RouteBaseline{.amount = 0x2000, .polarity = 1};
 		const std::array held{DocCable{.depth = kCableDepth, .polarity = 1}};
 		const auto lacking = deluge::project::routes_lacking(baselines, synth, held);
 		expect(lacking.size()).to_equal(std::size_t{1});
@@ -119,7 +119,7 @@ describe baselines("an owner's baselines", ${
 		expect(deluge::project::routes_fit(song, synth, held)).to_equal(true);
 		// the owner's other routes count where a set lacks them
 		song.backed_params.by_owner[BackedParamKey{.owner = synth, .clip_id = 1}].cables = cables_of(31);
-		song.baselines.by_owner[synth].routes[kLfoToPitch] = RouteBaseline{.amount = 0x100, .polarity = 1};
+		(*song.baselines.by_owner.write(synth)).routes[kLfoToPitch] = RouteBaseline{.amount = 0x100, .polarity = 1};
 		expect(deluge::project::routes_fit(song, synth, added)).to_equal(false);
 	});
 
@@ -135,7 +135,7 @@ describe baselines("an owner's baselines", ${
 		                 song.baselines.route(synth, kEnvelopeToCutoff).polarity})
 		    .to_equal(std::pair{0, uint8_t{0}});
 		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 1});
-		expect(song.baselines.by_owner[synth].routes.size()).to_equal(std::size_t{0});
+		expect((*song.baselines.by_owner.write(synth)).routes.size()).to_equal(std::size_t{0});
 	});
 
 	it("sets a CC baseline, and erases it at 0", _ {
@@ -144,16 +144,29 @@ describe baselines("an owner's baselines", ${
 		deluge::project::set_cc_baseline(song, track, kCc, 100);
 		expect(song.baselines.cc(track, kCc)).to_equal(100);
 		deluge::project::set_cc_baseline(song, track, kCc, 0);
-		expect(song.baselines.by_owner[track].ccs.size()).to_equal(std::size_t{0});
+		expect((*song.baselines.by_owner.write(track)).ccs.size()).to_equal(std::size_t{0});
+	});
+
+	it("a trial copy shares every owner's baselines and copies only the owner it changes", _ {
+		deluge::project::Song song;
+		const OwnerId synth = OwnerId::instrument(7);
+		const OwnerId other = OwnerId::instrument(8);
+		deluge::project::set_baseline(song, synth, kVolume, 1);
+		deluge::project::set_baseline(song, other, kVolume, 3);
+		const Baselines trial = song.baselines;
+		deluge::project::set_baseline(song, synth, kVolume, 2);
+		expect(std::pair{trial.by_owner.version(other).get(), trial.param(synth, kVolume)})
+		    .to_equal(std::pair{song.baselines.by_owner.version(other).get(), 1});
+		expect(song.baselines.param(synth, kVolume)).to_equal(2);
 	});
 
 	it("replaces one owner's table, leaving every other owner's", _ {
 		deluge::project::Song song;
 		const OwnerId synth = OwnerId::instrument(7);
 		const OwnerId other = OwnerId::instrument(8);
-		song.baselines.by_owner[synth].params[kVolume] = 1;
-		song.baselines.by_owner[synth].ccs[kCc] = 2;
-		song.baselines.by_owner[other].params[kVolume] = 3;
+		(*song.baselines.by_owner.write(synth)).params[kVolume] = 1;
+		(*song.baselines.by_owner.write(synth)).ccs[kCc] = 2;
+		(*song.baselines.by_owner.write(other)).params[kVolume] = 3;
 		deluge::project::DocBaselines table;
 		table.params[kOtherParam] = 4;
 		deluge::project::replace_baselines(song, synth, std::move(table));
@@ -191,8 +204,8 @@ describe baselines("an owner's baselines", ${
 
 		it("keeps a route the owner holds, with the clip's polarity, at offset 0", _ {
 			Baselines baselines;
-			baselines.by_owner[synth].routes[kCableDepth] = RouteBaseline{.amount = 0x3000, .polarity = 1};
-			baselines.by_owner[synth].ccs[kCc] = 64;
+			(*baselines.by_owner.write(synth)).routes[kCableDepth] = RouteBaseline{.amount = 0x3000, .polarity = 1};
+			(*baselines.by_owner.write(synth)).ccs[kCc] = 64;
 			deluge::project::DocParamManager set;
 			set.cables = {DocCable{.depth = kCableDepth, .polarity = 0}};
 			set.cable_depths = {deluge::project::DocCableDepth{.depth = kCableDepth, .amount = offset_lane(0x2000)}};
@@ -231,7 +244,7 @@ describe baselines("an owner's baselines", ${
 
 		it("brings an overshooting offset to the baseline", _ {
 			Baselines baselines;
-			baselines.by_owner[synth].params[kVolume] = std::numeric_limits<int32_t>::max();
+			(*baselines.by_owner.write(synth)).params[kVolume] = std::numeric_limits<int32_t>::max();
 			deluge::project::DocParamManager set = set_with(offset_lane(int64_t{1} << 40), {});
 			expect(deluge::project::reset_offsets(set, baselines, synth)).to_equal(true);
 			expect(deluge::project::clip_value(baselines.param(synth, kVolume), set.engine_params[0]->params[0]))
@@ -240,7 +253,7 @@ describe baselines("an owner's baselines", ${
 
 		it("moves an automated tempo's clip value to its baseline, keeping its tempos", _ {
 			Baselines baselines;
-			baselines.by_owner[OwnerId::song()].params[kVolume] = 0x5000;
+			(*baselines.by_owner.write(OwnerId::song())).params[kVolume] = 0x5000;
 			deluge::project::DocAutoParam tempo = automated(0x700, 0x9000);
 			tempo.absolute_nodes = true;
 			deluge::project::DocParamManager set = set_with(std::move(tempo), {});

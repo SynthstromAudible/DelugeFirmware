@@ -19,35 +19,40 @@
 
 #include "definitions_cxx.hpp"
 #include "project/fx_chain.h"
+#include "project/song.h"
 #include "util/misc.h"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 
 namespace deluge::model {
 
 /// @brief Which value a host chain's mod FX knob and which filter its filter knobs edit: in the chain's record while
-/// one is bound, else here.
+/// one is bound, else here. A bound view names its chain by address and finds it in its model at each read.
 class ChainView {
 public:
 	/// @return Which value the mod FX knob edits.
 	[[nodiscard]] ModFXParam modFXParam() const {
-		return bound_ != nullptr ? static_cast<ModFXParam>(std::min<int32_t>(bound_->mod_fx_param, kNumModFXParams - 1))
-		                         : param_;
+		const project::FxChain* chain = bound();
+		return chain != nullptr ? static_cast<ModFXParam>(std::min<int32_t>(chain->mod_fx_param, kNumModFXParams - 1))
+		                        : param_;
 	}
 
 	/// @return Which filter the filter knobs edit.
 	[[nodiscard]] FilterType filterType() const {
-		return bound_ != nullptr ? static_cast<FilterType>(std::min<int32_t>(bound_->filter_type, kNumFilterTypes - 1))
-		                         : type_;
+		const project::FxChain* chain = bound();
+		return chain != nullptr ? static_cast<FilterType>(std::min<int32_t>(chain->filter_type, kNumFilterTypes - 1))
+		                        : type_;
 	}
 
-	/// @brief Sets which mod FX value and filter the knobs edit, in the bound record while there is one.
+	/// @brief Sets which mod FX value and filter the knobs edit, in the bound record (through its owner's write) while
+	/// there is one.
 	/// @param param Which mod FX value.
 	/// @param type  Which filter.
 	void write(ModFXParam param, FilterType type) {
-		if (bound_ != nullptr) {
-			bound_->mod_fx_param = static_cast<uint8_t>(util::to_underlying(param));
-			bound_->filter_type = static_cast<uint8_t>(util::to_underlying(type));
+		if (std::optional<project::ChainWriter> chain = writeChain()) {
+			chain->chain().mod_fx_param = static_cast<uint8_t>(util::to_underlying(param));
+			chain->chain().filter_type = static_cast<uint8_t>(util::to_underlying(type));
 		}
 		else {
 			param_ = param;
@@ -55,31 +60,48 @@ public:
 		}
 	}
 
-	/// @brief Keeps the view in @p chain, which takes the view held now.
-	/// @param chain The chain's record, which outlives the binding (unbind() runs before it goes).
-	void bind(project::FxChain& chain) {
-		chain.mod_fx_param = static_cast<uint8_t>(util::to_underlying(modFXParam()));
-		chain.filter_type = static_cast<uint8_t>(util::to_underlying(filterType()));
-		bound_ = &chain;
+	/// @brief Keeps the view in the chain @p address names in @p model, which takes the view held now.
+	/// @param model   The model holding the chain; it outlives the binding (unbind() runs before it goes).
+	/// @param address The chain's address.
+	void bind(project::Song& model, project::ChainAddress address) {
+		const ModFXParam param = modFXParam();
+		const FilterType type = filterType();
+		model_ = &model;
+		address_ = address;
+		if (std::optional<project::ChainWriter> chain = writeChain()) {
+			chain->chain().mod_fx_param = static_cast<uint8_t>(util::to_underlying(param));
+			chain->chain().filter_type = static_cast<uint8_t>(util::to_underlying(type));
+		}
 	}
 
 	/// @brief Takes the bound record's view back; nothing when unbound.
 	void unbind() {
-		if (bound_ == nullptr) {
+		if (model_ == nullptr) {
 			return;
 		}
 		param_ = modFXParam();
 		type_ = filterType();
-		bound_ = nullptr;
+		model_ = nullptr;
 	}
 
-	/// @return The record this view is kept in, or null when it is kept here.
-	[[nodiscard]] const project::FxChain* bound() const { return bound_; }
+	/// @return The record this view is kept in, to read, or null when it is kept here (or the record holds no chain).
+	[[nodiscard]] const project::FxChain* bound() const {
+		return model_ != nullptr ? model_->resolveChain(address_) : nullptr;
+	}
+	/// @return The model the view is bound into, or null.
+	[[nodiscard]] project::Song* model() const { return model_; }
+	/// @return The bound chain's address; meaningful while model() is set.
+	[[nodiscard]] project::ChainAddress address() const { return address_; }
+	/// @return The bound chain, to write through its owner's record, or nullopt when unbound.
+	[[nodiscard]] std::optional<project::ChainWriter> writeChain() {
+		return model_ != nullptr ? model_->writeChain(address_) : std::nullopt;
+	}
 
 private:
 	ModFXParam param_{ModFXParam::Feedback};
 	FilterType type_{FilterType::Lpf};
-	project::FxChain* bound_{nullptr};
+	project::Song* model_{nullptr};
+	project::ChainAddress address_{};
 };
 
 } // namespace deluge::model

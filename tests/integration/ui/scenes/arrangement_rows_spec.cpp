@@ -20,6 +20,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 
@@ -74,22 +75,37 @@ struct ArrangedSong {
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		const TrackId track = track_of(*f.clip->output);
 		deluge::edits::AddInstance session{track, {.clip = ClipId{f.clip->id()}, .pos = 0, .length = loop}};
-		(void)session.apply(ctx);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)session.apply(ctx);
+		}
 		session_instance = session.added().value_or(InstanceId{0});
 		deluge::edits::AddInstance empty{track, {.clip = std::nullopt, .pos = 2 * loop, .length = loop}};
-		(void)empty.apply(ctx);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)empty.apply(ctx);
+		}
 		empty_instance = empty.added().value_or(InstanceId{0});
 		// A clone of the clip, placed at four loops, then out of the session: arrangement-only.
 		const auto clips_before = static_cast<int32_t>(std::ssize(f.song->live.clips.session_clips));
 		deluge::edits::AddClip clone{track, deluge::model::ClipList::SESSION, clips_before, ClipId{f.clip->id()}};
-		(void)clone.apply(ctx);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)clone.apply(ctx);
+		}
 		white = f.song->live.clips.session_clips[clips_before];
 		deluge::edits::AddInstance placed{track, {.clip = ClipId{white->id()}, .pos = 4 * loop, .length = loop}};
-		(void)placed.apply(ctx);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)placed.apply(ctx);
+		}
 		white_instance = placed.added().value_or(InstanceId{0});
 		deluge::edits::RemoveClip remove{ClipId{white->id()},
 		                                 static_cast<int32_t>(f.song->live.clips.arrangement_only_clips.size())};
-		(void)remove.apply(ctx);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			(void)remove.apply(ctx);
+		}
 		f.song->persistentView.arrangementYScroll = 0;
 		currentUIMode = UI_MODE_NONE;
 	}
@@ -195,9 +211,12 @@ describe arrangement_launch_actions("scenes/arranger LaunchActions' track member
 describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll over the running app", $ {
 	it("lists the song's tracks in order with their arrangement flags and names", _ {
 		ArrangedSong song;
-		song.outputs[1]->setMutedInArrangement(true);
-		song.outputs[2]->setSoloingInArrangement(true);
-		song.outputs[3]->setArmedForRecording(true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			song.outputs[1]->setMutedInArrangement(true);
+			song.outputs[2]->setSoloingInArrangement(true);
+			song.outputs[3]->setArmedForRecording(true);
+		}
 		const std::vector<bind::ArrangementTrack> tracks = shell_host::arrangement_rows().tracks();
 		expect(tracks.size()).to_equal(std::size_t{5});
 		if (tracks.size() != 5) {
@@ -218,8 +237,11 @@ describe arrangement_rows("scenes/arranger ArrangementRows and ArrangementScroll
 
 	it("answers a track's status alone as its listing does, and none for a track the song does not hold", _ {
 		ArrangedSong song;
-		song.outputs[1]->setMutedInArrangement(true);
-		song.outputs[2]->setSoloingInArrangement(true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			song.outputs[1]->setMutedInArrangement(true);
+			song.outputs[2]->setSoloingInArrangement(true);
+		}
 		song.outputs[3]->recordingInArrangement = true;
 		for (std::size_t i = 0; i < 5; ++i) {
 			const std::optional<bind::ArrangementTrackStatus> status =

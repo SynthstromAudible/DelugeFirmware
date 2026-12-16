@@ -86,7 +86,7 @@ struct AudioClipHost {
 	Ports ports = host.ports();
 	AudioClipHost() {
 		model.clip_structure.getOrCreate(kClipId).loop_length = kLoopLength;
-		(void)model.output_structure.getOrCreate(kTrackId);
+		(void)(*model.output_structure.write(kTrackId));
 		model.transport.inside_world_tick_magnitude = 2;
 		model.transport.inside_world_tick_magnitude_offset_from_bpm = -1; // one bar is 96 << 1 = 192 ticks
 		host.clips.audio_clips[kClipId] = AudioClipFact{.track_id = kTrackId, .max_zoom = 24};

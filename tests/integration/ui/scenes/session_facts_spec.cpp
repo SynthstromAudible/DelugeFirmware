@@ -1,6 +1,7 @@
 /// @file
 /// @brief The host's `SessionFacts` against the song and transport legacy's session view reads.
 
+#include "project/lane_write_scope.h"
 #include "support/differential/differential.h"
 #include "support/session_rig.h"
 
@@ -65,9 +66,12 @@ void enter_eight_clips_on_channels() {
 	auto* const cv = static_cast<NonAudioInstrument*>(currentSong->live.clips.session_clips[6]->output);
 	midi->name.clear();
 	cv->name.clear();
-	midi->setChannel(g_channels.midi);
-	midi->setChannelSuffix(g_channels.suffix);
-	cv->setChannel(g_channels.cv);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		midi->setChannel(g_channels.midi);
+		midi->setChannelSuffix(g_channels.suffix);
+		cv->setChannel(g_channels.cv);
+	}
 }
 
 /// @brief The name line of the session's held-clip screen, or "not the names".

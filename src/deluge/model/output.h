@@ -29,6 +29,7 @@
 #include "modulation/params/param_manager.h"
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
+#include "project/record_store.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "util/c_string.h"
@@ -62,7 +63,10 @@ class Deserializer;
 
 namespace deluge::project {
 struct DocOutput;
-}
+struct Song;
+template <class T>
+class RecordWriter;
+} // namespace deluge::project
 
 inline const char* outputTypeToString(OutputType type) {
 	switch (type) {
@@ -170,11 +174,18 @@ public:
 		           : std::nullopt;
 	}
 
-	/// Non-owning pointer to this output's DOM-owned DocOutput in project.output_structure, bound via
-	/// Song::adoptOutput. Null until adopted. seedDocOutputIdentity() copies the Output-base identity fields
-	/// engine->record at load (and at the clone/replace bulk-copy sites); saves read the record directly.
-	deluge::project::DocOutput* docOutput_{nullptr};
-	void bindDocOutput(deluge::project::DocOutput* d) { docOutput_ = d; }
+	/// @brief The output is its song's: its record is the one its song's model holds under its id. Song::adoptOutput
+	/// binds it (and seeds the record via seedDocOutputIdentity()); an output of no song has no record.
+	void bindModel(deluge::project::Song& model) noexcept { model_ = &model; }
+	/// @brief The output is no song's.
+	void unbindModel() noexcept { model_ = nullptr; }
+	/// @return The model the output is bound to, or nullptr.
+	[[nodiscard]] deluge::project::Song* model() const noexcept { return model_; }
+	/// @return The output's record, to read, or nullptr when it has none. Valid until the record's next write: read
+	/// it again after one.
+	[[nodiscard]] const deluge::project::DocOutput* doc() const;
+	/// @return The output's record, to write. Precondition: bound, with an id.
+	[[nodiscard]] deluge::project::RecordWriter<deluge::project::DocOutput> writeDoc();
 	/// The Track Link flag a song file or a replaced instrument gave this output before it had a record, until
 	/// Song::adoptOutput puts it there: the record alone holds the flag after that.
 	bool trackLinkPending{false};
@@ -349,6 +360,7 @@ protected:
 private:
 	/// Stable per-song serial identity; see id(). nullopt = standalone (not a song member) / unassigned.
 	std::optional<uint32_t> id_{};
+	deluge::project::Song* model_{nullptr};
 	ParamManagerForTimeline clipless_params_; ///< see clipless_params()
 
 public:

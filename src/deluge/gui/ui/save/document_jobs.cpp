@@ -1,4 +1,5 @@
 #include "gui/ui/save/document_jobs.h"
+#include "project/lane_write_scope.h"
 
 #include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -56,6 +57,8 @@ public:
 } // namespace
 
 bool serialize(DocumentJob& job) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a save captures the runtime into the records: no history holds it
 	// The shared serialiser: the model's writers take none and reach it themselves.
 	switch (job.kind) {
 	case DocumentKind::Pattern:
@@ -112,6 +115,8 @@ bool before_write(const DocumentJob& job, const deluge::storage::SaveRequest& re
 }
 
 void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& request) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a save names the written file in its owner's record
 	switch (job.kind) {
 	case DocumentKind::Pattern:
 		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED));
