@@ -749,6 +749,48 @@ TEST(AutomationViewTests, AffectEntirePressedOnADrumsRouteOpensTheKitsOverview) 
 	}
 }
 
+// A parameter looked up in a clip finds nothing where the clip's output hasn't that kind of parameter, or none at the
+// id: not another of its parameters, nor its collection without a parameter, which is how a route or CC the clip
+// hasn't yet is shown, its value read at the id. A selection left from another context reached such lookups (AFFECT
+// ENTIRE pressed with a drum's route shown, a clip changed to another output type); these are the lookups themselves.
+// A CV clip's expression parameters are looked up first, as its automation overview does, which creates them: with
+// none, a CV clip has no collections at all to look in.
+TEST(AutomationViewTests, ALookupFindsNothingOutsideItsOutputsParameters) {
+	Instruments world;
+	InstrumentClip* cv = world.addCvClip();
+	struct Lookup {
+		Clip* clip;
+		params::Kind kind;
+		int32_t id;
+		const char* what;
+	};
+	const std::array<Lookup, 5> lookups{{
+	    {world.audio_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, "an audio clip's patched parameter"},
+	    {world.audio_clip, params::Kind::PATCH_CABLE, lfoToPan(), "an audio clip's route"},
+	    {world.synth_clip, params::Kind::PATCHED, lfoToPan(), "a synth's patched parameter at a route's id"},
+	    {world.synth_clip, params::Kind::UNPATCHED_SOUND, lfoToPan(), "a synth's unpatched parameter at a route's id"},
+	    {cv, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, "a CV clip's patched parameter"},
+	}};
+	std::string found;
+	for (const Lookup& lookup : lookups) {
+		world.song->setCurrentClip(lookup.clip);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithTimelineCounter* stack =
+		    setupModelStackWithTimelineCounter(memory.data(), currentSong, lookup.clip);
+		if (lookup.clip == cv) {
+			automationView.getModelStackWithParamForClip(stack, cv, Expression::Z_PRESSURE, params::Kind::EXPRESSION);
+		}
+		ModelStackWithAutoParam* param =
+		    automationView.getModelStackWithParamForClip(stack, lookup.clip, lookup.id, lookup.kind);
+		if (param != nullptr && (param->autoParam != nullptr || param->paramCollection != nullptr)) {
+			found += std::string(lookup.what) + "; ";
+		}
+	}
+	world.song->setCurrentClip(nullptr);
+
+	STRCMP_EQUAL("", found.c_str());
+}
+
 // A clip whose automation editor was left on a synth's parameter, then changed to another kind of output in the song
 // view, opens on its automation overview: the parameter isn't the new output's. Changed to CV, entering the clip
 // looked the synth's parameter up in the CV clip's, which has no patched parameters, as the song view drew the
