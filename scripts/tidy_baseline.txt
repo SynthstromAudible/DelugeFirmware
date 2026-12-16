@@ -97,17 +97,6 @@ src/dsp/float/warp/warp_osc.h	readability-identifier-naming	8
 src/dsp/float/wavetable/table.h	house-enumerator-case	2
 src/dsp/float/wavetable/table_builder.h	house-enumerator-case	1
 src/dsp/float/wavetable/table_builder.h	readability-identifier-naming	2
-src/effects/chain.h	house-enumerator-case	2
-src/effects/delay.cpp	cppcoreguidelines-avoid-non-const-global-variables	1
-src/effects/delay.cpp	readability-identifier-naming	21
-src/effects/delay.h	readability-identifier-naming	31
-src/effects/granular.h	house-enumerator-case	2
-src/effects/granular.h	readability-identifier-naming	3
-src/effects/mod_fx.h	readability-identifier-naming	2
-src/effects/saturation.h	house-enumerator-case	2
-src/effects/sidechain.h	readability-identifier-naming	1
-src/effects/words.h	house-enumerator-case	24
-src/effects/words.h	readability-identifier-naming	10
 src/project/arp_codec.cpp	readability-identifier-naming	2
 src/project/arp_codec.h	readability-identifier-naming	2
 src/project/arrangement.h	house-enumerator-case	1
