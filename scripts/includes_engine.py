@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from includes_scope import is_header
+from includes_scope import for_language, is_header
 from tidy_scope import compile_args, parse_findings, tidy_binary
 
 CHECKS = "-*,misc-include-cleaner"
@@ -62,6 +62,7 @@ def command(
     flags: list[str],
     ignore_headers: tuple[str, ...],
     fixes: Path,
+    language: str,
 ) -> list[str]:
     """The clang-tidy command judging @p rel_path: the include check alone, its own configuration (so no .clang-tidy
     applies), the ignore list, and no error limit."""
@@ -81,7 +82,7 @@ def command(
         "--",
     ]
     if is_header(rel_path):
-        cmd += ["-x", "c++-header"]
+        cmd += ["-x", f"{language}-header"]
     return cmd + flags
 
 
@@ -115,9 +116,14 @@ def parse(
 
 
 def judge(
-    repo: Path, rel_path: str, entry: dict, ignore_headers: tuple[str, ...]
+    repo: Path,
+    rel_path: str,
+    entry: dict,
+    ignore_headers: tuple[str, ...],
+    language: str,
 ) -> Judgement:
-    """misc-include-cleaner's judgement of @p rel_path compiled with @p entry's flags."""
+    """misc-include-cleaner's judgement of @p rel_path compiled with @p entry's flags, as @p language ("c" or
+    "c++")."""
     with tempfile.TemporaryDirectory() as scratch:
         fixes = Path(scratch) / "fixes.yaml"
         result = subprocess.run(
@@ -125,9 +131,10 @@ def judge(
                 tidy_binary(),
                 repo,
                 rel_path,
-                compile_args(entry),
+                for_language(compile_args(entry), language),
                 ignore_headers,
                 fixes,
+                language,
             ),
             cwd=entry["directory"],
             capture_output=True,
@@ -153,7 +160,12 @@ def _compiler(entry: dict) -> str:
 
 @functools.cache
 def _resolves(
-    compiler: str, directory: str, flags: tuple[str, ...], quote_dir: str, header: str
+    compiler: str,
+    directory: str,
+    flags: tuple[str, ...],
+    quote_dir: str,
+    header: str,
+    language: str,
 ) -> bool:
     result = subprocess.run(
         [
@@ -161,7 +173,7 @@ def _resolves(
             *flags,
             "-E",
             "-x",
-            "c++",
+            language,
             "-o",
             os.devnull,
             "-iquote",
@@ -177,12 +189,13 @@ def _resolves(
     return result.returncode == 0
 
 
-def resolves(entry: dict, including: Path, header: str) -> bool:
-    """Whether `#include header`, written in @p including, finds a file under @p entry's flags."""
+def resolves(entry: dict, including: Path, header: str, language: str) -> bool:
+    """Whether `#include header`, written in @p including, preprocesses under @p entry's flags as @p language."""
     return _resolves(
         _compiler(entry),
         entry["directory"],
-        tuple(compile_args(entry)),
+        tuple(for_language(compile_args(entry), language)),
         str(including.parent),
         header,
+        language,
     )

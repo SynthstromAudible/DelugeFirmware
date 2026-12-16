@@ -20,4 +20,4 @@ Diagnostics:
   MissingIncludes: Strict
   Includes:
     AnalyzeAngledIncludes: true
-    IgnoreHeader: []
+    IgnoreHeader: ["simde/.*"]

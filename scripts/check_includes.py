@@ -52,24 +52,33 @@ def judge_file(
     rel_path: str,
     judge=includes_engine.judge,
     resolves=includes_engine.resolves,
+    includers: dict[str, set[str]] | None = None,
 ) -> tuple[includes_rules.Outcome, list[str]]:
     """@p rel_path's combined outcome across the configs that judge it, and its own findings: a source no config
     builds, a source with compiler errors, a header that compiles standalone under no config."""
     header = includes_scope.is_header(rel_path)
+    c = includes_scope.is_c(cfg, rel_path, includers)
+    language = "c" if c else "c++"
     judged: dict[str, includes_engine.Judgement] = {}
     used: dict[str, dict] = {}
     findings: list[str] = []
+    entered = False
     for build in cfg.configs:
         config_entries = entries.get(build.name) or []
         if not config_entries:
             continue
         if header:
-            e = includes_scope.header_entry(config_entries, layers, repo, rel_path)
+            e = includes_scope.header_entry(
+                config_entries, layers, repo, rel_path, c=c, includers=includers
+            )
+            if e is None:
+                continue
+            entered = True
         else:
             e = includes_scope.source_entry(config_entries, layers, repo, rel_path)
             if e is None:
                 continue
-        verdict = judge(repo, rel_path, e, cfg.ignore_headers)
+        verdict = judge(repo, rel_path, e, cfg.ignore_headers, language)
         if verdict.errors:
             if not header:
                 findings += [
@@ -80,12 +89,16 @@ def judge_file(
         used[build.name] = e
     if not judged and not findings:
         findings.append(
-            f"{rel_path}: compiles standalone under no build config"
+            (
+                f"{rel_path}: compiles standalone under no build config"
+                if entered
+                else f"{rel_path}: no build config builds a file that includes it; exclude it in scripts/includes.toml"
+            )
             if header
             else f"{rel_path}: no build config builds it; build it or exclude it in scripts/includes.toml"
         )
     outcome = includes_rules.combine(
-        judged, lambda name, h: resolves(used[name], repo / rel_path, h)
+        judged, lambda name, h: resolves(used[name], repo / rel_path, h, language)
     )
     return outcome, findings
 
@@ -123,14 +136,16 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = includes_scope.load(REPO / "scripts" / "includes.toml")
     layers = check_layers.load_config(REPO / "scripts" / "layers.toml")
+    scope = includes_scope.scope_files(cfg, REPO)
+    graph = includes_reach.includers(REPO, layers, scope, cfg.include_roots)
     if options.reach:
-        scope = includes_scope.scope_files(cfg, REPO)
         files = includes_reach.reach(
             REPO,
             layers,
             scope,
             includes_reach.changed_files(REPO, options.reach),
             cfg.facades,
+            cfg.include_roots,
         )
     elif options.files:
         files = [
@@ -139,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
             if includes_scope.in_scope(cfg, REPO, f) and (REPO / f).exists()
         ]
     else:
-        files = includes_scope.scope_files(cfg, REPO)
+        files = scope
     if not files:
         return 0
 
@@ -174,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def one(rel: str):
         nonlocal done
-        result = (rel, *judge_file(REPO, layers, cfg, entries, rel))
+        result = (rel, *judge_file(REPO, layers, cfg, entries, rel, includers=graph))
         with lock:
             done += 1
             if len(files) > 50 and done % 100 == 0:

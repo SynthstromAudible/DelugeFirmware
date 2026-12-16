@@ -3,6 +3,12 @@
 
 trees = ["src/", "include/", "tests/"]
 
+# Include roots beyond scripts/layers.toml's, for finding which files include a header.
+include_roots = ["tests", "include"]
+
+# Headers judged as C (with a C entry's flags): the libdeluge C ABI, which C and C++ both include.
+c_headers = ["include/libdeluge/*"]
+
 [config.device]
 database = "build/compile_commands.json"
 build_config = "RelWithDebInfo"
@@ -26,6 +32,38 @@ configure = ["cmake", "-S", "src/platform/host", "-B", "build/includes-host-app"
 [[exclude]]
 pattern = "src/platform/*"
 reason = "the device crate's C and the host BSP's shims of system headers; neither database builds them"
+
+[[exclude]]
+pattern = "src/deluge/bench/*"
+reason = "the DSP bench, built only into the bench image (DELUGE_DSP_BENCH)"
+
+[[exclude]]
+pattern = "src/deluge/model/song/clip_iterators.cpp"
+reason = "its unit test compiles it against mocks that shadow the real clip and song headers"
+
+[[exclude]]
+pattern = "tests/component/*"
+reason = "differential, fuzz and stress drivers, each built by its own harness tree"
+
+[[exclude]]
+pattern = "tests/unit/dsp/arm/*"
+reason = "built only in the ARM unit tree"
+
+[[exclude]]
+pattern = "tests/unit/dsp/core/*"
+reason = "built only in the ARM unit tree (the A9 instruction specs and probes)"
+
+[[exclude]]
+pattern = "tests/unit/deluge/storage/audio/stream/convert_simd_neon_parity_spec.cpp"
+reason = "built only in the ARM unit tree"
+
+[[exclude]]
+pattern = "tests/unit/plugin/param_mapping_sweep.cpp"
+reason = "the 2^32-word sweep, compiled by its own script"
+
+[[exclude]]
+pattern = "src/storage/sample/convert/cpp/*"
+reason = "the convert crate's C++ shim, compiled by its build.rs"
 
 [[facade]]
 header = "src/definitions.h"
@@ -59,7 +97,8 @@ reason = "the legacy tree's name for io/midi/device_app.h"
 header = "src/deluge/io/midi/device_specific/specific_midi_device.h"
 reason = "the legacy tree's one include for the device-specific MIDI devices"
 
-# Headers the engine must never insert or remove (regexes matched against a header's path suffix), each with why:
-# [[ignore]]
-# regex = ""
-# reason = ""
+# Headers the engine must never insert or remove (regexes matched against a header's path suffix), each with why.
+
+[[ignore]]
+regex = "simde/.*"
+reason = "SIMDe's internal headers, which the host build's <arm_neon.h> reaches; code includes <arm_neon.h>"

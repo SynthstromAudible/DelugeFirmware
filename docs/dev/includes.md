@@ -8,8 +8,11 @@ and in CI (what a pull request reaches; the whole tree on pushes to `next`).
 
 clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4, the version `.clang-tidy` pins) judges each file under every
 build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo), the host test build, and
-the host simulator app (the legacy tree with `DELUGE_HOST`). A source is judged where a config compiles it; a header
-where it compiles standalone.
+the host simulator app (the legacy tree with `DELUGE_HOST`). A source is judged where a config compiles it (a
+unity-built one through the unity source that includes it); a header where it compiles standalone, with the flags of the
+nearest source that includes it, so a config that builds none of its includers does not judge it. A header nothing
+includes takes its library's flags. C files, and headers only C sources include, are judged as C; `c_headers` lists the
+headers that are C whoever includes them (the libdeluge ABI).
 
 - An include is **unused** only when every judging config finds it unused, so one used under any `#if` branch stays.
 - A **missing** include is one any judging config needs. The fixer inserts it only when it resolves under every judging

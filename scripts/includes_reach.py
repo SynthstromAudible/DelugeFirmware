@@ -42,34 +42,73 @@ def _includes(path: Path) -> list[str]:
     ]
 
 
+def _resolve(
+    root: Path,
+    layers: check_layers.Config,
+    including: Path,
+    name: str,
+    extra: tuple[str, ...],
+    by_suffix: dict[str, list[str]],
+) -> Path | None:
+    found = check_layers.resolve(root, layers, including, name)
+    if found is not None:
+        return found
+    for base in extra:
+        candidate = root / base / name
+        if candidate.is_file():
+            return candidate.resolve()
+    # A test tree's own include roots: the one file of the scope the name is a path suffix of.
+    matches = by_suffix.get(name.lstrip("./"), [])
+    return (root / matches[0]).resolve() if len(matches) == 1 else None
+
+
+def _suffix_index(scope: list[str]) -> dict[str, list[str]]:
+    index: dict[str, list[str]] = {}
+    for rel in scope:
+        parts = rel.split("/")
+        for i in range(len(parts)):
+            index.setdefault("/".join(parts[i:]), []).append(rel)
+    return index
+
+
+def includers(
+    repo: Path,
+    layers: check_layers.Config,
+    scope: list[str],
+    extra_roots: tuple[str, ...] = (),
+) -> dict[str, set[str]]:
+    """Each file of ours that a file of @p scope includes, mapped to the files of @p scope that include it directly.
+    An include resolves as check_layers resolves a quoted one (beside the includer, then under each include root),
+    whichever delimiters it is written with, then under @p extra_roots, then as the one file of @p scope it is a path
+    suffix of; one naming no file of ours (a standard header) adds nothing."""
+    root = repo.resolve()
+    by_suffix = _suffix_index(scope)
+    found: dict[str, set[str]] = {}
+    for rel in scope:
+        path = root / rel
+        for name in _includes(path):
+            resolved = _resolve(root, layers, path, name, extra_roots, by_suffix)
+            if resolved is not None and resolved.is_relative_to(root):
+                found.setdefault(check_layers.relative(root, resolved), set()).add(rel)
+    return found
+
+
 def reach(
     repo: Path,
     layers: check_layers.Config,
     scope: list[str],
     changed: list[str],
     facades: frozenset[str],
+    extra_roots: tuple[str, ...] = (),
 ) -> list[str]:
-    """The files of @p scope that @p changed reaches, sorted. An include resolves as check_layers resolves a quoted
-    one (beside the includer, then under each include root), whichever delimiters it is written with; one naming no
-    file of ours (a standard header) adds nothing."""
-    root = repo.resolve()
-    in_scope = set(scope)
-    includers: dict[str, set[str]] = {}
-    for rel in scope:
-        path = root / rel
-        for name in _includes(path):
-            resolved = check_layers.resolve(root, layers, path, name)
-            if resolved is not None and resolved.is_relative_to(root):
-                includers.setdefault(check_layers.relative(root, resolved), set()).add(
-                    rel
-                )
-
-    reached = {c for c in changed if c in in_scope}
+    """The files of @p scope that @p changed reaches, sorted."""
+    graph = includers(repo, layers, scope, extra_roots)
+    reached = {c for c in changed if c in set(scope)}
     queue = [c for c in changed if Path(c).suffix in HEADER_SUFFIXES]
     seen = set(queue)
     while queue:
         header = queue.pop()
-        for rel in includers.get(header, ()):
+        for rel in graph.get(header, ()):
             reached.add(rel)
             if rel in facades and rel not in seen:
                 seen.add(rel)
