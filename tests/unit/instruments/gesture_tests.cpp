@@ -1076,6 +1076,13 @@ public:
 		world.song->xZoom[NAVIGATION_ARRANGEMENT] = zoom;
 		world.song->xScroll[NAVIGATION_ARRANGEMENT] = 0;
 		world.song->lastClipInstanceEnteredStartPos = 0;
+		// The arranger's last pad pressed, which a new instance's clip follows, as at boot: the arranger keeps it
+		// across songs, as it does the instance itself, which a song before this one held.
+		arrangerView.lastInteractedOutputIndex = 0;
+		arrangerView.lastInteractedPos = -1;
+		arrangerView.lastInteractedSection = 0;
+		arrangerView.lastInteractedClipInstance = nullptr;
+		arrangerView.lastInteractedArrangementPos = -1;
 		// The clip last entered, which a song has once one has been, as the tests' world's synth clip is.
 		world.song->setCurrentClip(world.synth_clip);
 		// An audio clip armed records audio when a session plays, which the tests don't build.

@@ -252,9 +252,10 @@ CI's default seeds stop at 200: seed 448 is finding 1.
 ## Harness pitfalls
 
 - **One process, many seeds.** Sequences share the process, so anything a sequence leaves set (a device setting, the
-  clip view's or the automation view's copied automation, a UI open) reaches the next. A scenario's destructor puts
-  back what it changed; `panel::begin()` and `panel::end()` let go of what's held and leave no UI timer due. The leak
-  check at each test's end counts memory left allocated.
+  clip view's or the automation view's copied automation, a UI open, a view's memory of the last pad pressed) reaches
+  the next. A scenario's destructor puts back what it changed, and its setup what a view keeps across songs (the
+  arranger's last instance pressed, which a new instance's clip follows); `panel::begin()` and `panel::end()` let go
+  of what's held and leave no UI timer due. The leak check at each test's end counts memory left allocated.
 - **Undo changes the view.** Read the root UI, never remember it.
 - **The firmware waits for input** in a few places (`yield()`), e.g. the grid for a new clip's type: a gesture makes
   its presses through `inOrder()`, which gives those after a wait while it waits, and back if the wait goes on, as
@@ -321,6 +322,11 @@ These fail fuzzer inputs without a device bug behind them:
   the operators (or free those two as the grain buffer is freed), and release the stem export's name after each test.
 - **Waits that never end.** The menu gestures can start a drum's stem export, which waits for the SD card. The menu
   walker should skip stem export.
+
+A lead, not yet a finding: before the scenarios reset the arranger's last instance pressed, seed 315, run after seeds
+231 to 314, froze with `iiii` on a gold knob turned in the clip view while recording, 300 ms after a row was shortened.
+The earlier seeds had made its new instances 384 ticks long. Seed 315 alone passes, so it hasn't been reproduced from
+a fresh song.
 
 ### The last fuzzer run
 
