@@ -190,6 +190,36 @@ describe played_set_follow(
 		        synth.player().unbind();
 		        deluge::test::make_current(nullptr);
 	        });
+
+	    it(
+	        "a bind leaves a published set's snapshot to the operation's publish", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        deluge::test::make_current(f.song);
+		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
+		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
+		        set_base(patched, params::LOCAL_LPF_FREQ);
+		        const deluge::modulation::LaneSnapshot* const before = patched.published();
+		        expect(before).not_().to_be_null();
+		        // An edit the operation has not published yet: the render keeps playing the snapshot it has
+		        {
+			        deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load};
+			        const int32_t baseline = patched.baselineOf(params::LOCAL_LPF_FREQ);
+			        deluge::project::set_base(*patched.findDocParamForKey(params::LOCAL_LPF_FREQ), baseline, kNewBase);
+		        }
+		        deluge::modulation::markLanesChanged(patched);
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+		                                  PgmChangeSend::NEVER);
+		        synth.bindPlayer();
+		        expect(patched.published()).to_equal(before);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kBase);
+		        // The operation's publish takes the edit
+		        deluge::modulation::publishDirtyLanes(true);
+		        expect(patched.published()).not_().to_equal(before);
+		        synth.player().unbind();
+		        deluge::test::make_current(nullptr);
+	        });
     });
 
 CPPSPEC_SPEC(played_set_follow)

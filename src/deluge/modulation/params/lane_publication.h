@@ -127,6 +127,11 @@ void publishDirtyLanes(bool settle = false);
 /// @return False when out of memory, or when a publish may not happen now.
 bool publishParamManager(ParamManagerForTimeline& manager);
 
+/// @brief [interaction] Publish each collection of @p manager that has no snapshot yet, before a player binds it; one
+///        already published keeps its snapshot until the operation's publish takes its edits.
+/// @return False when out of memory, or when a publish may not happen now.
+bool publishUnpublished(ParamManagerForTimeline& manager);
+
 /// @brief [interaction] The collections of @p song holding a staged or superseded snapshot.
 int32_t stagedSnapshotsLeft(Song& song);
 
@@ -171,6 +176,8 @@ public:
 	static int32_t check(Song& song);
 	/// @brief [interaction] As publishParamManager().
 	static bool publishManager(ParamManagerForTimeline& manager);
+	/// @brief [interaction] As publishUnpublished().
+	static bool publishUnpublished(ParamManagerForTimeline& manager);
 	/// @brief [interaction] As stagedSnapshotsLeft().
 	static int32_t stagedLeft(Song& song);
 

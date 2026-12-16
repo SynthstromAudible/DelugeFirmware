@@ -616,6 +616,22 @@ bool LanePublication::publishManager(ParamManagerForTimeline& manager) {
 	return published;
 }
 
+bool LanePublication::publishUnpublished(ParamManagerForTimeline& manager) {
+	bool published = true;
+	for (ParamCollectionSummary& summary : manager.summaries) {
+		if (summary.paramCollection == nullptr) {
+			break;
+		}
+		if (summary.paramCollection->published() == nullptr) {
+			if (!mayPublish()) {
+				return false;
+			}
+			published = publish(*summary.paramCollection, manager) && published;
+		}
+	}
+	return published;
+}
+
 int32_t LanePublication::stagedLeft(Song& song) {
 	int32_t left = 0;
 	forEachPlayedCollection(song, [&](ParamCollection& collection, ParamManagerForTimeline&) {
@@ -629,6 +645,10 @@ int32_t LanePublication::stagedLeft(Song& song) {
 
 bool publishParamManager(ParamManagerForTimeline& manager) {
 	return LanePublication::publishManager(manager);
+}
+
+bool publishUnpublished(ParamManagerForTimeline& manager) {
+	return LanePublication::publishUnpublished(manager);
 }
 
 int32_t stagedSnapshotsLeft(Song& song) {
