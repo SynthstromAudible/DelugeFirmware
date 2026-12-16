@@ -254,7 +254,7 @@ describe model_targets("a model target's write reaches the record its menu names
 		const MenuContext ctx = clip_root(*synth.song, synth.clip);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, *ctx.addresses.clip};
 		deluge::edits::Context edits{*synth.song, synth.song->project};
-		deluge::edits::SetSetting custom{arp, "arpeggiator/preset", Value::makeScalar("custom")};
+		deluge::edits::SetSetting custom{arp, "arpeggiator/preset", Value::make_text("custom")};
 		expect(deluge::edits::apply(edits, custom)).to_equal(Error::NONE);
 		expect(static_cast<int>(ports.tracks->arp_preset(arp))).to_equal(6);
 	});

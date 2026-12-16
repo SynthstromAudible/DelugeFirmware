@@ -151,14 +151,14 @@ void writeMember(Serializer& out, std::string_view tag, Value members) {
 	if (members.entries().empty()) {
 		return;
 	}
-	Value member = Value::makeMap();
+	Value member = Value::make_map();
 	member.set(std::string{tag}, std::move(members));
 	out.writeValue(member);
 }
 
 void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value patched = Value::makeMap();
-	Value unpatched = Value::makeMap();
+	Value patched = Value::make_map();
+	Value unpatched = Value::make_map();
 	for (const auto& [id, value] : baselines.params) {
 		const plugin::ParamInfo* info = plugin::find_param(classic::kParams, id);
 		if (value == 0) {
@@ -169,10 +169,10 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 			continue;
 		}
 		Value& tag = runtimeIndexOf(params::Kind::Patched, id).has_value() ? patched : unpatched;
-		tag.set(std::string{info->file_name}, Value::makeNumber(value));
+		tag.set(std::string{info->file_name}, Value::make_integer(value));
 	}
-	Value cables = Value::makeMap();
-	Value polarities = Value::makeMap();
+	Value cables = Value::make_map();
+	Value polarities = Value::make_map();
 	for (const auto& [depth, route] : baselines.routes) {
 		const std::string key = routeKey(depth);
 		if (key.empty()) {
@@ -182,11 +182,11 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 			continue;
 		}
 		if (route.amount != 0) {
-			cables.set(key, Value::makeNumber(route.amount));
+			cables.set(key, Value::make_integer(route.amount));
 		}
 		const auto polarity = static_cast<classic::Polarity>(route.polarity);
 		if (polarity != classic::Polarity::Bipolar) {
-			polarities.set(key, Value::makeScalar(std::string{classic::to_string(polarity)}));
+			polarities.set(key, Value::make_text(std::string{classic::to_string(polarity)}));
 		}
 	}
 	writeMember(out, kPatchedTag, std::move(patched));
@@ -196,7 +196,7 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 }
 
 void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value unpatched = Value::makeMap();
+	Value unpatched = Value::make_map();
 	for (const auto& [id, value] : baselines.params) {
 		const plugin::ParamInfo* info = plugin::find_param(host::chains::kParams, id);
 		if (value == 0) {
@@ -206,16 +206,16 @@ void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baseline
 			skippedBaseline();
 			continue;
 		}
-		unpatched.set(std::string{info->file_name}, Value::makeNumber(value));
+		unpatched.set(std::string{info->file_name}, Value::make_integer(value));
 	}
 	writeMember(out, kUnpatchedTag, std::move(unpatched));
 }
 
 void writeMidiBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value ccs = Value::makeMap();
+	Value ccs = Value::make_map();
 	for (const auto& [cc, value] : baselines.ccs) {
 		if (value != 0) {
-			ccs.set("p" + std::to_string(cc), Value::makeNumber(value));
+			ccs.set("p" + std::to_string(cc), Value::make_integer(value));
 		}
 	}
 	writeMember(out, kMidiTag, std::move(ccs));
@@ -345,7 +345,7 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 	}
 	if (LayeredRead* read = in.layeredRead(); read != nullptr) {
 		const Value* map = storage::treeReaderOf(in).currentValue();
-		if (map != nullptr && map->isMap()) {
+		if (map != nullptr && map->is_map()) {
 			readTag(tagName, *map, holder, read->by_holder[key], read->named_by_holder[key]);
 		}
 	}

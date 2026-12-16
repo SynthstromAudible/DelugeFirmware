@@ -83,6 +83,7 @@ path = "plugin"
 
 [[directory]]
 path = "serialization"
+clean = true
 
 [[directory]]
 path = "storage"
@@ -256,6 +257,7 @@ may_include = [
 name = "serialization"
 root = "src/serialization"
 prefix = "serialization/"
+clean = true
 may_include = [
     "base/panic.h",
 ]

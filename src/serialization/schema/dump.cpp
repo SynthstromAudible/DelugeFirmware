@@ -15,11 +15,11 @@ struct Overloaded : Fs... {
 };
 
 Value text(std::string_view value) {
-	return Value::makeScalar(std::string{value});
+	return Value::make_text(std::string{value});
 }
 
 Value literal(bool value) {
-	return Value::makeScalar(value ? "true" : "false", ScalarKind::LITERAL);
+	return Value::make_bool(value);
 }
 
 class Describer {
@@ -29,11 +29,11 @@ public:
 			return;
 		}
 		seen_.push_back(&desc);
-		Value fields = Value::makeArray();
+		Value fields = Value::make_array();
 		for (const FieldDesc& field : desc.fields) {
 			fields.append(describe_field(field));
 		}
-		Value entry = Value::makeMap();
+		Value entry = Value::make_map();
 		entry.set("name", text(desc.name));
 		entry.set("open", literal(desc.extras != nullptr));
 		entry.set("fields", std::move(fields));
@@ -44,7 +44,7 @@ public:
 
 private:
 	Value describe_field(const FieldDesc& field) {
-		Value entry = Value::makeMap();
+		Value entry = Value::make_map();
 		if (!field.key.empty()) {
 			entry.set("key", text(field.key));
 		}
@@ -53,7 +53,7 @@ private:
 			               entry.set("kind", text("scalar"));
 			               if (!shape.rule.words.empty()) {
 				               entry.set("form", text("word"));
-				               Value words = Value::makeArray();
+				               Value words = Value::make_array();
 				               for (std::string_view word : shape.rule.words) {
 					               words.append(text(word));
 				               }
@@ -62,11 +62,11 @@ private:
 			               }
 			               entry.set("form", text(shape.codec->form));
 			               if (shape.codec->form == "integer") {
-				               entry.set("min", Value::makeNumber(shape.rule.min));
-				               entry.set("max", Value::makeNumber(shape.rule.max));
+				               entry.set("min", Value::make_integer(shape.rule.min));
+				               entry.set("max", Value::make_integer(shape.rule.max));
 			               }
 			               if (shape.codec->form == "hex") {
-				               entry.set("bytes", Value::makeNumber(shape.rule.max)); // a byte array's length
+				               entry.set("bytes", Value::make_integer(shape.rule.max)); // a byte array's length
 			               }
 		               },
 		               [&](const RecordShape& shape) {
@@ -84,7 +84,7 @@ private:
 		               [&](const ListShape& shape) {
 			               entry.set("kind", text("list"));
 			               if (shape.ops->capacity != std::numeric_limits<std::size_t>::max()) {
-				               entry.set("capacity", Value::makeNumber(static_cast<int64_t>(shape.ops->capacity)));
+				               entry.set("capacity", Value::make_integer(static_cast<int64_t>(shape.ops->capacity)));
 			               }
 			               if (!shape.id_key.empty()) {
 				               entry.set("idKey", text(shape.id_key));
@@ -96,10 +96,10 @@ private:
 		               },
 		               [&](const VariantShape& shape) {
 			               entry.set("kind", text("variant"));
-			               Value alternatives = Value::makeArray();
+			               Value alternatives = Value::make_array();
 			               for (const Alternative& alternative : shape.variant->alternatives) {
 				               record(*alternative.record);
-				               Value described = Value::makeMap();
+				               Value described = Value::make_map();
 				               described.set("word", text(alternative.word));
 				               described.set("record", text(alternative.record->name));
 				               alternatives.append(std::move(described));
@@ -109,7 +109,7 @@ private:
 		               [&](const PluginShape& shape) {
 			               entry.set("kind", text("plugin"));
 			               entry.set("plugin", text(shape.ops->name));
-			               entry.set("version", Value::makeNumber(shape.ops->version));
+			               entry.set("version", Value::make_integer(shape.ops->version));
 		               },
 		           },
 		           field.shape);
@@ -117,7 +117,7 @@ private:
 	}
 
 	std::vector<const RecordDesc*> seen_;
-	Value records_ = Value::makeArray();
+	Value records_ = Value::make_array();
 };
 
 } // namespace
@@ -127,8 +127,8 @@ Value dump_schema(std::span<const RecordDesc* const> roots, uint32_t revision) {
 	for (const RecordDesc* root : roots) {
 		describer.record(*root);
 	}
-	Value dump = Value::makeMap();
-	dump.set("revision", Value::makeNumber(revision));
+	Value dump = Value::make_map();
+	dump.set("revision", Value::make_integer(revision));
 	dump.set("records", std::move(describer).take());
 	return dump;
 }

@@ -88,7 +88,7 @@ std::string written(Write write) {
 
 /// @brief @p xml's `columnControls` read into fresh columns.
 std::optional<KeyboardColumnsState> read_back(std::string_view xml) {
-	const std::optional<deluge::serialization::Value> tree = deluge::serialization::parseXml(xml);
+	const std::optional<deluge::serialization::Value> tree = deluge::serialization::parse_xml(xml);
 	const deluge::serialization::Value* song = tree ? tree->find("song") : nullptr;
 	const deluge::serialization::Value* tag = song != nullptr ? song->find("columnControls") : nullptr;
 	if (tag == nullptr) {
@@ -133,7 +133,7 @@ std::string written_json(Write write) {
 
 /// @brief @p json's `columnControls` read into fresh columns, or nothing when @p json does not parse.
 std::optional<KeyboardColumnsState> read_back_json(std::string_view json) {
-	const std::optional<deluge::serialization::Value> tree = deluge::serialization::parseJson(json);
+	const std::optional<deluge::serialization::Value> tree = deluge::serialization::parse_json(json);
 	const deluge::serialization::Value* song = tree ? tree->find("song") : nullptr;
 	const deluge::serialization::Value* tag = song != nullptr ? song->find("columnControls") : nullptr;
 	if (tag == nullptr) {

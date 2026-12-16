@@ -54,7 +54,7 @@ void take_relative(DocAutoParam read, DocAutoParam& lane) {
 /// layered lane (a map). An empty value, or a layered string or lane it cannot read, leaves it; the lane keeps its
 /// kind (tempo's nodes are absolute).
 std::expected<void, AutomationError> read_lane(const Value& value, int32_t up_to, DocAutoParam& lane) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		auto layered = decode_layered_lane(value, up_to);
 		if (!layered) {
 			return layered.error() == AutomationError::OutOfMemory ? std::unexpected(AutomationError::OutOfMemory)
@@ -170,7 +170,7 @@ DocParamManager new_store(const ParamRead& read) {
 
 std::expected<void, AutomationError> decode_params(const Value& element, const ParamRead& read,
                                                    DocParamManager& store) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return {};
 	}
 	const auto names = read.naming != nullptr ? read.naming->elements : std::span<const plugin::ParamElementName>{};
@@ -184,7 +184,7 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 		if (key == kLayeredPatchedTag || key == kLayeredUnpatchedTag) {
 			// That group is a sound's alone: the engine passes over a kit's or audio track's
 			const bool is_sound = read.naming != nullptr && read.naming->plugin == plugin::kDelugeInstrument;
-			if (!value.isMap() || (key == kLayeredPatchedTag && !is_sound)) {
+			if (!value.is_map() || (key == kLayeredPatchedTag && !is_sound)) {
 				continue;
 			}
 			for (const auto& [member, leaf] : value.entries()) {
@@ -197,7 +197,7 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			continue;
 		}
 		if (plugin::is_element_group(names, key)) {
-			if (!value.isMap()) {
+			if (!value.is_map()) {
 				continue;
 			}
 			for (const auto& [member, leaf] : value.entries()) {
@@ -230,7 +230,7 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 
 std::expected<void, AutomationError> decode_expression(const Value& element, int32_t up_to, bool flat_too,
                                                        DocParamManager& store) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return {};
 	}
 	const auto read_named = [&](std::string_view key, const Value& value) -> std::expected<void, AutomationError> {
@@ -244,7 +244,7 @@ std::expected<void, AutomationError> decode_expression(const Value& element, int
 	};
 	for (const auto& [key, value] : element.entries()) {
 		if (key == "expressionData") {
-			if (value.isMap()) {
+			if (value.is_map()) {
 				for (const auto& [name, leaf] : value.entries()) {
 					if (auto done = read_named(name, leaf); !done) {
 						return done;
@@ -264,7 +264,7 @@ std::expected<void, AutomationError> decode_expression(const Value& element, int
 std::expected<void, AutomationError> decode_midi_params(const Value& midiParams, const FirmwareVersion& firmware,
                                                         int32_t up_to, int32_t loop_length, DocParamManager& store) {
 	for (const Value* param : serialization::elements_named(midiParams, "param")) {
-		if (!param->isMap()) {
+		if (!param->is_map()) {
 			continue;
 		}
 		// Where the next `value` goes, as the `cc`s read so far name it.

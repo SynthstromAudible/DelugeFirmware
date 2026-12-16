@@ -37,10 +37,10 @@ inline constexpr std::array kPresetFields{
 
 } // namespace song_detail
 
-inline constexpr sch::RecordDesc kSongDesc = sch::open_record<&SongDocument::extras>("song", song_detail::kSongFields);
+inline constexpr sch::RecordDesc kSongDesc = sch::open_record<&SongDocument::extras, song_detail::kSongFields>("song");
 inline constexpr sch::Schema<SongDocument> kSongSchema{&kSongDesc};
 inline constexpr sch::RecordDesc kPresetDesc =
-    sch::open_record<&PresetDocument::extras>("preset", song_detail::kPresetFields);
+    sch::open_record<&PresetDocument::extras, song_detail::kPresetFields>("preset");
 inline constexpr sch::Schema<PresetDocument> kPresetSchema{&kPresetDesc};
 
 } // namespace deluge::project::schema

@@ -106,21 +106,21 @@ static_assert(std::to_underlying(GateType::V_TRIG) == 0 && std::to_underlying(Ga
 
 /// @brief A BOOL row's file form.
 Value flag(bool on) {
-	return Value::makeNumber(on ? 1 : 0);
+	return Value::make_integer(on ? 1 : 0);
 }
 
 /// @brief A CHOICE row's file form for choice @p index: its word, or, for an index the row has no choice at (a value
 ///        the device's flash held that no menu offers), the index itself as a number, which the port's read clamps.
 Value choice(const SettingInfo& row, int64_t index) {
 	return index >= 0 && static_cast<size_t>(index) < row.choices.size()
-	           ? Value::makeScalar(std::string{row.choices[static_cast<size_t>(index)]})
-	           : Value::makeNumber(index);
+	           ? Value::make_text(std::string{row.choices[static_cast<size_t>(index)]})
+	           : Value::make_integer(index);
 }
 
 /// @brief An INTEGER row's file form: the value as the device holds it, which the port reads unclamped, as the menu's
 ///        number widget shows a value past its range until a turn clamps it.
 Value number(int64_t value) {
-	return Value::makeNumber(value);
+	return Value::make_integer(value);
 }
 
 /// @brief A BOOL row the device holds as one `bool`, whose store does nothing more. The audio tier and the clock read
@@ -827,7 +827,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 			}
 		}
 		D_PRINTLN("device setting %.*s has no home", static_cast<int>(row.path.size()), row.path.data());
-		return Value::makeNumber(row.default_value);
+		return Value::make_integer(row.default_value);
 	}
 
 	[[nodiscard]] DeviceWrite store(const SettingInfo& row, const Value& value) override {

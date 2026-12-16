@@ -153,14 +153,14 @@ deluge::serialization::Value withLeaf(const deluge::serialization::Value& tree, 
                                       deluge::serialization::Value leaf) {
 	const size_t slash = path.find('/');
 	const std::string_view key = path.substr(0, slash);
-	const deluge::serialization::Value* held = tree.isMap() ? tree.find(key) : nullptr;
+	const deluge::serialization::Value* held = tree.is_map() ? tree.find(key) : nullptr;
 	deluge::serialization::Value value =
 	    slash == std::string_view::npos ? std::move(leaf)
-	                                    : withLeaf(held != nullptr ? *held : deluge::serialization::Value::makeMap(),
+	                                    : withLeaf(held != nullptr ? *held : deluge::serialization::Value::make_map(),
 	                                               path.substr(slash + 1), std::move(leaf));
-	deluge::serialization::Value out = deluge::serialization::Value::makeMap();
+	deluge::serialization::Value out = deluge::serialization::Value::make_map();
 	bool placed = false;
-	if (tree.isMap()) {
+	if (tree.is_map()) {
 		for (const auto& [name, entry] : tree.entries()) {
 			if (name == key) {
 				out.set(name, std::move(value));

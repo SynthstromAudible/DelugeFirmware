@@ -630,7 +630,7 @@ bool InstrumentLoad::stepParse() {
 	}
 	if (active_.clone) {
 		deluge::edits::trackSettingFor(*newInstrument_, "name",
-		                               deluge::serialization::Value::makeScalar(std::string{decision_.clonedName}));
+		                               deluge::serialization::Value::make_text(std::string{decision_.clonedName}));
 		newInstrument_->editedByUser = true;
 	}
 

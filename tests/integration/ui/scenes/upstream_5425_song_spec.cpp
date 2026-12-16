@@ -639,7 +639,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			for (int c = 0; c < 2; ++c) {
 				const std::size_t start = xml.find("<soundParams>", nth_element(xml, "instrumentClip", c));
 				const std::size_t end = xml.find("</soundParams>", start) + std::string_view{"</soundParams>"}.size();
-				const auto tree = deluge::serialization::parseXml(xml.substr(start, end - start));
+				const auto tree = deluge::serialization::parse_xml(xml.substr(start, end - start));
 				const project::ParamRead read{.naming = &classic::kNaming, .arp = std::nullopt, .up_to = kLength,
 				                              .plugins = nullptr};
 				project::DocParamManager store = project::new_store(read);

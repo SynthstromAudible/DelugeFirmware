@@ -98,7 +98,7 @@ void closeGate() {
 /// Set the target source's repeat mode through its setting Edit.
 void setClaimRepeatMode(const SoundTarget& target, SampleRepeatMode mode) {
 	deluge::edits::settingFor(*target.sound, deluge::edits::oscSettingPath(target.sourceIndex, "loopMode"),
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(mode)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(mode)));
 }
 
 /// Record the target source's ranges as the claim left them.
@@ -122,7 +122,8 @@ void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName
 	        == SampleRepeatMode::Once
 	    && (strcasestr(fileName, "kick") || strcasestr(fileName, "bd"))) {
 		deluge::edits::routingSettingFor(
-		    *drum, "sideChainSend", deluge::serialization::Value::makeNumber(deluge::project::SoundRouting::kFullSend));
+		    *drum, "sideChainSend",
+		    deluge::serialization::Value::make_integer(deluge::project::SoundRouting::kFullSend));
 	}
 }
 
@@ -435,7 +436,7 @@ bool SampleClaim::stepDecideSample() {
 		autoDetectSideChainSending(drum, current_.target.sourceIndex, current_.enteredText.c_str());
 
 		// Give Drum no name, momentarily. We don't want it to show up when we're searching for duplicates
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(""));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(""));
 
 		std::string newName = current_.enteredText;
 
@@ -449,7 +450,7 @@ bool SampleClaim::stepDecideSample() {
 		}
 
 		deluge::edits::laneSettingFor(*drum, "name",
-		                              deluge::serialization::Value::makeScalar(std::string{newName.c_str()}));
+		                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 	}
 
 	// If a synth...

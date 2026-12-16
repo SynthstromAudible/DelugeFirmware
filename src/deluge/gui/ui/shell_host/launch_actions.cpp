@@ -90,14 +90,14 @@ public:
 			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-				                           serialization::Value::makeNumber(0));
+				                           serialization::Value::make_integer(0));
 				currentSong->defaultAudioClipOverdubOutputCloning = 0;
 			}
 			return true;
 		}
 		if (clip->type == ClipType::AUDIO && !static_cast<AudioClip*>(clip)->overdubsShouldCloneOutput) {
 			edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-			                           serialization::Value::makeNumber(1));
+			                           serialization::Value::make_integer(1));
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}

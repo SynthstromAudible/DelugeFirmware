@@ -138,22 +138,22 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 		e.sidechain.sync_level = deluge::plugin::sync_level_from_index(number);
 	}
 	else if (path == "audioCompressor/attack") {
-		e.compressor.attack = number;
+		e.compressor.attack = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/release") {
-		e.compressor.release = number;
+		e.compressor.release = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/thresh") {
-		e.compressor.threshold = number;
+		e.compressor.threshold = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/ratio") {
-		e.compressor.ratio = number;
+		e.compressor.ratio = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/compHPF") {
-		e.compressor.sidechain_hpf = number;
+		e.compressor.sidechain_hpf = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/compBlend") {
-		e.compressor.blend = number;
+		e.compressor.blend = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "stutter/quantized") {
 		e.stutter.quantized = on;

@@ -103,14 +103,14 @@ public:
 
 	static constexpr PluginDescriptor descriptor() { return {.id = PluginId{"spec.gain"}, .kind = PluginKind::Effect}; }
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("gain", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.gain)));
-		map.set("mix", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.mix)));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("gain", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.gain)));
+		map.set("mix", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.mix)));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("gain"))) {
@@ -206,13 +206,13 @@ public:
 		return {.id = PluginId{"spec.ringer"}, .kind = PluginKind::Effect};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("mix", deluge::serialization::Value::makeNumber(std::bit_cast<uint32_t>(state.mix)));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("mix", deluge::serialization::Value::make_integer(std::bit_cast<uint32_t>(state.mix)));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		if (const auto bits = deluge::serialization::int_of(value.find("mix"))) {

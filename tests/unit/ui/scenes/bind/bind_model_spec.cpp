@@ -52,16 +52,16 @@ describe bind_model("a model target", ${
 			Addresses where;
 		};
 		const Case cases[] = {
-		    {{SettingGroupId::SONG, deluge::project::SongAddress{}}, "reverb/roomSize", Value::makeNumber(1073741824), {}},
-		    {{SettingGroupId::INSTRUMENT_DEVICE, kCvTrack}, "cv2Source", Value::makeNumber(3),
+		    {{SettingGroupId::SONG, deluge::project::SongAddress{}}, "reverb/roomSize", Value::make_integer(1073741824), {}},
+		    {{SettingGroupId::INSTRUMENT_DEVICE, kCvTrack}, "cv2Source", Value::make_integer(3),
 		     {.track = kCvTrack, .instrument = Instrument::Cv}},
-		    {{SettingGroupId::CLIP_VALUES, kMidiClip}, "midiPGM", Value::makeNumber(17),
+		    {{SettingGroupId::CLIP_VALUES, kMidiClip}, "midiPGM", Value::make_integer(17),
 		     {.clip = kMidiClip, .track = kMidiTrack, .instrument = Instrument::Midi}},
-		    {{SettingGroupId::AUDIO_CLIP, kAudioClip}, "reversed", Value::makeNumber(1),
+		    {{SettingGroupId::AUDIO_CLIP, kAudioClip}, "reversed", Value::make_integer(1),
 		     {.clip = kAudioClip, .track = kAudioTrack, .instrument = Instrument::Audio}},
-		    {{SettingGroupId::NOTE_ROW, kSoundRow}, "bendRange", Value::makeNumber(5),
+		    {{SettingGroupId::NOTE_ROW, kSoundRow}, "bendRange", Value::make_integer(5),
 		     {.clip = kKitClip, .note_row = kSoundRow, .instrument = Instrument::Kit}},
-		    {{SettingGroupId::CLIP_ARP, kSynthClip}, "arpeggiator/numOctaves", Value::makeNumber(3),
+		    {{SettingGroupId::CLIP_ARP, kSynthClip}, "arpeggiator/numOctaves", Value::make_integer(3),
 		     {.clip = kSynthClip, .instrument = Instrument::Synth}},
 		};
 		for (const Case& c : cases) {
@@ -75,7 +75,7 @@ describe bind_model("a model target", ${
 	it("reads a kit lane's arp, not its kit clip's, when the addresses name the lane", _ {
 		ModelFixture f;
 		const auto octaves = [&](const SettingAddress& address, int64_t n) {
-			expect(deluge::project::write_setting(f.song, address, "arpeggiator/numOctaves", Value::makeNumber(n)))
+			expect(deluge::project::write_setting(f.song, address, "arpeggiator/numOctaves", Value::make_integer(n)))
 			    .to_be_true();
 		};
 		octaves({SettingGroupId::CLIP_ARP, kKitClip}, 2);
@@ -103,7 +103,7 @@ describe bind_model("a model target", ${
 		const Addresses row{.clip = kKitClip, .note_row = kSoundRow, .instrument = Instrument::Kit};
 		expect(shown(SettingGroupId::NOTE_ROW, "bendRange", row)).to_equal(kDeviceBendRange); // a drum's starts at main
 		expect(deluge::project::write_setting(f.song, {SettingGroupId::CLIP_VALUES, kMidiClip}, "bendRange",
-		                                      Value::makeNumber(12)))
+		                                      Value::make_integer(12)))
 		    .to_be_true();
 		expect(shown(SettingGroupId::CLIP_VALUES, "bendRange", midi)).to_equal(12);
 	});
@@ -169,7 +169,7 @@ describe bind_model("a model target", ${
 	it("reads an audio clip's own row for a sound setting an audio clip also has", _ {
 		ModelFixture f;
 		expect(deluge::project::write_setting(f.song, {SettingGroupId::AUDIO_CLIP, kAudioClip}, "priority",
-		                                      Value::makeScalar("2")))
+		                                      Value::make_text("2")))
 		    .to_be_true();
 		const Target priority{.kind = Target::Kind::SOUND, .path = "voicePriority", .audio_clip_path = "priority"};
 		const auto shown = view(priority, &f.song,

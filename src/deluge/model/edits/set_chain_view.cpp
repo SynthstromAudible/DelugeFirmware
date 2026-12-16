@@ -14,7 +14,7 @@ Error SetChainView::apply(Context& ctx) {
 	const deluge::project::FxChain* chain = ctx.model.resolveChain(chain_);
 	const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainAt(chain_, ctx.song);
 	if (chain == nullptr || !owner || owner->view->model() != &ctx.model || owner->view->address() != chain_
-	    || !value_.isScalar()) {
+	    || !value_.is_scalar()) {
 		return Error::UNSPECIFIED;
 	}
 	// A word is taken only when it names a value.

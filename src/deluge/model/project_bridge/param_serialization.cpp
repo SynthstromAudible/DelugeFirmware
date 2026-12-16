@@ -93,7 +93,7 @@ void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane
 		// A lane is its offset from its owner's baseline and its nodes' offsets; one that holds neither is no entry.
 		// An override is a value a live control holds for an automated param, which a layer saves as its clip's.
 		if (always || held(lane)) {
-			deluge::serialization::Value member = deluge::serialization::Value::makeMap();
+			deluge::serialization::Value member = deluge::serialization::Value::make_map();
 			member.set(name, encode_layered_lane(lane, writeAutomation));
 			out.writeValue(member);
 		}

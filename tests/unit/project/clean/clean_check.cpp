@@ -33,13 +33,13 @@ void differences(const Value& a, const Value& b, const std::string& path, std::v
 		found.push_back(path);
 		return;
 	}
-	if (a.isScalar()) {
+	if (a.is_scalar()) {
 		if (!(a == b)) {
 			found.push_back(path);
 		}
 		return;
 	}
-	if (a.isArray()) {
+	if (a.is_array()) {
 		if (a.items().size() != b.items().size()) {
 			found.push_back(path);
 			return;
@@ -117,7 +117,7 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 		return std::unexpected("its model changed through the clean format");
 	}
 	const std::string text = serialization::write_json(rewrote);
-	auto again = decode(*serialization::parseJson(text));
+	auto again = decode(*serialization::parse_json(text));
 	if (!again || !again->report.empty() || serialization::write_json(encode(again->value)) != text) {
 		return std::unexpected("a second clean save does not read back the same");
 	}
@@ -127,7 +127,7 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 } // namespace
 
 std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool is_json, const CleanFaults& faults) {
-	auto parsed = is_json ? serialization::parseJson(text) : serialization::parseXml(text);
+	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -139,7 +139,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 	if (faults.on_encoded) {
 		faults.on_encoded(clean);
 	}
-	auto back = decode_clean(*serialization::parseJson(serialization::write_json(clean)), plugins());
+	auto back = decode_clean(*serialization::parse_json(serialization::write_json(clean)), plugins());
 	if (!back) {
 		return std::unexpected("its clean save does not load, at " + back.error().path);
 	}
@@ -164,7 +164,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 	const auto decode_preset = [](const Value& root) { return decode_preset_clean(root, plugins()); };
 	for (const SongDocument::OutputEntry& entry : legacy->output_order) {
 		const PresetDocument preset = extract_preset(*legacy, entry.id);
-		auto read = decode_preset(*serialization::parseJson(serialization::write_json(encode_preset(preset))));
+		auto read = decode_preset(*serialization::parse_json(serialization::write_json(encode_preset(preset))));
 		if (!read) {
 			return std::unexpected("output " + std::to_string(entry.id) + " as a preset does not load, at "
 			                       + read.error().path);
@@ -182,7 +182,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 }
 
 std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json) {
-	auto parsed = is_json ? serialization::parseJson(text) : serialization::parseXml(text);
+	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -196,7 +196,7 @@ std::expected<CleanSummary, std::string> check_clean_preset(std::string_view tex
 		return encode_preset_clean(preset, kMagnitude, kFirmware, plugins());
 	};
 	const auto decode = [](const Value& root) { return decode_preset_clean(root, plugins()); };
-	auto back = decode(*serialization::parseJson(serialization::write_json(encode(*legacy))));
+	auto back = decode(*serialization::parse_json(serialization::write_json(encode(*legacy))));
 	if (!back) {
 		return std::unexpected("its clean save does not load, at " + back.error().path);
 	}

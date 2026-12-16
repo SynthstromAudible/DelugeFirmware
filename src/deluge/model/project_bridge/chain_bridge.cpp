@@ -209,7 +209,7 @@ void auditEffectWrite(const deluge::effects::EffectStates& before, deluge::effec
 	deluge::serialization::Value leaf = value;
 	if (path.ends_with("/syncLevel")) {
 		const int32_t level = deluge::serialization::int_of(&value).value_or(0);
-		leaf = deluge::serialization::Value::makeNumber(deluge::plugin::sync_level_to_file(level, tick_magnitude));
+		leaf = deluge::serialization::Value::make_integer(deluge::plugin::sync_level_to_file(level, tick_magnitude));
 	}
 	deluge::effects::EffectStates treeWay = before;
 	for (deluge::effects::SlotEntries& slot : deluge::effects::encode_chain(before, home, context)) {

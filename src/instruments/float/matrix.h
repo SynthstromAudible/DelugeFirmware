@@ -429,7 +429,7 @@ inline constexpr std::array<std::string_view, 3> kPolarityNames{"asIs", "bipolar
 inline constexpr std::array<std::string_view, 2> kScopeNames{"part", "layer"};
 /// @p f in thousandths, as files hold whole numbers.
 [[nodiscard]] inline serialization::Value thousandths(float f) {
-	return serialization::Value::makeNumber(static_cast<int64_t>(f * 1000.f + (f < 0.f ? -0.5f : 0.5f)));
+	return serialization::Value::make_integer(static_cast<int64_t>(f * 1000.f + (f < 0.f ? -0.5f : 0.5f)));
 }
 } // namespace detail
 
@@ -437,19 +437,19 @@ inline constexpr std::array<std::string_view, 2> kScopeNames{"part", "layer"};
 /// and a depth cable's target as their depth params' names, the curve in thousandths.
 template <class R, class Layer>
 [[nodiscard]] serialization::Value encode_cables(const Layer& layer) {
-	auto out = serialization::Value::makeArray();
+	auto out = serialization::Value::make_array();
 	for (std::size_t c = 0; c < layer.cable_count; ++c) {
 		const mf::Cable& cable = layer.cables[c];
-		auto v = serialization::Value::makeMap();
+		auto v = serialization::Value::make_map();
 		v.set("source",
-		      serialization::Value::makeScalar(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
-		v.set("target", serialization::Value::makeScalar(slot_param(cable.target) && !cable.to_depth
-		                                                     ? detail::slot_target_name(layer.slots, cable.target)
-		                                                     : std::string{detail::target_name<R>(cable)}));
-		v.set("slot", serialization::Value::makeScalar(std::string{detail::kDepthNames[cable.slot]}));
-		v.set("polarity", serialization::Value::makeScalar(
-		                      std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
-		v.set("invert", serialization::Value::makeNumber(cable.invert ? 1 : 0));
+		      serialization::Value::make_text(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
+		v.set("target", serialization::Value::make_text(slot_param(cable.target) && !cable.to_depth
+		                                                    ? detail::slot_target_name(layer.slots, cable.target)
+		                                                    : std::string{detail::target_name<R>(cable)}));
+		v.set("slot", serialization::Value::make_text(std::string{detail::kDepthNames[cable.slot]}));
+		v.set("polarity",
+		      serialization::Value::make_text(std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
+		v.set("invert", serialization::Value::make_integer(cable.invert ? 1 : 0));
 		v.set("curve", detail::thousandths(cable.curve));
 		out.append(std::move(v));
 	}
@@ -461,7 +461,7 @@ template <class R, class Layer>
 /// this build does not know is dropped: its params are unknown.
 template <class R, class Layer>
 [[nodiscard]] bool decode_cables(const serialization::Value& value, Layer& layer) {
-	if (!value.isArray() || value.items().size() > mf::kMaxCables) {
+	if (!value.is_array() || value.items().size() > mf::kMaxCables) {
 		return false;
 	}
 	std::array<mf::Cable, mf::kMaxCables> cables{};
@@ -515,10 +515,10 @@ template <class R, class Layer>
 /// @return @p layer's LFOs: `[{"scope", "trigger", "sync", "feel", "shape", "phase"}]`, the phase in thousandths.
 template <class Layer>
 [[nodiscard]] serialization::Value encode_lfos(const Layer& layer) {
-	auto out = serialization::Value::makeArray();
+	auto out = serialization::Value::make_array();
 	for (const mf::LfoSettings& lfo : layer.lfos) {
-		auto v = serialization::Value::makeMap();
-		const auto word = [](std::string_view w) { return serialization::Value::makeScalar(std::string{w}); };
+		auto v = serialization::Value::make_map();
+		const auto word = [](std::string_view w) { return serialization::Value::make_text(std::string{w}); };
 		v.set("scope", word(detail::kScopeNames[std::to_underlying(lfo.scope)]));
 		v.set("trigger", word(mf::kLfoTriggerNames[std::to_underlying(lfo.trigger)]));
 		v.set("sync", word(mf::kLfoSyncNames[std::to_underlying(lfo.sync)]));
@@ -534,7 +534,7 @@ template <class Layer>
 /// unchanged) on a word it does not know.
 template <class Layer>
 [[nodiscard]] bool decode_lfos(const serialization::Value& value, Layer& layer) {
-	if (!value.isArray()) {
+	if (!value.is_array()) {
 		return false;
 	}
 	auto lfos = layer.lfos;
@@ -573,17 +573,17 @@ template <class Layer>
 /// "legato"}]`, the curves in thousandths of an octave.
 template <class Layer>
 [[nodiscard]] serialization::Value encode_envelopes(const Layer& layer) {
-	auto out = serialization::Value::makeArray();
+	auto out = serialization::Value::make_array();
 	for (const mf::EnvSettings& env : layer.envelopes) {
-		auto v = serialization::Value::makeMap();
-		const auto word = [](std::string_view w) { return serialization::Value::makeScalar(std::string{w}); };
+		auto v = serialization::Value::make_map();
+		const auto word = [](std::string_view w) { return serialization::Value::make_text(std::string{w}); };
 		v.set("kind", word(mf::kEnvKindNames[std::to_underlying(env.kind)]));
 		v.set("scope", word(detail::kScopeNames[std::to_underlying(env.scope)]));
 		v.set("attackCurve", detail::thousandths(env.attack_curve));
 		v.set("decayCurve", detail::thousandths(env.decay_curve));
 		v.set("releaseCurve", detail::thousandths(env.release_curve));
 		v.set("retrigger", word(mf::kEnvRetriggerNames[std::to_underlying(env.retrigger)]));
-		v.set("legato", serialization::Value::makeNumber(env.legato ? 1 : 0));
+		v.set("legato", serialization::Value::make_integer(env.legato ? 1 : 0));
 		out.append(std::move(v));
 	}
 	return out;
@@ -593,7 +593,7 @@ template <class Layer>
 /// unchanged) on a word it does not know.
 template <class Layer>
 [[nodiscard]] bool decode_envelopes(const serialization::Value& value, Layer& layer) {
-	if (!value.isArray()) {
+	if (!value.is_array()) {
 		return false;
 	}
 	auto envelopes = layer.envelopes;

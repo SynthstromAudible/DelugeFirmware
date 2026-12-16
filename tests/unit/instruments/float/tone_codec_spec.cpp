@@ -33,7 +33,7 @@ namespace sfp = deluge::synth::fp;
 namespace ser = deluge::serialization;
 
 [[nodiscard]] sfp::ToneSound round_trip(const sfp::ToneSound& tone) {
-	auto map = ser::Value::makeMap();
+	auto map = ser::Value::make_map();
 	encode_tone(tone, map);
 	sfp::ToneSound back{};
 	decode_tone(map, back);
@@ -44,7 +44,7 @@ namespace ser = deluge::serialization;
 // clang-format off
 describe tone_codec("a row sound's tone codec", ${
 	it("writes nothing for the defaults", _ {
-		auto map = ser::Value::makeMap();
+		auto map = ser::Value::make_map();
 		encode_tone(sfp::ToneSound{}, map);
 		const ser::Value* none = nullptr;
 		expect(map.find("shaper")).to_equal(none);
@@ -66,15 +66,15 @@ describe tone_codec("a row sound's tone codec", ${
 	});
 
 	it("keeps the default on a missing key and on an unknown word, and reads the other key", _ {
-		auto map = ser::Value::makeMap();
-		map.set("shaper", ser::Value::makeScalar(std::string{"wobble"}));
-		map.set("filterAmp", ser::Value::makeScalar(std::string{"lpgStrike"}));
+		auto map = ser::Value::make_map();
+		map.set("shaper", ser::Value::make_text(std::string{"wobble"}));
+		map.set("filterAmp", ser::Value::make_text(std::string{"lpgStrike"}));
 		sfp::ToneSound tone{};
 		decode_tone(map, tone);
 		expect(static_cast<int>(tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
 		expect(static_cast<int>(tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
 		sfp::ToneSound kept{.shaper = sfp::ShaperKind::Fold};
-		decode_tone(ser::Value::makeMap(), kept);
+		decode_tone(ser::Value::make_map(), kept);
 		expect(static_cast<int>(kept.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Fold));
 	});
 });

@@ -380,7 +380,7 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 	try {
 		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
 		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
-		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->is_map()) {
 			deleteAutomationBasicForSetup(doc);
 			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
 			if (!read) {

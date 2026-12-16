@@ -648,7 +648,7 @@ public:
 		}
 		deluge::edits::noteRowSettingFor(
 		    *target->row, *target->clip, "sequenceDirection",
-		    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+		    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 	}
 };
 

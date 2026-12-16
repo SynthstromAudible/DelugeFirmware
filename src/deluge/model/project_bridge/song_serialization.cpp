@@ -173,7 +173,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	    deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::ValueTreeDeserializer& tree = deluge::storage::treeReaderOf(in);
 	const deluge::serialization::Value* songNode = tree.currentValue();
-	if (songNode == nullptr || !songNode->isMap()) {
+	if (songNode == nullptr || !songNode->is_map()) {
 		return Error::FILE_CORRUPTED;
 	}
 	DecodeContext context = decode_context(*songNode);
@@ -213,7 +213,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	bool lackingRoutesFollow = false;
 	if (const deluge::serialization::Value* stamp = songNode->find("paramLayers")) {
 		layers.emplace();
-		lackingRoutesFollow = stamp->isScalar() && stamp->str() != "1";
+		lackingRoutesFollow = stamp->is_scalar() && stamp->str() != "1";
 	}
 	else if (isUpstreamLayeredSong(in, *songNode)) {
 		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});

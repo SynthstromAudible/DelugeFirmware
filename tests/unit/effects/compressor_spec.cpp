@@ -14,12 +14,12 @@ namespace {
 
 /// A state whose every knob differs from its default and from each other.
 constexpr CompressorState kState{
-    .attack = 1 << 30,
-    .release = 3 << 28,
-    .threshold = 5 << 26,
-    .ratio = 7 << 24,
-    .sidechain_hpf = 9 << 22,
-    .blend = 11 << 20,
+    .attack = deluge::dsp::Q<31>::from_raw(1 << 30),
+    .release = deluge::dsp::Q<31>::from_raw(3 << 28),
+    .threshold = deluge::dsp::Q<31>::from_raw(5 << 26),
+    .ratio = deluge::dsp::Q<31>::from_raw(7 << 24),
+    .sidechain_hpf = deluge::dsp::Q<31>::from_raw(9 << 22),
+    .blend = deluge::dsp::Q<31>::from_raw(11 << 20),
 };
 
 } // namespace
@@ -58,7 +58,7 @@ describe compressor("an owner's compressor on the DSP library compressor", ${
 		Compressor c;
 		c.configure(kState);
 		CompressorState faster = kState;
-		faster.attack = 1 << 26;
+		faster.attack = deluge::dsp::Q<31>::from_raw(1 << 26);
 		c.configure(faster);
 		expect(c.dsp().attack_ms()).to_equal(compressor_attack_ms(deluge::dsp::Q<31>::from_raw(1 << 26)));
 		expect(c.dsp().attack_ms()).not_().to_equal(compressor_attack_ms(deluge::dsp::Q<31>::from_raw(1 << 30)));

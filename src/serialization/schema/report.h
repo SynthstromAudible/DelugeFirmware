@@ -39,13 +39,14 @@ struct LoadReport {
 /// @brief Why a document could not be read, and where.
 struct LoadError {
 	enum class Kind : uint8_t {
-		NOT_A_DOCUMENT,   ///< the root is not a document with this format's header
-		WRONG_KIND,       ///< the header names another kind of document
-		WRONG_TYPE,       ///< a value of the wrong type for its field
-		NO_KIND,          ///< a record of one of several kinds whose first key is not `kind`
-		UNKNOWN_KIND,     ///< a `kind` no alternative has
-		DUPLICATE_ID,     ///< two items of an id-keyed list with one id
-		BAD_PLUGIN_STATE, ///< a plugin node that is not one
+		NotADocument,    ///< the root is not a document with this format's header
+		WrongKind,       ///< the header names another kind of document
+		WrongType,       ///< a value of the wrong type for its field
+		NoKind,          ///< a record of one of several kinds whose first key is not `kind`
+		UnknownKind,     ///< a `kind` no alternative has
+		DuplicateId,     ///< two items of an id-keyed list with one id
+		BadPluginState,  ///< a plugin node that is not one
+		NoCallerContext, ///< a value whose codec reads through a caller context the walk does not carry
 	};
 	Kind kind;
 	std::string path;

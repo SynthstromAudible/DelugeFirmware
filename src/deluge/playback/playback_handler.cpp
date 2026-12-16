@@ -2282,7 +2282,7 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
 	deluge::edits::songSettingFor("swingInterval",
-	                              deluge::serialization::Value::makeNumber(wrapSwingIntervalSyncLevel(
+	                              deluge::serialization::Value::make_integer(wrapSwingIntervalSyncLevel(
 	                                  deluge::plugin::index_of(currentSong->project.groove.swing_interval) + offset)));
 	commandDisplaySwingInterval();
 }

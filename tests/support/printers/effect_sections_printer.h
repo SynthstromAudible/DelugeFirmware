@@ -70,8 +70,8 @@ inline std::ostream& operator<<(std::ostream& os, const StutterState& s) {
 /// @param s The section.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const CompressorState& s) {
-	return os << "{attack " << s.attack << ", release " << s.release << ", threshold " << s.threshold << ", ratio "
-	          << s.ratio << ", hpf " << s.sidechain_hpf << ", blend " << s.blend << "}";
+	return os << "{attack " << s.attack.raw() << ", release " << s.release.raw() << ", threshold " << s.threshold.raw()
+	          << ", ratio " << s.ratio.raw() << ", hpf " << s.sidechain_hpf.raw() << ", blend " << s.blend.raw() << "}";
 }
 
 /// @brief Prints a sidechain section, its sync type and level as their numbers, e.g.

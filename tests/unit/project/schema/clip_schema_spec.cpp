@@ -17,7 +17,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -25,7 +25,7 @@ namespace sch = deluge::serialization::schema;
 namespace {
 /// A record holding only a song document's clips, so the clips are tested alone.
 inline constexpr std::array kClipsOnlyFields{kClipsField};
-inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record("clipsOnly", kClipsOnlyFields);
+inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record<kClipsOnlyFields>("clipsOnly");
 inline constexpr sch::Schema<SongDocument> kClipsOnly{&kClipsOnlyDesc};
 
 SongDocument song_with_clips() {
@@ -65,7 +65,7 @@ describe clip_schema("the clips' schema", ${
 	it("round-trips instrument and audio clips in their order", _ {
 		const SongDocument song = song_with_clips();
 		const Value written = sch::encode(kClipsOnly, song);
-		const auto back = sch::decode(kClipsOnly, *parseJson(write_json(written)));
+		const auto back = sch::decode(kClipsOnly, *parse_json(write_json(written)));
 		expect(back).to_have_value();
 		expect(back->value).to_equal(song);
 		expect(write_json(sch::encode(kClipsOnly, back->value))).to_equal(write_json(written));
@@ -84,13 +84,13 @@ describe clip_schema("the clips' schema", ${
 	});
 
 	it("refuses two clips with one id", _ {
-		const auto back = sch::decode(kClipsOnly, *parseJson(
+		const auto back = sch::decode(kClipsOnly, *parse_json(
 		    R"({"clips": [{"kind": "instrument", "id": 3}, {"kind": "audio", "id": 3}]})"));
-		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DUPLICATE_ID, "clips/1"});
+		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DuplicateId, "clips/1"});
 	});
 
 	it("keeps a clip's unknown key with the clip", _ {
-		const auto back = sch::decode(kClipsOnly, *parseJson(R"({"clips": [{"kind": "instrument", "id": 3, "glow": 1}]})"));
+		const auto back = sch::decode(kClipsOnly, *parse_json(R"({"clips": [{"kind": "instrument", "id": 3, "glow": 1}]})"));
 		expect(back->value.clips.at(3).extras.holds("glow")).to_equal(true);
 		expect(sch::encode(kClipsOnly, back->value).find("clips")->items()[0].find("glow")->str()).to_equal(std::string{"1"});
 	});

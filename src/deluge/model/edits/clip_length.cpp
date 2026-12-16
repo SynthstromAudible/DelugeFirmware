@@ -247,7 +247,7 @@ std::expected<Inverse, Error> SetAudioClipLength::apply(Context& ctx) {
 		// The marker first, through the clip's AUDIO_CLIP row: the length change reads it
 		SetSetting move{{project::SettingGroupId::AUDIO_CLIP, clip_},
 		                marker_->which == AudioMarker::Which::START ? "startSamplePos" : "endSamplePos",
-		                serialization::Value::makeNumber(static_cast<int64_t>(marker_->pos))};
+		                serialization::Value::make_integer(static_cast<int64_t>(marker_->pos))};
 		(void)deluge::edits::apply(ctx, move);
 		// The clusters from the new start, or playback reads them late (main #5392)
 		static_cast<::AudioClip*>(clip)->claimFromPlaybackStart();
