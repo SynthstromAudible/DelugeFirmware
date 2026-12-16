@@ -83,7 +83,7 @@ void encode_variant(const VariantDesc& variant, const void* member, Writer& out,
 
 void encode_value(const FieldDesc& field, const void* member, Writer& out, const WalkContext& context) {
 	std::visit(Overloaded{
-	               [&](const ScalarShape& shape) { shape.codec->write(member, shape.rule, out); },
+	               [&](const ScalarShape& shape) { shape.codec->write(member, shape.rule, out, context); },
 	               [&](const RecordShape& shape) {
 		               out.begin_record();
 		               encode_fields(*shape.record, member, out, context);

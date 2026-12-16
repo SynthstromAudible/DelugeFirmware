@@ -11,6 +11,8 @@
 
 #include "serialization/schema/descriptor.h"
 
+#include <cassert>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -28,12 +30,14 @@ struct Signature;
 
 template <typename R, typename... Args, R (*F)(Args...)>
 struct Signature<F> {
+	static constexpr std::size_t kArity = sizeof...(Args);
 	template <std::size_t I>
 	using Arg = std::tuple_element_t<I, std::tuple<Args...>>;
 };
 
 template <typename R, typename... Args, R (*F)(Args...) noexcept>
 struct Signature<F> {
+	static constexpr std::size_t kArity = sizeof...(Args);
 	template <std::size_t I>
 	using Arg = std::tuple_element_t<I, std::tuple<Args...>>;
 };
@@ -75,21 +79,59 @@ template <typename T>
 	return object;
 }
 
-/// @brief A scalar codec from typed functions.
-/// @tparam Write `void(const T&, const ScalarRule&, Writer&)`: writes the member.
-/// @tparam Read `std::expected<void, LoadError::Kind>(T&, const ScalarRule&, Reader&, WalkContext&)`: reads the next
-///         value into the member.
+/// @brief A scalar codec from typed functions, made for members of type T. A codec whose functions take a caller
+/// context as well writes and reads through the walk's; a walk without one reads such a value as
+/// LoadError::Kind::NoCallerContext, and a debug build stops on writing one.
+/// @tparam Write `void(const T&, const ScalarRule&, Writer&)`, or `void(const T&, const ScalarRule&, Writer&, const
+///         Context&)`: writes the member.
+/// @tparam Read `std::expected<void, LoadError::Kind>(T&, const ScalarRule&, Reader&, WalkContext&)`, or the same with
+/// a
+///         last `const Context&`: reads the next value into the member.
 /// @param form What the schema lock records for it.
 /// @return The codec.
 template <auto Write, auto Read>
 [[nodiscard]] consteval ScalarCodec scalar_codec_of(std::string_view form) {
 	using ConstT = detail::Object<Write, 0>;
 	using T = detail::Object<Read, 0>;
-	return {.form = form,
-	        .write = [](const void* member, const ScalarRule& rule,
-	                    Writer& out) { Write(*static_cast<ConstT*>(member), rule, out); },
-	        .read = [](void* member, const ScalarRule& rule, Reader& in,
-	                   WalkContext& context) { return Read(*static_cast<T*>(member), rule, in, context); }};
+	static_assert(std::same_as<std::remove_const_t<ConstT>, T>, "a codec writes and reads one member type");
+	constexpr bool kTakesCaller = detail::Signature<Read>::kArity == 5;
+	static_assert(kTakesCaller == (detail::Signature<Write>::kArity == 4),
+	              "a codec's write and read both take the caller context, or neither does");
+	if constexpr (kTakesCaller) {
+		using Context = std::remove_const_t<detail::Object<Read, 4>>;
+		static_assert(std::same_as<Context, std::remove_const_t<detail::Object<Write, 3>>>,
+		              "a codec's write and read take one caller context type");
+		return {.form = form,
+		        .write =
+		            [](const void* member, const ScalarRule& rule, Writer& out, const WalkContext& context) {
+			            const Context* caller = context.caller<Context>();
+			            assert(caller != nullptr && "a codec that takes a caller context is written through one");
+			            if (caller == nullptr) {
+				            out.null();
+				            return;
+			            }
+			            Write(*static_cast<ConstT*>(member), rule, out, *caller);
+		            },
+		        .read = [](void* member, const ScalarRule& rule, Reader& in,
+		                   WalkContext& context) -> std::expected<void, LoadError::Kind> {
+			        const Context* caller = context.caller<Context>();
+			        if (caller == nullptr) {
+				        return std::unexpected(LoadError::Kind::NoCallerContext);
+			        }
+			        return Read(*static_cast<T*>(member), rule, in, context, *caller);
+		        },
+		        .type = &kTypeTag<T>,
+		        .takes_caller = true};
+	}
+	else {
+		return {.form = form,
+		        .write = [](const void* member, const ScalarRule& rule, Writer& out,
+		                    const WalkContext& /*context*/) { Write(*static_cast<ConstT*>(member), rule, out); },
+		        .read = [](void* member, const ScalarRule& rule, Reader& in,
+		                   WalkContext& context) { return Read(*static_cast<T*>(member), rule, in, context); },
+		        .type = &kTypeTag<T>,
+		        .takes_caller = false};
+	}
 }
 
 /// @brief An optional's ops from typed functions over the member that holds it.
@@ -154,7 +196,8 @@ template <auto Index, auto Get, auto Emplace>
 }
 
 /// @brief A plugin's ops from typed functions over its state member and the caller context it writes and reads
-/// through. A walk without that context writes the node as null and refuses the node it reads.
+/// through. A walk without that context refuses the node it reads; a debug build stops on writing one, and a release
+/// build writes it as null.
 /// @tparam HasState `bool(const Member&)`: whether the member holds a state of its own.
 /// @tparam Write `void(const Member&, Writer&, const Context&)`: writes the member's node.
 /// @tparam Read `PluginRead(Member&, const Value&, const Context&, WalkContext&)`: reads a node into the member.
@@ -172,6 +215,7 @@ template <auto HasState, auto Write, auto Read>
 	        .write =
 	            [](const void* member, Writer& out, const WalkContext& context) {
 		            const Context* caller = context.caller<Context>();
+		            assert(caller != nullptr && "a plugin node is written through its caller context");
 		            if (caller == nullptr) {
 			            out.null();
 			            return;
@@ -185,7 +229,8 @@ template <auto HasState, auto Write, auto Read>
 			            return PluginRead::Bad;
 		            }
 		            return Read(*static_cast<Member*>(member), node, *caller, context);
-	            }};
+	            },
+	        .takes_caller = true};
 }
 
 } // namespace deluge::serialization::schema

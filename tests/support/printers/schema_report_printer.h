@@ -102,6 +102,8 @@ inline std::string_view name_of(LoadError::Kind kind) {
 		return "DuplicateId";
 	case LoadError::Kind::BadPluginState:
 		return "BadPluginState";
+	case LoadError::Kind::NoCallerContext:
+		return "NoCallerContext";
 	}
 	return "?";
 }

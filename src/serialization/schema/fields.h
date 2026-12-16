@@ -35,6 +35,19 @@ struct MemberOf<Member> {
 template <typename View, auto Project>
 using Projected = std::remove_cvref_t<decltype(Project(std::declval<View&>()))>;
 
+/// Never defined: calling it while compiling a descriptor is the error.
+void a_codec_is_made_for_its_member_type();
+
+/// @brief A scalar shape of a member of type @p T with @p codec, refused while compiling when the codec is made for
+/// another type.
+template <typename T>
+[[nodiscard]] constexpr ScalarShape scalar_shape(const ScalarCodec& codec, ScalarRule rule) {
+	if (!codec_fits(codec, &kTypeTag<T>)) {
+		a_codec_is_made_for_its_member_type(); // not constexpr: a compile error
+	}
+	return {.codec = &codec, .rule = rule, .type = &kTypeTag<T>};
+}
+
 } // namespace detail
 
 /// The type of the member @p Member points to.
@@ -101,9 +114,8 @@ template <typename ConstView, typename View, auto Project>
 /// @return The field.
 template <auto Member>
 [[nodiscard]] constexpr FieldDesc scalar_with(std::string_view key, const ScalarCodec& codec, ScalarRule rule) {
-	return {.key = key,
-	        .access = kMemberAccess<Member>,
-	        .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<MemberType<Member>>}};
+	return {
+	    .key = key, .access = kMemberAccess<Member>, .shape = detail::scalar_shape<MemberType<Member>>(codec, rule)};
 }
 
 /// @brief A scalar field a projection names, with its own codec.
@@ -118,7 +130,7 @@ template <typename ConstView, typename View, auto Project>
 [[nodiscard]] constexpr FieldDesc scalar_with_at(std::string_view key, const ScalarCodec& codec, ScalarRule rule) {
 	return {.key = key,
 	        .access = kProjectedAccess<ConstView, View, Project>,
-	        .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<detail::Projected<View, Project>>}};
+	        .shape = detail::scalar_shape<detail::Projected<View, Project>>(codec, rule)};
 }
 
 /// @brief A nested record field.
@@ -264,7 +276,7 @@ template <typename T>
 /// @return The field.
 template <typename T>
 [[nodiscard]] constexpr FieldDesc value_with(const ScalarCodec& codec, ScalarRule rule) {
-	return {.key = {}, .access = kSelf, .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<T>}};
+	return {.key = {}, .access = kSelf, .shape = detail::scalar_shape<T>(codec, rule)};
 }
 
 /// @brief A list item or optional value that is a record.

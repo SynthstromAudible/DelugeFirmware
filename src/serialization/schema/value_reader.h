@@ -11,13 +11,13 @@
 
 namespace deluge::serialization::schema {
 
-/// @brief A Reader over a Value tree, as parse_json() builds one. A NUMBER scalar is an INTEGER when its text has no
-/// fraction or exponent, else a REAL; LITERAL scalars are `true`, `false` and `null`.
+/// @brief A Reader over a Value tree, as parse_json() builds one. A number is an integer when its text has no fraction
+/// or exponent, else a real; `true`, `false` and `null` are a bool and a null.
 class ValueReader final : public Reader {
 public:
 	/// @brief A reader positioned on @p root, which must outlive it.
 	/// @param root The document.
-	explicit ValueReader(const Value& root) : current_{&root} { frames_.reserve(kDepth); }
+	explicit ValueReader(const Value& root) : current_{&root} {}
 
 	[[nodiscard]] Token peek() const override;
 	void enter_record() override;
@@ -39,8 +39,12 @@ private:
 	/// The value the reader is on, consumed.
 	[[nodiscard]] const Value* take();
 
-	/// The depth made room for at once, so that reading allocates nothing below it.
+	/// The depth made room for at once, on entering the first record or list, so that reading allocates nothing more
+	/// below it, and a scalar's reader nothing at all.
 	static constexpr std::size_t kDepth = 16;
+
+	/// @brief Enter the record or list the reader is on.
+	void push_frame();
 
 	std::vector<Frame> frames_;
 	const Value* current_;

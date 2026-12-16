@@ -1,6 +1,8 @@
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/lookup.h"
+#include "serialization/schema/value_reader.h"
+#include "serialization/schema/walk_context.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
@@ -13,6 +15,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <new>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -283,6 +286,34 @@ describe walk("the generic walk", ${
 		const Value many = track_document(1000);
 		const std::size_t walk = allocations_to_decode(many) - allocations_to_decode(none);
 		expect(walk).to_equal(allocations_of_positions(1000));
+	});
+
+	it("makes no room for a path until the walk steps into one", _ {
+		const int caller = 1;
+		std::size_t before = g_allocations;
+		{
+			const WalkContext walk;
+			const WalkContext with_caller{caller};
+		}
+		expect(g_allocations - before).to_equal(std::size_t{0});
+		WalkContext walk;
+		before = g_allocations;
+		walk.enter("outer");
+		walk.enter(std::size_t{2});
+		walk.leave();
+		walk.leave();
+		expect(g_allocations - before).to_equal(std::size_t{1});
+		expect(walk.path()).to_equal(std::string{});
+	});
+
+	it("reads a scalar node with no room made for frames", _ {
+		const Value node = Value::make_integer(3);
+		const std::size_t before = g_allocations;
+		ValueReader in{node};
+		const std::optional<int64_t> read = in.integer();
+		const std::size_t made = g_allocations - before;
+		expect(read).to_equal(std::optional<int64_t>{3});
+		expect(made).to_equal(std::size_t{0});
 	});
 
 	it("finds a member by key and type, and nothing for another type", _ {

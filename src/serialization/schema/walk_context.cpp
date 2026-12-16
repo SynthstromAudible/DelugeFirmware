@@ -8,11 +8,11 @@ std::string WalkContext::path() const {
 		if (!joined.empty()) {
 			joined += '/';
 		}
-		if (step.index == kKeyStep) {
-			joined += step.key;
+		if (const auto* key = std::get_if<std::string_view>(&step)) {
+			joined += *key;
 		}
 		else {
-			joined += std::to_string(step.index);
+			joined += std::to_string(std::get<std::size_t>(step));
 		}
 	}
 	return joined;

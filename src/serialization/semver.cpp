@@ -39,19 +39,6 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parse() {
 		semver.pre_release = parse_pre_release();
 	}
 	return semver;
-
-	// // Return if complete
-	// if (index_ == input_.size()) {
-	// 	return semver;
-	// }
-
-	// // Parse build
-	// if (input_[index_] == '+') {
-	// 	index_++;
-	// 	semver.build = parse_build();
-	// }
-
-	// return std::unexpected(Error::EndOfStream);
 }
 
 // Version Core

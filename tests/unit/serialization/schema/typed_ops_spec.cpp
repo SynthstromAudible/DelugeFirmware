@@ -25,10 +25,14 @@
 
 #include <array>
 #include <cppspec.hpp>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <string>
+#include <sys/wait.h>
+#include <unistd.h>
 #include <vector>
 
 namespace {
@@ -187,7 +191,7 @@ inline constexpr Schema<Gadget> kTyped{&kTypedDesc};
 
 namespace hand {
 
-void write_code(const void* member, const ScalarRule& rule, Writer& out) {
+void write_code(const void* member, const ScalarRule& rule, Writer& out, const WalkContext& /*walk*/) {
 	::write_code(*static_cast<const Code*>(member), rule, out);
 }
 std::expected<void, LoadError::Kind> read_code(void* member, const ScalarRule& rule, Reader& in, WalkContext& walk) {
@@ -240,7 +244,7 @@ inline constexpr OptionalOps kSpareOps{.has_value = &has_value, .value = &value,
 inline constexpr ListOps kNumberOps{
     .for_each = &for_each, .clear = &clear, .append = &append, .capacity = kNumbersCapacity};
 inline constexpr PluginOps kStateOps{
-    .name = "test.scaled", .version = 1, .has_state = &has_state, .write = &write, .read = &read};
+    .name = "test.scaled", .version = 1, .has_state = &has_state, .write = &write, .read = &read, .takes_caller = true};
 inline constexpr VariantDesc kShapeKinds{
     .alternatives = kShapeAlternatives, .index = &kind, .get = &view, .emplace = &made};
 
@@ -264,6 +268,56 @@ Gadget full_gadget() {
 	        .numbers = {1, 2, 3},
 	        .shape = {.square = true, .size = 4},
 	        .state = 5};
+}
+
+// A length written through the caller's scale: a scalar codec that takes the caller context typed.
+
+struct Measured {
+	int32_t length{};
+	bool operator==(const Measured&) const = default;
+};
+
+void write_scaled(const int32_t& length, const ScalarRule& /*rule*/, Writer& out, const Scale& scale) {
+	out.integer(int64_t{length} * scale.factor);
+}
+std::expected<void, LoadError::Kind> read_scaled(int32_t& length, const ScalarRule& /*rule*/, Reader& in,
+                                                 WalkContext& /*context*/, const Scale& scale) {
+	const std::optional<int64_t> scaled = in.integer();
+	if (!scaled) {
+		return std::unexpected(LoadError::Kind::WrongType);
+	}
+	length = static_cast<int32_t>(*scaled / scale.factor);
+	return {};
+}
+
+inline constexpr ScalarCodec kScaledCodec = scalar_codec_of<&write_scaled, &read_scaled>("scaled");
+inline constexpr std::array kMeasuredFields{scalar_with<&Measured::length>("length", kScaledCodec, {})};
+inline constexpr RecordDesc kMeasuredDesc = closed_record<kMeasuredFields>("measured");
+inline constexpr Schema<Measured> kMeasured{&kMeasuredDesc};
+
+// Records that hold the gadget, or only shapes, a level down.
+
+struct Holder {
+	Gadget gadget;
+	Shape shape;
+};
+inline constexpr std::array kHolderFields{record<&Holder::gadget>("gadget", kTypedDesc)};
+inline constexpr RecordDesc kHolderDesc = closed_record<kHolderFields>("holder");
+inline constexpr std::array kShapeHolderFields{variant<&Holder::shape>("shape", kShapeKinds)};
+inline constexpr RecordDesc kShapeHolderDesc = closed_record<kShapeHolderFields>("shapeHolder");
+
+/// Whether @p run aborts, run in a child process.
+template <typename Run>
+bool aborts(Run run) {
+	std::fflush(nullptr);
+	const pid_t child = fork();
+	if (child == 0) {
+		run();
+		std::_Exit(0);
+	}
+	int status = 0;
+	waitpid(child, &status, 0);
+	return WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
 }
 
 } // namespace
@@ -308,8 +362,55 @@ describe typed_ops("the typed edges of the walk", ${
 		expect(read.error()).to_equal(LoadError{LoadError::Kind::BadPluginState, "state"});
 	});
 
+#ifdef NDEBUG
 	it("writes a plugin node as null with no caller context", _ {
 		expect(*encode(kTyped, full_gadget()).find("state")).to_equal(Value::make_null());
+	});
+#else
+	it("stops a debug build that writes a plugin node with no caller context", _ {
+		expect(aborts([] { (void)encode(kTyped, full_gadget()); })).to_equal(true);
+	});
+
+	it("stops a debug build that writes a plugin node through another caller's context", _ {
+		expect(aborts([] { (void)encode(kTyped, full_gadget(), Other{}); })).to_equal(true);
+	});
+
+	it("stops a debug build that writes a schema needing a caller with no caller, its plugins all empty", _ {
+		Gadget empty = full_gadget();
+		empty.state = 0;
+		expect(aborts([&] { (void)encode(kTyped, empty); })).to_equal(true);
+	});
+#endif
+
+	it("knows which records need a caller context", _ {
+		expect(needs_caller(kTypedDesc)).to_equal(true);
+		expect(needs_caller(kHolderDesc)).to_equal(true);
+		expect(needs_caller(kMeasuredDesc)).to_equal(true);
+		expect(needs_caller(kCircleDesc)).to_equal(false);
+		expect(needs_caller(kShapeHolderDesc)).to_equal(false);
+	});
+
+	it("hands a codec that takes it the caller context, typed", _ {
+		const Scale scale{.factor = 3};
+		const Value written = encode(kMeasured, Measured{.length = 4}, scale);
+		expect(*written.find("length")).to_equal(Value::make_integer(12));
+		const auto read = decode(kMeasured, written, scale);
+		expect(read).to_have_value();
+		expect(read->value).to_equal(Measured{.length = 4});
+	});
+
+	it("refuses a value whose codec takes a caller context the walk lacks", _ {
+		const Value written = encode(kMeasured, Measured{.length = 4}, Scale{.factor = 3});
+		const auto read = decode(kMeasured, written, Other{});
+		expect(read).not_().to_have_value();
+		expect(read.error()).to_equal(LoadError{LoadError::Kind::NoCallerContext, "length"});
+	});
+
+	it("knows the member type each codec is made for", _ {
+		expect(codec_fits(kCodeCodec, &kTypeTag<Code>)).to_equal(true);
+		expect(codec_fits(kCodeCodec, &kTypeTag<int32_t>)).to_equal(false);
+		expect(codec_fits(kScalar<int8_t>, &kTypeTag<int8_t>)).to_equal(true);
+		expect(codec_fits(kScalar<int8_t>, &kTypeTag<int32_t>)).to_equal(false);
 	});
 
 	it("hands the caller back only as the type it was made from", _ {

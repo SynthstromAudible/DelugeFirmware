@@ -15,9 +15,11 @@ namespace {
 
 using deluge::serialization::Value;
 using deluge::serialization::schema::closed_record;
+using deluge::serialization::schema::codec_fits;
 using deluge::serialization::schema::decode;
 using deluge::serialization::schema::encode;
 using deluge::serialization::schema::kRawWord;
+using deluge::serialization::schema::kTypeTag;
 using deluge::serialization::schema::LoadError;
 using deluge::serialization::schema::LoadNote;
 using deluge::serialization::schema::RecordDesc;
@@ -70,6 +72,11 @@ describe raw_word("a fixed-point field written as its raw word", ${
 		Value knob = Value::make_map();
 		knob.set("level", Value::make_text("loud"));
 		expect(decode(kKnobSchema, knob).error()).to_equal(LoadError{LoadError::Kind::WrongType, "level"});
+	});
+
+	it("is made for its own fixed-point type only", _ {
+		expect(codec_fits(kRawWord<Q31>, &kTypeTag<Q31>)).to_equal(true);
+		expect(codec_fits(kRawWord<Q31>, &kTypeTag<int8_t>)).to_equal(false);
 	});
 });
 // clang-format on

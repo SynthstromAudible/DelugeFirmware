@@ -7,6 +7,7 @@
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 
+#include <cassert>
 #include <concepts>
 #include <expected>
 #include <utility>
@@ -34,13 +35,15 @@ template <typename R>
 
 } // namespace detail
 
-/// @brief @p record as a Value tree, with no caller context: a plugin node is written as null.
+/// @brief @p record as a Value tree, with no caller context: for a schema that needs none (needs_caller()). A debug
+/// build stops on one that does; a release build writes its plugin nodes and caller-taking scalars as null.
 /// @tparam R The record type.
 /// @param schema Its schema.
 /// @param record The record.
 /// @return The record's tree.
 template <typename R>
 [[nodiscard]] Value encode(Schema<R> schema, const R& record) {
+	assert(!needs_caller(*schema.desc) && "a schema that needs a caller context is encoded through one");
 	return detail::encode_in(schema, record, WalkContext{});
 }
 

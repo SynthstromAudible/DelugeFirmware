@@ -32,8 +32,15 @@ Token ValueReader::peek() const {
 	return current_->is_bool() ? Token::Boolean : Token::Text;
 }
 
-void ValueReader::enter_record() {
+void ValueReader::push_frame() {
+	if (frames_.capacity() == 0) {
+		frames_.reserve(kDepth);
+	}
 	frames_.push_back({.node = take()});
+}
+
+void ValueReader::enter_record() {
+	push_frame();
 }
 
 std::optional<std::string_view> ValueReader::next_key() {
@@ -49,7 +56,7 @@ std::optional<std::string_view> ValueReader::next_key() {
 }
 
 void ValueReader::enter_list() {
-	frames_.push_back({.node = take()});
+	push_frame();
 }
 
 bool ValueReader::next_item() {
