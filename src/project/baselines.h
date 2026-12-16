@@ -28,6 +28,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/parts.h"
 #include "project/record_store.h"
 
 #include <cstddef>
@@ -45,6 +46,7 @@ class Song;
 struct RouteBaseline {
 	int32_t amount{0};
 	uint8_t polarity{1}; ///< 0 unipolar, 1 bipolar, as DocCable's
+	bool operator==(const RouteBaseline&) const = default;
 };
 
 /// @brief One owner's baselines. A route is keyed by its cable's depth id, which names its destination and its
@@ -53,7 +55,14 @@ struct DocBaselines {
 	model_map<plugin::ParamId, int32_t> params;
 	model_map<plugin::ParamId, RouteBaseline> routes;
 	model_map<uint8_t, int32_t> ccs;
+
+	/// An undo restores each param, route and CC on its own (parts.h).
+	auto parts() { return std::tie(params, routes, ccs); }
+	[[nodiscard]] auto parts() const { return std::tie(params, routes, ccs); }
+	bool operator==(const DocBaselines&) const = default;
 };
+
+static_assert(parts_cover<DocBaselines>(), "every member of DocBaselines is in its parts()");
 
 /// @brief Every owner's baselines. An owner, param, route or CC with none reads 0 (a route: amount 0, bipolar).
 struct Baselines {

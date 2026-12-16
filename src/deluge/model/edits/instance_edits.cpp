@@ -84,22 +84,21 @@ namespace {
 
 /// @brief Inserts an instance in position order into @p record.
 void store_insert(project::Track& record, project::Instance instance) {
-	const auto at = std::ranges::lower_bound(record.instances, instance.pos, {}, &project::Instance::pos);
 	AudioExcludedSection section; // the render may read the records for an output the table does not hold yet
-	record.instances.insert(at, instance);
+	record.instances.insert(instance);
 }
 
 /// @brief Erases the instance at @p index of @p record.
 void store_erase(project::Track& record, int32_t index) {
 	AudioExcludedSection section;
-	record.instances.erase(record.instances.begin() + index);
+	record.instances.erase_at(index);
 }
 
 /// @brief Sets the instance at @p index of @p record: its position, length and clip, each when given.
 void store_set(project::Track& record, int32_t index, std::optional<int32_t> pos, std::optional<int32_t> length,
                std::optional<Clip*> clip) {
 	AudioExcludedSection section;
-	project::Instance& instance = record.instances[index];
+	project::Instance& instance = record.instances.write_at(index);
 	if (pos) {
 		instance.pos = *pos;
 	}

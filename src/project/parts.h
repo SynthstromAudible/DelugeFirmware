@@ -488,6 +488,92 @@ private:
 	Versions entries_;
 };
 
+/// @brief Entries held by value, kept in @p Order's order and found by @p Key: for small plain entries (an instance, a
+/// kit row) a shared version each would cost more than it saves. restore3 restores them entry by entry, by value.
+template <class V, auto Key, auto Order>
+class KeyedList {
+	using Entries = model_vector<V>;
+
+public:
+	using KeyType = std::remove_cvref_t<decltype(std::declval<const V&>().*Key)>;
+	using const_iterator = Entries::const_iterator;
+
+	/// @return @p value's key.
+	[[nodiscard]] static const KeyType& key_of(const V& value) { return value.*Key; }
+	/// @return @p value's place in the order.
+	[[nodiscard]] static const auto& order_of(const V& value) { return value.*Order; }
+
+	[[nodiscard]] std::size_t size() const { return entries_.size(); }
+	[[nodiscard]] bool empty() const { return entries_.empty(); }
+	[[nodiscard]] const V& operator[](std::size_t i) const { return entries_[i]; }
+	[[nodiscard]] const_iterator begin() const { return entries_.begin(); }
+	[[nodiscard]] const_iterator end() const { return entries_.end(); }
+
+	/// @return The index of the entry @p key, or size() when there is none.
+	[[nodiscard]] std::size_t index_of(const KeyType& key) const {
+		return static_cast<std::size_t>(std::ranges::find(entries_, key, Key) - entries_.begin());
+	}
+	/// @return The entry @p key, to read, or nullptr.
+	[[nodiscard]] const V* find(const KeyType& key) const {
+		const std::size_t at = index_of(key);
+		return at == size() ? nullptr : &entries_[at];
+	}
+	/// @return The entry @p key, to write, or nullptr. A write that moves it out of order is followed by sort().
+	[[nodiscard]] V* write(const KeyType& key) {
+		const std::size_t at = index_of(key);
+		return at == size() ? nullptr : &write_at(at);
+	}
+	/// @return The entry at @p i, to write. A write that moves it out of order is followed by sort().
+	[[nodiscard]] V& write_at(std::size_t i) {
+		const EditGuard guard{ModelEdit::NODES};
+		return entries_[i];
+	}
+
+	/// @brief Inserts @p value in order, after any entry of the same order.
+	void insert(V value) {
+		const auto at = std::ranges::upper_bound(entries_, value.*Order, {}, Order);
+		const EditGuard guard{ModelEdit::NODES};
+		entries_.insert(at, std::move(value));
+	}
+	/// @brief Erases the entry at @p i.
+	void erase_at(std::size_t i) {
+		const EditGuard guard{ModelEdit::NODES};
+		entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(i));
+	}
+	/// @brief Erases the entry @p key, when there is one.
+	void erase(const KeyType& key) {
+		const std::size_t at = index_of(key);
+		if (at != size()) {
+			erase_at(at);
+		}
+	}
+	/// @brief Puts the entries back in order after a write moved one.
+	void sort() {
+		const EditGuard guard{ModelEdit::NODES};
+		std::ranges::stable_sort(entries_, {}, Order);
+	}
+	/// @brief Drops every entry.
+	void clear() {
+		const EditGuard guard{ModelEdit::NODES};
+		entries_.clear();
+	}
+	/// @brief Exchanges the entries with @p other's.
+	void swap(KeyedList& other) noexcept { entries_.swap(other.entries_); }
+	/// @brief The entries are @p entries, put in order.
+	void assign(Entries entries) {
+		std::ranges::stable_sort(entries, {}, Order);
+		const EditGuard guard{ModelEdit::NODES};
+		entries_ = std::move(entries);
+	}
+	/// @return The entries in order.
+	[[nodiscard]] const Entries& entries() const { return entries_; }
+
+	bool operator==(const KeyedList&) const = default;
+
+private:
+	Entries entries_;
+};
+
 /// @brief What restore3 reports where a part the step changed has changed since.
 struct RestoreClash {};
 
@@ -507,6 +593,16 @@ template <class T>
 struct is_part_array : std::false_type {};
 template <class V>
 struct is_part_array<PartArray<V>> : std::true_type {};
+
+template <class T>
+struct is_keyed_list : std::false_type {};
+template <class V, auto Key, auto Order>
+struct is_keyed_list<KeyedList<V, Key, Order>> : std::true_type {};
+
+template <class T>
+struct is_plain_map : std::false_type {};
+template <class K, class V, class C, class A>
+struct is_plain_map<std::map<K, V, C, A>> : std::true_type {};
 
 template <class T>
 struct is_part_list : std::false_type {};
@@ -644,6 +740,89 @@ template <class V>
 	return take.has_value();
 }
 
+/// @return @p map's value for @p key, or none.
+template <class Map, class K>
+[[nodiscard]] std::optional<typename Map::mapped_type> value_in(const Map& map, const K& key) {
+	const auto it = map.find(key);
+	return it == map.end() ? std::nullopt : std::optional{it->second};
+}
+
+/// @brief A map of plain values: key by key, by value, before's entry (or its absence) where the step changed it.
+template <class K, class V, class C, class A>
+[[nodiscard]] bool restore_member(const std::map<K, V, C, A>& before, const std::map<K, V, C, A>& after,
+                                  const std::map<K, V, C, A>& current, std::map<K, V, C, A>& result) {
+	bool ok = true;
+	auto visit = [&](const K& key) {
+		const std::optional<V> was = value_in(before, key);
+		const auto take = takes_before(was, value_in(after, key), value_in(current, key), std::equal_to<>{});
+		ok = ok && take.has_value();
+		if (take && *take) {
+			if (was) {
+				result.insert_or_assign(key, *was);
+			}
+			else {
+				result.erase(key);
+			}
+		}
+	};
+	for (const auto& [key, value] : before) {
+		visit(key);
+	}
+	for (const auto& [key, value] : after) {
+		if (!before.contains(key)) {
+			visit(key);
+		}
+	}
+	return ok;
+}
+
+/// @return @p list's entry @p key, or none.
+template <class V, auto Key, auto Order, class KeyType>
+[[nodiscard]] std::optional<V> value_in(const KeyedList<V, Key, Order>& list, const KeyType& key) {
+	const V* entry = list.find(key);
+	return entry == nullptr ? std::nullopt : std::optional{*entry};
+}
+
+/// @brief A keyed list of values: entry by entry, by value, before's entry (or its absence) where the step changed
+/// it, then put in order.
+template <class V, auto Key, auto Order>
+[[nodiscard]] bool restore_member(const KeyedList<V, Key, Order>& before, const KeyedList<V, Key, Order>& after,
+                                  const KeyedList<V, Key, Order>& current, KeyedList<V, Key, Order>& result) {
+	using List = KeyedList<V, Key, Order>;
+	model_vector<V> out = current.entries();
+	bool ok = true;
+	auto visit = [&](const auto& key) {
+		const std::optional<V> was = value_in(before, key);
+		const auto take = takes_before(was, value_in(after, key), value_in(current, key), std::equal_to<>{});
+		ok = ok && take.has_value();
+		if (!take || !*take) {
+			return;
+		}
+		const auto it = std::ranges::find(out, key, Key);
+		if (it == out.end()) {
+			if (was) {
+				out.push_back(*was);
+			}
+		}
+		else if (was) {
+			*it = *was;
+		}
+		else {
+			out.erase(it);
+		}
+	};
+	for (const V& entry : before) {
+		visit(List::key_of(entry));
+	}
+	for (const V& entry : after) {
+		if (before.find(List::key_of(entry)) == nullptr) {
+			visit(List::key_of(entry));
+		}
+	}
+	result.assign(std::move(out));
+	return ok;
+}
+
 /// @brief A plain field, compared by value: before's value where the step changed it.
 template <class M>
 [[nodiscard]] bool restore_member(const M& before, const M& after, const M& current, M& result) {
@@ -698,6 +877,22 @@ template <class M>
 			if (i >= after.size() || after.versions()[i] != before.versions()[i]) {
 				bytes += payload_bytes(before[i]);
 			}
+		}
+		return bytes;
+	}
+	else if constexpr (is_keyed_list<M>::value) {
+		std::size_t bytes = 0;
+		for (const auto& entry : before) {
+			const auto* now = after.find(M::key_of(entry));
+			bytes += now == nullptr || !(*now == entry) ? sizeof(entry) : 0;
+		}
+		return bytes;
+	}
+	else if constexpr (is_plain_map<M>::value) {
+		std::size_t bytes = 0;
+		for (const auto& [key, value] : before) {
+			const auto it = after.find(key);
+			bytes += it == after.end() || !(it->second == value) ? sizeof(typename M::value_type) : 0;
 		}
 		return bytes;
 	}

@@ -1,4 +1,6 @@
 #include "project/topology/topology.h"
+#include <utility>
+#include <vector>
 
 #include <cppspec.hpp>
 
@@ -20,9 +22,37 @@ describe topology("the song's topology records", ${
 		Topology t;
 		(void)t.add_track(Track{.id = TrackId{7}, .device = {.kind = DeviceKind::SYNTH}, .instances = {}});
 		const Shared<Track> held = t.track_version(TrackId{7});
-		t.write_track(TrackId{7}).value()->instances.push_back(Instance{.id = InstanceId{1}});
+		t.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
 		expect(std::pair{held->instances.size(), t.track(TrackId{7})->instances.size()})
 		    .to_equal(std::pair{std::size_t{0}, std::size_t{1}});
+	});
+
+	it("an undo of one instance's move keeps another instance moved since", _ {
+		Track before{.id = TrackId{7}};
+		before.instances.insert(Instance{.id = InstanceId{1}, .clip = ClipId{1}, .pos = 0, .length = 10});
+		before.instances.insert(Instance{.id = InstanceId{2}, .clip = ClipId{1}, .pos = 20, .length = 10});
+		Track after = before;
+		after.instances.write_at(0).pos = 40; // the step moves instance 1 past instance 2
+		after.instances.sort();
+		Track current = after;
+		current.instances.write(InstanceId{2})->length = 5; // a later step shortens instance 2
+		const auto undone = restore3(before, after, current);
+		expect(undone.has_value()).to_be_true();
+		std::vector<std::pair<int32_t, int32_t>> got;
+		for (const Instance& i : undone->instances) {
+			got.emplace_back(i.pos, i.length);
+		}
+		expect(got).to_equal(std::vector<std::pair<int32_t, int32_t>>{{0, 10}, {20, 5}});
+	});
+
+	it("refuses an undo that would leave two instances overlapping", _ {
+		Track before{.id = TrackId{7}};
+		before.instances.insert(Instance{.id = InstanceId{1}, .clip = ClipId{1}, .pos = 0, .length = 10});
+		Track after = before;
+		after.instances.write_at(0).pos = 40;
+		Track current = after;
+		current.instances.insert(Instance{.id = InstanceId{2}, .clip = ClipId{1}, .pos = 5, .length = 10});
+		expect(restore3(before, after, current).has_value()).to_be_false();
 	});
 
 	it("mints instance ids that never repeat", _ {

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/containers.h"
+#include "project/parts.h"
 #include "project/record_store.h"
 #include "project/topology/ids.h"
 
@@ -69,9 +70,21 @@ struct Device {
 struct Track {
 	TrackId id{};
 	Device device;
-	model_vector<Instance> instances;
+	KeyedList<Instance, &Instance::id, &Instance::pos> instances;
+
+	auto parts() { return std::tie(id, device, instances); }
+	[[nodiscard]] auto parts() const { return std::tie(id, device, instances); }
 	bool operator==(const Track&) const = default;
+
+	/// @return Whether no two of @p track's instances overlap (restore3 refuses an undo that leaves two overlapping).
+	friend bool validate(const Track& track) {
+		return std::ranges::adjacent_find(track.instances,
+		                                  [](const Instance& a, const Instance& b) { return a.pos + a.length > b.pos; })
+		       == track.instances.end();
+	}
 };
+
+static_assert(parts_cover<Track>(), "every member of Track is in its parts()");
 
 /// @brief A clip's place: the track it belongs to.
 struct TopologyClip {

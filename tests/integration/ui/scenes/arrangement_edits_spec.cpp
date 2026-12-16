@@ -287,15 +287,13 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		if (record == nullptr) {
 			return;
 		}
-		const auto at = std::ranges::find(record->instances, only.id, &deluge::project::Instance::id);
-		const deluge::project::Instance kept = *at;
-		const auto index = at - record->instances.begin();
-		record->instances.erase(at);
+		const deluge::project::Instance kept = *record->instances.find(only.id);
+		record->instances.erase(only.id);
 		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);
-		(void)record->instances.insert(record->instances.begin() + index, kept);
+		record->instances.insert(kept);
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), deluge::project::InstanceId{0xFFFFFF})))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);
