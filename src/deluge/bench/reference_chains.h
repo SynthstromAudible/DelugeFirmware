@@ -206,7 +206,7 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 
 	// The soft off of a GRAIN the setting holds, then the mod FX, EQ and delay.
 	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
-		c.granular().startSkippingRendering();
+		c.granular().start_skipping_rendering();
 	}
 	process_fx(c, global_effectable_audio, in.fx.mod_fx_type, in.fx, &volumePostFX, renderedLastTime,
 	           in.fx.grain_send.raw(), reverbBuffer);
@@ -246,7 +246,7 @@ bool master(fx::ChainCore& c, fx::Filter& filter_, const fx::MasterChainInputs& 
 	int32_t volumePostFX = in.volume_post_fx.raw();
 
 	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
-		c.granular().startSkippingRendering();
+		c.granular().start_skipping_rendering();
 	}
 	process_fx(c, renderingBuffer, in.fx.mod_fx_type, in.fx, &volumePostFX, true, in.fx.grain_send.raw(), reverbBuffer);
 

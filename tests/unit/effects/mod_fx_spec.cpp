@@ -96,7 +96,7 @@ class Owner {
 public:
 	Owner() : fx_(kAllocator) {}
 
-	void resetMemory() { fx_.clearMemory(); }
+	void resetMemory() { fx_.clear_memory(); }
 	void tickLFO(int32_t frames, int32_t rate) {
 		fx_.tick(frames, deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(rate)));
 	}
@@ -218,7 +218,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		heap.fail = true;
 		Owner owner;
 		owner.change(ModFxType::Flanger);
-		expect(owner.fx().holdsRing()).to_equal(false);
+		expect(owner.fx().holds_ring()).to_equal(false);
 		std::vector<RawFrame> frames = frames_of(128, 3);
 		const std::vector<RawFrame> input = frames;
 		auto volume = deluge::dsp::Q<27>::from_raw(mw::kStartVolume);
@@ -243,7 +243,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 			expect(heap.allocations).to_equal(1);
 			fx.commit(ModFxType::Chorus, c);
 			fx.finish(c);
-			expect(fx.holdsRing()).to_equal(true);
+			expect(fx.holds_ring()).to_equal(true);
 			const StereoSample* ring = fx.state().ring;
 
 			c = fx.prepare(ModFxType::Flanger);
@@ -258,7 +258,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 			expect(c.acquired).to_be_null();
 			fx.commit(ModFxType::Phaser, c);
 			expect(c.released).to_equal(ring);
-			expect(fx.holdsRing()).to_equal(false);
+			expect(fx.holds_ring()).to_equal(false);
 			expect(heap.releases).to_equal(0);
 			fx.finish(c);
 			expect(heap.releases).to_equal(1);
@@ -283,12 +283,12 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		expect(c.acquired).to_be_null();
 		fx.commit(ModFxType::Warble, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(false);
+		expect(fx.holds_ring()).to_equal(false);
 		heap.fail = false;
 		c = fx.prepare(ModFxType::Warble);
 		fx.commit(ModFxType::Warble, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(true);
+		expect(fx.holds_ring()).to_equal(true);
 	});
 
 	it("frees an acquired ring that a commit did not take", _ {
@@ -297,7 +297,7 @@ describe mod_fx("an owner's mod FX on the DSP library kernel", ${
 		RingChange c = fx.prepare(ModFxType::Chorus);
 		fx.finish(c);
 		expect(heap.releases).to_equal(1);
-		expect(fx.holdsRing()).to_equal(false);
+		expect(fx.holds_ring()).to_equal(false);
 	});
 
 	it("clears the phaser's memories in a soft off, as the reference mod FX does once it has freed its ring", _ {

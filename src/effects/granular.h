@@ -26,6 +26,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -66,7 +67,7 @@ struct GranularInputs {
 /// swaps inside it, @ref finish frees. Leaving GRAIN restarts the effect and frees the ring; entering takes up a new
 /// ring and, for an owner built with EnterGrain::Clear, clears the effect. A chain's new State renders nothing until
 /// its first sounding block, because the chain makes its effect then; a sound's renders from the type change. A
-/// chain's soft off, which leaves the type unchanged, calls @ref startSkippingRendering and keeps the ring.
+/// chain's soft off, which leaves the type unchanged, calls @ref start_skipping_rendering and keeps the ring.
 class Granular {
 public:
 	using Kernel = dsp::fixed::Granular<>;
@@ -113,13 +114,16 @@ public:
 	void clear();
 	/// @brief The owner has gone idle or soft off: the ring is taken up afresh and grains wait until it is half full
 	/// again, those sounding going on. The ring is kept. No effect without a State.
-	void startSkippingRendering();
+	void start_skipping_rendering();
 	/// @brief The frames left before the effect restarts: the laps left times the ring's length.
-	/// @return The frame count; 0 without a State.
-	[[nodiscard]] int32_t samplesToShutdown() const;
+	/// @return The frame count; 0 without a State, negative while it is idle.
+	[[nodiscard]] int32_t samples_to_shutdown() const;
+	/// @brief The ring laps left before the effect restarts.
+	/// @return The laps, or std::nullopt without a State or while it is idle (no shutdown pending).
+	[[nodiscard]] std::optional<uint32_t> wraps_to_shutdown() const;
 	/// @brief Whether a ring is held.
 	/// @return True while the type is GRAIN and the ring is allocated.
-	[[nodiscard]] bool holdsRing() const { return ring_ != nullptr; }
+	[[nodiscard]] bool holds_ring() const { return ring_ != nullptr; }
 	/// @brief The kernel's state, for specs.
 	/// @return The state, or null before the first entry into GRAIN.
 	[[nodiscard]] const Kernel::State* state() const;

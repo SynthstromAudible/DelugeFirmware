@@ -75,7 +75,7 @@ void clearModFXMemory(EffectsOwner owner) {
 		owner.core->granular().clear();
 	}
 	else if (type != ModFxType::None) {
-		owner.core->mod_fx().clearMemory();
+		owner.core->mod_fx().clear_memory();
 	}
 }
 

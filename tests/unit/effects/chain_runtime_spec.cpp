@@ -390,7 +390,7 @@ describe chain_tails("a chain's effect tails", ${
 		FxSection section{cw::kAllocator, cw::kAllocator, arena};
 		const ChainCore& core = section.core();
 		const int32_t release = static_cast<int32_t>(core.compressor().dsp().release_ms() * 44);
-		expect(core.tail_frames(ModFxType::Grain)).to_equal(std::max(core.granular().samplesToShutdown(), release));
+		expect(core.tail_frames(ModFxType::Grain)).to_equal(std::max(core.granular().samples_to_shutdown(), release));
 	});
 	it("has a tail with a mod FX, and none with neither a mod FX nor a compressor threshold", _ {
 		DelayArena arena{cw::kArenaMemory};
@@ -417,17 +417,17 @@ describe chain_transaction("the chain core's type-change transaction", ${
 		};
 
 		take(ModFxType::Grain, DelayType::Analog);
-		expect(core.granular().holdsRing()).to_equal(true);
+		expect(core.granular().holds_ring()).to_equal(true);
 		expect(core.delay().counted()).to_equal(true);
 
 		take(ModFxType::Chorus, DelayType::Off);
-		expect(core.mod_fx().holdsRing()).to_equal(true);
-		expect(core.granular().holdsRing()).to_equal(false);
+		expect(core.mod_fx().holds_ring()).to_equal(true);
+		expect(core.granular().holds_ring()).to_equal(false);
 		expect(core.delay().counted()).to_equal(false);
 
 		take(ModFxType::None, DelayType::Off);
-		expect(core.mod_fx().holdsRing()).to_equal(false);
-		expect(core.granular().holdsRing()).to_equal(false);
+		expect(core.mod_fx().holds_ring()).to_equal(false);
+		expect(core.granular().holds_ring()).to_equal(false);
 		expect(core.delay().counted()).to_equal(false);
 	});
 });

@@ -120,7 +120,7 @@ public:
 	explicit Owner(EnterGrain enter = EnterGrain::Clear) : fx_(kAllocator, enter) { change(ModFxType::Grain); }
 
 	void clearGrainFXBuffer() { fx_.clear(); }
-	void startSkippingRendering() { fx_.startSkippingRendering(); }
+	void startSkippingRendering() { fx_.start_skipping_rendering(); }
 
 	void processGrainFX(std::span<RawFrame> frames, int32_t rate, int32_t mix, int32_t density, int32_t randomness,
 	                    int32_t* volume, bool sound, int32_t reverb_amount, std::span<int32_t> send) {
@@ -345,7 +345,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 				expect(got.volumes).to_equal(want.volumes);
 				expect(state_words(owner.fx())).to_equal(reference_words(*reference));
 				expect(ring_words(owner.fx())).to_equal(reference_ring_words(*reference));
-				expect(owner.fx().samplesToShutdown()).to_equal(reference->getSamplesToShutdown());
+				expect(owner.fx().samples_to_shutdown()).to_equal(reference->getSamplesToShutdown());
 			}
 			expect(heap.releases).to_equal(heap.allocations);
 		}
@@ -370,12 +370,29 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		}
 	});
 
+	it("gives the laps left before shutdown, none while a chain's granular waits for its first sound", _ {
+		heap.reset();
+		Owner chain(EnterGrain::Keep);
+		expect(chain.fx().wraps_to_shutdown().has_value()).to_be_false();
+		Owner sound;
+		// A sound's renders from the type change: no laps left, but not idle.
+		expect(sound.fx().wraps_to_shutdown().value_or(99u)).to_equal(0u);
+		std::vector<RawFrame> frames = gw::stereo_input(128, 3);
+		std::vector<int32_t> send = gw::send_input(128, 3, false);
+		int32_t volume = gw::kStartVolume;
+		sound.processGrainFX(frames, gw::kRateMid, gw::kMixMid, gw::kDensityMid, gw::kRandomnessMid, &volume, true,
+		                     gw::kSendAmount, send);
+		// Sound coming in arms the kernel's count for the knobs' feedback.
+		expect(sound.fx().wraps_to_shutdown().value_or(0u)).to_equal(3u);
+		expect(sound.fx().samples_to_shutdown()).to_equal(3 * deluge::effects::Granular::Kernel::kRingFrames);
+	});
+
 	it("passes through, leaving the volume and the reverb feed, when no block is held", _ {
 		heap.reset();
 		heap.fail = true;
 		Owner owner;
-		expect(owner.fx().holdsRing()).to_equal(false);
-		expect(owner.fx().samplesToShutdown()).to_equal(0);
+		expect(owner.fx().holds_ring()).to_equal(false);
+		expect(owner.fx().samples_to_shutdown()).to_equal(0);
 		const std::vector<RawFrame> input = gw::stereo_input(128, 3);
 		std::vector<RawFrame> frames = input;
 		std::vector<int32_t> send = gw::send_input(128, 3, false);
@@ -407,7 +424,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 			expect(heap.allocations).to_equal(2);
 			fx.commit(ModFxType::Grain, c);
 			fx.finish(c);
-			expect(fx.holdsRing()).to_equal(true);
+			expect(fx.holds_ring()).to_equal(true);
 			const Granular::Kernel::State& s = *fx.state();
 			expect(s.written).to_equal(0u); // no slot reads until it is written
 
@@ -419,7 +436,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 
 			c = fx.prepare(ModFxType::Chorus);
 			fx.commit(ModFxType::Chorus, c);
-			expect(fx.holdsRing()).to_equal(false);
+			expect(fx.holds_ring()).to_equal(false);
 			expect(heap.releases).to_equal(0);
 			fx.finish(c);
 			expect(heap.releases).to_equal(1);
@@ -430,7 +447,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 			expect(c.acquired_state).to_be_null();
 			expect(heap.allocations).to_equal(3);
 			expect(heap.state_allocations).to_equal(1);
-			expect(fx.holdsRing()).to_equal(true);
+			expect(fx.holds_ring()).to_equal(true);
 		}
 		expect(heap.releases).to_equal(3);
 	});
@@ -443,12 +460,12 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		expect(c.acquired_ring).to_be_null();
 		fx.commit(ModFxType::Grain, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(false);
+		expect(fx.holds_ring()).to_equal(false);
 		heap.fail = false;
 		c = fx.prepare(ModFxType::Grain);
 		fx.commit(ModFxType::Grain, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(true);
+		expect(fx.holds_ring()).to_equal(true);
 	});
 
 	it("keeps the block it holds when a second is acquired, and frees the spare", _ {
@@ -476,7 +493,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		GranularBlockChange c = fx.prepare(ModFxType::Grain);
 		fx.finish(c);
 		expect(heap.releases).to_equal(2);
-		expect(fx.holdsRing()).to_equal(false);
+		expect(fx.holds_ring()).to_equal(false);
 		expect(fx.state()).to_be_null();
 	});
 
@@ -488,14 +505,14 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		expect(c.acquired_ring).to_be_null();
 		fx.commit(ModFxType::Grain, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(false);
+		expect(fx.holds_ring()).to_equal(false);
 		expect(fx.state()).not_().to_be_null();
 		heap.fail_rings = false;
 		c = fx.prepare(ModFxType::Grain);
 		expect(c.acquired_state).to_be_null();
 		fx.commit(ModFxType::Grain, c);
 		fx.finish(c);
-		expect(fx.holdsRing()).to_equal(true);
+		expect(fx.holds_ring()).to_equal(true);
 		expect(heap.state_allocations).to_equal(1);
 	});
 
@@ -583,7 +600,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 			fx.commit(ModFxType::Grain, c);
 			fx.finish(c);
 			expect(fx.state()).not_().to_be_null();
-			expect(fx.holdsRing()).to_equal(false);
+			expect(fx.holds_ring()).to_equal(false);
 			const std::vector<uint32_t> before = state_words(fx);
 			deluge::synth_noise.seed(gw::kCongSeed);
 			for (std::size_t b = 0; b < 4; ++b) {
@@ -687,7 +704,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		const std::vector<uint32_t> got = state_words(owner.fx(), false);
 		expect(got).to_equal(reference_words(*reference, false));
 		expect(owner.fx().state()->grains[0].length).not_().to_equal(0);
-		expect(owner.fx().holdsRing()).to_equal(true);
+		expect(owner.fx().holds_ring()).to_equal(true);
 		expect(owner.fx().state()->initialized).to_equal(true);
 		expect(owner.fx().state()->written).to_equal(0u);
 	});
@@ -699,8 +716,8 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		std::ignore = gw::play(run, *reference);
 		Owner owner;
 		std::ignore = gw::play(run, owner);
-		expect(owner.fx().samplesToShutdown()).to_equal(reference->getSamplesToShutdown());
-		expect(owner.fx().samplesToShutdown()).not_().to_equal(0);
+		expect(owner.fx().samples_to_shutdown()).to_equal(reference->getSamplesToShutdown());
+		expect(owner.fx().samples_to_shutdown()).not_().to_equal(0);
 	});
 });
 // clang-format on

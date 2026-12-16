@@ -420,7 +420,7 @@ constexpr std::size_t kModFxRingBytes = deluge::effects::ModFx::Kernel::kRingFra
 
 /// @return Whether @p owner's mod FX holds its ring.
 bool holdsRing(deluge::model::LaneOwner owner) {
-	return (*deluge::model::effects_owner_of(owner)->core).mod_fx().holdsRing();
+	return (*deluge::model::effects_owner_of(owner)->core).mod_fx().holds_ring();
 }
 
 /// @return The ring index @p owner's mod FX writes next: it moves each block the render runs the effect.
@@ -1594,14 +1594,14 @@ void editLeg() {
 		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const bool injected = !deluge::memory::allocationFailurePending();
 		renderBlocks(4);
-		const bool passthrough = !fx->effectsOwner()->core->granular().holdsRing()
+		const bool passthrough = !fx->effectsOwner()->core->granular().holds_ring()
 		                         && !renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
 		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const int64_t writeBefore = grainWrite(fx);
 		renderBlocks(1);
-		const bool recovered = fx->effectsOwner()->core->granular().holdsRing() && grainWrite(fx) != writeBefore
+		const bool recovered = fx->effectsOwner()->core->granular().holds_ring() && grainWrite(fx) != writeBefore
 		                       && renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
@@ -1938,7 +1938,7 @@ void editLeg() {
 			    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
 			renderBlocks(2);
 			matched = matched && synth->effects().mod_fx.type == type
-			          && synth->core().granular().holdsRing() == (type == ModFxType::Grain)
+			          && synth->core().granular().holds_ring() == (type == ModFxType::Grain)
 			          && holdsRing(synth) == deluge::effects::is_ring_type(type);
 		}
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::GRAIN_BLOCK) > notedBefore;

@@ -178,10 +178,10 @@ public:
 	/// @param rate The LFO rate, UQ0.32 per frame.
 	void tick(int32_t frames, dsp::UQ<32> rate);
 	/// @brief Clears the ring when one is held and the owner is not in a soft off, otherwise the phaser's memories.
-	void clearMemory();
+	void clear_memory();
 	/// @brief Whether a ring is held.
 	/// @return True if a ring is held.
-	[[nodiscard]] bool holdsRing() const { return mono_.state().ring != nullptr; }
+	[[nodiscard]] bool holds_ring() const { return mono_.state().ring != nullptr; }
 	/// @brief The kernel's state, for specs.
 	/// @return The state.
 	[[nodiscard]] const Kernel::State& state() const { return mono_.state(); }
@@ -193,7 +193,7 @@ private:
 	/// Whether the owner has rendered a type with no ring since the ring was last zeroed or handed over: set by such
 	/// a render, which includes a chain's soft off (the type unchanged, the ring kept), cleared by zeroing the ring or
 	/// by committing a freshly zeroed one. While set, the ring is treated as freed: a
-	/// ring type's render zeroes the ring first, and clearMemory clears the phaser's memories.
+	/// ring type's render zeroes the ring first, and clear_memory clears the phaser's memories.
 	bool soft_off_ = false;
 	/// The frames rendered since sound last came in, held once past the longest tail: a tail rings on until its
 	/// length has passed (main #5385).

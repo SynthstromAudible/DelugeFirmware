@@ -113,7 +113,7 @@ void Granular::render(std::span<dsp::StereoSample> block, const GranularInputs& 
 		return;
 	}
 	Mono& mono = *mono_;
-	if (in.sound || mono.state().wraps_to_shutdown >= 0) {
+	if (in.sound || wraps_to_shutdown()) {
 		if (in.sound) {
 			mono.on<&Kernel::arm_shutdown>();
 		}
@@ -121,7 +121,7 @@ void Granular::render(std::span<dsp::StereoSample> block, const GranularInputs& 
 		post_fx_volume = Kernel::post_fx_volume(post_fx_volume);
 		mono.on<&Kernel::set_send>(reverb_send.data(), in.send_amount);
 		mono.render_block(block, block, noise);
-		if (mono.state().wraps_to_shutdown < 0) {
+		if (!wraps_to_shutdown()) {
 			mono.on<&Kernel::restart>();
 		}
 	}
@@ -134,14 +134,22 @@ void Granular::clear() {
 	}
 }
 
-void Granular::startSkippingRendering() {
+void Granular::start_skipping_rendering() {
 	if (mono_ != nullptr) {
 		mono_->on<&Kernel::restart>();
 	}
 }
 
-int32_t Granular::samplesToShutdown() const {
+int32_t Granular::samples_to_shutdown() const {
 	return mono_ == nullptr ? 0 : mono_->state().wraps_to_shutdown * Kernel::kRingFrames;
+}
+
+std::optional<uint32_t> Granular::wraps_to_shutdown() const {
+	// The kernel holds -1 (any negative) while idle.
+	if (mono_ == nullptr || mono_->state().wraps_to_shutdown < 0) {
+		return std::nullopt;
+	}
+	return static_cast<uint32_t>(mono_->state().wraps_to_shutdown);
 }
 
 const Granular::Kernel::State* Granular::state() const {

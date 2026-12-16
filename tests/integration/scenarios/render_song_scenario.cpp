@@ -526,8 +526,8 @@ void switchModFx(uint64_t block, const ModFxSwitch& switched) {
 		g_tracksModFxSwitched++;
 		const std::string now(
 		    deluge::effects::to_string(deluge::model::effects_owner_of(owner)->effects().mod_fx.type));
-		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holdsRing();
-		const bool grain = deluge::model::effects_owner_of(owner)->core->granular().holdsRing();
+		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holds_ring();
+		const bool grain = deluge::model::effects_owner_of(owner)->core->granular().holds_ring();
 		g_modFxSwitchedTypes += (g_modFxSwitchedTypes.empty() ? "" : ",") + now;
 		(ring ? g_modFxSwitchedRing : grain ? g_modFxSwitchedGrain : g_modFxSwitchedNoRing)++;
 		printf("RS-MODFX-SWITCH block=%llu type=%s ring=%d grain=%d owner=%s\n", static_cast<unsigned long long>(block),
@@ -1329,7 +1329,7 @@ void clearModFx(uint64_t block, const ModFxClear& cleared) {
 		        && deluge::model::effects_owner_of(owner)->core->granular().state() == nullptr)) {
 			return;
 		}
-		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holdsRing();
+		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holds_ring();
 		deluge::model::clearModFXMemory(*deluge::model::effects_owner_of(owner));
 		g_tracksModFxCleared++;
 		const std::string word(deluge::effects::to_string(type));

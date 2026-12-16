@@ -80,7 +80,7 @@ void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in
 
 void ChainCore::soft_off_grain(const FxInputs& in) {
 	if (in.mod_fx_type != ModFxType::Grain && in.settings->mod_fx.type == ModFxType::Grain) {
-		granular_.startSkippingRendering();
+		granular_.start_skipping_rendering();
 	}
 }
 
@@ -90,12 +90,12 @@ bool ChainCore::has_tail(ModFxType type) const {
 
 int32_t ChainCore::tail_frames(ModFxType type) const {
 	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
-	const int32_t mod_fx_frames = type == ModFxType::Grain ? granular_.samplesToShutdown() : mod_fx_tail_frames(type);
+	const int32_t mod_fx_frames = type == ModFxType::Grain ? granular_.samples_to_shutdown() : mod_fx_tail_frames(type);
 	return std::max(mod_fx_frames, static_cast<int32_t>(compressor_.dsp().release_ms() * kFramesPerMs));
 }
 
 void ChainCore::start_skipping() {
-	granular_.startSkippingRendering();
+	granular_.start_skipping_rendering();
 }
 
 void ChainCore::catch_up(int32_t frames_off, dsp::UQ<32> mod_fx_rate, const SidechainState& sidechain,

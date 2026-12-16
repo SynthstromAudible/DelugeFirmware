@@ -340,7 +340,7 @@ void ringFailureLeg(Song& song) {
 		fail(owner, "modFXType", chorus, "refused when its ring could not be allocated");
 	}
 	else if (master.effectsOwner()->effects().mod_fx.type != ModFxType::Chorus
-	         || master.effectsOwner()->core->mod_fx().holdsRing()) {
+	         || master.effectsOwner()->core->mod_fx().holds_ring()) {
 		fail(owner, "modFXType", chorus, "the type is not held, or a ring is");
 	}
 	else if (const std::string what = deluge::harness::chainIncoherence(song); !what.empty()) {
