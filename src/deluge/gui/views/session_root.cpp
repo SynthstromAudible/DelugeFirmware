@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
@@ -269,84 +268,4 @@ void sessionDrawRootNoteAndScale(deluge::hid::display::oled_canvas::Canvas& canv
 		canvas.clearAreaExact(0, yPos, OLED_MAIN_WIDTH_PIXELS - 1, yPos + kTextSpacingY);
 	}
 	canvas.drawString(text, 0, yPos, kTextSpacingX, kTextSpacingY);
-}
-
-namespace {
-
-/// @brief The tempo, the song's name and its root note and scale (`renderViewDisplay`).
-void drawRestingText(deluge::hid::display::oled_canvas::Canvas& canvas) {
-	deluge::hid::display::OLED::clearMainImage();
-	etl::string<10> tempo;
-	playbackHandler.getTempoStringForOLED(playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat()),
-	                                      tempo);
-	sessionDrawTempo(canvas, tempo.c_str(), false);
-	const int32_t yPos = OLED_MAIN_TOPMOST_PIXEL + 17;
-	const char* const name =
-	    currentSong->project.metadata.name.empty() ? "UNSAVED" : currentSong->project.metadata.name.c_str();
-	if (canvas.getStringWidthInPixels(name, kTextTitleSizeY) <= OLED_MAIN_WIDTH_PIXELS) {
-		canvas.drawStringCentred(name, yPos, kTextTitleSpacingX, kTextTitleSizeY);
-	}
-	else {
-		canvas.drawString(name, 0, yPos, kTextTitleSpacingX, kTextTitleSizeY);
-		deluge::hid::display::OLED::setupSideScroller(0, name, 0, OLED_MAIN_WIDTH_PIXELS, yPos, yPos + kTextTitleSizeY,
-		                                              kTextTitleSpacingX, kTextTitleSizeY, false);
-	}
-	etl::string<40> rootNoteAndScale;
-	currentSong->getCurrentRootNoteAndScaleName(rootNoteAndScale);
-	sessionDrawRootNoteAndScale(canvas, rootNoteAndScale.c_str(), false);
-	deluge::hid::display::OLED::markChanged();
-}
-
-/// @brief A session launch's countdown, as a permanent popup (`displayLoopsRemainingPopup`).
-void drawLaunchCountdown() {
-	const int32_t sixteenths = session.getNumSixteenthNotesRemainingTilLaunch();
-	if (currentUIMode != UI_MODE_NONE || sixteenths <= 0) {
-		return;
-	}
-	etl::string<40> text;
-	if (sixteenths > 16) {
-		text.append("Bars Remaining: ");
-		deluge::string::appendInt(text, ((sixteenths - 1) / 16) + 1);
-	}
-	else {
-		text.append("Beats Remaining: ");
-		deluge::string::appendInt(text, ((sixteenths - 1) / 4) + 1);
-	}
-	deluge::hid::display::OLED::clearMainImage();
-	deluge::hid::display::OLED::drawPermanentPopupLookingText(text.c_str());
-}
-
-} // namespace
-
-void sessionDrawRestingScreen(deluge::hid::display::oled_canvas::Canvas& canvas) {
-	if (stemExport.processStarted) {
-		stemExport.displayStemExportProgress(StemExportType::CLIP);
-		return;
-	}
-	if (hostedIsRoot() && session_scene().held_clip()) {
-		view.displayOutputName(getCurrentClip()->output, true, getCurrentClip());
-	}
-	else if (getCurrentUI() != &performanceView) {
-		drawRestingText(canvas);
-	}
-	if (!playbackHandler.isEitherClockActive()) {
-		return;
-	}
-	if (currentPlaybackMode == &session) {
-		if (session.launchEventAtSwungTickCount != 0) {
-			if (isNoUIModeActive()) {
-				drawLaunchCountdown();
-			}
-			else {
-				etl::string<40> text{"Loops remaining: "};
-				deluge::string::appendInt(text, session.numRepeatsTilLaunch);
-				deluge::hid::display::OLED::clearMainImage();
-				deluge::hid::display::OLED::drawPermanentPopupLookingText(text.c_str());
-			}
-		}
-	}
-	else if (playbackHandler.stopOutputRecordingAtLoopEnd) {
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::hid::display::OLED::drawPermanentPopupLookingText("Resampling will end...");
-	}
 }

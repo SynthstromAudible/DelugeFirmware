@@ -1909,6 +1909,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			                                   : std::format("held t{}", std::to_underlying(ar::track(tracks))));
 			expect(static_cast<int>(currentUIMode))
 			    .to_equal(static_cast<int>(let_go_first ? UI_MODE_NONE : UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+			(void)side.frame(++at); // the held track's names, drawn at the shell's tick
 			expect(screen() != before).to_equal(!let_go_first);
 			if (!let_go_first) {
 				(void)matrixDriver.padAction(kAudition, row, 0);

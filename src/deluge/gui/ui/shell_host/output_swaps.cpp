@@ -4,12 +4,12 @@
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -48,6 +48,14 @@ project::ChannelAvailability availability_of(Availability availability) {
 		return project::ChannelAvailability::Unused;
 	}
 	return project::ChannelAvailability::Unused;
+}
+
+/// The screen shows the clip's track afresh, and its type blinks when the gesture asked.
+void show_output(OutputType type, const ::Clip& clip, bool do_blink) {
+	if (do_blink) {
+		blink_output_type(type, &clip);
+	}
+	base::notify::raise(base::notify::Dirty::OutputChanged);
 }
 
 /// The channel a navigation by @p offset moves @p clip's MIDI or CV track to; none when every channel it may land on is
@@ -147,7 +155,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 		}
 	}
 
-	view.displayOutputName(instrument, do_blink, &clip);
+	show_output(type, clip, do_blink);
 
 	// A named MIDI preset's name covers its channel, so the channel shows in a popup.
 	if (type == OutputType::MIDI_OUT && !instrument->name.empty()) {
@@ -275,7 +283,7 @@ void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, bool do_blink) {
 		output = clip.output; // a refused move leaves it on its track
 	}
 
-	view.displayOutputName(output, do_blink);
+	show_output(output->type, clip, do_blink);
 	focus_knobs_on(&clip);
 }
 
@@ -359,7 +367,7 @@ bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool d
 		return false;
 	}
 	focus_knobs_on(&clip);
-	view.displayOutputName(instrument, do_blink, &clip);
+	show_output(instrument->type, clip, do_blink);
 	return true;
 }
 
@@ -408,6 +416,22 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	}
 	FREEZE_WITH_ERROR("VCTC");
 	return false;
+}
+
+project::Channel channel_of(const ::Output& output) {
+	switch (output.type) {
+	case OutputType::MIDI_OUT:
+		return {.channel = static_cast<const MIDIInstrument&>(output).getChannel(),
+		        .suffix = static_cast<const MIDIInstrument&>(output).channelSuffix};
+	case OutputType::CV:
+		return {.channel = static_cast<const NonAudioInstrument&>(output).getChannel(), .suffix = -1};
+	case OutputType::SYNTH:
+	case OutputType::KIT:
+	case OutputType::AUDIO:
+	case OutputType::NONE:
+		return {};
+	}
+	return {};
 }
 
 void instrument_changed(::ModelStackWithTimelineCounter* stack, ::Instrument* instrument) {

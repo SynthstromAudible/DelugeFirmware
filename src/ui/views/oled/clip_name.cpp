@@ -12,9 +12,9 @@ void clip_name_screen(widgets::oled::OledFrame& f, const ClipNameScreen& d, widg
                       widgets::core::ScrollText& info_scroll) {
 	// **`name_empty` is deliberately false even when the name IS empty**, and this is a real difference between the
 	// widget and this screen. `widgets::oled::output_name`'s `name_empty` branch draws a SLOT, which is legacy's
-	// substitution for an unnamed **MIDI or CV** output (`views/view.cpp`). `drawOutputNameFromDetails`' name block is
-	// one `if (!isNameEmpty) ... else if (outputType == MIDI_OUT) ... else if (outputType == CV)` chain, and an
-	// `OutputType::AUDIO` output with no name matches **none** of the three -- so legacy draws the type text and
+	// substitution for an unnamed **MIDI or CV** output (main's `views/view.cpp`). `drawOutputNameFromDetails`' name
+	// block is one `if (!isNameEmpty) ... else if (outputType == MIDI_OUT) ... else if (outputType == CV)` chain, and
+	// an `OutputType::AUDIO` output with no name matches **none** of the three -- so legacy draws the type text and
 	// nothing else. Passing the empty name with `name_empty = false` is what reproduces that: the widget takes its
 	// draw-the-name branch and draws an empty string. Measured against legacy in
 	// `tests/integration/ui/scenes/audio_clip_scene_spec.cpp`'s "unnamed output" example, which fails with `name_empty

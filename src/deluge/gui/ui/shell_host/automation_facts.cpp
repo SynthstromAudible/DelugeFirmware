@@ -821,7 +821,7 @@ public:
 /// The arranger's frame routine for another root (`arrangerFrameUnderAnotherRoot`), which the automation view's
 /// arrangement context runs each frame: the arranger scene's frame steps the shell's one `services::Follow`
 /// (`shared_arrangement_follow`), the instance the arranger's own view steps, and the auditioned track's words as
-/// `View::displayOutputName` finds them.
+/// main's `View::displayOutputName` finds them.
 class HostAutomationArrangement final : public bind::AutomationArrangement {
 public:
 	void arrangement_frame() override {
@@ -844,6 +844,8 @@ public:
 		}
 		return {.type_text = getOutputTypeName(output->type, channel), .name = output_display_name(*output)};
 	}
+
+	[[nodiscard]] std::optional<project::TrackId> arranger_held_track() const override { return arrangerHeldTrack(); }
 
 	[[nodiscard]] bool vu_meter_on() const override { return deluge::gui::shell_host::knob_focus().vu_meter; }
 

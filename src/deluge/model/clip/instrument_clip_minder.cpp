@@ -23,7 +23,6 @@
 #include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
@@ -82,14 +81,6 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 	else {
 		deluge::gui::shell_host::clip_screen().navigate_presets(static_cast<int8_t>(offset));
 	}
-}
-
-void InstrumentClipMinder::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) {
-	if (stemExport.processStarted) {
-		stemExport.displayStemExportProgress(StemExportType::DRUM);
-		return;
-	}
-	view.displayOutputName(getCurrentOutput(), false, getCurrentClip());
 }
 
 // GCC is fine with 29 or 5 for the size, but does not like that it could be either
@@ -301,10 +292,6 @@ void InstrumentClipMinder::setLedStates() {
 
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, clip->isScaleModeClip());
 	indicator_leds::setLedState(IndicatorLED::BACK, false);
-
-#ifdef currentClipStatusButtonX
-	view.drawCurrentClipPad(clip);
-#endif
 
 	playbackHandler.setLedStates();
 }

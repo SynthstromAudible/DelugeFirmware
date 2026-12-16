@@ -23,7 +23,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -4986,7 +4985,7 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 	}
 }
 
-Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset, Clip* displayClip) {
+Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset) {
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
@@ -5088,8 +5087,6 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
 			                               deluge::serialization::Value::makeNumber(newChannelSuffix));
 		}
-
-		view.displayOutputName(oldNonAudioInstrument, true, displayClip);
 	}
 
 	// A Kit or Synth: acquired by InstrumentLoad, and applied by applyNavigateThroughPresets().
@@ -5122,8 +5119,7 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 	if (acquired.alreadyInSong) {
 		// The walk passes instruments already in the song over until its second wrap, and then takes one. There is
 		// nothing to swap, and replaceInstrument() freezes (i009) on an Instrument already in its output list, so the
-		// turn stays where it is, as a walk that found nowhere to go does, with the old instrument's name redrawn.
-		view.displayOutputName(oldInstrument, false);
+		// turn stays where it is, as a walk that found nowhere to go does.
 		return removeWorkingAnimationAndGetOut();
 	}
 	Instrument* newInstrument = acquired.instrument;

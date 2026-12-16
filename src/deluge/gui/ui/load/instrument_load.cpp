@@ -20,9 +20,11 @@
 #include "gui/ui/load/preset_load_session.h"
 #include "model/project_bridge/param_held.h"
 
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "io/midi/mapping_index_stale.h"
@@ -522,15 +524,28 @@ void InstrumentLoad::finishWalkHere() {
 	walked_ = snapshotOf(walk_machine_.result());
 }
 
-void InstrumentLoad::echoNavigation() const {
-	if (walked_.existing != nullptr) {
-		view.displayOutputName(walked_.existing, walk_.blink);
+void InstrumentLoad::echoNavigation() {
+	if (walk_.blink) {
+		deluge::gui::shell_host::blink_output_type(walk_.outputType, nullptr);
 	}
-	else {
-		view.drawOutputNameFromDetails(walk_.outputType, 0, 0, walked_.name.c_str(), walked_.name.empty(), false,
-		                               walk_.blink);
+	// Only a clip's screen names the landed preset (walk_candidate); a track's shows its own until the swap.
+	echoed_ = active_.preset.clip != nullptr;
+	if (echoed_) {
+		raiseUnderRoot();
 	}
-	deluge::hid::display::OLED::sendMainImage(); // Sorta cheating - bypassing the UI layered renderer.
+}
+
+void InstrumentLoad::raiseUnderRoot() {
+	// Under a browser the screen is the browser's: the clip's screen draws the candidate as the browser closes, and a
+	// repaint now would restart the browser's scrolling text.
+	if (getCurrentUI() == &shellHostUI) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
+	}
+}
+
+const AcquireSnapshot* InstrumentLoad::walk_candidate(const InstrumentClip* clip) const {
+	const bool landed = phase_ != Phase::Idle && echoed_ && active_.kind == Kind::Acquire;
+	return landed && clip != nullptr && active_.preset.clip == clip ? &walked_ : nullptr;
 }
 
 StorageManager::StagedOpen InstrumentLoad::stage(const char* path, const char* firstTagName, const char* altTagName) {
@@ -713,6 +728,10 @@ void InstrumentLoad::abandon() {
 	}
 	// A walk still out ends on its own; what it finds is not read (start() clears walkStarted_).
 	walkStarted_ = false;
+	// A screen naming the landed preset names the clip's own again.
+	if (std::exchange(echoed_, false)) {
+		raiseUnderRoot();
+	}
 	// What was parsed keeps its backed-up params in the song it was parsed under. Once another song is current (or a
 	// stopped load has none current) that song and its backups are gone, and the current one names nothing of it: its
 	// output ids can even collide. Never added, there is nothing else to undo, so it is only retired.

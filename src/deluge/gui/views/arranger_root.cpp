@@ -29,6 +29,7 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
+#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -36,7 +37,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
@@ -209,7 +209,8 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
-			view.displayOutputName(output);
+			deluge::gui::shell_host::blink_output_type(output->type, nullptr);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 		}
 	}
 	else if (before && !held) {
@@ -273,6 +274,10 @@ void arrangerRowAuditionModeFollows(bool held) {
 
 bool arrangerRowAuditionModeHeld() {
 	return currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+}
+
+std::optional<deluge::project::TrackId> arrangerHeldTrack() {
+	return held_track_now();
 }
 
 void arrangerArmingModeFollows(bool arming) {

@@ -207,6 +207,9 @@ public:
 	virtual void arrangement_frame() = 0;
 	/// @brief What the screen shows of @p track while its row is auditioned.
 	[[nodiscard]] virtual TrackScreen track_screen(project::TrackId track) const = 0;
+	/// @brief The track the arranger holds by its sidebar's audition pad under this context (a press the view handed
+	///        it, a new track's row): the screen shows its names while it is held.
+	[[nodiscard]] virtual std::optional<project::TrackId> arranger_held_track() const { return std::nullopt; }
 	/// @brief Whether the song's VU meter is on, whatever the knobs show: the tracks' sidebar takes no press then.
 	///
 	/// main's automation `padAction` refuses an arrangement sidebar press on `View::displayVUMeter` alone, the setting,

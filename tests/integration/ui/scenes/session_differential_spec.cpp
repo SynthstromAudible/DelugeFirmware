@@ -421,6 +421,25 @@ std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	return text ? diff::frozen_decode(*text) : std::nullopt;
 }
 
+/// @brief The differences from the frozen frames the root view's runs show for a named reason, each passed over as it
+///        is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A type change's blink lights SCALE for the held clip in scale mode (`b9`) until the clip becomes a kit:
+    // legacy's blink read a null clip and put KEYBOARD, SCALE and CROSS SCREEN out whatever the clip showed.
+    {.run = "type_change (stopped) (root view)",
+     .step = 2,
+     .field = "model",
+     .legacy = "b3 b6* ",
+     .scene = "b3 b6* b9 ",
+     .lingers = true},
+    {.run = "type_change (playing) (root view)",
+     .step = 2,
+     .field = "model",
+     .legacy = "b3 b6* ",
+     .scene = "b3 b6* b9 ",
+     .lingers = true},
+});
+
 /// @brief @p frames without the LEDs (the model's `leds=` part), which only the root view's shell compares.
 std::vector<diff::Frame> without_leds(std::vector<diff::Frame> frames) {
 	for (diff::Frame& f : frames) {
@@ -724,7 +743,7 @@ describe session_differential("scenes/session SessionScene against SessionView's
 				shim.after_enter = scene_mode(lc.mode);
 				diff::FrozenSide legacy{without_undo(*frames)};
 				const diff::Case c{.name = name + " (root view)", .steps = lc.c.steps, .mask = lc.c.mask};
-				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+				expect(diff::report_named(c, diff::run_named(c, legacy, shim, kNamed))).to_equal(std::string{});
 			}
 		}
 		ss::g_digest_leds = false;

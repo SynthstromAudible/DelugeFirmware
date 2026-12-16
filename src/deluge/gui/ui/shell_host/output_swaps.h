@@ -5,11 +5,13 @@
 ///        output name, the popups and the knobs each one updates.
 
 #include "definitions_cxx.hpp"
+#include "project/next_free_channel.h"
 #include "storage/preset_acquisition.h"
 
 #include <cstdint>
 
 class AudioClip;
+class Output;
 class Instrument;
 class InstrumentClip;
 class ModelStackWithTimelineCounter;
@@ -48,6 +50,9 @@ bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool d
 /// @return Whether the clip changed track.
 bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputType type, ::InstrumentClip& clip,
                                      bool do_blink, const storage::AcquireResult* acquired = nullptr);
+
+/// @brief @p output's channel and suffix: a MIDI track's both, a CV track's channel, nothing for any other.
+[[nodiscard]] project::Channel channel_of(const ::Output& output);
 
 /// @brief Tells the clip on @p stack it now plays on @p instrument, and puts the knobs and the keyboard on it.
 void instrument_changed(::ModelStackWithTimelineCounter* stack, ::Instrument* instrument);

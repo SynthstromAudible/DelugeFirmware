@@ -33,7 +33,7 @@ namespace deluge::ui::widgets::grid {
 ///       same scan over `local_events()`.
 
 // ---------------------------------------------------------------------------------------------
-// VU meter -- View::renderVUMeter / View::getMaxYDisplayForVUMeter (gui/views/view.cpp)
+// VU meter -- View::renderVUMeter / View::getMaxYDisplayForVUMeter (main's gui/views/view.cpp)
 // ---------------------------------------------------------------------------------------------
 
 /// @brief Number of rows the VU meter (and the velocity/automation bars) are drawn against.
@@ -44,7 +44,7 @@ constexpr int32_t kColumnRows = 8;
 /// @brief Minimum dBFS each row of the VU meter stands for.
 ///
 /// Legacy's lookup table of the minimum value of each pad's value range for the VU meter on the
-/// grid (gui/views/view.cpp), reproduced exactly.
+/// grid (main's gui/views/view.cpp), reproduced exactly.
 ///
 /// @note Deliberately `float`, not `double`: the comparison in vu_max_row() is `dBFS >=
 ///       kVuDbfsForRow[y]` with a `float` on both sides, and a `double` table would move the
@@ -80,7 +80,7 @@ int32_t vu_max_row(float level);
 
 /// @brief The three VU meter row colours.
 ///
-/// From `View::renderVUMeter`'s comments and assignments (gui/views/view.cpp): rows 0-4
+/// From `View::renderVUMeter`'s comments and assignments (main's gui/views/view.cpp): rows 0-4
 /// green, rows 5-6 orange, row 7 (clipping) red.
 constexpr RGB kVuGreen = gui::colours::green;
 constexpr RGB kVuOrange = gui::colours::orange;
@@ -88,7 +88,7 @@ constexpr RGB kVuRed = gui::colours::red;
 
 /// @brief The colour of VU row @p y.
 ///
-/// Ports legacy's `if (y < 5) green; else if (y < 7) orange; else red` (gui/views/view.cpp).
+/// Ports legacy's `if (y < 5) green; else if (y < 7) orange; else red` (main's gui/views/view.cpp).
 ///
 /// @param y Row index; must be in `[0, kColumnRows)` -- the component loops clamp, a direct caller
 ///          must.
@@ -98,7 +98,7 @@ RGB vu_row_colour(int32_t y);
 /// @brief Paint a stereo VU meter in columns @p x (left) and @p x + 1 (right).
 ///
 /// On a Deluge this is called with `x = 16` so the pair lands on the two sidebar columns, as legacy
-/// does with `kDisplayWidth` and `kDisplayWidth + 1` (gui/views/view.cpp).
+/// does with `kDisplayWidth` and `kDisplayWidth + 1` (main's gui/views/view.cpp).
 ///
 /// Both columns are cleared first, then filled from row 0 up to vu_max_row() inclusive.
 ///
@@ -116,7 +116,7 @@ RGB vu_row_colour(int32_t y);
 void vu_meter(GridFrame& f, int32_t x, float level_l, float level_r);
 
 // ---------------------------------------------------------------------------------------------
-// Macro column -- View::renderMacros (gui/views/view.cpp)
+// Macro column -- View::renderMacros (main's gui/views/view.cpp)
 // ---------------------------------------------------------------------------------------------
 
 /// @brief The kind of a session macro, mirroring `SessionMacroKind` (model/song/song.h) for this
@@ -152,7 +152,7 @@ struct MacroCell {
 
 /// @brief One macro pad's colour.
 ///
-/// Ports `View::renderMacros`'s body (gui/views/view.cpp), without the occupancy write
+/// Ports `View::renderMacros`'s body (main's gui/views/view.cpp), without the occupancy write
 /// and without the `armed` return (see macro_wants_arm_flash()).
 ///
 /// @p selected_here is legacy's `is_active` (`selectedMacro == y`) and @p other_selected its
@@ -205,7 +205,7 @@ bool macro_wants_arm_flash(const MacroCell& cell);
 
 /// @brief Paint the macro column at @p x.
 ///
-/// Ports `View::renderMacros` (gui/views/view.cpp), once per row.
+/// Ports `View::renderMacros` (main's gui/views/view.cpp), once per row.
 ///
 /// Row `i` of the frame takes `rows[i]`; rows past the span's end -- or past the frame -- are left
 /// alone.

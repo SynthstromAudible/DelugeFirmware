@@ -12,8 +12,8 @@ widgets::core::Response menu_output_source(widgets::oled::OledFrame& f, const Me
 	// Laid out at legacy's own offsets from the top of the panel: 14 and 28, with 21 for the empty case.
 	//
 	// **`widgets::oled::output_name` is deliberately not used**, even though it is the port of the same two-line output
-	// display (`ui/widgets/oled/misc.h`). Its rows are `View::drawOutputNameFromDetails`'s (12 and 30 on a 64-row
-	// panel), and that display has no screen title above it; this page does, and at row 12 the type label would
+	// display (`ui/widgets/oled/misc.h`). Its rows are main's `View::drawOutputNameFromDetails`'s (12 and 30 on a
+	// 64-row panel), and that display has no screen title above it; this page does, and at row 12 the type label would
 	// collide with the title rule the profile puts at `menu_base_y`. Legacy's numbers clear it.
 	//
 	// They are also unconditional, on both panel geometries, because legacy's are: the item carries no

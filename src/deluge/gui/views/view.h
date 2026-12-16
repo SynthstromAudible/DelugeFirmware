@@ -54,9 +54,6 @@ class Song;
 class View {
 public:
 	View();
-	void displayOutputName(Output* output, bool doBlink = true, Clip* clip = nullptr);
-	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,
-	                               bool isNameEmpty, bool editedByUser, bool doBlink, Clip* clip = nullptr);
 };
 
 extern View view;

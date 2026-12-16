@@ -96,13 +96,8 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset);
 [[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
 /// @}
 
-/// @name The session's resting screen as legacy drew it, which the arranger borrows (it still draws through the
-///       legacy canvas) and the playback side and the song draw parts of over it.
+/// @name Parts of the session's resting screen as legacy drew it, which the playback side and the song draw over it.
 /// @{
-/// @brief The whole screen (`SessionView::renderOLED` under the arranger): a held clip's track name, otherwise the
-///        tempo, the song's name and its root note and scale; over it a session launch's countdown or the resampling
-///        notice.
-void sessionDrawRestingScreen(deluge::hid::display::oled_canvas::Canvas& canvas);
 /// @brief The tempo @p text at the screen's top right with the metronome icon (`displayTempoBPM`), the area cleared
 ///        first when @p clearArea.
 void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);

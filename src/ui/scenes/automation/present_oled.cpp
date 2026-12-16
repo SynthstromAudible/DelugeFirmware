@@ -58,6 +58,20 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 		                            .edited = true});
 		return;
 	}
+	// A track the arranger holds under this context: its names likewise, while it is held.
+	if (ports_ != nullptr && ports_->automation_arrangement != nullptr) {
+		if (const std::optional<project::TrackId> held = ports_->automation_arrangement->arranger_held_track()) {
+			const bind::TrackScreen screen = ports_->automation_arrangement->track_screen(*held);
+			widgets::oled::output_name(frame, frame.bounds(),
+			                           {.type_text = screen.type_text,
+			                            .name = screen.name,
+			                            .slot = 0,
+			                            .sub_slot = -1,
+			                            .name_empty = false,
+			                            .edited = true});
+			return;
+		}
+	}
 	const bind::AutomationFacts* f = facts();
 	if (const NoteEditor* notes = note_editor()) {
 		const bind::VelocityFacts* velocity = ports_ != nullptr ? ports_->velocity_facts : nullptr;
@@ -126,9 +140,9 @@ void AutomationScene::render_oled(shell::SurfaceRole role, widgets::oled::OledFr
 	// A screen kept for another lane (a selection from outside while the pad is held) is not this lane's.
 	else if (!held || !held_screen_ || held_screen_->address != *address) {
 		// `main`'s view sets the rings each time its screen draws afresh while it is current (`renderOLED` →
-		// `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate; a range in
-		// pad selection keeps each end on its own ring (#5459's `displaySelectedAutomation`), an undo included. Stopped
-		// with no position selected that value is the clip value
+		// main's `View::displayOutputName` → `displayAutomation(true, ...)`): its `padSelected` passes the gate; a
+		// range in pad selection keeps each end on its own ring (#5459's `displaySelectedAutomation`), an undo
+		// included. Stopped with no position selected that value is the clip value
 		// (`displayed_knob`, #5425's 79a4fd966), so a return from the clip view shows what a turn edits. A held press's
 		// own gesture draws its screen straight instead, and leaves the rings as it set them. Under a menu its screen
 		// does not draw; the automation timer moves the rings there.

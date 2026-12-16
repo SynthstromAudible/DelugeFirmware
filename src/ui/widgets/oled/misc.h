@@ -11,7 +11,7 @@ namespace deluge::ui::widgets::oled {
 /// @brief Everything `output_name` draws, resolved by the scene.
 ///
 /// Deliberately not an `Output*`: this keeps model types out of the library.
-/// `View::displayOutputName` already does exactly this flattening before it calls
+/// main's `View::displayOutputName` already does exactly this flattening before it calls
 /// `drawOutputNameFromDetails`.
 struct OutputNameData {
 	/// @brief The output-type label, e.g. "Synth", "Kit", "MIDI".
@@ -44,7 +44,7 @@ struct OutputNameData {
 	bool edited;
 };
 
-/// @brief The pixel half of legacy's `View::drawOutputNameFromDetails`: the output type centred
+/// @brief The pixel half of main's `View::drawOutputNameFromDetails`: the output type centred
 ///        in the small face near the top, and the output's name -- or its slot -- centred in
 ///        the title face below it.
 ///

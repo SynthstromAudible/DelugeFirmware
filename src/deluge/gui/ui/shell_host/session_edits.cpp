@@ -13,10 +13,11 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -513,17 +514,23 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 	Instrument* const instrument = acquired != nullptr ? currentSong->applyChangeOutputType(old, *acquired)
 	                                                   : currentSong->changeOutputType(old, type);
 	if (instrument != nullptr) {
-		// The held clip has the new instrument now: its name, and the knobs on it.
-		view.displayOutputName(instrument, true, instrument->getActiveClip());
+		// The held clip has the new instrument now: its type blinks, and the knobs go on it.
+		shell_host::blink_output_type(instrument->type, instrument->getActiveClip());
 		deluge::gui::shell_host::focus_knobs_on(instrument->getActiveClip());
 	}
 	redraw_landed();
 }
 
 void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired) {
+	const project::Channel before = shell_host::channel_of(*old);
 	Output* const output = acquired != nullptr
 	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
-	                           : currentSong->navigateThroughPresetsForInstrument(old, offset, sessionClipForLayout());
+	                           : currentSong->navigateThroughPresetsForInstrument(old, offset);
+	// A MIDI or CV track that moved channel blinks its type, and the screen names its new channel.
+	if (acquired == nullptr && output == old && shell_host::channel_of(*old) != before) {
+		shell_host::blink_output_type(old->type, sessionClipForLayout());
+		redraw_landed();
+	}
 	if (output != old) {
 		deluge::gui::shell_host::focus_knobs_on(output->getActiveClip());
 		redraw_landed();
@@ -1011,7 +1018,7 @@ public:
 		if (::Clip* clip = clip_for(address)) {
 			if (const auto made = sm::convert_to_audio(*clip); made) {
 				deluge::gui::shell_host::focus_knobs_on(*made);
-				view.displayOutputName((*made)->output, true, *made);
+				shell_host::blink_output_type(OutputType::AUDIO, *made);
 				base::notify::raise(base::notify::Dirty::OutputChanged);
 				gui::ui::ShellRuntime::armTickSoon();
 			}

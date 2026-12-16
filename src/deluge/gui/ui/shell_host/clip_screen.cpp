@@ -9,6 +9,7 @@
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
@@ -198,6 +199,13 @@ public:
 			return {};
 		}
 		Output& output = *clip->output;
+		// A navigation that landed and is still loading names the preset it landed on, with no section line.
+		if (const AcquireSnapshot* candidate = instrumentLoad.walk_candidate(clip)) {
+			type_ = getOutputTypeName(output.type, 0);
+			name_ = candidate->existing != nullptr ? output_display_name(*candidate->existing) : candidate->name;
+			info_.clear();
+			return {.type_text = type_, .name = name_, .info = info_};
+		}
 		const int32_t channel = output.type == OutputType::MIDI_OUT || output.type == OutputType::CV
 		                            ? static_cast<NonAudioInstrument&>(output).getChannel()
 		                            : 0;

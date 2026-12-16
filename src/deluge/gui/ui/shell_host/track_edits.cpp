@@ -15,14 +15,13 @@
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
+#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -102,14 +101,6 @@ std::optional<EditRefusal> type_change_refused(::Output& output, OutputType type
 		return EditRefusal::NotEmpty;
 	}
 	return std::nullopt;
-}
-
-/// @brief The indicators of the four type buttons put out, as a held row's new type or track leaves them.
-void type_leds_off() {
-	indicator_leds::setLedState(IndicatorLED::SYNTH, false);
-	indicator_leds::setLedState(IndicatorLED::KIT, false);
-	indicator_leds::setLedState(IndicatorLED::MIDI, false);
-	indicator_leds::setLedState(IndicatorLED::CV, false);
 }
 
 /// @brief A track that cannot become audio: the popup that says so shown, and why.
@@ -370,7 +361,12 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 	end_track_audition(track);
 	// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		track_replaced(currentSong->navigateThroughPresetsForInstrument(output, offset));
+		const project::Channel before = channel_of(*output);
+		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset);
+		if (now == output && channel_of(*output) != before) {
+			blink_output_type(output->type, nullptr);
+		}
+		track_replaced(now);
 		return;
 	}
 	const storage::PresetRequest request{
@@ -455,8 +451,7 @@ std::expected<void, EditRefusal> convert_track_to_audio(project::TrackId track) 
 	}
 
 	raise_tracks_changed();
-	type_leds_off();
-	view.displayOutputName(new_output);
+	blink_output_type(OutputType::AUDIO, nullptr);
 	deluge::gui::shell_host::focus_knobs_on(new_clip);
 	return {};
 }

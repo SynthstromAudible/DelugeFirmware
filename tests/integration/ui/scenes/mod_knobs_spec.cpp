@@ -446,7 +446,8 @@ inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 
 /// @brief A live `ModKnobs` over a real (empty) scene stack and a real `InputLowering`.
 /// @brief The knobs' focus on @p counter's active mod controllable, resolved as legacy's
-///        `View::setActiveModControllableTimelineCounter` resolves it (`views/view.cpp`), over a stack of its own.
+///        `View::setActiveModControllableTimelineCounter` resolves it (main's `views/view.cpp`), over a stack of its
+///        own.
 deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counter) {
 	if (counter != nullptr) {
 		counter = counter->getTimelineCounterToRecordTo();
@@ -2784,7 +2785,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			for (int32_t i = 0; i < 8; i++) {
 				expect(port_mod_led(frame, i).value()).to_equal(ModLed{false, false});
 			}
-			// `View::setKnobIndicatorLevels`'s early return (`views/view.cpp`): legacy leaves both columns exactly as
+			// `View::setKnobIndicatorLevels`'s early return (main's `views/view.cpp`): legacy leaves both columns exactly as
 			// they were, which here is "declares nothing".
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).to_be_null();
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper)).to_be_null();

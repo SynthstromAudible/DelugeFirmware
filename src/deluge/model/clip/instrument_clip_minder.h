@@ -110,8 +110,6 @@ public:
 	changeOutputType(OutputType newOutputType,
 	                 deluge::storage::PresetConsumer consumer = deluge::storage::PresetConsumer::ViewChangeTypeMinder);
 
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas);
-
 	static int16_t defaultRootNote; // Stores the calculated "default" root note between the user pressing the
 	                                // scale-mode button and releasing it
 	static bool toggleScaleModeOnButtonRelease;
