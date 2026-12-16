@@ -1,0 +1,15 @@
+#pragma once
+
+#include "base/notify/outcome.h"
+#include "ui/shell/service.h"
+
+namespace deluge::ui::scenes::services {
+
+/// @brief Presents loads, saves, imports, claims and one-off failures: the working animation, their popups and the
+///        song-will-begin readout. Today's wording and popup types; the engines say only what happened.
+class LoadSavePresenter final : public shell::Service {
+public:
+	void on_outcome(const base::notify::Outcome& outcome) override;
+};
+
+} // namespace deluge::ui::scenes::services
