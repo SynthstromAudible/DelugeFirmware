@@ -60,7 +60,9 @@ public:
 	void freezeWithError(char const* text) override { unexpectedDisplay(text); }
 	bool isLayerCurrentlyOnTop(NumericLayer* /*layer*/) override { unexpectedDisplay("isLayerCurrentlyOnTop"); }
 	void displayError(Error error) override { shown = error; }
-	void removeWorkingAnimation() override { unexpectedDisplay("removeWorkingAnimation"); }
+	// Changing a clip's output type removes the working animation it may have shown
+	// (InstrumentClip::changeOutputType()).
+	void removeWorkingAnimation() override {}
 	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {
 		unexpectedDisplay("displayLoadingAnimationText");
 	}
