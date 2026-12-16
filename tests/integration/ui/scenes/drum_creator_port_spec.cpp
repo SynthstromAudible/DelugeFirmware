@@ -5,7 +5,8 @@
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host_ui.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
@@ -37,7 +38,10 @@
 #include <string>
 #include <utility>
 
+#include "board_layout.hpp"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

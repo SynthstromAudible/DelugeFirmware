@@ -5,8 +5,9 @@
 #include "gui/ui/save_browsers.h"
 
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/guest_scenes.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
@@ -14,6 +15,10 @@
 #include "storage/save/document_jobs.h"
 #include "ui/scenes/save/save_scene.h"
 
+#include "definitions_cxx.hpp"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
 #include <optional>
 #include <utility>
 

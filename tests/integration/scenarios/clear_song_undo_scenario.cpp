@@ -34,7 +34,8 @@
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
@@ -45,18 +46,25 @@
 #include "model/action/reversion.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_swing.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/device_settings.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_acquirer.h"
+#include "storage/load/song_actions.h"
 #include "storage/storage_manager.h"
+#include "synth/types/osc_type.h"
+#include <cstdint>
 #include <cstdio>
 #include <string>
 

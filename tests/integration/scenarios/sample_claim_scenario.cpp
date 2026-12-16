@@ -40,7 +40,7 @@
 #include "deluge_storage_sample_source.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
@@ -115,10 +115,29 @@
 #include "util/functions.h"
 #include "util/menu_entry.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "memory/heaps.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/param_kind.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
+#include "project/drum_type.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "util/misc.h"
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this

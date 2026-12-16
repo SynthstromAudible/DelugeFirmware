@@ -21,7 +21,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "storage/load/instrument_load.h"
 #include "ui/scenes/registry.h"
@@ -62,12 +62,21 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 

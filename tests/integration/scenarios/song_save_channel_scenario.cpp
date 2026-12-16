@@ -43,7 +43,8 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -62,9 +63,12 @@
 #include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "util/string.h"
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <span>
 #include <string>
 #include <string_view>

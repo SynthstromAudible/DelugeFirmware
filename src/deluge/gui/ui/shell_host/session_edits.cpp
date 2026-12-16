@@ -8,8 +8,9 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_edits.h"
 #include "model/clip/clip_array.h"
 #include "model/output.h"
 #include "model/project_bridge/clips.h"

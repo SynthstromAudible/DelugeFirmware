@@ -6,7 +6,7 @@
 #include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -23,7 +23,13 @@
 #include <optional>
 #include <string>
 
+#include "definitions_cxx.hpp"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include <expected>
+#include <string_view>
 
 namespace {
 

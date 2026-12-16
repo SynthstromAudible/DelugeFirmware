@@ -1,6 +1,6 @@
+#include "gui/ui/shell_host/ui_facts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/matrix/matrix_driver.h"
@@ -10,7 +10,10 @@
 #include "serialization/display_version.h"
 #include "serialization/release_version.h"
 
+#include "serialization/semver.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <utility>
 

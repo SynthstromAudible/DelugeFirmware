@@ -1,5 +1,5 @@
 // The host's session macros: the clip an output-cycle macro launches next.
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_macros.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 

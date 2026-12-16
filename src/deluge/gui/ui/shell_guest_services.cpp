@@ -33,7 +33,7 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
@@ -85,8 +85,20 @@
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
+#include "base/notify/notice_queue.h"
+#include "midi/device_id.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "synth/types/limits.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
 #include <atomic>
+#include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
+#include <utility>
 
 namespace deluge::gui::ui {
 namespace {

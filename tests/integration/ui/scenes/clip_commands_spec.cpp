@@ -1,7 +1,8 @@
 /// @file
 /// @brief `bind::ClipCommands`: the host's port against the live instrument clip view, each command compared with the
 ///        same command run through the view's own buttons, pads and encoders on a copy of the song (`ne::TwinRun`);
-///        and the automation view's calls, which reach the port through `shell_host.h`, recorded on the fake.
+///        and the automation view's calls, which reach the port through `shell_host/clip_commands.h`, recorded on the
+///        fake.
 ///
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`). The kit song's three drums are on
 /// pad rows 0 to 2.
@@ -9,8 +10,8 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "support/scale_presets.h"
@@ -50,7 +51,17 @@
 #include <string>
 #include <vector>
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
+#include <variant>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

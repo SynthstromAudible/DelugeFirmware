@@ -63,8 +63,11 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
-#include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
 #include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
@@ -101,6 +104,17 @@
 #include "util/menu_entry.h"                   // openMenu, the DX stage's door to the menu
 #include "util/string.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "instruments/classic/words.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "synth/types/synth_mode.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -108,9 +122,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded

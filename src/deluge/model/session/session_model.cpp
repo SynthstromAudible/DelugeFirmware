@@ -21,9 +21,11 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -80,6 +82,9 @@
 #include "ui/scenes/services/follow.h"
 #include "util/notify.h"
 #include "util/string.h"
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::gui::session_model {
 

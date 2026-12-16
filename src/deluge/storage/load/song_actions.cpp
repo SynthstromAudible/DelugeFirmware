@@ -19,7 +19,6 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "storage/load/song_actions.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -43,8 +42,17 @@
 #include "storage/load/song_loader.h"
 #include "util/notify.h"
 
+#include "memory/heaps.h"
+#include "music/key.h"
+#include "music/scales.h"
+#include "project/arrangement.h"
+#include <cstdint>
+#include <expected>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
+#include <variant>
 
 extern void setUIForNewSong(Song* song);
 extern void deleteOldSongBeforeLoadingNew();

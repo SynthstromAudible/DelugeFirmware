@@ -29,7 +29,9 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/favourites.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -71,7 +73,16 @@
 #include <string_view>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
+#include <utility>
 
 namespace {
 

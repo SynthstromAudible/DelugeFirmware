@@ -10,7 +10,8 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_root.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -33,6 +34,13 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
 #include <optional>
 #include <utility>
 

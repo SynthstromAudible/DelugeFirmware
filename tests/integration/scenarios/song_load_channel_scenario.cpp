@@ -50,8 +50,9 @@
 #include "session_clips.h"
 
 #include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -76,13 +77,18 @@
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/load/cancel_result.h"
+#include "storage/load/song_actions.h"
 #include "storage/load/song_loader.h"
 #include "storage/save/document_saver.h"
 #include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include <cstdint>
 #include <cstdio>
+#include <expected>
+#include <optional>
 #include <string>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded

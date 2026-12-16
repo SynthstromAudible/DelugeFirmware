@@ -121,6 +121,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/ui/shell_host/take_actions.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 

@@ -6,9 +6,9 @@
 /// follows. A reading covers a quarter of a second: the X and Y values at the hardest pressure in it, and that
 /// pressure. The note-off writes the oldest reading kept, about half a second back, else a newer one.
 
+#include "gui/ui/shell_host/mpe_capture.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/note/held_region.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -29,6 +29,8 @@
 #include "processing/engines/audio_engine.h"
 #include "project/note_address.h"
 
+#include "project/param_address.h"
+#include "synth/types/limits.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -9,7 +9,7 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -26,7 +26,11 @@
 #include <string>
 #include <utility>
 
+#include "definitions_cxx.hpp"
+#include "modulation/action/action_type.h"
 #include "support/spec_main.h"
+#include <expected>
+#include <vector>
 
 namespace {
 

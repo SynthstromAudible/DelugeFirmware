@@ -26,10 +26,10 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -51,6 +51,12 @@
 #include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
 
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
 #include <optional>
 
 namespace {

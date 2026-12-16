@@ -1,10 +1,11 @@
 #include "util/played_automation.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/played_automation.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "project/param_notices.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "util/sound_menu_open.h"
 
 namespace deluge::gui::ui {

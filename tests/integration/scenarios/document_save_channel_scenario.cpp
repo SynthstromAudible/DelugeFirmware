@@ -41,7 +41,9 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
@@ -59,11 +61,17 @@
 #include "storage/save/document_saver.h"
 #include "storage/save/song_saver.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "util/functions.h"
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded

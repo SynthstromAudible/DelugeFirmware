@@ -29,8 +29,9 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host/scale_commands.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -81,7 +82,6 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/global_controls.h"
-#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/shell.h"
@@ -91,6 +91,16 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/sample_format.h"
+#include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>

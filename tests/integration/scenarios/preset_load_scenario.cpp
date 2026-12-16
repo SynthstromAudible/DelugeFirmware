@@ -37,9 +37,13 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/preset_load_port.h"
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/track_audition.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -85,9 +89,27 @@
 #include "ui/scenes/session/session_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "memory/heaps.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
+#include "storage/load/song_actions.h"
+#include "synth/types/osc_type.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
+#include <expected>
 #include <iterator>
 #include <optional>
 #include <span>

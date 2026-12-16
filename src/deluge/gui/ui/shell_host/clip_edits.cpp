@@ -7,9 +7,11 @@
 ///        the clip view's kit-row gestures call these, so each has this one body. The clip screen's redraw a gesture
 ///        asks for is the clip root's (`redraw_clip_grid`).
 
+#include "gui/ui/shell_host/clip_edits.h"
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -55,6 +57,18 @@
 #include "util/notify.h"
 #include "util/synth_noise.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "music/key.h"
+#include "music/pitch.h"
+#include "music/scales.h"
+#include "project/arp_record.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
+#include "project/keyboard_state.h"
+#include "project/note_params.h"
+#include "project/track_kind.h"
 #include <algorithm>
 #include <concepts>
 #include <cstdint>
@@ -63,6 +77,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host {

@@ -2,8 +2,9 @@
 /// @brief The host's `PresetLoad`: the preset load browser's loads, through `instrumentLoad` and the browse session.
 ///        See `ui/scenes/bind/ports/preset_load.h`.
 
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -19,7 +20,15 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::gui::shell_host {

@@ -4,8 +4,11 @@
 ///        row changes them (its type buttons, LOAD, SELECT turned and pressed, the vertical encoder, SAVE and the empty
 ///        row's pad). The views call these, so each has one copy.
 
+#include "gui/ui/shell_host/track_edits.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_audition.h"
 #include "project/lane_write_scope.h"
 
 #include "base/notify/dirty_set.h"
@@ -39,7 +42,13 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "definitions.h"
+#include "project/clip_address.h"
 #include <algorithm>
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::gui::shell_host {
 

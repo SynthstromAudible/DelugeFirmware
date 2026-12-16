@@ -35,7 +35,7 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/take_actions.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -71,10 +71,14 @@
 #include "util/menu_entry.h"
 #include "util/misc.h"
 
+#include "modulation/action/action_type.h"
+#include "project/device_settings.h"
+#include "synth/types/osc_type.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <span>
 #include <string>

@@ -6,7 +6,8 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
@@ -23,6 +24,7 @@
 #include <string>
 #include <string_view>
 
+#include "definitions_cxx.hpp"
 #include "support/spec_main.h"
 
 namespace {

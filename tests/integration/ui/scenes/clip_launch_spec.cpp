@@ -9,7 +9,7 @@
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -28,7 +28,12 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
 #include "support/spec_main.h"
+#include <cstdint>
+#include <string_view>
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

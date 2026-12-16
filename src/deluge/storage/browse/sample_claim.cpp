@@ -17,7 +17,7 @@
 
 #include "storage/browse/sample_claim.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "storage/browse/folder_import.h"
 
 #include "definitions_cxx.hpp"
@@ -51,8 +51,18 @@
 #include "storage/multi_range/multisample_range.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "synth/types/synth_mode.h"
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
+#include <string>
 #include <utility>
 
 namespace params = deluge::modulation::params;

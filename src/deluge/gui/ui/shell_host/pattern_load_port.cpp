@@ -2,7 +2,7 @@
 /// @brief The host's `bind::PatternLoad`: the pattern load browser's reads, through `PatternLoader`, into the current
 ///        clip as the clip view shows it.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -13,9 +13,13 @@
 #include "storage/make_folder.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::gui::shell_host {

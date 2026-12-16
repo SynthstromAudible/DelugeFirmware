@@ -12,7 +12,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_facts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/setting_edit.h"
@@ -30,6 +30,9 @@
 #include <string>
 #include <vector>
 
+#include "music/key.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

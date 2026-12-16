@@ -15,8 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/shell_host/drum_creator.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/note_edits.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -46,6 +49,13 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include <algorithm>
 #include <cstdint>
 #include <optional>

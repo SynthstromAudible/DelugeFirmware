@@ -16,7 +16,7 @@
  */
 
 #include "gui/ui/shell_slice_ops.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/ui.h"
@@ -33,8 +33,12 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace deluge::gui::ui {
 

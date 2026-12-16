@@ -55,6 +55,7 @@
 #include <optional>
 #include <variant>
 
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "support/spec_main.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.

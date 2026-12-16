@@ -17,9 +17,17 @@
 
 #include "storage/browse/walks/preset_navigation.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 #include "storage/load/navigation_step.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>

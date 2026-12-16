@@ -16,7 +16,8 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_layouts.h"
+#include "gui/ui/shell_host/performance_root.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/automation_root.h"
 #include "model/drum/drum.h"
@@ -36,7 +37,20 @@
 #include <string_view>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "host/chains/params.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include <cstdint>
+#include <utility>
 
 namespace diff = deluge::ui::test::differential;
 namespace perf = deluge::ui::test::performance;

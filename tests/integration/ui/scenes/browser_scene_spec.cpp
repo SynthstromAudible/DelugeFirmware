@@ -25,7 +25,7 @@
 ///       may not. Same rule `menu_scene_spec.cpp` and `context_menu_scene_spec.cpp` run under.
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "project/lane_write_scope.h"
 #include "support/peak_seed.h"
@@ -99,7 +99,25 @@
 #include <string_view>
 #include <vector>
 
+#include "base/error.h"
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/views/waveform/peaks.h"
+#include <expected>
+#include <span>
+#include <utility>
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

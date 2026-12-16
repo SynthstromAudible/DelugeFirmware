@@ -45,9 +45,9 @@
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
@@ -58,11 +58,13 @@
 #include "libdeluge/app.h"
 #include "libdeluge/types.h"
 #include "memory/fast_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -72,6 +74,7 @@
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -83,18 +86,25 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/load/instrument_load.h"
+#include "storage/load/song_actions.h"
 #include "storage/load/song_loader.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include <algorithm>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <expected>
 #include <initializer_list>
 #include <new>
+#include <optional>
+#include <string>
 #include <unistd.h>
 #include <vector>
 

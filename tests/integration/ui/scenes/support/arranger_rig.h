@@ -28,7 +28,7 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
@@ -72,6 +72,12 @@
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

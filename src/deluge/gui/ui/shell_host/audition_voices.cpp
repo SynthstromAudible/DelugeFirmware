@@ -5,8 +5,10 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -36,6 +38,11 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include <array>
 #include <cstdint>
 #include <optional>

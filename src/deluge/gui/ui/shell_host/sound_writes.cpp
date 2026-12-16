@@ -1,4 +1,5 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/sound_writes.h"
+#include "gui/ui/shell_host/ports.h"
 
 #include "definitions_cxx.hpp"
 #include "hid/display/display.h"
@@ -24,8 +25,25 @@
 #include "storage/browse/dx_cartridge_bank.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "midi/device_id.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/target.h"
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace deluge::gui::shell_host {

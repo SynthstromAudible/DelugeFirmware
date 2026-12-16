@@ -51,7 +51,7 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `marker_scene_spec.cpp` runs under.
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -100,7 +100,16 @@
 #include <string_view>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
+#include <utility>
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::slicing::kSlicerSceneKind;
