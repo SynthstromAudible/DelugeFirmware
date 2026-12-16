@@ -3375,16 +3375,16 @@ expressionParam:
 						}
 
 						if (expressionParams && !layered) {
-							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
-							// firmware
-							if (paramId) {
+							// Channel pressure moves and scales its values from how the pre-V3.2 firmware held them; a
+							// mod wheel moved to expression Y keeps its values
+							if (paramId == Z_PRESSURE) {
 								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
 								                                                *readTarget);
 							}
 
-							// Or if pitch bend, it'll no longer interpolate, so go place some new nodes. Actually even
-							// without this step, you can only just tell there's any problem.
-							else {
+							// Pitch bend no longer interpolates, so new nodes are placed. Even without this step, you
+							// can only just tell there's any problem.
+							else if (paramId == X_PITCH_BEND) {
 								param->makeInterpolationGoodAgain(
 								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
 								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.

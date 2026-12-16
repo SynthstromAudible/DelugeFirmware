@@ -267,6 +267,31 @@ constexpr std::string_view kRampB = "0x"
                                     "20000000"
                                     "000002A0";
 
+/// A song of one MIDI track on channel 2, saved by @p firmware, whose clip's `midiParams` holds @p params.
+std::string midi_song_xml(std::string_view firmware, std::string_view params) {
+	return std::string{R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion=")"}
+	       + std::string{firmware}
+	       + R"(" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" inputTickMagnitude="2">
+	<instruments><midi channel="2" presetName="M" /></instruments>
+	<sessionClips>
+		<instrumentClip midiChannel="2" length="1536" section="0"><midiParams>)"
+	       + std::string{params} + R"(</midiParams></instrumentClip>
+	</sessionClips>
+</song>
+)";
+}
+
+/// The first clip of @p song's first output of @p type.
+Clip* first_clip_of(Song& song, OutputType type) {
+	for (Clip* clip : song.live.clips.session_clips) {
+		if (clip->output != nullptr && clip->output->type == type) {
+			return clip;
+		}
+	}
+	return nullptr;
+}
+
 } // namespace
 
 // clang-format off
@@ -839,6 +864,23 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 	});
 
+	it("keeps an older file's mod wheel moved to expression as saved, transposing only aftertouch", _ {
+		Song* song = spec::load_song(midi_song_xml("c1.0.0", "<param><cc>1</cc><value>0x10000000</value></param>"));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::MIDI_OUT) : nullptr;
+		const project::DocParamManager* set = clip != nullptr ? song->project.clip_params.find(clip->id()) : nullptr;
+		expect(set).not_().to_be_null();
+		if (set != nullptr) {
+			expect(set->expression.has_value()).to_be_true();
+		}
+		if (set == nullptr || !set->expression) {
+			return;
+		}
+		const project::DocAutoParam* timbre = set->expression->find(deluge::plugin::ParamId{1});
+		expect(timbre).not_().to_be_null();
+		if (timbre != nullptr) {
+			expect(project::base_value(0, *timbre)).to_equal(0x10000000);
+		}
+	});
 
 
 });
