@@ -24,6 +24,7 @@
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "modulation/params/param_set.h"
 #include "panel.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
@@ -1113,6 +1114,8 @@ public:
 		});
 		sequence.addCheck({.name = "clip instances misplaced", .wrong = [this] { return instancesMisplaced(); }});
 		sequence.addCheck({.name = "clips misplaced", .wrong = [this] { return clipsMisplaced(); }});
+		sequence.addCheck(
+		    {.name = "song automation nodes misplaced", .wrong = [this] { return songNodesMisplaced(); }});
 		sequence.setState([this] { return state(); });
 	}
 	~ArrangerScenario() override {
@@ -1202,6 +1205,20 @@ private:
 		return "";
 	}
 
+	// What's wrong with where any of the song's parameters' automation nodes are, or empty: they run strictly up the
+	// arrangement, which has no end (Song::getLoopLength()). Out of place, they freeze a build with sequentiality
+	// tests (E441, E433).
+	[[nodiscard]] std::string songNodesMisplaced() const {
+		UnpatchedParamSet* params = stage_.world.song->paramManager.getUnpatchedParamSet();
+		for (int32_t id = 0; id < params->getNumParams(); ++id) {
+			const std::string wrong = nodesMisplacedIn(params->params[id], stage_.world.song->getLoopLength());
+			if (!wrong.empty()) {
+				return "parameter " + std::to_string(id) + ": " + wrong;
+			}
+		}
+		return "";
+	}
+
 	// The state a gesture is made in, for a trace: the view, playback, and each output's instances.
 	[[nodiscard]] std::string state() const {
 		const char* shown = showing(arrangerView)         ? "arranger"
@@ -1218,6 +1235,17 @@ private:
 			for (int32_t i = 0; i < output->clipInstances.getNumElements(); ++i) {
 				const ClipInstance* instance = output->clipInstances.getElement(i);
 				s += " " + std::to_string(instance->pos) + "+" + std::to_string(instance->length);
+			}
+		}
+		// The song's automated parameters' nodes.
+		UnpatchedParamSet* params = stage_.world.song->paramManager.getUnpatchedParamSet();
+		for (int32_t id = 0; id < params->getNumParams(); ++id) {
+			const AutoParam& automation = params->params[id];
+			if (automation.nodeCount() > 0) {
+				s += " | song " + std::to_string(id) + ":";
+				for (int32_t i = 0; i < automation.nodeCount(); ++i) {
+					s += " " + std::to_string(automation.nodeAt(i)->pos);
+				}
 			}
 		}
 		return s + "\n";
