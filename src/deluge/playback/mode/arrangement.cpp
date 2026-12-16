@@ -478,6 +478,13 @@ void Arrangement::reversionDone() {
 		}
 		else {
 			output->cutAllSound(); // I'd kinda prefer to "release" all voices...
+			// The clip the output was playing, if its instance has gone from under the playhead (e.g. the instance's
+			// making undone), plays no more, as when the instance ends (see rowEdited()).
+			Clip* clip = output->getActiveClip();
+			if (clip != nullptr && clip->activeIfNoSolo && !output->recordingInArrangement) {
+				clip->expectNoFurtherTicks(currentSong);
+				clip->activeIfNoSolo = false;
+			}
 		}
 	}
 }
@@ -509,9 +516,18 @@ void Arrangement::rowEdited(Output* output, int32_t startPos, int32_t endPos, Cl
 	if (hasPlaybackActive() && actualPos >= startPos && actualPos < endPos) {
 		if (clipRemoved) {
 			clipRemoved->expectNoFurtherTicks(currentSong);
+			// Nor is it active, as when its instance ends (doTickForward()). Left active, nothing would move it on,
+			// yet a gold knob turned on it while recording would record at its position counted on from the
+			// arrangement's last event, past its end once that was longer ago than its length. An instance added in
+			// its place makes the clip it plays active again.
+			if (!clipRemoved->output->recordingInArrangement) {
+				clipRemoved->activeIfNoSolo = false;
+			}
 		}
 
-		if (clipInstanceAdded) {
+		// Only on a track the arrangement plays, as doTickForward() and reversionDone() play only those: a muted
+		// track's clip made active would be left so, nothing moving it on.
+		if (clipInstanceAdded && currentSong->isOutputActiveInArrangement(output)) {
 			resumeClipInstancePlayback(clipInstanceAdded);
 		}
 	}

@@ -249,7 +249,7 @@ upstream in (on this branch already).
 | 15 | Division by zero: automation shifted (`shiftAuto`) in the arranger's automation view with an empty arrangement. `AutoParam::shiftHorizontally()` takes the shift modulo the arrangement's length, 0 | None; the device's divide returns, and with no length no node is shifted | Fixed on branch `Fix-automation-divisions-by-zero`, with finding 4: `AutomationViewTests.ShiftingTheSongsAutomationWithNothingArrangedLeavesIt` |
 | 16 | E441: the song's automation pasted in the arranger's automation view leaves a node at 2147483646, the arrangement's last tick (the song's loop has no end, `Song::getLoopLength()`). Inserting time in the arranger (shift and the horizontal encoder) then moves that node past the largest position, where it wraps to a negative one, and the next edit of the parameter in the arranger's automation editor finds its nodes out of order | Without `NDEBUG` only (confirmed in delugemu); release builds keep the node out of order, and the editor shows a stray value at the arrangement's start until the next edit | Fixed on this branch, and in #5484 for `main`: `AutomationViewTests.TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger`. `AutoParam::paste()` adds no node before a paste at the song's start, where nothing plays before it. Seeds 237, 1409, 2598 and 2743 pass, as does the sequence shrunk from seed 2743 (20 gestures, ending `paste`, three taps, `zoom 1`, `song`, `arTime 1`) |
 | 17 | E411: a synth clip's automation editor left on a patched parameter, then the clip changed to CV (its pad held and CV pressed in the song view) and entered: the automation view opens on the synth's parameter, which `MelodicInstrument::getModelStackWithParam()` looks up in the CV clip's patched parameters, which it hasn't (`ParamManager::getPatchedParamSetSummary()`) | Every build (reproduced in delugemu on a release build) | Fixed on this branch, not yet in a pull request: `AutomationViewTests.AClipChangedToAnotherOutputTypeInTheSongViewOpensItsAutomationOverview`. `InstrumentClip::changeInstrument()` clears the clip's automation selection when its output type changes. The test also covers a change to MIDI, where the editor opened a CC numbered as the synth's parameter. Found by seed 1893 once the `affectEntire` gesture was generated; shrunk: `setup arranger 48 8 7 4`, `song`, `svTap 1 7`, `toggleClipView`, `song`, `toggleClipView`, `tap 3 5`, `song`, `svCreate 12 7 3`, `svTap 4 7` |
-| 18 | `iiii` or E428: a clip the arrangement isn't playing left active, with nothing moving it on. An instance taken from under the arrangement's playhead, its making undone (`ConsequenceClipInstanceExistence::revert()`, then `Arrangement::reversionDone()`) or the instance deleted (`Arrangement::rowEdited()`), left its clip active, where the instance's end takes it out (`Arrangement::doTickForward()`); an instance made under the playhead on a track muted in the arrangement made its clip active (`rowEdited()`), though the arrangement plays nothing of the track. The clip's position is then counted on from the arrangement's last event, so a gold knob turned on it while recording, once that event is further back than the clip's length, records past the clip's end (`AutoParam::homogenizeRegion()`) | All but release builds (confirmed on the device); release builds keep a node past the clip's end | Open: `AutomationViewTests.AClipTheArrangementIsntPlayingRecordsNoAutomation`. Found by seed 3029 (by the muted track); on the device: RECORD and PLAY in the arranger of a new song, a pad tapped on the synth's row under the playhead, BACK before the instance ends, the clip entered, and a gold knob turned some seconds later |
+| 18 | `iiii` or E428: a clip the arrangement isn't playing left active, with nothing moving it on. An instance taken from under the arrangement's playhead, its making undone (`ConsequenceClipInstanceExistence::revert()`, then `Arrangement::reversionDone()`) or the instance deleted (`Arrangement::rowEdited()`), left its clip active, where the instance's end takes it out (`Arrangement::doTickForward()`); an instance made under the playhead on a track muted in the arrangement made its clip active (`rowEdited()`), though the arrangement plays nothing of the track. The clip's position is then counted on from the arrangement's last event, so a gold knob turned on it while recording, once that event is further back than the clip's length, records past the clip's end (`AutoParam::homogenizeRegion()`) | All but release builds (confirmed on the device); release builds keep a node past the clip's end | Fixed on this branch, not yet in a pull request: `AutomationViewTests.AClipTheArrangementIsntPlayingRecordsNoAutomation`. `Arrangement::rowEdited()` takes a clip whose instance under the playhead goes out of playback, and resumes an instance made there only on a track the arrangement plays; `Arrangement::reversionDone()` takes out a track's clip with no instance under the playhead. Seed 3029 passes. Found by seed 3029 (by the muted track); on the device: RECORD and PLAY in the arranger of a new song, a pad tapped on the synth's row under the playhead, BACK before the instance ends, the clip entered, and a gold knob turned some seconds later |
 
 CI's default seeds stop at 200.
 
@@ -305,15 +305,17 @@ them, and the bugs `docs/dev/sequencing.md` describes), with, in this order:
 10. finding 1's test and fix, not yet a pull request: a knob turned on a note of a row longer than its clip.
 11. finding 6's test and fix, not yet a pull request: AFFECT ENTIRE pressed with a drum's route shown; then the
     `affectEntire` gesture generated again.
+12. finding 17's test and fix, not yet a pull request: a clip changed to another output type in the song view.
+13. hardening, not yet a pull request: a parameter's lookup finds nothing outside its output's parameters, and AFFECT
+    ENTIRE resets the automation editor's selection before it changes the clip's context.
+14. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
 
 ### Open, most important first
 
-1. **Finding 18 (`iiii`).** A clip the arrangement isn't playing left active: in reach of a person, confirmed on the
-   device.
-2. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+1. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -348,7 +350,7 @@ corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
 
 ### Next
 
-- Make finding 1's fix a pull request.
+- Make finding 1's, finding 6's, finding 17's and finding 18's fixes pull requests.
 - Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
   replays as the same gestures, but they're now made on the panel, so what it finds has changed.
 - For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
