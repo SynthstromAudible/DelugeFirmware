@@ -26,6 +26,7 @@
 class Song;
 struct PatchCablePresetValues;
 class ModelStackWithParamCollection;
+class ParamManager;
 class ModelStackWithThreeMainThings;
 class LearnedMIDI;
 class MIDICable;
@@ -158,6 +159,18 @@ public:
 
 	void writePatchCablesToFile(Serializer& writer, bool writeAutomation);
 	void readPatchCablesFromFile(Deserializer& reader, int32_t readAutomationUpToPos);
+	/// Converts cables read as legacy unipolar ("unipolar", or aftertouch from before polarity was saved) to the
+	/// current unipolar maths, so they sound the same. Call once the ParamManager has finished loading: it needs the
+	/// destination params' values and automation. Only touches UNIPOLAR_LEGACY cables, so it's safe to call again.
+	/// @param effectiveLength the loop length the automation wraps at
+	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
+	/// Whether a unipolar cable adds to param p, so it can rise above its knob: a param whose knob is at its minimum
+	/// can still be heard. Counts every cable, usable or not and whatever its amount, so it can decide usability.
+	bool hasAdditiveUnipolarCableTo(int32_t p) const;
+	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
+	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
+	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
+	void markUnipolarAsLegacy(int32_t firstCable);
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override;

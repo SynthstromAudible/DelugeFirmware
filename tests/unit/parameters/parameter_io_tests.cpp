@@ -8,6 +8,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/parameter_value_io.h"
+#include "storage/storage_manager.h"
 #include "util/functions.h"
 #include <array>
 #include <string>
@@ -253,6 +254,60 @@ TEST(ParameterIOTests, ASongsJsonRouteBaselineOfAnotherTypeIsSkippedWhole) {
 	CHECK(routes.polarity(route.data) == Polarity::UNIPOLAR);
 	STRCMP_EQUAL("next", reader.readNextTagOrAttributeName());
 	CHECK_EQUAL(17, reader.readTagOrAttributeValueInt());
+}
+
+// A song's route baselines keep their polarity through a save: a unipolar one read as "unipolar", from before
+// unipolar cables covered the knob's whole range, is unipolar, not bipolar, and every unipolar one is written as
+// "unipolar2", which reads back unipolar rather than as the old maths
+// (ModControllableAudio::writePresetValuesToFile()).
+TEST(ParameterIOTests, ASongsRouteBaselinesKeepTheirPolarityThroughASave) {
+	auto key = [](PatchSource source, int32_t param) {
+		return std::string(params::paramNameForFile(params::Kind::UNPATCHED_SOUND, param)) + "."
+		       + sourceToString(source);
+	};
+	auto id = [](PatchSource source, int32_t param) {
+		ParamDescriptor route;
+		route.setToHaveParamAndSource(param, source);
+		return route.data;
+	};
+	const std::string legacy = key(PatchSource::LFO_GLOBAL_1, params::LOCAL_PAN);
+	const std::string current = key(PatchSource::LFO_GLOBAL_2, params::LOCAL_LPF_FREQ);
+	const std::string bipolar = key(PatchSource::ENVELOPE_1, params::LOCAL_HPF_FREQ);
+	auto read = [](SoundDrum& sound, std::string json) {
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+		JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
+		CHECK(reader.match('{'));
+		for (char const* tag = reader.readNextTagOrAttributeName(); *tag != 0;
+		     tag = reader.readNextTagOrAttributeName()) {
+			CHECK(sound.readPresetValuesTag(reader, tag) == Error::NONE);
+		}
+	};
+	auto check = [&](const SoundDrum& sound) {
+		const PatchCablePresetValues& routes = sound.getPresetPatchCableValues();
+		CHECK_EQUAL(3, routes.count);
+		CHECK(routes.polarity(id(PatchSource::LFO_GLOBAL_1, params::LOCAL_PAN)) == Polarity::UNIPOLAR);
+		CHECK(routes.polarity(id(PatchSource::LFO_GLOBAL_2, params::LOCAL_LPF_FREQ)) == Polarity::UNIPOLAR);
+		CHECK(routes.polarity(id(PatchSource::ENVELOPE_1, params::LOCAL_HPF_FREQ)) == Polarity::BIPOLAR);
+	};
+
+	SoundDrum loaded;
+	read(loaded, R"({"presetPatchCables":{")" + legacy + R"(":1000,")" + current + R"(":2000,")" + bipolar
+	                 + R"(":3000},"presetPatchCablePolarities":{")" + legacy + R"(":"unipolar",")" + current
+	                 + R"(":"unipolar2",")" + bipolar + R"(":"bipolar"}})");
+	check(loaded);
+
+	class Captured final : public JsonSerializer {
+	public:
+		std::string bytes;
+		void write(char const* output) override { bytes += output; }
+	} written;
+	loaded.writePresetValuesToFile(written);
+	CHECK(written.bytes.find("\"unipolar\"") == std::string::npos);
+	CHECK(written.bytes.find("\"unipolar2\"") != std::string::npos);
+
+	SoundDrum saved;
+	read(saved, "{" + written.bytes + "}");
+	check(saved);
 }
 
 // A song's layered parameter which isn't the string it's written as, e.g. a number, is skipped whole: read as a string

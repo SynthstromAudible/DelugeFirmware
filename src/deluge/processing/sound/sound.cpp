@@ -276,6 +276,9 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 	paramManager->getPatchCableSet()->patchCables[0].setup(
 	    PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	    getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue));
+	// Its amount is in the old maths, so it sounds the same if the default polarity is unipolar
+	paramManager->getPatchCableSet()->markUnipolarAsLegacy(0);
+	paramManager->getPatchCableSet()->convertLegacyUnipolarCables(*paramManager, kMaxSequenceLength);
 
 	doneReadingFromFile();
 }
@@ -299,6 +302,7 @@ void Sound::setupAsNewSynth(ParamManager* paramManager) {
 	patchCableSet->numPatchCables = 1;
 	patchCableSet->patchCables[0].setup(PatchSource::VELOCITY, params::LOCAL_VOLUME,
 	                                    getParamFromUserValue(params::PATCH_CABLE, kNewSynthVelocityCable));
+	patchCableSet->markUnipolarAsLegacy(0); // converted along with the expression cables
 	setupDefaultExpressionPatching(paramManager);
 
 	doneReadingFromFile();
@@ -319,14 +323,18 @@ void Sound::possiblySetupDefaultExpressionPatching(ParamManager* paramManager) {
 
 void Sound::setupDefaultExpressionPatching(ParamManager* paramManager) {
 	PatchCableSet* patchCableSet = paramManager->getPatchCableSet();
+	int32_t firstNewCable = patchCableSet->numPatchCables;
 	for (auto [source, p, userAmount] : deluge::defaultExpressionCables(synthMode)) {
 		if (patchCableSet->numPatchCables >= kMaxNumPatchCables) {
 			display->displayError(Error::TOO_MANY_PATCH_CABLES);
-			return;
+			break;
 		}
 		patchCableSet->patchCables[patchCableSet->numPatchCables++].setup(
 		    source, p, getParamFromUserValue(params::PATCH_CABLE, userAmount));
 	}
+	// The amounts are in the old maths: pressure to volume at 33 sounds the same as it always has at the default level
+	patchCableSet->markUnipolarAsLegacy(firstNewCable);
+	patchCableSet->convertLegacyUnipolarCables(*paramManager, kMaxSequenceLength);
 }
 
 void Sound::setupAsBlankSynth(ParamManager* paramManager, bool is_dx) {
@@ -1472,7 +1480,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(0, paramManager)
-		        && patchedParams->params[params::LOCAL_CARRIER_0_FEEDBACK].containsSomething(-2147483648))
+		        && paramEverAboveMinimum(params::LOCAL_CARRIER_0_FEEDBACK, paramManager))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -1496,7 +1504,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		return (isSourceActiveEver(1, paramManager)
-		        && patchedParams->params[params::LOCAL_CARRIER_1_FEEDBACK].containsSomething(-2147483648))
+		        && paramEverAboveMinimum(params::LOCAL_CARRIER_1_FEEDBACK, paramManager))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -1504,9 +1512,8 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (!synth_mode::hasNoise(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+		return (paramEverAboveMinimum(params::LOCAL_NOISE_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
+		                                                                         : PatchCableAcceptance::EDITABLE;
 
 		// case params::LOCAL_RANGE:
 		// return (rangeAdjustedParam != params::GLOBAL_NONE); // Ideally we'd also check whether the range-adjusted
@@ -1533,16 +1540,15 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(-2147483648))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
+		                                                                               : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_0_FEEDBACK:
 		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_0_VOLUME].containsSomething(-2147483648)
-		        && patchedParams->params[params::LOCAL_MODULATOR_0_FEEDBACK].containsSomething(-2147483648))
+		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_0_VOLUME, paramManager)
+		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_0_FEEDBACK, paramManager))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -1551,16 +1557,15 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(-2147483648))
-		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)) ? PatchCableAcceptance::ALLOWED
+		                                                                               : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_1_FEEDBACK:
 		if (!synth_mode::hasModulators(synthMode)) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
-		return (patchedParams->params[params::LOCAL_MODULATOR_1_VOLUME].containsSomething(-2147483648)
-		        && patchedParams->params[params::LOCAL_MODULATOR_1_FEEDBACK].containsSomething(-2147483648))
+		return (paramEverAboveMinimum(params::LOCAL_MODULATOR_1_VOLUME, paramManager)
+		        && paramEverAboveMinimum(params::LOCAL_MODULATOR_1_FEEDBACK, paramManager))
 		           ? PatchCableAcceptance::ALLOWED
 		           : PatchCableAcceptance::EDITABLE;
 
@@ -1606,7 +1611,7 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 
 	if (!(!synth_mode::sourceVolumeApplies(synthMode) || (modelStackWithSoundFlags->checkSourceEverActive(0))
 	      || (modelStackWithSoundFlags->checkSourceEverActive(1))
-	      || (paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648))
+	      || (paramEverAboveMinimum(params::LOCAL_NOISE_VOLUME, paramManager))
 	      || VoiceNoteLocks::pendingTurnsOnASource(*this))) [[unlikely]] {
 		return;
 	}
@@ -2224,16 +2229,26 @@ bool Sound::allowsVeryLateNoteStart(InstrumentClip* clip, ParamManagerForTimelin
 	return true;
 }
 
+bool Sound::paramEverAboveMinimum(int32_t p, ParamManager* paramManager) {
+	return paramManager->getPatchedParamSet()->params[p].containsSomething(-2147483648)
+	       || paramManager->getPatchCableSet()->hasAdditiveUnipolarCableTo(p);
+}
+
+bool Sound::paramCurrentlyAboveMinimum(int32_t p, ParamManagerForTimeline* paramManager) {
+	return getSmoothedPatchedParamValue(p, *paramManager) != -2147483648
+	       || paramManager->getPatchCableSet()->hasAdditiveUnipolarCableTo(p);
+}
+
 bool Sound::isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager) {
 	return (!synth_mode::sourceVolumeApplies(synthMode)
-	        || getSmoothedPatchedParamValue(params::LOCAL_OSC_A_VOLUME + s, *paramManager) != -2147483648)
+	        || paramCurrentlyAboveMinimum(params::LOCAL_OSC_A_VOLUME + s, paramManager))
 	       && (!synth_mode::mayHaveResourceOscillators(synthMode) || sources[s].oscType != OscType::SAMPLE
 	           || sources[s].hasAtLeastOneAudioFileLoaded());
 }
 
 bool Sound::isSourceActiveEverDisregardingMissingSample(int32_t s, ParamManager* paramManager) {
 	return (!synth_mode::sourceVolumeApplies(synthMode)
-	        || paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_A_VOLUME + s].containsSomething(-2147483648)
+	        || paramEverAboveMinimum(params::LOCAL_OSC_A_VOLUME + s, paramManager)
 	        || renderingOscillatorSyncEver(paramManager));
 }
 
@@ -2244,8 +2259,7 @@ bool Sound::isSourceActiveEver(int32_t s, ParamManager* paramManager) {
 }
 
 bool Sound::isNoiseActiveEver(ParamManagerForTimeline* paramManager) {
-	return (synth_mode::hasNoise(synthMode)
-	        && paramManager->getPatchedParamSet()->params[params::LOCAL_NOISE_VOLUME].containsSomething(-2147483648));
+	return (synth_mode::hasNoise(synthMode) && paramEverAboveMinimum(params::LOCAL_NOISE_VOLUME, paramManager));
 }
 
 bool Sound::renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManager) {
@@ -2255,7 +2269,7 @@ bool Sound::renderingOscillatorSyncCurrently(ParamManagerForTimeline* paramManag
 	if (!synth_mode::allowsOscSync(synthMode)) {
 		return false;
 	}
-	return (getSmoothedPatchedParamValue(params::LOCAL_OSC_B_VOLUME, *paramManager) != -2147483648
+	return (paramCurrentlyAboveMinimum(params::LOCAL_OSC_B_VOLUME, paramManager)
 	        || !synth_mode::sourceVolumeApplies(synthMode));
 }
 
@@ -2266,7 +2280,7 @@ bool Sound::renderingOscillatorSyncEver(ParamManager* paramManager) {
 	if (!synth_mode::allowsOscSync(synthMode)) {
 		return false;
 	}
-	return (paramManager->getPatchedParamSet()->params[params::LOCAL_OSC_B_VOLUME].containsSomething(-2147483648)
+	return (paramEverAboveMinimum(params::LOCAL_OSC_B_VOLUME, paramManager)
 	        || !synth_mode::sourceVolumeApplies(synthMode));
 }
 
@@ -3254,6 +3268,12 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 		ParamDescriptor cable;
 		cable.setToHaveParamAndSource(p, s);
 		int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
+		// The template amounts are in the old maths: convert them if the new cable comes out unipolar, as a new cable
+		// takes its source's default polarity
+		if (PatchCable::getDefaultPolarity(s) == Polarity::UNIPOLAR && s != PatchSource::X && s != PatchSource::Y) {
+			amount = PatchCableSet::convertLegacyUnipolarAmount(p, amount,
+			                                                    modelStack->paramManager->getPatchedValueForRender(p));
+		}
 		ModelStackWithParamId* model_stack_with_id = cablesModelStack()->addParamId(static_cast<int32_t>(cable.data));
 		if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
 			patchCableSet->setValueFromControl(amount, model_stack_with_id);
@@ -3662,6 +3682,9 @@ Error Sound::readFromFile(Deserializer& reader, ModelStackWithModControllable* m
 		    && arpSettings->mode != ArpMode::OFF && arpSettings->syncLevel == SYNC_LEVEL_NONE) {
 			paramManager.getPatchedParamSet()->params[params::GLOBAL_ARP_RATE].shiftValues((1 << 30) + (1 << 28));
 		}
+
+		// After the conversions above and before the default cables: their amounts are converted as they're added
+		paramManager.getPatchCableSet()->convertLegacyUnipolarCables(paramManager, readAutomationUpToPos);
 
 		possiblySetupDefaultExpressionPatching(&paramManager);
 
@@ -4973,9 +4996,10 @@ bool Sound::envelopeHasSustainCurrently(int32_t e, ParamManagerForTimeline* para
 		return locked.value_or(paramManager->getPatchedValueForRender(p));
 	};
 
-	// These params are fetched "pre-LPF"
+	// These params are fetched "pre-LPF". A unipolar cable to sustain can lift it off 0 whatever the knob says.
 	return (value(params::LOCAL_ENV_0_SUSTAIN + e) != -2147483648
-	        || value(params::LOCAL_ENV_0_DECAY + e) > value(params::LOCAL_ENV_0_RELEASE + e));
+	        || value(params::LOCAL_ENV_0_DECAY + e) > value(params::LOCAL_ENV_0_RELEASE + e)
+	        || paramManager->getPatchCableSet()->hasAdditiveUnipolarCableTo(params::LOCAL_ENV_0_SUSTAIN + e));
 }
 
 bool Sound::envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramManager,
@@ -5000,6 +5024,7 @@ bool Sound::envelopeHasSustainEver(int32_t e, ParamManagerForTimeline* paramMana
 
 	return (sustainLock ? *sustainLock != -2147483648
 	                    : patchedParams->params[params::LOCAL_ENV_0_SUSTAIN + e].containsSomething(-2147483648))
+	       || paramManager->getPatchCableSet()->hasAdditiveUnipolarCableTo(params::LOCAL_ENV_0_SUSTAIN + e)
 	       || (!decayLock && patchedParams->params[params::LOCAL_ENV_0_DECAY + e].isAutomated())
 	       || (!releaseLock && patchedParams->params[params::LOCAL_ENV_0_RELEASE + e].isAutomated())
 	       || (decayLock ? *decayLock : paramManager->getPatchedValueForRender(params::LOCAL_ENV_0_DECAY + e))

@@ -63,6 +63,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/unipolar_cable.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -78,8 +79,10 @@
 #include "util/d_string.h"
 #include "util/functions.h"
 #include "util/sample_velocity_parse.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 namespace params = deluge::modulation::params;
 using namespace deluge;
@@ -674,7 +677,19 @@ void SampleBrowser::previewIfPossible(int32_t movementDirection) {
 			// the depth: at velocity 64 a bipolar cable contributes nothing, while a unipolar one contributes about
 			// half its depth.
 			PatchCable* velocityCable = targetVelocityToVolumeCable(soundEditor.currentParamManager);
-			if (velocityCable != nullptr) {
+			if (velocityCable != nullptr && velocityCable->polarity == Polarity::UNIPOLAR) {
+				// A unipolar cable adds to the level rather than scaling it, so it wouldn't survive the output gain
+				// being folded into LOCAL_VOLUME below. Fold its contribution at velocity 64 (half the source) into
+				// LOCAL_VOLUME first instead.
+				int32_t range = paramRanges[params::LOCAL_VOLUME];
+				int32_t offset = deluge::modulation::unipolar::offset(1 << 30, velocityCable->param.getCurrentValue(),
+				                                                      deluge::modulation::unipolar::kOne, range);
+				int64_t preset = previewVolume.localVolume + (static_cast<int64_t>(offset) << 32) / range;
+				previewVolume.localVolume = static_cast<int32_t>(std::clamp<int64_t>(
+				    preset, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+				previewVolume.velocityCableDepth = 0;
+			}
+			else if (velocityCable != nullptr) {
 				previewVolume.velocityCableDepth = velocityCable->param.getCurrentValue();
 				previewVolume.velocityCablePolarity = velocityCable->polarity;
 			}
