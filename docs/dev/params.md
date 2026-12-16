@@ -616,8 +616,9 @@ CC lane is made, removed or re-keyed by a model edit by address (`model/edits/mi
 `ensure`, `rekey`), which edits the list, records itself (`ConsequenceCcDelta`) and marks the clip's CCs changed; the
 collection follows at the publish (`MIDIParamCollection::followList`). A look-up (`findDomMidi`,
 `bridge::midi_ccs_at`) makes nothing. A display's make (`Record::No`) takes no undo step, so drawing a lane never
-dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track
-(`ConsequenceModKnobCc`): undo gives back the lane the move displaced, and a refused move (no free CC) opens no step.
+dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track: undo
+gives back the lane the move displaced, and the knob's CC by the output record's versions (refused where the knob's CC
+has changed since); a refused move (no free CC) opens no step.
 A pre-V2.0 clip's CC lanes are fixed up on the model at the song's bind (`project::fix_pre_v2_cc_lanes`, with the
 loop length the clip read recorded), not on the engine.
 

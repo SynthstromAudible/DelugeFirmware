@@ -1,13 +1,13 @@
 #include "model/edits/move_mod_knob_cc.h"
 
-#include "memory/heaps.h" // alloc_sdram
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/consequence/consequence_mod_knob_cc.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "project/version_capture.h"
 
-#include <new>
+#include <optional>
 
 namespace deluge::edits {
 
@@ -28,9 +28,13 @@ Error MoveModKnobCC::apply(Context& ctx) {
 	if (midi.moveKnobCCAutomation(knob_, offset_, ctx.song, /*move=*/false) < 0) {
 		return Error::UNSPECIFIED; // no free CC: nothing moves, no undo step
 	}
-	// One undo step (P5-4a2c3b3, decision 6): the knob's assignment and every clip's lane move (their records join it)
+	// One undo step (P5-4a2c3b3, decision 6): every clip's lane move (their records join it), and the output record's
+	// versions either side, which undo the knob's assignment field by field
 	Action* action = actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
-	const int8_t from = midi.modKnobCCAssignments[knob_];
+	std::optional<project::VersionCapture> frame;
+	if (action != nullptr) {
+		frame.emplace(ctx.model, project::VersionCapture::Keeps::Versions);
+	}
 	const int32_t moved = midi.moveKnobCCAutomation(knob_, offset_, ctx.song);
 	if (moved < 0) {
 		return Error::UNSPECIFIED;
@@ -39,12 +43,9 @@ Error MoveModKnobCC::apply(Context& ctx) {
 	output->writeDoc()->mod_knob_ccs.write(knob_) = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
 	moved_to_ = moved;
 	if (action != nullptr) {
-		if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceModKnobCc)); memory != nullptr) {
-			action->addConsequence(new (memory) ConsequenceModKnobCc(track_, knob_, from, static_cast<int8_t>(moved)));
-		}
-		else {
-			actionLogger.note_record_failed();
-		}
+		project::CapturedVersions taken = frame->take();
+		frame.reset();
+		record_pairs(*action, ctx.song, std::move(taken));
 		actionLogger.closeAction(ActionType::MISC);
 	}
 	return Error::NONE;
