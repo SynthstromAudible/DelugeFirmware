@@ -55,8 +55,8 @@ describe param_names_cases("param display names", ${
 			const auto slot = instruments::classic::runtime_slot(row.id);
 			const ParamKind kind = slot->set == instruments::classic::RuntimeSet::Patched ? ParamKind::Patched : ParamKind::UnpatchedSound;
 			expect(text(l10n::param_name(project::OwnerPlugin::INSTRUMENT, row.id))).to_equal(text(l10n::param_name_at(kind, slot->index)));
-			for (const effects::FilterMode lpf : {effects::FilterMode::TRANSISTOR_24DB, effects::FilterMode::SVF_BAND}) {
-				for (const effects::FilterMode hpf : {effects::FilterMode::HPLADDER, effects::FilterMode::SVF_NOTCH}) {
+			for (const effects::LpfMode lpf : {effects::LpfMode::Transistor24dB, effects::LpfMode::SvfBand}) {
+				for (const effects::HpfMode hpf : {effects::HpfMode::HpLadder, effects::HpfMode::SvfNotch}) {
 					expect(text(l10n::param_name(project::OwnerPlugin::INSTRUMENT, row.id, lpf, hpf)))
 					    .to_equal(text(l10n::param_name_at(kind, slot->index, lpf, hpf)));
 				}
@@ -68,8 +68,8 @@ describe param_names_cases("param display names", ${
 		for (const plugin::ParamInfo& row : host::chains::kParams) {
 			const auto index = host::chains::find_runtime_index(row.id);
 			expect(text(l10n::param_name(project::OwnerPlugin::GLOBAL_EFFECTABLE, row.id))).to_equal(text(l10n::param_name_at(ParamKind::UnpatchedGlobal, *index)));
-			for (const effects::FilterMode lpf : {effects::FilterMode::TRANSISTOR_24DB, effects::FilterMode::SVF_BAND}) {
-				for (const effects::FilterMode hpf : {effects::FilterMode::HPLADDER, effects::FilterMode::SVF_NOTCH}) {
+			for (const effects::LpfMode lpf : {effects::LpfMode::Transistor24dB, effects::LpfMode::SvfBand}) {
+				for (const effects::HpfMode hpf : {effects::HpfMode::HpLadder, effects::HpfMode::SvfNotch}) {
 					expect(text(l10n::param_name(project::OwnerPlugin::GLOBAL_EFFECTABLE, row.id, lpf, hpf)))
 					    .to_equal(text(l10n::param_name_at(ParamKind::UnpatchedGlobal, *index, lpf, hpf)));
 				}
@@ -122,19 +122,20 @@ describe param_names_cases("param display names", ${
 	});
 	it("renames the morph params after what the ladder filters make them", _ {
 		select_language();
-		using effects::FilterMode;
-		expect(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph, FilterMode::TRANSISTOR_24DB,
-		                             FilterMode::OFF))).to_equal("LPF drive");
-		expect(text(l10n::param_name(ParamKind::UnpatchedGlobal, host::chains::param::kHpfMorph, FilterMode::OFF,
-		                             FilterMode::HPLADDER))).to_equal("HPF FM");
-		expect(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph, FilterMode::SVF_BAND,
-		                             FilterMode::OFF))).to_equal(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph)));
+		using effects::HpfMode;
+		using effects::LpfMode;
+		expect(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph, LpfMode::Transistor24dB,
+		                             HpfMode::Off))).to_equal("LPF drive");
+		expect(text(l10n::param_name(ParamKind::UnpatchedGlobal, host::chains::param::kHpfMorph, LpfMode::Off,
+		                             HpfMode::HpLadder))).to_equal("HPF FM");
+		expect(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph, LpfMode::SvfBand,
+		                             HpfMode::Off))).to_equal(text(l10n::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph)));
 	});
 	it("gives a patched param's short name, keeping the table's own wording", _ {
 		expect(text(l10n::patched_param_short_name(instruments::classic::param::kOscAVolume))).to_equal("Osc1 level");
 		expect(text(l10n::patched_param_short_name(instruments::classic::param::kModulator2Pitch))).to_equal("Mod1 pitch");
-		expect(text(l10n::patched_param_short_name(instruments::classic::param::kLpfMorph, effects::FilterMode::TRANSISTOR_12DB,
-		                                           effects::FilterMode::OFF))).to_equal("LPF Drive");
+		expect(text(l10n::patched_param_short_name(instruments::classic::param::kLpfMorph, effects::LpfMode::Transistor12dB,
+		                                           effects::HpfMode::Off))).to_equal("LPF Drive");
 		expect(text(l10n::patched_param_short_name_at(57))).to_equal("Arp. rate");
 	});
 	it("gives no short name to an id that is not a patched param", _ {

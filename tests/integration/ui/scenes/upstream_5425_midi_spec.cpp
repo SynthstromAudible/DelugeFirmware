@@ -31,6 +31,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/reaction_counts.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
@@ -104,8 +105,12 @@ std::vector<InstrumentClip*> clips_of(Song& song, const Output* output) {
 /// @p output's CC baselines, as (cc, value), in CC order.
 std::vector<std::pair<int32_t, int32_t>> cc_baselines(Song& song, const Output& output) {
 	std::vector<std::pair<int32_t, int32_t>> out;
-	for (const auto& [cc, value] :
-	     song.project.baselines.by_owner[project::OwnerId::instrument(output.id().value_or(0))].ccs) {
+	const project::DocBaselines* baselines =
+	    song.project.baselines.of(project::OwnerId::instrument(output.id().value_or(0)));
+	if (baselines == nullptr) {
+		return out;
+	}
+	for (const auto& [cc, value] : baselines->ccs) {
 		out.emplace_back(cc, value);
 	}
 	return out;

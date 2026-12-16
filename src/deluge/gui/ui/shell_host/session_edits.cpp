@@ -5,6 +5,7 @@
 
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
+#include "project/lane_write_scope.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -601,6 +602,7 @@ float last_hue = kFirstHue;
 } // namespace
 
 void give_track_a_hue(Output& output) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Fresh}; // a new track's first hue
 	if (output.colour != 0) {
 		return;
 	}
@@ -613,6 +615,8 @@ void restart_track_hues() {
 }
 
 void give_tracks_hues() {
+	// Tracks already in the song, shown in the grid: no step records their first hue, and the history stays
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
 	for (Clip* clip : currentSong->live.clips.session_clips) {
 		give_track_a_hue(*clip->output);
 	}

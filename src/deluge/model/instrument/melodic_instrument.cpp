@@ -85,12 +85,12 @@ bool MelodicInstrument::writeMelodicInstrumentAttributesToFile(Serializer& write
 			}
 		}
 		// A clipless track's ranges, only where one was set (P5-4a2c3b3): a file with none is as before
-		if (docOutput_ != nullptr) {
-			if (docOutput_->bend_range) {
-				writer.writeAttribute("bendRange", *docOutput_->bend_range);
+		if (doc() != nullptr) {
+			if (doc()->bend_range) {
+				writer.writeAttribute("bendRange", *doc()->bend_range);
 			}
-			if (docOutput_->bend_range_mpe) {
-				writer.writeAttribute("bendRangeMPE", *docOutput_->bend_range_mpe);
+			if (doc()->bend_range_mpe) {
+				writer.writeAttribute("bendRangeMPE", *doc()->bend_range_mpe);
 			}
 		}
 	}
@@ -113,15 +113,15 @@ void MelodicInstrument::writeMelodicInstrumentTagsToFile(Serializer& writer, Cli
 
 void MelodicInstrument::seedDocOutputIdentity() {
 	Instrument::seedDocOutputIdentity();
-	if (docOutput_ == nullptr) {
+	if (doc() == nullptr) {
 		return;
 	}
 	// Taken once: the record is the ranges' home from here, which a later reseed (a preset swap) must not undo
 	if (readBendRanges_[BEND_RANGE_MAIN]) {
-		docOutput_->bend_range = readBendRanges_[BEND_RANGE_MAIN];
+		writeDoc()->bend_range = readBendRanges_[BEND_RANGE_MAIN];
 	}
 	if (readBendRanges_[BEND_RANGE_FINGER_LEVEL]) {
-		docOutput_->bend_range_mpe = readBendRanges_[BEND_RANGE_FINGER_LEVEL];
+		writeDoc()->bend_range_mpe = readBendRanges_[BEND_RANGE_FINGER_LEVEL];
 	}
 	readBendRanges_ = {};
 }

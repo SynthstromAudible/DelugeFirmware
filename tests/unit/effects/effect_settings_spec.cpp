@@ -14,11 +14,11 @@ constexpr std::pair<int32_t, int32_t> kNone{-1, -1};
 
 EffectStates busy() {
 	EffectStates s;
-	s.filter = {.lpf_mode = FilterMode::SVF_NOTCH, .hpf_mode = FilterMode::SVF_BAND, .route = FilterRoute::PARALLEL};
+	s.filter = {.lpf_mode = LpfMode::SvfNotch, .hpf_mode = HpfMode::SvfBand, .route = FilterRoute::Parallel};
 	s.saturation.clipping_amount = 3;
-	s.mod_fx.type = ModFXType::GRAIN;
+	s.mod_fx.type = ModFxType::Grain;
 	s.delay = {.ping_pong = false,
-	           .type = DelayType::ANALOG,
+	           .type = DelayType::Analog,
 	           .sync_type = deluge::plugin::SyncType::Triplet,
 	           .sync_level = deluge::plugin::SyncLevel::Eighth};
 	s.compressor.threshold = 3 << 24;

@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <span>
 #include <type_traits>
 #include <vector>
@@ -48,6 +49,11 @@ using Kernel = deluge::dsp::fixed::SendAndVolume;
 using Adapter = deluge::effects::SendAndVolume;
 
 namespace {
+
+/// @return The reference's start word as the adapter takes it: -1 is unset.
+std::optional<deluge::dsp::Q<27>> start_volume(int32_t word) {
+	return word == -1 ? std::nullopt : std::optional{deluge::dsp::Q<27>::from_raw(word)};
+}
 
 static_assert(staged_kernel<Kernel>);
 static_assert(moded_kernel<Kernel>);
@@ -104,7 +110,7 @@ describe send_and_volume_kernel_spec_body("the send and the post-FX and post-rev
 					for (const bool ramp : {false, true}) {
 						for (const bool stereo : {false, true}) {
 							reference::SendAndVolume ref{0x01000000};
-							Adapter live{0x01000000};
+							Adapter live{start_volume(0x01000000)};
 							expect(compare(ref, live, kFrames, 0x5E4D0001, [&](std::size_t i) {
 								return reference::SendAndVolumeParams{.post_fx_volume = post_fx_volume,
 								                                      .post_reverb_volume = kSweep[i % kSweep.size()],
@@ -123,7 +129,7 @@ describe send_and_volume_kernel_spec_body("the send and the post-FX and post-rev
 	it("ramps from the constructor's volume, set or unset", _ {
 		for (const int32_t start : {0, 0x01000000, -1}) {
 			reference::SendAndVolume ref{start};
-			Adapter live{start};
+			Adapter live{start_volume(start)};
 			expect(compare(ref, live, 33, 0x5E4D0004, [](std::size_t) {
 				return reference::SendAndVolumeParams{.post_fx_volume = 1 << 27, .post_reverb_volume = 0x04000000,
 				                                      .reverb_send = 0, .pan = 0x20000000, .ramp = true,
@@ -134,7 +140,7 @@ describe send_and_volume_kernel_spec_body("the send and the post-FX and post-rev
 
 	it("ramps from -1 when forgotten and never primed, as the unset volume does", _ {
 		reference::SendAndVolume ref{0x01000000};
-		Adapter live{0x01000000};
+		Adapter live{start_volume(0x01000000)};
 		ref.forget();
 		live.forget();
 		std::vector<RawFrame> a = frames(33, 0x5E4D0003);
@@ -148,7 +154,7 @@ describe send_and_volume_kernel_spec_body("the send and the post-FX and post-rev
 
 	it("primes after a block whose volume was the unset value, as the sentinel did", _ {
 		reference::SendAndVolume ref{0x01000000};
-		Adapter live{0x01000000};
+		Adapter live{start_volume(0x01000000)};
 		expect(compare(ref, live, 66, 0x5E4D0005, [](std::size_t i) {
 			return reference::SendAndVolumeParams{.post_fx_volume = 1 << 27,
 			                                      .post_reverb_volume = i == 0 ? -1 : 0x04000000,

@@ -209,7 +209,7 @@ Action* ActionLogger::open_step(ActionType type, bool keep_newest_open) {
 	newAction->xScrollArranger[BEFORE] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	newAction->xZoomArranger[BEFORE] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
-	newAction->modeNotes[BEFORE] = currentSong->project.scale.key.modeNotes;
+	newAction->modeNotes[BEFORE] = currentSong->project.scale.key.mode;
 
 	newAction->tripletsOn = currentSong->persistentView.tripletsOn;
 	newAction->tripletsLevel = currentSong->persistentView.tripletsLevel;
@@ -325,7 +325,7 @@ void ActionLogger::updateAction(Action* newAction) {
 	newAction->xScrollArranger[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	newAction->xZoomArranger[AFTER] = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 
-	newAction->modeNotes[AFTER] = currentSong->project.scale.key.modeNotes;
+	newAction->modeNotes[AFTER] = currentSong->project.scale.key.mode;
 }
 
 ActionType ActionLogger::getParameterChangeActionType() const {
@@ -602,7 +602,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		currentSong->persistentView.arrangementYScroll = action->yScrollArranger[time];
 
 		// Musical Scale
-		currentSong->project.scale.key.modeNotes = action->modeNotes[time];
+		currentSong->project.scale.key.mode = action->modeNotes[time];
 
 		// Other stuff
 		// currentSong->modKnobMode = action->modKnobModeSongView;

@@ -8,8 +8,8 @@ using namespace deluge::project;
 describe controls_address("an owner's controller mappings named by the owner", ${
 	it("resolves an output's and a kit row's controls, and none for the song", _ {
 		Song song;
-		song.output_structure.getOrCreate(4);
-		song.drum_structure.getOrCreate(9);
+		(*song.output_structure.write(4));
+		(*song.drum_structure.write(9));
 		expect(song.resolveControls({ControlsAddress::Kind::OUTPUT, 4})).to_equal(&song.output_structure.find(4)->controls);
 		expect(song.resolveControls({ControlsAddress::Kind::DRUM, 9})).to_equal(&song.drum_structure.find(9)->controls);
 		expect(song.resolveControls({ControlsAddress::Kind::SONG, 0})).to_be_null();

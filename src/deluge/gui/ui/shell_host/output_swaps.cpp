@@ -28,6 +28,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
@@ -288,6 +289,8 @@ void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, bool do_blink) {
 }
 
 void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, bool do_blink) {
+	const project::DefaultWriteScope record_scope{project::LaneWrite::Load}; // a preset step: the records take what it
+	                                                                         // reads
 	AudioEngine::logAction("navigateThroughPresets");
 	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
 		return;

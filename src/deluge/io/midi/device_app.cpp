@@ -101,8 +101,7 @@ void writeReferenceAttributes(const Device& device, Serializer& writer, bool any
 		break;
 	case DeviceKind::UsbDownstream:
 		// The device's name, not its port's: a reference names the device, then (hostPort) its port
-		writer.writeAttribute("name",
-		                      device.endpoint() != nullptr ? device.endpoint()->name().c_str() : device.name().c_str());
+		writer.writeAttribute("name", device.endpoint().name().c_str());
 		writer.writeAttributeHex("vendorId", device.vendor_id(), 4);
 		writer.writeAttributeHex("productId", device.product_id(), 4);
 		// A port of a several-port device is named, from 1; a reference meaning any port names none
@@ -119,10 +118,10 @@ void writeReferenceToFile(const Device& device, Serializer& writer, char const* 
 	writer.closeTag();
 }
 
-uint8_t zoneBendRange(const deluge::midi::GroupProtocol& group, deluge::midi::Zone zone, int32_t whichBendRange) {
-	return group.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
+uint8_t zoneBendRange(const deluge::midi::ExpressionConfig& config, deluge::midi::Zone zone, int32_t whichBendRange) {
+	return config.expression(Direction::In).zone_bend_range(zone, bendRangeKindOf(whichBendRange));
 }
 
-uint8_t channelBendRange(const deluge::midi::GroupProtocol& group, int32_t channel) {
-	return group.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
+uint8_t channelBendRange(const deluge::midi::ExpressionConfig& config, int32_t channel) {
+	return config.expression(Direction::In).channel_bend_range(static_cast<uint8_t>(channel));
 }

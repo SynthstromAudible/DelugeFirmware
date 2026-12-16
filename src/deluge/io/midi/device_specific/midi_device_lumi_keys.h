@@ -19,7 +19,7 @@
 
 #include "gui/colour/colour.h"
 #include "midi/device.h"
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
 

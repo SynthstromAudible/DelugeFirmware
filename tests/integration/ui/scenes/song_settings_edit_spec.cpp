@@ -25,9 +25,11 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/roots.h"
@@ -141,7 +143,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::songSettingFor("reverb/model", Value::makeNumber(2));
 		expect(static_cast<int>(f.song->project.reverb.model))
 		    .to_equal(static_cast<int>(deluge::project::ReverbModel::DIGITAL));
-		expect(static_cast<int>(AudioEngine::reverb.model())).to_equal(static_cast<int>(deluge::effects::ReverbModel::DIGITAL));
+		expect(static_cast<int>(AudioEngine::reverb.model())).to_equal(static_cast<int>(deluge::effects::ReverbModel::Digital));
 		const Value saved = deluge::project::encode(f.song->project.reverb, 0);
 		expect(saved.find("model")).not_().to_be_null();
 		if (saved.find("model") != nullptr) {
@@ -164,9 +166,9 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting disable{kSong, "scales/disabled/3", Value::makeNumber(1)};
 		expect(static_cast<int>(deluge::edits::apply(ctx, disable))).to_equal(static_cast<int>(Error::NONE));
-		expect(f.song->project.scale.disabled_preset_scales.test(3)).to_be_true();
+		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
 		deluge::edits::songSettingFor("scales/disabled/3", Value::makeNumber(0));
-		expect(f.song->project.scale.disabled_preset_scales.test(3)).to_be_false();
+		expect(f.song->project.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_false();
 	});
 	it("writes every instrument-device path into the record and onto the MIDI instrument", _ {
 		spec::SongFixture f = spec::make_midi_song();
@@ -415,7 +417,10 @@ describe song_settings_edit("SetSetting", $ {
 		const SettingAddress input{SettingGroupId::AUDIO_INPUT, *deluge::bridge::trackAddressOf(*f.output, *f.song)};
 		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::makeScalar("specificTrack"));
 		deluge::edits::audioInputSettingFor(*f.output, "outputRecordingFrom", Value::makeNumber(*source->id()));
-		f.song->clearRecordingFromReferencesTo(source);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->clearRecordingFromReferencesTo(source);
+		}
 		expect(recorded(*f.song, input, "outputRecordingFrom")).to_equal(std::string{"-1"});
 		expect(f.output->getOutputRecordingFrom()).to_be_null();
 	});
@@ -666,11 +671,14 @@ describe song_settings_edit("SetSetting", $ {
 	it("records a hibernating kit row's arp", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
-		f.song->moveInstrumentToHibernationList(f.instrument);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->moveInstrumentToHibernationList(f.instrument);
+		}
 		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/numOctaves", Value::makeNumber(4));
 		const auto lane = deluge::bridge::laneAddressOf(*drum, *f.song);
 		expect(lane.has_value()).to_be_true();
-		expect(static_cast<int>(drum->docDrum_->arp->num_octaves)).to_equal(4);
+		expect(static_cast<int>(drum->doc()->arp->num_octaves)).to_equal(4);
 		expect(static_cast<int>(drum->arpSettings.numOctaves)).to_equal(4);
 	});
 

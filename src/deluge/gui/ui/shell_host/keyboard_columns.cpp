@@ -86,11 +86,11 @@ public:
 
 	bool open_dx_page(int32_t op) override { return dx_synth() != nullptr && deluge::gui::ui::openShellDxColumn(op); }
 
-	[[nodiscard]] bool scale_offered(deluge::music::Scale scale) const override {
-		if (scale == deluge::music::USER_SCALE) {
-			return currentSong->project.scale.hasUserScale();
+	[[nodiscard]] bool scale_offered(deluge::music::ScaleChoice scale) const override {
+		if (const auto* preset = std::get_if<deluge::music::ScaleId>(&scale)) {
+			return !currentSong->project.scale.disabled_scales.contains(*preset);
 		}
-		return scale < deluge::music::NUM_PRESET_SCALES && !currentSong->project.scale.disabled_preset_scales[scale];
+		return currentSong->project.scale.hasUserScale();
 	}
 
 	[[nodiscard]] SongChord song_chord(size_t slot) const override {

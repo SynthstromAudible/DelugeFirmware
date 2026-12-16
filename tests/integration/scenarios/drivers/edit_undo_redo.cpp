@@ -1529,7 +1529,7 @@ void ccTarget(Song* song) {
 /// CC's nodes and base) back, redo moves them again (P5-4a2c3b3, decision 6).
 void knobMoveTarget(Song* song) {
 	for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
-		if (output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr || !output->id()) {
+		if (output->type != OutputType::MIDI_OUT || output->doc() == nullptr || !output->id()) {
 			continue;
 		}
 		auto& midi = *static_cast<MIDIInstrument*>(output);
@@ -1823,7 +1823,7 @@ void noteTarget(Song* song) {
 
 /// Every melodic clip's rows as compared across a scale change: scale mode, scroll, and each row's pitch and notes.
 std::vector<int32_t> melodicShape(Song* song) {
-	std::vector<int32_t> shape{song->project.scale.key.rootNote, song->project.scale.key.modeNotes.toBits()};
+	std::vector<int32_t> shape{song->project.scale.key.root, song->project.scale.key.mode.bits()};
 	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT) {
 			continue;
@@ -1845,7 +1845,7 @@ std::vector<int32_t> melodicShape(Song* song) {
 // redoes exactly through the real undo.
 void scaleChangeTarget(Song* song) {
 	const std::vector<int32_t> before = melodicShape(song);
-	if (deluge::edits::change_scale(*song, deluge::edits::scale::SetScale{deluge::music::NoteSet{0, 3, 5, 7, 10}})
+	if (deluge::edits::change_scale(*song, deluge::edits::scale::SetScale{deluge::music::PitchClassSet{0, 3, 5, 7, 10}})
 	    != Error::NONE) {
 		std::fprintf(io.out, "# scale-change refused\n");
 		return;
@@ -2243,9 +2243,9 @@ bool nudge_first_note(Song* song, InstrumentClip* clip, NoteRow* row, int32_t in
 /// note and marker as before the note edit. A merge needs an accidental, so the leg makes one beside a row with notes
 /// and tries scales until one merges it away.
 void noteRowGoneTarget(Song* song) {
-	const deluge::music::NoteSet scales[] = {deluge::music::NoteSet{0, 2, 4, 5, 7, 9, 11},
-	                                         deluge::music::NoteSet{0, 3, 5, 7, 10}, deluge::music::NoteSet{0, 7},
-	                                         deluge::music::NoteSet{0, 2, 3, 5, 7, 8, 10}};
+	const deluge::music::PitchClassSet scales[] = {
+	    deluge::music::PitchClassSet{0, 2, 4, 5, 7, 9, 11}, deluge::music::PitchClassSet{0, 3, 5, 7, 10},
+	    deluge::music::PitchClassSet{0, 7}, deluge::music::PitchClassSet{0, 2, 3, 5, 7, 8, 10}};
 	for (Clip* cl : song->live.clips.session_clips) {
 		if (cl->type != ClipType::INSTRUMENT || cl->output == nullptr || cl->output->type == OutputType::KIT
 		    || cl->output->type == OutputType::AUDIO || !static_cast<InstrumentClip*>(cl)->inScaleMode) {
@@ -2282,7 +2282,7 @@ void noteRowGoneTarget(Song* song) {
 			if (!address || !nudge_first_note(song, clip, accidental, index)) {
 				return;
 			}
-			for (const deluge::music::NoteSet& scale : scales) {
+			for (const deluge::music::PitchClassSet& scale : scales) {
 				if (deluge::edits::change_scale(*song, deluge::edits::scale::SetScale{scale}) != Error::NONE) {
 					continue;
 				}
@@ -2679,9 +2679,12 @@ void transposeScreenTarget(Song* song) {
 	const int32_t off_screen = start + width;
 	if (off_screen + 24 < clip->loopLength()) {
 		const int32_t y = clip->noteRows[index].y();
-		const int32_t to = song->project.scale.key.incrementYNoteInKey(clip->getDisplayAnchorYNote(y, song), 1, false,
-		                                                               clip->inScaleMode)
-		                   + (y - clip->getDisplayAnchorYNote(y, song));
+		const deluge::music::Key& key = song->project.scale.key;
+		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
+		const int32_t to =
+		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
+		                       : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+		    + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);

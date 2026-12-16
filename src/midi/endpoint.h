@@ -37,17 +37,9 @@ namespace deluge::midi {
 
 class Device;
 
-/// @brief The settings and zones a hosted device's ports start from: a saved entry that named no port (every entry
-/// before ports were told apart) applies to every port, those made after it was read too.
-struct PortSeed {
-	DeviceSettings settings;
-	MpeZones in;
-	MpeZones out;
-};
-
-/// @brief Which connection an endpoint is: upstream, what the Deluge is plugged into over USB (a computer, a
-///        tablet); or downstream, a USB device plugged into the Deluge.
-enum class EndpointKind : uint8_t { UsbUpstream, UsbDownstream };
+/// @brief Which connection an endpoint is: the DIN sockets; upstream, what the Deluge is plugged into over USB (a
+///        computer, a tablet); or downstream, a USB device plugged into the Deluge.
+enum class EndpointKind : uint8_t { Din, UsbUpstream, UsbDownstream };
 
 /// @brief What the Deluge sends to a port: nothing (no music and no replies; only the SysEx the device's own driver
 /// addresses to it, as a LUMI's configuration), its SysEx replies only, or everything (broadcasts, sends addressed to
@@ -66,7 +58,7 @@ struct PortPolicy {
 	constexpr bool operator==(const PortPolicy&) const = default;
 };
 
-/// @brief One USB connection: the computer's, or a hosted device's — identity (name, then USB ids, as references find
+/// @brief One MIDI endpoint: DIN, the computer, or a hosted device — identity (name, then USB ids, as references find
 /// a hosted one), jack names and each port's policy. Its ports are the `Device`s the app made for them, by port index;
 /// a hosted endpoint known only from a file holds the ports references named.
 class Endpoint {
@@ -145,10 +137,6 @@ public:
 	/// @brief Records that a saved reference named one of its ports, so it is several-port while unplugged too.
 	constexpr void set_multi_port() { multi_port_ = true; }
 
-	/// @brief What a port made from now on starts from, if a port-less entry was read.
-	[[nodiscard]] const std::optional<PortSeed>& seed() const { return seed_; }
-	void set_seed(const PortSeed& seed) { seed_ = seed; }
-
 private:
 	/// The endpoint's name, then @p suffix; @p suffix alone for an endpoint with no name.
 	[[nodiscard]] std::string joined(const std::string& suffix) const {
@@ -183,7 +171,6 @@ private:
 	size_t jack_count_ = 0;
 	std::array<PortPolicy, kMaxPorts> policies_{};
 	bool multi_port_ = false;
-	std::optional<PortSeed> seed_;
 };
 
 } // namespace deluge::midi

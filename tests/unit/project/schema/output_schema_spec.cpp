@@ -37,7 +37,7 @@ const CodecPlugins& plugins() {
 
 /// A song read from @p xml by the legacy decoder: outputs whose instrument and chain states are real.
 SongDocument legacy(std::string_view xml) {
-	return *decode_song(*deluge::serialization::parseXml(xml), plugins());
+	return *decode_song(*deluge::serialization::parseXml(xml), SongSource::MainXml, plugins());
 }
 
 SongDocument through_clean(const SongDocument& song) {

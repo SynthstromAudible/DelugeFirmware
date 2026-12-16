@@ -39,6 +39,7 @@
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
 #include "processing/players/playing_value.h"
+#include "project/lane_write_scope.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "ui/scenes/menu/context.h"
@@ -132,6 +133,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+using deluge::effects::LpfMode;
 
 using namespace deluge::ui::scenes;
 using deluge::modulation::params::Kind;
@@ -607,8 +610,8 @@ struct FakeKnobs {
 
 	FakeKnobs() {
 		fakes.hold_synth(deluge::instruments::classic::SoundState{});
-		deluge::project::DocOutput& output =
-		    fakes.model.output_structure.getOrCreate(spec::FakeHostRig::kSynthOutputId);
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::project::DocOutput& output = (*fakes.model.output_structure.write(spec::FakeHostRig::kSynthOutputId));
 		output.mod_knob_mode = 1;
 		output.controls = {
 		    {.control = {.button = 1, .knob = 1},
@@ -723,7 +726,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		spec::SongFixture f = spec::make_synth_song();
 		const uint8_t mode = f.instrument->modKnobMode;
-		deluge::project::DocOutput* record = f.song->project.output_structure.find(*f.instrument->id());
+		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::project::DocOutput* record = f.song->project.output_structure.writable(*f.instrument->id());
 		expect(record).not_().to_be_null();
 		if (record == nullptr) {
 			return;
@@ -1043,7 +1047,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.focus().comp.editing).to_be_true();
 		expect(rig.knobs.focus().comp.param).to_equal(uint8_t{2});
 		expect(song.song->live.master_channel.binding().effects().compressor.release).to_equal(167772160);
-		const auto* recorded = song.song->project.master_effects.effects.as<deluge::effects::DelugeEffects>();
+		const auto* recorded = song.song->project.master_effects.get()->effects.as<deluge::effects::DelugeEffects>();
 		expect(recorded).not_().to_be_null("the master channel's effects");
 		if (recorded != nullptr) {
 			expect(recorded->compressor.release).to_equal(167772160);
@@ -1078,7 +1082,10 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			synth->dirPath = "SYNTHS";
 			synth->name = name;
 			synth->setupAsDefaultSynth(&params);
-			deluge::bridge::hold_params(*synth, nullptr, &params, true);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::bridge::hold_params(*synth, nullptr, &params, true);
+			}
 			f.song->addOutput(synth);
 			ParamManager* backed = deluge::bridge::held_params(*synth, nullptr);
 			seed_params(*backed, 1 << 28);
@@ -2181,7 +2188,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(overlay::param_popup_scene().remaining_ms()).to_equal(uint32_t(0));
 		overlay::PopupContext popup_context; // not `context`: CppSpec's own DSL owns that name here
 		deluge::effects::EffectStates effects;
-		effects.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
+		effects.filter.lpf_mode = LpfMode::Transistor24dB;
 		popup_context.filter = effects.filter;
 		overlay::param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::Patched, kMorph), 0, PatchSource::None, PatchSource::None, 60000,
 		                                  popup_context);
@@ -2524,12 +2531,12 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfResonance});
 
 		rig.set_target_without_timeline(&f.song->live.master_channel);
-		const uint8_t before = f.song->project.master_effects.filter_type;
+		const uint8_t before = f.song->project.master_effects.get()->filter_type;
 		rig.knobs.mod_button_action(1, true);
 		rig.knobs.mod_button_action(1, false);
 		(void)rig.knobs.handle(push, plain.ctx);
 		expect(before).to_equal(uint8_t{0});                                  // low-pass
-		expect(f.song->project.master_effects.filter_type).to_equal(uint8_t{1}); // high-pass
+		expect(f.song->project.master_effects.get()->filter_type).to_equal(uint8_t{1}); // high-pass
 		currentSong = nullptr;
 	});
 

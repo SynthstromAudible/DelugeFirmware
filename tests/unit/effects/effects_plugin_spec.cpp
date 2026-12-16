@@ -29,7 +29,7 @@ describe effects_plugin("a host chain's effects held through a state handle", ${
 	it("copies deeply", _ {
 		const StateHandle original = StateHandle::of<DelugeEffects>(busy());
 		StateHandle copy = original;
-		copy.as<DelugeEffects>()->filter.lpf_mode = deluge::effects::FilterMode::SVF_BAND;
+		copy.as<DelugeEffects>()->filter.lpf_mode = deluge::effects::LpfMode::SvfBand;
 		expect(*original.as<DelugeEffects>()).to_equal(busy());
 		expect(copy).not_().to_equal(original);
 	});

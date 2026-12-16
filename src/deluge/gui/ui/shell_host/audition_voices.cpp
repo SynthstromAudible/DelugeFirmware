@@ -27,7 +27,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
@@ -394,7 +394,7 @@ void hold_row(uint8_t y, RowHold how) {
 ///         scale-mode clip, the in-scale row it is drawn on (below it in a sharp key, above it in a flat one).
 [[nodiscard]] int32_t pitch_display_y(::InstrumentClip& clip, int32_t pitch) {
 	const int32_t shown = clip.isScaleModeClip()
-	                          ? deluge::music::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
+	                          ? deluge::music::western::SpelledKey{currentSong->project.scale.key}.display_anchor(pitch)
 	                          : pitch;
 	return clip.getYVisualFromYNote(shown, currentSong) - clip.yScroll;
 }

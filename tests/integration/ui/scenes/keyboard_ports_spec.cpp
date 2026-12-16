@@ -3,6 +3,7 @@
 ///        does to the song, its instrument and the undo log.
 
 #include "support/feature_setting.h"
+#include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -96,7 +97,7 @@ describe keyboard_ports("the host's keyboard ports", $ {
 	it("moves the song's key", _ {
 		spec::SongFixture f = fresh();
 		expect(host::clip_edits().change_root_note(address(f), 5)).to_equal(true);
-		expect(static_cast<int>(f.song->project.scale.key.rootNote % 12)).to_equal(5);
+		expect(static_cast<int>(f.song->project.scale.key.root % 12)).to_equal(5);
 	});
 
 	it("plays a melodic pad note on the instrument and ends it", _ {
@@ -126,12 +127,12 @@ describe keyboard_ports("the host's keyboard ports", $ {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		bool thru = false;
 		static_cast<MelodicInstrument*>(f.instrument)
-		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   true, 0, MIDIMatchType::CHANNEL, 62, 90, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(90);
 		expect(host::keyboard_facts().highlights_generation() > before).to_equal(true);
 		static_cast<MelodicInstrument*>(f.instrument)
-		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+		    ->receivedNote(setupModelStackWithTimelineCounter(memory, f.song, f.clip), deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 		                   false, 0, MIDIMatchType::CHANNEL, 62, 0, false, &thru);
 		expect(static_cast<int>(host::keyboard_facts().highlighted_notes()[62])).to_equal(0);
 	});

@@ -85,10 +85,9 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
-#include "music/preset_scales.h"
+#include "music/pitch.h"
 #include "music/scale_change.h"
-#include "music/scale_changes.h"
-#include "music/utils.h"
+#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -220,7 +219,34 @@ namespace {
 std::atomic<int32_t> g_retiredPendingAtLastConstruction{-1};
 } // namespace
 
+namespace {
+
+/// @brief The engine takes what a write left in drum @p id's record: the drum store's written callback, with the
+/// song as @p context.
+void drumRecordWritten(const uint32_t& id, void* context) {
+	auto& song = *static_cast<Song*>(context);
+	for (Output* const first :
+	     {song.live.media.first_output, static_cast<Output*>(song.live.media.first_hibernating_instrument)}) {
+		for (Output* output = first; output != nullptr; output = output->next) {
+			if (output->type != OutputType::KIT) {
+				continue;
+			}
+			if (Drum* drum = static_cast<Kit*>(output)->drum(deluge::project::KitRowId{id}); drum != nullptr) {
+				if (drum->model() == &song.project) {
+					drum->projectRecord();
+				}
+				return;
+			}
+		}
+	}
+}
+
+} // namespace
+
 Song::Song() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
+	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
@@ -248,8 +274,8 @@ Song::Song() {
 
 	runtimeView.fillModeActive = false;
 
-	project.scale.key.modeNotes = deluge::music::presetScaleNotes[deluge::music::MAJOR_SCALE];
-	project.scale.disabled_preset_scales = FlashStorage::defaultDisabledPresetScales;
+	project.scale.key = deluge::project::new_song_key();
+	project.scale.disabled_scales = FlashStorage::defaultDisabledScales;
 
 	project.groove.swing_amount = 0;
 
@@ -298,7 +324,8 @@ Song::Song() {
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
 	// The master plays its chain record from the start: a read of its effects lands in the record.
-	deluge::bridge::adoptChainState(*live.master_channel.effectsOwner(), project.master_effects,
+	deluge::bridge::adoptChainState(*live.master_channel.effectsOwner(), project,
+	                                deluge::project::ChainAddress{.kind = deluge::project::ChainAddress::Kind::SONG},
 	                                deluge::project::ChainHome::MASTER);
 }
 
@@ -436,6 +463,8 @@ void Song::takeSongBaselines() {
 }
 
 void Song::setupDefault() {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Fresh}; // a new song's defaults: nothing holds its records yet
 	runtimeView.inClipMinderViewOnLoad = true;
 
 	seedRandom();
@@ -443,33 +472,29 @@ void Song::setupDefault() {
 
 	setBPM(FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_TEMPO), false);
 	project.groove.swing_amount = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_SWING_AMOUNT) - 50;
-	project.scale.key.rootNote = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_KEY);
+	project.scale.key.root = FlashStorage::drawDefaultRange(FlashStorage::DEFAULT_RANGE_KEY);
 
 	// Do scale
-	project.scale.disabled_preset_scales = FlashStorage::defaultDisabledPresetScales;
-	deluge::music::ensureNotAllPresetScalesDisabled(project.scale.disabled_preset_scales);
-	deluge::music::Scale whichScale = deluge::music::flashStorageCodeToScale(FlashStorage::defaultScale);
-	if (whichScale == deluge::music::RANDOM_SCALE) {
+	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
+	project.scale.disabled_scales = deluge::music::with_one_enabled(scales, FlashStorage::defaultDisabledScales);
+	const deluge::music::DefaultScale defaultScale =
+	    deluge::music::default_scale_from_flash_code(FlashStorage::defaultScale);
+	deluge::music::ScaleId whichScale = scales.first();
+	if (const auto* preset = std::get_if<deluge::music::ScaleId>(&defaultScale)) {
+		whichScale = *preset;
+	}
+	else if (std::holds_alternative<deluge::music::RandomScale>(defaultScale)) {
 		do {
-			whichScale = static_cast<deluge::music::Scale>(random(deluge::music::LAST_PRESET_SCALE));
-		} while (project.scale.disabled_preset_scales[whichScale]);
+			whichScale = *scales.at(static_cast<std::size_t>(random(static_cast<int32_t>(scales.size()) - 1)));
+		} while (project.scale.disabled_scales.contains(whichScale));
 	}
-	else if (whichScale > deluge::music::LAST_PRESET_SCALE) {
-		// Both USER_SCALE and NO_SCALE, and any bogus values. Same handling for different reasons.
-		//
-		// - USER_SCALE isn't yet stored, so though you can set it as default, we can't
-		//   activate it.
-		//
-		// - for NO_SCALE *song* still needs a scale.
-		//
-		// - bogus values just need ignoring
-		whichScale = deluge::music::MAJOR_SCALE;
-	}
+	// The user scale and no scale start at the first preset: the user scale isn't stored with the default, and with
+	// no scale mode the *song* still needs a scale.
 
 	// Whichever scale we ended up with, make sure it's enabled.
-	project.scale.disabled_preset_scales[whichScale] = false;
+	project.scale.disabled_scales.remove(whichScale);
 
-	project.scale.key.modeNotes = deluge::music::presetScaleNotes[whichScale];
+	project.scale.key.mode = scales.get(whichScale).steps;
 
 	thresholdRecordingMode = FlashStorage::defaultThresholdRecordingMode;
 	takeSongBaselines();
@@ -657,18 +682,18 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 	int32_t yNoteOnBottomRow;
 
 	if (!chromatic) {
-		const deluge::music::MusicalKey oldKey = project.scale.key;
+		const deluge::music::Key oldKey = project.scale.key;
 		// The mode is rotated, then every note and the root shifted, so that accidentals keep their place beside their
 		// anchors; their markers are chosen against the key as it will be once shifted.
-		const deluge::music::InKeyTranspose inKey = deluge::music::in_key_transpose(oldKey.modeNotes, offset);
+		const deluge::music::InKeyTranspose inKey = deluge::music::in_key_transpose(oldKey.mode, offset);
 		semitones = inKey.semitones;
 		(void)replaceMusicalMode(inKey.change, false, deluge::music::AccidentalHandling::FollowAnchor, semitones, sink);
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, this);
 
-		deluge::music::MusicalKey newKey = project.scale.key;
-		newKey.rootNote += semitones;
+		deluge::music::Key newKey = project.scale.key;
+		newKey.root += semitones;
 
 		ClipArray* clipArray = &live.clips.session_clips;
 		for (uint8_t iClipTypes = 0; iClipTypes < 2; iClipTypes++) {
@@ -694,8 +719,8 @@ void Song::transposeAllScaleModeClips(int32_t offset, bool chromatic, DetachedRo
 						// stay exactly the same.
 						// Just have to scroll the clip so that the change in song root note
 						// does not visually move the notes on the grid.
-						yNoteOnBottomRow = oldKey.getYNoteFromYVisual(instrumentClip->yScroll, true);
-						instrumentClip->yScroll = newKey.getYVisualFromYNote(yNoteOnBottomRow, true);
+						yNoteOnBottomRow = oldKey.note_at(instrumentClip->yScroll);
+						instrumentClip->yScroll = newKey.scale_position(yNoteOnBottomRow);
 					}
 					else {
 						instrumentClip->transpose(semitones, modelStackWithTimelineCounter);
@@ -728,7 +753,7 @@ void Song::transposeAllScaleModeClips(int32_t interval) {
 		}
 	}
 
-	project.scale.key.rootNote += interval;
+	project.scale.key.root += interval;
 }
 
 bool Song::anyScaleModeClips() {
@@ -740,8 +765,8 @@ bool Song::anyScaleModeClips() {
 	return false;
 }
 
-deluge::music::NoteSet Song::notesInScaleModeClips() {
-	deluge::music::NoteSet notes;
+deluge::music::PitchClassSet Song::notesInScaleModeClips() {
+	deluge::music::PitchClassSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatNotesWithinOctaveArePresent(notes, project.scale.key);
@@ -750,9 +775,9 @@ deluge::music::NoteSet Song::notesInScaleModeClips() {
 	return notes;
 }
 
-deluge::music::NoteSet Song::anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
-                                                     InstrumentClip* clipToSkip) {
-	deluge::music::NoteSet notes;
+deluge::music::PitchClassSet Song::anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
+                                                           InstrumentClip* clipToSkip) {
+	deluge::music::PitchClassSet notes;
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip != clipToSkip && instrumentClip->isScaleModeClip()) {
 			instrumentClip->seeWhatAnchorsWithinOctaveArePresent(notes, project.scale.key, lineageKey);
@@ -773,12 +798,12 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
                           InstrumentClip* clipEnteringScaleMode) {
 	// Setting the new root affects how anchorsInScaleModeClips() reads the notes, so it comes first. Accidentals
 	// (notes outside the old key) must not influence the new scale: they count as the old key's notes they hang off.
-	int32_t oldRootNote = project.scale.key.rootNote;
-	const deluge::music::MusicalKey oldKey = project.scale.key;
-	project.scale.key.rootNote = newRootNote;
+	int32_t oldRootNote = project.scale.key.root;
+	const deluge::music::Key oldKey = project.scale.key;
+	project.scale.key.root = newRootNote;
 
-	int32_t oldNumModeNotes = project.scale.key.modeNotes.count();
-	deluge::music::NoteSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
+	int32_t oldNumModeNotes = project.scale.key.mode.count();
+	deluge::music::PitchClassSet notesWithinOctavePresent = anchorsInScaleModeClips(oldKey, clipEnteringScaleMode);
 	if (clipEnteringScaleMode != nullptr) {
 		// A clip entering scale mode takes on the key: its notes outside it become accidentals rather than changing
 		// the scale. They are judged against the new root, the key the clip is entering.
@@ -788,26 +813,26 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
 
 	// We don't want to reuse "OTHER SCALE", we want the Deluge to guess a new scale. If the previous scale fits the
 	// notes present in the clips, go back to it. Entering scale mode keeps a user scale too.
-	bool previousScaleFits =
-	    (project.scale.key.getCurrentScale() < deluge::music::NUM_PRESET_SCALES || clipEnteringScaleMode != nullptr)
-	    && notesWithinOctavePresent.isSubsetOf(project.scale.key.modeNotes);
+	bool previousScaleFits = (std::holds_alternative<deluge::music::ScaleId>(project.scale.key.scale_choice())
+	                          || clipEnteringScaleMode != nullptr)
+	                         && notesWithinOctavePresent.is_subset_of(project.scale.key.mode);
 	if (!previousScaleFits) {
-		project.scale.key.modeNotes = notesWithinOctavePresent.toImpliedScale();
+		project.scale.key.mode = notesWithinOctavePresent.implied_scale();
 		// If this is not a preset, save as the current user scale.
-		if (isUserScale(project.scale.key.modeNotes)) {
-			project.scale.user_scale_notes = project.scale.key.modeNotes;
+		if (!deluge::music::built_in_scales().match(project.scale.key.mode)) {
+			project.scale.user_scale_notes = project.scale.key.mode;
 		}
 	}
 
 	// Adjust scroll for Clips with the scale. Crudely - not as high quality as happens for the Clip being processed
 	// in enterScaleMode();
-	int32_t numMoreNotes = (int32_t)project.scale.key.modeNotes.count() - oldNumModeNotes;
+	int32_t numMoreNotes = (int32_t)project.scale.key.mode.count() - oldNumModeNotes;
 
 	// Compensation for the change in root note itself
-	int32_t rootNoteChange = project.scale.key.rootNote - oldRootNote;
-	int32_t rootNoteChangeEffect =
-	    rootNoteChange * (12 - project.scale.key.modeNotes.count())
-	    / 12; // I wasn't quite sure whether this should use key.modeNotes.count() or oldNumModeNotes
+	int32_t rootNoteChange = project.scale.key.root - oldRootNote;
+	int32_t rootNoteChangeEffect = rootNoteChange * (deluge::music::kStepsPerOctave - project.scale.key.mode.count())
+	                               / deluge::music::kStepsPerOctave; // I wasn't quite sure whether this should use
+	                                                                 // key.mode.count() or oldNumModeNotes
 
 	for (InstrumentClip* instrumentClip : InstrumentClips::everywhere(this)) {
 		if (instrumentClip != clipToAvoidAdjustingScrollFor && instrumentClip->isScaleModeClip()) {
@@ -829,7 +854,7 @@ void Song::changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjust
     new mode (Dorian)=  [0,2,3,5,7,9,10](12)
     */
 void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose, DetachedRowsSink* sink) {
-	(void)replaceMusicalMode(deluge::music::mode_rotation(project.scale.key.modeNotes, change), false,
+	(void)replaceMusicalMode(deluge::music::mode_rotation(project.scale.key.mode, change), false,
 	                         deluge::music::AccidentalHandling::FollowAnchor, pendingTranspose, sink);
 }
 
@@ -858,7 +883,7 @@ Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool a
 		}
 	}
 
-	project.scale.key.modeNotes = changes.target;
+	project.scale.key.mode = changes.target();
 	if (error != Error::NONE) {
 		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
 	}
@@ -867,8 +892,8 @@ Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool a
 
 // Flattens or sharpens a given note-within-octave in the current scale. Accidentals keep their pitch.
 void Song::changeMusicalMode(uint8_t yVisualWithinOctave, int8_t change, DetachedRowsSink* sink) {
-	(void)replaceMusicalMode(deluge::music::degree_change(project.scale.key.modeNotes, yVisualWithinOctave, change),
-	                         true, deluge::music::AccidentalHandling::KeepPitch, 0, sink);
+	(void)replaceMusicalMode(deluge::music::degree_change(project.scale.key.mode, yVisualWithinOctave, change), true,
+	                         deluge::music::AccidentalHandling::KeepPitch, 0, sink);
 }
 
 bool Song::areAllClipsInSectionPlaying(int32_t section) {
@@ -1241,7 +1266,7 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeOpeningTagEnd();
 	// Attributes end
 
-	writer.writeValue(deluge::project::encode(project.scale));
+	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
 	auto members = deluge::serialization::Value::makeMap();
 	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
 	writer.writeValue(members);
@@ -1370,11 +1395,14 @@ void Song::assignMissingIds() {
 }
 
 // Bind a drum to its DOM-owned DocDrum in project.drum_structure (mint an id only if it lacks one, as
-// assignMissingIds does via generateNewDrumId), seed the record from the engine drum, and point docDrum_ at it.
+// assignMissingIds does via generateNewDrumId), seed the record from the engine drum, and bind it to the song's model.
 // Idempotent: a drum already bound returns immediately, so the assignMissingIds and Kit::addDrum call sites compose
 // without double-binding or double-minting.
 void Song::adoptDrum(Drum* drum, bool arrive) {
-	if (drum->docDrum_ != nullptr) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a drum joining the song: its records take what it holds
+	if (drum->doc() != nullptr) {
+		drum->projectRecord(); // its record may have been written while no kit of the song's lists held it
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // a drum with its id now: an address may name it
@@ -1390,31 +1418,37 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 	if (readingFromFile_) {
 		drumIdsRead_.push_back(*drum->id());
 	}
-	deluge::project::DocDrum& d = project.drum_structure.getOrCreate(*drum->id());
-	d.drum_type = drum->type;
-	// The DocDrum is the authoritative store for name/channel/note. Bind it (below) before the drum's tags are read
-	// (Kit::readDrumFromFile adopts first), so the name/channel/note tag reads write straight in. DocDrum's member
-	// initializers supply the MIDI/Sound defaults (channel 0, note 0); a gate drum's default of channel 2 is set here
-	// (the file's channel tag overwrites it for loaded gate drums; a runtime-created gate drum keeps 2).
-	if (drum->type == DrumType::GATE) {
-		d.channel = 2;
+	drum->bindModel(project);
+	{
+		// The DocDrum is the authoritative store for name/channel/note: bound before the drum's tags are read
+		// (Kit::readDrumFromFile adopts first), so the name/channel/note tag reads write straight in. DocDrum's member
+		// initializers supply the MIDI/Sound defaults (channel 0, note 0); a gate drum's default of channel 2 is set
+		// here (the file's channel tag overwrites it for loaded gate drums; a runtime-created gate drum keeps 2).
+		auto d = drum->writeDoc();
+		d->drum_type = drum->type;
+		if (drum->type == DrumType::GATE) {
+			d->channel = 2;
+		}
 	}
-	drum->bindDocDrum(&d);
 	drum->take_unbound_name(); // a preset read before the song held it
 	if (drum->type == DrumType::SOUND) {
 		static_cast<SoundDrum*>(drum)->take_unbound_path(); // a preset read before the song held it
 	}
-	if (!d.arp) {
-		d.arp = deluge::bridge::arpRecordOf(drum->arpSettings, drum->type != DrumType::SOUND);
+	if (!drum->doc()->arp) {
+		auto arp = deluge::bridge::arpRecordOf(drum->arpSettings, drum->type != DrumType::SOUND);
+		drum->writeDoc()->arp = std::move(arp);
 	}
 	// A sound drum binds its own state once it is part of the song. The double static_cast lands on the Sound base
 	// subobject of the SoundDrum.
 	if (drum->type == DrumType::SOUND) {
 		Sound* sound = static_cast<Sound*>(static_cast<SoundDrum*>(drum));
 		// A drum read from a file is adopted before its element is read, and adopts what that read settles then.
-		deluge::bridge::adoptSoundState(*sound, d.instrument, *this);
-		d.controls = deluge::bridge::controlsOf(*sound); // its knobs are its record's from now on
+		deluge::bridge::adoptSoundState(
+		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum->id()}, *this);
+		auto controls = deluge::bridge::controlsOf(*sound);
+		drum->writeDoc()->controls = std::move(controls); // its knobs are its record's from now on
 	}
+	drum->projectRecord();
 	if (arrive) {
 		drum_arrived(*drum);
 	}
@@ -1422,24 +1456,26 @@ void Song::adoptDrum(Drum* drum, bool arrive) {
 }
 
 bool Song::bind_drum_record(Drum& drum) {
-	deluge::project::DocDrum* record = drum.id() ? project.drum_structure.find(*drum.id()) : nullptr;
-	if (record == nullptr) {
+	if (!drum.id() || project.drum_structure.find(*drum.id()) == nullptr) {
 		return false;
 	}
-	drum.bindDocDrum(record);
-	if (!record->arp) {
-		record->arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
+	drum.bindModel(project);
+	if (!drum.doc()->arp) {
+		auto arp = deluge::bridge::arpRecordOf(drum.arpSettings, drum.type != DrumType::SOUND); // as adoptDrum
+		drum.writeDoc()->arp = std::move(arp);
 	}
-	if (drum.type == DrumType::SOUND && record->instrument) {
-		auto* state = record->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
-		if (state != nullptr) {
-			static_cast<Sound&>(static_cast<SoundDrum&>(drum)).bindState(*state, record->instrument->routing);
-		}
+	if (drum.type == DrumType::SOUND && drum.doc()->instrument
+	    && drum.doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() != nullptr) {
+		static_cast<Sound&>(static_cast<SoundDrum&>(drum))
+		    .bindSlot(project, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::DRUM, *drum.id()});
 	}
+	drum.projectRecord();
 	return true;
 }
 
 void Song::drum_arrived(Drum& drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an arriving drum's records take what it read
 	if (readingFromFile_) {
 		return; // a song's own read records its rows, and its bindings wait for the sweep once every id is final
 	}
@@ -1451,15 +1487,17 @@ void Song::drum_arrived(Drum& drum) {
 	deluge::bridge::recordArrivingDrum(drum, *this);
 }
 
-// Drop a drum's structural record on genuine destruction. Callers guard on currentSong && drum->docDrum_
+// Drop a drum's structural record on genuine destruction. Callers guard on currentSong && drum->doc()
 // (as removeDocClip does): during whole-song teardown currentSong is nulled first and the whole project — the
 // drum_structure with it — is destroyed wholesale, so no per-drum removal is needed then.
 void Song::removeDocDrum(Drum* drum) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a drum leaving the song
 	// Only the drum's own record: a drum of another song (the outgoing one, torn down after a swap while this song is
 	// current) may share its id.
-	if (drum->id() && project.drum_structure.find(*drum->id()) == drum->docDrum_) {
+	if (drum->id() && drum->model() == &project && project.drum_structure.find(*drum->id()) != nullptr) {
 		if (drum->type == DrumType::SOUND) {
-			static_cast<SoundDrum*>(drum)->unbindState(); // it plays its record's state, which this removes
+			static_cast<SoundDrum*>(drum)->unbindSlot(); // it plays its record's state, which this removes
 		}
 		project.drum_structure.remove(*drum->id());
 		deluge::bridge::forgetDrumMappings(*this, *drum->id());
@@ -1476,10 +1514,12 @@ static_assert(!std::is_copy_constructible_v<AudioOutput> && !std::is_copy_assign
 
 // Bind an output to its DOM-owned DocOutput in project.output_structure (mint an id only if it lacks one, as
 // assignMissingIds does via generateNewOutputId), seed the record from the engine output via
-// seedDocOutputIdentity(), and point docOutput_ at it. Idempotent: an output already bound returns immediately, so
+// seedDocOutputIdentity(), and bind it to the song's model. Idempotent: an output already bound returns immediately, so
 // the assignMissingIds call site composes without double-binding or double-minting.
 void Song::adoptOutput(Output* output) {
-	if (output->docOutput_ != nullptr) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an output joining the song: its records take what it holds
+	if (output->doc() != nullptr) {
 		return;
 	}
 	deluge::players::AddressIndex::instance().mark_stale(); // an output with its id now: an address may name it
@@ -1496,10 +1536,12 @@ void Song::adoptOutput(Output* output) {
 	if (readingFromFile_) {
 		outputIdsRead_.push_back(*output->id());
 	}
-	deluge::project::DocOutput& d = project.output_structure.getOrCreate(*output->id());
-	output->bindDocOutput(&d);
-	if (std::exchange(output->trackLinkPending, false)) {
-		d.track_link = true;
+	output->bindModel(project);
+	{
+		auto d = output->writeDoc();
+		if (std::exchange(output->trackLinkPending, false)) {
+			d->track_link = true;
+		}
 	}
 	// All 15 Output-hierarchy identity fields are DOM-owned, seeded here so the record is correct at save for a
 	// freshly-loaded, never-edited output.
@@ -1508,10 +1550,12 @@ void Song::adoptOutput(Output* output) {
 	// Sound base subobject.
 	if (output->type == OutputType::SYNTH) {
 		Sound* sound = static_cast<Sound*>(static_cast<SoundInstrument*>(output));
-		deluge::bridge::adoptSoundState(*sound, d.instrument, *this);
+		deluge::bridge::adoptSoundState(
+		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::OUTPUT, *output->id()}, *this);
 		// The track's own arp, which a new clip on it starts from, is its record's when its element held one.
 		if (sound->arpRead()) {
-			d.arp = deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
+			output->writeDoc()->arp =
+			    deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
 		}
 	}
 	if (output->type == OutputType::KIT) {
@@ -1531,16 +1575,18 @@ void Song::adoptOutput(Output* output) {
 	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
 }
 
-// Drop an output's identity record on genuine destruction. Callers guard on currentSong && docOutput_
+// Drop an output's identity record on genuine destruction. Callers guard on currentSong && doc()
 // (as removeDocDrum does): during whole-song teardown currentSong is nulled first and the whole project — the
 // output_structure with it — is destroyed wholesale, so no per-output removal is needed then.
 void Song::removeDocOutput(Output* output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow an output leaving the song
 	// Only the output's own record: an output of another song may share its id.
-	if (output->id() && project.output_structure.find(*output->id()) == output->docOutput_) {
+	if (output->id() && output->model() == &project && project.output_structure.find(*output->id()) != nullptr) {
 		if (output->type == OutputType::SYNTH) {
 			// It plays its record's state, which this removes. The double static_cast lands on the Sound base
 			// subobject.
-			static_cast<Sound*>(static_cast<SoundInstrument*>(output))->unbindState();
+			static_cast<Sound*>(static_cast<SoundInstrument*>(output))->unbindSlot();
 		}
 		else if (const std::optional<deluge::model::EffectsOwner> owner = deluge::bridge::chainOwnerOf(*output)) {
 			deluge::model::unbindChain(*owner); // a kit or an audio track plays its chain record, which goes now
@@ -1549,9 +1595,9 @@ void Song::removeDocOutput(Output* output) {
 		deluge::bridge::forgetOutputMappings(*this, *output->id());
 		if (output->type == OutputType::KIT) { // a kit's rows go with it, their records too
 			for (Drum* drum : static_cast<Kit*>(output)->drums()) {
-				if (drum->docDrum_ != nullptr) {
+				if (drum->doc() != nullptr) {
 					removeDocDrum(drum);
-					drum->docDrum_ = nullptr;
+					drum->unbindModel();
 				}
 				else if (drum->id()) {
 					deluge::bridge::forgetDrumMappings(*this, *drum->id());
@@ -3228,38 +3274,37 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge:
 	}
 }
 
-deluge::music::Scale Song::cycleThroughScales(DetachedRowsSink* sink) {
-	auto startScale = project.scale.key.getCurrentScale();
-	auto currentScale = startScale;
-	auto newScale = currentScale;
-	// Try next scale until one works, or we've tried all.
-	// NUM_PRESET_SCALES stands for the user scale.
-	do {
-		newScale = static_cast<deluge::music::Scale>(mod(newScale + 1, deluge::music::NUM_PRESET_SCALES + 1));
-		if (newScale == deluge::music::USER_SCALE || !project.scale.disabled_preset_scales[newScale]) {
-			currentScale = setScale(newScale, sink);
+deluge::music::ScaleChoice Song::cycleThroughScales(DetachedRowsSink* sink) {
+	const deluge::music::ScaleRegistry& scales = deluge::music::built_in_scales();
+	const deluge::music::ScaleChoice startScale = project.scale.key.scale_choice();
+	deluge::music::ScaleChoice newScale = startScale;
+	// Try the next scale until one works, or we've tried them all.
+	while (true) {
+		newScale = deluge::music::step_choice(scales, newScale, deluge::music::Direction::Up);
+		const auto* preset = std::get_if<deluge::music::ScaleId>(&newScale);
+		if ((preset == nullptr || !project.scale.disabled_scales.contains(*preset)) && setScale(newScale, sink)) {
+			return newScale;
 		}
-	} while (newScale != currentScale && newScale != startScale);
-	return newScale;
-}
-
-/// Returns CUSTOM_SCALE_WITH_MORE_THAN_7_NOTES we can't use the newScale
-deluge::music::Scale Song::setScale(deluge::music::Scale newScale, DetachedRowsSink* sink) {
-	// Make sure newScale is a legal one
-	if (0 <= newScale && newScale < deluge::music::NUM_PRESET_SCALES
-	    && setScaleNotes(deluge::music::presetScaleNotes[newScale], sink)) {
-		return newScale;
-	}
-	else if (newScale == deluge::music::NUM_PRESET_SCALES && !project.scale.user_scale_notes.isEmpty()
-	         && setScaleNotes(project.scale.user_scale_notes, sink)) {
-		return newScale;
-	}
-	else {
-		return deluge::music::NO_SCALE;
+		if (newScale == startScale) {
+			return newScale;
+		}
 	}
 }
 
-bool Song::setScaleNotes(deluge::music::NoteSet newScaleNotes, DetachedRowsSink* sink) {
+std::optional<deluge::music::ScaleChoice> Song::setScale(deluge::music::ScaleChoice newScale, DetachedRowsSink* sink) {
+	if (const auto* preset = std::get_if<deluge::music::ScaleId>(&newScale)) {
+		if (setScaleNotes(deluge::music::built_in_scales().get(*preset).steps, sink)) {
+			return newScale;
+		}
+		return std::nullopt;
+	}
+	if (!project.scale.user_scale_notes.empty() && setScaleNotes(project.scale.user_scale_notes, sink)) {
+		return newScale;
+	}
+	return std::nullopt;
+}
+
+bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRowsSink* sink) {
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
@@ -3275,10 +3320,10 @@ bool Song::setScaleNotes(deluge::music::NoteSet newScaleNotes, DetachedRowsSink*
 
 	(void)replaceMusicalMode(*changes, true, deluge::music::AccidentalHandling::FollowAnchor, 0, sink);
 
-	project.scale.key.modeNotes = newScaleNotes;
+	project.scale.key.mode = newScaleNotes;
 
 	// Save possible user scale
-	if (isUserScale(newScaleNotes)) {
+	if (!deluge::music::built_in_scales().match(newScaleNotes)) {
 		project.scale.user_scale_notes = newScaleNotes;
 	}
 
@@ -3696,6 +3741,8 @@ void Song::moveOutput(Output* output, int32_t direction) {
 }
 
 void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool keepNoteRowsWithMIDIInput) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // an instrument taking another's place adopts its records
 	// One structural change: no refresh runs while the old output is off the list and still holds the instances
 	deluge::modulation::LaneOperation operation;
 	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
@@ -3956,6 +4003,8 @@ void Song::retargetRecordingFromReferences(Output* oldOutput, Output* newOutput)
 }
 
 void Song::deleteOutput(Output* output) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow an output leaving the song
 	clearRecordingFromReferencesTo(output);
 	if (output->type == OutputType::KIT) {
 		live.drum_hibernation.let_go_kit(*this, *static_cast<Kit*>(output)); // nothing can re-add its rows
@@ -3981,9 +4030,9 @@ void Song::deleteOutput(Output* output) {
 		recordingThis->clearRecordingFrom();
 	}
 	// The DOM record goes now too: by the time ~Output runs, currentSong may be another song whose output ids collide.
-	if (output->docOutput_ != nullptr) {
+	if (output->doc() != nullptr) {
 		removeDocOutput(output);
-		output->docOutput_ = nullptr;
+		output->unbindModel();
 	}
 
 	AudioEngine::retire(output);
@@ -4986,6 +5035,8 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 }
 
 Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 	if (output->type == OutputType::AUDIO) {
 		return output;
 	}
@@ -5297,6 +5348,8 @@ AudioOutput* Song::getFirstAudioOutput() {
 AudioInputChannel defaultAudioOutputInputChannel = AudioInputChannel::UNSET;
 
 AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a new audio output
 	int32_t highestNumber = 0;
 
 	// Find highest number existent so far
@@ -6095,6 +6148,8 @@ void Song::swapClips(Clip* newClip, Clip* oldClip, int32_t clipIndex) {
 }
 
 Clip* Song::replaceInstrumentClipWithAudioClip(Clip* oldClip, int32_t clipIndex) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // the records follow a clip's new audio output
 
 	// Allocate memory for audio clip
 	void* clipMemory = deluge::memory::alloc_fast(sizeof(AudioClip));
@@ -6325,11 +6380,12 @@ void Song::midiCableBendRangeUpdatedViaMessage(ModelStack* modelStack, deluge::m
 void Song::getCurrentRootNoteAndScaleName(etl::istring& buffer) {
 	char noteName[kNoteCodeStringBufferSize];
 	int32_t isNatural = 1; // gets modified inside noteCodeToString to be 0 if sharp.
-	noteCodeToString(currentSong->project.scale.key.rootNote, noteName, &isNatural, true, songSpelling());
+	noteCodeToString(currentSong->project.scale.key.root, noteName, &isNatural, true, songSpelling());
 
 	buffer.append(noteName);
 	buffer.append(" ");
-	buffer.append(getScaleName(project.scale.key.getCurrentScale()));
+	buffer.append(
+	    deluge::music::choice_name(deluge::music::built_in_scales(), project.scale.key.scale_choice()).data());
 }
 
 void Song::displayCurrentRootNoteAndScaleName() {

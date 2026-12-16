@@ -363,8 +363,8 @@ bool take_parked_lanes(::Song& song, const ParamOwner& owner, Clip& clip, ParamM
 	const std::optional<ParamOwnerKey> key = tree_key_for(owner, &clip);
 	const std::optional<project::OwnerId> id = owner_id(owner);
 	const bool adopted = std::holds_alternative<Drum*>(owner)
-	                         ? std::get<Drum*>(owner)->docDrum_ != nullptr && id.has_value()
-	                         : std::get<Output*>(owner)->docOutput_ != nullptr && id.has_value();
+	                         ? std::get<Drum*>(owner)->doc() != nullptr && id.has_value()
+	                         : std::get<Output*>(owner)->doc() != nullptr && id.has_value();
 	if (!key || !adopted) {
 		// Not adopted yet: the sets the owner holds first (for the clip, then its clipless set), as main took it, so an
 		// owner handed another's id before adoption takes its own params, not that one's parked lanes

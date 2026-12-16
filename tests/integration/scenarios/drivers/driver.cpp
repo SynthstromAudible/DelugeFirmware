@@ -155,8 +155,7 @@ void dispatch(Main main) {
 		Pinned automationClear(FlashStorage::automationClear, false);
 		Pinned startupSongMode(FlashStorage::defaultStartupSongMode, StartupSongMode{});
 		Pinned swingInterval(FlashStorage::defaultSwingInterval, uint8_t{0});
-		Pinned disabledScales(FlashStorage::defaultDisabledPresetScales,
-		                      std::bitset<deluge::music::NUM_PRESET_SCALES>{});
+		Pinned disabledScales(FlashStorage::defaultDisabledScales, deluge::music::ScaleSet{});
 		Pinned thresholdMode(FlashStorage::defaultThresholdRecordingMode, ThresholdRecordingMode{});
 		Pinned cablePolarity(FlashStorage::defaultPatchCablePolarity, deluge::instruments::classic::Polarity{});
 		Pinned recordQuantize(FlashStorage::recordQuantizeLevel, uint8_t{0});

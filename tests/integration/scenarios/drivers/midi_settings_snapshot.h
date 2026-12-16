@@ -89,7 +89,7 @@ inline Value commands_json(bool differentiating) {
 			for (const control::ControlKind kind :
 			     {control::ControlKind::Note, control::ControlKind::Cc, control::ControlKind::ProgramChange}) {
 				for (uint8_t channel = 0; channel < 16; channel++) {
-					const int32_t corz = channelOrZone(device->group().zones(midi::Direction::In), channel);
+					const int32_t corz = channelOrZone(device->expression_config().zones(midi::Direction::In), channel);
 					const std::optional<uint8_t> zone =
 					    corz >= 16 ? std::optional<uint8_t>{static_cast<uint8_t>(corz)} : std::nullopt;
 					for (int32_t number = 0; number < 128; number++) {
@@ -143,7 +143,7 @@ inline Value devices_json() {
 		entry.set("velocityToLevel", Value::makeNumber(s.velocity_to_level));
 		for (const auto& [name, direction] :
 		     {std::pair{"in", midi::Direction::In}, std::pair{"out", midi::Direction::Out}}) {
-			const midi::MpeZones& zones = device->group().zones(direction);
+			const midi::MpeZones& zones = device->expression_config().zones(direction);
 			Value counts = Value::makeMap();
 			counts.set("lowerLastMember", Value::makeNumber(zones.lower_last_member()));
 			counts.set("upperLastMember", Value::makeNumber(zones.upper_last_member()));

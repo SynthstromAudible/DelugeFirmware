@@ -65,16 +65,16 @@ RemotePage page(uint32_t section, uint32_t page_id, uint8_t group, RemoteSlot lo
 
 } // namespace
 
-bool mod_fx_page_valid(effects::ModFXType type, uint32_t mod_fx_param) {
+bool mod_fx_page_valid(effects::ModFxType type, uint32_t mod_fx_param) {
 	switch (mod_fx_param) {
 	case 0: // depth
-		return type != effects::ModFXType::FLANGER;
+		return type != effects::ModFxType::Flanger;
 	case 2: // offset: the types the sound editor's offset menu offers it for (main #5458)
-		return type == effects::ModFXType::CHORUS || type == effects::ModFXType::CHORUS_STEREO
-		       || type == effects::ModFXType::GRAIN || type == effects::ModFXType::WARBLE
-		       || type == effects::ModFXType::DIMENSION;
+		return type == effects::ModFxType::Chorus || type == effects::ModFxType::ChorusStereo
+		       || type == effects::ModFxType::Grain || type == effects::ModFxType::Warble
+		       || type == effects::ModFxType::Dimension;
 	default:
-		return type != effects::ModFXType::CHORUS && type != effects::ModFXType::CHORUS_STEREO;
+		return type != effects::ModFxType::Chorus && type != effects::ModFxType::ChorusStereo;
 	}
 }
 
@@ -83,7 +83,7 @@ RemotePage mod_fx_page(uint32_t mod_fx_param) {
 	constexpr uint32_t kFeedback = 1;
 	const uint32_t view = mod_fx_param < kLower.size() ? mod_fx_param : kFeedback;
 	return page(kModFxSection, view, 0, knob(kLower[view], PressAction::NextPage),
-	            step(hc::kModFXRate, setting::kModFXType));
+	            step(hc::kModFXRate, setting::kModFxType));
 }
 
 namespace {

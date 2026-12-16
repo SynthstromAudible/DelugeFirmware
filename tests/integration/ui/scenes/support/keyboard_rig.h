@@ -160,7 +160,7 @@ inline std::string model_digest() {
 	auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 	const auto& key = currentSong->project.scale.key;
 	return std::format("{}| {}| {} scale={} yScroll={} root={} mode={:#x} undo={}", sounding(), recorded(),
-	                   keyboard_state(), clip->inScaleMode ? 1 : 0, clip->yScroll, key.rootNote, key.modeNotes.toBits(),
+	                   keyboard_state(), clip->inScaleMode ? 1 : 0, clip->yScroll, key.root, key.mode.bits(),
 	                   undo_steps());
 }
 

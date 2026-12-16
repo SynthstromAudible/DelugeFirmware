@@ -18,6 +18,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/edit_keep_alive.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -61,6 +62,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/midi_live_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
@@ -142,8 +144,11 @@ void learnAndSendVolume(const spec::SongFixture& f, uint8_t value) {
 		(void)deluge::edits::learnKnobFor(&sound, volume, &MIDIDeviceManager::dinMIDIPorts, 74, 1);
 	}
 	activate(f);
-	deluge::midi::refreshMappingIndex();
-	deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 74,
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::midi::refreshMappingIndex();
+	}
+	deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 74,
 	                                value);
 }
 
@@ -315,7 +320,10 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		deluge::bridge::hold_params(*row, nullptr, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(*row, nullptr, &params, true);
+		}
 		f.song->addOutput(row);
 		deluge::gui::shell_host::focus_knobs_on(row);
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
@@ -501,7 +509,10 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		synth->setupAsDefaultSynth(&params);
-		deluge::bridge::hold_params(*synth, nullptr, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(*synth, nullptr, &params, true);
+		}
 		f.song->addOutput(synth);
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
@@ -525,7 +536,10 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		synth->setupAsDefaultSynth(&params);
-		deluge::bridge::hold_params(*synth, nullptr, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(*synth, nullptr, &params, true);
+		}
 		f.song->addOutput(synth);
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
@@ -563,7 +577,10 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
 		f.clip->affectEntire = false;
 		f.song->project.mod_knob_mode = 3;
-		f.song->project.output_structure.find(*f.instrument->id())->mod_knob_mode = 5;
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;
+		}
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		expect(deluge::gui::shell_host::knob_mode()).to_equal(5);
 		f.song->persistentView.affectEntire = true;
@@ -611,7 +628,10 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
-		deluge::bridge::hold_params(*row, nullptr, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(*row, nullptr, &params, true);
+		}
 		f.song->addOutput(row);
 		// The held row's track again, as the arranger's knobs follow it.
 		deluge::gui::shell_host::point_knobs_at_track(project::TrackId{*row->id()});
@@ -917,8 +937,11 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		deluge::gui::shell_host::set_mod_region(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		activate(f);
-		deluge::midi::refreshMappingIndex();
-		deluge::midi::learnedCcToOutput(*f.instrument, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::midi::refreshMappingIndex();
+		}
+		deluge::midi::learnedCcToOutput(*f.instrument, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), 1, 75, 100);
 		const deluge::project::DocAutoParam* param = f.song->project.resolveParam(
 		    {.owner = project::OwnerId::drum(*drum->id()), .space = project::ParamSpace::ENGINE,
 		     .id = deluge::instruments::classic::param::kVolume, .clip_id = f.clip->id()});

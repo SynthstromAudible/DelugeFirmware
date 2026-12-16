@@ -18,6 +18,7 @@
 
 #include "arp/params.h"
 #include "gui/l10n/param_names.h"
+#include "project/lane_write_scope.h"
 #include "support/descriptor_cases.h"
 
 #include "host/chains/params.h"
@@ -149,7 +150,10 @@ struct UnsetProbe {
 void unset_note_for_drum(const deluge::ui::scenes::menu::MenuContext& ctx, Song& song) {
 	Sound& sound = *spec::menu_engine(ctx, song).sound;
 	// Unset is outside the note row, so no setting write makes it; the sound's routing holds it.
-	sound.routingRecord().midi_note = std::nullopt;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		sound.writeRecord().routing().midi_note = std::nullopt;
+	}
 	sound.applyRouting();
 }
 
@@ -806,8 +810,8 @@ describe descriptor_coherence_body("The scenes' menu tables against the setting 
 			if (row == nullptr) {
 				continue;
 			}
-			const deluge::l10n::ParamNameContext state{.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH,
-			                                           .hpf_mode = deluge::effects::FilterMode::SVF_BAND};
+			const deluge::l10n::ParamNameContext state{.lpf_mode = deluge::effects::LpfMode::SvfNotch,
+			                                           .hpf_mode = deluge::effects::HpfMode::SvfBand};
 			const std::string table_name =
 			    arp ? std::string{deluge::l10n::param_name(deluge::plugin::ParamKind::Arp, id)}
 			        : deluge::l10n::get(deluge::l10n::param_name(

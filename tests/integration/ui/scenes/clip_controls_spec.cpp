@@ -79,7 +79,7 @@ struct RecordingEdits final : bind::ClipEdits {
 	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = true}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return true; }
 	bool cycle_scale() override { return true; }
-	bool set_scale(deluge::music::Scale) override { return true; }
+	bool set_scale(deluge::music::ScaleChoice) override { return true; }
 	bool change_device(deluge::project::ClipAddress, TrackKind k) override {
 		return log.add("device:" + std::to_string(static_cast<int>(k))), true;
 	}

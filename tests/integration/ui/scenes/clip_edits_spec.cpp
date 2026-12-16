@@ -12,6 +12,7 @@
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/topology.h"
 
 #include "support/pattern_card.h"
@@ -63,6 +64,7 @@ TrackId track_of(const spec::SongFixture& f) {
 
 /// Applies @p edit, expecting success, and hands back its inverse.
 Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
+	const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 	auto inverse = edit.apply(ctx);
 	return inverse ? std::move(*inverse) : Inverse{};
 }
@@ -301,7 +303,10 @@ describe clip_edits("the clip Edits and their inverses", ${
 		const std::size_t before = AudioEngine::retiredPending();
 		{
 			RemoveClip remove{id};
-			(void)remove.apply(ctx); // its inverse dropped here
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				(void)remove.apply(ctx); // its inverse dropped here
+			}
 		}
 		expect(ids_of(f.song->live.clips.session_clips)).to_equal(std::vector<uint32_t>{f.clip->id()});
 		expect(f.song->live.unlisted_clips.holds(id)).to_equal(false);
@@ -312,6 +317,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		Context ctx{*f.song, f.song->project};
 		AddClip add{track_of(f), deluge::model::ClipList::SESSION, 0, std::nullopt, ClipId{0xFFFF}};
+		const deluge::project::LaneWriteScope seed2{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(add.apply(ctx).error()).to_equal(Error::BUG);
 		expect(f.song->live.clips.session_clips.size()).to_equal(std::size_t{1});
 	});
@@ -376,6 +382,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		AudioOutput* other = second_audio_output(f);
 		Context ctx{*f.song, f.song->project};
 		const auto refusal = [&](SetClipTrack& edit) {
+			const deluge::project::LaneWriteScope seed3{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			auto result = edit.apply(ctx);
 			return result.has_value() ? Error::NONE : result.error();
 		};
@@ -387,7 +394,10 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::SongFixture synth_song{.song = f.song};
 		SoundInstrument* synth = spec::add_session_synth(synth_song, "S"); // a synth track with a clip of its own
 		f.song->setCurrentClip(f.clip);
-		deluge::model::clip_writes::adopt_all(*f.song);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::clip_writes::adopt_all(*f.song);
+		}
 		deluge::bridge::refresh_topology(*f.song);
 		SetClipTrack to_synth{ClipId{f.clip->id()}, track_of(*synth)};
 		expect(refusal(to_synth)).to_equal(Error::UNSPECIFIED);
@@ -410,6 +420,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		alignas(std::max_align_t) std::byte stand_in[64]{}; // never dereferenced
 		f.clip->recorder = reinterpret_cast<SampleRecorder*>(stand_in); // only read as "recording"
 		SetClipTrack move{ClipId{f.clip->id()}, track_of(*other)};
+		const deluge::project::LaneWriteScope seed4{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		const bool refused = !move.apply(ctx).has_value();
 		f.clip->recorder = nullptr;
 		expect(refused).to_equal(true);
@@ -420,6 +431,7 @@ describe clip_edits("the clip Edits and their inverses", ${
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		Context ctx{*f.song, f.song->project};
 		SetClipTrack stay{ClipId{f.clip->id()}, track_of(*f.output)};
+		const deluge::project::LaneWriteScope seed5{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		auto inverse = stay.apply(ctx);
 		expect(inverse.has_value()).to_equal(true);
 		if (inverse.has_value()) {

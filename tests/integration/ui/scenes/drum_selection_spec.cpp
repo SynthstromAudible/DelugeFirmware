@@ -5,6 +5,7 @@
 
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
+#include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 
 #include "gui/ui/notify_drain.h"
@@ -51,7 +52,7 @@ void midi_note_for(Drum& drum) {
 	ModelStackWithTimelineCounter* stack =
 	    setupModelStackWithTimelineCounter(memory, currentSong, currentSong->getCurrentClip());
 	bool thru = false;
-	current_kit().receivedNoteForDrum(stack, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, 0, 0, 100,
+	current_kit().receivedNoteForDrum(stack, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), true, 0, 0, 100,
 	                                  false, &thru, &drum);
 }
 

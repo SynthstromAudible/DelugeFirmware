@@ -47,7 +47,7 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_instrument.h"
@@ -431,29 +431,28 @@ deluge::base::notify::PopupToken InstrumentClipMinder::drawActualNoteCode(int16_
 
 void InstrumentClipMinder::cycleThroughScales() {
 	(void)deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{});
-	displayScaleName(currentSong->project.scale.key.getCurrentScale());
+	displayScaleName(currentSong->project.scale.key.scale_choice());
 }
 
 // Returns if the scale could be changed or not
-bool InstrumentClipMinder::setScale(deluge::music::Scale newScale) {
+bool InstrumentClipMinder::setScale(deluge::music::ScaleChoice newScale) {
 	const Error error = deluge::edits::change_scale(*currentSong, deluge::edits::scale::SetPresetScale{newScale});
-	const deluge::music::Scale result = error == Error::NONE ? newScale : deluge::music::NO_SCALE;
-	if (result == deluge::music::NO_SCALE) {
+	if (error != Error::NONE) {
 		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_CHANGE_SCALE, 0, false);
 		return false;
 	}
-	else {
-		displayScaleName(result);
-		return true;
-	}
+	displayScaleName(newScale);
+	return true;
 }
 
-void InstrumentClipMinder::displayScaleName(deluge::music::Scale scale) {
-	(void)deluge::base::notify::notice_popup(getScaleName(scale), 0, false);
+void InstrumentClipMinder::displayScaleName(deluge::music::ScaleChoice scale) {
+	// The registry's names are string literals, so the view's data is a terminated string.
+	(void)deluge::base::notify::notice_popup(deluge::music::choice_name(deluge::music::built_in_scales(), scale).data(),
+	                                         0, false);
 }
 
 void InstrumentClipMinder::displayCurrentScaleName() {
-	displayScaleName(currentSong->project.scale.key.getCurrentScale());
+	displayScaleName(currentSong->project.scale.key.scale_choice());
 }
 
 // Returns whether currentClip is now active on Output / Instrument

@@ -13,7 +13,7 @@ namespace deluge::edits {
 
 Error MoveModKnobCC::apply(Context& ctx) {
 	Output* output = ctx.song.outputForId(track_.output_id);
-	if (output == nullptr || output->type != OutputType::MIDI_OUT || output->docOutput_ == nullptr) {
+	if (output == nullptr || output->type != OutputType::MIDI_OUT || output->doc() == nullptr) {
 		return Error::UNSPECIFIED;
 	}
 	auto& midi = *static_cast<MIDIInstrument*>(output);
@@ -36,7 +36,7 @@ Error MoveModKnobCC::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	midi.markEdited(); // its record holds every knob
-	output->docOutput_->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
+	output->writeDoc()->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(static_cast<int8_t>(moved));
 	moved_to_ = moved;
 	if (action != nullptr) {
 		if (void* memory = deluge::memory::alloc_sdram(sizeof(ConsequenceModKnobCc)); memory != nullptr) {

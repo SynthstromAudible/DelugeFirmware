@@ -71,11 +71,11 @@ class TrackChannel;
 /// @param grainSend The granular's reverb send.
 /// @param conversions The owner's remembered conversions.
 /// @return The block's mod FX, EQ and delay inputs.
-[[nodiscard]] effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType,
+[[nodiscard]] effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFxType activeType,
                                              const players::ParamReads& reads, const effects::Delay::State& delay,
                                              dsp::Q<31> grainSend, ChainConversions& conversions);
 /// @brief As hostFxInputs() with reads, on a manager's params.
-[[nodiscard]] inline effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFXType activeType,
+[[nodiscard]] inline effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFxType activeType,
                                                     ParamManager& paramManager, const effects::Delay::State& delay,
                                                     dsp::Q<31> grainSend, ChainConversions& conversions) {
 	return hostFxInputs(binding, activeType, players::ManagerReads{paramManager}, delay, grainSend, conversions);
@@ -86,9 +86,9 @@ class TrackChannel;
 /// @param binding The chain's effects binding, whose render copy of its settings and view it reads.
 /// @param reads The owner's params as the render plays them.
 /// @return The mod FX type in effect.
-[[nodiscard]] ModFXType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads);
+[[nodiscard]] ModFxType activeModFXType(const EffectsBinding& binding, const players::ParamReads& reads);
 /// @brief As activeModFXType() with reads, on a manager's params.
-[[nodiscard]] inline ModFXType activeModFXType(const EffectsBinding& binding, ParamManager& paramManager) {
+[[nodiscard]] inline ModFxType activeModFXType(const EffectsBinding& binding, ParamManager& paramManager) {
 	return activeModFXType(binding, players::ManagerReads{paramManager});
 }
 

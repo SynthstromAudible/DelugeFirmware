@@ -114,6 +114,42 @@ public:
 	[[nodiscard]] float value(plugin::ParamId id) const { return values_[id]; }
 	[[nodiscard]] const State& state() const { return state_; }
 
+	/// @brief The strings' voicing: each one's frequency (cycles a sample) and loop gain.
+	struct Voicing {
+		alignas(16) std::array<float, kStrings> frequencies;
+		alignas(16) std::array<float, kStrings> gains;
+	};
+
+	/// @brief Each string's frequency (cycles a sample) for @p tuning at @p root, and its loop gain: a pass that falls
+	/// 60 dB in @p decay samples at its period (clamped as the string clamps it), divided by what the damping FIR
+	/// [b, 1 − 2b, b] (@p b) takes from the fundamental each pass, 1 − 2b(1 − cos 2πf), so the fundamental's T60 is
+	/// the decay at any pitch and brightness; at most the string's 0.9999. Four strings a pack through the fast exp2
+	/// (4e-6 relative: well inside a cent), no libm in the block.
+	/// @return The strings' frequencies and loop gains.
+	[[nodiscard]] Voicing voice(uint32_t tuning, float root, float decay, float b) const {
+#pragma clang fp contract(off) reassociate(off) reciprocal(off)
+		Voicing out{};
+		constexpr float kLog2Of1000 = 9.965784f; // 3·log2(10)
+		const auto& intervals = kIntervals[std::min<std::size_t>(tuning, kIntervals.size() - 1)];
+		const P semitones{root - 69.f};
+		const P hz{440.f / sample_rate_};
+		const P per_period{-kLog2Of1000 / std::max(decay, 1.f)};
+		for (std::size_t s = 0; s < kStrings; s += 4) {
+			const P frequency = hz * dsp::fp::exp2_fast((semitones + P::load(&intervals[s])) * P{1.f / 12.f});
+			const P period =
+			    dsp::clamp_lanes(reciprocal(max(frequency, P{1e-6f})), 6.f, static_cast<float>(String::kLength - 8));
+			frequency.store(&out.frequencies[s]);
+			// 1 − cos x to x⁶ (x = 2πf ≤ π/3 at the shortest period: 3e-5 off at most)
+			const P x = P{2.f * std::numbers::pi_v<float>} * reciprocal(period);
+			const P x2 = x * x;
+			const P one_less_cos = x2 * (P{0.5f} - (x2 * (P{1.f / 24.f} - (x2 * P{1.f / 720.f}))));
+			const P damping = P{1.f} - (P{2.f * b} * one_less_cos);
+			const P gain = dsp::fp::exp2_fast(per_period * period) * reciprocal(damping);
+			dsp::clamp_lanes(gain, 0.f, 0.9999f).store(&out.gains[s]);
+		}
+		return out;
+	}
+
 	bool activate(const plugin::Activate& activate, H& host) {
 		host_ = &host;
 		sample_rate_ = activate.sample_rate;
@@ -174,18 +210,16 @@ public:
 		const float root = values_[kPitch];
 		const auto tuning = static_cast<uint32_t>(std::lround(values_[kTuning]));
 		const float b = (1.f - values_[kBrightness]) * 0.25f; // the FIR's b: 0.25 the darkest
-		alignas(16) std::array<float, kStrings> frequencies{};
-		alignas(16) std::array<float, kStrings> gains{};
-		voice(tuning, root, values_[kDecay] * sample_rate_, b, frequencies, gains);
+		const Voicing voicing = voice(tuning, root, values_[kDecay] * sample_rate_, b);
 		for (std::size_t s = 0; s < kStrings; ++s) {
-			const float frequency = frequencies[s];
+			const float frequency = voicing.frequencies[s];
 			if (fresh_) {
 				states_[s] = String::start(frequency);
 			}
 			String string{
 			    std::span<float, String::kLineFloats>{lines_ + (s * String::kLineFloats), String::kLineFloats},
 			    states_[s]};
-			string.set_tone(gains[s], b);
+			string.set_tone(voicing.gains[s], b);
 			if (!fresh_) {
 				string.glide_to(frequency);
 			}
@@ -241,34 +275,6 @@ public:
 	}
 
 private:
-	/// @brief Each string's frequency (cycles a sample) for @p tuning at @p root, and its loop gain: a pass that falls
-	/// 60 dB in @p decay samples at its period (clamped as the string clamps it), divided by what the damping FIR
-	/// [b, 1 − 2b, b] (@p b) takes from the fundamental each pass, 1 − 2b(1 − cos 2πf), so the fundamental's T60 is
-	/// the decay at any pitch and brightness; at most the string's 0.9999. Four strings a pack through the fast exp2
-	/// (4e-6 relative: well inside a cent), no libm in the block.
-	void voice(uint32_t tuning, float root, float decay, float b, std::array<float, kStrings>& frequencies,
-	           std::array<float, kStrings>& gains) const {
-#pragma clang fp contract(off) reassociate(off) reciprocal(off)
-		constexpr float kLog2Of1000 = 9.965784f; // 3·log2(10)
-		const auto& intervals = kIntervals[std::min<std::size_t>(tuning, kIntervals.size() - 1)];
-		const P semitones{root - 69.f};
-		const P hz{440.f / sample_rate_};
-		const P per_period{-kLog2Of1000 / std::max(decay, 1.f)};
-		for (std::size_t s = 0; s < kStrings; s += 4) {
-			const P frequency = hz * dsp::fp::exp2_fast((semitones + P::load(&intervals[s])) * P{1.f / 12.f});
-			const P period =
-			    dsp::clamp_lanes(reciprocal(max(frequency, P{1e-6f})), 6.f, static_cast<float>(String::kLength - 8));
-			frequency.store(&frequencies[s]);
-			// 1 − cos x to x⁶ (x = 2πf ≤ π/3 at the shortest period: 3e-5 off at most)
-			const P x = P{2.f * std::numbers::pi_v<float>} * reciprocal(period);
-			const P x2 = x * x;
-			const P one_less_cos = x2 * (P{0.5f} - (x2 * (P{1.f / 24.f} - (x2 * P{1.f / 720.f}))));
-			const P damping = P{1.f} - (P{2.f * b} * one_less_cos);
-			const P gain = dsp::fp::exp2_fast(per_period * period) * reciprocal(damping);
-			dsp::clamp_lanes(gain, 0.f, 0.9999f).store(&gains[s]);
-		}
-	}
-
 	H* host_ = nullptr;
 	State state_{};
 	ParamValues<6> values_{params()};

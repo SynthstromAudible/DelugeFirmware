@@ -29,7 +29,7 @@ constexpr std::array<std::string_view, 7> kOrder{"mod_fx",   "eq",      "delay",
 } // namespace
 
 MasterChain::MasterChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena)
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::KEEP, arena, 0} {
+    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, dsp::Q<27>{}} {
 }
 
 bool MasterChain::pre_reverb(std::span<dsp::StereoSample> block, const MasterChainInputs& in, ReverbSend send) {

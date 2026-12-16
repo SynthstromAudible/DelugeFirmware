@@ -102,10 +102,10 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 		e.mod_fx.type = fx::parse_mod_fx_type(text);
 	}
 	else if (path == "lpfMode") {
-		e.filter.lpf_mode = fx::parse_filter_mode(text);
+		e.filter.lpf_mode = fx::parse_lpf_mode(text);
 	}
 	else if (path == "hpfMode") {
-		e.filter.hpf_mode = fx::parse_filter_mode(text);
+		e.filter.hpf_mode = fx::parse_hpf_mode(text);
 	}
 	else if (path == "filterRoute") {
 		e.filter.route = fx::parse_filter_route(text);
@@ -304,9 +304,9 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 			// A copy: applying them writes the sound's record, which `after` may be
 			const std::vector<synth::SourceRange> wanted = deluge::instruments::classic::source_ranges(after, id);
 			if (const Error error = applyRanges(sound, s, wanted); error != Error::NONE) {
-				deluge::instruments::classic::SoundState& record = sound.record();
-				record = deluge::instruments::classic::with_ranges(std::move(record), id,
-				                                                   sound.sourceResources[s].heldRanges());
+				const ::Sound::RecordWriter record = sound.writeRecord();
+				record.state() = deluge::instruments::classic::with_ranges(std::move(record.state()), id,
+				                                                           sound.sourceResources[s].heldRanges());
 				return error;
 			}
 		}

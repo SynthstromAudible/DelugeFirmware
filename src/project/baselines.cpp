@@ -16,6 +16,7 @@
  */
 
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
@@ -32,35 +33,35 @@
 namespace deluge::project {
 
 int32_t Baselines::param(const OwnerId& owner, plugin::ParamId id) const {
-	const auto found = by_owner.find(owner);
-	if (found == by_owner.end()) {
+	const DocBaselines* table = of(owner);
+	if (table == nullptr) {
 		return 0;
 	}
-	const auto value = found->second.params.find(id);
-	return value == found->second.params.end() ? 0 : value->second;
+	const auto value = table->params.find(id);
+	return value == table->params.end() ? 0 : value->second;
 }
 
 RouteBaseline Baselines::route(const OwnerId& owner, plugin::ParamId depth) const {
-	const auto found = by_owner.find(owner);
-	if (found == by_owner.end()) {
+	const DocBaselines* table = of(owner);
+	if (table == nullptr) {
 		return {};
 	}
-	const auto route = found->second.routes.find(depth);
-	return route == found->second.routes.end() ? RouteBaseline{} : route->second;
+	const auto route = table->routes.find(depth);
+	return route == table->routes.end() ? RouteBaseline{} : route->second;
 }
 
 bool Baselines::holds_route(const OwnerId& owner, plugin::ParamId depth) const {
-	const auto table = by_owner.find(owner);
-	return table != by_owner.end() && table->second.routes.contains(depth);
+	const DocBaselines* table = of(owner);
+	return table != nullptr && table->routes.contains(depth);
 }
 
 int32_t Baselines::cc(const OwnerId& owner, uint8_t cc) const {
-	const auto found = by_owner.find(owner);
-	if (found == by_owner.end()) {
+	const DocBaselines* table = of(owner);
+	if (table == nullptr) {
 		return 0;
 	}
-	const auto value = found->second.ccs.find(cc);
-	return value == found->second.ccs.end() ? 0 : value->second;
+	const auto value = table->ccs.find(cc);
+	return value == table->ccs.end() ? 0 : value->second;
 }
 
 std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
@@ -268,7 +269,8 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (const auto& [owner, sets] : owners_of(song)) {
-		DocBaselines& baselines = song.baselines.by_owner[owner];
+		const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(owner);
+		DocBaselines& baselines = *writer;
 		if (const auto tables = named.find(owner); tables != named.end()) {
 			// With no route table the first sets' cables make the routes, polarities included (#5425's
 			// bindPatchCablePresets): a polarity table alone names none
@@ -305,11 +307,11 @@ std::vector<std::pair<plugin::ParamId, RouteBaseline>> routes_lacking(const Base
                                                                       std::span<const DocCable> cables,
                                                                       CableDepthOf depth_of) {
 	std::vector<std::pair<plugin::ParamId, RouteBaseline>> lacking;
-	const auto found = baselines.by_owner.find(owner);
-	if (found == baselines.by_owner.end()) {
+	const DocBaselines* table = baselines.of(owner);
+	if (table == nullptr) {
 		return lacking;
 	}
-	for (const auto& [depth, route] : found->second.routes) {
+	for (const auto& [depth, route] : table->routes) {
 		if (route.amount != 0 && !holds_route(cables, depth, depth_of)) {
 			lacking.emplace_back(depth, route);
 		}
@@ -372,7 +374,8 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) 
 
 void take_song_baselines(Song& song) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	DocBaselines& table = song.baselines.by_owner[OwnerId::song()];
+	const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(OwnerId::song());
+	DocBaselines& table = *writer;
 	// Back over baseline 0 first, so a second take (a new song's after its defaults) starts from the values
 	for (std::optional<DocParamSet>& block : song.master_params.engine_params) {
 		if (!block.has_value()) {
@@ -431,12 +434,13 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
 
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	song.baselines.by_owner[owner].params[id] = value;
+	song.baselines.by_owner.write(owner)->params[id] = value;
 }
 
 void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	auto& routes = song.baselines.by_owner[owner].routes;
+	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
+	auto& routes = table->routes;
 	// A cleared route keeps a polarity other than the default, which a linked edit recreating it gives it
 	if (route.amount == 0 && route.polarity == RouteBaseline{}.polarity) {
 		routes.erase(depth);
@@ -447,7 +451,8 @@ void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth,
 
 void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	auto& ccs = song.baselines.by_owner[owner].ccs;
+	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
+	auto& ccs = table->ccs;
 	if (value == 0) {
 		ccs.erase(cc);
 		return;
@@ -541,11 +546,9 @@ bool cleared_cables_fit(const Song& song, const OwnerId& owner, plugin::ParamId 
 
 bool cleared_cables_fit(const Song& song, const Baselines& baselines, const OwnerId& owner, plugin::ParamId depth,
                         RouteBaseline route, std::span<const ClearedCable> cleared, CableDepthOf depth_of) {
-	Baselines trial;
-	if (const auto found = baselines.by_owner.find(owner); found != baselines.by_owner.end()) {
-		trial.by_owner[owner] = found->second;
-	}
-	trial.by_owner[owner].routes[depth] = route;
+	const DefaultWriteScope record_scope{LaneWrite::Fresh}; // a trial copy for a check
+	Baselines trial = baselines; // shares every owner's table; only the owner's is copied, by the write
+	trial.by_owner.write(owner)->routes[depth] = route;
 	return std::ranges::all_of(cleared, [&](const ClearedCable& entry) {
 		const DocParamManager* set = song.backed_params.find(entry.set.owner, entry.set.clip_id);
 		if (set == nullptr) {
@@ -575,7 +578,7 @@ void restore_route_cables(Song& song, std::span<const ClearedCable> cleared) {
 
 void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	song.baselines.by_owner[owner] = std::move(table);
+	*song.baselines.by_owner.write(owner) = std::move(table);
 }
 
 } // namespace deluge::project

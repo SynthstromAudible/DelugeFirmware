@@ -6,7 +6,7 @@
 ///        patch's operators, which scales the song offers, the song's chord memory, the session macros' kinds, and the
 ///        menu the sidebar's top-left pad can close.
 
-#include "music/preset_scales.h"
+#include "music/scales.h"
 
 #include <array>
 #include <cstdint>
@@ -56,7 +56,7 @@ public:
 	virtual bool open_dx_page(int32_t op) = 0;
 
 	/// @brief Whether the song offers @p scale: the user scale only when it has one, a preset unless it is disabled.
-	[[nodiscard]] virtual bool scale_offered(music::Scale scale) const = 0;
+	[[nodiscard]] virtual bool scale_offered(music::ScaleChoice scale) const = 0;
 
 	[[nodiscard]] virtual SongChord song_chord(size_t slot) const = 0;
 	virtual void set_song_chord(size_t slot, const SongChord& chord) = 0;

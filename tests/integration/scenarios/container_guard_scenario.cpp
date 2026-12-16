@@ -173,8 +173,8 @@ constexpr int32_t kRenderAllocBlocks = 1500;
 constexpr int32_t kRenderAllocDelayBlocks = 2500;
 /// The mod FX legs' knobs when they render a block through an owner's mod FX themselves: a moderate rate (UQ0.32 per
 /// frame) and half depth (Q31).
-constexpr int32_t kModFxRate = 0x00a00000;
-constexpr int32_t kModFxDepth = 0x40000000;
+constexpr deluge::dsp::UQ<32> kModFxRate = deluge::dsp::UQ<32>::from_raw(0x00a00000);
+constexpr deluge::dsp::Q<31> kModFxDepth = deluge::dsp::q<31>(0.5);
 /// Blocks of a ramp the mod FX legs render through an owner's mod FX: more frames than its ring holds, so a delay-line
 /// effect reads back what it wrote.
 constexpr int32_t kModFxBlocks = 8;
@@ -420,7 +420,7 @@ constexpr std::size_t kModFxRingBytes = deluge::effects::ModFx::Kernel::kRingFra
 
 /// @return Whether @p owner's mod FX holds its ring.
 bool holdsRing(deluge::model::LaneOwner owner) {
-	return (*deluge::model::effects_owner_of(owner)->core).mod_fx().holdsRing();
+	return (*deluge::model::effects_owner_of(owner)->core).mod_fx().holds_ring();
 }
 
 /// @return The ring index @p owner's mod FX writes next: it moves each block the render runs the effect.
@@ -430,15 +430,18 @@ int32_t ringWrite(deluge::model::LaneOwner owner) {
 
 /// @return Whether @p owner's mod FX, run as @p type over kModFxBlocks blocks of a ramp, changed any of them: the
 /// owner's block as its render makes it, with @p params' offset and feedback.
-bool changesBlock(deluge::model::LaneOwner owner, ParamManager& params, ModFXType type) {
+bool changesBlock(deluge::model::LaneOwner owner, ParamManager& params, ModFxType type) {
 	static StereoSample block[kRenderBlockFrames]{};
 	UnpatchedParamSet* unpatched = params.getUnpatchedParamSet();
 	const deluge::effects::ModFxInputs in{
 	    .active = type,
 	    .rate = kModFxRate,
 	    .depth = kModFxDepth,
-	    .offset = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET),
-	    .feedback = deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK),
+	    // The shown values are the knobs' Q31 words.
+	    .offset = deluge::dsp::Q<31>::from_raw(
+	        deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_OFFSET)),
+	    .feedback = deluge::dsp::Q<31>::from_raw(
+	        deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_MOD_FX_FEEDBACK)),
 	    .stereo = AudioEngine::renderInStereo,
 	    .sound = true,
 	};
@@ -660,7 +663,7 @@ void auditionOn(InstrumentClip* clip, int32_t note, bool on) {
 /// gold knob's Edits.
 void setUpDelay(InstrumentClip* clip, int32_t feedback, int32_t rate) {
 	auto* synth = static_cast<SoundInstrument*>(clip->output);
-	setDelayType(synth, deluge::effects::DelayType::DIGITAL);
+	setDelayType(synth, deluge::effects::DelayType::Digital);
 	turnDelayFeedback(synth, clip, clip->paramManager, feedback);
 	turnParam(synth, clip, clip->paramManager, static_cast<int32_t>(deluge::modulation::params::GLOBAL_DELAY_RATE),
 	          rate);
@@ -671,7 +674,7 @@ void tearDownDelay(InstrumentClip* clip) {
 	auto* synth = static_cast<SoundInstrument*>(clip->output);
 	auditionOn(clip, kRowNote, false);
 	turnDelayFeedback(synth, clip, clip->paramManager, std::numeric_limits<int32_t>::min());
-	setDelayType(synth, deluge::effects::DelayType::OFF);
+	setDelayType(synth, deluge::effects::DelayType::Off);
 }
 
 /// @return How many owners of the song have a delay that is not OFF.
@@ -683,7 +686,7 @@ int32_t ownersWithDelayOn() {
 		}
 	});
 	return static_cast<int32_t>(std::ranges::count_if(owners, [](const deluge::model::EffectsOwner& owner) {
-		return owner.effects().delay.type != deluge::effects::DelayType::OFF;
+		return owner.effects().delay.type != deluge::effects::DelayType::Off;
 	}));
 }
 
@@ -799,11 +802,11 @@ bool setupLeg() {
 		auto* output = static_cast<AudioOutput*>(clip->output);
 		setValueForTest(*clip->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH,
 		                0);
-		deluge::edits::changeView(output, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
+		deluge::edits::changeView(output, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth));
 		deluge::edits::changeEffect(
 		    output, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::CHORUS))));
-		return (output->effectsOwner()->effects().mod_fx.type == ModFXType::CHORUS)
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Chorus))));
+		return (output->effectsOwner()->effects().mod_fx.type == ModFxType::Chorus)
 		           ? true
 		           : setupFailed("the audio track took no chorus");
 	}
@@ -1435,12 +1438,12 @@ void editLeg() {
 			              ->addOtherTwoThings(drum, &g_row->paramManager),
 			          id, value);
 		};
-		setDelayType(drum, deluge::effects::DelayType::DIGITAL);
+		setDelayType(drum, deluge::effects::DelayType::Digital);
 		turnDrum(delayFeedbackId(drum), -0x60000000);
 		turnDrum(kRate, 0);
 		int32_t starts = 0;
 		int32_t stops = 0;
-		bool was = drum->core().delay().isActive();
+		bool was = drum->core().delay().is_active();
 		for (int32_t b = 0; b < kRenderAllocDelayBlocks; b++) {
 			if (b == 400) {
 				turnDrum(kRate, 0x30000000);
@@ -1449,7 +1452,7 @@ void editLeg() {
 				turnDrum(kRate, -0x40000000);
 			}
 			renderBlocks(1);
-			const bool now = drum->core().delay().isActive();
+			const bool now = drum->core().delay().is_active();
 			starts += (!was && now) ? 1 : 0;
 			stops += (was && !now) ? 1 : 0;
 			was = now;
@@ -1460,7 +1463,7 @@ void editLeg() {
 		fflush(stdout);
 		turnDrum(delayFeedbackId(drum), std::numeric_limits<int32_t>::min());
 		turnDrum(kRate, 0);
-		setDelayType(drum, deluge::effects::DelayType::OFF);
+		setDelayType(drum, deluge::effects::DelayType::Off);
 		renderBlocks(1);
 		break;
 	}
@@ -1500,8 +1503,8 @@ void editLeg() {
 		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		// Which mod FX parameter gates the effect on: the song's default names feedback, which sits at its minimum.
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
-		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
-		if (fx->effectsOwner()->effects().mod_fx.type != ModFXType::NONE) {
+		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth));
+		if (fx->effectsOwner()->effects().mod_fx.type != ModFxType::None) {
 			setupFailed("the master's mod FX is not off");
 			break;
 		}
@@ -1510,20 +1513,20 @@ void editLeg() {
 		deluge::memory::failNextAllocationOfSize(kModFxRingBytes);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::CHORUS))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Chorus))));
 		const bool injected = !deluge::memory::allocationFailurePending();
 		renderBlocks(4);
 		const bool passthrough = !holdsRing(fx) && !renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::DIMENSION))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Dimension))));
 		const int32_t writeBefore = ringWrite(fx);
 		renderBlocks(1);
 		const bool recovered = holdsRing(fx) && ringWrite(fx) != writeBefore
 		                       && renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::NONE))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::None))));
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(paramBefore));
 		renderBlocks(1);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::MOD_FX_RING) > notedBefore;
@@ -1543,8 +1546,8 @@ void editLeg() {
 			clone->cloneFrom(source);
 		}
 		const bool ring =
-		    clone != nullptr && clone->effectsOwner()->effects().mod_fx.type == ModFXType::CHORUS && holdsRing(clone);
-		const bool renders = clone != nullptr && changesBlock(clone, g_audio->paramManager, ModFXType::CHORUS);
+		    clone != nullptr && clone->effectsOwner()->effects().mod_fx.type == ModFxType::Chorus && holdsRing(clone);
+		const bool renders = clone != nullptr && changesBlock(clone, g_audio->paramManager, ModFxType::Chorus);
 		printf("CG-MODFXCLONE ring=%d renders=%d\n", ring ? 1 : 0, renders ? 1 : 0);
 		fflush(stdout);
 		break;
@@ -1556,7 +1559,7 @@ void editLeg() {
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::MOD_FX_RING);
 		bool matched = true;
-		for (const ModFXType type : {ModFXType::CHORUS, ModFXType::FLANGER, ModFXType::PHASER, ModFXType::CHORUS}) {
+		for (const ModFxType type : {ModFxType::Chorus, ModFxType::Flanger, ModFxType::Phaser, ModFxType::Chorus}) {
 			deluge::edits::changeEffect(
 			    synth, "modFXType",
 			    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
@@ -1578,8 +1581,8 @@ void editLeg() {
 		setValueForTest(*currentSong->paramManager.getUnpatchedParamSet(),
 		                deluge::modulation::params::UNPATCHED_MOD_FX_DEPTH, 0);
 		const ModFXParam paramBefore = fx->effectsOwner()->view->modFXParam();
-		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH));
-		if (fx->effectsOwner()->effects().mod_fx.type != ModFXType::NONE) {
+		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth));
+		if (fx->effectsOwner()->effects().mod_fx.type != ModFxType::None) {
 			setupFailed("the master's mod FX is not off");
 			break;
 		}
@@ -1588,21 +1591,21 @@ void editLeg() {
 		deluge::memory::failNextAllocationOfSize(kGrainRingBytes);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::GRAIN))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const bool injected = !deluge::memory::allocationFailurePending();
 		renderBlocks(4);
-		const bool passthrough = !fx->effectsOwner()->core->granular().holdsRing()
+		const bool passthrough = !fx->effectsOwner()->core->granular().holds_ring()
 		                         && !renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::GRAIN))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const int64_t writeBefore = grainWrite(fx);
 		renderBlocks(1);
-		const bool recovered = fx->effectsOwner()->core->granular().holdsRing() && grainWrite(fx) != writeBefore
+		const bool recovered = fx->effectsOwner()->core->granular().holds_ring() && grainWrite(fx) != writeBefore
 		                       && renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFXType::NONE))));
+		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::None))));
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(paramBefore));
 		renderBlocks(1);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::GRAIN_BLOCK) > notedBefore;
@@ -1620,25 +1623,25 @@ void editLeg() {
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		ParamManager& synthParams = g_clip->paramManager;
 		turnDelayFeedback(synth, g_clip, synthParams, kMinimum);
-		setDelayType(synth, DelayType::OFF);
+		setDelayType(synth, DelayType::Off);
 		turnDelayFeedback(synth, g_clip, synthParams, 0);
-		const bool lifted = synth->effects().delay.type == DelayType::DIGITAL;
-		setDelayType(synth, DelayType::ANALOG);
+		const bool lifted = synth->effects().delay.type == DelayType::Digital;
+		setDelayType(synth, DelayType::Analog);
 		turnDelayFeedback(synth, g_clip, synthParams, kMinimum);
 		turnDelayFeedback(synth, g_clip, synthParams, 0);
-		const bool analogKept = synth->effects().delay.type == DelayType::ANALOG;
-		setDelayType(synth, DelayType::OFF);
+		const bool analogKept = synth->effects().delay.type == DelayType::Analog;
+		setDelayType(synth, DelayType::Off);
 		turnDelayFeedback(synth, g_clip, synthParams, 0x20000000);
-		const bool offKept = synth->effects().delay.type == DelayType::OFF;
+		const bool offKept = synth->effects().delay.type == DelayType::Off;
 		turnDelayFeedback(synth, g_clip, synthParams, kMinimum);
 
 		auto& master = currentSong->live.master_channel;
 		turnDelayFeedback(&master, currentSong, currentSong->paramManager, kMinimum);
-		setDelayType(&master, DelayType::OFF);
+		setDelayType(&master, DelayType::Off);
 		turnDelayFeedback(&master, currentSong, currentSong->paramManager, 0);
-		const bool chain = master.effectsOwner()->effects().delay.type == DelayType::DIGITAL;
+		const bool chain = master.effectsOwner()->effects().delay.type == DelayType::Digital;
 		turnDelayFeedback(&master, currentSong, currentSong->paramManager, kMinimum);
-		setDelayType(&master, DelayType::OFF);
+		setDelayType(&master, DelayType::Off);
 		renderBlocks(1);
 		printf("CG-DELAYKNOB lifted=%d analogKept=%d offKept=%d chain=%d\n", lifted ? 1 : 0, analogKept ? 1 : 0,
 		       offKept ? 1 : 0, chain ? 1 : 0);
@@ -1664,13 +1667,13 @@ void editLeg() {
 		deluge::memory::failNextAllocationOfSize(deluge::effects::DelayArena::kRegionBytes);
 		turnDelayFeedback(synth, g_clip, g_clip->paramManager, 0);
 		const bool injected = !deluge::memory::allocationFailurePending()
-		                      && synth->effects().delay.type == deluge::effects::DelayType::DIGITAL;
+		                      && synth->effects().delay.type == deluge::effects::DelayType::Digital;
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(8);
-		const bool passthrough = !synth->core().delay().isActive() && arena.regions() == 0;
+		const bool passthrough = !synth->core().delay().is_active() && arena.regions() == 0;
 		deluge::model::maintainDelayArena();
 		renderBlocks(8);
-		const bool recovered = synth->core().delay().isActive() && arena.regions() >= 1;
+		const bool recovered = synth->core().delay().is_active() && arena.regions() >= 1;
 		tearDownDelay(g_clip);
 		renderBlocks(1);
 		deluge::model::maintainDelayArena();
@@ -1701,7 +1704,7 @@ void editLeg() {
 		renderBlocks(1);
 		const bool shortfall = arena.shortfalls() > shortfallsBefore;
 		const bool started = std::ranges::all_of(clips, [](InstrumentClip* clip) {
-			return static_cast<SoundInstrument*>(clip->output)->core().delay().isActive();
+			return static_cast<SoundInstrument*>(clip->output)->core().delay().is_active();
 		});
 		for (InstrumentClip* clip : clips) {
 			tearDownDelay(clip);
@@ -1725,14 +1728,14 @@ void editLeg() {
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(20);
 		const std::size_t liveRinging = arena.live_tapes();
-		setDelayType(synth, DelayType::OFF);
-		const bool off = synth->core().delay().isActive() == false && !synth->core().delay().counted()
+		setDelayType(synth, DelayType::Off);
+		const bool off = synth->core().delay().is_active() == false && !synth->core().delay().counted()
 		                 && arena.live_tapes() < liveRinging;
-		setDelayType(synth, DelayType::DIGITAL);
+		setDelayType(synth, DelayType::Digital);
 		renderBlocks(20);
-		const bool on = synth->core().delay().isActive() && synth->core().delay().counted();
+		const bool on = synth->core().delay().is_active() && synth->core().delay().counted();
 		synth->wontBeRenderedForAWhile();
-		const bool hibernate = !synth->core().delay().isActive();
+		const bool hibernate = !synth->core().delay().is_active();
 
 		InstrumentClip* other = makeSynthClip();
 		bool clone = false;
@@ -1748,7 +1751,7 @@ void editLeg() {
 				e.delay = from.delay;
 				e.stutter = from.stutter;
 			});
-			clone = second->core().delay().counted() && second->effects().delay.type == DelayType::DIGITAL;
+			clone = second->core().delay().counted() && second->effects().delay.type == DelayType::Digital;
 		}
 		const bool count = arena.owners_on() == ownersWithDelayOn();
 
@@ -1758,7 +1761,7 @@ void editLeg() {
 		    static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager));
 		bool destroyed = false;
 		if (lone != nullptr) {
-			setDelayType(lone, DelayType::DIGITAL);
+			setDelayType(lone, DelayType::Digital);
 			const int32_t withLone = arena.owners_on();
 			AudioEngine::retire(static_cast<Output*>(lone));
 			renderBlocks(3);
@@ -1768,7 +1771,7 @@ void editLeg() {
 
 		tearDownDelay(g_clip);
 		if (other != nullptr) {
-			setDelayType(static_cast<SoundInstrument*>(other->output), DelayType::OFF);
+			setDelayType(static_cast<SoundInstrument*>(other->output), DelayType::Off);
 		}
 		renderBlocks(1);
 		deluge::model::maintainDelayArena();
@@ -1929,13 +1932,13 @@ void editLeg() {
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::GRAIN_BLOCK);
 		bool matched = true;
-		for (const ModFXType type : {ModFXType::GRAIN, ModFXType::CHORUS, ModFXType::GRAIN, ModFXType::NONE}) {
+		for (const ModFxType type : {ModFxType::Grain, ModFxType::Chorus, ModFxType::Grain, ModFxType::None}) {
 			deluge::edits::changeEffect(
 			    synth, "modFXType",
 			    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
 			renderBlocks(2);
 			matched = matched && synth->effects().mod_fx.type == type
-			          && synth->core().granular().holdsRing() == (type == ModFXType::GRAIN)
+			          && synth->core().granular().holds_ring() == (type == ModFxType::Grain)
 			          && holdsRing(synth) == deluge::effects::is_ring_type(type);
 		}
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::GRAIN_BLOCK) > notedBefore;

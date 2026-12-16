@@ -4,6 +4,7 @@
 /// @brief Recording fakes of the note-editing and arrangement ports, for the scenes' specs: each records every call as
 ///        a line and answers reads from public maps and fields.
 
+#include "music/scales.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
@@ -448,8 +449,8 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back("cycle_scale");
 		return done;
 	}
-	bool set_scale(music::Scale scale) override {
-		calls.push_back(std::format("set_scale {}", static_cast<int32_t>(scale)));
+	bool set_scale(music::ScaleChoice scale) override {
+		calls.push_back(std::format("set_scale {}", music::choice_name(music::built_in_scales(), scale)));
 		return done;
 	}
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {

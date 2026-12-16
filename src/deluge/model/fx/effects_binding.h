@@ -48,6 +48,9 @@ public:
 	/// @return The settings: the bound record's, else this binding's own.
 	[[nodiscard]] const deluge::effects::EffectStates& effects() const { return bound_ != nullptr ? *bound_ : own_; }
 
+	/// @return Whether the binding plays a record's effects (bind()) rather than its own.
+	[[nodiscard]] bool bound() const { return bound_ != nullptr; }
+
 	/// @brief Makes @p next the settings, in the bound record while there is one. Does not project.
 	/// @param next The new settings.
 	void store(const deluge::effects::EffectStates& next);
@@ -85,7 +88,7 @@ private:
 	deluge::effects::EffectStates own_{};
 	deluge::effects::EffectStates* bound_{nullptr};
 	deluge::effects::EffectStates render_effects_{};
-	ModFXParam render_mod_fx_param_{ModFXParam::FEEDBACK};
+	ModFXParam render_mod_fx_param_{ModFXParam::Feedback};
 };
 
 } // namespace deluge::model

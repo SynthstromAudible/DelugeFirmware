@@ -101,13 +101,13 @@ void point_at(LearnedMIDI& slot, const std::optional<MidiDeviceRef>& device) {
 [[nodiscard]] project::MidiDeviceSettings engine_settings(Device& device, const MidiDeviceRef& ref) {
 	project::MidiDeviceSettings now{.device = ref};
 	now.connection = connection_of(device.settings());
-	now.zones.in = counts_of(device.group().zones(Direction::In));
-	now.zones.out = counts_of(device.group().zones(Direction::Out));
+	now.zones.in = counts_of(device.expression_config().zones(Direction::In));
+	now.zones.out = counts_of(device.expression_config().zones(Direction::Out));
 	return now;
 }
 
-/// Sets @p device's connection and zones; an output zone that changes is announced to the device, as reading its
-/// settings always has.
+/// Sets @p device's connection and zones, its live groups' too (as a menu edit does); an output zone that changes is
+/// announced to the device, as reading its settings always has.
 void set_engine_device(Device& device, const project::MidiDeviceSettings& settings) {
 	const project::MidiConnection& c = settings.connection;
 	device.settings() = DeviceSettings{.send_clock = c.send_clock,
@@ -115,10 +115,17 @@ void set_engine_device(Device& device, const project::MidiDeviceSettings& settin
 	                                   .relative = c.relative,
 	                                   .thru = c.thru,
 	                                   .velocity_to_level = c.velocity_to_level};
-	(void)device.group().expression(Direction::In).set_zones(zones_of(settings.zones.in));
-	const MpeZones before = device.group().zones(Direction::Out);
+	const MpeZones in = zones_of(settings.zones.in);
+	const MpeZones before = device.expression_config().zones(Direction::Out);
 	const MpeZones after = zones_of(settings.zones.out);
-	(void)device.group().expression(Direction::Out).set_zones(after);
+	// Only a direction whose zones change: an apply that moves none (Reset MIDI Follow, Unlearn All) leaves each
+	// plugged-in unit's own zones, as a twin's MCM set them, where they are
+	if (in != device.expression_config().zones(Direction::In)) {
+		MIDIDeviceManager::setPortZones(device, Direction::In, in.lower_last_member(), in.upper_last_member());
+	}
+	if (after != before) {
+		MIDIDeviceManager::setPortZones(device, Direction::Out, after.lower_last_member(), after.upper_last_member());
+	}
 	if (after.lower_last_member() != before.lower_last_member()) {
 		midiEngine.send_rpn(device, 0, 6, after.lower_last_member());
 	}

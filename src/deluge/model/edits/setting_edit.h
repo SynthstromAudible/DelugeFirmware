@@ -301,7 +301,7 @@ inline void routingSettingFor(::Sound& sound, std::string_view path, deluge::ser
 			return;
 		}
 	}
-	if (!deluge::project::write_routing_setting(sound.routingRecord(), path, value)) {
+	if (!deluge::project::write_routing_setting(sound.writeRecord().routing(), path, value)) {
 		D_PRINTLN("setting refused: %.*s = %s", static_cast<int>(path.size()), path.data(), value.str().c_str());
 		return;
 	}

@@ -16,6 +16,7 @@
  */
 
 #include "model/preset_rebase.h"
+#include "project/lane_write_scope.h"
 
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -180,9 +181,9 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 					continue;
 				}
 				project::Baselines before;
-				before.by_owner[*owner] = move->before;
+				*before.by_owner.write(*owner) = move->before;
 				project::Baselines after;
-				after.by_owner[*owner] = move->after;
+				*after.by_owner.write(*owner) = move->after;
 				const int64_t shift =
 				    int64_t{project::baseline_of(before, *owner, record.address.space, record.address.id)}
 				    - int64_t{project::baseline_of(after, *owner, record.address.space, record.address.id)};
@@ -195,6 +196,8 @@ void keep_records(const project::Song& model, const project::PresetRebase& rebas
 } // namespace
 
 Error rebase_to_preset(::Song& song, const save::WrittenValues& written) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::Load}; // a preset save rebases the owners onto what it wrote: no history holds it
 	const std::vector<project::OwnerKey> kept = kept_sets(song, written);
 	std::expected<project::PresetRebase, project::RebaseRefusal> rebase =
 	    project::prepare_preset_rebase(song.project, written.values, kept, bridge::depthOfCableWord);

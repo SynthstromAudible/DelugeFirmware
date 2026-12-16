@@ -9,6 +9,7 @@
 #include "model/song/song.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "support/midi_live_group.h"
 
 #include <cstdint>
 #include <vector>
@@ -28,7 +29,7 @@ inline std::vector<midi::IndexedEntry> indexedKnobs(::Song& song, project::Contr
 	MIDIDeviceManager::differentiatingInputsByDevice = false; // a knob from any device is heard
 	midi::rebuildMappingIndex(song);
 	std::vector<midi::IndexedEntry> hits;
-	midi::mappingIndex().forEachKnob(owner, deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), channel, cc,
+	midi::mappingIndex().forEachKnob(owner, deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), channel, cc,
 	                                 [&](const midi::IndexedEntry& hit) { hits.push_back(hit); });
 	MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
 	return hits;

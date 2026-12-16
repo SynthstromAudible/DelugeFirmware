@@ -221,7 +221,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                         .fan_out_when = menu::fan_out::kBothFilters};
 		deluge::gui::shell_host::host_ports().writes->write({.target = route, .where = ctx.addresses,
 		                               .menu_value = deluge::plugin::to_menu(row, 2)}); // parallel
-		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::PARALLEL);
+		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::Parallel);
 		expect(lpf_off->effects().filter.route).to_equal(before);
 	});
 
@@ -287,7 +287,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                               .menu_value = deluge::plugin::to_menu(row, 4)}); // SVF_Notch
 		const auto chain = deluge::project::ChainAddress{.id = kit->id().value_or(0)};
 		expect(deluge::bridge::chainAt(chain, *f.song)->effects().filter.lpf_mode)
-		    .to_equal(deluge::effects::FilterMode::SVF_NOTCH);
+		    .to_equal(deluge::effects::LpfMode::SvfNotch);
 		expect(drum->effects().filter.lpf_mode).to_equal(row_before);
 	});
 
@@ -318,7 +318,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 
 		const deluge::project::ChainAddress song_chain{.kind = deluge::project::ChainAddress::Kind::SONG};
 		expect(sink.chain_view(song_chain, "currentFilterType", "hpf")).to_be_true();
-		expect(model.master_effects.filter_type).to_equal(uint8_t{1});
+		expect(model.master_effects.get()->filter_type).to_equal(uint8_t{1});
 		expect(sink.chain_view(song_chain, "currentFilterType", "none")).to_be_false();
 
 		std::vector<deluge::project::ControllerMapping> controls = model.output_structure.find(id)->controls;
@@ -390,7 +390,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		bindings::write(kMaxVoices, ctx, 7);
 		bindings::write(menu::nodes::osc0_type, ctx, 4);
-		deluge::project::InstrumentSlot* slot = f.song->project.resolveSlot(*ctx.addresses.slot);
+		const deluge::project::InstrumentSlot* slot = f.song->project.resolveSlot(*ctx.addresses.slot);
 		expect(slot).not_().to_be_null();
 		expect(slot->state.as<deluge::instruments::classic::DelugeSynth>()).to_equal(&drum->state());
 		const auto voices = deluge::instruments::classic::setting_value(*slot->state.as<deluge::instruments::classic::DelugeSynth>(), "maxVoices");

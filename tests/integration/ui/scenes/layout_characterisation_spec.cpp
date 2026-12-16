@@ -28,6 +28,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "processing/players/playing_value.h"
+#include "project/lane_write_scope.h"
 
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -207,9 +208,9 @@ std::vector<std::string> song_layout(const std::vector<project::ControllerMappin
 }
 
 /// @brief @p sound's record in @p song, or null for a sound with none.
-std::vector<project::ControllerMapping>* record_of(Sound& sound, Song& song) {
+const std::vector<project::ControllerMapping>* record_of(Sound& sound, Song& song) {
 	const std::optional<project::ControlsAddress> address = deluge::bridge::controlsAddressOf(sound);
-	return address ? song.project.resolveControls(*address) : nullptr;
+	return address ? song.project.controls(*address) : nullptr;
 }
 
 /// @brief @p sound's layout read every way it is kept equals @p want: the engine's array, its preset form (what
@@ -222,7 +223,7 @@ void expect_layout(auto& self, Sound& sound, Song* song, const std::function<voi
 	if (song == nullptr) {
 		return;
 	}
-	std::vector<project::ControllerMapping>* record = record_of(sound, *song);
+	const std::vector<project::ControllerMapping>* record = record_of(sound, *song);
 	expect(record).not_().to_be_null("the sound's controls record");
 	if (record != nullptr) {
 		expect(*record).to_equal(deluge::bridge::controlsOf(sound), "the sound's controls record");
@@ -525,6 +526,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			// SetControls Edit finds no owner to apply to and refuses.
 			Output* const outputs = f.song->live.media.first_output;
 			f.song->live.media.first_output = nullptr;
+			const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			const bool changed = deluge::bridge::writeKnobPairs(
 			    sound, *f.song, [](const deluge::instruments::classic::KnobPairs& knobs) {
 				    deluge::instruments::classic::KnobPairs out = knobs;
@@ -534,7 +536,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			    });
 			f.song->live.media.first_output = outputs;
 			expect(changed).to_be_true();
-			const auto* record = f.song->project.resolveControls(*deluge::bridge::controlsAddressOf(sound));
+			const auto* record = f.song->project.controls(*deluge::bridge::controlsAddressOf(sound));
 			expect(record).not_().to_be_null("the sound's controls record");
 			const deluge::instruments::classic::KnobPair want{.lower = deluge::instruments::classic::param::kModulator2Volume,
 			                                        .upper = deluge::instruments::classic::param::kModulator1Volume};

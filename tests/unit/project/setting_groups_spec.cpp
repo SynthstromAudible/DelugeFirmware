@@ -7,10 +7,12 @@
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
+#include "support/scale_presets.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
+#include <bit>
 #include <string>
 #include <vector>
 
@@ -101,15 +103,15 @@ describe setting_groups_song("the song settings group", $ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		expect(write_setting(song, address, "scales/disabled/3", Value::makeScalar("1"))).to_be_true();
-		expect(song.scale.disabled_preset_scales.test(3)).to_be_true();
-		expect(song.scale.disabled_preset_scales.count()).to_equal(size_t{1});
+		expect(song.scale.disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
+		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.scale.disabled_scales))).to_equal(1);
 	});
 });
 
 describe setting_groups_owners("the owner setting groups", $ {
 	it("reads through a const song as through a mutable one", _ {
 		Song song;
-		(void)song.output_structure.getOrCreate(7);
+		(void)(*song.output_structure.write(7));
 		const SettingAddress track{SettingGroupId::TRACK, TrackAddress{.output_id = 7}};
 		expect(write_setting(song, track, "name", Value::makeScalar("KEYS"))).to_be_true();
 		const SettingAddress reverb{SettingGroupId::SONG, SongAddress{}};
@@ -149,7 +151,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the track and instrument-device groups through an output's record", _ {
 		Song song;
-		(void)song.output_structure.getOrCreate(7);
+		(void)(*song.output_structure.write(7));
 		expect(round_trip(song, SettingGroupId::TRACK, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::INSTRUMENT_DEVICE, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::AUDIO_INPUT, TrackAddress{.output_id = 7})).to_equal(std::string{});
@@ -157,14 +159,14 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the lane group through a drum's record", _ {
 		Song song;
-		(void)song.drum_structure.getOrCreate(5);
+		(void)(*song.drum_structure.write(5));
 		expect(round_trip(song, SettingGroupId::LANE, LaneAddress{.kit_id = 7, .drum_id = 5})).to_equal(std::string{});
 	});
 
 	it("round-trips the sound routing group through a synth track's and a sound kit row's instrument", _ {
 		Song song;
-		song.output_structure.getOrCreate(7).instrument.emplace();
-		song.drum_structure.getOrCreate(5).instrument.emplace();
+		(*song.output_structure.write(7)).instrument.emplace();
+		(*song.drum_structure.write(5)).instrument.emplace();
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}))
 		    .to_equal(std::string{});
@@ -172,7 +174,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("reads a new sound's routing as no send, no channel and no note (each 255), and keeps none in the record", _ {
 		Song song;
-		DocDrum& drum = song.drum_structure.getOrCreate(5);
+		DocDrum& drum = (*song.drum_structure.write(5));
 		drum.instrument.emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		expect(read_setting(song, lane, "sideChainSend")->str()).to_equal(std::string{"0"});
@@ -189,7 +191,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("puts a routing back whole, an unset note included, as a refused write leaves it", _ {
 		Song song;
-		DocDrum& drum = song.drum_structure.getOrCreate(5);
+		DocDrum& drum = (*song.drum_structure.write(5));
 		drum.instrument.emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		const SettingRecordSnapshot before = snapshot_setting_record(song, lane);
@@ -200,7 +202,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("refuses a track or row that plays no instrument", _ {
 		Song song;
-		(void)song.output_structure.getOrCreate(7);
+		(void)(*song.output_structure.write(7));
 		const SettingAddress track{SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7}};
 		expect(write_setting(song, track, "sideChainSend", Value::makeScalar("1"))).to_be_false();
 		expect(read_setting(song, track, "sideChainSend").has_value()).to_be_false();
@@ -252,7 +254,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("round-trips a clip's arp and a kit row's arp through their records", _ {
 		Song song;
 		(void)song.clip_structure.getOrCreate(7);
-		(void)song.drum_structure.getOrCreate(5);
+		(void)(*song.drum_structure.write(5));
 		expect(round_trip(song, SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::LANE_ARP, LaneAddress{.kit_id = 3, .drum_id = 5})).to_equal(std::string{});
 	});

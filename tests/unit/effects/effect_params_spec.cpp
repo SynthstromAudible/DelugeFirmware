@@ -34,6 +34,7 @@
 #include <cppspec.hpp>
 #include <cstdint>
 
+using deluge::dsp::Q;
 using namespace deluge::effects;
 using deluge::dsp::test::raw_curves::curve_exponential;
 using deluge::dsp::test::raw_curves::curve_linear;
@@ -43,24 +44,24 @@ namespace {
 namespace reference {
 FilterParams filter(const Filter::Words& w, bool allowOversampling) {
 	return {
-	    .lpf_frequency = curve_exponential(2000000, w.lpf_frequency >> 2),
-	    .lpf_resonance = curve_linear(268435450, w.lpf_resonance >> 2),
-	    .lpf_morph = curve_linear(268435450, w.lpf_morph >> 2),
-	    .hpf_frequency = curve_exponential(2672947, w.hpf_frequency >> 2),
-	    .hpf_resonance = curve_linear(268435450, w.hpf_resonance >> 2),
-	    .hpf_morph = curve_linear(268435450, w.hpf_morph >> 2),
-	    .lpf_frequency_param = w.lpf_frequency,
-	    .lpf_morph_param = w.lpf_morph,
-	    .hpf_frequency_param = w.hpf_frequency,
-	    .hpf_morph_param = w.hpf_morph,
+	    .lpf_frequency = Q<31>::from_raw(curve_exponential(2000000, w.lpf_frequency >> 2)),
+	    .lpf_resonance = Q<29>::from_raw(curve_linear(268435450, w.lpf_resonance >> 2)),
+	    .lpf_morph = Q<29>::from_raw(curve_linear(268435450, w.lpf_morph >> 2)),
+	    .hpf_frequency = Q<31>::from_raw(curve_exponential(2672947, w.hpf_frequency >> 2)),
+	    .hpf_resonance = Q<29>::from_raw(curve_linear(268435450, w.hpf_resonance >> 2)),
+	    .hpf_morph = Q<29>::from_raw(curve_linear(268435450, w.hpf_morph >> 2)),
+	    .lpf_frequency_param = Q<31>::from_raw(w.lpf_frequency),
+	    .lpf_morph_param = Q<31>::from_raw(w.lpf_morph),
+	    .hpf_frequency_param = Q<31>::from_raw(w.hpf_frequency),
+	    .hpf_morph_param = Q<31>::from_raw(w.hpf_morph),
 	    .allow_oversampling = allowOversampling,
 	};
 }
 ModFx::Params modFx(const ModFx::Words& w) {
-	return {.rate = curve_exponential(121739, w.rate >> 2),
-	        .depth = curve_square(526133494, w.depth >> 2),
-	        .offset = w.offset,
-	        .feedback = w.feedback};
+	return {.rate = deluge::dsp::UQ<32>::from_raw(static_cast<uint32_t>(curve_exponential(121739, w.rate >> 2))),
+	        .depth = Q<31>::from_raw(curve_square(526133494, w.depth >> 2)),
+	        .offset = Q<31>::from_raw(w.offset),
+	        .feedback = Q<31>::from_raw(w.feedback)};
 }
 int32_t clipReverbSend(int32_t word, int32_t reverbAmountAdjust) {
 	return curve_square(reverbAmountAdjust, word >> 2);

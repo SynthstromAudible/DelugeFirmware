@@ -95,7 +95,7 @@ std::expected<ClipId, Error> hand_in_with(Context& ctx, ::Clip& made, model::Cli
 
 /// Whether an arrangement instance of any track plays @p clip.
 [[nodiscard]] bool has_instances(const Topology& topology, ClipId clip) {
-	return std::ranges::any_of(topology.tracks, [&](const project::Track& track) {
+	return std::ranges::any_of(topology.tracks(), [&](const project::Track& track) {
 		return std::ranges::contains(track.instances, clip, &project::Instance::clip);
 	});
 }

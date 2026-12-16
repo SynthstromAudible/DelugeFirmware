@@ -147,7 +147,7 @@ constexpr plugin::SettingDescriptorExtras kPanExtras{
 std::span<const SettingInfo> song_table() {
 	static const std::vector<std::string> scale_paths = [] {
 		std::vector<std::string> paths;
-		for (int32_t i = 0; i < music::NUM_PRESET_SCALES; i++) {
+		for (std::size_t i = 0; i < music::built_in_scales().size(); i++) {
 			paths.push_back(std::string{kDisabledPrefix} + std::to_string(i));
 		}
 		return paths;
@@ -196,15 +196,15 @@ std::span<const SettingInfo> song_table() {
 }
 
 /// The preset scale a `scales/disabled/<i>` path names, or nullopt.
-std::optional<size_t> disabled_scale_of(std::string_view path) {
+std::optional<music::ScaleId> disabled_scale_of(std::string_view path) {
 	if (!path.starts_with(kDisabledPrefix)) {
 		return std::nullopt;
 	}
 	const std::optional<int64_t> index = plugin::whole_number(path.substr(kDisabledPrefix.size()));
-	if (!index || *index < 0 || *index >= music::NUM_PRESET_SCALES) {
+	if (!index || *index < 0) {
 		return std::nullopt;
 	}
-	return static_cast<size_t>(*index);
+	return music::built_in_scales().at(static_cast<std::size_t>(*index));
 }
 
 std::optional<Value> read_song(const Song& song, std::string_view path) {
@@ -251,8 +251,8 @@ std::optional<Value> read_song(const Song& song, std::string_view path) {
 	if (path == "syncScalingClip") {
 		return number(song.transport.sync_scaling_clip_id ? int64_t{*song.transport.sync_scaling_clip_id} : -1);
 	}
-	if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		return number(song.scale.disabled_preset_scales.test(*scale) ? 1 : 0);
+	if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		return number(song.scale.disabled_scales.contains(*scale) ? 1 : 0);
 	}
 	return std::nullopt;
 }
@@ -302,8 +302,13 @@ void write_song(Song& song, std::string_view path, int32_t v) {
 	else if (path == "swingInterval") {
 		song.groove.swing_interval = plugin::sync_level_from_index(v);
 	}
-	else if (const std::optional<size_t> scale = disabled_scale_of(path)) {
-		song.scale.disabled_preset_scales.set(*scale, v != 0);
+	else if (const std::optional<music::ScaleId> scale = disabled_scale_of(path)) {
+		if (v != 0) {
+			song.scale.disabled_scales.add(*scale);
+		}
+		else {
+			song.scale.disabled_scales.remove(*scale);
+		}
 	}
 }
 
@@ -527,16 +532,32 @@ constexpr SettingInfo kSoundRoutingTable[] = {
 static_assert(plugin::conditions_are_valid(kSoundRoutingTable));
 static_assert(plugin::mappings_are_valid(kSoundRoutingTable));
 
+/// The output record @p id of @p song: to read from a const song; to write in place from a mutable one (the write is
+/// noted, and the pointer is good for that write alone).
+const DocOutput* output_record(const Song& song, uint32_t id) {
+	return song.output_structure.find(id);
+}
+DocOutput* output_record(Song& song, uint32_t id) {
+	return song.output_structure.writable(id);
+}
+/// @copydoc output_record
+const DocDrum* drum_record(const Song& song, uint32_t id) {
+	return song.drum_structure.find(id);
+}
+DocDrum* drum_record(Song& song, uint32_t id) {
+	return song.drum_structure.writable(id);
+}
+
 /// The routing record @p owner names: a synth track's or a sound kit row's, or nullptr where it has no instrument.
 template <class SongT>
 auto* routing_of(SongT& song, const SettingOwner& owner) {
-	using Routing = decltype(&song.output_structure.find(0)->instrument->routing);
+	using Routing = decltype(&output_record(song, 0)->instrument->routing);
 	if (const auto* track = std::get_if<TrackAddress>(&owner)) {
-		auto* output = song.output_structure.find(track->output_id);
+		auto* output = output_record(song, track->output_id);
 		return output != nullptr && output->instrument ? static_cast<Routing>(&output->instrument->routing) : nullptr;
 	}
 	if (const auto* lane = std::get_if<LaneAddress>(&owner)) {
-		auto* drum = song.drum_structure.find(lane->drum_id);
+		auto* drum = drum_record(song, lane->drum_id);
 		return drum != nullptr && drum->instrument ? static_cast<Routing>(&drum->instrument->routing) : nullptr;
 	}
 	return static_cast<Routing>(nullptr);
@@ -783,7 +804,7 @@ auto* arp_record_of(SongT& song, const SettingAddress& address) {
 		return record != nullptr ? &record->values.arp : nullptr;
 	}
 	const auto* lane = std::get_if<LaneAddress>(&address.owner);
-	auto* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
+	auto* drum = lane != nullptr ? drum_record(song, lane->drum_id) : nullptr;
 	return drum != nullptr ? &drum->arp : nullptr;
 }
 
@@ -1006,7 +1027,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	case SettingGroupId::TRACK:
 	case SettingGroupId::INSTRUMENT_DEVICE: {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
 		if (output == nullptr) {
 			return false;
 		}
@@ -1015,7 +1036,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::AUDIO_INPUT: {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		DocOutput* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		DocOutput* output = track != nullptr ? song.output_structure.writable(track->output_id) : nullptr;
 		if (output == nullptr) {
 			return false;
 		}
@@ -1024,7 +1045,7 @@ bool write_setting(Song& song, const SettingAddress& address, std::string_view p
 	}
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
-		DocDrum* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
+		DocDrum* drum = lane != nullptr ? song.drum_structure.writable(lane->drum_id) : nullptr;
 		if (drum == nullptr) {
 			return false;
 		}
@@ -1116,7 +1137,7 @@ auto* own_slot(SongT& song, const SettingAddress& address, std::string_view path
 	}
 	if (address.group == SettingGroupId::TRACK && (path == "bendRange" || path == "bendRangeMPE")) {
 		const auto* track = std::get_if<TrackAddress>(&address.owner);
-		auto* output = track != nullptr ? song.output_structure.find(track->output_id) : nullptr;
+		auto* output = track != nullptr ? output_record(song, track->output_id) : nullptr;
 		if (output == nullptr) {
 			return static_cast<Slot>(nullptr);
 		}

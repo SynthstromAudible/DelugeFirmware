@@ -79,8 +79,8 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 /// @param lpf    The low-pass filter's mode.
 /// @param hpf    The high-pass filter's mode.
 /// @return The name.
-[[nodiscard]] std::string_view param_name(project::OwnerPlugin plugin, plugin::ParamId id, effects::FilterMode lpf,
-                                          effects::FilterMode hpf);
+[[nodiscard]] std::string_view param_name(project::OwnerPlugin plugin, plugin::ParamId id, effects::LpfMode lpf,
+                                          effects::HpfMode hpf);
 
 /// @brief The display name of a param.
 /// @param kind The param's collection.
@@ -96,8 +96,8 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 /// @param lpf  The low-pass filter's mode.
 /// @param hpf  The high-pass filter's mode.
 /// @return The name.
-[[nodiscard]] std::string_view param_name(plugin::ParamKind kind, plugin::ParamId id, effects::FilterMode lpf,
-                                          effects::FilterMode hpf);
+[[nodiscard]] std::string_view param_name(plugin::ParamKind kind, plugin::ParamId id, effects::LpfMode lpf,
+                                          effects::HpfMode hpf);
 
 /// @brief The display name of the param at a runtime index.
 /// @param kind  The param's collection.
@@ -112,8 +112,8 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 /// @param lpf   The low-pass filter's mode.
 /// @param hpf   The high-pass filter's mode.
 /// @return The name.
-[[nodiscard]] std::string_view param_name_at(plugin::ParamKind kind, uint32_t index, effects::FilterMode lpf,
-                                             effects::FilterMode hpf);
+[[nodiscard]] std::string_view param_name_at(plugin::ParamKind kind, uint32_t index, effects::LpfMode lpf,
+                                             effects::HpfMode hpf);
 
 /// @brief A patched param's short name, as the mod matrix's display shows it (at most ten characters).
 /// @param id The param's id.
@@ -125,8 +125,7 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 /// @param lpf The low-pass filter's mode.
 /// @param hpf The high-pass filter's mode.
 /// @return The name.
-[[nodiscard]] std::string_view patched_param_short_name(plugin::ParamId id, effects::FilterMode lpf,
-                                                        effects::FilterMode hpf);
+[[nodiscard]] std::string_view patched_param_short_name(plugin::ParamId id, effects::LpfMode lpf, effects::HpfMode hpf);
 
 /// @brief The short name of the patched param at a runtime index.
 /// @param index The param's index in the patched set.
@@ -138,7 +137,6 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 /// @param lpf   The low-pass filter's mode.
 /// @param hpf   The high-pass filter's mode.
 /// @return The name.
-[[nodiscard]] std::string_view patched_param_short_name_at(uint32_t index, effects::FilterMode lpf,
-                                                           effects::FilterMode hpf);
+[[nodiscard]] std::string_view patched_param_short_name_at(uint32_t index, effects::LpfMode lpf, effects::HpfMode hpf);
 
 } // namespace deluge::l10n

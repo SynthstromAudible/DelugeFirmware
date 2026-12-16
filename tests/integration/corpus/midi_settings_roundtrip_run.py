@@ -41,12 +41,30 @@ CASES = [
 
 
 def upgrader() -> Path:
-    """Builds tools/deluge-upgrade and returns its binary."""
-    subprocess.run(
-        ["cargo", "build", "--quiet", "--manifest-path", str(UPGRADER / "Cargo.toml")],
+    """Builds tools/deluge-upgrade and returns its binary, wherever cargo put it (dbt points CARGO_TARGET_DIR at the
+    build tree, so it is not always the crate's own target/)."""
+    built = subprocess.run(
+        [
+            "cargo",
+            "build",
+            "--quiet",
+            "--message-format=json",
+            "--manifest-path",
+            str(UPGRADER / "Cargo.toml"),
+        ],
         check=True,
+        capture_output=True,
+        text=True,
     )
-    return UPGRADER / "target/debug/deluge-upgrade"
+    for line in built.stdout.splitlines():
+        message = json.loads(line)
+        if (
+            message.get("reason") == "compiler-artifact"
+            and message.get("executable")
+            and message["target"]["name"] == "deluge-upgrade"
+        ):
+            return Path(message["executable"])
+    raise SystemExit("deluge-upgrade: cargo built no deluge-upgrade binary")
 
 
 def lines(document) -> list[str]:

@@ -179,10 +179,10 @@ void resolve(Song& song, EffectsOwner owner, bool couldSound) {
 	const deluge::effects::DelayType type = owner.effects().delay.type;
 	deluge::effects::DelayType resolved = type;
 	if (!couldSound) {
-		resolved = deluge::effects::DelayType::OFF;
+		resolved = deluge::effects::DelayType::Off;
 	}
-	else if (type == deluge::effects::DelayType::OFF) {
-		resolved = deluge::effects::DelayType::DIGITAL;
+	else if (type == deluge::effects::DelayType::Off) {
+		resolved = deluge::effects::DelayType::Digital;
 	}
 	if (resolved != type) {
 		// Through the owner's slot or chain where it has one, so the model's record holds the type too.
@@ -253,12 +253,12 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 	}
 	const EffectsOwner effects = *deluge::model::effects_owner_of(lane.owner);
 	if (role == DelayParamRole::RATE) {
-		if (currentSong != nullptr && effects.effects().delay.type != deluge::effects::DelayType::OFF) {
+		if (currentSong != nullptr && effects.effects().delay.type != deluge::effects::DelayType::Off) {
 			refreshDelayReserve(*currentSong, effects);
 		}
 		return;
 	}
-	if (effects.effects().delay.type != deluge::effects::DelayType::OFF) {
+	if (effects.effects().delay.type != deluge::effects::DelayType::Off) {
 		return;
 	}
 	ParamManager& paramManager = *lane.engine_manager;
@@ -273,7 +273,7 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 	// writes only the owner's delay type, so the outer Edit, still applying, is not disturbed by it.
 	deluge::edits::changeEffect(effects, "delay/type",
 	                            deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
-	                                deluge::effects::next_delay_type(deluge::effects::DelayType::OFF)))));
+	                                deluge::effects::next_delay_type(deluge::effects::DelayType::Off)))));
 }
 
 namespace {
@@ -296,8 +296,10 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
 	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
-	const int32_t rate = deluge::effects::synced_delay_rate(userRate, settings, timePerInternalTickInverse);
-	return deluge::effects::tape_shape(static_cast<uint32_t>(rate), true).frames;
+	// The final value is the rate's Q24 word; the tape's shape takes the word back.
+	const deluge::dsp::Q<24> rate = deluge::effects::synced_delay_rate(deluge::dsp::Q<24>::from_raw(userRate), settings,
+	                                                                   timePerInternalTickInverse);
+	return deluge::effects::tape_shape(static_cast<uint32_t>(rate.raw()), true).frames;
 }
 
 /// @brief Sets each of @p reserves' owners its reserve inside one section, then maintains the arena.
@@ -305,7 +307,7 @@ void applyReserves(std::span<const std::pair<EffectsOwner, std::size_t>> reserve
 	{
 		AudioExcludedSection section; // the render reads the arena's slots
 		for (const auto& [owner, frames] : reserves) {
-			owner.core->delay().setReserve(frames);
+			owner.core->delay().set_reserve(frames);
 		}
 		deluge::noteStructuralEdit(deluge::StructuralContainer::DELAY_TAPE);
 	}
@@ -316,7 +318,7 @@ void applyReserves(std::span<const std::pair<EffectsOwner, std::size_t>> reserve
 
 std::size_t delayReserveFrames(Song& song, const deluge::effects::ChainCore& core,
                                const deluge::effects::DelayState& settings, bool sound) {
-	if (settings.type == deluge::effects::DelayType::OFF) {
+	if (settings.type == deluge::effects::DelayType::Off) {
 		return 0;
 	}
 	const uint32_t inverse = tickInverseFor(song);
@@ -340,7 +342,7 @@ void refreshDelayReserves(Song& song) {
 	std::vector<std::pair<EffectsOwner, std::size_t>> reserves;
 	forEachChain(song, [&](EffectsOwner owner, ParamManager& paramManager) {
 		const deluge::effects::DelayState& settings = owner.effects().delay;
-		if (settings.type == deluge::effects::DelayType::OFF) {
+		if (settings.type == deluge::effects::DelayType::Off) {
 			return;
 		}
 		const std::size_t frames = reserveIn(paramManager, owner.sound != nullptr, settings, inverse);

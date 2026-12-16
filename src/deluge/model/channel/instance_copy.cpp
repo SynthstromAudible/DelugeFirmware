@@ -19,6 +19,7 @@
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
 #include "playback/recording_pass.h"
+#include "project/lane_write_scope.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -334,6 +335,8 @@ void arm_or_end_instance_copies(::Song& song) {
 }
 
 void commit_instance_copies(::Song& song) {
+	const deluge::project::DefaultWriteScope record_scope{
+	    deluge::project::LaneWrite::RecordingCommit}; // a take's instances landing in the records
 	// The clips made come into the model before the instances that play them
 	hand_in_made_clips(song);
 	if (g_table.held() == 0) {

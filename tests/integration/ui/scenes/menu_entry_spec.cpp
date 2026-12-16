@@ -33,6 +33,8 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
+#include "project/lane_write_scope.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
 #include "support/played_automation.h"
@@ -278,14 +280,20 @@ Sample* make_marker_sample() {
 /// @brief Give @p sound's source 0 one range holding @p sample, recorded as a load records it.
 void give_drum_a_sample(deluge::ui::scenes::spec::SongFixture& f, Sound& sound, Sample* sample) {
 	SourceResources& source = sound.sourceResources[0];
-	deluge::test::set(*sound.state_, "osc1/type", "sample");
-	deluge::test::set(*sound.state_, "osc1/loopMode", "1"); // ONCE
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::test::set(sound.writeRecord().state(), "osc1/type", "sample");
+		deluge::test::set(sound.writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+	}
 	sound.deriveConfig();
 	auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(0));
 	range->sampleHolder.audioFile = sample;
 	range->sampleHolder.startPos = 0;
 	range->sampleHolder.endPos = sample->lengthInSamples;
-	deluge::bridge::recordLoadedSound(sound, *f.song);
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::bridge::recordLoadedSound(sound, *f.song);
+	}
 }
 
 /// @brief A kit clip with affect-entire on, one sound drum selected, and the latch set by a clip-view edit pad pressed
@@ -502,7 +510,10 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		params.setupWithPatching();
 		Sound::initParams(&params);
 		drum->setupAsSample(&params);
-		deluge::bridge::hold_params(drum, f.clip, &params, true);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::bridge::hold_params(drum, f.clip, &params, true);
+		}
 		kit->addDrum(drum);
 		expect(kit->getFirstUnassignedDrum(static_cast<InstrumentClip*>(f.clip))).to_equal(drum);
 		root_input::open();
@@ -996,25 +1007,25 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		bool thru = false;
 
 		expect(poison(slot)).to_be_true();
-		deluge::test::received::note(deluge::midi::group_of(cable()), true, 9, 64, 100, &thru);
+		deluge::test::received::note(deluge::test::group_of(cable()), true, 9, 64, 100, &thru);
 		expect(slot.cable).to_equal(&cable());
 		expect(slot.channelOrZone).to_equal(9);
 		expect(slot.noteOrCC).to_equal(64);
 
 		expect(poison(slot)).to_be_true();
-		deluge::test::received::program_change(deluge::midi::group_of(cable()), 3, 7);
+		deluge::test::received::program_change(deluge::test::group_of(cable()), 3, 7);
 		expect(slot.channelOrZone).to_equal(3 + IS_A_PC);
 		expect(slot.noteOrCC).to_equal(7);
 
 		expect(poison(slot)).to_be_true();
-		deluge::test::received::cc(deluge::midi::group_of(cable()), 15, 20, 127, &thru);
+		deluge::test::received::cc(deluge::test::group_of(cable()), 15, 20, 127, &thru);
 		expect(slot.channelOrZone).to_equal(15 + IS_A_CC);
 		expect(slot.noteOrCC).to_equal(20);
 
 		// Released: the next message is the song's, not the menu's.
 		press_learn(false);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 9, 65, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 9, 65, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		closeGuest();
@@ -1041,14 +1052,14 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		expect(shellHostUI.shell().stack().push(shell::SceneId{.kind = popup, .arg = 0})).to_be_true();
 		expect(shellHostUI.shell().stack().top().kind()).to_equal(popup);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_true();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_true();
 		expect(slot.channelOrZone).to_equal(3);
 		expect(slot.noteOrCC).to_equal(40);
 
 		// The menu gone with LEARN still held: the note is not used, so it plays.
 		expect(shellHostUI.shell().stack().remove(shell::SceneKind::FirstApp)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);
@@ -1069,7 +1080,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		closeGuest(); // a song load tears the UIs down the same way
 		expect(openGuestOnPlayCommand(*f.song)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::midi::group_of(cable()), 3, 40, 100)).to_be_false();
+		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);

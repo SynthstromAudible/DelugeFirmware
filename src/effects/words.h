@@ -17,140 +17,192 @@
 
 #pragma once
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <iterator>
 #include <string_view>
 #include <utility>
 
 namespace deluge::effects {
 
-/// @brief A filter's circuit. The ladders come first and are contiguous; SVF_BAND is the first high-pass mode and
-/// SVF_NOTCH the last low-pass one; OFF is last and means no filter.
-enum class FilterMode : uint8_t {
-	TRANSISTOR_12DB,
-	TRANSISTOR_24DB,
-	TRANSISTOR_24DB_DRIVE,
-	SVF_BAND,
-	SVF_NOTCH,
-	HPLADDER,
-	OFF,
-};
-
 /// @brief Which filter a chain's filter knob edits, in the order the file words name them (`kFilterTypeWords` in
 /// effects/chain.h).
 enum class FilterType : uint8_t {
-	LPF,
-	HPF,
-	EQ,
+	Lpf,
+	Hpf,
+	Eq,
 };
 
 /// @brief How many filter types there are.
-inline constexpr int32_t kNumFilterTypes = std::to_underlying(FilterType::EQ) + 1;
+inline constexpr int32_t kNumFilterTypes = std::to_underlying(FilterType::Eq) + 1;
 
 /// @brief A group of filter modes that share one implementation: the modes of a family differ only in a variant
 /// index, and a mode toggle cycles within its family.
 enum class FilterFamily : uint8_t {
-	LP_LADDER,
-	SVF,
-	HP_LADDER,
-	NONE,
+	LpLadder,
+	Svf,
+	HpLadder,
+	None,
 };
 
 /// @brief The order a sound's or chain's low- and high-pass filters run in.
 enum class FilterRoute : uint8_t {
-	HIGH_TO_LOW,
-	LOW_TO_HIGH,
-	PARALLEL,
+	HighToLow,
+	LowToHigh,
+	Parallel,
 };
 
 /// @brief The mod-FX unit's effect.
-enum class ModFXType : uint8_t {
-	NONE,
-	FLANGER,
-	CHORUS,
-	PHASER,
-	CHORUS_STEREO,
-	WARBLE,
-	DIMENSION,
-	GRAIN,
+enum class ModFxType : uint8_t {
+	None,
+	Flanger,
+	Chorus,
+	Phaser,
+	ChorusStereo,
+	Warble,
+	Dimension,
+	Grain,
 };
 
 /// @brief The mod-FX unit's three params, in the order the file words name them (@ref kModFxParamWords).
 enum class ModFxParam : uint8_t {
-	DEPTH,
-	FEEDBACK,
-	OFFSET,
+	Depth,
+	Feedback,
+	Offset,
 };
 
 /// @brief How many mod-FX params there are.
-inline constexpr int32_t kNumModFxParams = std::to_underlying(ModFxParam::OFFSET) + 1;
+inline constexpr int32_t kNumModFxParams = std::to_underlying(ModFxParam::Offset) + 1;
 
-/// @brief How many modes the low-pass filter cycles through: the modes up to and including SVF_NOTCH.
-inline constexpr int32_t kNumLPFModes = std::to_underlying(FilterMode::SVF_NOTCH) + 1;
-/// @brief The first high-pass mode, as an index.
-inline constexpr int32_t kFirstHPFMode = std::to_underlying(FilterMode::SVF_BAND);
-/// @brief How many modes the high-pass filter cycles through: SVF_BAND up to, not including, OFF.
-inline constexpr int32_t kNumHPFModes = std::to_underlying(FilterMode::OFF) - kFirstHPFMode;
+/// @brief A low-pass filter's circuit, in the order its mode menu lists them; Off is no filter.
+enum class LpfMode : uint8_t {
+	Transistor12dB,
+	Transistor24dB,
+	Transistor24dBDrive,
+	SvfBand,
+	SvfNotch,
+	Off,
+};
+
+/// @brief A high-pass filter's circuit, in the order its mode menu lists them; Off is no filter.
+enum class HpfMode : uint8_t {
+	SvfBand,
+	SvfNotch,
+	HpLadder,
+	Off,
+};
+
+/// @brief The low-pass circuits a mode change cycles through, in menu order (Off is not among them).
+inline constexpr std::array kLpfModes{LpfMode::Transistor12dB, LpfMode::Transistor24dB, LpfMode::Transistor24dBDrive,
+                                      LpfMode::SvfBand, LpfMode::SvfNotch};
+/// @brief The high-pass circuits a mode change cycles through, in menu order (Off is not among them).
+inline constexpr std::array kHpfModes{HpfMode::SvfBand, HpfMode::SvfNotch, HpfMode::HpLadder};
+
+/// @brief The low-pass mode a mode change moves to from @p mode: the next circuit, wrapping. From Off it is
+/// 24dBDrive, where the device has always gone.
+[[nodiscard]] constexpr LpfMode next_mode(LpfMode mode) noexcept {
+	if (mode == LpfMode::Off) {
+		return LpfMode::Transistor24dBDrive;
+	}
+	const auto* const at = std::ranges::find(kLpfModes, mode);
+	return std::next(at) == kLpfModes.end() ? kLpfModes.front() : *std::next(at);
+}
+
+/// @brief The high-pass mode a mode change moves to from @p mode: the next circuit, wrapping. From Off it is
+/// SVF_Notch, where the device has always gone.
+[[nodiscard]] constexpr HpfMode next_mode(HpfMode mode) noexcept {
+	if (mode == HpfMode::Off) {
+		return HpfMode::SvfNotch;
+	}
+	const auto* const at = std::ranges::find(kHpfModes, mode);
+	return std::next(at) == kHpfModes.end() ? kHpfModes.front() : *std::next(at);
+}
 
 /// @brief @p mode as a file writes it.
-[[nodiscard]] constexpr std::string_view to_string(FilterMode mode) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(LpfMode mode) noexcept {
 	switch (mode) {
-	case FilterMode::TRANSISTOR_12DB:
+	case LpfMode::Transistor12dB:
 		return "12dB";
-	case FilterMode::TRANSISTOR_24DB:
+	case LpfMode::Transistor24dB:
 		return "24dB";
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
+	case LpfMode::Transistor24dBDrive:
 		return "24dBDrive";
-	case FilterMode::SVF_BAND:
+	case LpfMode::SvfBand:
 		return "SVF_Band";
-	case FilterMode::SVF_NOTCH:
+	case LpfMode::SvfNotch:
 		return "SVF_Notch";
-	case FilterMode::HPLADDER:
-		return "HPLadder";
-	case FilterMode::OFF:
+	case LpfMode::Off:
 		break;
 	}
 	return "Off";
 }
 
-/// @brief The filter mode a file names @p text; OFF for a name no mode has.
-[[nodiscard]] constexpr FilterMode parse_filter_mode(std::string_view text) noexcept {
-	for (FilterMode mode : {FilterMode::TRANSISTOR_12DB, FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB_DRIVE,
-	                        FilterMode::SVF_BAND, FilterMode::SVF_NOTCH, FilterMode::HPLADDER}) {
-		if (to_string(mode) == text) {
-			return mode;
-		}
-	}
-	return FilterMode::OFF;
-}
-
-/// @brief The family a filter mode belongs to.
-/// @param mode The filter mode.
-/// @return The family; NONE for OFF.
-[[nodiscard]] constexpr FilterFamily filter_family(FilterMode mode) noexcept {
+/// @brief @p mode as a file writes it.
+[[nodiscard]] constexpr std::string_view to_string(HpfMode mode) noexcept {
 	switch (mode) {
-	case FilterMode::TRANSISTOR_12DB:
-	case FilterMode::TRANSISTOR_24DB:
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
-		return FilterFamily::LP_LADDER;
-	case FilterMode::SVF_BAND:
-	case FilterMode::SVF_NOTCH:
-		return FilterFamily::SVF;
-	case FilterMode::HPLADDER:
-		return FilterFamily::HP_LADDER;
-	case FilterMode::OFF:
+	case HpfMode::SvfBand:
+		return "SVF_Band";
+	case HpfMode::SvfNotch:
+		return "SVF_Notch";
+	case HpfMode::HpLadder:
+		return "HPLadder";
+	case HpfMode::Off:
 		break;
 	}
-	return FilterFamily::NONE;
+	return "Off";
+}
+
+/// @brief The low-pass mode a file names @p text; Off for a word no low-pass circuit has (a high-pass's included).
+[[nodiscard]] constexpr LpfMode parse_lpf_mode(std::string_view text) noexcept {
+	const auto* const at = std::ranges::find(kLpfModes, text, [](LpfMode mode) { return to_string(mode); });
+	return at == kLpfModes.end() ? LpfMode::Off : *at;
+}
+
+/// @brief The high-pass mode a file names @p text; Off for a word no high-pass circuit has (a low-pass's included).
+[[nodiscard]] constexpr HpfMode parse_hpf_mode(std::string_view text) noexcept {
+	const auto* const at = std::ranges::find(kHpfModes, text, [](HpfMode mode) { return to_string(mode); });
+	return at == kHpfModes.end() ? HpfMode::Off : *at;
+}
+
+/// @brief The family a low-pass mode belongs to; None for Off.
+[[nodiscard]] constexpr FilterFamily filter_family(LpfMode mode) noexcept {
+	switch (mode) {
+	case LpfMode::Transistor12dB:
+	case LpfMode::Transistor24dB:
+	case LpfMode::Transistor24dBDrive:
+		return FilterFamily::LpLadder;
+	case LpfMode::SvfBand:
+	case LpfMode::SvfNotch:
+		return FilterFamily::Svf;
+	case LpfMode::Off:
+		break;
+	}
+	return FilterFamily::None;
+}
+
+/// @brief The family a high-pass mode belongs to; None for Off.
+[[nodiscard]] constexpr FilterFamily filter_family(HpfMode mode) noexcept {
+	switch (mode) {
+	case HpfMode::SvfBand:
+	case HpfMode::SvfNotch:
+		return FilterFamily::Svf;
+	case HpfMode::HpLadder:
+		return FilterFamily::HpLadder;
+	case HpfMode::Off:
+		break;
+	}
+	return FilterFamily::None;
 }
 
 /// @brief @p route as a file writes it.
 [[nodiscard]] constexpr std::string_view to_string(FilterRoute route) noexcept {
 	switch (route) {
-	case FilterRoute::HIGH_TO_LOW:
+	case FilterRoute::HighToLow:
 		return "H2L";
-	case FilterRoute::LOW_TO_HIGH:
+	case FilterRoute::LowToHigh:
 		return "L2H";
-	case FilterRoute::PARALLEL:
+	case FilterRoute::Parallel:
 		break;
 	}
 	return "PARA";
@@ -159,73 +211,73 @@ inline constexpr int32_t kNumHPFModes = std::to_underlying(FilterMode::OFF) - kF
 /// @brief The filter route a file names @p text; PARALLEL for a name no route has.
 [[nodiscard]] constexpr FilterRoute parse_filter_route(std::string_view text) noexcept {
 	if (text == "H2L") {
-		return FilterRoute::HIGH_TO_LOW;
+		return FilterRoute::HighToLow;
 	}
 	if (text == "L2H") {
-		return FilterRoute::LOW_TO_HIGH;
+		return FilterRoute::LowToHigh;
 	}
-	return FilterRoute::PARALLEL;
+	return FilterRoute::Parallel;
 }
 
 /// @brief How many mod-FX types a type cycle runs through.
-inline constexpr int32_t kNumModFXTypes = std::to_underlying(ModFXType::GRAIN) + 1;
+inline constexpr int32_t kNumModFxTypes = std::to_underlying(ModFxType::Grain) + 1;
 
 /// @brief @p type as a file writes it.
-[[nodiscard]] constexpr std::string_view to_string(ModFXType type) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(ModFxType type) noexcept {
 	switch (type) {
-	case ModFXType::FLANGER:
+	case ModFxType::Flanger:
 		return "flanger";
-	case ModFXType::CHORUS:
+	case ModFxType::Chorus:
 		return "chorus";
-	case ModFXType::PHASER:
+	case ModFxType::Phaser:
 		return "phaser";
-	case ModFXType::CHORUS_STEREO:
+	case ModFxType::ChorusStereo:
 		return "StereoChorus";
-	case ModFXType::WARBLE:
+	case ModFxType::Warble:
 		return "TapeWarble";
-	case ModFXType::DIMENSION:
+	case ModFxType::Dimension:
 		return "dimension";
-	case ModFXType::GRAIN:
+	case ModFxType::Grain:
 		return "grainFX";
-	case ModFXType::NONE:
+	case ModFxType::None:
 		break;
 	}
 	return "none";
 }
 
 /// @brief The mod-FX type a file names @p text; NONE for a name no type has.
-[[nodiscard]] constexpr ModFXType parse_mod_fx_type(std::string_view text) noexcept {
-	for (ModFXType type : {ModFXType::FLANGER, ModFXType::CHORUS, ModFXType::PHASER, ModFXType::CHORUS_STEREO,
-	                       ModFXType::WARBLE, ModFXType::DIMENSION, ModFXType::GRAIN}) {
+[[nodiscard]] constexpr ModFxType parse_mod_fx_type(std::string_view text) noexcept {
+	for (ModFxType type : {ModFxType::Flanger, ModFxType::Chorus, ModFxType::Phaser, ModFxType::ChorusStereo,
+	                       ModFxType::Warble, ModFxType::Dimension, ModFxType::Grain}) {
 		if (to_string(type) == text) {
 			return type;
 		}
 	}
-	return ModFXType::NONE;
+	return ModFxType::None;
 }
 
 /// @brief The song reverb's model, numbered as a song file saves it.
 enum class ReverbModel : uint8_t {
-	FREEVERB = 0, ///< Freeverb, for songs saved before there was a choice.
-	MUTABLE = 1,  ///< The Mutable plate, a new song's.
-	DIGITAL = 2,  ///< Dattorro's plate.
+	Freeverb = 0, ///< Freeverb, for songs saved before there was a choice.
+	Mutable = 1,  ///< The Mutable plate, a new song's.
+	Digital = 2,  ///< Dattorro's plate.
 };
 
 /// @brief Whether a delay is on, and which feedback it plays. OFF holds no tapes and never renders.
 enum class DelayType : uint8_t {
-	OFF,
-	DIGITAL,
-	ANALOG,
+	Off,
+	Digital,
+	Analog,
 };
 
 /// @return @p type's name, as a file and an Edit write it.
 [[nodiscard]] constexpr std::string_view to_string(DelayType type) noexcept {
 	switch (type) {
-	case DelayType::OFF:
+	case DelayType::Off:
 		return "off";
-	case DelayType::ANALOG:
+	case DelayType::Analog:
 		return "analog";
-	case DelayType::DIGITAL:
+	case DelayType::Digital:
 		break;
 	}
 	return "digital";
@@ -233,25 +285,25 @@ enum class DelayType : uint8_t {
 
 /// @brief The delay type a file names @p text; DIGITAL for a name no type has.
 [[nodiscard]] constexpr DelayType parse_delay_type(std::string_view text) noexcept {
-	for (DelayType type : {DelayType::OFF, DelayType::ANALOG}) {
+	for (DelayType type : {DelayType::Off, DelayType::Analog}) {
 		if (to_string(type) == text) {
 			return type;
 		}
 	}
-	return DelayType::DIGITAL;
+	return DelayType::Digital;
 }
 
 /// @return The type one press of the delay's feedback knob gives after @p type: digital, analog, off, digital.
 [[nodiscard]] constexpr DelayType next_delay_type(DelayType type) noexcept {
 	switch (type) {
-	case DelayType::DIGITAL:
-		return DelayType::ANALOG;
-	case DelayType::ANALOG:
-		return DelayType::OFF;
-	case DelayType::OFF:
+	case DelayType::Digital:
+		return DelayType::Analog;
+	case DelayType::Analog:
+		return DelayType::Off;
+	case DelayType::Off:
 		break;
 	}
-	return DelayType::DIGITAL;
+	return DelayType::Digital;
 }
 
 } // namespace deluge::effects

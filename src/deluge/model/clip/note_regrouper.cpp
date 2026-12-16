@@ -44,7 +44,7 @@ struct ClipRows {
 	}
 };
 
-static_assert(deluge::music::RowSource<ClipRows>);
+static_assert(deluge::music::row_source<ClipRows>);
 
 /// A note leaving its row for the one at `pitch`.
 struct MovedNote {

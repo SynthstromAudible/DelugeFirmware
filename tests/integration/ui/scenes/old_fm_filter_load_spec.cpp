@@ -15,7 +15,8 @@
 #include <string_view>
 
 namespace spec = deluge::ui::scenes::spec;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 
 namespace {
 
@@ -54,10 +55,10 @@ describe old_fm_filter_load("an old FM sound's filter modes as a load reads them
 			return;
 		}
 		const deluge::effects::EffectStates& recorded = deluge::instruments::classic::sound_effects(synth->state());
-		expect(recorded.filter.lpf_mode).to_equal(FilterMode::OFF);
-		expect(recorded.filter.hpf_mode).to_equal(FilterMode::OFF);
-		expect(synth->effects().filter.lpf_mode).to_equal(FilterMode::OFF);
-		expect(synth->effects().filter.hpf_mode).to_equal(FilterMode::OFF);
+		expect(recorded.filter.lpf_mode).to_equal(LpfMode::Off);
+		expect(recorded.filter.hpf_mode).to_equal(HpfMode::Off);
+		expect(synth->effects().filter.lpf_mode).to_equal(LpfMode::Off);
+		expect(synth->effects().filter.hpf_mode).to_equal(HpfMode::Off);
 	});
 
 	it("keeps the filter modes of an FM sound saved by community 1.2.0", _ {
@@ -67,8 +68,8 @@ describe old_fm_filter_load("an old FM sound's filter modes as a load reads them
 		if (synth == nullptr) {
 			return;
 		}
-		expect(deluge::instruments::classic::sound_effects(synth->state()).filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
-		expect(synth->effects().filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_24DB);
+		expect(deluge::instruments::classic::sound_effects(synth->state()).filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
+		expect(synth->effects().filter.lpf_mode).to_equal(LpfMode::Transistor24dB);
 	});
 });
 // clang-format on

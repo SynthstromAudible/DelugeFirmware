@@ -50,7 +50,7 @@ enum class Event : uint8_t {
 
 /// @brief One block of a workload.
 struct ModFxBlock {
-	ModFXType type;
+	ModFxType type;
 	bool stereo;
 	int32_t rate;          ///< The LFO's phase increment, UQ0.32.
 	int32_t depth;         ///< The depth param, Q31.
@@ -105,7 +105,7 @@ namespace detail {
 class Builder {
 public:
 	/// @brief Appends @p count blocks of @p type, the first carrying @p first_event.
-	Builder& run(ModFXType type, bool stereo, std::size_t count, Event first_event = Event::NONE,
+	Builder& run(ModFxType type, bool stereo, std::size_t count, Event first_event = Event::NONE,
 	             int32_t feedback = kFeedback, bool extremes = false) {
 		for (std::size_t i = 0; i < count; ++i) {
 			blocks_.push_back({.type = type,
@@ -129,7 +129,7 @@ public:
 	}
 
 	/// @brief Appends one block with @p event and @p sound.
-	Builder& one(ModFXType type, Event event, bool sound) {
+	Builder& one(ModFxType type, Event event, bool sound) {
 		run(type, true, 1, event);
 		blocks_.back().sound = sound;
 		return *this;
@@ -151,30 +151,30 @@ private:
 		std::vector<ModFxWorkload> w;
 
 		struct Each {
-			ModFXType type;
+			ModFxType type;
 			const char* stereo_name;
 			const char* mono_name;
 		};
 		constexpr std::array<Each, 6> each{{
-		    {ModFXType::FLANGER, "EACH_FLANGER_STEREO", "EACH_FLANGER_MONO"},
-		    {ModFXType::CHORUS, "EACH_CHORUS_STEREO", "EACH_CHORUS_MONO"},
-		    {ModFXType::PHASER, "EACH_PHASER_STEREO", "EACH_PHASER_MONO"},
-		    {ModFXType::CHORUS_STEREO, "EACH_CHORUS_STEREO_STEREO", "EACH_CHORUS_STEREO_MONO"},
-		    {ModFXType::WARBLE, "EACH_WARBLE_STEREO", "EACH_WARBLE_MONO"},
-		    {ModFXType::DIMENSION, "EACH_DIMENSION_STEREO", "EACH_DIMENSION_MONO"},
+		    {ModFxType::Flanger, "EACH_FLANGER_STEREO", "EACH_FLANGER_MONO"},
+		    {ModFxType::Chorus, "EACH_CHORUS_STEREO", "EACH_CHORUS_MONO"},
+		    {ModFxType::Phaser, "EACH_PHASER_STEREO", "EACH_PHASER_MONO"},
+		    {ModFxType::ChorusStereo, "EACH_CHORUS_STEREO_STEREO", "EACH_CHORUS_STEREO_MONO"},
+		    {ModFxType::Warble, "EACH_WARBLE_STEREO", "EACH_WARBLE_MONO"},
+		    {ModFxType::Dimension, "EACH_DIMENSION_STEREO", "EACH_DIMENSION_MONO"},
 		}};
 		for (const Each& e : each) {
 			w.push_back(Builder{}.run(e.type, true, 40, Event::SETUP).build(e.stereo_name));
 			w.push_back(Builder{}.run(e.type, false, 40, Event::SETUP).build(e.mono_name));
 		}
 
-		w.push_back(Builder{}.run(ModFXType::PHASER, true, 40).build("PHASER"));
+		w.push_back(Builder{}.run(ModFxType::Phaser, true, 40).build("PHASER"));
 
 		{
 			Builder b;
 			bool first = true;
-			for (const ModFXType type : {ModFXType::FLANGER, ModFXType::CHORUS, ModFXType::CHORUS_STEREO,
-			                             ModFXType::WARBLE, ModFXType::DIMENSION}) {
+			for (const ModFxType type : {ModFxType::Flanger, ModFxType::Chorus, ModFxType::ChorusStereo,
+			                             ModFxType::Warble, ModFxType::Dimension}) {
 				b.run(type, true, 10, first ? Event::SETUP : Event::NONE, INT32_MAX, true);
 				first = false;
 			}
@@ -185,52 +185,52 @@ private:
 		// phaser, so the return to the warble re-seats a moving warbler while its taps read a full ring.
 		w.push_back(Builder{}
 		                .at_rate(kFastRate)
-		                .run(ModFXType::WARBLE, true, 10, Event::SETUP)
-		                .run(ModFXType::CHORUS, true, 10, Event::SETUP)
-		                .run(ModFXType::WARBLE, true, 10, Event::SETUP)
-		                .run(ModFXType::PHASER, true, 10, Event::DISABLE)
-		                .run(ModFXType::WARBLE, true, 10, Event::SETUP)
+		                .run(ModFxType::Warble, true, 10, Event::SETUP)
+		                .run(ModFxType::Chorus, true, 10, Event::SETUP)
+		                .run(ModFxType::Warble, true, 10, Event::SETUP)
+		                .run(ModFxType::Phaser, true, 10, Event::DISABLE)
+		                .run(ModFxType::Warble, true, 10, Event::SETUP)
 		                .build("RESEAT"));
 
 		w.push_back(Builder{}
-		                .run(ModFXType::CHORUS, true, 10, Event::SETUP)
-		                .run(ModFXType::NONE, true, 5, Event::DISABLE)
-		                .run(ModFXType::CHORUS, true, 10, Event::SETUP)
+		                .run(ModFxType::Chorus, true, 10, Event::SETUP)
+		                .run(ModFxType::None, true, 5, Event::DISABLE)
+		                .run(ModFxType::Chorus, true, 10, Event::SETUP)
 		                .build("SOFT_OFF"));
 
-		w.push_back(Builder{}.run(ModFXType::FLANGER, true, 10).build("NO_RING"));
+		w.push_back(Builder{}.run(ModFxType::Flanger, true, 10).build("NO_RING"));
 
 		w.push_back(Builder{}
-		                .run(ModFXType::CHORUS, true, 5, Event::SETUP)
-		                .run(ModFXType::CHORUS, true, 1, Event::TICK_512)
-		                .run(ModFXType::CHORUS, true, 4)
-		                .run(ModFXType::CHORUS, true, 1, Event::RESET_MEMORY)
-		                .run(ModFXType::CHORUS, true, 4)
-		                .run(ModFXType::PHASER, true, 5, Event::DISABLE)
-		                .run(ModFXType::PHASER, true, 1, Event::RESET_MEMORY)
-		                .run(ModFXType::PHASER, true, 4)
+		                .run(ModFxType::Chorus, true, 5, Event::SETUP)
+		                .run(ModFxType::Chorus, true, 1, Event::TICK_512)
+		                .run(ModFxType::Chorus, true, 4)
+		                .run(ModFxType::Chorus, true, 1, Event::RESET_MEMORY)
+		                .run(ModFxType::Chorus, true, 4)
+		                .run(ModFxType::Phaser, true, 5, Event::DISABLE)
+		                .run(ModFxType::Phaser, true, 1, Event::RESET_MEMORY)
+		                .run(ModFxType::Phaser, true, 4)
 		                .build("TICK_AND_RESET"));
 
 		{
 			Builder b;
-			b.run(ModFXType::CHORUS, true, 1, Event::SETUP);
+			b.run(ModFxType::Chorus, true, 1, Event::SETUP);
 			for (std::size_t i = 1; i < 30; ++i) {
-				b.one(ModFXType::CHORUS, Event::NONE, i % 3 != 0);
+				b.one(ModFxType::Chorus, Event::NONE, i % 3 != 0);
 			}
 			w.push_back(b.build("SILENT_BLOCKS"));
 		}
 		// The input stops: a tail rings on for its length and then stops, the post-FX volume set throughout (main
 		// #5385). Chorus rings 880 frames, a feedback type 39690; the blocks average about 17 frames.
-		for (const ModFXType type : {ModFXType::CHORUS, ModFXType::DIMENSION, ModFXType::FLANGER}) {
+		for (const ModFxType type : {ModFxType::Chorus, ModFxType::Dimension, ModFxType::Flanger}) {
 			Builder b;
 			b.run(type, true, 1, Event::SETUP).run(type, true, 3);
-			const std::size_t silent = type == ModFXType::FLANGER ? 2400 : 80;
+			const std::size_t silent = type == ModFxType::Flanger ? 2400 : 80;
 			for (std::size_t i = 0; i < silent; ++i) {
 				b.one(type, Event::NONE, false);
 			}
 			b.run(type, true, 2);
-			w.push_back(b.build(type == ModFXType::CHORUS      ? "SILENT_TAIL_CHORUS"
-			                    : type == ModFXType::DIMENSION ? "SILENT_TAIL_DIMENSION"
+			w.push_back(b.build(type == ModFxType::Chorus      ? "SILENT_TAIL_CHORUS"
+			                    : type == ModFxType::Dimension ? "SILENT_TAIL_DIMENSION"
 			                                                   : "SILENT_TAIL_FLANGER"));
 		}
 		return w;

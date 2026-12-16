@@ -22,7 +22,7 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/clip/clip_minder.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "storage/preset_acquisition.h"
 
 #include <cstdint>
@@ -91,8 +91,8 @@ public:
 	/// @return The popup's token, or 0 when none was raised.
 	static deluge::base::notify::PopupToken drawActualNoteCode(int16_t noteCode);
 	void cycleThroughScales();
-	bool setScale(deluge::music::Scale newScale);
-	void displayScaleName(deluge::music::Scale scale);
+	bool setScale(deluge::music::ScaleChoice newScale);
+	void displayScaleName(deluge::music::ScaleChoice scale);
 	void displayCurrentScaleName();
 	void selectEncoderAction(int32_t offset);
 	static void drawMIDIControlNumber(int32_t controlNumber, bool automationExists);

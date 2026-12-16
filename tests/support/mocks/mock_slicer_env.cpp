@@ -44,6 +44,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <memory>
 #include <new>
 #include <string>
 #include <utility>
@@ -136,10 +137,11 @@ void resetSlicerEnv() {
 
 	// The drum's record, which the slicer's zone edits copy, change and hand to applyRanges: one range, as the mock's
 	// first range is.
-	static deluge::instruments::classic::SoundState record;
-	record = deluge::instruments::classic::with_ranges(
-	    deluge::instruments::classic::SoundState{}, deluge::instruments::classic::SourceId::A, {synth::SourceRange{}});
-	g_drum.get()->state_ = &record;
+	// The zeroed drum has no slot, so it plays its own state: made here in its zeroed storage.
+	std::construct_at(&const_cast<deluge::instruments::classic::SoundState&>(g_drum.get()->state()),
+	                  deluge::instruments::classic::with_ranges(deluge::instruments::classic::SoundState{},
+	                                                            deluge::instruments::classic::SourceId::A,
+	                                                            {synth::SourceRange{}}));
 
 	// AUDIO, so graphicsRoutine()'s voice-position lookup short-circuits before it reaches the
 	// voice machinery. It is the deferral re-ask at the top of that function the specs are after.
@@ -194,6 +196,11 @@ void deluge::gui::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType 
 
 MultiRange* SourceResources::getOrCreateFirstRange() {
 	return g_range.get();
+}
+
+// The mock world's drum has no slot: it plays its own state.
+const deluge::instruments::classic::SoundState& Sound::state() const {
+	return ownedState_;
 }
 
 MultiRange* Sound::getOrCreateFirstRange(int32_t /*s*/) {

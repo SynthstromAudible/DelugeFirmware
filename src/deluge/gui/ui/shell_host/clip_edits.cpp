@@ -345,7 +345,7 @@ public:
 		       && deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{}) == Error::NONE;
 	}
 
-	bool set_scale(deluge::music::Scale scale) override { return instrumentClipMinder().setScale(scale); }
+	bool set_scale(deluge::music::ScaleChoice scale) override { return instrumentClipMinder().setScale(scale); }
 
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
 		if (instrument_clip_at(clip) == nullptr) {
@@ -423,12 +423,20 @@ public:
 		if (ic == nullptr || ic->output == nullptr || ic->output->type == OutputType::KIT) {
 			return false;
 		}
+		if (offset == 0) {
+			return false; // nothing moves
+		}
 		const auto on_screen = [&](const Note& note) { return note.pos >= start && note.pos < end; };
+		const deluge::music::Key& key = currentSong->project.scale.key;
+		const deluge::music::Direction direction =
+		    offset > 0 ? deluge::music::Direction::Up : deluge::music::Direction::Down;
+		const deluge::music::Wrap wrap = in_octave ? deluge::music::Wrap::Octave : deluge::music::Wrap::None;
 		// An accidental keeps its place beside the in-scale row it shows on, rather than snapping into the scale
 		const auto destination = [&](int32_t pitch) {
 			const int32_t anchor = ic->getDisplayAnchorYNote(pitch, currentSong);
-			return currentSong->project.scale.key.incrementYNoteInKey(anchor, offset, in_octave, ic->inScaleMode)
-			       + (pitch - anchor);
+			const int32_t stepped = ic->inScaleMode ? key.step_in_key(anchor, direction, wrap)
+			                                        : key.step_chromatic(anchor, direction, wrap);
+			return stepped + (pitch - anchor);
 		};
 		// All or nothing, so the intervals between the moved notes stay: refused before anything moves when one row
 		// with a note on the screen would leave the range. Rows wrapping within the octave move either way whatever

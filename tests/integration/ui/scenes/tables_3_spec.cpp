@@ -28,7 +28,9 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/midi_io.h"
+#include "project/lane_write_scope.h"
 #include "support/main_numbering.h"
+#include "support/midi_live_group.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
@@ -446,8 +448,8 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 				// The model as the menu sets it, through the song's own setting.
 				menu::bindings::write(nodes::reverb_model, root->ctx, v);
 				const deluge::effects::ReverbModel model = AudioEngine::reverb.model();
-				const char* const suffix = model == deluge::effects::ReverbModel::FREEVERB  ? "@freeverb"
-				                           : model == deluge::effects::ReverbModel::MUTABLE ? "@mutable"
+				const char* const suffix = model == deluge::effects::ReverbModel::Freeverb  ? "@freeverb"
+				                           : model == deluge::effects::ReverbModel::Mutable ? "@mutable"
 				                                                                            : nullptr;
 				if (suffix == nullptr) {
 					continue;
@@ -1134,14 +1136,17 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 
 		{ // --- mod_fx_type: the type set on the target directly ------------------------------------
 			const TablesRoot& sound = installed_root("sound");
-			const ModFXType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type;
-			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFXType::NONE));
+			const ModFxType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type;
+			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFxType::None));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::NONE);
-			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFXType::FLANGER));
+			    .to_equal(ModFxType::None);
+			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFxType::Flanger));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::FLANGER);
-			deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });
+			    .to_equal(ModFxType::Flanger);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });
+			}
 			covered.insert(&nodes::mod_fx_type);
 		}
 
@@ -2172,7 +2177,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		// don't take up a row". Adding one must not move the count.
 		cables.set(/*din=*/1, /*up1=*/0, /*up2=*/0, {});
 		auto ghost = std::make_unique<deluge::ui::test::SpecDevice>("GHOST");
-		ghost->connection().slots = 0;
+		ghost->attachment().slots = 0;
 		MIDIDeviceManager::hostedEndpoints.push_back(&ghost->own_endpoint);
 		n = listed_devices().size();
 		const std::vector<std::string>* with_ghost = table().find("devices/ghost", "list");
@@ -2182,6 +2187,7 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		}
 		expect(n).to_equal(size_t(1));
 		MIDIDeviceManager::hostedEndpoints.clear();
+		deluge::test::forget_spares();
 	});
 
 	it("seeds the cursor on the cable the context already holds -- and on DIN when it holds none", _ {
@@ -2620,12 +2626,12 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 			expect(rows[1].value).to_equal(deluge::midi::kUpstreamUsb1.value);
 			expect(rows[2].value).to_equal(deluge::midi::kUpstreamUsb2.value);
 		}
-		expect(peripheralConnections[0].cable[0]).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_equal(&MIDIDeviceManager::upstreamUSBMIDICable1);
 
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 		expect(listed_devices().size()).to_equal(size_t{1});
-		expect(peripheralConnections[0].cable[0]).to_be_null();
+		expect(deluge::test::cable_device(peripheralConnections[0].connection, 0)).to_be_null();
 	});
 
 	it("connects once for a computer that stays, and again for one replugged between looks", _ {
@@ -2635,13 +2641,13 @@ describe tables_3_dynamic("scenes::menu settings and other roots tables: the CV/
 		cables.set(1, 0, 0, {});
 		deluge_host_usb_midi_attach(true);
 		midiEngine.checkIncomingUsbMidi();
-		MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots = 0; // a marker: a second connect sets it again
+		MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots = 0; // a marker: a second connect sets it again
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(0);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(0);
 		deluge_host_usb_midi_attach(false);
 		deluge_host_usb_midi_attach(true); // replugged between two looks
 		midiEngine.checkIncomingUsbMidi();
-		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.connection().slots)).to_equal(1);
+		expect(int(MIDIDeviceManager::upstreamUSBMIDICable1.attachment().slots)).to_equal(1);
 		deluge_host_usb_midi_attach(false);
 		midiEngine.checkIncomingUsbMidi();
 	});

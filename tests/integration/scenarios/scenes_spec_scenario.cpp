@@ -43,9 +43,10 @@
 
 namespace {
 
-/// The callers of lane writes made in no LaneWriteScope, by the first frames of their stacks, while a file runs.
+/// The callers of lane or record writes made in no LaneWriteScope, by the first frames of their stacks, while a file
+/// runs.
 struct UnscopedWrites {
-	static constexpr int kFrames = 7;
+	static constexpr int kFrames = 9;
 	static constexpr std::size_t kMaxSites = 15;
 	std::vector<std::array<void*, kFrames>> sites;
 };
@@ -55,14 +56,18 @@ UnscopedWrites& unscoped_writes() {
 	return writes;
 }
 
-void note_unscoped_write() {
-	std::array<void*, UnscopedWrites::kFrames + 2> frames{};
+UnscopedWrites& unscoped_record_write_sites() {
+	static UnscopedWrites writes;
+	return writes;
+}
+
+void note_site(UnscopedWrites& writes) {
+	std::array<void*, UnscopedWrites::kFrames + 3> frames{};
 	const int n = backtrace(frames.data(), static_cast<int>(frames.size()));
 	std::array<void*, UnscopedWrites::kFrames> site{};
-	for (int i = 2; i < n && i - 2 < UnscopedWrites::kFrames; ++i) {
-		site[static_cast<std::size_t>(i - 2)] = frames[static_cast<std::size_t>(i)];
+	for (int i = 3; i < n && i - 3 < UnscopedWrites::kFrames; ++i) {
+		site[static_cast<std::size_t>(i - 3)] = frames[static_cast<std::size_t>(i)];
 	}
-	UnscopedWrites& writes = unscoped_writes();
 	for (const auto& known : writes.sites) {
 		if (known == site) {
 			return;
@@ -70,6 +75,28 @@ void note_unscoped_write() {
 	}
 	if (writes.sites.size() < UnscopedWrites::kMaxSites) {
 		writes.sites.push_back(site);
+	}
+}
+
+void note_unscoped_write() {
+	note_site(unscoped_writes());
+}
+
+void note_unscoped_record_write() {
+	note_site(unscoped_record_write_sites());
+}
+
+/// Prints each of @p writes' sites, one line each, under @p tag.
+void print_sites(const UnscopedWrites& writes, const char* tag) {
+	for (const auto& site : writes.sites) {
+		char** names = backtrace_symbols(site.data(), static_cast<int>(site.size()));
+		std::string line = tag;
+		for (std::size_t i = 0; names != nullptr && i < site.size() && site[i] != nullptr; ++i) {
+			line += " | ";
+			line += names[i];
+		}
+		std::free(static_cast<void*>(names));
+		std::printf("%s\n", line.c_str());
 	}
 }
 
@@ -126,6 +153,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	deluge::project::reset_unscoped_lane_writes();
 	unscoped_writes().sites.clear();
 	deluge::project::set_unscoped_write_hook(note_unscoped_write);
+	// And every owner-record write (project/record_store.h)
+	deluge::project::reset_unscoped_record_writes();
+	unscoped_record_write_sites().sites.clear();
+	deluge::project::set_unscoped_record_write_hook(note_unscoped_record_write);
 	try {
 		g_exit = entry->run(2, argv);
 	} catch (const std::exception& e) {
@@ -160,16 +191,15 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (unscoped != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
-	for (auto& site : unscoped_writes().sites) {
-		char** names = backtrace_symbols(site.data(), static_cast<int>(site.size()));
-		std::string line = "LANE-WRITE-SITE";
-		for (std::size_t i = 0; names != nullptr && i < site.size() && site[i] != nullptr; ++i) {
-			line += " | ";
-			line += names[i];
-		}
-		std::free(static_cast<void*>(names));
-		std::printf("%s\n", line.c_str());
+	print_sites(unscoped_writes(), "LANE-WRITE-SITE");
+	deluge::project::set_unscoped_record_write_hook(nullptr);
+	const uint32_t unscoped_records = deluge::project::unscoped_record_writes();
+	std::printf("RECORD-WRITE-AUDIT %s unscoped=%u\n", id, static_cast<unsigned>(unscoped_records));
+	// Every owner-record write says how the history holds it, as a lane write does
+	if (unscoped_records != 0 && g_exit == 0) {
+		g_exit = 1;
 	}
+	print_sites(unscoped_record_write_sites(), "RECORD-WRITE-SITE");
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

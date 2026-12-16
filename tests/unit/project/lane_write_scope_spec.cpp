@@ -103,6 +103,21 @@ describe lane_write_scope_spec_body("the one write path for a lane's nodes", ${
 		expect(g_hook_calls).to_equal(0);
 	});
 
+	it("opens a default scope only where no scope is open", _ {
+		std::optional<LaneWrite> alone;
+		{
+			const deluge::project::DefaultWriteScope fresh{LaneWrite::Fresh};
+			alone = current_lane_write();
+		}
+		std::optional<LaneWrite> nested;
+		{
+			const LaneWriteScope edit{LaneWrite::Unrecorded};
+			const deluge::project::DefaultWriteScope load{LaneWrite::Load};
+			nested = current_lane_write();
+		}
+		expect(std::pair{alone, nested}).to_equal(std::pair{std::optional{LaneWrite::Fresh}, std::optional{LaneWrite::Unrecorded}});
+	});
+
 	it("leaves a write the render makes to its own copy uncounted", _ {
 		g_on_render = true;
 		DocAutoParam copy;

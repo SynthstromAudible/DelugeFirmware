@@ -38,6 +38,7 @@
 #include "scenarios/support/usb_midi_capture.h"
 #include "serialization/release_version.h"
 #include "storage/smsysex.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include <algorithm>
 #include <array>
@@ -427,19 +428,79 @@ DelugeMidiUmp sysex7(uint8_t status, const Bytes& bytes) {
 	        .stamp = 0};
 }
 
+// DIN's and the computer's live groups start from their ports' configurations, before any message: the MPE port's
+// zones are the lower zone to channel 7 and the upper from 8; DIN's are off.
+void leg_conn_boot_zones() {
+	using deluge::midi::Direction;
+	const deluge::midi::MpeZones& mpe =
+	    MIDIDeviceManager::computerGroup(0, deluge::midi::UpstreamPort::Mpe).zones(Direction::In);
+	const deluge::midi::MpeZones& din = MIDIDeviceManager::dinGroup().zones(Direction::In);
+	check("CONN-BOOT-ZONES",
+	      {mpe.lower_last_member(), mpe.upper_last_member(), din.lower_last_member(), din.upper_last_member()},
+	      {7, 8, 0, 15});
+}
+
+// An MPE configuration received on DIN sets DIN's live group and its port's configuration (what is saved).
+void leg_conn_din_mcm() {
+	using deluge::midi::Direction;
+	fresh(nullptr);
+	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels
+	din_in({0xB0, 0x65, 0x00, 0xB0, 0x64, 0x06, 0xB0, 0x06, 0x05});
+	deluge::midi::Device& din = MIDIDeviceManager::dinMIDIPorts;
+	deluge::midi::GroupProtocol& live = MIDIDeviceManager::dinGroup();
+	check("CONN-DIN-MCM",
+	      {live.zones(Direction::In).lower_last_member(),
+	       din.expression_config().zones(Direction::In).lower_last_member()},
+	      {5, 5});
+	(void)din.expression_config().set_zones(Direction::In, 0, 15); // as it was, for the legs after
+	(void)live.set_zones(Direction::In, 0, 15);
+	(void)take_din();
+}
+
+// The computer going and coming back: its MIDI port's live group forgets the notes held and the SysEx begun when it
+// went, and keeps its RPN selection and its SysEx reply ID.
+void leg_conn_replug() {
+	using deluge::midi::Direction;
+	fresh(nullptr);
+	deluge::midi::GroupProtocol& live = MIDIDeviceManager::computerGroup(0, deluge::midi::UpstreamPort::Midi);
+	const uint8_t bend_was = live.expression(Direction::In).channel_bend_range(0);
+	live.set_reply_id(deluge::midi::SysexId::Developer);
+	// A note held, RPN 0 (pitch bend sensitivity) selected on channel 1, then an identity request begun
+	usb_in({{0x09, 0x90, 0x3C, 0x40}, {0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x00}, {0x04, 0xF0, 0x7E, 0x7F}});
+	playbackHandler.midiRoutine();
+	const uint8_t held_before = live.held(0, 0x3C) ? 1 : 0;
+	deluge_host_usb_midi_attach(false);
+	playbackHandler.midiRoutine();
+	deluge_host_usb_midi_attach(true);
+	playbackHandler.midiRoutine();
+	const uint8_t held_after = live.held(0, 0x3C) ? 1 : 0;
+	// The identity request's tail (a reply would follow if it were glued on), then a data entry for the RPN selected
+	usb_in({{0x07, 0x06, 0x01, 0xF7}, {0x0B, 0xB0, 0x06, 0x0C}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	const auto replies = static_cast<uint8_t>(take_usb().size());
+	const uint8_t bend = live.expression(Direction::In).channel_bend_range(0);
+	const auto reply_id = static_cast<uint8_t>(live.reply_id() == deluge::midi::SysexId::Developer);
+	check("CONN-REPLUG", {held_before, held_after, replies, bend, reply_id}, {1, 0, 0, 12, 1});
+	live.set_reply_id(deluge::midi::SysexId::Deluge);
+	live.expression(Direction::In).set_channel_bend_range(0, bend_was);
+	(void)take_din();
+}
+
 // A USB detach abandons the SysEx each cable was rebuilding: the end of a message begun before a replug is not glued
 // onto it. Fed to the engine as packets, as a decoder that missed the replug would deliver them.
 void leg_detach() {
 	fresh(nullptr);
 	constexpr uint8_t kStart = 0x1;
 	constexpr uint8_t kEnd = 0x3;
-	midiEngine.receivePacket(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
+	midiEngine.receivePacket(deluge::test::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
 	                         sysex7(kStart, {0x7E, 0x7F, 0x06, 0x01, 0, 0}));
 	deluge_host_usb_midi_attach(false);
 	playbackHandler.midiRoutine();
 	deluge_host_usb_midi_attach(true);
 	playbackHandler.midiRoutine();
-	midiEngine.receivePacket(deluge::midi::group_of(MIDIDeviceManager::upstreamUSBMIDICable1), sysex7(kEnd, {0}));
+	midiEngine.receivePacket(deluge::test::group_of(MIDIDeviceManager::upstreamUSBMIDICable1), sysex7(kEnd, {0}));
 	check("DETACH", flatten(take_usb()), {});
 }
 
@@ -573,7 +634,7 @@ void leg_endpoint_read() {
 
 /// The device on @p cable of hosted slot @p slot, if the app connected one.
 deluge::midi::Device* hosted_device(uint8_t slot, uint8_t cable) {
-	return connectedUSBMIDIDevices[0][slot].cable[cable];
+	return deluge::test::cable_device(connectedUSBMIDIDevices[0][slot].connection, cable);
 }
 
 /// @p e with jack @p names, one per cable.
@@ -704,6 +765,83 @@ void leg_twin_sysex() {
 	detach_twins();
 }
 
+// The settings applied (a card read, Reset MIDI Devices) reach a plugged-in unit's live groups, as a menu edit does:
+// both of a twin's connections take the store's input zones.
+void leg_apply_hosted() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	deluge::midi::Device* device = hosted_device(0, 0);
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 4);
+		deluge::midi::settings::apply();
+	}
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	const deluge::midi::GroupProtocol* b = deluge::test::cable_group(connectedUSBMIDIDevices[0][1].connection, 0);
+	check("APPLY-HOSTED",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(b != nullptr ? b->zones(Direction::In).lower_last_member() : 0xFF)},
+	      {4, 4});
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
+// A note held on a channel the applied zones take stays held in the unit's live group, as one does through a menu edit
+// (mpe_zone_change_spec's menu example, which also checks the instrument: a zone set releases nothing).
+void leg_apply_hosted_held() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	endpoint_in(0, {{0x09, 0x92, 0x3C, 0x40}}); // note 60 on channel 3 (index 2)
+	playbackHandler.midiRoutine();
+	deluge::midi::Device* device = hosted_device(0, 0);
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 4);
+		deluge::midi::settings::apply();
+	}
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	check("APPLY-HOSTED-HELD",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(a != nullptr && a->held(2, 0x3C))},
+	      {4, 1});
+	endpoint_in(0, {{0x08, 0x82, 0x3C, 0x40}});
+	playbackHandler.midiRoutine();
+	if (device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
+// A settings apply that changes no zone (Reset MIDI Follow, Unlearn All: a capture, then an apply) leaves each unit's
+// live zones as they are: one twin's MCM moved the shared port and its own group, the other twin keeps its own.
+void leg_apply_keeps_twin_zones() {
+	using deluge::midi::Direction;
+	attach_twins();
+	const deluge::test::midi_settings::Held held;
+	// RPN 6 (MPE configuration) on channel 1, the lower zone's master: 5 member channels, from the first twin
+	endpoint_in(0, {{0x0B, 0xB0, 0x65, 0x00}, {0x0B, 0xB0, 0x64, 0x06}, {0x0B, 0xB0, 0x06, 0x05}});
+	for (int32_t i = 0; i < kDinRoutines; i++) {
+		playbackHandler.midiRoutine();
+	}
+	deluge::midi::settings::capture();
+	deluge::midi::settings::apply();
+	const deluge::midi::GroupProtocol* a = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
+	const deluge::midi::GroupProtocol* b = deluge::test::cable_group(connectedUSBMIDIDevices[0][1].connection, 0);
+	check("APPLY-KEEPS-TWIN-ZONES",
+	      {static_cast<uint8_t>(a != nullptr ? a->zones(Direction::In).lower_last_member() : 0xFF),
+	       static_cast<uint8_t>(b != nullptr ? b->zones(Direction::In).lower_last_member() : 0xFF)},
+	      {5, 0});
+	if (deluge::midi::Device* device = hosted_device(0, 0); device != nullptr) {
+		deluge::test::midi_settings::store_lower_members(*device, Direction::In, 0);
+		deluge::midi::settings::apply();
+	}
+	detach_twins();
+}
+
 // One unit going mid-SysEx leaves the other's SysEx on the same port whole.
 void leg_twin_gone_mid_sysex() {
 	attach_twins();
@@ -729,19 +867,20 @@ void leg_mcm_snapshot() {
 		playbackHandler.midiRoutine();
 	}
 	deluge::midi::Device* device = hosted_device(0, 0);
-	const deluge::midi::GroupProtocol* other = connectedUSBMIDIDevices[0][1].group[0];
-	const deluge::midi::GroupProtocol* sender = connectedUSBMIDIDevices[0][0].group[0];
+	const deluge::midi::GroupProtocol* other = deluge::test::cable_group(connectedUSBMIDIDevices[0][1].connection, 0);
+	const deluge::midi::GroupProtocol* sender = deluge::test::cable_group(connectedUSBMIDIDevices[0][0].connection, 0);
 	check(
 	    "MCM-SNAPSHOT",
-	    {static_cast<uint8_t>(device != nullptr ? device->group().zones(deluge::midi::Direction::In).lower_last_member()
-	                                            : 0xFF),
+	    {static_cast<uint8_t>(device != nullptr
+	                              ? device->expression_config().zones(deluge::midi::Direction::In).lower_last_member()
+	                              : 0xFF),
 	     static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
 	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
 	                                            : 0xFF),
 	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
 	    {5, 1, 5, 0});
 	if (device != nullptr) {
-		(void)device->group().set_zones(deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
+		deluge::test::set_zones(*device, deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
 	}
 	detach_twins();
 }
@@ -757,12 +896,13 @@ void leg_bend_snapshot() {
 	}
 	deluge::midi::Device* device = hosted_device(0, 0);
 	check("BEND-SNAPSHOT",
-	      {static_cast<uint8_t>(device != nullptr
-	                                ? device->group().expression(deluge::midi::Direction::In).channel_bend_range(2)
-	                                : 0xFF)},
+	      {static_cast<uint8_t>(
+	          device != nullptr
+	              ? device->expression_config().expression(deluge::midi::Direction::In).channel_bend_range(2)
+	              : 0xFF)},
 	      {48});
 	if (device != nullptr) {
-		device->group().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was
+		device->expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was
 	}
 	detach_twins();
 }
@@ -846,10 +986,11 @@ void leg_sysex_port_clock() {
 void leg_sysex_port_mcm() {
 	fresh(nullptr);
 	deluge::midi::Device& port = MIDIDeviceManager::upstreamUSBMIDICable3;
-	const uint8_t before = port.group().zones(deluge::midi::Direction::In).lower_last_member();
+	const uint8_t before = port.expression_config().zones(deluge::midi::Direction::In).lower_last_member();
 	usb_in({{0x2B, 0xB0, 0x65, 0x00}, {0x2B, 0xB0, 0x64, 0x06}, {0x2B, 0xB0, 0x06, 0x07}});
 	playbackHandler.midiRoutine();
-	check("SYSEX-PORT-MCM", {port.group().zones(deluge::midi::Direction::In).lower_last_member()}, {before});
+	check("SYSEX-PORT-MCM", {port.expression_config().zones(deluge::midi::Direction::In).lower_last_member()},
+	      {before});
 }
 
 // A tool's identity request on the SysEx port is answered there, and only there.
@@ -913,7 +1054,8 @@ void leg_flash_port_3() {
 	check("FLASH-PORT-3", {flash[0], flash[1], static_cast<uint8_t>(port_3)}, {VENDOR_ID_UPSTREAM_USB3, 0, 1});
 }
 
-constexpr void (*kLegs[])() = {leg_usb_note,
+constexpr void (*kLegs[])() = {leg_conn_boot_zones,
+                               leg_usb_note,
                                leg_computer_first,
                                leg_computer_replug_input,
                                leg_sd_busy,
@@ -922,6 +1064,8 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_overflow_usb,
                                leg_overflow_din,
                                leg_usb_corrupt,
+                               leg_conn_din_mcm,
+                               leg_conn_replug,
                                leg_cin_mismatch,
                                leg_sysex_running_status,
                                leg_tune,
@@ -940,6 +1084,9 @@ constexpr void (*kLegs[])() = {leg_usb_note,
                                leg_twin_sysex,
                                leg_twin_gone_mid_sysex,
                                leg_mcm_snapshot,
+                               leg_apply_hosted,
+                               leg_apply_hosted_held,
+                               leg_apply_keeps_twin_zones,
                                leg_flash_any_port,
                                leg_bend_snapshot,
                                leg_sysex_after_unplug,

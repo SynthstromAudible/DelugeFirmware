@@ -13,6 +13,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/doc_output.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
 
@@ -35,7 +36,10 @@ using deluge::model::ControlLayer;
 namespace {
 
 void link(Song& song, const Output& output) {
-	song.project.output_structure.find(*output.id())->track_link = true;
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		song.project.output_structure.write(*output.id())->track_link = true;
+	}
 }
 
 project::ParamAddress lpf_of(const project::OwnerId& owner, const Clip* clip) {

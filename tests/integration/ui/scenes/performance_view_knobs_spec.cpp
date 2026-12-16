@@ -17,6 +17,7 @@
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -99,7 +100,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 
 	it("shows a quantized stutter column's value as a length, and an unquantized one's as a number", _ {
 		PerformanceRig rig;
-		deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		}
 		scene().reset();
 		(void)performanceView.opened();
 		PerformanceRig::tick();
@@ -109,7 +113,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(kStutterColumn, 7, 127);
 		expect(std::string{scene().present_display().value}).to_equal("64ths");
 		PerformanceRig::pad(kStutterColumn, 7, 0);
-		deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = false; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = false; });
+		}
 		PerformanceRig::pad(kStutterColumn, 7, 127);
 		const std::string numbered{scene().present_display().value};
 		expect(numbered.empty()).to_be_false();
@@ -291,7 +298,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 
 	it("shows an outside write to a quantized stutter column's param as a number, as main's refresh did", _ {
 		PerformanceRig rig;
-		deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		}
 		PerformanceRig::pad(kStutterColumn, 7, 127);
 		expect(std::string{scene().present_display().value}).to_equal("64ths"); // the pad's own display
 		const auto stutter = scene().state().layout[kStutterColumn].param;

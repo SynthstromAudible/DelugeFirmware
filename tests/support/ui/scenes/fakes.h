@@ -3,6 +3,7 @@
 /// @file
 /// @brief Fakes of the scenes' ports: plain state a spec sets, and every call a sink takes, recorded in order.
 
+#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 #include "project/owner_plugin.h"
@@ -338,8 +339,8 @@ struct FakeMidiDevices final : MidiDevices {
 
 /// @brief SongActions that records the scales it is asked to set, and does nothing else.
 struct RecordingSongActions final : SongActions {
-	std::vector<uint8_t> scales; ///< every select_scale, in order
-	int drum_stem_exports = 0;   ///< every start_drum_stem_export
+	std::vector<music::ScaleChoice> scales; ///< every select_scale, in order
+	int drum_stem_exports = 0;              ///< every start_drum_stem_export
 	void clear_song() override {}
 	void cancel_stem_export() override {}
 	void start_stem_export() override {}
@@ -349,7 +350,7 @@ struct RecordingSongActions final : SongActions {
 	void enter_macros_config() override {}
 	void exit_macros_config() override {}
 	[[nodiscard]] std::optional<std::string_view> selected_macro_kind() const override { return std::nullopt; }
-	void select_scale(uint8_t scale) override { scales.push_back(scale); }
+	void select_scale(music::ScaleChoice scale) override { scales.push_back(scale); }
 };
 
 /// @brief DeviceActions that records every action, in order.

@@ -7,6 +7,7 @@
 #include "arp/params.h"
 #include "board_controls.hpp"
 #include "gui/l10n/param_names.h"
+#include "project/lane_write_scope.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "gui/ui/shell_host/host_ports.h"
@@ -135,8 +136,9 @@ std::string canonical(const Outcome& o) {
 		}
 		text += "|";
 	};
-	add({int(e.filter.lpf_mode), int(e.filter.hpf_mode), int(e.filter.route), e.saturation.clipping_amount,
-	     int(e.mod_fx.type)});
+	add({deluge::ui::scenes::spec::main_numbering::main_number_of(e.filter.lpf_mode),
+	     deluge::ui::scenes::spec::main_numbering::main_number_of(e.filter.hpf_mode), int(e.filter.route),
+	     e.saturation.clipping_amount, int(e.mod_fx.type)});
 	add({e.delay.ping_pong, int(e.delay.type), int(e.delay.sync_type), int(e.delay.sync_level)});
 	add({e.stutter.use_song_stutter, e.stutter.quantized, e.stutter.reversed, e.stutter.ping_pong});
 	add({e.compressor.attack, e.compressor.release, e.compressor.threshold, e.compressor.ratio,
@@ -551,7 +553,8 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		deluge::ui::scenes::spec::SongFixture a = deluge::ui::scenes::spec::make_synth_song();
 		Side side = synth_side(a);
 		currentSong = side.song;
-		deluge::project::DocOutput* record = side.song->project.output_structure.find(*a.instrument->id());
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
 		expect(record).not_().to_be_null();
 		if (record != nullptr) {
 			using deluge::project::ParamSpace;

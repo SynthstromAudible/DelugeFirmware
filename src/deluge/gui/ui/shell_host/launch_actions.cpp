@@ -4,6 +4,7 @@
 ///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
 #include "gui/ui/shell_host/shell_host.h"
+#include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -208,6 +209,12 @@ void every_other_output(const ::Output& except, void (Arrangement::*step)(::Outp
 	}
 }
 
+/// A track's mute, solo or arm flag in its record: no step holds it, and the history stays, as no Edit records it yet.
+void set_arrangement_flag(::Output& output, void (::Output::*set)(bool), bool on) {
+	const deluge::project::DefaultWriteScope record_scope{deluge::project::LaneWrite::Runtime};
+	(output.*set)(on);
+}
+
 } // namespace
 
 bool mute_track_in_arrangement(project::TrackId track) {
@@ -218,7 +225,7 @@ bool mute_track_in_arrangement(project::TrackId track) {
 	if (output->soloingInArrangementMode) {
 		// Unsolo: it falls silent if others still solo or it is muted, and with no solo left the others resume
 		// while the arrangement plays.
-		output->setSoloingInArrangement(false);
+		set_arrangement_flag(*output, &::Output::setSoloingInArrangement, false);
 		currentSong->reassessWhetherAnyOutputsSoloingInArrangement();
 		const bool ended = !currentSong->anyOutputsSoloingInArrangement;
 		if (currentSong->getAnyOutputsSoloingInArrangement() || output->mutedInArrangementMode) {
@@ -230,7 +237,7 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		return ended;
 	}
 	if (output->mutedInArrangementMode) {
-		output->setMutedInArrangement(false);
+		set_arrangement_flag(*output, &::Output::setMutedInArrangement, false);
 		if (arrangement.hasPlaybackActive() && !currentSong->getAnyOutputsSoloingInArrangement()) {
 			arrangement.resume_output(*output);
 		}
@@ -239,7 +246,7 @@ bool mute_track_in_arrangement(project::TrackId track) {
 		if (!currentSong->getAnyOutputsSoloingInArrangement()) {
 			arrangement.silence_output(*output);
 		}
-		output->setMutedInArrangement(true);
+		set_arrangement_flag(*output, &::Output::setMutedInArrangement, true);
 	}
 	return false;
 }
@@ -263,13 +270,13 @@ bool solo_track_in_arrangement(project::TrackId track) {
 	}
 	const bool began = !currentSong->anyOutputsSoloingInArrangement;
 	currentSong->anyOutputsSoloingInArrangement = true;
-	output->setSoloingInArrangement(true);
+	set_arrangement_flag(*output, &::Output::setSoloingInArrangement, true);
 	return began;
 }
 
 void arm_track(project::TrackId track) {
 	if (::Output* output = output_for(track)) {
-		output->setArmedForRecording(!output->armedForRecording);
+		set_arrangement_flag(*output, &::Output::setArmedForRecording, !output->armedForRecording);
 	}
 }
 

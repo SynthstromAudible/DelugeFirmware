@@ -5,6 +5,7 @@
 
 pub mod passes;
 pub mod report;
+pub mod scale_ids;
 pub mod settings;
 pub mod tree;
 pub mod upgrade;

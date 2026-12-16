@@ -57,22 +57,30 @@ Drum::Drum(DrumType newType) : type(newType), arpeggiator(), arpSettings() {
 // The single write funnel for the drum name: the authoritative `DocDrum::name`, or, for a drum not yet bound (a synth
 // preset read into a kit row before the song adopts it), the name it holds until Song::adoptDrum binds it.
 void Drum::setName(const char* newName) {
-	(docDrum_ != nullptr ? docDrum_->name : unbound_name_) = newName;
+	(doc() != nullptr ? writeDoc()->name : unbound_name_) = newName;
 }
 void Drum::setName(std::string_view newName) {
-	(docDrum_ != nullptr ? docDrum_->name : unbound_name_).assign(newName);
+	(doc() != nullptr ? writeDoc()->name : unbound_name_).assign(newName);
 }
 void Drum::setName(std::string&& newName) {
-	(docDrum_ != nullptr ? docDrum_->name : unbound_name_) = std::move(newName);
+	(doc() != nullptr ? writeDoc()->name : unbound_name_) = std::move(newName);
+}
+
+const deluge::project::DocDrum* Drum::doc() const {
+	return model_ != nullptr && id_ ? model_->drum_structure.find(*id_) : nullptr;
+}
+
+deluge::project::RecordWriter<deluge::project::DocDrum> Drum::writeDoc() {
+	return model_->drum_structure.write(*id_);
 }
 
 const std::string& Drum::name() const {
-	return docDrum_ != nullptr ? docDrum_->name : unbound_name_;
+	return doc() != nullptr ? doc()->name : unbound_name_;
 }
 
 void Drum::take_unbound_name() {
-	if (docDrum_ != nullptr && docDrum_->name.empty() && !unbound_name_.empty()) {
-		docDrum_->name = std::move(unbound_name_);
+	if (doc() != nullptr && doc()->name.empty() && !unbound_name_.empty()) {
+		writeDoc()->name = std::move(unbound_name_);
 	}
 	unbound_name_.clear();
 }
@@ -123,7 +131,7 @@ bool Drum::readDrumTagFromFile(Deserializer& reader, char const* tagName) {
 		// drum id counter past all loaded ids after the load completes. A drum already bound took its id when it was
 		// adopted (from this tag, or a fresh one where this tag's id was another drum's), so the tag leaves it.
 		const int32_t id = reader.readTagOrAttributeValueInt();
-		if (docDrum_ == nullptr) {
+		if (doc() == nullptr) {
 			setId(id);
 		}
 		reader.exitTag("id");

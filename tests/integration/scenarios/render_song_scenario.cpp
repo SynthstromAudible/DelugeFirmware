@@ -63,7 +63,7 @@
 ///   - `RS-STREAM reads=<n>`: card reads while playing, which is the sample data streaming in.
 ///   - `RS-UNDERRUN wait=<n> unassign=<n>`: sample data playback needed and did not have.
 ///   - `RS-DELAY-OFF silenced=<n>`: blocks in which a delay that is OFF had feedback enough to sound and sound coming
-///     in (deluge::effects::delay_off_silenced_blocks); the check requires none.
+///     in (the delay arena's off_silenced_blocks); the check requires none.
 ///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
 ///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
 ///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
@@ -448,14 +448,14 @@ void switchDelays(uint64_t block) {
 		}
 		const deluge::model::LaneOwner owner = deluge::model::owner_of(*output);
 		const bool analog =
-		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::ANALOG;
+		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog;
 		deluge::edits::changeEffect(
 		    owner, "delay/type",
 		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
-		        analog ? deluge::effects::DelayType::DIGITAL : deluge::effects::DelayType::ANALOG))));
+		        analog ? deluge::effects::DelayType::Digital : deluge::effects::DelayType::Analog))));
 		g_tracksSwitched++;
 		printf("RS-DELAY-SWITCH block=%llu analog=%d\n", static_cast<unsigned long long>(block),
-		       deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::ANALOG ? 1
+		       deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog ? 1
 		                                                                                                          : 0);
 	}
 }
@@ -526,8 +526,8 @@ void switchModFx(uint64_t block, const ModFxSwitch& switched) {
 		g_tracksModFxSwitched++;
 		const std::string now(
 		    deluge::effects::to_string(deluge::model::effects_owner_of(owner)->effects().mod_fx.type));
-		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holdsRing();
-		const bool grain = deluge::model::effects_owner_of(owner)->core->granular().holdsRing();
+		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holds_ring();
+		const bool grain = deluge::model::effects_owner_of(owner)->core->granular().holds_ring();
 		g_modFxSwitchedTypes += (g_modFxSwitchedTypes.empty() ? "" : ",") + now;
 		(ring ? g_modFxSwitchedRing : grain ? g_modFxSwitchedGrain : g_modFxSwitchedNoRing)++;
 		printf("RS-MODFX-SWITCH block=%llu type=%s ring=%d grain=%d owner=%s\n", static_cast<unsigned long long>(block),
@@ -1323,17 +1323,17 @@ void readModFxClears() {
 /// Clear the mod FX memory of the owners @p cleared names at render block @p block.
 void clearModFx(uint64_t block, const ModFxClear& cleared) {
 	forEachModFxOwner(cleared.owner, [&](deluge::model::LaneOwner owner, const std::string& name) {
-		const ModFXType type = deluge::model::effects_owner_of(owner)->effects().mod_fx.type;
-		if (type == ModFXType::NONE
-		    || (type == ModFXType::GRAIN
+		const ModFxType type = deluge::model::effects_owner_of(owner)->effects().mod_fx.type;
+		if (type == ModFxType::None
+		    || (type == ModFxType::Grain
 		        && deluge::model::effects_owner_of(owner)->core->granular().state() == nullptr)) {
 			return;
 		}
-		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holdsRing();
+		const bool ring = deluge::model::effects_owner_of(owner)->core->mod_fx().holds_ring();
 		deluge::model::clearModFXMemory(*deluge::model::effects_owner_of(owner));
 		g_tracksModFxCleared++;
 		const std::string word(deluge::effects::to_string(type));
-		if (type == ModFXType::GRAIN) {
+		if (type == ModFxType::Grain) {
 			g_modFxClearedGrain++;
 			printf("RS-MODFX-CLEAR block=%llu type=%s grain=1 owner=%s\n", static_cast<unsigned long long>(block),
 			       word.c_str(), name.c_str());
@@ -1808,7 +1808,7 @@ void report() {
 			g_report.fail("TAKE-PLAYED no take grew by a repeat with automation in it");
 		}
 	}
-	printf("RS-DELAY-OFF silenced=%u\n", deluge::effects::delay_off_silenced_blocks());
+	printf("RS-DELAY-OFF silenced=%u\n", deluge::model::delayArena().off_silenced_blocks());
 	printf("RS-DELAY-ARENA shortfalls=%u regions=%zu jobs=%u\n", deluge::model::delayArena().shortfalls(),
 	       deluge::model::delayArena().regions(), deluge::model::delayArenaMaintenanceRuns());
 	printf("RS-CAPTURE frames=%llu stereo=%d\n", static_cast<unsigned long long>(g_captured), g_stereo ? 1 : 0);

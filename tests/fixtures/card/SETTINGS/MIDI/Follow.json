@@ -1,7 +1,7 @@
 {
 	"deluge": {
 		"kind": "midiFollow",
-		"schema": 10,
+		"schema": 11,
 		"firmware": "c2.0.0"
 	},
 	"midiFollow": {

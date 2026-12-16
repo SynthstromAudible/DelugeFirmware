@@ -6,6 +6,7 @@
 #include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/ui.h"
+#include "instruments/classic/state_access.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
@@ -18,6 +19,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_write_scope.h"
 #include "storage/storage_manager.h"
 
 #include <functional>
@@ -32,6 +34,9 @@
 #include "model/mod_controllable/filters/filter_config.h"
 #include "support/printers/effect_states_printer.h"
 #include "support/spec_main.h"
+
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 
 using namespace deluge;
 
@@ -57,15 +62,14 @@ std::vector<SettingCase> settingCases() {
 	namespace fx = deluge::effects;
 	using E = fx::EffectStates;
 	return {
-	    {"modFXType", word(fx::to_string(ModFXType::CHORUS)), [](E& e) { e.mod_fx.type = ModFXType::CHORUS; }},
-	    {"lpfMode", word(fx::to_string(FilterMode::SVF_NOTCH)),
-	     [](E& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; }},
-	    {"hpfMode", word(fx::to_string(FilterMode::SVF_BAND)), [](E& e) { e.filter.hpf_mode = FilterMode::SVF_BAND; }},
-	    {"filterRoute", word(fx::to_string(FilterRoute::PARALLEL)),
-	     [](E& e) { e.filter.route = FilterRoute::PARALLEL; }},
+	    {"modFXType", word(fx::to_string(ModFxType::Chorus)), [](E& e) { e.mod_fx.type = ModFxType::Chorus; }},
+	    {"lpfMode", word(fx::to_string(LpfMode::SvfNotch)), [](E& e) { e.filter.lpf_mode = LpfMode::SvfNotch; }},
+	    {"hpfMode", word(fx::to_string(HpfMode::SvfBand)), [](E& e) { e.filter.hpf_mode = HpfMode::SvfBand; }},
+	    {"filterRoute", word(fx::to_string(FilterRoute::Parallel)),
+	     [](E& e) { e.filter.route = FilterRoute::Parallel; }},
 	    {"clippingAmount", Value::makeNumber(7), [](E& e) { e.saturation.clipping_amount = 7; }},
 	    {"delay/pingPong", Value::makeNumber(0), [](E& e) { e.delay.ping_pong = false; }},
-	    {"delay/type", word(fx::to_string(fx::DelayType::ANALOG)), [](E& e) { e.delay.type = fx::DelayType::ANALOG; }},
+	    {"delay/type", word(fx::to_string(fx::DelayType::Analog)), [](E& e) { e.delay.type = fx::DelayType::Analog; }},
 	    {"delay/syncType", Value::makeNumber(10), [](E& e) { e.delay.sync_type = SyncType::Triplet; }},
 	    {"delay/syncLevel", Value::makeNumber(5),
 	     [](E& e) { e.delay.sync_level = deluge::plugin::sync_level_from_index(5); }},
@@ -144,7 +148,10 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const EffectsOwner owner = *loose->effectsOwner();
 			const deluge::effects::EffectStates base = owner.effects();
 			for (const SettingCase& c : settingCases()) {
-				deluge::model::storeEffects(owner, base);
+				{
+					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+					deluge::model::storeEffects(owner, base);
+				}
 				deluge::effects::EffectStates expected = base;
 				c.field(expected);
 				expect(c.path + (deluge::bridge::applyEffectSetting(owner, c.path, c.value) == Error::NONE ? " ok" : " refused"))
@@ -160,39 +167,55 @@ describe effects_owner("an owner's EffectsOwner", ${
 			const EffectsOwner owner = *static_cast<Kit*>(f.instrument)->effectsOwner();
 			const deluge::project::FxChain* record = owner.view->bound();
 			expect(record).not_().to_be_null("the bound record");
-			deluge::model::setChainView(owner, ModFXParam::OFFSET, FilterType::HPF);
-			if (record != nullptr) {
-				expect(int(record->mod_fx_param)).to_equal(int(ModFXParam::OFFSET), "the record's mod FX view");
-				expect(int(record->filter_type)).to_equal(int(FilterType::HPF), "the record's filter view");
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::setChainView(owner, ModFXParam::Offset, FilterType::Hpf);
 			}
-			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::OFFSET), "the render's mod FX view");
+			if (record != nullptr) {
+				expect(int(record->mod_fx_param)).to_equal(int(ModFXParam::Offset), "the record's mod FX view");
+				expect(int(record->filter_type)).to_equal(int(FilterType::Hpf), "the record's filter view");
+			}
+			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::Offset), "the render's mod FX view");
 		});
 
 		it("seeds a record it binds from what it plays, and takes it back when unbound", _ {
 			spec::SongFixture f = spec::make_kit_song();
 			const EffectsOwner owner = *static_cast<Kit*>(f.instrument)->effectsOwner();
-			deluge::model::unbindChain(owner);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::unbindChain(owner);
+			}
 			expect(owner.view->bound()).to_be_null("the record bound before binding");
-			deluge::model::setChainView(owner, ModFXParam::DEPTH, FilterType::LPF);
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_BAND; });
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::setChainView(owner, ModFXParam::Depth, FilterType::Lpf);
+				deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::SvfBand; });
+			}
 
-			deluge::project::FxChain chain{};
-			deluge::model::bindChain(owner, chain);
-			expect(owner.view->bound()).to_equal(static_cast<const deluge::project::FxChain*>(&chain), "the bound record");
-			expect(int(chain.mod_fx_param)).to_equal(int(ModFXParam::DEPTH), "the seeded mod FX view");
+			deluge::project::Song model; // another model, whose master chain record the kit's chain binds
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::bindChain(owner, model, {.kind = deluge::project::ChainAddress::Kind::SONG});
+			}
+			const deluge::project::FxChain& chain = *model.master_effects.get();
+			expect(owner.view->bound()).to_equal(&chain, "the bound record");
+			expect(int(chain.mod_fx_param)).to_equal(int(ModFXParam::Depth), "the seeded mod FX view");
 			const auto* seeded = chain.effects.as<deluge::effects::DelugeEffects>();
 			expect(seeded).not_().to_be_null("the seeded effects");
 			if (seeded != nullptr) {
-				expect(int(seeded->filter.lpf_mode)).to_equal(int(FilterMode::SVF_BAND), "the seeded LPF mode");
+				expect(int(seeded->filter.lpf_mode)).to_equal(int(LpfMode::SvfBand), "the seeded LPF mode");
 			}
-			deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::SVF_NOTCH; });
-			deluge::model::setChainView(owner, ModFXParam::FEEDBACK, FilterType::HPF);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::changeEffects(owner, [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::SvfNotch; });
+				deluge::model::setChainView(owner, ModFXParam::Feedback, FilterType::Hpf);
 
-			deluge::model::unbindChain(owner);
+				deluge::model::unbindChain(owner);
+			}
 			expect(owner.view->bound()).to_be_null("the record bound after unbinding");
-			expect(int(owner.effects().filter.lpf_mode)).to_equal(int(FilterMode::SVF_NOTCH), "the LPF mode taken back");
-			expect(int(owner.view->modFXParam())).to_equal(int(ModFXParam::FEEDBACK), "the mod FX view taken back");
-			expect(int(owner.view->filterType())).to_equal(int(FilterType::HPF), "the filter view taken back");
+			expect(int(owner.effects().filter.lpf_mode)).to_equal(int(LpfMode::SvfNotch), "the LPF mode taken back");
+			expect(int(owner.view->modFXParam())).to_equal(int(ModFXParam::Feedback), "the mod FX view taken back");
+			expect(int(owner.view->filterType())).to_equal(int(FilterType::Hpf), "the filter view taken back");
 		});
 	});
 
@@ -286,9 +309,12 @@ describe effects_owner("an owner's EffectsOwner", ${
 			spec::SongFixture f = spec::make_synth_song();
 			const EffectsOwner owner = *static_cast<SoundInstrument*>(f.instrument)->effectsOwner();
 			deluge::effects::EffectStates next = owner.effects();
-			next.filter.lpf_mode = FilterMode::SVF_NOTCH;
+			next.filter.lpf_mode = LpfMode::SvfNotch;
 			next.stutter.reversed = true;
-			deluge::model::storeEffects(owner, next);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::storeEffects(owner, next);
+			}
 			expect(owner.effects()).to_equal(next, "the stored settings");
 			expect(owner.binding->renderEffects()).to_equal(next, "the render's settings");
 		});
@@ -297,25 +323,28 @@ describe effects_owner("an owner's EffectsOwner", ${
 			spec::SongFixture f = spec::make_kit_song();
 			auto& kit = *static_cast<Kit*>(f.instrument);
 			const EffectsOwner owner = *kit.effectsOwner();
-			kit.channel().view().write(ModFXParam::DEPTH, kit.channel().view().filterType());
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				kit.channel().view().write(ModFXParam::Depth, kit.channel().view().filterType());
+			}
 			deluge::model::projectEffects(owner);
-			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::DEPTH), "the render's mod FX view");
+			expect(int(owner.binding->renderModFXParam())).to_equal(int(ModFXParam::Depth), "the render's mod FX view");
 		});
 
-		it("plays a bound record's settings, keeps stores in it, and takes them back when unbound", _ {
+		it("plays a bound record's settings, keeps stores in its owner's record, and takes them back when unbound", _ {
 			spec::SongFixture f = spec::make_synth_song();
-			const EffectsOwner owner = *static_cast<SoundInstrument*>(f.instrument)->effectsOwner();
-			deluge::effects::EffectStates held = owner.effects();
-			held.delay.ping_pong = !held.delay.ping_pong;
-
-			deluge::effects::EffectStates record = held;
-			deluge::model::bindEffects(owner, &record);
-			expect(owner.effects()).to_equal(held, "the settings it plays");
-			expect(owner.binding->renderEffects()).to_equal(held, "the render's copy");
-			deluge::effects::EffectStates next = held;
+			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+			const EffectsOwner owner = *sound.effectsOwner();
+			expect(owner.effects()).to_equal(deluge::instruments::classic::sound_effects(sound.state()),
+			                                 "the settings it plays are its record's");
+			deluge::effects::EffectStates next = owner.effects();
 			next.stutter.quantized = !next.stutter.quantized;
-			deluge::model::storeEffects(owner, next);
-			expect(record).to_equal(next, "the bound record after a store");
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				deluge::model::storeEffects(owner, next);
+			}
+			expect(deluge::instruments::classic::sound_effects(sound.state())).to_equal(next, "its record after a store");
+			expect(owner.binding->renderEffects()).to_equal(next, "the render's copy");
 
 			deluge::model::bindEffects(owner, nullptr);
 			expect(owner.effects()).to_equal(next, "the settings taken back");

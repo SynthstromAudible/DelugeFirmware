@@ -27,6 +27,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "project/lane_write_scope.h"
 #include "support/peak_seed.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -308,7 +309,10 @@ MenuContext sound_context(spec::SongFixture& f) {
 
 /// @brief Make @p sound a ring-mod synth before the browser opens on it: its state, and the config derived from it.
 void ring_mod(Sound& sound) {
-	deluge::test::set(sound.record(), "mode", "ringmod");
+	{
+		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+		deluge::test::set(sound.writeRecord().state(), "mode", "ringmod");
+	}
 	sound.deriveConfig();
 }
 
@@ -2000,7 +2004,10 @@ describe browser_accept("scenes::browser::BrowserScene accepting a file", $ {
 		ScratchCard card;
 		spec::SongFixture f = spec::make_midi_song();
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
-		instrument->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			instrument->setDeviceDefinitionFileName("MIDI_DEVICES/DEFINITION/DEVICE1.XML");
+		}
 
 		std::string dir;
 		std::string name;

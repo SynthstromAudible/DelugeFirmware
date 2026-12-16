@@ -22,8 +22,10 @@
 #include "project/midi_command.h"
 #include "project/model_memory.h"
 #include "project/param_address.h"
+#include "project/record_store.h"
 #include "serialization/schema/extras.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -156,12 +158,27 @@ public:
 
 	/// @brief Every entry, in table order. Read-only: the table's own writes keep one source per target.
 	/// @return The entries.
-	[[nodiscard]] std::span<const Mapping> entries() const { return entries_; }
+	[[nodiscard]] std::span<const Mapping> entries() const { return list(); }
 
-	bool operator==(const MappingTable&) const = default;
+	/// The table's entries, as one version.
+	using Entries = std::vector<Mapping, ModelAllocator<Mapping>>;
+
+	/// @return The entries as they stand: a version a copy of the table, or an undo, holds while the table is written.
+	[[nodiscard]] Shared<Entries> version() const { return entries_.version(); }
+
+	/// @brief The table holds @p entries from now on.
+	/// @param entries A version of a table's entries (version()); an empty one empties the table.
+	void restore_version(Shared<Entries> entries);
+
+	bool operator==(const MappingTable& other) const { return std::ranges::equal(entries(), other.entries()); }
 
 private:
-	std::vector<Mapping, ModelAllocator<Mapping>> entries_;
+	/// @return The list: none, after the table was moved from, reads as an empty one.
+	[[nodiscard]] const Entries& list() const;
+
+	/// Holds a list, but for a table moved from, whose next write makes one. A copy of the table shares it until either
+	/// side writes it; a reference into it (learn, relearn) is good until the table is next written.
+	Record<Entries> entries_{Shared<Entries>::make()};
 };
 
 } // namespace deluge::project

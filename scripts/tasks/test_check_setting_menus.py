@@ -22,7 +22,7 @@ PLANTED = {
     "sidechain": "AudioEngine::reverbSidechainSettings.attack = v;",
     "sidechain sync type": "AudioEngine::reverbSidechainSettings.sync_type = t;",
     "swing interval": "currentSong->changeSwingInterval(v);",
-    "disabled scale": "song->project.scale.disabled_preset_scales[i] = true;",
+    "disabled scale": "song->project.scale.disabled_scales.add(id);",
     "raw device field": "instrument->collapseMPE = true;",
     "device setter": "instrument->setCollapseAftertouch(true);",
     "channel": "instrument->setChannel(4);",

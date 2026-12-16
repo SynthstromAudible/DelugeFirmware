@@ -562,11 +562,11 @@ void checkChainKnobs(Checker& check) {
 	constexpr uint32_t kKit = 1;
 	constexpr uint32_t kClip = 1;
 	auto song = std::make_unique<project::Song>();
-	project::DocOutput& output = song->output_structure.getOrCreate(kKit);
-	output.effects.emplace();
+	auto output = song->output_structure.write(kKit); // nothing else holds the record: it is written in place
+	output->effects.emplace();
 
-	constexpr std::array kFilters{FilterType::LPF, FilterType::HPF, FilterType::EQ};
-	constexpr std::array kModFX{ModFXParam::DEPTH, ModFXParam::OFFSET, ModFXParam::FEEDBACK}; // as recorded
+	constexpr std::array kFilters{FilterType::Lpf, FilterType::Hpf, FilterType::Eq};
+	constexpr std::array kModFX{ModFXParam::Depth, ModFXParam::Offset, ModFXParam::Feedback}; // as recorded
 	for (bool clip : {false, true}) {
 		bind::KnobFocus focus;
 		if (clip) {
@@ -577,10 +577,10 @@ void checkChainKnobs(Checker& check) {
 		else {
 			focus.owner = bind::SongFocus{};
 		}
-		project::FxChain& chain = clip ? *output.effects : song->master_effects;
+		project::FxChain& chain = clip ? *output->effects : *song->master_effects.write(); // held by nothing else
 		for (int32_t m = 0; m < kNumModButtons; ++m) {
 			song->mod_knob_mode = static_cast<uint8_t>(m);
-			output.mod_knob_mode = static_cast<uint8_t>(m);
+			output->mod_knob_mode = static_cast<uint8_t>(m);
 			for (int32_t k = 0; k < kNumPhysicalModKnobs; ++k) {
 				for (int32_t f = 0; f < 3; ++f) {
 					for (int32_t x = 0; x < 3; ++x) {

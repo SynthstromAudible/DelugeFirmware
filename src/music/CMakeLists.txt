@@ -1,21 +1,19 @@
-# deluge_music: note sets, the preset scales, keys, scale mapping and note-length names. Standard library only
-# (plus base/panic.h and the plugin/types sync words); scripts/check_layers.py (its library in scripts/layers.toml)
-# enforces that.
+# deluge_music: note sets, the preset scales, keys, scale mapping and note-length names; western/ holds the Western
+# naming system (letters, spelling, chords). Standard library only (plus base/panic.h and the plugin/types sync
+# words); scripts/check_layers.py (its library in scripts/layers.toml) enforces that.
 add_library(deluge_music STATIC
-    accidental_display.cpp
     accidentals.cpp
-    degree_letters.cpp
-    musical_key.cpp
+    key.cpp
     note_length.cpp
-    chords.cpp
-    note_set.cpp
-    preset_scales.cpp
+    pitch_class_set.cpp
     regroup.cpp
     scale_change.cpp
-    scale_changes.cpp
     scale_mapper.cpp
-    spelling.cpp
-    utils.cpp
+    scales.cpp
+    western/accidental_display.cpp
+    western/chords.cpp
+    western/degree_letters.cpp
+    western/spelling.cpp
 )
 # Scale and key queries run per gesture or per note-on, not per sample.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)

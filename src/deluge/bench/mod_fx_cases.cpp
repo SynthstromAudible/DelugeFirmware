@@ -30,22 +30,22 @@ struct ModFxRig {
 ModFxRig rig{};
 
 /// @return The app's effect type for @p kind.
-constexpr ModFXType mod_fx_type(ModFxKind kind) {
+constexpr ModFxType mod_fx_type(ModFxKind kind) {
 	switch (kind) {
 	case ModFxKind::CHORUS:
-		return ModFXType::CHORUS;
+		return ModFxType::Chorus;
 	case ModFxKind::CHORUS_STEREO:
-		return ModFXType::CHORUS_STEREO;
+		return ModFxType::ChorusStereo;
 	case ModFxKind::DIMENSION:
-		return ModFXType::DIMENSION;
+		return ModFxType::Dimension;
 	case ModFxKind::FLANGER:
-		return ModFXType::FLANGER;
+		return ModFxType::Flanger;
 	case ModFxKind::PHASER:
-		return ModFXType::PHASER;
+		return ModFxType::Phaser;
 	case ModFxKind::WARBLE:
-		return ModFXType::WARBLE;
+		return ModFxType::Warble;
 	}
-	return ModFXType::NONE;
+	return ModFxType::None;
 }
 
 } // namespace
@@ -53,7 +53,7 @@ constexpr ModFXType mod_fx_type(ModFxKind kind) {
 void ModFxCase::setup(std::size_t n) {
 	// A fresh component, so each case starts from the same state: its write index and LFOs at rest (an owner never
 	// resets them), and a zeroed ring for the effects that run over one.
-	const ModFXType type = mod_fx_type(config_.kind);
+	const ModFxType type = mod_fx_type(config_.kind);
 	rig.mod_fx.reset();
 	rig.mod_fx.emplace(model::kModFxRingAllocator);
 	effects::RingChange ring = rig.mod_fx->prepare(type);

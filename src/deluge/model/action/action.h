@@ -25,7 +25,7 @@
 #include "model/action/step_owner.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
-#include "music/note_set.h"
+#include "music/pitch_class_set.h"
 #include "util/container/enum_to_string_map.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -103,7 +103,7 @@ public:
 	int32_t yScrollArranger[2]{};
 	int32_t xZoomArranger[2]{};
 
-	deluge::music::NoteSet modeNotes[2];
+	deluge::music::PitchClassSet modeNotes[2];
 
 	// And a few more snapshot-things here only store one state - at the time of the action, because the action could
 	// not change these things

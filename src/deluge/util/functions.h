@@ -16,7 +16,7 @@
  */
 
 #pragma once
-#include "music/spelling.h"
+#include "music/western/spelling.h"
 
 #include "const_functions.h"
 #include "definitions_cxx.hpp"
@@ -101,8 +101,8 @@ SynthMode stringToSynthMode(char const* string);
 char const* polyphonyModeToString(PolyphonyMode synthMode);
 PolyphonyMode stringToPolyphonyMode(char const* string);
 
-char const* fxTypeToString(ModFXType fxType);
-ModFXType stringToFXType(char const* string);
+char const* fxTypeToString(ModFxType fxType);
+ModFxType stringToFXType(char const* string);
 
 char const* modFXParamToString(ModFXParam fxType);
 ModFXParam stringToModFXParam(char const* string);
@@ -194,7 +194,8 @@ int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from);
 constexpr size_t kNoteCodeStringBufferSize = 13;
 /// @param spelling Sharps or flats for a black key: the song's (songSpelling()) wherever a song's note is named.
 void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot = nullptr,
-                      bool appendOctaveNo = true, deluge::music::Spelling spelling = deluge::music::Spelling::Sharps);
+                      bool appendOctaveNo = true,
+                      deluge::music::western::Spelling spelling = deluge::music::western::Spelling::Sharps);
 void concatenateLines(const char* lines[], size_t numLines, char* resultString);
 int32_t divide_round_negative(int32_t dividend, int32_t divisor);
 

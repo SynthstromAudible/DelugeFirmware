@@ -204,6 +204,16 @@ describe sympathetic("deluge.fx.sympathetic", ${
 		expect(std::string{params[1].choices[4]}).to_equal(std::string{"Scale"});
 	});
 
+	it("voice returns the strings' frequencies", _ {
+		const Fx fx;
+		const Fx::Voicing voicing = fx.voice(0, 110.0f, 48000.f, 0.125f);
+		expect(voicing.frequencies)
+		    .to_equal(std::array<float, Fx::kStrings>{0x1.90f336p-5f, 0x1.90f336p-4f, 0x1.90f33cp-3f, 0x1.90f33cp-2f,
+		                                              0x1.921c14p-5f, 0x1.921c14p-4f, 0x1.921c18p-3f, 0x1.921c18p-2f});
+		expect(voicing.gains).to_equal(std::array<float, Fx::kStrings>{
+		    0x1.fff2e4p-1f, 0x1.fff2e4p-1f, 0x1.fff2e4p-1f, 0x1.fff2e4p-1f, 0x1.fff2e4p-1f, 0x1.fff2e4p-1f,
+		    0x1.fff2e4p-1f, 0x1.fff2e4p-1f});
+	});
 	it("holds each tuning's intervals", _ {
 		const std::array<std::array<float, 8>, 5> want{{{-12.f, 0.f, 12.f, 24.f, -11.95f, 0.05f, 12.05f, 24.05f},
 		                                                 {-12.f, -5.f, 0.f, 7.f, 12.f, 19.f, 24.f, 31.f},

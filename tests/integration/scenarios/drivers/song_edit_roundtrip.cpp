@@ -75,6 +75,9 @@
 #include <string>
 #include <string_view>
 
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace {
@@ -269,7 +272,7 @@ std::string phaseText(uint32_t word) {
 /// to a copy. @return Whether the state then holds the value.
 bool setThrough(Sound& sound, std::string_view path, std::string_view text) {
 	const std::optional<deluge::instruments::classic::SoundState> wanted =
-	    deluge::test::try_set(*sound.state_, path, text);
+	    deluge::test::try_set(sound.state(), path, text);
 	if (!wanted) {
 		return false;
 	}
@@ -280,7 +283,7 @@ bool setThrough(Sound& sound, std::string_view path, std::string_view text) {
 	}
 	deluge::edits::settingFor(sound, path, *value);
 	const std::optional<deluge::serialization::Value> landed =
-	    deluge::instruments::classic::setting_value(*sound.state_, path);
+	    deluge::instruments::classic::setting_value(sound.state(), path);
 	return landed && landed->str() == value->str();
 }
 
@@ -292,7 +295,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 	Sound* modeProbe = nullptr; // one that can go to ring mod and back (or back from it) without leaving FM
 	Sound* fmProbe = nullptr;   // one whose modulators an Edit writes
 	forEachBoundSound(song, [&](Sound& sound) {
-		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
+		const auto d = [&sound]() -> const instruments::classic::SoundState& { return sound.state(); }; // read live
 		sounds++;
 		probe = (probe != nullptr) ? probe : &sound;
 		const bool ringable = std::ranges::all_of(kSourceIds, [&](instruments::classic::SourceId id) {
@@ -369,7 +372,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 	});
 	if (probe != nullptr) {
 		Sound& sound = *probe;
-		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
+		const auto d = [&sound]() -> const instruments::classic::SoundState& { return sound.state(); }; // read live
 		auto roundTrip = [&](bool ok, const char* setting) {
 			if (!ok) {
 				std::fprintf(io.err, "M4b FAIL %s: the %s Edit did not write the record and reproject\n", label,
@@ -457,12 +460,12 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 			const deluge::effects::EffectStates effectsBefore = sound.effects();
 			deluge::model::changeEffects(*sound.effectsOwner(), [&](deluge::effects::EffectStates& e) {
 				e.saturation.clipping_amount = effectsBefore.saturation.clipping_amount == 3 ? 4 : 3;
-				e.filter.lpf_mode = effectsBefore.filter.lpf_mode == FilterMode::SVF_BAND ? FilterMode::SVF_NOTCH
-				                                                                          : FilterMode::SVF_BAND;
+				e.filter.lpf_mode =
+				    effectsBefore.filter.lpf_mode == LpfMode::SvfBand ? LpfMode::SvfNotch : LpfMode::SvfBand;
 				e.filter.hpf_mode =
-				    effectsBefore.filter.hpf_mode == FilterMode::HPLADDER ? FilterMode::SVF_BAND : FilterMode::HPLADDER;
-				e.filter.route = effectsBefore.filter.route == FilterRoute::PARALLEL ? FilterRoute::HIGH_TO_LOW
-				                                                                     : FilterRoute::PARALLEL;
+				    effectsBefore.filter.hpf_mode == HpfMode::HpLadder ? HpfMode::SvfBand : HpfMode::HpLadder;
+				e.filter.route = effectsBefore.filter.route == FilterRoute::Parallel ? FilterRoute::HighToLow
+				                                                                     : FilterRoute::Parallel;
 			});
 			const deluge::effects::EffectStates& ms = sound.renderEffects();
 			roundTrip(ms == sound.effects() && ms.saturation != effectsBefore.saturation
@@ -476,7 +479,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 	if (modeProbe != nullptr) {
 		// Between subtractive and ring mod: neither the filters nor the knobs move with the mode.
 		Sound& sound = *modeProbe;
-		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
+		const auto d = [&sound]() -> const instruments::classic::SoundState& { return sound.state(); }; // read live
 		const SynthMode mode = sound.getSynthMode();
 		const SynthMode other = (mode == SynthMode::Ringmod) ? SynthMode::Subtractive : SynthMode::Ringmod;
 		const bool landed = setThrough(sound, "mode", instruments::classic::to_string(other));
@@ -489,7 +492,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 	}
 	if (fmProbe != nullptr) {
 		Sound& sound = *fmProbe;
-		const auto d = [&sound]() -> const instruments::classic::SoundState& { return *sound.state_; }; // read live
+		const auto d = [&sound]() -> const instruments::classic::SoundState& { return sound.state(); }; // read live
 		auto roundTrip = [&](bool ok, const char* setting) {
 			if (!ok) {
 				std::fprintf(io.err, "M4b FAIL %s: the %s Edit did not write the record and reproject\n", label,

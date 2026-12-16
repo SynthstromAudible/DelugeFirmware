@@ -39,7 +39,7 @@ void Reverb::prepare(ReverbModel model) {
 }
 
 void Reverb::reset_model(ReverbModel model) {
-	if (model == ReverbModel::FREEVERB) {
+	if (model == ReverbModel::Freeverb) {
 		zero_freeverb();
 		freeverb_.reset();
 		freeverb_.on<&Freeverb::set_memory>(memory_.freeverb);
@@ -50,7 +50,7 @@ void Reverb::reset_model(ReverbModel model) {
 		plate_.on<&Plate::set_memory>(memory_.plate);
 	}
 	configure(model);
-	if (model != ReverbModel::FREEVERB) {
+	if (model != ReverbModel::Freeverb) {
 		plate_.on<&Plate::start>();
 	}
 }
@@ -90,11 +90,11 @@ void Reverb::publish(const Settings& settings) {
 }
 
 void Reverb::configure(ReverbModel model) {
-	if (model == ReverbModel::FREEVERB) {
+	if (model == ReverbModel::Freeverb) {
 		freeverb_.configure({.room_size = settings_.room_size, .damping = settings_.damping, .width = settings_.width});
 	}
 	else {
-		plate_.configure({.mode = model == ReverbModel::DIGITAL ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
+		plate_.configure({.mode = model == ReverbModel::Digital ? Plate::Mode::DIGITAL : Plate::Mode::MUTABLE,
 		                  .room_size = settings_.room_size,
 		                  .damping = settings_.damping,
 		                  .width = settings_.width,
@@ -113,27 +113,27 @@ void Reverb::render(std::span<dsp::StereoSample> block, std::span<const dsp::Q<3
 		configure(model_);
 	}
 	switch (model_) {
-	case ReverbModel::FREEVERB:
+	case ReverbModel::Freeverb:
 		freeverb_.on<&Freeverb::set_send>(send.data(), pan_l, pan_r);
 		freeverb_.render_block(block, block);
 		break;
-	case ReverbModel::MUTABLE:
-	case ReverbModel::DIGITAL:
+	case ReverbModel::Mutable:
+	case ReverbModel::Digital:
 		plate_.on<&Plate::set_send>(send.data(), pan_l, pan_r);
 		plate_.render_block(block, block);
 		break;
 	}
 }
 
-dsp::Q<31> Reverb::return_level(uint32_t frames, int32_t hit, const SidechainState& state, uint32_t tick_inverse) {
+dsp::Q<31> Reverb::return_level(uint32_t frames, dsp::Q<31> hit, const SidechainState& state, uint32_t tick_inverse) {
 	if (return_duck_.depth == dsp::Q<29>{}) {
 		// The duck gain's neutral word, 2^29, is the unducked return level, read as the Q31 volume the engine applies
 		return dsp::reinterpret_bits<dsp::Q<31>>(dsp::fixed::kDuckGainNeutral);
 	}
-	// The hit is the engine's pending sidechain hit word, Q31; the level at the return's scale is read as Q31 too
+	// The level at the return's scale is read as Q31
 	return dsp::Q<31>::from_raw(return_sidechain_.level<dsp::fixed::DuckScale::REVERB_RETURN>({
 	    .frames = frames,
-	    .hit = dsp::Q<31>::from_raw(hit),
+	    .hit = hit,
 	    .shape = return_duck_.shape,
 	    .depth = return_duck_.depth,
 	    .state = state,

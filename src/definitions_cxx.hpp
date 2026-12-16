@@ -367,8 +367,8 @@ using deluge::synth::LFOType;
 
 constexpr int32_t kNumLFOTypes = util::to_underlying(LFOType::Warbler) + 1;
 
-using deluge::effects::kNumModFXTypes;
-using deluge::effects::ModFXType;
+using deluge::effects::kNumModFxTypes;
+using deluge::effects::ModFxType;
 
 using deluge::synth::SynthMode;
 constexpr int kNumSynthModes = util::to_underlying(::SynthMode::Dx7) + 1;

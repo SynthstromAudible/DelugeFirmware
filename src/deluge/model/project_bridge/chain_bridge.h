@@ -54,13 +54,14 @@ namespace deluge::bridge {
 [[nodiscard]] std::optional<deluge::project::ChainAddress> chainAddressOf(deluge::model::EffectsOwner owner,
                                                                           ::Song& song);
 
-/// @brief @p owner plays @p chain from now on: the chain takes @p home's slots and what the owner plays. Nothing when
-/// the owner already plays it.
-/// @param owner The host owner.
-/// @param chain Its chain record.
-/// @param home  Whether the chain is a clip's or the master's.
-void adoptChainState(deluge::model::EffectsOwner owner, deluge::project::FxChain& chain,
-                     deluge::project::ChainHome home);
+/// @brief @p owner plays the chain @p address names in @p model from now on: the chain takes @p home's slots and what
+/// the owner plays. Nothing when the owner already plays it, or the model holds no chain there.
+/// @param owner   The host owner.
+/// @param model   The model holding the chain.
+/// @param address The chain's address.
+/// @param home    Whether the chain is a clip's or the master's.
+void adoptChainState(deluge::model::EffectsOwner owner, deluge::project::Song& model,
+                     deluge::project::ChainAddress address, deluge::project::ChainHome home);
 
 /// @brief A host owner that joined the song (adopted, created, a preset read over it) plays its own chain record, made
 /// when it has none. Nothing for another output, or one whose record is not its own.

@@ -359,19 +359,19 @@ PolyphonyMode stringToPolyphonyMode(char const* string) {
 	return deluge::instruments::classic::parse_polyphony_mode(string);
 }
 
-char const* fxTypeToString(ModFXType fxType) {
+char const* fxTypeToString(ModFxType fxType) {
 	return deluge::effects::to_string(fxType).data(); // a view of a string literal
 }
-ModFXType stringToFXType(char const* string) {
+ModFxType stringToFXType(char const* string) {
 	return deluge::effects::parse_mod_fx_type(string);
 }
 
 char const* modFXParamToString(ModFXParam fxType) {
 	switch (fxType) {
-	case ModFXParam::DEPTH:
+	case ModFXParam::Depth:
 		return "depth";
 
-	case ModFXParam::FEEDBACK:
+	case ModFXParam::Feedback:
 		return "feedback";
 
 	default:
@@ -381,22 +381,22 @@ char const* modFXParamToString(ModFXParam fxType) {
 
 ModFXParam stringToModFXParam(char const* string) {
 	if (!strcmp(string, "depth")) {
-		return ModFXParam::DEPTH;
+		return ModFXParam::Depth;
 	}
 	else if (!strcmp(string, "feedback")) {
-		return ModFXParam::FEEDBACK;
+		return ModFXParam::Feedback;
 	}
 	else {
-		return ModFXParam::OFFSET;
+		return ModFXParam::Offset;
 	}
 }
 
 char const* filterTypeToString(FilterType fxType) {
 	switch (fxType) {
-	case FilterType::HPF:
+	case FilterType::Hpf:
 		return "hpf";
 
-	case FilterType::EQ:
+	case FilterType::Eq:
 		return "eq";
 
 	default:
@@ -406,13 +406,13 @@ char const* filterTypeToString(FilterType fxType) {
 
 FilterType stringToFilterType(char const* string) {
 	if (!strcmp(string, "hpf")) {
-		return FilterType::HPF;
+		return FilterType::Hpf;
 	}
 	else if (!strcmp(string, "eq")) {
-		return FilterType::EQ;
+		return FilterType::Eq;
 	}
 	else {
-		return FilterType::LPF;
+		return FilterType::Lpf;
 	}
 }
 
@@ -799,7 +799,7 @@ int32_t howMuchMoreMagnitude(uint32_t to, uint32_t from) {
 }
 
 void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutDot, bool appendOctaveNo,
-                      deluge::music::Spelling spelling) {
+                      deluge::music::western::Spelling spelling) {
 	char* thisChar = buffer;
 	// Floor division / positive modulo so negative note codes (e.g. from transposing below C-2) land in the right
 	// octave rather than truncating toward zero
@@ -810,7 +810,7 @@ void noteCodeToString(int32_t noteCode, char* buffer, int32_t* getLengthWithoutD
 		octave--;
 	}
 
-	const bool useSharps = spelling == deluge::music::Spelling::Sharps;
+	const bool useSharps = spelling == deluge::music::western::Spelling::Sharps;
 
 	*thisChar =
 	    useSharps ? noteCodeToNoteLetter[noteCodeWithinOctave] : noteCodeToNoteLetterFlats[noteCodeWithinOctave];

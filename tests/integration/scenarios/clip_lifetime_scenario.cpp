@@ -86,6 +86,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/midi_live_group.h"
 #include <algorithm>
 #include <csignal>
 #include <cstdio>
@@ -1093,9 +1094,9 @@ void runInteractionAfterLoad() {
 	g_step = "armWalk";
 	(void)deluge::gui::shell_host::host_ports().session->any_armed();
 	g_step = "midiNoteIn";
-	midiEngine.midiMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
-	midiEngine.midiMessageReceived(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts),
+	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_off(0, kMidiNote, kMidiVelocity));
 	printf("CL-AFTER leg=%s armWalk=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
 	fflush(stdout);

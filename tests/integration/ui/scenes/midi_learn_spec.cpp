@@ -45,6 +45,8 @@
 /// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
 
 #include "gui/ui/menu_view_of.h"
+#include "project/lane_write_scope.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "ui/scenes/services/global_controls.h"
@@ -222,7 +224,14 @@ struct SpecCable final : deluge::ui::test::SpecDevice {
 /// @brief A device that is none of the app's own ports and not hosted (a DIN-kind device that is not the DIN port):
 ///        one the bridge has no reference for.
 struct UnnamedCable final : deluge::midi::Device {
-	UnnamedCable() : Device{Device::din(false)} {}
+	UnnamedCable() : Device{Device::din(endpoint(), false)} {}
+
+private:
+	/// @brief A DIN-kind endpoint of the specs' own: not the DIN port's.
+	static const deluge::midi::Endpoint& endpoint() {
+		static const deluge::midi::Endpoint kEndpoint{deluge::midi::EndpointKind::Din, "unnamed", 0, 0};
+		return kEndpoint;
+	}
 };
 
 /// @brief A real `RootUI` that claims nothing of its own.
@@ -302,7 +311,7 @@ public:
 /// rather than assuming it equals the channel is what keeps the expectations right on an MPE
 /// port, where they would differ.
 uint8_t zone_of(deluge::midi::Device& cable, uint8_t channel) {
-	return static_cast<uint8_t>(::channelOrZone(cable.group().zones(deluge::midi::Direction::In), channel));
+	return static_cast<uint8_t>(::channelOrZone(cable.expression_config().zones(deluge::midi::Direction::In), channel));
 }
 
 /// @brief The `UiEvent` `ShellHostUI::noteOnReceivedForMidiLearn` builds (`gui/ui/shell_host_ui.cpp`).
@@ -483,13 +492,14 @@ struct CableDefaults {
 	int32_t velocity;
 	uint8_t bend;
 	CableDefaults(deluge::midi::Device& c, uint8_t ch, int32_t v, uint8_t b)
-	    : cable(c), channel(ch), velocity(c.settings().velocity_to_level), bend(channelBendRange(c.group(), ch)) {
+	    : cable(c), channel(ch), velocity(c.settings().velocity_to_level),
+	      bend(channelBendRange(c.expression_config(), ch)) {
 		cable.settings().velocity_to_level = v;
-		cable.group().expression(deluge::midi::Direction::In).set_channel_bend_range(ch, b);
+		cable.expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(ch, b);
 	}
 	~CableDefaults() {
 		cable.settings().velocity_to_level = velocity;
-		cable.group().expression(deluge::midi::Direction::In).set_channel_bend_range(channel, bend);
+		cable.expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(channel, bend);
 	}
 	CableDefaults(const CableDefaults&) = delete;
 	CableDefaults& operator=(const CableDefaults&) = delete;
@@ -1084,7 +1094,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		currentUIMode = UI_MODE_MIDI_LEARN;
 		learn.thing_pressed(LearnTarget::section(5), true);
 		bool thru = false;
-		deluge::test::received::note(deluge::midi::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
+		deluge::test::received::note(deluge::test::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
 		expect(Learned::of(slot).cable).to_equal(&cables().a);
 		expect(Learned::of(slot).channel_or_zone).to_equal(zone_of(cables().a, 3));
 		expect(Learned::of(slot).note_or_cc).to_equal(64);
@@ -1132,7 +1142,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
 		learn.thing_pressed(LearnTarget::section(6), true);
 		bool thru = false;
-		deluge::test::received::cc(deluge::midi::group_of(cables().a), 2, 74, 100, &thru);
+		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);
 		expect(Learned::of(slot).cable).to_equal(&cables().a);
 		// The `IS_A_CC` bias is applied by the learn itself, not by the dispatcher -- so it must appear from
 		// `cc_received`, and NOT from the transport. `UiEvent::channel` carries the raw zone.
@@ -1540,10 +1550,10 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		const uint8_t main_before = zoneBendRange(cables().a.group(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
-		const uint8_t finger_before = zoneBendRange(cables().a.group(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
+		const uint8_t main_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
+		const uint8_t finger_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
 		actionLogger.deleteAllLogs();
 
 		LearnRig rig;
@@ -1560,8 +1570,8 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRangeMPE"))
 		    .to_equal(std::string{"24"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
-		cables().a.group().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
+		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
 		currentSong = saved;
 	});
 
@@ -1600,7 +1610,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
-		deluge::midi::ExpressionInput& input = cables().a.group().expression(deluge::midi::Direction::In);
+		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
 		input.set_zone_bend_range(deluge::midi::Zone::Upper, deluge::midi::BendRangeKind::Member, 9);
@@ -1646,7 +1656,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		        : std::string{};
 		// Channel 0 + IS_A_CC names no channel or zone of the cable's. Plant a range in every place it could be
 		// mistaken for (channel 0's own range and both zones' finger ranges), so a misread would show.
-		deluge::midi::ExpressionInput& input = cables().a.group().expression(deluge::midi::Direction::In);
+		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_channel_bend_range(0, 9);
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
@@ -1690,6 +1700,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		clone_onto(arranged);
 		arranged->setSection(255);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		expect(deluge::edits::writes::insert(ctx, *synth, arranged, 0, arranged->loopLength()).has_value())
 		    .to_be_true();
 		expect(arranged->isArrangementOnlyClip()).to_be_true();

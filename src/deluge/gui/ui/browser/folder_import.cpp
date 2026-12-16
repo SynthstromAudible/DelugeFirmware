@@ -43,6 +43,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "music/pitch.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -303,7 +304,7 @@ bool FolderImport::step() {
 			return false;
 		}
 		if (pitchSample_->midiNote != MIDI_NOTE_ERROR) {
-			pitchSample_->midiNote -= 12;
+			pitchSample_->midiNote = deluge::music::shift_octaves(pitchSample_->midiNote, -1);
 			prevNote_ = pitchSample_->midiNote;
 		}
 		cursor_++;
@@ -750,14 +751,14 @@ bool FolderImport::finishMulti() {
 			// Correct earlier ones?
 			if (whichSampleIsAnOctaveUp * 2 < numSamples) {
 				for (int32_t s = 0; s < whichSampleIsAnOctaveUp; s++) {
-					sortArea[s]->midiNote += 12;
+					sortArea[s]->midiNote = deluge::music::shift_octaves(sortArea[s]->midiNote, 1);
 				}
 			}
 
 			// Or correct later ones?
 			else {
 				for (int32_t s = whichSampleIsAnOctaveUp; s < numSamples; s++) {
-					sortArea[s]->midiNote -= 12;
+					sortArea[s]->midiNote = deluge::music::shift_octaves(sortArea[s]->midiNote, -1);
 				}
 			}
 		}

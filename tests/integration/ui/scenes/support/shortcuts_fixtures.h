@@ -35,7 +35,7 @@ namespace deluge::ui::scenes::spec::shortcuts {
 ///        model-independent names, so the layouts are read at FREEVERB.
 struct FreeverbModel {
 	deluge::effects::ReverbModel saved = AudioEngine::reverb.model();
-	FreeverbModel() { AudioEngine::setReverbModel(deluge::effects::ReverbModel::FREEVERB); }
+	FreeverbModel() { AudioEngine::setReverbModel(deluge::effects::ReverbModel::Freeverb); }
 	~FreeverbModel() { AudioEngine::setReverbModel(saved); }
 	FreeverbModel(const FreeverbModel&) = delete;
 	FreeverbModel& operator=(const FreeverbModel&) = delete;

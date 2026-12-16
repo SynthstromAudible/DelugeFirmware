@@ -1,19 +1,20 @@
 #include "music/accidentals.h"
 
-#include "music/degree_letters.h"
+#include "music/western/degree_letters.h"
 
 #include <cstdlib>
+#include <optional>
 
 namespace deluge::music {
 
-int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const SpelledKey& key) {
+int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const western::SpelledKey& key) {
 	if (!marker.is_derived()) {
 		return pitch + marker.semitones_to_anchor();
 	}
 	return key.display_anchor(pitch);
 }
 
-AnchorMarker marker_for(int32_t pitch, int32_t anchor, const SpelledKey& new_key) {
+AnchorMarker marker_for(int32_t pitch, int32_t anchor, const western::SpelledKey& new_key) {
 	if (anchor == new_key.display_anchor(pitch)) {
 		return AnchorMarker::derived();
 	}
@@ -26,9 +27,10 @@ AnchorMarker marker_for(int32_t pitch, int32_t anchor, const SpelledKey& new_key
 namespace {
 
 /// Every note moves with its anchor's degree letter.
-NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const LetterMapping& mapping) {
+NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                          const western::LetterMapping& mapping) {
 	const int32_t anchor = lineage_anchor(pitch, marker, old_key);
-	const uint8_t anchor_interval = old_key.key.intervalOf(anchor);
+	const uint8_t anchor_interval = old_key.key.interval_of(anchor);
 
 	// The anchor's letter, and the interval its shift is measured from. An anchor which is a note of the source scale
 	// (or a kept one, remembering its letter) is measured from itself; any other is an alteration of the major
@@ -46,7 +48,7 @@ NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 	}
 	else {
 		letter = spell_letter(anchor_interval, mapping.source_spelling);
-		reference = major_note(letter);
+		reference = western::major_note(letter);
 	}
 
 	const std::optional<uint8_t> primary = mapping.target_primary[letter];
@@ -95,7 +97,8 @@ NoteDestination by_letter(int32_t pitch, AnchorMarker marker, const SpelledKey& 
 }
 
 /// Nothing moves; only the scale around the notes changes.
-NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, NoteSet target_scale) {
+NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                              PitchClassSet target_scale) {
 	// A marked note keeps its marker, as the anchor it names is the one it hangs off.
 	if (!marker.is_derived()) {
 		return {.pitch = pitch, .anchor = lineage_anchor(pitch, marker, old_key)};
@@ -106,44 +109,45 @@ NoteDestination keeping_pitch(int32_t pitch, AnchorMarker marker, const SpelledK
 	// themselves, so those which land outside the new key come back to it unmarked.
 	const int32_t derived_anchor = old_key.display_anchor(pitch);
 	const bool anchor_stays = derived_anchor != pitch
-	                          && !target_scale.has(static_cast<int8_t>(old_key.key.intervalOf(pitch)))
-	                          && target_scale.has(static_cast<int8_t>(old_key.key.intervalOf(derived_anchor)));
+	                          && !target_scale.contains(static_cast<int8_t>(old_key.key.interval_of(pitch)))
+	                          && target_scale.contains(static_cast<int8_t>(old_key.key.interval_of(derived_anchor)));
 	return {.pitch = pitch, .anchor = anchor_stays ? derived_anchor : pitch};
 }
 
-/// Each degree of the old key shifts by change[degree] semitones.
-NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
-                          AccidentalHandling handling) {
-	const MusicalKey& key = old_key.key;
+/// Each degree of the old key shifts by its offset in steps.
+NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                          const ScaleChange& change, AccidentalHandling handling) {
+	const Key& key = old_key.key;
 	int32_t anchor = lineage_anchor(pitch, marker, old_key);
 
-	const bool is_own_in_key_anchor = anchor == pitch && is_in_key(key, pitch);
+	const bool is_own_in_key_anchor = anchor == pitch && western::is_in_key(key, pitch);
 	if (!is_own_in_key_anchor) {
 		if (handling == AccidentalHandling::KeepPitch) {
 			// Keeps its pitch; the anchor is remembered even if no longer in the key (see the file comment)
 			return {.pitch = pitch, .anchor = anchor};
 		}
-		if (!marker.is_derived() && !is_in_key(key, anchor)) {
+		if (!marker.is_derived() && !western::is_in_key(key, anchor)) {
 			// A stale marker (its anchor is no longer in the key): ignore it and derive from the pitch
 			anchor = old_key.display_anchor(pitch);
 		}
 	}
-	if (!is_in_key(key, anchor)) {
+	const std::optional<uint8_t> degree = key.degree_of(anchor);
+	if (!degree) {
 		return {.pitch = pitch, .anchor = pitch}; // no anchor to follow
 	}
-	const int32_t new_anchor = anchor + change[static_cast<uint8_t>(key.degreeOf(anchor))];
+	const int32_t new_anchor = anchor + change.offset(*degree);
 	return {.pitch = new_anchor + (pitch - anchor), .anchor = new_anchor};
 }
 
 } // namespace
 
-NoteDestination destination(int32_t pitch, AnchorMarker marker, const SpelledKey& old_key, const ScaleChange& change,
-                            AccidentalHandling handling) {
-	if (change.letter_mapping) {
-		return by_letter(pitch, marker, old_key, *change.letter_mapping);
+NoteDestination destination(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
+                            const ScaleChange& change, AccidentalHandling handling) {
+	if (change.letter_mapping()) {
+		return by_letter(pitch, marker, old_key, *change.letter_mapping());
 	}
 	if (change.is_identity()) {
-		return keeping_pitch(pitch, marker, old_key, change.target);
+		return keeping_pitch(pitch, marker, old_key, change.target());
 	}
 	return by_degree(pitch, marker, old_key, change, handling);
 }

@@ -95,7 +95,7 @@ char const* getPatchedParamShortName(ParamType type, const deluge::model::Effect
 	return getPatchedParamShortName(type, filter.lpf_mode, filter.hpf_mode);
 }
 
-char const* getPatchedParamShortName(ParamType type, deluge::effects::FilterMode lpf, deluge::effects::FilterMode hpf) {
+char const* getPatchedParamShortName(ParamType type, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf) {
 	return l10n::patched_param_short_name_at(type, lpf, hpf).data();
 }
 
@@ -114,8 +114,7 @@ char const* getParamDisplayName(Kind kind, int32_t p, const deluge::model::Effec
 	return getParamDisplayName(kind, p, filter.lpf_mode, filter.hpf_mode);
 }
 
-char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::FilterMode lpf,
-                                deluge::effects::FilterMode hpf) {
+char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf) {
 	return l10n::param_name_at(kind, static_cast<uint32_t>(p), lpf, hpf).data();
 }
 

@@ -170,7 +170,7 @@ std::string soundIncoherence(::Sound& sound, ::Song& song, CoherenceChecks check
 	if (checks.controls) {
 		const std::optional<deluge::project::ControlsAddress> owner = deluge::bridge::controlsAddressOf(sound);
 		const std::vector<deluge::project::ControllerMapping>* controls =
-		    owner ? song.project.resolveControls(*owner) : nullptr;
+		    owner ? song.project.controls(*owner) : nullptr;
 		if (controls == nullptr || *controls != deluge::bridge::controlsOf(sound)) {
 			return "controls";
 		}
@@ -253,8 +253,8 @@ std::string chainIncoherence(::Song& song) {
 			}
 		}
 	}
-	if (const std::string d = chainDifference(*song.live.master_channel.effectsOwner(), song.project.master_effects,
-	                                          song.getInputTickMagnitude());
+	if (const std::string d = chainDifference(*song.live.master_channel.effectsOwner(),
+	                                          *song.project.master_effects.get(), song.getInputTickMagnitude());
 	    !d.empty()) {
 		return "master effects: " + d;
 	}
@@ -470,10 +470,10 @@ std::string topology_incoherence(::Song& song) {
 	const deluge::project::Topology& topology = song.project.topology;
 	size_t i = 0;
 	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next, ++i) {
-		if (i >= topology.tracks.size()) {
+		if (i >= topology.track_count()) {
 			return "tracks: the song has more outputs than recorded tracks";
 		}
-		const deluge::project::Track& track = topology.tracks[i];
+		const deluge::project::Track& track = topology.tracks()[i];
 		if (!output->id() || track.id != deluge::project::TrackId{*output->id()}) {
 			return mismatch("tracks", i);
 		}
@@ -489,11 +489,11 @@ std::string topology_incoherence(::Song& song) {
 			return what;
 		}
 	}
-	if (i != topology.tracks.size()) {
+	if (i != topology.track_count()) {
 		return "tracks: more recorded tracks than the song has outputs";
 	}
 	std::set<deluge::project::InstanceId> instance_ids;
-	for (const deluge::project::Track& track : topology.tracks) {
+	for (const deluge::project::Track& track : topology.tracks()) {
 		for (const deluge::project::Instance& instance : track.instances) {
 			if (!instance_ids.insert(instance.id).second) {
 				return "instances: id " + std::to_string(std::to_underlying(instance.id)) + " is held twice";

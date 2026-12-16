@@ -34,11 +34,11 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/sync.h"
-#include "music/musical_key.h"
-#include "music/note_set.h"
-#include "music/preset_scales.h"
+#include "music/key.h"
+#include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/scale_mapper.h"
+#include "music/scales.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
@@ -170,14 +170,15 @@ public:
 	// Scale-related methods
 
 	/// Changes to next applicable scale.
-	deluge::music::Scale cycleThroughScales(DetachedRowsSink* sink = nullptr);
+	deluge::music::ScaleChoice cycleThroughScales(DetachedRowsSink* sink = nullptr);
 	/// Returns current scale
-	/// Changes to requested scale, will return the scale if successfull, or NO_SCALE if change
+	/// Changes to requested scale, will return the scale if successful, or nothing if the change
 	/// could not be completed.
-	deluge::music::Scale setScale(deluge::music::Scale newScale, DetachedRowsSink* sink = nullptr);
+	std::optional<deluge::music::ScaleChoice> setScale(deluge::music::ScaleChoice newScale,
+	                                                   DetachedRowsSink* sink = nullptr);
 	/// Changes scale to the requested notes. Returns true if successful. If the notes are not a preset
 	/// scale, defines the scale as the new user scale.
-	bool setScaleNotes(deluge::music::NoteSet newScale, DetachedRowsSink* sink = nullptr);
+	bool setScaleNotes(deluge::music::PitchClassSet newScale, DetachedRowsSink* sink = nullptr);
 	/// Learns a user scale from notes in scale mode clips.
 	/// Returns true if the song has a user scale.
 	/// Sets root note of key. If the previous scale no longer fits, changes to a new implied scale, which
@@ -187,14 +188,14 @@ public:
 	/// accidentals, and the scale is kept whenever the notes counted fit it (even a user scale), so entering scale mode
 	/// does not change the scale. The clip's scroll is left to the caller.
 	void setRootNoteForClipEnteringScaleMode(int32_t newRootNote, InstrumentClip& clip);
-	/// Returns a NoteSet with every pitch in use in scale mode clips, accidentals included, as intervals above the
-	/// root.
-	deluge::music::NoteSet notesInScaleModeClips();
-	/// Returns a NoteSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
+	/// Returns a PitchClassSet with every pitch in use in scale mode clips, accidentals included, as intervals above
+	/// the root.
+	deluge::music::PitchClassSet notesInScaleModeClips();
+	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
 	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
-	deluge::music::NoteSet anchorsInScaleModeClips(const deluge::music::MusicalKey& lineageKey,
-	                                               InstrumentClip* clipToSkip = nullptr);
+	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
+	                                                     InstrumentClip* clipToSkip = nullptr);
 
 	void setTempoFromNumSamples(double newTempoSamples, bool shouldLogAction);
 	void setupDefault();
@@ -332,7 +333,7 @@ public:
 	///
 	/// Idempotent: returns early if already bound. Mints a durable id via generateNewDrumId() only if the drum has
 	/// none, then gets or creates the drum's DocDrum in project.drum_structure, seeds it from the engine drum, and
-	/// points docDrum_ at it. Called per drum from assignMissingIds (load) and Kit::addDrum (runtime).
+	/// binds it to the song's model. Called per drum from assignMissingIds (load) and Kit::addDrum (runtime).
 	///
 	/// @param drum The drum to bind.
 	/// @param arrive Whether a drum added to a running song brings what its load made now (its files, its bindings);
@@ -362,7 +363,8 @@ public:
 	///
 	/// Idempotent: returns early if already bound. Mints a durable id via generateNewOutputId() only if the output
 	/// has none, then gets or creates the output's DocOutput in project.output_structure, seeds it via
-	/// Output::seedDocOutputIdentity(), and points docOutput_ at it. Called per output from assignMissingIds (load).
+	/// Output::seedDocOutputIdentity(), and binds it to the song's model. Called per output from assignMissingIds
+	/// (load).
 	///
 	/// @param output The output to bind.
 	void adoptOutput(Output* output);

@@ -35,19 +35,25 @@
 MIDIDrum::MIDIDrum() : NonAudioDrum(DrumType::MIDI) {
 }
 
-// Reads the note from the authoritative DOM record (the drum is bound before any read — adopt precedes tag reads at
-// load; runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
+// The engine's copy of the record's note (the drum is bound before any read: adopt precedes tag reads at load;
+// runtime drums bind on addDrum). The ALPHA guard makes any stray unbound read fail loudly.
 uint8_t MIDIDrum::note() const {
-	if (ALPHA_OR_BETA_VERSION && docDrum_ == nullptr) {
+	if (ALPHA_OR_BETA_VERSION && model() == nullptr) {
 		FREEZE_WITH_ERROR("Dr3T");
 	}
-	return docDrum_->note;
+	return note_;
 }
 
-// The write funnel for the note — writes the authoritative `DocDrum::note` (the drum is bound before any write).
-// modChange writes `docDrum_->note` in place through a raw `uint8_t*`.
 void MIDIDrum::setNote(uint8_t newNote) {
-	docDrum_->note = newNote;
+	writeDoc()->note = newNote;
+	note_ = newNote;
+}
+
+void MIDIDrum::projectRecord() {
+	NonAudioDrum::projectRecord();
+	if (const deluge::project::DocDrum* record = doc()) {
+		note_ = record->note;
+	}
 }
 
 void MIDIDrum::noteOn(ModelStackWithThreeMainThings* modelStack, uint8_t velocity, int16_t const* mpeValues,
@@ -164,8 +170,7 @@ bool MIDIDrum::modEncoderAction(ModelStackWithThreeMainThings* modelStack, int8_
 	}
 	if ((getCurrentUI()->getUIContextType() == UIType::INSTRUMENT_CLIP) && (currentUIMode == UI_MODE_AUDITIONING)
 	    && whichModEncoder == 1) {
-		// modChange writes the authoritative DOM scalar in place (`value` points at docDrum_->note).
-		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &docDrum_->note, 128);
+		return modChange(modelStack, offset, &noteEncoderCurrentOffset, &deluge::project::DocDrum::note, 128);
 	}
 	return false;
 }

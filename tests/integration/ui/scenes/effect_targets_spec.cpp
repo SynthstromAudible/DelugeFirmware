@@ -32,7 +32,8 @@
 #include <vector>
 
 using namespace deluge::ui::scenes;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 using deluge::project::ChainAddress;
 using deluge::ui::scenes::bind::ChainOwner;
 using deluge::ui::scenes::bind::Target;
@@ -61,7 +62,7 @@ void write_notch(const MenuContext& ctx) {
 	write(ctx, "lpfMode", menu_of("lpfMode", "SVF_Notch"));
 }
 
-FilterMode lpf_of(deluge::model::LaneOwner owner) {
+LpfMode lpf_of(deluge::model::LaneOwner owner) {
 	return deluge::model::effects_owner_of(owner)->effects().filter.lpf_mode;
 }
 
@@ -85,9 +86,9 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		expect(ctx.addresses.slot.has_value()).to_be_true();
 		expect(ctx.addresses.chain.has_value()).to_be_false();
-		const FilterMode master = lpf_of(&f.song->live.master_channel);
+		const LpfMode master = lpf_of(&f.song->live.master_channel);
 		write_notch(ctx);
-		expect(lpf_of(static_cast<SoundInstrument*>(f.instrument))).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(static_cast<SoundInstrument*>(f.instrument))).to_equal(LpfMode::SvfNotch);
 		expect(lpf_of(&f.song->live.master_channel)).to_equal(master);
 	});
 
@@ -98,9 +99,9 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		expect(ctx.addresses.slot.has_value()).to_be_true();
 		expect(ctx.addresses.chain.has_value()).to_be_false();
-		const FilterMode chain = lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song));
+		const LpfMode chain = lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song));
 		write_notch(ctx);
-		expect(lpf_of(drum)).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(drum)).to_equal(LpfMode::SvfNotch);
 		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song))).to_equal(chain);
 	});
 
@@ -112,12 +113,12 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		expect(ctx.addresses.slot.has_value()).to_be_false();
 		expect(ctx.addresses.chain).to_equal(std::optional{output_chain(*kit)});
 		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::Kit);
-		const FilterMode row = lpf_of(drum);
+		const LpfMode row = lpf_of(drum);
 		write_notch(ctx);
-		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song))).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*kit), *f.song))).to_equal(LpfMode::SvfNotch);
 		expect(chain_coherent(*f.song, output_chain(*kit))).to_be_true();
 		expect(lpf_of(drum)).to_equal(row);
-		expect(lpf_of(&f.song->live.master_channel)).not_().to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(&f.song->live.master_channel)).not_().to_equal(LpfMode::SvfNotch);
 	});
 
 	it("writes an audio track's chain", _ {
@@ -126,9 +127,9 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		expect(ctx.addresses.chain).to_equal(std::optional{output_chain(*f.output)});
 		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::AudioTrack);
 		write_notch(ctx);
-		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*f.output), *f.song))).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(deluge::bridge::chain_owner_at(output_chain(*f.output), *f.song))).to_equal(LpfMode::SvfNotch);
 		expect(chain_coherent(*f.song, output_chain(*f.output))).to_be_true();
-		expect(lpf_of(&f.song->live.master_channel)).not_().to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(&f.song->live.master_channel)).not_().to_equal(LpfMode::SvfNotch);
 	});
 
 	it("writes the master's chain from the song root", _ {
@@ -136,9 +137,9 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(nullptr), 0, false, true, false, false);
 		expect(ctx.addresses.chain).to_equal(std::optional{ChainAddress{.kind = ChainAddress::Kind::SONG}});
 		expect(ctx.addresses.chain_owner).to_equal(ChainOwner::Song);
-		const FilterMode synth = lpf_of(static_cast<SoundInstrument*>(f.instrument));
+		const LpfMode synth = lpf_of(static_cast<SoundInstrument*>(f.instrument));
 		write_notch(ctx);
-		expect(lpf_of(&f.song->live.master_channel)).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(&f.song->live.master_channel)).to_equal(LpfMode::SvfNotch);
 		expect(chain_coherent(*f.song, ChainAddress{.kind = ChainAddress::Kind::SONG})).to_be_true();
 		expect(lpf_of(static_cast<SoundInstrument*>(f.instrument))).to_equal(synth);
 	});
@@ -151,7 +152,7 @@ describe effect_targets("an effect target's write reaches the owner its menu nam
 		expect(std::get<deluge::model::MasterChannel*>(deluge::ui::scenes::spec::menu_engine(ctx, *f.song).mod)).to_equal(&f.song->live.master_channel);
 		expect(ctx.addresses.chain).to_equal(std::optional{ChainAddress{.kind = ChainAddress::Kind::SONG}});
 		write_notch(ctx);
-		expect(lpf_of(&f.song->live.master_channel)).to_equal(FilterMode::SVF_NOTCH);
+		expect(lpf_of(&f.song->live.master_channel)).to_equal(LpfMode::SvfNotch);
 	});
 
 	it("recomputes the reverb after a sidechain timing write on any owner, and not after a filter write", _ {

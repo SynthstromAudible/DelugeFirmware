@@ -2,6 +2,8 @@
 /// @file
 /// @brief The keyboard's pads and the notes they play: the held pads, and the notes a layout turns them into.
 
+#include "music/pitch.h"
+
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -14,7 +16,7 @@ inline constexpr uint8_t kMaxPressedPads = 10;
 /// @brief How many notes a layout plays at once (chords included).
 inline constexpr uint8_t kMaxActiveNotes = 10;
 /// @brief The keyboard's note range: 0 to twelve octaves.
-inline constexpr uint8_t kHighestKeyboardNote = 12 * 12;
+inline constexpr uint8_t kHighestKeyboardNote = music::octave_steps(12);
 
 /// @brief A held pad.
 struct PressedPad {

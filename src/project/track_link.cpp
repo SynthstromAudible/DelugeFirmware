@@ -20,7 +20,7 @@ std::optional<uint32_t> output_of(const Song& song, const OwnerId& owner) {
 		}
 		return std::nullopt;
 	case OwnerId::Kind::DRUM:
-		for (const Track& track : song.topology.tracks) {
+		for (const Track& track : song.topology.tracks()) {
 			if (track.device.kit && std::ranges::contains(track.device.kit->rows, KitRowId{owner.id}, &KitRow::id)) {
 				return static_cast<uint32_t>(track.id);
 			}

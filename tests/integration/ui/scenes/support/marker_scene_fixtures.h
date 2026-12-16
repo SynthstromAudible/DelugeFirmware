@@ -10,6 +10,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "peak_seed.h"
+#include "project/lane_write_scope.h"
 #include "project/sample_marker.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -138,13 +139,15 @@ struct Rig {
 
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{}, ShellConfig{}) {
+		const deluge::project::LaneWriteScope seed1{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		deluge::ui::scenes::spec::make_current(
 		    song.song); // the app's ports and waveforms resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
-		deluge::test::set(*sound->state_, "osc1/type", "sample");
-		deluge::test::set(*sound->state_, "osc1/loopMode", "1"); // ONCE
-		deluge::test::set(*sound->state_, "osc1/reversed", "0");
+		deluge::test::set(sound->writeRecord().state(), "osc1/type", "sample");
+		deluge::test::set(sound->writeRecord().state(), "osc1/loopMode", "1"); // ONCE
+		deluge::test::set(sound->writeRecord().state(), "osc1/reversed", "0");
 		sound->deriveConfig();
 		range = static_cast<MultisampleRange*>(sound->getOrCreateFirstRange(0));
 		range->sampleHolder.audioFile = sample;
@@ -185,6 +188,8 @@ struct Rig {
 	/// @brief Open the editor on @p marker, the way `LoopPoint::beginSession` does.
 	/// @param sound_writes Where the scene's sound edits go; the app's when null.
 	void open(deluge::project::SampleMarker marker, bind::SoundWrites* sound_writes = nullptr) {
+		const deluge::project::LaneWriteScope seed2{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		// Examples set the holder by hand before opening; record it as a load would, since an Edit starts from the
 		// record.
 		deluge::bridge::recordLoadedSound(*sound, *song.song);
@@ -210,6 +215,8 @@ struct Rig {
 	/// @brief Close the editor and open it again on @p marker at range @p range_index, seeding nothing: it opens with
 	///        what the view-state store kept.
 	void reopen(deluge::project::SampleMarker marker, int16_t range_index) {
+		const deluge::project::LaneWriteScope seed3{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
@@ -232,6 +239,8 @@ struct Rig {
 	/// @brief Open the menu at the sample start item, whose entry opens the editor over it: a shortcut's real door.
 	/// @param root_is_automation Whether the root under the menu is the automation view, as the host's opener says.
 	void open_through_menu(bool root_is_automation = false) {
+		const deluge::project::LaneWriteScope seed4{
+		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
 		deluge::bridge::recordLoadedSound(*sound, *song.song);
 		(void)menu::assign_node_ids(menu::nodes::kAllRoots);
 		MenuContext c = ctx();

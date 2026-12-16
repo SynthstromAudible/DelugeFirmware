@@ -531,7 +531,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 		edits::Context ctx{*currentSong, currentSong->project};
 		for (Drum* drum : kit->drums()) {
 			const auto lane = drum->type == DrumType::SOUND ? bridge::laneAddressOf(*drum, *currentSong) : std::nullopt;
-			if (!lane || project::sound_routing(currentSong->project, *lane) == nullptr) {
+			if (!lane || project::sound_routing(std::as_const(currentSong->project), *lane) == nullptr) {
 				continue;
 			}
 			const project::SettingAddress address{project::SettingGroupId::SOUND_ROUTING, *lane};

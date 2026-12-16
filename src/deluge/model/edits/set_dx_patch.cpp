@@ -13,7 +13,7 @@
 namespace deluge::edits {
 
 Error SetDxPatch::apply(Context& ctx) {
-	deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
+	const deluge::project::InstrumentSlot* slot = ctx.model.resolveSlot(slot_);
 	::Sound* sound = deluge::bridge::soundAt(ctx.song, slot_);
 	if (slot == nullptr || sound == nullptr || sound->getSynthMode() != SynthMode::Dx7) {
 		return Error::UNSPECIFIED;

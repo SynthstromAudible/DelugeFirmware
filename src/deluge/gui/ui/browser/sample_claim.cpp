@@ -106,7 +106,7 @@ void openGate() {
 
 void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName) {
 	// A one-shot that looks like a kick sends to the sidechain. Otherwise, no change.
-	if (deluge::instruments::classic::sample_playback(*drum->state_,
+	if (deluge::instruments::classic::sample_playback(drum->state(),
 	                                                  static_cast<deluge::instruments::classic::SourceId>(s))
 	            .repeat_mode
 	        == SampleRepeatMode::Once
@@ -394,7 +394,7 @@ bool SampleClaim::stepDecideSample() {
 	// If time stretching or looping on (or we just decided to do single-cycle, above), leave that the case
 	if (const SampleRepeatMode repeatMode =
 	        deluge::instruments::classic::sample_playback(
-	            *current_.target.sound->state_,
+	            current_.target.sound->state(),
 	            static_cast<deluge::instruments::classic::SourceId>(current_.target.sourceIndex))
 	            .repeat_mode;
 	    repeatMode == SampleRepeatMode::Stretch || repeatMode == SampleRepeatMode::Loop) {}

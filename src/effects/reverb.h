@@ -121,12 +121,12 @@ public:
 	/// @brief The return's level for a block of @p frames: while the depth is non-zero the duck takes @p hit and
 	/// advances, whether or not the reverb then renders; at depth 0 it holds still and the level is 2^29.
 	/// @param frames The block's length.
-	/// @param hit The hit pending for this block, Q31; 0 for none.
+	/// @param hit The hit pending for this block; 0 for none.
 	/// @param state The attack, release and sync in effect, read at every block so a menu's edit takes effect at the
 	/// next.
 	/// @param tick_inverse The playback handler's getTimePerInternalTickInverse(); read only while @ref return_ducks.
 	/// @return The return's level, 2^29 (a quarter) unducked.
-	[[nodiscard]] dsp::Q<31> return_level(uint32_t frames, int32_t hit, const SidechainState& state,
+	[[nodiscard]] dsp::Q<31> return_level(uint32_t frames, dsp::Q<31> hit, const SidechainState& state,
 	                                      uint32_t tick_inverse);
 
 	/// @brief The return's sidechain.
@@ -161,8 +161,8 @@ private:
 	Memory memory_;
 	dsp::Mono<Freeverb> freeverb_;
 	dsp::Mono<Plate> plate_;
-	ReverbModel model_ = ReverbModel::FREEVERB;    ///< The render's.
-	ReverbModel prepared_ = ReverbModel::FREEVERB; ///< The changing tier's, until commit hands it to the render.
+	ReverbModel model_ = ReverbModel::Freeverb;    ///< The render's.
+	ReverbModel prepared_ = ReverbModel::Freeverb; ///< The changing tier's, until commit hands it to the render.
 	/// Set by begin_change and cleared by commit, both inside an excluded section, so the render reads it with no
 	/// writer running; while set, the render reads nothing else.
 	bool rebuilding_ = false;

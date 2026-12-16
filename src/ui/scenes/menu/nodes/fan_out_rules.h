@@ -26,7 +26,7 @@ inline constexpr auto kRingable = [] {
 	}
 	return types;
 }();
-/// The stored index of choice @p word of effect row @p path (a filter's Off is not its FilterMode's number).
+/// The stored index of choice @p word of effect row @p path (a filter's Off is not its mode's number).
 constexpr int32_t effect_choice(std::string_view path, std::string_view word) {
 	const plugin::SettingInfo& row = *plugin::find_setting(effects::kEffectSettings, path);
 	for (size_t i = 0; i < row.choices.size(); ++i) {

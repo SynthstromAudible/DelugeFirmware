@@ -159,7 +159,8 @@ template <typename Document>
 std::optional<int64_t> decode_output(const NamedChild& output, Document& document, IdMinter& outputIds,
                                      IdMinter& drumIds, int32_t magnitude, const FirmwareVersion& firmware,
                                      const CodecPlugins& plugins) {
-	SongDocument::OutputEntry entry{.id = outputIds.id_of(*output.node), .element = std::string(output.name)};
+	SongDocument::OutputEntry entry{
+	    .id = outputIds.id_of(*output.node), .element = std::string(output.name), .drums = {}};
 	DocOutput& record = document.outputs[entry.id] = new_output(output.name);
 	(void)decode_identity(*output.node, output.name, record);
 	// The source is read only for a track whose channel is a specific track: the file writes an index either way.
@@ -173,7 +174,8 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 			record.instrument = InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
 			                                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
 			                                   .routing = decode_routing(*output.node),
-			                                   .tick_magnitude = magnitude};
+			                                   .tick_magnitude = magnitude,
+			                                   .extras = {}};
 		}
 		if (const Value* arp = output.node->find("arpeggiator")) {
 			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
@@ -213,7 +215,8 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 					    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
 					                   .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
 					                   .routing = decode_routing(*drum.node),
-					                   .tick_magnitude = magnitude};
+					                   .tick_magnitude = magnitude,
+					                   .extras = {}};
 				}
 				if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
 					drumRecord.controls = decode_controls(*drum.node, *naming);
@@ -234,6 +237,120 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 	return recordingIndex;
 }
 
+/// The ids a song's elements take: what the file gives, the rest minted after the largest of their kind.
+struct SongIds {
+	IdMinter clips;
+	IdMinter outputs;
+	IdMinter drums;
+};
+
+/// Sees the ids @p clip_lists' clips and @p outputs (and their drums) give, before any is minted.
+void see_ids(std::initializer_list<const std::vector<NamedChild>*> clip_lists, const std::vector<NamedChild>& outputs,
+             SongIds& ids) {
+	for (const std::vector<NamedChild>* list : clip_lists) {
+		for (const NamedChild& clip : *list) {
+			if (is_clip_element(clip.name) && clip.node->isMap()) {
+				ids.clips.see(*clip.node);
+			}
+		}
+	}
+	for (const NamedChild& output : outputs) {
+		if (is_output_element(output.name) && output.node->isMap()) {
+			see_output(*output.node, ids.outputs, ids.drums);
+		}
+	}
+}
+
+/// Reads the song's outputs into @p document; an audio track that records from another, which the file names by its
+/// place, holds the other's id.
+void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_t magnitude,
+                    const FirmwareVersion& firmware, const CodecPlugins& plugins, SongDocument& document) {
+	std::vector<std::pair<uint32_t, int64_t>> recordingFrom; ///< an audio track's id, and its source's index
+	for (const NamedChild& output : outputs) {
+		if (!is_output_element(output.name) || !output.node->isMap()) {
+			continue;
+		}
+		if (auto index = decode_output(output, document, ids.outputs, ids.drums, magnitude, firmware, plugins)) {
+			recordingFrom.emplace_back(document.output_order.back().id, *index);
+		}
+	}
+	for (const auto& [id, index] : recordingFrom) {
+		if (index >= 0 && index < std::ssize(document.output_order)) {
+			document.outputs.at(id).recording_from_output_id = document.output_order[index].id;
+		}
+	}
+}
+
+/// Reads one clip element, a map, into @p document. It is a kit clip when a row has no `y` or it holds kit params.
+void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_ids, const DecodeContext& context,
+                 SongDocument& document) {
+	SongDocument::ClipEntry entry{.id = clip_ids.id_of(*clip.node),
+	                              .audio = clip.name == "audioClip",
+	                              .in_kit = false,
+	                              .arrangement_only = arrangement_only};
+	// A second clip with the same id decodes onto the first, as it always has
+	DocClip& record = document.clips[entry.id];
+	if (!decode(*clip.node, record) || (entry.audio && !decode(*clip.node, document.audio_clips[entry.id]))) {
+		return; // only an element that is no map fails, and the song passes maps only
+	}
+	decode_mappings(*clip.node, ClipOwner{entry.id}, document.mappings);
+	const Value* sync = clip.node->find("isSyncScaleClip");
+	if (sync == nullptr) {
+		sync = clip.node->find("isSyncScaleTrack");
+	}
+	if (auto scaling = int_of(sync); scaling && *scaling != 0) {
+		document.transport.sync_scaling_clip_id = entry.id;
+	}
+	if (const Value* rows = clip.node->find("noteRows")) {
+		int32_t minY = -32768;
+		bool everyRowHasY = true;
+		for (const Value* row : elements_named(*rows, "noteRow")) {
+			DocNoteRow& docRow = record.note_rows.emplace_back();
+			docRow.y = -32768; // a new row's place, before the file or the rows above it move it
+			docRow.sequence_direction = SequenceDirection::OBEY_PARENT;
+			// Only a row that is no map fails to read; it keeps a new row's values
+			const bool isMap = decode(*row, docRow, minY, context).has_value();
+			everyRowHasY = everyRowHasY && isMap && row->find("y") != nullptr;
+		}
+		entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
+	}
+	entry.in_kit = entry.in_kit || clip.node->find("kitParams") != nullptr;
+	if (!entry.in_kit) {
+		for (DocNoteRow& row : record.note_rows) {
+			row.kit_row.reset(); // only a kit clip's rows play a drum
+		}
+	}
+	if (arrangement_only) {
+		record.section = 255; // an arranger-only clip launches from no section
+	}
+	document.clip_order.push_back(entry);
+}
+
+/// Points each session macro the file named by place (@p legacy) at its clip or output; a launch or a cycle that names
+/// none is no macro.
+void resolve_session_macros(const LegacyMacroTargets& legacy, SongDocument& document) {
+	std::vector<uint32_t> sessionIds;
+	for (const SongDocument::ClipEntry& entry : document.clip_order) {
+		if (!entry.arrangement_only) {
+			sessionIds.push_back(entry.id);
+		}
+	}
+	for (size_t slot = 0; slot < document.arrangement.session_macros.size(); slot++) {
+		SessionMacro& m = document.arrangement.session_macros[slot];
+		if (auto index = legacy.clip_index[slot]; index && *index >= 0 && *index < std::ssize(sessionIds)) {
+			m.clip_id = sessionIds[*index];
+		}
+		if (auto index = legacy.output_index[slot];
+		    index && *index >= 0 && *index < std::ssize(document.output_order)) {
+			m.output_id = document.output_order[*index].id;
+		}
+		if ((m.kind == SessionMacroKind::CLIP_LAUNCH && !m.clip_id)
+		    || (m.kind == SessionMacroKind::OUTPUT_CYCLE && !m.output_id)) {
+			m.kind = SessionMacroKind::NO_MACRO;
+		}
+	}
+}
+
 } // namespace
 
 const SongDocument::ClipEntry* SongDocument::clip_entry(uint32_t id) const {
@@ -241,7 +358,7 @@ const SongDocument::ClipEntry* SongDocument::clip_entry(uint32_t id) const {
 	return it != clip_order.end() ? &*it : nullptr;
 }
 
-std::expected<SongDocument, LoadError> decode_song(const Value& root, const CodecPlugins& plugins) {
+std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource source, const CodecPlugins& plugins) {
 	if (!root.isMap()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
@@ -253,7 +370,9 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 	const DecodeContext context = decode_context(*song);
 	(void)decode(*song, document.transport);
 	(void)decode(*song, document.groove, context);
-	(void)decode(*song, document.scale);
+	if (auto read = decode(*song, source, music::built_in_scales(), document.scale); !read) {
+		return std::unexpected(read.error());
+	}
 	if (auto mode = int_of(song->find("activeModFunction"))) {
 		document.mod_knob_mode = static_cast<uint8_t>(*mode); // a byte, as the firmware reads it
 	}
@@ -274,109 +393,17 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, const Code
 	const Value* instruments = song->find("instruments");
 	const auto outputs = instruments != nullptr ? children(*instruments) : std::vector<NamedChild>{};
 
-	IdMinter clipIds;
-	IdMinter outputIds;
-	IdMinter drumIds;
+	SongIds ids;
+	see_ids({&sessionClips, &arrangementClips}, outputs, ids);
+	decode_outputs(outputs, ids, magnitude, context.firmware, plugins, document);
 	for (const auto* list : {&sessionClips, &arrangementClips}) {
 		for (const NamedChild& clip : *list) {
 			if (is_clip_element(clip.name) && clip.node->isMap()) {
-				clipIds.see(*clip.node);
+				decode_clip(clip, list == &arrangementClips, ids.clips, context, document);
 			}
 		}
 	}
-	for (const NamedChild& output : outputs) {
-		if (is_output_element(output.name) && output.node->isMap()) {
-			see_output(*output.node, outputIds, drumIds);
-		}
-	}
-
-	std::vector<std::pair<uint32_t, int64_t>> recordingFrom; ///< an audio track's id, and its source's index
-	for (const NamedChild& output : outputs) {
-		if (!is_output_element(output.name) || !output.node->isMap()) {
-			continue;
-		}
-		if (auto index = decode_output(output, document, outputIds, drumIds, magnitude, context.firmware, plugins)) {
-			recordingFrom.emplace_back(document.output_order.back().id, *index);
-		}
-	}
-
-	for (const auto* list : {&sessionClips, &arrangementClips}) {
-		const bool arrangementOnly = list == &arrangementClips;
-		for (const NamedChild& clip : *list) {
-			if (!is_clip_element(clip.name) || !clip.node->isMap()) {
-				continue;
-			}
-			SongDocument::ClipEntry entry{.id = clipIds.id_of(*clip.node),
-			                              .audio = clip.name == "audioClip",
-			                              .arrangement_only = arrangementOnly};
-			DocClip& record = document.clips[entry.id];
-			(void)decode(*clip.node, record);
-			decode_mappings(*clip.node, ClipOwner{entry.id}, document.mappings);
-			const Value* sync = clip.node->find("isSyncScaleClip");
-			if (sync == nullptr) {
-				sync = clip.node->find("isSyncScaleTrack");
-			}
-			if (auto scaling = int_of(sync); scaling && *scaling != 0) {
-				document.transport.sync_scaling_clip_id = entry.id;
-			}
-			if (const Value* rows = clip.node->find("noteRows")) {
-				int32_t minY = -32768;
-				bool everyRowHasY = true;
-				for (const Value* row : elements_named(*rows, "noteRow")) {
-					everyRowHasY = everyRowHasY && row->isMap() && row->find("y") != nullptr;
-					DocNoteRow& docRow = record.note_rows.emplace_back();
-					docRow.y = -32768; // a new row's place, before the file or the rows above it move it
-					docRow.sequence_direction = SequenceDirection::OBEY_PARENT;
-					(void)decode(*row, docRow, minY, context);
-				}
-				entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
-			}
-			entry.in_kit = entry.in_kit || clip.node->find("kitParams") != nullptr;
-			if (!entry.in_kit) {
-				for (DocNoteRow& row : record.note_rows) {
-					row.kit_row.reset(); // only a kit clip's rows play a drum
-				}
-			}
-			if (arrangementOnly) {
-				record.section = 255; // an arranger-only clip launches from no section
-			}
-			if (entry.audio) {
-				(void)decode(*clip.node, document.audio_clips[entry.id]);
-			}
-			document.clip_order.push_back(entry);
-		}
-	}
-
-	// An audio track records from another by its place in the file; the record holds the other's id.
-	for (const auto& [id, index] : recordingFrom) {
-		if (index >= 0 && index < std::ssize(document.output_order)) {
-			document.outputs.at(id).recording_from_output_id = document.output_order[index].id;
-		}
-	}
-
-	std::vector<uint32_t> sessionIds;
-	for (const SongDocument::ClipEntry& entry : document.clip_order) {
-		if (!entry.arrangement_only) {
-			sessionIds.push_back(entry.id);
-		}
-	}
-	for (size_t slot = 0; slot < document.arrangement.session_macros.size(); slot++) {
-		SessionMacro& m = document.arrangement.session_macros[slot];
-		if (auto index = legacy.clip_index[slot]) {
-			if (*index >= 0 && *index < std::ssize(sessionIds)) {
-				m.clip_id = sessionIds[*index];
-			}
-		}
-		if (auto index = legacy.output_index[slot]) {
-			if (*index >= 0 && *index < std::ssize(document.output_order)) {
-				m.output_id = document.output_order[*index].id;
-			}
-		}
-		if ((m.kind == SessionMacroKind::CLIP_LAUNCH && !m.clip_id)
-		    || (m.kind == SessionMacroKind::OUTPUT_CYCLE && !m.output_id)) {
-			m.kind = SessionMacroKind::NO_MACRO;
-		}
-	}
+	resolve_session_macros(legacy, document);
 	return document;
 }
 
@@ -386,7 +413,7 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 	const int32_t magnitude = song.transport.input_tick_magnitude();
 	append_entries(map, encode(song.transport));
 	append_entries(map, encode(song.groove, magnitude));
-	append_entries(map, encode(song.scale));
+	append_entries(map, encode(song.scale, music::built_in_scales()));
 	map.set("activeModFunction", Value::makeNumber(song.mod_knob_mode));
 	map.set("reverb", encode(song.reverb, magnitude));
 	map.set("sections", encode_sections(song.arrangement, song.mappings));

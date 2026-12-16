@@ -5,7 +5,8 @@
 #include <limits>
 
 using namespace deluge::instruments::classic;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 using LowPass = deluge::dsp::fixed::LowPassSlot;
 using HighPass = deluge::dsp::fixed::HighPassSlot;
 
@@ -16,8 +17,8 @@ constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 /// Facts whose filters are set but could not be heard: the low-pass open, the high-pass closed, neither morphed.
 SoundBlockFacts quiet() {
 	return {.has_filters = true,
-	        .lpf_mode = FilterMode::TRANSISTOR_24DB,
-	        .hpf_mode = FilterMode::HPLADDER,
+	        .lpf_mode = LpfMode::Transistor24dB,
+	        .hpf_mode = HpfMode::HpLadder,
 	        .lpf_morph = kMin,
 	        .lpf_freq = 0x7FFFFFFF,
 	        .hpf_morph = kMin,
@@ -51,7 +52,7 @@ describe block_values("a block's values", ${
 
 	it("runs the low-pass when driven, modulated, below its top or morphed", _{
 		SoundBlockFacts driven = quiet();
-		driven.lpf_mode = FilterMode::TRANSISTOR_24DB_DRIVE;
+		driven.lpf_mode = LpfMode::Transistor24dBDrive;
 		expect(lowRuns(driven)).to_equal(true);
 		expect(lowRuns(with([](SoundBlockFacts& f) { f.lpf_modulated = true; }))).to_equal(true);
 		SoundBlockFacts lower = quiet();
@@ -84,7 +85,7 @@ describe block_values("a block's values", ${
 	it("runs no filter without filters, whatever else holds", _{
 		SoundBlockFacts none = quiet();
 		none.has_filters = false;
-		none.lpf_mode = FilterMode::TRANSISTOR_24DB_DRIVE;
+		none.lpf_mode = LpfMode::Transistor24dBDrive;
 		none.lpf_modulated = true;
 		none.hpf_modulated = true;
 		expect(lowRuns(none)).to_equal(false);
@@ -104,7 +105,7 @@ describe block_values("a block's values", ${
 		facts.local_wired = 0b101;
 		facts.bend_ranges = {2, 48};
 		facts.portamento = 77;
-		facts.filter_route = deluge::effects::FilterRoute::PARALLEL;
+		facts.filter_route = deluge::effects::FilterRoute::Parallel;
 		facts.lfo2_synced_phase_increment = deluge::dsp::UQ<32>::from_raw(11);
 		facts.lfo4_synced_phase_increment = deluge::dsp::UQ<32>::from_raw(13);
 		facts.expression_sources_changed.set(1);
@@ -126,7 +127,7 @@ describe block_values("a block's values", ${
 		expect(values.local_sources_patched_to_anything).to_equal(uint32_t{0b101});
 		expect(values.bend_ranges).to_equal(std::array<uint8_t, 2>{2, 48});
 		expect(values.portamento).to_equal(77);
-		expect(values.filter_route).to_equal(deluge::effects::filter_route(deluge::effects::FilterRoute::PARALLEL));
+		expect(values.filter_route).to_equal(deluge::effects::filter_route(deluge::effects::FilterRoute::Parallel));
 		expect(values.lfo2_synced_phase_increment.raw()).to_equal(11U);
 		expect(values.lfo4_synced_phase_increment.raw()).to_equal(13U);
 		expect(values.expression_sources_changed_at_synth_level.test(1)).to_equal(true);

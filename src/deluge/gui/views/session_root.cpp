@@ -218,7 +218,7 @@ bool sessionShowRootNoteAndScale() {
 	if (getCurrentUI() != &sessionView || currentSong == nullptr) {
 		return false;
 	}
-	if (const int32_t root = currentSong->project.scale.key.rootNote; root != shownRootNote) {
+	if (const int32_t root = currentSong->project.scale.key.root; root != shownRootNote) {
 		shownRootNote = root;
 		redraw(true, false, false); // the resting screen shows the root note and scale
 	}

@@ -2,6 +2,7 @@
 /// @brief Scale mode on an instrument clip: the model's entry, exit and root change keep a pitch on its pad row; the
 ///        host's clip-screen commands answer what the scene shows.
 
+#include "project/lane_write_scope.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
@@ -14,7 +15,7 @@
 #include "model/clip/scale_mode.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/utils.h"
+#include "music/pitch.h"
 
 #include "cppspec.hpp"
 
@@ -46,8 +47,8 @@ namespace {
 /// @brief The lowest pad row showing the song's root note, if any.
 [[nodiscard]] std::optional<int32_t> root_row(InstrumentClip& clip) {
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		if (deluge::music::isSameNote(static_cast<int16_t>(currentSong->project.scale.key.rootNote),
-		                              static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong)))) {
+		if (deluge::music::same_pitch_class(static_cast<int16_t>(currentSong->project.scale.key.root),
+		                                    static_cast<int16_t>(clip.getYNoteFromYDisplay(y, currentSong)))) {
 			return y;
 		}
 	}
@@ -89,7 +90,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 				(void)deluge::model::exit_scale_mode(clip, *currentSong);
 				clip.yScroll += scroll;
 				// The song's root, pinned at a pad row as the keyboard names one, else at its own row.
-				const int32_t root = currentSong->project.scale.key.rootNote;
+				const int32_t root = currentSong->project.scale.key.root;
 				const std::optional<int32_t> kept = pin ? pin : root_row(clip);
 				const int32_t pitch = kept ? clip.getYNoteFromYDisplay(*kept, currentSong) : 0;
 				const int32_t steps = undo_steps();
@@ -114,7 +115,7 @@ describe scale_mode_group("model/clip scale mode", $ {
 		const int32_t pitch = clip.getYNoteFromYDisplay(3, currentSong);
 		const int32_t steps = undo_steps();
 		(void)deluge::model::change_root_note(clip, *currentSong, pitch, 3);
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(pitch % 12);
+		expect(currentSong->project.scale.key.root % 12).to_equal(pitch % 12);
 		expect(undo_steps()).to_equal(steps + 1, "one undo step");
 		expect(clip.getYNoteFromYDisplay(3, currentSong)).to_equal(pitch, "the row keeps its pitch");
 	});
@@ -131,7 +132,7 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 
 		const int32_t pitch = clip.getYNoteFromYDisplay(4, currentSong);
 		expect(edits.root_from_row(current_address(), 4)).to_equal(bind::ScaleOutcome{.ran = true, .key = true});
-		expect(currentSong->project.scale.key.rootNote % 12).to_equal(pitch % 12, "row 4's pitch the root");
+		expect(currentSong->project.scale.key.root % 12).to_equal(pitch % 12, "row 4's pitch the root");
 
 		expect(edits.exit_scale_mode(current_address(), bind::ScalePresentation::ClipScreen)).to_be_true();
 		expect(edits.enter_scale_mode(current_address(), bind::ScaleEntry::clip_screen_on(std::nullopt)))
@@ -158,14 +159,20 @@ describe scale_mode_host("shell_host ClipEdits scale commands", $ {
 		auto& midi = *static_cast<NonAudioInstrument*>(clip.output);
 		const int32_t channel = midi.getChannel();
 		const MIDITransposeControlMethod method = MIDITranspose::controlMethod;
-		midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(MIDI_CHANNEL_TRANSPOSE);
+		}
 		MIDITranspose::controlMethod = MIDITransposeControlMethod::CHROMATIC;
 		clip.inScaleMode = false;
 		const bind::ScaleOutcome entry = deluge::gui::shell_host::clip_edits().enter_scale_mode(
 		    current_address(), bind::ScaleEntry::clip_screen_on(std::nullopt));
 		const bool in_scale = clip.inScaleMode;
 		MIDITranspose::controlMethod = method;
-		midi.setChannel(channel);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			midi.setChannel(channel);
+		}
 		expect(entry).to_equal(bind::ScaleOutcome{.ran = true, .refused = true});
 		expect(in_scale).to_equal(false, "still chromatic");
 	});

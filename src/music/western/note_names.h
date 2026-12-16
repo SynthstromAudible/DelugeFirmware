@@ -1,5 +1,7 @@
 #pragma once
 
+#include "music/pitch.h"
+
 /// @file
 /// @brief Notes named as the menus and popups spell them: a letter, an accidental on the black keys, and an octave
 ///        number on which MIDI note 60 is C3.
@@ -8,13 +10,13 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace deluge::music {
+namespace deluge::music::western {
 
 /// @brief The sign a note's name carries after its letter.
 enum class Accidental : uint8_t {
-	NONE,  ///< a white key: the letter alone
-	SHARP, ///< a black key named with sharps
-	FLAT,  ///< a black key named with flats
+	None,  ///< a white key: the letter alone
+	Sharp, ///< a black key named with sharps
+	Flat,  ///< a black key named with flats
 };
 
 /// @brief One pitch class's spellings.
@@ -25,7 +27,7 @@ struct PitchClassName {
 };
 
 /// @brief The twelve pitch classes' spellings, from C.
-inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
+inline constexpr std::array<PitchClassName, kStepsPerOctave> kPitchClassNames{{
     {.sharp_letter = 'C', .flat_letter = 'C', .black_key = false},
     {.sharp_letter = 'C', .flat_letter = 'D', .black_key = true},
     {.sharp_letter = 'D', .flat_letter = 'D', .black_key = false},
@@ -39,14 +41,6 @@ inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
     {.sharp_letter = 'A', .flat_letter = 'B', .black_key = true},
     {.sharp_letter = 'B', .flat_letter = 'B', .black_key = false},
 }};
-
-/// @brief A note's pitch class, 0 (C) to 11 (B).
-/// @param note The note number (MIDI numbering). A note below 0 takes the class it would have counting down from C,
-///             so -1 is B.
-/// @return The pitch class.
-[[nodiscard]] constexpr int32_t pitch_class(int32_t note) {
-	return ((note % 12) + 12) % 12;
-}
 
 /// @brief The letter of a note's pitch class.
 /// @param note The note number (MIDI numbering); a note below 0 is read as pitch_class() reads it.
@@ -69,7 +63,7 @@ inline constexpr std::array<PitchClassName, 12> kPitchClassNames{{
 ///             the octave under C-2 (-1 is B-3).
 /// @return The octave number.
 [[nodiscard]] constexpr int32_t note_octave(int32_t note) {
-	return (note - pitch_class(note)) / 12 - 2;
+	return octave_of(note) - 2;
 }
 
 /// @brief A note's name in its parts.
@@ -84,11 +78,11 @@ struct NoteName {
 /// @param sharps Whether to name a black key with sharps or with flats.
 /// @return The name's parts.
 [[nodiscard]] constexpr NoteName note_name(int32_t note, bool sharps) {
-	Accidental accidental = Accidental::NONE;
+	Accidental accidental = Accidental::None;
 	if (is_accidental(note)) {
-		accidental = sharps ? Accidental::SHARP : Accidental::FLAT;
+		accidental = sharps ? Accidental::Sharp : Accidental::Flat;
 	}
 	return {.letter = note_letter(note, sharps), .accidental = accidental, .octave = note_octave(note)};
 }
 
-} // namespace deluge::music
+} // namespace deluge::music::western

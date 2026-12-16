@@ -29,6 +29,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
@@ -265,7 +266,7 @@ void sendMidiUndo() {
 	                                           kUndoMidiNote);
 	g_unAcceptedCommands++;
 	bool doingMidiThru = false;
-	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
+	deluge::test::received::note(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), true, kUndoMidiChannel,
 	                             kUndoMidiNote, 64, &doingMidiThru);
 	midiEngine.globalMIDICommands[static_cast<int32_t>(GlobalMIDICommand::UNDO)].clear();
 	deluge::midi::settings::slot_changed(deluge::project::GlobalCommand::UNDO);

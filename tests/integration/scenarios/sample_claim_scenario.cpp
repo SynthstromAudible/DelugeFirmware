@@ -31,6 +31,7 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "session_clips.h"
+#include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
@@ -930,7 +931,7 @@ std::string knobName(const deluge::modulation::KnobTarget& target) {
 bool recordMatches(Sound& sound) {
 	const std::optional<deluge::project::ControlsAddress> address = deluge::bridge::controlsAddressOf(sound);
 	const std::vector<deluge::project::ControllerMapping>* record =
-	    address ? currentSong->project.resolveControls(*address) : nullptr;
+	    address ? currentSong->project.controls(*address) : nullptr;
 	return record != nullptr && *record == deluge::bridge::controlsOf(sound);
 }
 
@@ -1756,7 +1757,7 @@ void sendNextSongDuringSlice() {
 	                                           kNextSongNote);
 	bool thru = false;
 	const size_t queuedBefore = deluge::base::notify::notices().size();
-	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), true, kNextSongChannel,
+	deluge::test::received::note(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), true, kNextSongChannel,
 	                             kNextSongNote, 64, &thru);
 	g_nextHeld = playbackHandler.nextSongPending_;
 	// Read the notices the command raised and put every one back, in order, for the UI to drain as it would.
@@ -1774,7 +1775,7 @@ void sendNextSongDuringSlice() {
 	// The job that lets it go, run while the slice is still out: it must keep holding it.
 	playbackHandler.slowRoutine();
 	g_nextHeldThrough = playbackHandler.nextSongPending_;
-	deluge::test::received::note(deluge::midi::group_of(MIDIDeviceManager::dinMIDIPorts), false, kNextSongChannel,
+	deluge::test::received::note(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts), false, kNextSongChannel,
 	                             kNextSongNote, 0, &thru);
 	midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::NEXT_SONG)] = g_nextCommandBefore;
 	deluge::midi::settings::slot_changed(deluge::project::GlobalCommand::NEXT_SONG);
@@ -2167,7 +2168,7 @@ void checkLeg() {
 		printf("SC-SYNTH bound=%d path=%s osc=%d repeat=%d transpose=%d browserClosed=%d onPage=%d horizontal=%d "
 		       "ticks=%d\n",
 		       bound ? 1 : 0, holder != nullptr ? holder->filePath.c_str() : "", static_cast<int>(g_synth->oscType(0)),
-		       static_cast<int>(deluge::instruments::classic::sample_playback(*g_synth->state_,
+		       static_cast<int>(deluge::instruments::classic::sample_playback(g_synth->state(),
 		                                                                      deluge::instruments::classic::SourceId::A)
 		                            .repeat_mode),
 		       holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0, browserClosed ? 1 : 0,
@@ -2390,7 +2391,7 @@ void checkLeg() {
 		printf("SC-KIT bound=%d path=%s repeat=%d name=%s sideChain=%d ticks=%d\n", bound ? 1 : 0,
 		       holder != nullptr ? holder->filePath.c_str() : "",
 		       drum != nullptr ? static_cast<int>(deluge::instruments::classic::sample_playback(
-		                                              *drum->state_, deluge::instruments::classic::SourceId::A)
+		                                              drum->state(), deluge::instruments::classic::SourceId::A)
 		                                              .repeat_mode)
 		                       : -1,
 		       drum != nullptr ? drum->name().c_str() : "", drum != nullptr ? drum->sideChainSendLevel : 0,
@@ -2604,7 +2605,7 @@ void checkLeg() {
 				       soundDrum->name().c_str(), holder != nullptr ? holder->filePath.c_str() : "",
 				       (holder != nullptr && holder->audioFile != nullptr) ? 1 : 0,
 				       static_cast<int>(deluge::instruments::classic::sample_playback(
-				                            *soundDrum->state_, deluge::instruments::classic::SourceId::A)
+				                            soundDrum->state(), deluge::instruments::classic::SourceId::A)
 				                            .repeat_mode),
 				       soundDrum->sideChainSendLevel);
 				if (drums < kImportKitCount && holder != nullptr && holder->audioFile != nullptr

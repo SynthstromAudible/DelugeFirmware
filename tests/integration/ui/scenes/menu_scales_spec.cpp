@@ -13,6 +13,8 @@
 /// them.
 
 #include "gui/ui/menu_view_of.h"
+#include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
@@ -29,7 +31,7 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "model/song/song.h"
-#include "music/preset_scales.h"
+#include "music/scales.h"
 #include "storage/flash_storage.h"
 
 #include "support/menu_scales_fixtures.h"
@@ -70,6 +72,8 @@ namespace {
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 using spec::scales::bits_hex;
+using spec::scales::complement;
+using spec::scales::has;
 using spec::scales::ScalesGuard;
 using spec::scales::sentinel_bits;
 
@@ -227,43 +231,43 @@ describe menu_scales_table("scenes::menu the two scale checklists: the table", $
 	});
 
 	it("draws one row per preset scale, and no scalelike beyond them", _ {
-		// Main's list ends at `LAST_PRESET_SCALE`, so `USER_SCALE` and everything else in `NUM_SCALELIKE` is out of
+		// Main's list ends at the last preset, so the user scale, random and none are out of
 		// reach: the port is walked well past its end, and the row its press toggles is the last one the frozen list
 		// names.
 		select_language();
 		const std::string count = table().value("scales", "count");
 		expect(count.find_first_not_of("0123456789")).to_equal(std::string::npos);
 		const size_t rows = count.empty() ? 0 : std::stoul(count);
-		expect(rows).to_equal(static_cast<size_t>(deluge::music::NUM_PRESET_SCALES));
-		const size_t listed = std::min(rows, static_cast<size_t>(deluge::music::NUM_PRESET_SCALES));
+		expect(rows).to_equal(static_cast<size_t>(deluge::test::preset_count()));
+		const size_t listed = std::min(rows, static_cast<size_t>(deluge::test::preset_count()));
 		for (size_t i = 0; i < listed; i++) {
 			const std::string path = "scales/" + std::to_string(i);
-			expect(path + " " + std::string{deluge::music::scalelikeNames[i]}).to_equal(path + " " + table().value(path, "name"));
+			expect(path + " " + std::string{deluge::test::preset_name(i)}).to_equal(path + " " + table().value(path, "name"));
 		}
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_preset_scales.reset();
+		currentSong->project.scale.disabled_scales = {};
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		uint32_t at = 10;
 		r.walk_to(static_cast<int32_t>(listed) + 8, at); // one detent at a time, well past the end
 		r.press(at);
 		r.shell.tick(at + 5);
-		const auto& after = currentSong->project.scale.disabled_preset_scales;
-		expect(after.count()).to_equal(size_t{1});
-		expect(bool{after[listed - 1]}).to_be_true();
+		const auto& after = currentSong->project.scale.disabled_scales;
+		expect(std::popcount(deluge::music::built_in_scales().bits_of(after))).to_equal(1);
+		expect(has(after, listed - 1)).to_be_true();
 	});
 });
 
 describe menu_scales_write("scenes::menu the two scale checklists: the write", $ {
 	it("toggles the row the cursor is on, exactly where main toggles it", _ {
 		select_language();
-		for (const int32_t row : {0, 1, 4, static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE)}) {
+		for (const int32_t row : {0, 1, 4, static_cast<int32_t>(deluge::test::preset_count() - 1)}) {
 			Rig r;
 			ScalesGuard guard;
 
 			// --- the port, from the sentinel, through the real input path
-			currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+			currentSong->project.scale.disabled_scales = sentinel_bits();
 			(void)r.open(nodes::active_scales);
 			r.shell.tick(5);
 			uint32_t at = 10;
@@ -273,10 +277,10 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 			r.shell.tick(at + 5);
 
 			const std::string path = "scales/toggle/" + std::to_string(row);
-			expect(path + " " + bits_hex(currentSong->project.scale.disabled_preset_scales))
+			expect(path + " " + bits_hex(currentSong->project.scale.disabled_scales))
 			    .to_equal(path + " " + table().value(path, "bits"));
 			// ... and something actually moved, or the comparison proves nothing.
-			expect(currentSong->project.scale.disabled_preset_scales).not_().to_equal(sentinel_bits());
+			expect(currentSong->project.scale.disabled_scales).not_().to_equal(sentinel_bits());
 		}
 	});
 
@@ -284,7 +288,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_preset_scales.reset();
+		currentSong->project.scale.disabled_scales = {};
 		(void)r.open(nodes::root_song);
 		r.shell.tick(5);
 		// Walk to `active_scales` and enter it.
@@ -314,20 +318,20 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		r.press(at);
 		r.shell.tick(at + 5);
 		expect(scene().focused()).to_equal(&nodes::active_scales);
-		expect(bool{currentSong->project.scale.disabled_preset_scales[0]}).to_be_true();
+		expect(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
 	});
 
 	it("a turn moves the cursor and toggles nothing", _ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+		currentSong->project.scale.disabled_scales = sentinel_bits();
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		uint32_t at = 10;
 		r.walk_to(5, at);
 		expect(static_cast<int>(scene().state().list[0].cursor)).to_equal(5);
-		expect(currentSong->project.scale.disabled_preset_scales).to_equal(sentinel_bits());
+		expect(currentSong->project.scale.disabled_scales).to_equal(sentinel_bits());
 	});
 
 	it("each item edits its own bitset and leaves the other alone", _ {
@@ -337,26 +341,26 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		{
 			Rig r;
 			ScalesGuard guard;
-			currentSong->project.scale.disabled_preset_scales.reset();
-			FlashStorage::defaultDisabledPresetScales.reset();
+			currentSong->project.scale.disabled_scales = {};
+			FlashStorage::defaultDisabledScales = {};
 			(void)r.open(nodes::active_scales);
 			r.shell.tick(5);
 			r.press(10);
 			r.shell.tick(15);
-			expect(bool{currentSong->project.scale.disabled_preset_scales[0]}).to_be_true();
-			expect(FlashStorage::defaultDisabledPresetScales.none()).to_be_true();
+			expect(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(0))).to_be_true();
+			expect(FlashStorage::defaultDisabledScales.empty()).to_be_true();
 		}
 		{
 			Rig r;
 			ScalesGuard guard;
-			currentSong->project.scale.disabled_preset_scales.reset();
-			FlashStorage::defaultDisabledPresetScales.reset();
+			currentSong->project.scale.disabled_scales = {};
+			FlashStorage::defaultDisabledScales = {};
 			(void)r.open(nodes::default_active_scale);
 			r.shell.tick(5);
 			r.press(10);
 			r.shell.tick(15);
-			expect(bool{FlashStorage::defaultDisabledPresetScales[0]}).to_be_true();
-			expect(currentSong->project.scale.disabled_preset_scales.none()).to_be_true();
+			expect(FlashStorage::defaultDisabledScales.contains(deluge::test::preset_at(0))).to_be_true();
+			expect(currentSong->project.scale.disabled_scales.empty()).to_be_true();
 		}
 	});
 
@@ -372,11 +376,11 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		expect(static_cast<int>(song_item->set())).to_equal(static_cast<int>(ScaleSet::Song));
 		expect(static_cast<int>(default_item->set())).to_equal(static_cast<int>(ScaleSet::Default));
 
-		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
-		FlashStorage::defaultDisabledPresetScales = ~sentinel_bits(); // deliberately the complement
-		for (size_t i = 0; i < deluge::music::NUM_PRESET_SCALES; i++) {
-			expect(song_item->is_disabled(ctx, i)).to_equal(bool{currentSong->project.scale.disabled_preset_scales[i]});
-			expect(default_item->is_disabled(ctx, i)).to_equal(bool{FlashStorage::defaultDisabledPresetScales[i]});
+		currentSong->project.scale.disabled_scales = sentinel_bits();
+		FlashStorage::defaultDisabledScales = complement(sentinel_bits()); // deliberately the complement
+		for (size_t i = 0; i < deluge::test::preset_count(); i++) {
+			expect(song_item->is_disabled(ctx, i)).to_equal(currentSong->project.scale.disabled_scales.contains(deluge::test::preset_at(i)));
+			expect(default_item->is_disabled(ctx, i)).to_equal(FlashStorage::defaultDisabledScales.contains(deluge::test::preset_at(i)));
 			// The complement makes "read the wrong bitset" a failure at every index rather than at
 			// two thirds of them.
 			expect(song_item->is_disabled(ctx, i)).not_().to_equal(default_item->is_disabled(ctx, i));
@@ -391,7 +395,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 		ScalesGuard guard;
 		const MenuContext empty{};
 		const auto* song_item = dynamic_cast<const nodes::ActiveScalesItem*>(nodes::active_scales.custom);
-		for (size_t i = 0; i < deluge::music::NUM_PRESET_SCALES; i++) {
+		for (size_t i = 0; i < deluge::test::preset_count(); i++) {
 			expect(song_item->is_disabled(empty, i)).to_be_false();
 		}
 		song_item->set_disabled(empty, 3, true);
@@ -402,11 +406,11 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 	it("draws exactly what main's ActiveScaleMenu draws, at three cursor positions", _ {
 		select_language();
-		for (const int32_t row : {0, 4, static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE)}) {
+		for (const int32_t row : {0, 4, static_cast<int32_t>(deluge::test::preset_count() - 1)}) {
 			Rig r; // builds the song the port reads through `currentSong`
 			ScalesGuard guard;
 
-			currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+			currentSong->project.scale.disabled_scales = sentinel_bits();
 			(void)r.open(nodes::active_scales);
 			r.shell.tick(5);
 			uint32_t at = 10;
@@ -414,7 +418,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 			r.shell.tick(at + 10);
 			const std::string port = below_bezel(r.fake.pbm(0));
 
-			const std::string name = row == static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE) ? "last" : std::to_string(row);
+			const std::string name = row == static_cast<int32_t>(deluge::test::preset_count() - 1) ? "last" : std::to_string(row);
 			const std::string frozen = frozen_panel("menu_scales_" + name);
 			expect(frozen.empty()).to_be_false();
 			expect(port).to_equal(below_bezel(frozen));
@@ -435,7 +439,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(5);
 		r.turn(10, 20);
 		r.shell.tick(25);
-		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(static_cast<int32_t>(deluge::music::LAST_PRESET_SCALE));
+		expect(static_cast<int32_t>(list[scene().state().depth].cursor)).to_equal(static_cast<int32_t>(deluge::test::preset_count() - 1));
 		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 8, 0, 0}, 30);
 	});
 
@@ -443,7 +447,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+		currentSong->project.scale.disabled_scales = sentinel_bits();
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		uint32_t at = 10;
@@ -452,7 +456,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		expect_golden(self, "ui/menu/menu_active_scales_48.pbm", r.fake.pbm(0));
 
 		Rig r64{board_64(), profile_64()};
-		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+		currentSong->project.scale.disabled_scales = sentinel_bits();
 		(void)r64.open(nodes::active_scales);
 		r64.shell.tick(5);
 		uint32_t at64 = 10;
@@ -465,7 +469,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 		select_language();
 		Rig r;
 		ScalesGuard guard;
-		currentSong->project.scale.disabled_preset_scales = sentinel_bits();
+		currentSong->project.scale.disabled_scales = sentinel_bits();
 		(void)r.open(nodes::active_scales);
 		r.shell.tick(5);
 		// The focused row's side scroller is the one clock-driven thing `list` has, and every scale
@@ -475,7 +479,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 			r.shell.tick(5 + t * 15);
 			expect(r.fake.pbm(0)).to_equal(first);
 		}
-		expect(currentSong->project.scale.disabled_preset_scales).to_equal(sentinel_bits());
+		expect(currentSong->project.scale.disabled_scales).to_equal(sentinel_bits());
 	});
 });
 

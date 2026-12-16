@@ -9,6 +9,7 @@
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "project/lane_write_scope.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"
@@ -584,8 +585,11 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		layouts.absent = true;
 		PerformancePorts ports{layouts};
 		r.seed(Sentinel{});
-		deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
-		                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
+			                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
+		}
 		deluge::gui::shell_host::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
 		setRootUILowLevel(&performanceView);
 		expect(performanceView.opened()).to_be_true();
@@ -1561,7 +1565,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(deluge::base::notify::dirty().drain().has(Dirty::GridMain)).to_be_false();
 		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
 		(void)deluge::base::notify::dirty().drain();
-		currentSong->project.scale.key.rootNote = (currentSong->project.scale.key.rootNote + 1) % 12;
+		currentSong->project.scale.key.root = (currentSong->project.scale.key.root + 1) % 12;
 		expect(sessionShowRootNoteAndScale()).to_be_true();
 		expect(deluge::base::notify::dirty().drain().has(Dirty::Oled)).to_be_true();
 		expect(sessionShowRootNoteAndScale()).to_be_true();

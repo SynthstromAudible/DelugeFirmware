@@ -161,7 +161,7 @@ public:
 	ReferenceLfo modFXLFOStereo;
 
 	/// NOT GRAIN! - this only does the comb filter based mod fx
-	void processModFX(std::span<RawFrame> buffer, const ModFXType& modFXType, int32_t modFXRate, int32_t modFXDepth,
+	void processModFX(std::span<RawFrame> buffer, const ModFxType& modFXType, int32_t modFXRate, int32_t modFXDepth,
 	                  int32_t* postFXVolume, int32_t modFXOffset, int32_t modFXFeedback, bool stereo,
 	                  bool anySoundComingIn) {
 		// How long the comb mod FX ring on once their input stops (main #5385)
@@ -173,20 +173,20 @@ public:
 		else if (samplesWithoutInput < kModFXTailSamplesWithFeedback) {
 			samplesWithoutInput += buffer.size();
 		}
-		if (modFXType != ModFXType::NONE) {
+		if (modFXType != ModFxType::None) {
 
 			LFOType modFXLFOWaveType{};
 			int32_t modFXDelayOffset{};
 			int32_t thisModFXDelayDepth{};
 			int32_t feedback{};
 
-			if (modFXType == ModFXType::FLANGER || modFXType == ModFXType::PHASER || modFXType == ModFXType::WARBLE) {
+			if (modFXType == ModFxType::Flanger || modFXType == ModFxType::Phaser || modFXType == ModFxType::Warble) {
 
 				setupModFXWFeedback(modFXType, modFXDepth, postFXVolume, modFXOffset, modFXFeedback, modFXLFOWaveType,
 				                    modFXDelayOffset, thisModFXDelayDepth, feedback);
 			}
-			else if (modFXType == ModFXType::CHORUS || modFXType == ModFXType::CHORUS_STEREO
-			         || modFXType == ModFXType::DIMENSION) {
+			else if (modFXType == ModFxType::Chorus || modFXType == ModFxType::ChorusStereo
+			         || modFXType == ModFxType::Dimension) {
 				setupChorus(modFXType, modFXDepth, postFXVolume, modFXOffset, modFXLFOWaveType, modFXDelayOffset,
 				            thisModFXDelayDepth);
 			}
@@ -195,7 +195,7 @@ public:
 			// above, as that sets the volume of what follows, e.g. delay repeats, to match the level while sound was
 			// coming in.)
 			bool hasFeedback =
-			    (modFXType == ModFXType::FLANGER || modFXType == ModFXType::PHASER || modFXType == ModFXType::WARBLE);
+			    (modFXType == ModFxType::Flanger || modFXType == ModFxType::Phaser || modFXType == ModFxType::Warble);
 			if (!anySoundComingIn
 			    && samplesWithoutInput
 			           > (hasFeedback ? kModFXTailSamplesWithFeedback : kModFXTailSamplesWithoutFeedback)) {
@@ -204,32 +204,32 @@ public:
 
 			switch (modFXType) {
 
-			case ModFXType::NONE:
+			case ModFxType::None:
 				break;
-			case ModFXType::FLANGER:
-				processModFXBuffer<ModFXType::FLANGER>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
+			case ModFxType::Flanger:
+				processModFXBuffer<ModFxType::Flanger>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
 				                                       modFXDelayOffset, thisModFXDelayDepth, feedback, stereo);
 				break;
-			case ModFXType::CHORUS:
-				processModFXBuffer<ModFXType::CHORUS>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
+			case ModFxType::Chorus:
+				processModFXBuffer<ModFxType::Chorus>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
 				                                      thisModFXDelayDepth, feedback, stereo);
 				break;
-			case ModFXType::PHASER:
-				processModFXBuffer<ModFXType::PHASER>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
+			case ModFxType::Phaser:
+				processModFXBuffer<ModFxType::Phaser>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
 				                                      thisModFXDelayDepth, feedback, stereo);
 				break;
-			case ModFXType::CHORUS_STEREO:
-				processModFXBuffer<ModFXType::CHORUS_STEREO>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
-				                                             modFXDelayOffset, thisModFXDelayDepth, feedback, stereo);
+			case ModFxType::ChorusStereo:
+				processModFXBuffer<ModFxType::ChorusStereo>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
+				                                            modFXDelayOffset, thisModFXDelayDepth, feedback, stereo);
 				break;
-			case ModFXType::WARBLE:
-				processModFXBuffer<ModFXType::WARBLE>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
+			case ModFxType::Warble:
+				processModFXBuffer<ModFxType::Warble>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
 				                                      thisModFXDelayDepth, feedback, stereo);
 				break;
-			case ModFXType::GRAIN:
+			case ModFxType::Grain:
 				break;
-			case ModFXType::DIMENSION:
-				processModFXBuffer<ModFXType::DIMENSION>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
+			case ModFxType::Dimension:
+				processModFXBuffer<ModFxType::Dimension>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
 				                                         modFXDelayOffset, thisModFXDelayDepth, feedback, stereo);
 				break;
 			}
@@ -271,11 +271,11 @@ private:
 		return wrapping_sub(a, b);
 	}
 
-	void setupChorus(const ModFXType& modFXType, int32_t modFXDepth, int32_t* postFXVolume, int32_t modFXOffset,
+	void setupChorus(const ModFxType& modFXType, int32_t modFXDepth, int32_t* postFXVolume, int32_t modFXOffset,
 	                 LFOType& modFXLFOWaveType, int32_t& modFXDelayOffset, int32_t& thisModFXDelayDepth) const {
 		modFXDelayOffset = multiply_32x32_rshift32(kModFXMaxDelay, (modFXOffset >> 1) + 1073741824);
 		thisModFXDelayDepth = multiply_32x32_rshift32(modFXDelayOffset, modFXDepth) << 2;
-		if (modFXType == ModFXType::DIMENSION) {
+		if (modFXType == ModFxType::Dimension) {
 			modFXLFOWaveType = LFOType::Triangle;
 		}
 		else {
@@ -286,7 +286,7 @@ private:
 	}
 
 	/// flanger, phaser, warble - generally any modulated delay tap based effect with feedback
-	void setupModFXWFeedback(const ModFXType& modFXType, int32_t modFXDepth, int32_t* postFXVolume, int32_t modFXOffset,
+	void setupModFXWFeedback(const ModFxType& modFXType, int32_t modFXDepth, int32_t* postFXVolume, int32_t modFXOffset,
 	                         int32_t modFXFeedback, LFOType& modFXLFOWaveType, int32_t& modFXDelayOffset,
 	                         int32_t& thisModFXDelayDepth, int32_t& feedback) const {
 		int32_t a = modFXFeedback >> 1;
@@ -305,13 +305,13 @@ private:
 		//*postFXVolume = (multiply_32x32_rshift32(*postFXVolume, 2147483647 - squared2) >> 1) * 3;
 		*postFXVolume = multiply_32x32_rshift32(*postFXVolume, 2147483647 - squared2);
 
-		if (modFXType == ModFXType::FLANGER) {
+		if (modFXType == ModFxType::Flanger) {
 			*postFXVolume <<= 1;
 			modFXDelayOffset = kFlangerOffset;
 			thisModFXDelayDepth = kFlangerAmplitude;
 			modFXLFOWaveType = LFOType::Triangle;
 		}
-		else if (modFXType == ModFXType::WARBLE) {
+		else if (modFXType == ModFxType::Warble) {
 			*postFXVolume <<= 1;
 			modFXDelayOffset = kFlangerOffset;
 			modFXDelayOffset += multiply_32x32_rshift32(kFlangerOffset, modFXOffset);
@@ -325,11 +325,11 @@ private:
 	}
 
 	// not grain!
-	template <ModFXType modFXType>
+	template <ModFxType modFXType>
 	void processModFXBuffer(std::span<RawFrame> buffer, int32_t modFXRate, int32_t modFXDepth,
 	                        LFOType& modFXLFOWaveType, int32_t modFXDelayOffset, int32_t thisModFXDelayDepth,
 	                        int32_t feedback, bool stereo) {
-		if constexpr (modFXType == ModFXType::PHASER) {
+		if constexpr (modFXType == ModFxType::Phaser) {
 			for (RawFrame& sample : buffer) {
 				int32_t lfo = modFXLFO.render(1, modFXLFOWaveType, modFXRate);
 				sample = processOnePhaserSample(sample, modFXDepth, feedback, lfo);
@@ -352,13 +352,13 @@ private:
 		}
 	}
 
-	template <ModFXType modFXType>
+	template <ModFxType modFXType>
 	std::pair<int32_t, int32_t> processModLFOs(int32_t modFXRate, LFOType modFXLFOWaveType) {
 		int32_t lfo1 = modFXLFO.render(1, modFXLFOWaveType, modFXRate);
 		int32_t lfo2 = 0;
 		// anymore and they get audibly out of sync, this just sounds wobblier
 		constexpr int32_t width = 0.97 * kOneQ31;
-		if constexpr (modFXType == ModFXType::WARBLE) {
+		if constexpr (modFXType == ModFxType::Warble) {
 			// this needs a second lfo because it's a random process - we can't flip it to make a second sample but
 			// these will always be different anyway
 
@@ -370,7 +370,7 @@ private:
 		return {lfo1, lfo2};
 	}
 
-	template <ModFXType modFXType, bool stereo>
+	template <ModFxType modFXType, bool stereo>
 	RawFrame processOneModFXSample(RawFrame sample, int32_t modFXDelayOffset, int32_t thisModFXDelayDepth,
 	                               int32_t feedback, int32_t lfoOutput, int32_t lfo2Output) {
 		int32_t delayTime = multiply_32x32_rshift32(lfoOutput, thisModFXDelayDepth) + modFXDelayOffset;
@@ -384,7 +384,7 @@ private:
 		    multiply_32x32_rshift32_rounded(ring[(sample1Pos - 1) & kModFXBufferIndexMask].l, strength2);
 		int32_t modFXOutputL = scaledValue1L + scaledValue2L;
 
-		if constexpr (stereo || modFXType == ModFXType::DIMENSION || modFXType == ModFXType::WARBLE) {
+		if constexpr (stereo || modFXType == ModFxType::Dimension || modFXType == ModFxType::Warble) {
 			delayTime = multiply_32x32_rshift32(lfo2Output, thisModFXDelayDepth) + modFXDelayOffset;
 			strength2 = (delayTime & 65535) << 15;
 			strength1 = (65535 << 15) - strength2;
@@ -397,13 +397,13 @@ private:
 		int32_t modFXOutputR = scaledValue1R + scaledValue2R;
 
 		// feedback also controls the mix? Weird but ok, I guess it makes it work on one knob
-		if constexpr (modFXType == ModFXType::FLANGER) {
+		if constexpr (modFXType == ModFxType::Flanger) {
 			modFXOutputL = multiply_32x32_rshift32_rounded(modFXOutputL, feedback) << 2;
 			ring[modFXBufferWriteIndex].l = add(modFXOutputL, sample.l); // Feedback
 			modFXOutputR = multiply_32x32_rshift32_rounded(modFXOutputR, feedback) << 2;
 			ring[modFXBufferWriteIndex].r = add(modFXOutputR, sample.r); // Feedback
 		}
-		else if constexpr (modFXType == ModFXType::WARBLE) {
+		else if constexpr (modFXType == ModFxType::Warble) {
 			auto fback = multiply_32x32_rshift32_rounded(modFXOutputL, feedback);
 			ring[modFXBufferWriteIndex].l = add(fback, sample.l); // Feedback
 			fback = multiply_32x32_rshift32_rounded(modFXOutputR, feedback);
@@ -419,7 +419,7 @@ private:
 			ring[modFXBufferWriteIndex].r = sample.r; // Feedback
 		}
 
-		if constexpr (modFXType == ModFXType::DIMENSION || modFXType == ModFXType::WARBLE) {
+		if constexpr (modFXType == ModFxType::Dimension || modFXType == ModFxType::Warble) {
 			sample.l = modFXOutputL << 1;
 			sample.r = modFXOutputR << 1;
 		}

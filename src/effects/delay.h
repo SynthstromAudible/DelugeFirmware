@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -60,18 +62,13 @@ struct DelayChange {
 	ArenaChange arena;
 };
 
-/// @brief The rate a delay plays at: as given unless @p settings sync it, then scaled by
-/// @p timePerInternalTickInverse to the sync level and type.
-/// @param userDelayRate The rate as set; 16777216 is the neutral rate.
+/// @brief The rate a delay plays at: as given unless @p settings sync it, then scaled by @p tick_inverse to the sync
+/// level and type.
+/// @param rate The rate as set; 1.0 is the neutral rate.
 /// @param settings The delay's settings.
-/// @param timePerInternalTickInverse The playback handler's time-per-internal-tick inverse.
+/// @param tick_inverse The playback handler's time-per-internal-tick inverse.
 /// @return The rate the delay plays at.
-[[nodiscard]] int32_t synced_delay_rate(int32_t userDelayRate, const DelayState& settings,
-                                        uint32_t timePerInternalTickInverse);
-
-/// @brief How many blocks a delay that is OFF has been asked to sound: feedback enough to start, with sound coming in.
-/// @return The block count.
-[[nodiscard]] uint32_t delay_off_silenced_blocks();
+[[nodiscard]] dsp::Q<24> synced_delay_rate(dsp::Q<24> rate, const DelayState& settings, uint32_t tick_inverse);
 
 /// @brief An owner's delay: the DSP library delay processor over a primary tape and, while the rate settles at a new
 /// size, a secondary tape that grows until it is swapped in; the tapes come from the arena and go back to it.
@@ -79,7 +76,7 @@ struct DelayChange {
 /// The render starts the delay when its feedback can sound and sound comes in, takes a new tape when the rate moves
 /// far enough from the primary's, swaps it in once written, and gives the tapes back after the repeats its feedback
 /// allows, all at the blocks they happen on. The interaction tier counts the owner in the arena's margin while its
-/// type is not OFF, and gives its tapes back when it is set OFF, in prepare / commit / finish around the owner's
+/// type is not Off, and gives its tapes back when it is set Off, in prepare / commit / finish around the owner's
 /// audio-excluded section.
 class Delay {
 public:
@@ -88,21 +85,21 @@ public:
 	/// @brief The feedback param. Neutral: 2^30 (Q31 feedback).
 	static constexpr EffectParam kFeedback = params::kDelayFeedback;
 
-	/// @brief The most feedback a limited delay takes, Q31: 15/16 of unity, so its repeats always die away.
-	static constexpr int32_t kFeedbackLimit = (1 << 30) - (1 << 26);
+	/// @brief The most feedback a limited delay takes: 15/16 of the param's neutral, so its repeats always die away.
+	static constexpr dsp::Q<31> kFeedbackLimit = dsp::q<31>(0.46875);
 
-	/// @return @p feedback (Q31) held to kFeedbackLimit.
-	[[nodiscard]] static constexpr int32_t limited_feedback(int32_t feedback) {
+	/// @return @p feedback held to kFeedbackLimit.
+	[[nodiscard]] static constexpr dsp::Q<31> limited_feedback(dsp::Q<31> feedback) {
 		return std::min(feedback, kFeedbackLimit);
 	}
 
-	/// @brief The block's working state: the rate and feedback its owner derived, and the owner's settings it plays
-	/// with.
+	/// @brief One block's working state, as begin_block returns it: whether the delay sounds, the rate and feedback it
+	/// plays at, and the owner's settings it plays with.
 	struct State {
-		bool doDelay{};
-		int32_t userDelayRate{};       ///< the rate, 16777216 the neutral rate
-		int32_t delayFeedbackAmount{}; ///< the feedback, Q31; below 256 the delay does not start
-		int32_t analog_saturation = 8;
+		bool active{};                 ///< a tape is held: process renders the block
+		dsp::Q<24> rate{};             ///< the rate, synced when the settings sync it; 1.0 is the neutral rate
+		dsp::Q<31> feedback{};         ///< the feedback; below 256 (raw) the delay does not start
+		int32_t analog_saturation = 8; ///< the analog feedback's drive, which the owner kind sets
 		bool ping_pong{true};
 		bool analog{false};
 	};
@@ -115,89 +112,97 @@ public:
 
 	/// @brief Whether either tape is sounding.
 	/// @return True if either tape is sounding.
-	[[nodiscard]] constexpr bool isActive() const { return primary_.is_active() || secondary_.is_active(); }
+	[[nodiscard]] constexpr bool is_active() const { return primary_.is_active() || secondary_.is_active(); }
 	/// @brief The wraps left before the tapes are given back.
-	/// @return The count; 0 when the delay is not sounding, 255 never.
-	[[nodiscard]] constexpr uint8_t repeatsUntilAbandon() const { return repeatsUntilAbandon_; }
+	/// @return The count, 0 when the delay is not sounding; std::nullopt when the feedback never lets it stop.
+	[[nodiscard]] constexpr std::optional<uint8_t> repeats_until_abandon() const { return repeats_until_abandon_; }
 
-	/// @brief [render] Fills @p workingState's rate (synced to @p settings' level and type when it is synced) and
-	/// settings for a block, and starts or stops the delay.
-	/// @param workingState The state to fill in.
+	/// @brief [render] Begins a block: starts or stops the delay, and takes or gives back its tapes, for the block's
+	/// @p rate and @p feedback; counts a block in the arena when the delay is Off but was asked to sound.
+	/// @param rate The rate the owner derived; synced to @p settings' level and type when they sync it.
+	/// @param feedback The feedback the owner derived.
 	/// @param settings The owner's delay settings.
-	/// @param timePerInternalTickInverse The playback handler's time-per-internal-tick inverse.
-	/// @param anySoundComingIn Whether sound comes into the delay this block.
-	void setupWorkingState(State& workingState, const DelayState& settings, uint32_t timePerInternalTickInverse,
-	                       bool anySoundComingIn = true);
+	/// @param tick_inverse The playback handler's time-per-internal-tick inverse.
+	/// @param sound_coming_in Whether sound comes into the delay this block.
+	/// @return The block's working state, for process.
+	[[nodiscard]] State begin_block(dsp::Q<24> rate, dsp::Q<31> feedback, const DelayState& settings,
+	                                uint32_t tick_inverse, bool sound_coming_in = true);
 	/// @brief [render] Renders one block of the delay into @p buffer: the rate's settling and a secondary tape before
 	/// the processor's block; the swap and the abandon count after it.
 	/// @param buffer The block, processed in place.
-	/// @param delayWorkingState The state setupWorkingState filled in.
-	/// @param renderInStereo Whether the engine renders in stereo: ping-pong crosses channels only then.
-	void process(std::span<dsp::StereoSample> buffer, const State& delayWorkingState, bool renderInStereo);
+	/// @param state The state begin_block returned.
+	/// @param stereo Whether the engine renders in stereo: ping-pong crosses channels only then.
+	void process(std::span<dsp::StereoSample> buffer, const State& state, bool stereo);
 	/// @brief Gives both tapes back to the arena. The render's, or an owner's inside its audio-excluded section.
-	void discardBuffers();
+	void discard_buffers();
 
 	/// @brief [task] Before the section: the arena's change for @p type, counting the owner in or out.
 	/// @param type The delay type the owner is changing to.
 	/// @return The change, for commit and finish.
 	[[nodiscard]] DelayChange prepare(DelayType type);
-	/// @brief [task] Inside the section: gives the tapes back and closes the owner's slot when @p type is OFF;
-	/// otherwise opens or updates its slot, reserving the largest of a neutral-rate tape, @p reserveFrames (the tape
+	/// @brief [task] Inside the section: gives the tapes back and closes the owner's slot when @p type is Off;
+	/// otherwise opens or updates its slot, reserving the largest of a neutral-rate tape, @p reserve_frames (the tape
 	/// its settings need) and the largest tape it has taken; then commits the arena's change.
 	/// @param type The delay type the owner is changing to.
 	/// @param change What prepare returned.
-	/// @param reserveFrames The tape, in frames, the owner's settings need.
-	void commit(DelayType type, DelayChange& change, std::size_t reserveFrames = 0);
-	/// @brief [task, inside the section] Updates a counted owner's reserve to @p reserveFrames, as commit does.
-	/// @param reserveFrames The tape, in frames, the owner's settings need.
-	void setReserve(std::size_t reserveFrames);
+	/// @param reserve_frames The tape, in frames, the owner's settings need.
+	void commit(DelayType type, DelayChange& change, std::size_t reserve_frames = 0);
+	/// @brief [task, inside the section] Updates a counted owner's reserve to @p frames, as commit does.
+	/// @param frames The tape, in frames, the owner's settings need.
+	void set_reserve(std::size_t frames);
 	/// @brief [task] After the section: returns what the change lent or detached.
 	/// @param change What commit filled in.
 	void finish(DelayChange& change);
 	/// @brief Whether the owner is counted on in the arena's margin.
 	/// @return True if counted.
 	[[nodiscard]] bool counted() const { return counted_; }
-	/// @brief The reserve for @p reserveFrames: at least a neutral-rate tape and the largest tape taken.
-	/// @param reserveFrames The tape, in frames, the owner's settings need.
+	/// @brief The reserve for @p frames: at least a neutral-rate tape and the largest tape taken.
+	/// @param frames The tape, in frames, the owner's settings need.
 	/// @return The reserve, in frames.
-	[[nodiscard]] std::size_t reserveFor(std::size_t reserveFrames) const;
+	[[nodiscard]] std::size_t reserve_for(std::size_t frames) const;
 	/// @brief The owner's reserve in the arena.
 	/// @return The reserve, in frames, while counted; else 0.
 	[[nodiscard]] std::size_t reserve() const { return counted_ ? arena_->reserve(slot_) : 0; }
 
 private:
-	void informWhetherActive(bool newActive, int32_t userDelayRate = 0);
-	void copySecondaryToPrimary();
-	void initializeSecondaryBuffer(int32_t newNativeRate, bool makeNativeRatePreciseRelativeToOtherBuffer);
-	void setTimeToAbandon(const State& workingState);
-	void hasWrapped();
-	void prepareToBeginWriting();
-	/// @brief Takes a tape for @p rate into @p tape: not when its ideal size is @p failIfThisSize (the tape left as it
-	/// was), nor when the arena has no room (the tape left without storage).
-	/// @param tape The tape to take storage for.
+	/// @brief Starts the delay (a secondary tape at @p rate) or stops it (both tapes back) when @p active changes; an
+	/// active delay with nothing written yet swaps a secondary sized for an old rate for one at @p rate.
+	void inform_whether_active(bool active, dsp::Q<24> rate);
+	void copy_secondary_to_primary();
+	/// @brief Takes a secondary tape native to @p rate, unless it would be the primary's size; makes the native rates
+	/// precise, relative to each other when @p relative.
+	void initialize_secondary_buffer(uint32_t rate, bool relative);
+	/// @brief Sets the wraps left before the tapes are given back, from @p feedback.
+	void set_time_to_abandon(dsp::Q<31> feedback);
+	/// @brief Counts a wrap down; gives the tapes back at the last one. A delay that never abandons counts nothing.
+	void has_wrapped();
+	void prepare_to_begin_writing();
+	/// @brief A tape for @p rate from the arena: none when its ideal size is @p refuse_size, nor when the arena has no
+	/// room.
 	/// @param rate The delay's rate.
-	/// @param failIfThisSize An ideal size at which to leave the tape alone.
-	/// @return Whether a tape was taken.
-	bool takeTape(dsp::fixed::DelayTape& tape, uint32_t rate, uint32_t failIfThisSize);
+	/// @param refuse_size An ideal size at which to take nothing; std::nullopt to refuse none.
+	/// @return The tape, or std::nullopt.
+	[[nodiscard]] std::optional<dsp::fixed::DelayTape> take_tape(uint32_t rate, std::optional<std::size_t> refuse_size);
 	/// @brief Gives @p tape's storage back to the arena, if it has any.
 	/// @param tape The tape to release.
-	void giveBack(dsp::fixed::DelayTape& tape);
-	[[nodiscard]] constexpr int32_t getAmountToWriteBeforeReadingBegins() const {
+	void give_back(dsp::fixed::DelayTape& tape);
+	[[nodiscard]] constexpr int32_t amount_to_write_before_reading_begins() const {
 		return static_cast<int32_t>(secondary_.size());
 	}
 
 	DelayArena* arena_;
-	std::size_t slot_ = 0;         ///< the owner's reserve in the arena, while counted
-	std::size_t largestTaken_ = 0; ///< the largest tape taken since the owner was counted, in frames
+	std::size_t slot_ = 0;          ///< the owner's reserve in the arena, while counted
+	std::size_t largest_taken_ = 0; ///< the largest tape taken since the owner was counted, in frames
 	dsp::fixed::DelayTape primary_;
 	dsp::fixed::DelayTape secondary_;
 	/// The block's DSP: the read, the feedback's shaping and high-pass, the mix and the writes.
 	dsp::fixed::DelayProcessor processor_;
-	uint32_t countCyclesWithoutChange_{};
-	int32_t userRateLastTime_{};
-	int32_t sizeLeftUntilBufferSwap_{};
-	int32_t prevFeedback_ = 0;
-	uint8_t repeatsUntilAbandon_ = 0; ///< wraps left before the tapes are given back; 255 never
+	uint32_t count_cycles_without_change_{};
+	dsp::Q<24> user_rate_last_time_{};
+	int32_t size_left_until_buffer_swap_{};
+	dsp::Q<31> prev_feedback_{};
+	/// Wraps left before the tapes are given back; std::nullopt never.
+	std::optional<uint8_t> repeats_until_abandon_{0};
 	bool counted_ = false;
 };
 

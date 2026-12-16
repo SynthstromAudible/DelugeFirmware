@@ -41,17 +41,18 @@ void ChainCore::finish(CoreChange& change) {
 }
 
 ChainCore::ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter,
-                     DelayArena& arena, int32_t last_post_reverb_volume)
+                     DelayArena& arena, std::optional<dsp::Q<27>> last_post_reverb_volume)
     : delay_{arena}, mod_fx_{mod_fx_allocator}, granular_{granular_allocator, enter},
       send_and_volume_{last_post_reverb_volume} {
 }
 
 void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in, dsp::Q<27>& post_fx_volume,
                           bool sound, ReverbSend send) {
-	if (in.mod_fx_type == ModFXType::GRAIN) {
+	if (in.mod_fx_type == ModFxType::Grain) {
 		granular_.render(block,
 		                 {
-		                     .rate = in.mod_fx_rate,
+		                     // The grain reads the rate param's word as a signed knob.
+		                     .rate = dsp::reinterpret_bits<dsp::Q<31>>(in.mod_fx_rate),
 		                     .mix = in.mod_fx_depth,
 		                     .density = in.mod_fx_offset,
 		                     .randomness = in.mod_fx_feedback,
@@ -78,30 +79,30 @@ void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in
 }
 
 void ChainCore::soft_off_grain(const FxInputs& in) {
-	if (in.mod_fx_type != ModFXType::GRAIN && in.settings->mod_fx.type == ModFXType::GRAIN) {
-		granular_.startSkippingRendering();
+	if (in.mod_fx_type != ModFxType::Grain && in.settings->mod_fx.type == ModFxType::Grain) {
+		granular_.start_skipping_rendering();
 	}
 }
 
-bool ChainCore::has_tail(ModFXType type) const {
-	return type != ModFXType::NONE || compressor_.dsp().threshold() > dsp::Q<31>{};
+bool ChainCore::has_tail(ModFxType type) const {
+	return type != ModFxType::None || compressor_.dsp().threshold() > dsp::Q<31>{};
 }
 
-int32_t ChainCore::tail_frames(ModFXType type) const {
+int32_t ChainCore::tail_frames(ModFxType type) const {
 	// A dimension rings on as briefly as a chorus, where it took the feedback types' tail before main #5385
-	const int32_t mod_fx_frames = type == ModFXType::GRAIN ? granular_.samplesToShutdown() : mod_fx_tail_frames(type);
+	const int32_t mod_fx_frames = type == ModFxType::Grain ? granular_.samples_to_shutdown() : mod_fx_tail_frames(type);
 	return std::max(mod_fx_frames, static_cast<int32_t>(compressor_.dsp().release_ms() * kFramesPerMs));
 }
 
 void ChainCore::start_skipping() {
-	granular_.startSkippingRendering();
+	granular_.start_skipping_rendering();
 }
 
-void ChainCore::catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain,
-                         uint32_t tick_inverse, int32_t last_hit_strength, uint32_t frames_since_hit) {
+void ChainCore::catch_up(int32_t frames_off, dsp::UQ<32> mod_fx_rate, const SidechainState& sidechain,
+                         uint32_t tick_inverse, dsp::Q<31> last_hit_strength, uint32_t frames_since_hit) {
 	mod_fx_.tick(frames_off, mod_fx_rate);
-	if (last_hit_strength != 0) {
-		sidechain_.registerHitRetrospectively(last_hit_strength, frames_since_hit, sidechain, tick_inverse);
+	if (last_hit_strength != dsp::Q<31>{}) {
+		sidechain_.register_hit_retrospectively(last_hit_strength, frames_since_hit, sidechain, tick_inverse);
 	}
 	// The post-reverb volume's last value is from before skipping: don't ramp from it
 	send_and_volume_.forget();

@@ -88,13 +88,13 @@ describe equality_sabotage("the model-equality gate", ${
 
 	it("finds an XML song and its JSON save the same song", _ {
 		const std::string json = deluge::serialization::write_json(
-		    encode_song(*decode_song(*deluge::serialization::parseXml(fixture()), deluge::project::test::test_plugins()), "c1.0.0", deluge::project::test::test_plugins()));
+		    encode_song(*decode_song(*deluge::serialization::parseXml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins()), "c1.0.0", deluge::project::test::test_plugins()));
 		auto result = compare_songs(fixture(), false, json, true);
 		expect(result.error_or("")).to_equal(std::string{});
 	});
 
 	it("names the record when two saves are different songs", _ {
-		auto changed = decode_song(*deluge::serialization::parseXml(fixture()), deluge::project::test::test_plugins());
+		auto changed = decode_song(*deluge::serialization::parseXml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins());
 		changed->groove.swing_amount += 1;
 		const std::string json = deluge::serialization::write_json(encode_song(*changed, "c1.0.0", deluge::project::test::test_plugins()));
 		auto result = compare_songs(fixture(), false, json, true);
@@ -134,7 +134,7 @@ describe equality_sabotage("the model-equality gate", ${
 		EqualityFaults faults;
 		faults.on_decoded = [](SongDocument& document) {
 			document.master_effects.effects.as<deluge::effects::DelugeEffects>()->mod_fx.type =
-			    deluge::effects::ModFXType::CHORUS;
+			    deluge::effects::ModFxType::Chorus;
 		};
 		auto result = check_equality(fixture(), false, faults);
 		expect(result.has_value()).to_be_false();

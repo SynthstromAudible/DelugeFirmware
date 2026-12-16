@@ -18,11 +18,13 @@
 #pragma once
 /// @file
 /// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
-///        protocol state, its output routes, and the output filter over them. Plain data; the engine does the sending.
+///        expression configuration (what each live group starts from; the groups are its connections'), its output
+///        routes, and the output filter over them. Plain data; the engine does the sending.
 
 #include "midi/device_settings.h"
 #include "midi/endpoint.h"
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
 
@@ -92,8 +94,8 @@ private:
 	size_t count_ = 0;
 };
 
-/// @brief A device's connection state: which connected-device slots it is attached through, and what is pending since.
-struct Connection {
+/// @brief How a device is attached: which connected-device slots it is reached through, and what is pending since.
+struct Attachment {
 	uint8_t slots = 0;             ///< One bit per connected-device slot (DIN: always 1).
 	uint8_t mcm_countdown = 0;     ///< Routines until the output zones are announced after a USB connection (0: none).
 	bool freshly_connected = true; ///< Set on each connection until the connect hooks have run.
@@ -102,35 +104,21 @@ struct Connection {
 /// @brief One MIDI device: DIN, one of the Deluge's upstream USB ports, or one port of a hosted USB device.
 class Device {
 public:
-	[[nodiscard]] static Device din(bool thru) {
-		Device device{DeviceKind::Din, thru};
-		return device;
-	}
+	/// @brief The DIN port: @p din's one port.
+	[[nodiscard]] static Device din(const Endpoint& din, bool thru) { return Device{DeviceKind::Din, din, 0, thru}; }
 	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
 	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
-		Device device{DeviceKind::UsbUpstream, thru};
+		Device device{DeviceKind::UsbUpstream, computer, static_cast<uint8_t>(port), thru};
 		device.upstream_port_ = port;
-		device.endpoint_ = &computer;
-		device.port_ = static_cast<uint8_t>(port);
 		if (port == UpstreamPort::Mpe) {
-			for (const Direction direction : {Direction::In, Direction::Out}) {
-				(void)device.group_.set_zones(direction, 7, 8);
-			}
+			device.config_ = ExpressionConfig::mpe_port();
 		}
 		device.settings_.receive_clock = port == UpstreamPort::Midi;
 		return device;
 	}
 	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
 	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
-		Device device{DeviceKind::UsbDownstream, thru};
-		device.endpoint_ = &endpoint;
-		device.port_ = port;
-		// A port made after its device's settings were read (a port-less entry) starts from them
-		if (const std::optional<PortSeed>& seed = endpoint.seed()) {
-			device.settings_ = seed->settings;
-			(void)device.group_.set_zones(Direction::In, seed->in.lower_last_member(), seed->in.upper_last_member());
-			(void)device.group_.set_zones(Direction::Out, seed->out.lower_last_member(), seed->out.upper_last_member());
-		}
+		Device device{DeviceKind::UsbDownstream, endpoint, port, thru};
 		device.refresh_name();
 		return device;
 	}
@@ -139,54 +127,56 @@ public:
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
 	/// @brief A hosted device's name as shown (its endpoint's name for a one-port endpoint, else per port).
 	[[nodiscard]] const std::string& name() const { return name_; }
-	/// @brief The endpoint (the computer's, or a hosted device's) and which of its ports this is (0-based, the cable);
-	/// null for DIN.
-	[[nodiscard]] constexpr const Endpoint* endpoint() const { return endpoint_; }
+	/// @brief The endpoint (DIN's, the computer's, or a hosted device's) and which of its ports this is (0-based, the
+	/// cable).
+	[[nodiscard]] constexpr const Endpoint& endpoint() const { return *endpoint_; }
 	[[nodiscard]] constexpr uint8_t port() const { return port_; }
-	[[nodiscard]] uint16_t vendor_id() const { return endpoint_ != nullptr ? endpoint_->vendor_id() : 0; }
-	[[nodiscard]] uint16_t product_id() const { return endpoint_ != nullptr ? endpoint_->product_id() : 0; }
-	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port; the default
-	/// (everything both ways) for a device with no endpoint (DIN).
-	[[nodiscard]] constexpr PortPolicy policy() const {
-		return endpoint_ != nullptr ? endpoint_->policy(port_) : PortPolicy{};
-	}
+	[[nodiscard]] uint16_t vendor_id() const { return endpoint_->vendor_id(); }
+	[[nodiscard]] uint16_t product_id() const { return endpoint_->product_id(); }
+	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port.
+	[[nodiscard]] constexpr PortPolicy policy() const { return endpoint_->policy(port_); }
 	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
 	void refresh_name() {
-		if (endpoint_ != nullptr && endpoint_->kind() == EndpointKind::UsbDownstream) {
+		if (endpoint_->kind() == EndpointKind::UsbDownstream) {
 			name_ = endpoint_->port_display_name(port_);
 		}
 	}
 
-	/// @brief The device's protocol state (one group while a device is one group).
-	[[nodiscard]] constexpr GroupProtocol& group() { return group_; }
-	[[nodiscard]] constexpr const GroupProtocol& group() const { return group_; }
+	/// @brief The port's configured MPE zones and bend ranges, both directions: what is saved and what each live group
+	/// (one per connection, held by the connection) starts from and is kept in step with.
+	[[nodiscard]] constexpr ExpressionConfig& expression_config() { return config_; }
+	[[nodiscard]] constexpr const ExpressionConfig& expression_config() const { return config_; }
 
 	[[nodiscard]] constexpr DeviceSettings& settings() { return settings_; }
 	[[nodiscard]] constexpr const DeviceSettings& settings() const { return settings_; }
 	[[nodiscard]] constexpr Routes& routes() { return routes_; }
 	[[nodiscard]] constexpr const Routes& routes() const { return routes_; }
-	[[nodiscard]] constexpr Connection& connection() { return connection_; }
-	[[nodiscard]] constexpr const Connection& connection() const { return connection_; }
+	[[nodiscard]] constexpr Attachment& attachment() { return attachment_; }
+	[[nodiscard]] constexpr const Attachment& attachment() const { return attachment_; }
 
 private:
-	Device(DeviceKind kind, bool thru) : kind_{kind} {
+	Device(DeviceKind kind, const Endpoint& endpoint, uint8_t port, bool thru)
+	    : kind_{kind}, endpoint_{&endpoint}, port_{port} {
 		settings_.thru = thru;
 		if (kind == DeviceKind::Din) {
-			connection_.slots = 1;
+			attachment_.slots = 1;
 		}
 	}
 
 	DeviceSettings settings_;
 	Routes routes_;
-	Connection connection_;
+	Attachment attachment_;
 
 	DeviceKind kind_;
 	UpstreamPort upstream_port_ = UpstreamPort::Midi;
 	std::string name_;
-	const Endpoint* endpoint_ = nullptr;
-	uint8_t port_ = 0;
-	GroupProtocol group_;
+	const Endpoint* endpoint_; ///< Never null: every device is a port of an endpoint.
+	uint8_t port_;
+	ExpressionConfig config_;
 };
+
+// A port is configuration only: its live protocol state is each connection's
+static_assert(sizeof(Device) < sizeof(GroupProtocol));
 
 /// @brief Renames each of @p endpoint's port devices: a port added or a jack name changed renames its siblings too.
 inline void refresh_port_names(const Endpoint& endpoint) {
@@ -197,9 +187,9 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	}
 }
 
-/// @brief Whether @p a and @p b are ports of one endpoint (the computer's, or one hosted device's).
+/// @brief Whether @p a and @p b are ports of one endpoint (DIN's, the computer's, or one hosted device's).
 [[nodiscard]] constexpr bool same_endpoint(const Device& a, const Device& b) {
-	return a.endpoint() != nullptr && a.endpoint() == b.endpoint();
+	return &a.endpoint() == &b.endpoint();
 }
 
 /// @brief Whether a binding to @p bound hears input from @p from: any device when unbound, else @p bound itself,
@@ -216,7 +206,7 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	if (message.is_system()) {
 		return device.kind() == DeviceKind::Din || device.settings().send_clock;
 	}
-	const MpeZones& out = device.group().zones(Direction::Out);
+	const MpeZones& out = device.expression_config().zones(Direction::Out);
 	const uint8_t lower = out.lower_last_member();
 	const uint8_t upper = out.upper_last_member();
 	if (zone_filter) {
@@ -225,9 +215,9 @@ inline void refresh_port_names(const Endpoint& endpoint) {
 	return (lower == 0 || lower < message.channel) && (upper == MpeZones::kChannels - 1 || upper > message.channel);
 }
 
-/// @brief A received message's device, the group it arrived on, and (for a connection of its own, as a hosted unit's)
-/// the route back to that connection, where its SysEx replies go. A connection's group is freed when it goes: a ref
-/// kept past its message (a queued SysEx request) is re-aimed by MidiEngine::connection_gone.
+/// @brief A received message's device, the group it arrived on, and the route back to the connection it came over
+/// (DIN's, the computer's or a plugged-in unit's), where its SysEx replies go. A plugged-in unit's group is freed when
+/// it goes: a ref kept past its message (a queued SysEx request) is re-aimed by MidiEngine::connection_gone.
 class GroupRef {
 public:
 	constexpr GroupRef(Device& device, GroupProtocol& group, std::optional<Route> reply = std::nullopt)
@@ -242,10 +232,5 @@ private:
 	GroupProtocol* group_;
 	std::optional<Route> reply_;
 };
-
-/// @brief @p device and its group.
-[[nodiscard]] inline GroupRef group_of(Device& device) {
-	return GroupRef{device, device.group()};
-}
 
 } // namespace deluge::midi
