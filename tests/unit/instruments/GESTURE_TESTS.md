@@ -102,8 +102,9 @@ A scenario builds the world a sequence starts from and adds the gestures and che
   arranger and the session's clips from the session view. In the session view, in either layout, its pads launch,
   select, copy and make clips, alone or with another held, a held clip is deleted with save, and its encoders scroll
   and change the layout. It checks each output's instances run in order up the arrangement without overlapping, each
-  at least a tick long and of a clip of the song's on that output, and that each of the song's clips is in its lists
-  once, on one of its outputs, the current clip among them.
+  at least a tick long and of a clip of the song's on that output; that each of the song's clips is in its lists once,
+  on one of its outputs, the current clip among them; and that the song's parameters' automation nodes run strictly up
+  the arrangement.
 
 ### Physical inputs (`panel.h`)
 
@@ -246,8 +247,9 @@ upstream in (on this branch already).
 | 13 | Segfault: SELECT opening the song's menu in the song view or the arranger with no current clip. Deciding from AFFECT ENTIRE whether a kit's menu is the kit's or a drum's (finding 8's fix) asked the current clip | Reads near address 0 on the device | Fixed in #5464: `InstrumentInputTests.TheSongsMenuOpensInTheSongViewWithNoClipEntered` and `...InTheArrangerWithNoClipEntered` |
 | 14 | A CV clip's channel turned (SELECT in its clip view, or its pad held and turned in the song view's rows layout) when no other channel is free moves the clip to another CV track and leaves its arranger instances on the old one. `View::navigateThroughPresetsForInstrumentClip()` checked the channel it tried last for BOTH, not the clip's own | Every build: instances misplaced, no freeze seen | Fixed on branch `Fix-cv-channel-change-moving-a-clip` (not yet in a pull request): `OutputChannelTests.ACvClipInTheArrangementStaysOnItsTrackWhenNoChannelIsFree` and `...TurnedInTheSessionViewStaysOnItsTrackWhenNoChannelIsFree`. Not on this branch |
 | 15 | Division by zero: automation shifted (`shiftAuto`) in the arranger's automation view with an empty arrangement. `AutoParam::shiftHorizontally()` takes the shift modulo the arrangement's length, 0 | None; the device's divide returns, and with no length no node is shifted | Fixed on branch `Fix-automation-divisions-by-zero`, with finding 4: `AutomationViewTests.ShiftingTheSongsAutomationWithNothingArrangedLeavesIt` |
+| 16 | E441: the song's automation pasted in the arranger's automation view leaves a node at 2147483646, the arrangement's last tick (the song's loop has no end, `Song::getLoopLength()`). Inserting time in the arranger (shift and the horizontal encoder) then moves that node past the largest position, where it wraps to a negative one, and the next edit of the parameter in the arranger's automation editor finds its nodes out of order | Without `NDEBUG` only; release builds keep the node out of order | Open, no test yet. The song's automation check fails at the insert in seeds 237, 1409, 2598 and 2743 (the old gestures freeze at seed 1409 too). Shrunk to 20 gestures from seed 2743, ending `paste`, three taps, `zoom 1`, `song`, `arTime 1` |
 
-CI's default seeds stop at 200: seed 448 is finding 1.
+CI's default seeds stop at 200: seed 237 is finding 16, and seed 448 finding 1.
 
 ## Harness pitfalls
 
@@ -304,8 +306,10 @@ requests merges, rebase this branch onto `main`, dropping its commits.
 
 1. **Finding 1 (E433).** Reachable by hand. Only builds without `NDEBUG` stop, but release builds keep the automation
    nodes out of order, so what plays can be wrong.
-2. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
-3. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+2. **Finding 16 (E441).** Reachable by hand: paste the song's automation in the arranger's automation editor, then
+   insert time in the arranger. Release builds keep a node at a negative position.
+3. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
+4. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -341,6 +345,7 @@ corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
 
 ### Next
 
+- Write finding 16's test, and fix it.
 - Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
   replays as the same gestures, but they're now made on the panel, so what it finds has changed.
 - For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
