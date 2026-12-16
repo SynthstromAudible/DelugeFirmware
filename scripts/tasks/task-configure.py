@@ -79,8 +79,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     configure_args += ["-G", "Ninja Multi-Config"]  # generator
 
     configure_args += [
-        "-DCMAKE_CROSS_CONFIGS:STRING=all",  # which configs will reference others
-        "-DCMAKE_DEFAULT_CONFIGS=Debug;Release",  # set the default (empty) configs
+        # No CMAKE_CROSS_CONFIGS: with any cross-config set, CMake's per-config ninja files repeat each C++ module's
+        # module-map outputs once per configuration, which ninja rejects. Without it a bare `ninja` builds Debug only.
         "-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=TRUE",  # export compile commands
         f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / toolchain_file}",
     ]

@@ -33,6 +33,9 @@ class Scope(unittest.TestCase):
     def test_a_library_file_is_in_scope(self):
         self.assertTrue(ts.in_scope(self.config, self.repo.root, "src/lib/a.h"))
 
+    def test_a_module_interface_is_in_scope(self):
+        self.assertTrue(ts.in_scope(self.config, self.repo.root, "src/lib/m.cppm"))
+
     def test_the_legacy_tree_is_not(self):
         self.assertFalse(ts.in_scope(self.config, self.repo.root, "src/deluge/a.cpp"))
 
@@ -312,6 +315,49 @@ class Flags(unittest.TestCase):
         ]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
         self.assertEqual(flags, ["-DLIB", "-MD"])
+
+    def module_entry(self, build: str, config: str, name: str) -> dict:
+        return {
+            "directory": build,
+            "file": f"/r/src/lib/{name}",
+            "arguments": [
+                "cc",
+                f"-D{config}",
+                f"@{config}/{name}.o.modmap",
+                "-c",
+                f"/r/src/lib/{name}",
+            ],
+        }
+
+    def test_a_module_unit_takes_its_own_entry_whose_module_map_is_built(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / "Release").mkdir()
+            (Path(build) / "Release" / "m.cpp.o.modmap").write_text("")
+            db = [
+                {
+                    "directory": "/b/lib",
+                    "file": "/r/src/lib/x.cpp",
+                    "arguments": ["cc", "-DLIB", "-c", "/r/src/lib/x.cpp"],
+                },
+                self.module_entry(build, "Debug", "m.cpp"),
+                self.module_entry(build, "Release", "m.cpp"),
+            ]
+            directory, flags = ts.flags_for(db, self.config, "src/lib/m.cpp")
+        self.assertEqual(directory, build)
+        self.assertEqual(flags, ["-DRelease", "@Release/m.cpp.o.modmap"])
+
+    def test_a_module_interface_is_not_passed_as_an_input_twice(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / "Debug").mkdir()
+            (Path(build) / "Debug" / "m.cppm.o.modmap").write_text("")
+            db = [self.module_entry(build, "Debug", "m.cppm")]
+            _, flags = ts.flags_for(db, self.config, "src/lib/m.cppm")
+        self.assertEqual(flags, ["-DDebug", "@Debug/m.cppm.o.modmap"])
+
+    def test_a_borrowed_entry_leaves_its_module_map_behind(self):
+        db = [self.module_entry("/b/lib", "Debug", "m.cpp")]
+        _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
+        self.assertEqual(flags, ["-DDebug"])
 
 
 class StagedLines(unittest.TestCase):

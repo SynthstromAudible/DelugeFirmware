@@ -45,7 +45,7 @@ SHAPE_ALIASES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx"})
+SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx", ".cppm"})
 HEADER_SUFFIXES = frozenset({".h", ".hh", ".hpp"})
 # Vendor code, wherever it sits.
 SKIPPED_SEGMENTS = frozenset({"third_party"})
@@ -136,10 +136,31 @@ def flags_for(
 ) -> tuple[str, list[str]]:
     """The directory and arguments to compile @p rel_path with, minus the input and output.
 
-    The libraries are unity-built, so their own files are not database entries: a file takes an entry naming its
-    library's root in the same language (a C file a C entry, anything else a C++ one), else the app's (an entry under
-    the legacy tree), whose include path sees every library.
+    A file that imports a C++ module needs its own entry, whose module map (an `@….modmap` argument, relative to the
+    entry's directory) names the built module interfaces: it takes the one of its entries whose map has been built,
+    else its first. Any other file borrows: the libraries are unity-built, so their own files are not database
+    entries, and a file takes an entry naming its library's root in the same language (a C file a C entry, anything
+    else a C++ one), else the app's (an entry under the legacy tree), whose include path sees every library. A
+    borrowed entry's module map is left behind: it names that entry's imports, which need not be built.
     """
+    own = [
+        e
+        for e in database
+        if e["file"].endswith("/" + rel_path)
+        and any(is_module_map(a) for a in arguments(e))
+    ]
+    if own:
+        built = (
+            e
+            for e in own
+            if all(
+                (Path(e["directory"]) / a[1:]).exists()
+                for a in arguments(e)
+                if is_module_map(a)
+            )
+        )
+        entry = next(built, own[0])
+        return entry["directory"], compile_flags(entry, keep_module_map=True)
     library = check_layers.owner(config, rel_path)
     is_c = Path(rel_path).suffix == ".c"
     entry = None
@@ -159,9 +180,24 @@ def flags_for(
         entry = next((e for e in database if legacy in e["file"]), None)
     if entry is None:
         entry = database[0]
-    args = entry.get("arguments") or shlex.split(entry["command"])
+    return entry["directory"], compile_flags(entry, keep_module_map=False)
+
+
+def arguments(entry: dict) -> list[str]:
+    """A database entry's compile command, as arguments."""
+    return entry.get("arguments") or shlex.split(entry["command"])
+
+
+def is_module_map(arg: str) -> bool:
+    """Whether @p arg is the response file CMake gives a scanned source, naming the module interfaces it imports."""
+    return arg.startswith("@") and arg.endswith(".modmap")
+
+
+def compile_flags(entry: dict, keep_module_map: bool) -> list[str]:
+    """@p entry's arguments minus the compiler, the input, the output and dependency-file flags (and its module map,
+    unless @p keep_module_map)."""
     kept, skip = [], False
-    for arg in args[1:]:
+    for arg in arguments(entry)[1:]:
         if skip:
             skip = False
             continue
@@ -173,10 +209,11 @@ def flags_for(
             or arg in DROPPED_FLAGS
             or arg == entry["file"]
             or Path(arg).suffix in SOURCE_SUFFIXES
+            or (is_module_map(arg) and not keep_module_map)
         ):
             continue
         kept.append(arg)
-    return entry["directory"], kept
+    return kept
 
 
 def find_tidy(env: dict[str, str], on_path: str | None, cache_root: Path) -> str:

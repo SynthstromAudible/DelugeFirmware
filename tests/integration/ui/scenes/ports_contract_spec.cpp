@@ -57,7 +57,6 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include "serialization/display_version.h"
 #include "serialization/release_version.h"
 
 #include <algorithm>
@@ -78,6 +77,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.serialization.display_version;
 
 using namespace deluge::ui::scenes;
 

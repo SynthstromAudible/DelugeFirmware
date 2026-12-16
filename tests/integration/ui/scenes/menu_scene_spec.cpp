@@ -60,7 +60,6 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 
-#include "serialization/display_version.h"
 #include "serialization/release_version.h"
 
 #include <algorithm>
@@ -71,6 +70,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+import deluge.serialization.display_version;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
