@@ -110,6 +110,7 @@ a MIDI clip's CC and the arrangement.
 | `ShiftingMovesOnlyTheShownParametersAutomation` | The vertical encoder held and the horizontal turned shift the shown parameter's automation a step, wrapping round, and no other's |
 | `LearnAndAGoldKnobsPressCopyAndPasteAutomation` | Learn and a gold knob's press copy automation, and with shift paste it onto another parameter; the overview shows both automated |
 | `LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation` | Learn and the horizontal encoder's press copy and paste automation too |
+| `TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger` | The song's automation pasted at the arrangement's start, over another value, keeps its nodes within the longest arrangement, so time inserted at the start in the arranger moves all of it a step later |
 | `ShiftAndAGoldKnobsPressDeleteAutomation` | Shift and a gold knob's press delete automation, leaving the last pad's value |
 | `TheHorizontalEncoderAndBackDeleteAutomation` | The horizontal encoder held and back pressed delete automation too |
 | `ShiftAndTheHorizontalEncoderChangeTheClipsLength` | Shift and the horizontal encoder shorten and lengthen the clip a step at a time, the grid greying past its end |
