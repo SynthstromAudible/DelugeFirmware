@@ -1,4 +1,5 @@
 #include "util/string.h"
+#include "util/lookuptables/note_letters.h"
 
 #include "hid/display/display.h" // the global `display` (was previously seen transitively via lookuptables.h)
 #include "printf.h"

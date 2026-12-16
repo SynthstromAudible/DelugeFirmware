@@ -29,6 +29,7 @@
 #include "processing/sound/sound.h"
 #include "storage/flash_storage.h"
 #include "util/lookuptables/lookuptables.h"
+#include "util/lookuptables/note_letters.h"
 #include "util/name_compare.h"
 #include <cmath>
 #include <cstdint>
