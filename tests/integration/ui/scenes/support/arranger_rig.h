@@ -37,7 +37,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
@@ -482,7 +481,6 @@ inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED
 /// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
 ///        timer routine would have run them across the wait.
 inline void run_timers_until(uint32_t now) {
-	view.handleParamAutomationNotice();
 	for (int32_t fired = 0; fired < 4096; ++fired) {
 		std::optional<TimerName> earliest;
 		int32_t earliest_lead = 0;

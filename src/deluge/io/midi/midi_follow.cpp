@@ -40,6 +40,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
@@ -49,6 +50,7 @@
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "project/edit_keep_alive.h"
 #include "project/param_notices.h"
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
@@ -1418,3 +1420,30 @@ bool MidiFollow::isFeedbackEnabled() {
 	FeedbackChannelTypes feedbackChannelTypes;
 	return getChannelTypesForFeedback(feedbackChannelTypes) != 0;
 }
+
+namespace deluge::midi::follow {
+
+void send_feedback(ParamCollection* collection, int32_t param_id, int32_t knob_pos, bool is_automation) {
+	if (!midiFollow.isFeedbackEnabled() || !project::edit_keep_alive().on_clip()) {
+		return; // a song param sends none
+	}
+	if (collection == nullptr) {
+		midiFollow.sendCCWithoutModelStackForMidiFollowFeedback(is_automation);
+		return;
+	}
+	// In a global effectable's context only its own params are followed, elsewhere a sound's.
+	const params::Kind kind = collection->getParamKind();
+	const bridge::OwnerPlugin owner = midiFollow.isGlobalEffectableContext() ? bridge::OwnerPlugin::GLOBAL_EFFECTABLE
+	                                                                         : bridge::OwnerPlugin::INSTRUMENT;
+	const std::optional<project::ParamTarget> target =
+	    kind == params::Kind::None ? std::nullopt : bridge::targetOf(owner, kind, param_id);
+	if (const std::optional<uint8_t> cc = target ? midiFollow.ccOf(owner, *target) : std::nullopt) {
+		midiFollow.sendCCForMidiFollowFeedback(*cc, knob_pos);
+	}
+}
+
+void send_feedback(const bridge::LaneTarget& lane, int32_t knob_pos) {
+	send_feedback(lane.auto_param != nullptr ? lane.collection : nullptr, lane.param_id, knob_pos, false);
+}
+
+} // namespace deluge::midi::follow

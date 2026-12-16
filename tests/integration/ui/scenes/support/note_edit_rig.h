@@ -43,7 +43,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -704,15 +703,6 @@ inline void run_timer(TimerName name) {
 			deluge::gui::shell_host::scale_commands::toggle_root_flash();
 		}
 		break;
-	case TimerName::DISPLAY_AUTOMATION:
-		if ((automation_is(getCurrentUI()) || automation_is(getRootUI())) && automation_in_automation_editor()) {
-			automation_redraw_screen();
-			deluge::gui::ui::readSoundMenuValueAgain();
-		}
-		else {
-			view.displayAutomation();
-		}
-		break;
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
 		break;
@@ -722,13 +712,11 @@ inline void run_timer(TimerName name) {
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE, TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
 inline void run_timers_until(uint32_t now) {
-	view.handleParamAutomationNotice(); // as the routine starts: the render's automation changes arm their timers
 	// Bounded: a timer a handler arms at once falls due again the next sample.
 	for (int32_t fired = 0; fired < 4096; ++fired) {
 		std::optional<TimerName> earliest;

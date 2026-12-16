@@ -17,7 +17,6 @@
 
 #include "modulation/params/param_manager.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -33,6 +32,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
+#include "util/played_automation.h"
 #include <algorithm>
 #include <new>
 #include <span>
@@ -504,7 +504,7 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 
 void deluge::modulation::tellViewPlayedValueChanged(const std::optional<deluge::project::OwnerKey>& owner) {
 	if (owner) {
-		view.notifyParamAutomationOccurred(*owner);
+		deluge::gui::ui::notify_param_automation(*owner);
 	}
 }
 

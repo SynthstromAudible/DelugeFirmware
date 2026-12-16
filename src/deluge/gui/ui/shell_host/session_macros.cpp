@@ -2,13 +2,14 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
+#include <algorithm>
+#include <iterator>
 #include <optional>
 #include <utility>
 
@@ -27,12 +28,12 @@ const deluge::project::SessionMacro* slot(uint8_t y) {
 	return &currentSong->project.arrangement.session_macros[y];
 }
 
-/// The clip a macro names, or none the song holds (`gui/views/view.cpp`'s `macroClip`).
+/// The clip a macro names, or none the song holds.
 ::Clip* macro_clip(const deluge::project::SessionMacro& m) {
 	return m.clip_id ? currentSong->clipForId(*m.clip_id) : nullptr;
 }
 
-/// The song's macros, read and run as `View::renderMacros` and `View::activateMacro` do.
+/// The song's macros, read and run as main's `View::renderMacros` and `View::activateMacro` do.
 class HostSessionMacros final : public deluge::ui::scenes::bind::SessionMacros {
 public:
 	[[nodiscard]] MacroFact macro(uint8_t y) const override {
@@ -65,7 +66,7 @@ public:
 	}
 
 	void activate(uint8_t y, MacroPress press) override {
-		// `View::activateMacro`, with the two buttons it reads given by the press.
+		// main's `View::activateMacro`, with the two buttons it reads given by the press.
 		const deluge::project::SessionMacro* m = slot(y);
 		if (m == nullptr) {
 			return;
@@ -92,7 +93,7 @@ public:
 		}
 		case SessionMacroKind::OUTPUT_CYCLE: {
 			::Output* output = m->output_id ? currentSong->outputForId(*m->output_id) : nullptr;
-			if (::Clip* next = view.findNextClipForOutput(output); next != nullptr) {
+			if (::Clip* next = next_session_clip_for(output); next != nullptr) {
 				session.apply({.kind = playback::LaunchCommand::Kind::TOGGLE,
 				               .clip = project::ClipId{next->id()},
 				               .immediate = press.shift,
@@ -137,6 +138,20 @@ public:
 };
 
 } // namespace
+
+::Clip* next_session_clip_for(const ::Output* output) {
+	const auto& clips = currentSong->live.clips.session_clips;
+	const auto is_its = [output](const ::Clip* clip) { return clip->output == output; };
+	const auto active =
+	    std::ranges::find_if(clips, [&](const ::Clip* clip) { return is_its(clip) && clip->activeIfNoSolo; });
+	if (active != clips.end()) {
+		if (const auto after = std::find_if(std::next(active), clips.end(), is_its); after != clips.end()) {
+			return *after;
+		}
+	}
+	const auto first = std::find_if(clips.begin(), active, is_its);
+	return first != active ? *first : nullptr;
+}
 
 deluge::ui::scenes::bind::SessionMacros& session_macros() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).

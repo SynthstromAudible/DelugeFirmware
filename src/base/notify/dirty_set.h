@@ -28,6 +28,8 @@ enum class Dirty : uint8_t {
 	ClipArming,         ///< a clip's arming changed: the arm flash starts or stops
 	ViewLeds,           ///< an undo or the transport changed what the view LEDs stand on: they are set again, their
 	                    ///< blink starting over; nothing is redrawn
+	PlayedAutomation,   ///< played automation moved a param of the knobs' or the sound menu's owner
+	                    ///< (`project::take_param_automation`); nothing is redrawn for the fact itself
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);

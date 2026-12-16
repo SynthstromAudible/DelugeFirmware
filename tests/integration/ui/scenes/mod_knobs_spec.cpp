@@ -24,10 +24,6 @@
 ///   `View::displayModEncoderValuePopup` in
 ///     `origin/main:src/deluge/gui/views/view.cpp`): no example compares its text with main's. The filter-aware naming
 ///     half of the context IS driven, below.
-///   * **`ModKnobs::notify_param_automation_occurred`'s `DISPLAY_AUTOMATION` consumer.** Legacy's
-///     timer callback is `automationView.displayAutomation()` / `view.displayAutomation()`
-///     (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`), both view-side and not ported; only the *arming* is
-///     compared here.
 
 #include "arp/params.h"
 #include "base/notify/dirty_set.h"
@@ -54,6 +50,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "project/device_settings.h"
+#include "project/edit_keep_alive.h"
 #include "project/param_edit.h"
 #include "project/param_notices.h"
 #include "ui/controls/knob_math.h"
@@ -3032,41 +3029,6 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		currentSong = nullptr;
 	});
 
-	it("arms notifyParamAutomationOccurred's two timers exactly when legacy does", _ {
-		deluge::ui::scenes::spec::PopupCapture popups;
-
-		spec::SongFixture f = spec::make_synth_song();
-		KnobRig rig;
-		rig.set_song(f.song);
-		rig.set_target_with_timeline(f.clip, false);
-		rig.knobs.tick(5000, 0);
-
-		// An owner the knobs are NOT pointed at arms nothing (`View::notifyParamAutomationOccurred`).
-		const deluge::project::ParamAddress other{.owner = deluge::project::OwnerId::song()};
-		rig.knobs.notify_param_automation_occurred(other, true);
-		expect(rig.knobs.automation_display_pending()).to_be_false();
-		expect(rig.knobs.next_timer().has_value()).to_be_false();
-
-		// The one they are pointed at arms both, 25ms out (`View::notifyParamAutomationOccurred` in `views/view.cpp`).
-		const deluge::project::ParamAddress ours = *deluge::ui::scenes::bind::knob_owner(rig.knobs.focus());
-		rig.knobs.notify_param_automation_occurred(ours, false);
-		expect(rig.knobs.automation_display_pending()).to_be_true();
-		expect(rig.knobs.automation_updates_mod_levels()).to_be_false();
-		expect(rig.knobs.next_timer().value()).to_equal(uint32_t(25));
-
-		// A second call inside the window does not re-arm, but does upgrade the payload
-		// (`View::notifyParamAutomationOccurred`).
-		rig.knobs.tick(5010, 10);
-		rig.knobs.notify_param_automation_occurred(ours, true);
-		expect(rig.knobs.automation_updates_mod_levels()).to_be_true();
-		expect(rig.knobs.next_timer().value()).to_equal(uint32_t(15));
-
-		// And it disarms on its own deadline, with no input.
-		rig.knobs.tick(5025, 15);
-		expect(rig.knobs.automation_display_pending()).to_be_false();
-		expect(rig.knobs.next_timer().has_value()).to_be_false();
-	});
-
 	context("over the ports' fakes", _ {
 		using FeedbackCall = bind::test::RecordingMidiFeedback::Call;
 
@@ -3102,6 +3064,56 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				expect(k.fakes.host.midi_feedback.calls[0].kind).to_equal(FeedbackCall::Kind::SEND_ALL);
 				expect(k.fakes.host.midi_feedback.calls[0].automation).to_be_true();
 			}
+		});
+
+		it("takes played automation's notice on the tick after its fact, and shows it and sends its feedback 25ms on", _ {
+			FakeKnobs k;
+			k.rig.knobs.set_publishing(true); // publishes the knobs' owner, which the post matches
+			const std::optional<deluge::project::OwnerKey> knobs_owner = deluge::project::edit_keep_alive().owner();
+			expect(knobs_owner.has_value()).to_be_true();
+			const deluge::project::OwnerKey kKnobsOwner = knobs_owner.value_or(deluge::project::OwnerKey{});
+			const deluge::project::OwnerKey kMenuOwner{.owner = deluge::project::OwnerId::instrument(901)};
+			const deluge::project::OwnerKey kOtherOwner{.owner = deluge::project::OwnerId::instrument(902)};
+			deluge::base::notify::DirtySet played;
+			played.raise(deluge::base::notify::Dirty::PlayedAutomation);
+			const auto notice = [&](const deluge::project::OwnerKey& owner, bool mod_levels, uint32_t at) {
+				(void)deluge::project::post_param_automation(owner, kMenuOwner, mod_levels);
+				k.rig.knobs.on_model_changed(played);
+				k.rig.knobs.tick(at, 0);
+			};
+			(void)deluge::project::take_param_automation();
+			k.rig.knobs.tick(5000, 0);
+
+			// The knobs' owner's change arms both, 25ms out.
+			notice(kKnobsOwner, false, 5000);
+			expect(k.rig.knobs.automation_display_pending()).to_be_true();
+			expect(k.rig.knobs.automation_updates_mod_levels()).to_be_false();
+			expect(k.rig.knobs.next_timer().value_or(0)).to_equal(uint32_t{25});
+			// Another inside the window re-arms neither, but asks the show to re-level.
+			notice(kKnobsOwner, true, 5010);
+			expect(k.rig.knobs.automation_updates_mod_levels()).to_be_true();
+			expect(k.rig.knobs.next_timer().value_or(0)).to_equal(uint32_t{15});
+			// Due, the show and the feedback run once each, with nothing more armed.
+			k.rig.knobs.tick(5025, 15);
+			expect(k.fakes.host.played_automation.shows).to_equal(std::vector<bool>{true});
+			expect(k.fakes.host.midi_feedback.calls.size()).to_equal(size_t{1});
+			if (k.fakes.host.midi_feedback.calls.size() == 1) {
+				expect(k.fakes.host.midi_feedback.calls[0].kind).to_equal(FeedbackCall::Kind::SEND_AUTOMATION);
+			}
+			expect(k.rig.knobs.automation_display_pending()).to_be_false();
+
+			// The sound menu's owner's change counts only while the menu is open.
+			notice(kMenuOwner, true, 6000);
+			expect(k.rig.knobs.automation_display_pending()).to_be_false();
+			k.fakes.host.played_automation.menu_open = true;
+			notice(kMenuOwner, true, 6000);
+			expect(k.rig.knobs.automation_display_pending()).to_be_true();
+			// An owner neither edits posts nothing.
+			k.rig.knobs.tick(6025, 25);
+			notice(kOtherOwner, true, 7000);
+			expect(k.rig.knobs.automation_display_pending()).to_be_false();
+			k.rig.knobs.set_publishing(false);
+			deluge::project::edit_keep_alive().forget_all();
 		});
 
 		it("sends nothing on a new mod region when the feedback automation row is DISABLED", _ {

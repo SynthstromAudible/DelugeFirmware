@@ -20,6 +20,7 @@
 
 #include "ui/scenes/services/mod_knobs.h"
 #include "project/edit_keep_alive.h"
+#include "project/param_notices.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
@@ -250,6 +251,9 @@ void ModKnobs::on_model_changed(const deluge::base::notify::DirtySet& dirty) {
 			followed_ = write;
 		}
 	}
+	if (publishing_ && dirty.has(deluge::base::notify::Dirty::PlayedAutomation)) {
+		automation_noticed_ = true; // taken on the tick's clock, which this fact's drain runs just before
+	}
 	if (dirty.has(deluge::base::notify::Dirty::ViewLeds)) {
 		rewrite_leds(); // from this tick's clock: the fact is drained a tick after it is raised at most
 	}
@@ -271,24 +275,6 @@ int32_t ModKnobs::mode() const {
 		return -1;
 	}
 	return bind::knob_mode(*model_, focus_, board_);
-}
-
-void ModKnobs::notify_param_automation_occurred(const ParamAddress& owner, bool update_mod_levels) {
-	// `View::notifyParamAutomationOccurred`, for the knobs' owner's params.
-	const std::optional<ParamAddress> ours = bind::knob_owner(focus_);
-	if (!ours || !(ours->owner == owner.owner) || ours->clip_id != owner.clip_id) {
-		return;
-	}
-	if (!automation_display_ms_.has_value()) { // `isTimerSet(DISPLAY_AUTOMATION)`
-		automation_updates_mod_levels_ = update_mod_levels;
-		automation_display_ms_ = now_ms_ + kAutomationTimerMs;
-	}
-	else if (update_mod_levels) {
-		automation_updates_mod_levels_ = true;
-	}
-	if (!automation_feedback_ms_.has_value()) {
-		automation_feedback_ms_ = now_ms_ + kAutomationTimerMs;
-	}
 }
 
 // -- The turn ----------------------------------------------------------------------------------
@@ -947,24 +933,46 @@ void ModKnobs::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 		show_followed(write->param, write->knob_pos, now_ms);
 	}
 
+	if (std::exchange(automation_noticed_, false)) {
+		take_played_automation(now_ms);
+	}
+
 	if (automation_display_ms_.has_value() && static_cast<int32_t>(now_ms - *automation_display_ms_) >= 0) {
-		// `TimerName::DISPLAY_AUTOMATION`'s callback (`UITimerManager::routine`) is
-		// `automationView.displayAutomation()` / `view.displayAutomation()`, both view-side and not
-		// ported. Disarming is all this can do; `automation_display_pending()` is the fact
-		// `leds()` reads, exactly as legacy reads `isTimerSet(DISPLAY_AUTOMATION)`.
 		automation_display_ms_.reset();
+		if (bind::PlayedAutomation* const shown = port_of(ports_, &Ports::played_automation)) {
+			shown->show(automation_updates_mod_levels_);
+		}
 	}
 
 	if (automation_feedback_ms_.has_value() && static_cast<int32_t>(now_ms - *automation_feedback_ms_) >= 0) {
 		automation_feedback_ms_.reset();
-		// `TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION`'s callback (`UITimerManager::routine`):
-		// only while playback is active, and only when feedback automation is not disabled. The
-		// LOW/MEDIUM/HIGH send-rate re-arm below those lines is `ui_timer_manager`'s own and is not
-		// ported here -- it is not part of any `View` function this service ports.
-		const bind::Transport* const transport = port_of(ports_, &Ports::transport);
-		if (transport != nullptr && transport->clocks_active() && feedback_automation_on()) {
-			send_midi_follow_feedback(std::nullopt, true);
+		if (bind::MidiFeedback* const feedback = port_of(ports_, &Ports::midi_feedback)) {
+			feedback->send_automation();
 		}
+	}
+}
+
+void ModKnobs::take_played_automation(uint32_t now_ms) {
+	const uint8_t notice = project::take_param_automation();
+	if (notice == 0) {
+		return;
+	}
+	// A change to the sound menu's params counts only while the menu is open.
+	const bind::PlayedAutomation* const shown = port_of(ports_, &Ports::played_automation);
+	if ((notice & project::kParamNoticeKnobs) == 0 && (shown == nullptr || !shown->sound_menu_open())) {
+		return;
+	}
+	// One show and one feedback send for the changes a window gathers; any of them may ask the show to re-level.
+	const bool mod_levels = (notice & project::kParamNoticeModLevels) != 0;
+	if (!automation_display_ms_.has_value()) {
+		automation_updates_mod_levels_ = mod_levels;
+		automation_display_ms_ = now_ms + kAutomationTimerMs;
+	}
+	else if (mod_levels) {
+		automation_updates_mod_levels_ = true;
+	}
+	if (!automation_feedback_ms_.has_value()) {
+		automation_feedback_ms_ = now_ms + kAutomationTimerMs;
 	}
 }
 

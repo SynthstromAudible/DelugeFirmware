@@ -165,6 +165,8 @@ void forgetPendingSongActions();
 
 /// @brief The host's MidiFeedback: MIDI follow's feedback, read and sent through the `midiFollow` engine.
 [[nodiscard]] deluge::ui::scenes::bind::MidiFeedback& midi_feedback();
+/// @brief The host's PlayedAutomation: the automation editor, the root's knob indicators and the sound menu.
+[[nodiscard]] deluge::ui::scenes::bind::PlayedAutomation& played_automation();
 
 /// @brief The host's Transport: playback, the clocks, recording and the metronome from `playbackHandler`, what undo
 ///        allows from `actionLogger`, and the current song's pending overdubs.
@@ -273,6 +275,9 @@ void forgetRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
+/// @brief The session clip of @p output an output-cycle macro launches: the first after its first active one, round to
+///        the first; the first when none is active; none when the output has no other session clip.
+[[nodiscard]] ::Clip* next_session_clip_for(const ::Output* output);
 /// @brief Session macro @p y's pad as a macros column draws it with no slot selected (main's `View::renderMacros`).
 /// @param y    The macro's slot, one per row.
 /// @param held Whether its pad is down.

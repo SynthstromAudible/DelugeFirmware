@@ -1,4 +1,5 @@
 #include "gui/ui/shell_host/knob_focus.h"
+#include "io/midi/midi_follow.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -16,7 +17,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -192,7 +192,7 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 	}
 	// The learned params' values may have changed: MIDI follow's CCs go again.
 	if (send_midi_feedback) {
-		view.sendMidiFollowFeedback();
+		deluge::midi::follow::send_feedback();
 	}
 }
 

@@ -313,6 +313,33 @@ RenderBlockInteractionWatch::~RenderBlockInteractionWatch() {
 		countRenderWrite(InteractionOwned::LoadSongFlag);
 	}
 }
+
+namespace {
+std::atomic<bool> g_watch_render_stack_writes{false};
+std::atomic<int32_t> g_render_stack_writes{0};
+} // namespace
+
+void watchRenderStackWrites(bool on) {
+	g_render_stack_writes.store(0, std::memory_order_relaxed);
+	g_watch_render_stack_writes.store(on, std::memory_order_release);
+}
+
+int32_t renderStackWrites() {
+	return g_render_stack_writes.load(std::memory_order_acquire);
+}
+
+RenderBlockStackWatch::RenderBlockStackWatch()
+    : watching_{g_watch_render_stack_writes.load(std::memory_order_acquire)} {
+	if (watching_) {
+		owner_before_ = project::edit_keep_alive().owner();
+	}
+}
+
+RenderBlockStackWatch::~RenderBlockStackWatch() {
+	if (watching_ && owner_before_ != project::edit_keep_alive().owner()) {
+		g_render_stack_writes.fetch_add(1, std::memory_order_relaxed);
+	}
+}
 #endif
 
 } // namespace deluge::playback

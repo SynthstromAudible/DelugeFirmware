@@ -10,12 +10,10 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
@@ -66,6 +64,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
+#include "support/played_automation.h"
 #include "support/popup_capture.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
@@ -722,8 +721,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::edits::SetParamValue seed{pan, 1 << 28, 0, 48};
 		expect(deluge::edits::apply(ctx, seed)).to_equal(Error::NONE);
 		actionLogger.deleteAllLogs();
-		view.handleParamAutomationNotice();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		deluge::ui::scenes::spec::forget_played_automation();
 
 		deluge::edits::SetParamValue setup{pan,
 		                                   -(1 << 28),
@@ -733,15 +731,12 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		                                   true,
 		                                   deluge::edits::SetParamValue::Write::SETUP};
 		expect(deluge::edits::apply(ctx, setup)).to_equal(Error::NONE);
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
 		deluge::edits::DeleteParamAutomation erase{pan};
 		expect(deluge::edits::apply(ctx, erase)).to_equal(Error::NONE);
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		actionLogger.deleteAllLogs();
 		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);

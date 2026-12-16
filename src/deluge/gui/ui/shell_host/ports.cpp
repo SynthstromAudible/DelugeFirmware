@@ -49,6 +49,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .pattern_load = &gui::shell_host::pattern_load(),
 	    .song_preview = &gui::shell_host::song_preview(),
 	    .midi_feedback = &gui::shell_host::midi_feedback(),
+	    .played_automation = &gui::shell_host::played_automation(),
 	    .transport = &gui::shell_host::transport(),
 	    .transport_actions = &gui::shell_host::transport_actions(),
 	    .waveforms = &gui::shell_host::waveforms(),

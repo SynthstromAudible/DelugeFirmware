@@ -344,21 +344,17 @@ public:
 	///        toggles; its one effect here is the blinking volume mod LED.
 	[[nodiscard]] bool display_vu_meter() const { return focus_.vu_meter; }
 
-	/// @brief A param was automated -- `View::notifyParamAutomationOccurred`: arms the
-	///        automation display and the MIDI-follow feedback deadlines when it is the knobs' owner's.
-	/// @param owner             The automated param's owner and clip, as an address.
-	/// @param update_mod_levels Legacy's `updateModLevels`.
-	void notify_param_automation_occurred(const project::ParamAddress& owner, bool update_mod_levels = true);
-
 	/// @}
 
 	/// @name `shell::Service`
 	/// @{
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
-	/// @brief Takes the model's facts: a focus request and a forgotten focus (`Dirty::ModTarget`), and a param MIDI
-	///        follow wrote (`Dirty::ParamAutomation`), whose popup the next `tick` shows. Only the knobs the firmware
-	///        shows take them.
+	/// @brief Takes the model's facts: a focus request and a forgotten focus (`Dirty::ModTarget`), a param MIDI
+	///        follow wrote (`Dirty::ParamAutomation`), whose popup the next `tick` shows, and played automation's
+	///        notice
+	///        (`Dirty::PlayedAutomation`), which the next `tick` takes. Only the knobs the firmware shows take the
+	///        last two.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief Declare the eight mod LEDs and the two gold-knob indicator columns, from the focus every tick.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
@@ -372,9 +368,9 @@ public:
 	bool blink_indicator(int32_t which_encoder) const;
 	/// @brief Was the last blink decision for a bipolar param?
 	bool blink_indicator_bipolar(int32_t which_encoder) const;
-	/// @brief Is a `DISPLAY_AUTOMATION` refresh owed?
+	/// @brief Is a show of what played automation moved owed (`bind::PlayedAutomation::show`)?
 	bool automation_display_pending() const { return automation_display_ms_.has_value(); }
-	/// @brief Would that refresh also re-level the mod knobs? (`pendingParamAutomationUpdatesModLevels`).
+	/// @brief Would that show also re-level the knobs' indicators?
 	bool automation_updates_mod_levels() const { return automation_updates_mod_levels_; }
 	/// @}
 
@@ -421,6 +417,9 @@ private:
 	/// @param param         The param the knob turned, or nullopt for the no-param form of the feedback.
 	/// @param is_automation Whether the feedback reports automation.
 	void send_midi_follow_feedback(const std::optional<TurnedParam>& param, bool is_automation);
+	/// @brief Take played automation's notice (`project::take_param_automation`): arm the show and the feedback, 25ms
+	///        on from @p now_ms, unless the notice is only the closed sound menu's.
+	void take_played_automation(uint32_t now_ms);
 	/// @brief Whether the knobs have a song's record and a port set to act on.
 	bool bound() const;
 	/// @brief Whether MIDI follow sends back the values a followed param's automation plays: the device's
@@ -468,6 +467,8 @@ private:
 	/// The shell's presentation, which `handle()` shows through and whose blink state `leds()` declares.
 	GuestKnobPresentation guest_;
 	ViewState view_{};
+	/// Played automation posted a notice (`Dirty::PlayedAutomation`), which the next tick takes.
+	bool automation_noticed_ = false;
 	std::optional<uint32_t> automation_display_ms_;
 	bool automation_updates_mod_levels_ = false;
 	std::optional<uint32_t> automation_feedback_ms_;

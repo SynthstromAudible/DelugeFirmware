@@ -391,6 +391,7 @@ Song::~Song() {
 #include "modulation/params/lane_publication.h"
 #include "project/baselines.h"
 #include "project/param_layers.h"
+#include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -4948,7 +4949,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		}
 	}
 
-	view.notifyParamAutomationOccurred(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
+	deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip

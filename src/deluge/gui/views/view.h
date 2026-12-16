@@ -24,12 +24,9 @@
 #include "model/model_stack.h"
 #include "modulation/params/param.h"
 #include "processing/audio_output.h"
-#include "project/owner_key.h"
 #include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
-#include <atomic>
 #include <cstdint>
-#include <optional>
 
 class InstrumentClip;
 class NoteRow;
@@ -49,9 +46,6 @@ class ParamManagerForTimeline;
 class LearnedMIDI;
 class Kit;
 class Song;
-namespace deluge::bridge {
-struct LaneTarget;
-}
 
 // A view is where the user can interact with the pads - song view, Clip view, automation view and keyboard view.
 // (Is that still a good description? This class is a bit of a mishmash of poorly organised code, sorry.)
@@ -60,15 +54,6 @@ struct LaneTarget;
 class View {
 public:
 	View();
-	/// @brief [audio] An automated value of @p owner's changed during playback. Only records it, for the UI routine to
-	///        arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read or written
-	///        on the render tier (main #5362). Counts for the knobs when they move @p owner, for the sound menu when it
-	///        edits @p owner.
-	void notifyParamAutomationOccurred(const deluge::project::OwnerKey& owner, bool updateModLevels = true);
-	/// @brief [interaction] Arms the automation display and MIDI feedback timers for the changes recorded since the
-	///        last call; a change to the sound menu's params counts only while the menu is still open.
-	void handleParamAutomationNotice();
-	void displayAutomation();
 	void displayOutputName(Output* output, bool doBlink = true, Clip* clip = nullptr);
 	void instrumentChanged(ModelStackWithTimelineCounter* modelStack, Instrument* newInstrument);
 	/// @brief Move `modelStack`'s clip's instrument to the next/previous preset in its folder.
@@ -127,49 +112,6 @@ public:
 	                                 const deluge::storage::AcquireResult* acquired = nullptr);
 	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,
 	                               bool isNameEmpty, bool editedByUser, bool doBlink, Clip* clip = nullptr);
-	void activateMacro(uint32_t y);
-	Clip* findNextClipForOutput(Output* output);
-
-	bool pendingParamAutomationUpdatesModLevels{};
-
-	/// @brief MIDI follow's feedback for @p lane's param at @p knobPos.
-	void sendMidiFollowFeedback(const deluge::bridge::LaneTarget& lane, int32_t knobPos);
-	void sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam = nullptr, int32_t knobPos = kNoSelection,
-	                            bool isAutomation = false);
-
-#if defined(DELUGE_HOST)
-	/// @brief Host only: start or stop counting the render blocks that change the knobs' render-visible words, and
-	///        reset the count. Off by default, so a threaded host render never reads them for it.
-	static void watchRenderStackWrites(bool on);
-	/// @brief Host only: how many render blocks changed the knobs' render-visible words while watched.
-	static int32_t renderStackWrites();
-	/// @brief Host only: put around a render block; counts it when the knobs' words differ at its end from its start.
-	///        Reads them on the render: a probe for the single-executor golden_vt_render, not for use under the TSan
-	///        lens.
-	class RenderBlockStackWatch {
-	public:
-		RenderBlockStackWatch();
-		~RenderBlockStackWatch();
-		RenderBlockStackWatch(const RenderBlockStackWatch&) = delete;
-		RenderBlockStackWatch& operator=(const RenderBlockStackWatch&) = delete;
-
-	private:
-		bool watching_;
-		std::optional<deluge::project::OwnerKey> ownerBefore_;
-	};
-#endif
-
-private:
-	/// @brief MIDI follow's feedback for param @p paramId of @p collection (null: no param) at @p knobPos.
-	void sendMidiFollowFeedbackFor(ParamCollection* collection, int32_t paramId, int32_t knobPos, bool isAutomation);
-	static constexpr uint8_t kParamNoticeKnobs = 1;
-	static constexpr uint8_t kParamNoticeSoundMenu = 2;
-	static constexpr uint8_t kParamNoticeModLevels = 4;
-	/// The automation changes the render recorded and the UI routine has not taken: the render ORs bits in and the UI
-	/// routine exchanges them for 0, so neither loses the other's.
-	std::atomic<uint8_t> paramAutomationNotice_{};
-
-	// vu meter rendering
 };
 
 extern View view;

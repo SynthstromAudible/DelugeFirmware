@@ -7,13 +7,13 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -249,7 +249,7 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	}
 	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
 	if (const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*currentSong, *address)) {
-		view.sendMidiFollowFeedback(
+		deluge::midi::follow::send_feedback(
 		    *lane, deluge::modulation::params::knob_pos_for(lane->kind, lane->param_id, request.param_value));
 	}
 }
@@ -555,7 +555,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 		if (track_link) {
 			// The knobs and the controllers show the layer a turn now edits
 			deluge::gui::ui::root_knobs::refresh_indicators();
-			view.sendMidiFollowFeedback();
+			deluge::midi::follow::send_feedback();
 		}
 		return;
 	}

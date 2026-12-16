@@ -20,8 +20,8 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -669,7 +669,7 @@ doNormalLaunch:
 						// that new clip is now the active clip for that output
 						// send updated feedback so that midi controller has the latest values for
 						// the current clip selected for midi follow control
-						view.sendMidiFollowFeedback();
+						deluge::midi::follow::send_feedback();
 					}
 
 					if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {

@@ -425,6 +425,14 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.base.model_changed).to_equal(4);
 		expect(r.base.oled_renders).to_equal(6);
 		expect(r.base.grid_renders).to_equal(3);
+
+		// Nor does played automation's: it tells the knobs a notice is waiting.
+		r.consume_pending();
+		deluge::base::notify::dirty().raise(Dirty::PlayedAutomation);
+		r.shell.tick(70);
+		expect(r.base.model_changed).to_equal(5);
+		expect(r.base.oled_renders).to_equal(6);
+		expect(r.base.grid_renders).to_equal(3);
 	});
 
 	it("input requests a frame and routes to the top scene", _ {

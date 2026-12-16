@@ -1,20 +1,19 @@
-// View::notifyParamAutomationOccurred keyed by owner: an automation change arms the display timer only when the knobs
-// move its owner (or the sound menu edits it), its owner being an OwnerId and the clip whose override it is, not a
-// param manager's address.
+// Played automation's notice keyed by owner: a change arms the knobs' show only when the knobs move its owner (or the
+// sound menu edits it), its owner being an OwnerId and the clip whose override it is, not a param manager's address.
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui_timer_manager.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/owner_key.h"
+#include "util/played_automation.h"
 
 #include "ui/scenes/menu/context.h"
 
 #include "support/global_guest_menu.h"
+#include "support/played_automation.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -28,14 +27,11 @@ namespace spec = deluge::ui::scenes::spec;
 using deluge::project::OwnerId;
 using deluge::project::OwnerKey;
 
-/// Whether a change to @p owner arms the display timer, from an unarmed one.
+/// Whether a change to @p owner arms the knobs' show, from an unarmed one.
 bool arms(const OwnerKey& owner) {
-	uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-	view.notifyParamAutomationOccurred(owner);
-	view.handleParamAutomationNotice(); // the UI routine takes the notice (main #5362)
-	const bool armed = uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION);
-	uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-	return armed;
+	spec::forget_played_automation();
+	deluge::gui::ui::notify_param_automation(owner);
+	return spec::played_automation_arms_show();
 }
 
 } // namespace

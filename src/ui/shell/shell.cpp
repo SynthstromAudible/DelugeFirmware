@@ -41,14 +41,20 @@ bool names_a_surface(Dirty f) {
 	       || f == Dirty::NoteRows;
 }
 
+/// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
+///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting.
+bool is_service_fact(Dirty f) {
+	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation;
+}
+
 /// @brief Does \p dirty carry a fact that names no particular surface?
 ///
 /// Such a fact is a model change whose consequences the shell cannot attribute, so it invalidates
-/// both sides. `ViewLeds` is not one: it is about the LEDs alone, which derive every tick.
+/// both sides. A service's own fact (`is_service_fact`) is not one.
 bool has_untargeted_fact(const base::notify::DirtySet& dirty) {
 	for (uint8_t i = 0; i < static_cast<uint8_t>(Dirty::Count); i++) {
 		const Dirty f = static_cast<Dirty>(i);
-		if (!names_a_surface(f) && f != Dirty::ViewLeds && dirty.has(f)) {
+		if (!names_a_surface(f) && !is_service_fact(f) && dirty.has(f)) {
 			return true;
 		}
 	}

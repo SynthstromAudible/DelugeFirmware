@@ -35,6 +35,7 @@
 #include "project/device_settings.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
+#include "support/played_automation.h"
 #include "support/popup_capture.h"
 #include "support/received_midi.h"
 #include "support/root_input.h"
@@ -65,6 +66,7 @@
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
 #include "util/menu_entry.h"
+#include "util/played_automation.h"
 #include "util/sound_menu_open.h"
 
 #include "base/notify/dirty_set.h"
@@ -2141,18 +2143,16 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		// The knobs' own params are the other arm of the test; with them released only the menu's can match.
 		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
 		deluge::gui::shell_host::release_knobs();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
-		                                                             .clip_id = kit.clip->id()});
-		// The render only records the change; the UI routine arms the timer (main #5362)
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		deluge::ui::scenes::spec::forget_played_automation();
+		deluge::gui::ui::notify_param_automation(
+		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});
+		// The render only posts the change; the knobs' next tick takes it
+		expect(deluge::gui::ui::sharedModKnobs().automation_display_pending()).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_true();
 		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 		closeGuest();
 	});
-	it("arms nothing for the menu's params once the menu has closed before the UI routine runs", _ {
+	it("arms nothing for the menu's params once the menu has closed before the knobs take the notice", _ {
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
@@ -2162,12 +2162,11 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
 		deluge::gui::shell_host::release_knobs();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
-		                                                             .clip_id = kit.clip->id()});
+		deluge::ui::scenes::spec::forget_played_automation();
+		deluge::gui::ui::notify_param_automation(
+		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});
 		closeGuest();
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 	});
 

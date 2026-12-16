@@ -29,7 +29,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -685,7 +684,7 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 
 	// when starting playback send updated feedback values for the current clip
 	// or active clip selected for midi follow control
-	view.sendMidiFollowFeedback();
+	deluge::midi::follow::send_feedback();
 }
 
 void PlaybackHandler::endPlayback() {

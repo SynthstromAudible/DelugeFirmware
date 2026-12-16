@@ -1,5 +1,6 @@
 #pragma once
 
+#include "project/owner_key.h"
 #include "project/owner_plugin.h"
 
 #include <cstdint>
@@ -22,5 +23,24 @@ void post_followed_write(const FollowedWrite& write);
 
 /// @brief [task] Take the latest followed write, once.
 [[nodiscard]] std::optional<FollowedWrite> take_followed_write();
+
+/// @brief What a param's played or automated change touched: the knobs' owner, the sound menu's owner, and whether the
+///        knobs' mod levels move.
+inline constexpr uint8_t kParamNoticeKnobs = 1;
+inline constexpr uint8_t kParamNoticeSoundMenu = 2;
+inline constexpr uint8_t kParamNoticeModLevels = 4;
+
+/// @brief [any] A param of @p owner played or was automated: post what it touches, gathered until the UI takes them.
+///        Render-tier safe: matches against the knobs' published owner (`edit_keep_alive().owner()`) and @p
+///        sound_menu_owner, and sets bits in one atomic word.
+/// @param owner The param's owner.
+/// @param sound_menu_owner The owner the sound menu shows, if any.
+/// @param update_mod_levels Whether the knobs' mod levels move with it.
+/// @return Whether the change touched either owner.
+bool post_param_automation(const OwnerKey& owner, const std::optional<OwnerKey>& sound_menu_owner,
+                           bool update_mod_levels);
+
+/// @brief [task] Take the posted bits (`kParamNotice*`), once; 0 when nothing was posted.
+[[nodiscard]] uint8_t take_param_automation();
 
 } // namespace deluge::project

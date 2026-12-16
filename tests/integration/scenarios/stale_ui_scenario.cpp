@@ -86,7 +86,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -307,7 +306,8 @@ Clip* g_recordedFrom = nullptr;
 Clip* g_recordingInto = nullptr;
 Clip* g_movedTo = nullptr;
 
-/// View::renderStackWrites() when the running leg began, so a leg's line says which leg the render wrote in.
+/// deluge::playback::renderStackWrites() when the running leg began, so a leg's line says which leg the render wrote
+/// in.
 int32_t g_stackWritesAtLegStart = 0;
 
 /// retired_song, swap_work: the note MIDI follow is given a stored clip of the outgoing song for, the swap's
@@ -615,7 +615,7 @@ void stepEditorSetup() {
 	g_modelBefore = &currentSong->project;
 	g_clipBefore = clip;
 	g_modBefore = deluge::model::owner_of(*clip->output);
-	g_stackWritesAtLegStart = View::renderStackWrites();
+	g_stackWritesAtLegStart = deluge::playback::renderStackWrites();
 	// swap_work: a note-on MIDI follow sent to the outgoing song's clip, whose note-off has not come yet.
 	clipForLastNoteReceived[kPlantedNote] = clip;
 	g_madeCurrentAtLegStart =
@@ -666,7 +666,7 @@ void stepEditorRun() {
 	printf("SU-RETIRED loadSeen=%d preSwap=%d postSwap=%d staleEditor=%d staleView=%d guestOnOldSong=%d "
 	       "renderWrites=%d steps=%d\n",
 	       g_loadSeen ? 1 : 0, g_preSwapSteps, g_postSwapSteps, g_staleEditor, g_staleView, g_guestOnOldSong ? 1 : 0,
-	       View::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
+	       deluge::playback::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
 	if (g_preSwapSteps == 0 || g_postSwapSteps == 0) {
 		g_report.fail("RETIRED no step saw the stack empty on both sides of the swap, so nothing was tested");
 	}
@@ -947,7 +947,7 @@ void stepArrangeSetup() {
 	}
 	g_recordedFrom = clip;
 	g_recordingInto = into;
-	g_stackWritesAtLegStart = View::renderStackWrites();
+	g_stackWritesAtLegStart = deluge::playback::renderStackWrites();
 	startWait("ARRANGE the recording moving on to a new clip");
 	g_stage = Stage::ArrangeRun;
 }
@@ -965,7 +965,8 @@ void stepArrangeRun() {
 	const bool params = knobs.params() == &g_movedTo->paramManager;
 	const bool output = knobs.owner() == deluge::model::owner_of(*g_movedTo->output);
 	printf("SU-ARRANGE moved=1 followed=%d params=%d output=%d renderWrites=%d steps=%d\n", followed ? 1 : 0,
-	       params ? 1 : 0, output ? 1 : 0, View::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
+	       params ? 1 : 0, output ? 1 : 0, deluge::playback::renderStackWrites() - g_stackWritesAtLegStart,
+	       g_wait.ticks());
 	if (!followed || !params || !output) {
 		g_report.fail("ARRANGE the knobs did not follow the recording on to the new clip");
 	}
@@ -977,8 +978,8 @@ void report() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	const int32_t renderWrites = View::renderStackWrites();
-	View::watchRenderStackWrites(false);
+	const int32_t renderWrites = deluge::playback::renderStackWrites();
+	deluge::playback::watchRenderStackWrites(false);
 	deluge::base::notify::set_notice_observer(nullptr);
 	printf("SU-STACK renderWrites=%d\n", renderWrites);
 	if (renderWrites != 0) {
@@ -1017,7 +1018,7 @@ void deluge_scenario_stale_ui_begin(void) {
 	g_report.reset();
 	g_wait = Wait{g_report, "SETUP the blank song's preset load", kMaxLoadSteps};
 	// Every render block of the run, both armed swaps and the arranger recording among them.
-	View::watchRenderStackWrites(true);
+	deluge::playback::watchRenderStackWrites(true);
 	deluge::playback::watchRenderInteractionWrites(true);
 	g_loadingPopup = 0;
 	g_workingRaised = false;

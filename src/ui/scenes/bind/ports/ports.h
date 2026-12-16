@@ -44,6 +44,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -105,6 +106,7 @@ struct Ports {
 	PatternLoad* pattern_load{nullptr};           ///< the pattern loader, as the pattern load browser drives it
 	SongPreview* song_preview{nullptr};           ///< song preview pads, for the song browser
 	MidiFeedback* midi_feedback{nullptr};         ///< MIDI follow's feedback to a controller
+	PlayedAutomation* played_automation{nullptr}; ///< what played automation moved, shown
 	const Transport* transport{nullptr};          ///< the transport's state
 	TransportActions* transport_actions{nullptr}; ///< what the transport is asked to do
 	const Waveforms* waveforms{nullptr};          ///< the waveforms the scenes draw, by address

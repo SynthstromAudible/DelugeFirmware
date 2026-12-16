@@ -43,7 +43,6 @@
 #include "effects/sidechain.h"
 #include "extern.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
@@ -1036,7 +1035,7 @@ extern "C" void deluge_app_render_skipped(void) noexcept {
 		// The render's own work, excluded like a rendered block (see deluge_app_render()).
 		AudioExcludedSection render_block;
 #if defined(DELUGE_HOST)
-		View::RenderBlockStackWatch stackWatch;
+		deluge::playback::RenderBlockStackWatch stackWatch;
 		deluge::playback::RenderBlockInteractionWatch interactionWatch;
 #endif
 		renderRetirementStep();
@@ -1057,7 +1056,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 #if defined(DELUGE_HOST)
 	// For the harness: whether this block changed the gold knobs' render-visible words, or other state only the
 	// interaction tier may write.
-	View::RenderBlockStackWatch stackWatch;
+	deluge::playback::RenderBlockStackWatch stackWatch;
 	deluge::playback::RenderBlockInteractionWatch interactionWatch;
 #endif
 	// The caller is the render tier for the block: onRenderTier() reads it, and the host counts the render's heap

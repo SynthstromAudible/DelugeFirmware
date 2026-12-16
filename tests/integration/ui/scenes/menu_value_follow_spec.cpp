@@ -1,18 +1,16 @@
 /// @file
-/// @brief The menu's open value follows a change made behind it: `View::displayAutomation`, the callback of
-///        `TimerName::DISPLAY_AUTOMATION` outside the automation editor, re-reads the menu as it re-reads main's
-///        item after a gold-knob turn, a learned or followed MIDI CC or automation playback.
+/// @brief The menu's open value follows a change made behind it: the show of what played automation moved
+///        (`bind::PlayedAutomation::show`), outside the automation editor, re-reads the menu as main re-reads its item
+///        after a gold-knob turn, a learned or followed MIDI CC or automation playback.
 ///
 /// Each example writes the param with the edit a gold knob makes (`edits::SetParamValue`, which
-/// `HostEditSink::write_param` applies), then runs the timer's callback itself: the harness fires no UI timer.
+/// `HostEditSink::write_param` applies), then runs the show itself.
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -31,6 +29,7 @@
 
 #include "support/feature_setting.h"
 #include "support/global_guest_menu.h"
+#include "support/played_automation.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -64,10 +63,9 @@ bool knob_write(spec::SongFixture& fx, int32_t value) {
 	return deluge::edits::apply(ctx, write) == Error::NONE;
 }
 
-/// @brief `TimerName::DISPLAY_AUTOMATION`'s callback outside the automation editor (`UITimerManager::routine`).
+/// @brief The show of what played automation moved, outside the automation editor, its levels unmoved.
 void display_automation_fires() {
-	view.pendingParamAutomationUpdatesModLevels = false;
-	view.displayAutomation();
+	deluge::gui::shell_host::played_automation().show(false);
 }
 
 /// @brief The guest over the clip view on the sound menu, at @p node (a leaf's full screen, or a page).
@@ -91,7 +89,7 @@ bool shell_asked_for_a_frame() {
 } // namespace
 
 // clang-format off
-describe menu_value_follow("View::displayAutomation under the menu scene", $ {
+describe menu_value_follow("played automation's show under the menu scene", $ {
 	it("a full-screen param takes the value a gold knob wrote behind it", _ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
@@ -133,18 +131,16 @@ describe menu_value_follow("View::displayAutomation under the menu scene", $ {
 		expect(shell_asked_for_a_frame()).to_be_true();
 	});
 
-	it("the knob's write arms the timer under the guest, as notifyParamAutomationOccurred arms it for legacy", _ {
+	it("the knob's write arms the knobs' show under the guest", _ {
 		// The trigger half: the menu's clip is the knobs' owner, so `knobOwner()` matches.
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_sound_menu_at(fx, nodes::lpf_freq)).to_be_true();
 		deluge::gui::shell_host::focus_knobs_on(fx.clip, false);
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		spec::forget_played_automation();
 		expect(knob_write(fx, 0)).to_be_true();
-		view.handleParamAutomationNotice(); // the UI routine takes the write's notice (main #5362)
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		expect(spec::played_automation_arms_show()).to_be_true();
 	});
 });
 // clang-format on
