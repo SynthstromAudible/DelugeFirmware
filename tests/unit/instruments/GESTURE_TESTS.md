@@ -305,6 +305,8 @@ them, and the bugs `docs/dev/sequencing.md` describes), with, in this order:
 11. finding 6's test and fix, not yet a pull request: AFFECT ENTIRE pressed with a drum's route shown; then the
     `affectEntire` gesture generated again.
 12. finding 17's test and fix, not yet a pull request: a clip changed to another output type in the song view.
+13. hardening, not yet a pull request: a parameter's lookup finds nothing outside its output's parameters, and AFFECT
+    ENTIRE resets the automation editor's selection before it changes the clip's context.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.

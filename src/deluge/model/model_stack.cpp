@@ -20,6 +20,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "modulation/params/param_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound.h"
@@ -228,36 +229,51 @@ void copyModelStack(void* newMemory, void const* oldMemory, int32_t size) {
 	memcpy(newMemory, oldMemory, size);
 }
 
-ModelStackWithAutoParam* ModelStackWithThreeMainThings::getUnpatchedAutoParamFromId(int32_t newParamId) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager->getUnpatchedParamSetSummary();
-
-		ModelStackWithParamId* modelStackWithParamId =
-		    addParamCollectionAndId(summary->paramCollection, summary, newParamId);
-
-		modelStackWithParam = summary->paramCollection->getAutoParamFromId(modelStackWithParamId, true);
+namespace {
+// The parameter manager's main collection (not its expression parameters) at an index, if it has one of the kind
+// there, or null. Not every output has every kind: a CV clip's manager has only expression parameters, and an audio
+// clip's or a kit's no patched ones, where the manager's own accessors freeze (E410 to E412) or give another
+// collection.
+ParamCollectionSummary* mainCollection(ParamManager* paramManager, int32_t index, Kind kind,
+                                       Kind otherKind = Kind::NONE) {
+	if (paramManager == nullptr || index >= paramManager->getExpressionParamSetOffset()) {
+		return nullptr;
 	}
-	return modelStackWithParam;
+	ParamCollectionSummary* summary = &paramManager->summaries[index];
+	if (summary->paramCollection == nullptr) {
+		return nullptr;
+	}
+	Kind found = summary->paramCollection->getParamKind();
+	return (found == kind || (otherKind != Kind::NONE && found == otherKind)) ? summary : nullptr;
+}
+
+// A set's parameter at an id, or null for an id outside the set, e.g. a route's, which is negative: a set has every
+// parameter it can, so there it would show as one the clip hasn't yet, its value read at the id.
+ModelStackWithAutoParam* paramFromSet(ModelStackWithThreeMainThings* modelStack, ParamCollectionSummary* summary,
+                                      int32_t paramId) {
+	if (summary == nullptr || paramId < 0
+	    || paramId >= static_cast<ParamSet*>(summary->paramCollection)->getNumParams()) {
+		return nullptr;
+	}
+	ModelStackWithParamId* modelStackWithParamId =
+	    modelStack->addParamCollectionAndId(summary->paramCollection, summary, paramId);
+	return summary->paramCollection->getAutoParamFromId(modelStackWithParamId, true);
+}
+} // namespace
+
+ModelStackWithAutoParam* ModelStackWithThreeMainThings::getUnpatchedAutoParamFromId(int32_t newParamId) {
+	return paramFromSet(this, mainCollection(paramManager, 0, Kind::UNPATCHED_SOUND, Kind::UNPATCHED_GLOBAL),
+	                    newParamId);
 }
 
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchedAutoParamFromId(int32_t newParamId) {
-	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager->getPatchedParamSetSummary();
-
-		ModelStackWithParamId* modelStackWithParamId =
-		    addParamCollectionAndId(summary->paramCollection, summary, newParamId);
-
-		modelStackWithParam = summary->paramCollection->getAutoParamFromId(modelStackWithParamId, true);
-	}
-	return modelStackWithParam;
+	return paramFromSet(this, mainCollection(paramManager, 1, Kind::PATCHED), newParamId);
 }
 
 ModelStackWithAutoParam* ModelStackWithThreeMainThings::getPatchCableAutoParamFromId(int32_t newParamId,
                                                                                      bool allowCreation) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
+	if (mainCollection(paramManager, 2, Kind::PATCH_CABLE) != nullptr) {
 		ParamCollectionSummary* summary = paramManager->getPatchCableSetSummary();
 
 		ModelStackWithParamId* modelStackWithParamId =
