@@ -21,8 +21,8 @@ namespace deluge::edits {
 class RecordPairs final : public ReversibleEdit {
 public:
 	/// @param pairs The pairs.
-	/// @param song  The song they are of: each kit row a track version names is held in its drum hibernation while
-	///              this lives (DrumHibernation::hold); none holds nothing.
+	/// @param song  The song they are of: each kit row a version of a track whose kit the step changed names is held in
+	///              its drum hibernation while this lives (DrumHibernation::hold); none holds nothing.
 	explicit RecordPairs(project::CapturedVersions pairs, ::Song* song = nullptr);
 	RecordPairs(const RecordPairs&) = delete;
 	RecordPairs& operator=(const RecordPairs&) = delete;
@@ -57,12 +57,16 @@ public:
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
 
 private:
-	/// @brief Holds each kit row a track version names in @p song's hibernation, and releases the rows it held before.
+	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
+	///        releases the rows it held before.
 	void hold_rows(::Song& song);
+	/// @brief Counts into pair_bytes_ what its pairs hold.
+	void count() noexcept;
 
 	project::CapturedVersions pairs_;
 	::Song* song_{nullptr};                         ///< The song whose hibernation holds held_.
-	project::model_vector<project::KitRowId> held_; ///< The kit rows its track versions name.
+	project::model_vector<project::KitRowId> held_; ///< The kit rows it holds.
+	std::size_t pair_bytes_{0};                     ///< What its pairs hold (count()).
 };
 
 } // namespace deluge::edits

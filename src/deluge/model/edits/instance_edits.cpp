@@ -52,12 +52,15 @@ namespace {
 	if (!id) {
 		return nullptr;
 	}
-	// The track is held by no store: its writer tells no one, and the track stays where the write left it
+	// The writer ends here, the capture frame holding the version it replaced: the record read through the pointer is
+	// the live one, valid until its next write
 	if (std::optional<project::RecordWriter<project::Track>> track =
 	        ctx.model.topology.write_track(project::TrackId{*id})) {
 		return &**track;
 	}
-	return &*ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
+	(void)ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
+	// Written once more, so a capture frame holds the empty track its undo goes back to
+	return &**ctx.model.topology.write_track(project::TrackId{*id});
 }
 
 /// @return The index of the instance @p id in @p record, or nullopt.

@@ -17,7 +17,10 @@ namespace deluge::edits {
 
 /// @brief The version each record will hold once the step's records judged so far have gone back, keyed by its store
 ///        and key. A step's pre-check walks its records in revert order, each reading its records here (the live
-///        record where none has written) and writing what its own revert leaves.
+///        record where none has written) and writing what its own revert leaves. A record of the step that restores
+///        no owner record (an unconverted inverse) writes nothing here, though its revert may write one: the pre-check
+///        then judges that record by what it held before. Each pair's apply judges the live record again, and a clash
+///        there refuses that record (Error::BUG) with nothing of it changed.
 class RecordStates {
 public:
 	/// @return What an earlier-judged record leaves @p key's output record holding (an empty version: none), or null

@@ -19,12 +19,15 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -40,8 +43,10 @@
 #include "cppspec.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <initializer_list>
@@ -162,6 +167,17 @@ void redo() {
 	(void)actionLogger.revert(AFTER, false, false);
 }
 
+/// @brief Writes the current kit's track and leaves its rows as they are; its undo is the track's versions.
+class WriteKitTrack final : public deluge::edits::ReversibleEdit {
+public:
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
+		(void)ctx.model.topology.write_track(kit_track());
+		return deluge::edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+};
+
 /// @brief The instrument clip scene's kit-row gestures sent to @p fake while it lives.
 struct Routed {
 	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
@@ -271,6 +287,59 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		actionLogger.reset_budget_for_test();
 		expect(hibernated(row)).to_be_true();
 		actionLogger.deleteAllLogs();
+		expect(hibernated(row)).to_be_false();
+	});
+
+	it("a step that leaves the kit's rows keeps no removed row's drum", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		WriteKitTrack write;
+		Action* step = nullptr;
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		expect(deluge::edits::apply(ctx, write,
+		                            deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT,
+		                                                       .addition = ActionAddition::NOT_ALLOWED},
+		                            &step))
+		    .to_equal(Error::NONE);
+		expect(step).not_().to_be_null();
+		if (step == nullptr) {
+			return;
+		}
+		const std::size_t held = step->memory_bytes();
+		deluge::edits::RemoveKitRow remove{kit_track(), row};
+		expect(in_new_step(remove)).to_equal(Error::NONE);
+		expect(hibernated(row)).to_be_true();
+		expect(step->memory_bytes()).to_equal(held);
+	});
+
+	it("a step's versions with no room to hold their rows make no record and hold nothing", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::KitRowId row = add_gate_row();
+		actionLogger.deleteAllLogs();
+		deluge::edits::RemoveKitRow remove{kit_track(), row};
+		deluge::edits::Context ctx{*currentSong, currentSong->project};
+		project::VersionCapture frame{currentSong->project};
+		{
+			const project::LaneWriteScope scope{project::LaneWrite::Edit};
+			expect(remove.apply(ctx).has_value()).to_be_true();
+		}
+		project::CapturedVersions taken = frame.take();
+		expect(hibernated(row)).to_be_true();
+		// The first thing the record allocates: the list of the rows it holds
+		deluge::memory::failNextAllocationOfSize(sizeof(project::KitRowId));
+		bool thrown = false;
+		deluge::edits::Inverse record;
+		try {
+			record = deluge::edits::make_inverse<deluge::edits::RecordPairs>(std::move(taken), currentSong);
+		} catch (...) {
+			thrown = true;
+		}
+		expect(std::pair{thrown, record == nullptr}).to_equal(std::pair{false, true});
+		expect(deluge::memory::allocationFailurePending()).to_equal(false);
+		// Nothing holds the row: the drum goes with the next let-go
+		currentSong->live.drum_hibernation.let_go_unheld(*currentSong);
 		expect(hibernated(row)).to_be_false();
 	});
 

@@ -4,6 +4,7 @@
 #include "model/action/step_owner.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
+#include "util/exceptions.h"
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -122,7 +123,7 @@ public:
 };
 
 /// @brief Makes an inverse in SDRAM.
-/// @return The inverse, or an empty Inverse when there is no room.
+/// @return The inverse, or an empty Inverse when there is no room for it or for what it holds.
 template <std::derived_from<ReversibleEdit> T, class... Args>
 [[nodiscard]] Inverse make_inverse(Args&&... args) {
 	static_assert(alignof(T) <= 16, "alloc_sdram aligns to 16");
@@ -130,7 +131,12 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 	if (memory == nullptr) {
 		return Inverse{};
 	}
-	return Inverse{new (memory) T(std::forward<Args>(args)...)};
+	try {
+		return Inverse{new (memory) T(std::forward<Args>(args)...)};
+	} catch (deluge::exception&) {
+		deluge::memory::dealloc(memory); // no room for what it holds: no inverse, as with no room for itself
+		return Inverse{};
+	}
 }
 
 /// @brief The dispatch point for a ReversibleEdit: applies it and records its inverse in an undo step.

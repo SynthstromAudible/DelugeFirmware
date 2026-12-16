@@ -12,10 +12,10 @@
 #include "support/spec_main.h"
 
 using deluge::project::changed_bytes;
+using deluge::project::KeyedList;
+using deluge::project::model_map;
 using deluge::project::Part;
 using deluge::project::PartArray;
-using deluge::project::PartList;
-using deluge::project::PartMap;
 using deluge::project::parts_cover;
 using deluge::project::restore3;
 using deluge::project::test::counts;
@@ -39,14 +39,14 @@ struct Item {
 	bool operator==(const Item&) const = default;
 };
 
-using Items = PartList<Item, &Item::id, &Item::pos>;
+using Items = KeyedList<Item, &Item::id, &Item::pos>;
 
-/// @brief A record of parts: a plain id, two parts, a map of shared entries and a sorted list of them.
+/// @brief A record of parts: a plain id, two parts, a map and a sorted list held by value.
 struct R {
 	uint32_t id{0};
 	Part<Name> name;
 	Part<Level> level;
-	PartMap<uint8_t, int32_t> by_key;
+	model_map<uint8_t, int32_t> by_key;
 	Items items;
 
 	auto parts() { return std::tie(id, name, level, by_key, items); }
@@ -67,6 +67,15 @@ struct R {
 };
 
 static_assert(parts_cover<R>());
+
+/// @brief A record whose parts() leaves out a member that fits in its tail padding.
+struct Gap {
+	int32_t a{0};
+	uint8_t b{0};
+	uint8_t left_out{0};
+	auto parts() { return std::tie(a, b); }
+	[[nodiscard]] auto parts() const { return std::tie(a, b); }
+};
 
 /// @brief A record of one array of shared entries, restored index by index.
 struct Knobs {
@@ -95,7 +104,7 @@ R made(const std::string& name, int32_t level) {
 	R r;
 	r.name.write().text = name;
 	r.level.write().value = level;
-	r.by_key.write(1) = 10;
+	r.by_key[1] = 10;
 	r.items.insert(Item{.id = 1, .pos = 0});
 	r.items.insert(Item{.id = 2, .pos = 10});
 	return r;
@@ -171,14 +180,12 @@ describe parts_spec_body("a record of shared parts", ${
 	it("restores a map by key", _ {
 		const R before = made("a", 1);
 		R after = before;
-		after.by_key.write(1) = 11;
-		after.by_key.write(3) = 30;
+		after.by_key[1] = 11;
+		after.by_key[3] = 30;
 		R current = after;
-		current.by_key.write(2) = 20;
+		current.by_key[2] = 20;
 		const auto restored = restore3(before, after, current);
-		expect(*restored->by_key.find(1)).to_equal(10);
-		expect(*restored->by_key.find(2)).to_equal(20);
-		expect(restored->by_key.find(3)).to_be_null();
+		expect(restored->by_key).to_equal(model_map<uint8_t, int32_t>{{1, 10}, {2, 20}});
 	});
 
 	it("restores a key the step erased", _ {
@@ -186,15 +193,15 @@ describe parts_spec_body("a record of shared parts", ${
 		R after = before;
 		after.by_key.erase(1);
 		const auto restored = restore3(before, after, after);
-		expect(*restored->by_key.find(1)).to_equal(10);
+		expect(restored->by_key).to_equal(model_map<uint8_t, int32_t>{{1, 10}});
 	});
 
 	it("clashes on a key changed by both", _ {
 		const R before = made("a", 1);
 		R after = before;
-		after.by_key.write(1) = 11;
+		after.by_key[1] = 11;
 		R current = after;
-		current.by_key.write(1) = 12;
+		current.by_key[1] = 12;
 		expect(restore3(before, after, current).has_value()).to_be_false();
 	});
 
@@ -222,6 +229,10 @@ describe parts_spec_body("a record of shared parts", ${
 		R current = after;
 		current.items.insert(Item{.id = 3, .pos = 0, .length = 5});
 		expect(restore3(before, after, current).has_value()).to_be_false();
+	});
+
+	it("a member left out of parts() is found, though it fits in padding", _ {
+		expect(parts_cover<Gap>()).to_equal(false);
 	});
 
 	it("counts the bytes of the changed parts only", _ {

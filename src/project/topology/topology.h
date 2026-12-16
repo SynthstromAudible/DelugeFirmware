@@ -65,6 +65,8 @@ struct Device {
 	DeviceKind kind{DeviceKind::SYNTH};
 	std::optional<Kit> kit; ///< present exactly when kind is KIT
 	bool operator==(const Device&) const = default;
+	/// @return The heap its kit's rows take.
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return kit ? kit->rows.size() * sizeof(KitRow) : 0; }
 };
 
 /// @brief A track: its device and its arrangement instances, sorted by position.

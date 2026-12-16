@@ -93,8 +93,12 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 }
 
 bool Song::slot_held(SlotAddress address) const {
-	return address.kind == SlotAddress::Kind::OUTPUT ? output_structure.held(address.id)
-	                                                 : drum_structure.held(address.id);
+	if (address.kind == SlotAddress::Kind::DRUM) {
+		return drum_structure.held(address.id);
+	}
+	// A record of its own still shares its instrument part with a version a step holds: a write copies the part
+	const DocOutput* output = output_structure.find(address.id);
+	return output_structure.held(address.id) || (output != nullptr && !output->instrument.version().unique());
 }
 
 std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {

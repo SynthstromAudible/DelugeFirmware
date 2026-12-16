@@ -126,14 +126,15 @@ void fold_into(project::model_vector<project::VersionPair<Key, T>>& into,
 }
 
 /// @return @p table moved as a save moved its owner's baselines from @p before to @p after: each param, route amount
-///         and CC by the save's difference, saturating; a route's polarity the save changed takes the save's.
+///         and CC by the save's difference, saturating; a route's polarity the save changed takes the save's. A CC or
+///         route the save leaves out (one it took to 0) is left out where it moves to 0, as the save keeps it.
 project::DocBaselines moved_by(project::DocBaselines table, const project::DocBaselines& before,
                                const project::DocBaselines& after) {
 	const auto saturated = [](int64_t value) {
 		return static_cast<int32_t>(
 		    std::clamp<int64_t>(value, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
 	};
-	const auto move_values = [&](auto& into, const auto& from, const auto& to) {
+	const auto move_values = [&](auto& into, const auto& from, const auto& to, bool drops_zero) {
 		const auto value_in = [](const auto& map, const auto& key) {
 			const auto found = map.find(key);
 			return found != map.end() ? int64_t{found->second} : int64_t{0};
@@ -145,6 +146,9 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 		};
 		for (const auto& [key, value] : from) {
 			move_key(key);
+			if (drops_zero && !to.contains(key) && value_in(into, key) == 0) {
+				into.erase(key);
+			}
 		}
 		for (const auto& [key, value] : to) {
 			if (!from.contains(key)) {
@@ -152,8 +156,8 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 			}
 		}
 	};
-	move_values(table.params, before.params, after.params);
-	move_values(table.ccs, before.ccs, after.ccs);
+	move_values(table.params, before.params, after.params, false); // a param keeps its entry at 0
+	move_values(table.ccs, before.ccs, after.ccs, true);
 	const auto route_in = [](const auto& routes, plugin::ParamId id) {
 		const auto found = routes.find(id);
 		return found != routes.end() ? found->second : project::RouteBaseline{};
@@ -161,15 +165,17 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 	const auto move_route = [&](plugin::ParamId id) {
 		const project::RouteBaseline from = route_in(before.routes, id);
 		const project::RouteBaseline to = route_in(after.routes, id);
-		if (from == to) {
-			return;
-		}
 		project::RouteBaseline route = route_in(table.routes, id);
 		route.amount = saturated(int64_t{route.amount} + int64_t{to.amount} - from.amount);
 		if (from.polarity != to.polarity) {
 			route.polarity = to.polarity;
 		}
-		table.routes[id] = route;
+		if (route.amount == 0 && !after.routes.contains(id)) {
+			table.routes.erase(id);
+		}
+		else if (from != to) {
+			table.routes[id] = route;
+		}
 	};
 	for (const auto& [id, route] : before.routes) {
 		move_route(id);
@@ -185,6 +191,7 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 } // namespace
 
 RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_{std::move(pairs)} {
+	count();
 	if (song != nullptr) {
 		hold_rows(*song);
 	}
@@ -199,6 +206,11 @@ RecordPairs::~RecordPairs() {
 void RecordPairs::hold_rows(::Song& song) {
 	project::model_vector<project::KitRowId> named;
 	for (const auto& pair : pairs_.tracks) {
+		// A track whose kit the step left gives back the rows it holds (restore3 takes its device as it is): no row
+		// comes back by it
+		if (pair.before && pair.after && pair.before->device == pair.after->device) {
+			continue;
+		}
 		for (const project::Shared<project::Track>* version : {&pair.before, &pair.after}) {
 			if (!*version || !(*version)->device.kit) {
 				continue;
@@ -210,9 +222,7 @@ void RecordPairs::hold_rows(::Song& song) {
 			}
 		}
 	}
-	for (const project::KitRowId id : named) {
-		song.live.drum_hibernation.hold(id);
-	}
+	song.live.drum_hibernation.hold(named);
 	for (const project::KitRowId id : held_) {
 		song_->live.drum_hibernation.release(*song_, id);
 	}
@@ -230,19 +240,26 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	} catch (deluge::exception&) {
 		return std::unexpected(Error::INSUFFICIENT_RAM); // nothing changed
 	}
-	for (const auto& pair : next.outputs) {
-		restore(ctx, pair.key, pair.after);
-	}
-	for (const auto& pair : next.baselines) {
-		restore(ctx, pair.key, pair.after);
-	}
-	if (!next.tracks.empty()) {
-		model::RecordOperation operation{ctx.song}; // at its end the kits follow their rows, and the table republishes
-		for (const auto& pair : next.tracks) {
+	try {
+		for (const auto& pair : next.outputs) {
 			restore(ctx, pair.key, pair.after);
 		}
+		for (const auto& pair : next.baselines) {
+			restore(ctx, pair.key, pair.after);
+		}
+		if (!next.tracks.empty()) {
+			model::RecordOperation operation{ctx.song}; // at its end the kits follow their rows, and the table
+			                                            // republishes
+			for (const auto& pair : next.tracks) {
+				restore(ctx, pair.key, pair.after);
+			}
+		}
+		project_restored(ctx, next);
+	} catch (deluge::exception&) {
+		// Part restored, with no room for the rest: no step can walk back over it (the empty inverse breaks the
+		// history)
+		return Inverse{};
 	}
-	project_restored(ctx, next);
 	return make_inverse<RecordPairs>(std::move(next), &ctx.song);
 }
 
@@ -270,6 +287,7 @@ void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::D
 			}
 		}
 	}
+	count();
 }
 
 Error RecordPairs::refusal(Context& ctx) const {
@@ -280,8 +298,8 @@ Error RecordPairs::refusal(Context& ctx) const {
 	return ok ? Error::NONE : Error::UNSPECIFIED;
 }
 
-std::size_t RecordPairs::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(*this);
+void RecordPairs::count() noexcept {
+	std::size_t bytes = 0;
 	for (const auto& pair : pairs_.outputs) {
 		bytes += sizeof(pair) + pair_bytes(pair);
 	}
@@ -291,7 +309,12 @@ std::size_t RecordPairs::memory_bytes() const noexcept {
 	for (const auto& pair : pairs_.tracks) {
 		bytes += sizeof(pair) + pair_bytes(pair);
 	}
-	// A hibernated drum a row it names keeps: the drum stays while this does
+	pair_bytes_ = bytes;
+}
+
+std::size_t RecordPairs::memory_bytes() const noexcept {
+	std::size_t bytes = sizeof(*this) + pair_bytes_;
+	// A hibernated drum a row it holds keeps: the drum stays while this does
 	for (const project::KitRowId id : held_) {
 		bytes += sizeof(id) + song_->live.drum_hibernation.memory_bytes(id);
 	}
@@ -316,6 +339,7 @@ void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
 	fold_into(pairs_.outputs, newer.outputs);
 	fold_into(pairs_.baselines, newer.baselines);
 	fold_into(pairs_.tracks, newer.tracks);
+	count();
 	hold_rows(song);
 }
 

@@ -64,7 +64,12 @@ events become writes to the note records, and an undo applies a transaction's in
       capture frame (`VersionCapture`), which notes each owner record (an output, an owner's baselines, a track) the
       first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
       version before and after (`RecordPairs`), folded into the step's newest pairs. A recording's take and the
-      render's instance commit synthesize their track pairs at the commit.
+      render's instance commit synthesize their track pairs at the commit. Folding keeps the oldest before and the
+      newest after, so a write no step recorded that lands between two folded edits of one step goes back with the
+      step's undo. The topology's refresh (`Topology::assign_lists`) gives every track a fresh version under `Load`,
+      so consecutive steps seldom share a track's version and undo finds the record it left by value, not pointer.
+      The budget counts what a pair holds once, when it is made or folded: its changed parts, and in full every
+      list and map a record holds by value (a copy of the record copies them).
     - **Undo is per part.** Where the record still holds the version the step left (by pointer, else by value), undo
       puts the other back. Where a write no step holds has changed it since, undo merges part by part (`restore3`):
       the parts the step changed go back, the others keep what was written since. Undo is refused only where a part
@@ -72,8 +77,9 @@ events become writes to the note records, and an undo applies a transaction's in
       Track Link turn's lanes and cables (`BaselineLanes`), a recording's clip lists.
     - **Projection.** After a restore the engine re-reads its copies of the record (`Output::projectRecord`, a
       sound's slot, an effects binding, the baselines' follow), and a track's restored kit rows reach the kit through
-      the reconciler. A removed row's drum stays hibernated while a step's versions name its row
-      (`DrumHibernation::hold`), and goes with the last.
+      the reconciler. A removed row's drum stays hibernated while a step that changed its track's kit names its row
+      in a version (`DrumHibernation::hold`), and goes with the last; a step that left the kit as it was cannot bring
+      a row back, and holds none.
     - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline. A menu's
       write of a part is still recorded by no step; the drum, slot, chain and mapping records join the parts and the
       capture in step 2.

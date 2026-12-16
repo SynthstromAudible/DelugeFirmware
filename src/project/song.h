@@ -75,7 +75,7 @@ public:
 	/// @brief Whether something besides the song holds the version of the record the slot @p address names is in: a
 	/// write of the slot would copy the record first.
 	/// @param address The slot's address.
-	/// @return Whether the owner's record is held; false when there is none.
+	/// @return Whether the owner's record is held, or (an output's) its instrument part; false when there is none.
 	[[nodiscard]] bool slot_held(SlotAddress address) const;
 	/// @brief The controller mappings @p address names: an output's or a kit row's, or nullptr for an output or a drum
 	/// this song has no record of, and for the song, whose mod knobs hold no record.

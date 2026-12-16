@@ -1,8 +1,8 @@
 #pragma once
 /// @file
 /// @brief Records of shared parts. A record's fields are grouped into parts, each a shared version of its own
-///        (Part), and its keyed collections hold each entry as a shared version (PartMap, PartList). A copy of the
-///        record shares every part; a write copies only the part it changes. restore3() puts back, part by part, what
+///        (Part, PartArray); its keyed collections (KeyedList, maps) it holds by value. A copy of the record shares
+///        every part; a write copies only the part it changes. restore3() puts back, part by part, what
 ///        a step changed, comparing versions by identity.
 #include "project/containers.h"
 #include "project/edit_guard.h"
@@ -161,242 +161,6 @@ template <class P>
 	return part.value();
 }
 
-/// @brief Entries by key, each a shared version of @p V.
-template <class K, class V>
-class PartMap {
-	using Map = model_map<K, Shared<V>>;
-
-public:
-	/// @return @p key's entry, to read, or nullptr.
-	[[nodiscard]] const V* find(const K& key) const {
-		const auto it = entries_.find(key);
-		return it == entries_.end() ? nullptr : it->second.get();
-	}
-
-	/// @return @p key's version, or none.
-	[[nodiscard]] Shared<V> version(const K& key) const {
-		const auto it = entries_.find(key);
-		return it == entries_.end() ? Shared<V>{} : it->second;
-	}
-
-	/// @brief @p key's entry, to write: made when absent, copied first while anything else holds it.
-	[[nodiscard]] V& write(const K& key) {
-		auto it = entries_.find(key);
-		if (it == entries_.end()) {
-			Shared<V> made = Shared<V>::make();
-			const EditGuard guard{ModelEdit::PARAM_STORE};
-			it = entries_.emplace(key, std::move(made)).first;
-		}
-		else if (!it->second.unique()) {
-			Shared<V> fresh = Shared<V>::make(*it->second);
-			const EditGuard guard{ModelEdit::NODES};
-			it->second.swap(fresh);
-		}
-		return it->second.mutate();
-	}
-
-	/// @brief @p key's entry is @p version; an empty version erases it.
-	void put(const K& key, Shared<V> version) {
-		if (!version) {
-			erase(key);
-			return;
-		}
-		const EditGuard guard{ModelEdit::PARAM_STORE};
-		entries_.insert_or_assign(key, std::move(version));
-	}
-
-	/// @brief Drops @p key's entry.
-	void erase(const K& key) {
-		const auto it = entries_.find(key);
-		if (it != entries_.end()) {
-			const EditGuard guard{ModelEdit::PARAM_STORE};
-			entries_.erase(it);
-		}
-	}
-
-	/// @brief Drops every entry.
-	void clear() {
-		const EditGuard guard{ModelEdit::PARAM_STORE};
-		entries_.clear();
-	}
-
-	[[nodiscard]] std::size_t size() const { return entries_.size(); }
-	[[nodiscard]] bool empty() const { return entries_.empty(); }
-	[[nodiscard]] bool contains(const K& key) const { return entries_.contains(key); }
-
-	/// @brief Reads the entries in key order as (key, payload) pairs.
-	class Iterator {
-	public:
-		using iterator_category = std::forward_iterator_tag;
-		using value_type = std::pair<const K&, const V&>;
-		using difference_type = std::ptrdiff_t;
-		Iterator() = default;
-		explicit Iterator(Map::const_iterator it) : it_{it} {}
-		[[nodiscard]] value_type operator*() const { return {it_->first, *it_->second}; }
-		Iterator& operator++() {
-			++it_;
-			return *this;
-		}
-		Iterator operator++(int) {
-			Iterator was = *this;
-			++it_;
-			return was;
-		}
-		[[nodiscard]] bool operator==(const Iterator&) const = default;
-
-	private:
-		Map::const_iterator it_;
-	};
-	[[nodiscard]] Iterator begin() const { return Iterator{entries_.begin()}; }
-	[[nodiscard]] Iterator end() const { return Iterator{entries_.end()}; }
-
-	/// @brief Equal when they hold the same keys with equal payloads.
-	[[nodiscard]] bool operator==(const PartMap& other) const {
-		return std::ranges::equal(entries_, other.entries_, [](const auto& a, const auto& b) {
-			return a.first == b.first && (a.second == b.second || *a.second == *b.second);
-		});
-	}
-
-	/// @return The entries' versions by key, for restore3 and the byte count.
-	[[nodiscard]] const Map& versions() const { return entries_; }
-
-private:
-	Map entries_;
-};
-
-/// @brief Entries kept in @p Order's order, each a shared version of @p V, found by @p Key.
-template <class V, auto Key, auto Order>
-class PartList {
-	using Versions = model_vector<Shared<V>>;
-	using KeyType = std::remove_cvref_t<decltype(std::declval<const V&>().*Key)>;
-
-public:
-	/// @return @p value's key.
-	[[nodiscard]] static const KeyType& key_of(const V& value) { return value.*Key; }
-	/// @return @p value's place in the order.
-	[[nodiscard]] static const auto& order_of(const V& value) { return value.*Order; }
-
-	[[nodiscard]] std::size_t size() const { return entries_.size(); }
-	[[nodiscard]] bool empty() const { return entries_.empty(); }
-	[[nodiscard]] const V& operator[](std::size_t i) const { return *entries_[i]; }
-
-	/// @return The index of the entry @p key, or size() when there is none.
-	[[nodiscard]] std::size_t index_of(const KeyType& key) const {
-		const auto it = std::ranges::find_if(entries_, [&](const Shared<V>& e) { return (*e).*Key == key; });
-		return static_cast<std::size_t>(it - entries_.begin());
-	}
-
-	/// @return The entry @p key, to read, or nullptr.
-	[[nodiscard]] const V* find(const KeyType& key) const {
-		const std::size_t at = index_of(key);
-		return at == entries_.size() ? nullptr : entries_[at].get();
-	}
-
-	/// @return The entry @p key, to write (copied first while anything else holds it), or nullptr. A write that
-	///         moves it out of order is followed by sort().
-	[[nodiscard]] V* write(const KeyType& key) {
-		const std::size_t at = index_of(key);
-		return at == entries_.size() ? nullptr : &write_at(at);
-	}
-
-	/// @return The entry at @p i, to write: copied first while anything else holds it.
-	[[nodiscard]] V& write_at(std::size_t i) {
-		Shared<V>& entry = entries_[i];
-		if (!entry.unique()) {
-			Shared<V> fresh = Shared<V>::make(*entry);
-			const EditGuard guard{ModelEdit::NODES};
-			entry.swap(fresh);
-		}
-		return entry.mutate();
-	}
-
-	/// @brief Inserts @p value in order, after any entry of the same order.
-	void insert(V value) {
-		Shared<V> made = Shared<V>::make(std::move(value));
-		insert_version(std::move(made));
-	}
-
-	/// @brief Inserts the version @p version in order.
-	void insert_version(Shared<V> version) {
-		const auto at =
-		    std::ranges::upper_bound(entries_, (*version).*Order, {}, [](const Shared<V>& e) { return (*e).*Order; });
-		const EditGuard guard{ModelEdit::NODES};
-		entries_.insert(at, std::move(version));
-	}
-
-	/// @brief Erases the entry at @p i.
-	void erase_at(std::size_t i) {
-		const EditGuard guard{ModelEdit::NODES};
-		entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(i));
-	}
-
-	/// @brief Erases the entry @p key, when there is one.
-	void erase(const KeyType& key) {
-		const std::size_t at = index_of(key);
-		if (at != entries_.size()) {
-			erase_at(at);
-		}
-	}
-
-	/// @brief Puts the entries back in order after a write moved one.
-	void sort() {
-		const EditGuard guard{ModelEdit::NODES};
-		std::ranges::stable_sort(entries_, {}, [](const Shared<V>& e) { return (*e).*Order; });
-	}
-
-	/// @brief Drops every entry.
-	void clear() {
-		const EditGuard guard{ModelEdit::NODES};
-		entries_.clear();
-	}
-
-	/// @brief Reads the entries in order.
-	class Iterator {
-	public:
-		using iterator_category = std::forward_iterator_tag;
-		using value_type = V;
-		using difference_type = std::ptrdiff_t;
-		using reference = const V&;
-		Iterator() = default;
-		explicit Iterator(Versions::const_iterator it) : it_{it} {}
-		[[nodiscard]] const V& operator*() const { return **it_; }
-		[[nodiscard]] const V* operator->() const { return it_->get(); }
-		Iterator& operator++() {
-			++it_;
-			return *this;
-		}
-		Iterator operator++(int) {
-			Iterator was = *this;
-			++it_;
-			return was;
-		}
-		[[nodiscard]] bool operator==(const Iterator&) const = default;
-
-	private:
-		Versions::const_iterator it_;
-	};
-	[[nodiscard]] Iterator begin() const { return Iterator{entries_.begin()}; }
-	[[nodiscard]] Iterator end() const { return Iterator{entries_.end()}; }
-
-	/// @brief Equal when they hold equal payloads in the same order.
-	[[nodiscard]] bool operator==(const PartList& other) const {
-		return std::ranges::equal(entries_, other.entries_,
-		                          [](const Shared<V>& a, const Shared<V>& b) { return a == b || *a == *b; });
-	}
-
-	/// @return The entries' versions in order, for restore3 and the byte count.
-	[[nodiscard]] const Versions& versions() const { return entries_; }
-
-	/// @brief The entries are @p versions, in the order given (restore3 sorts first).
-	void assign(Versions versions) {
-		const EditGuard guard{ModelEdit::NODES};
-		entries_ = std::move(versions);
-	}
-
-private:
-	Versions entries_;
-};
-
 /// @brief Entries by index, each a shared version of @p V: a vector whose entries a copy shares.
 template <class V>
 class PartArray {
@@ -523,11 +287,9 @@ public:
 		const std::size_t at = index_of(key);
 		return at == size() ? nullptr : &write_at(at);
 	}
-	/// @return The entry at @p i, to write. A write that moves it out of order is followed by sort().
-	[[nodiscard]] V& write_at(std::size_t i) {
-		const EditGuard guard{ModelEdit::NODES};
-		return entries_[i];
-	}
+	/// @return The entry at @p i, to write. A write that moves it out of order is followed by sort(). The write is made
+	///         after this returns: a caller whose entries the render reads guards it (AudioExcludedSection).
+	[[nodiscard]] V& write_at(std::size_t i) { return entries_[i]; }
 
 	/// @brief Inserts @p value in order, after any entry of the same order.
 	void insert(V value) {
@@ -577,17 +339,15 @@ private:
 /// @brief What restore3 reports where a part the step changed has changed since.
 struct RestoreClash {};
 
+/// @brief What a map holds per entry beyond the entry itself, for the undo budget: a tree node's links and colour.
+inline constexpr std::size_t kMapNodeBytes = 4 * sizeof(void*);
+
 namespace parts_detail {
 
 template <class T>
 struct is_part : std::false_type {};
 template <class P>
 struct is_part<Part<P>> : std::true_type {};
-
-template <class T>
-struct is_part_map : std::false_type {};
-template <class K, class V>
-struct is_part_map<PartMap<K, V>> : std::true_type {};
 
 template <class T>
 struct is_part_array : std::false_type {};
@@ -603,11 +363,6 @@ template <class T>
 struct is_plain_map : std::false_type {};
 template <class K, class V, class C, class A>
 struct is_plain_map<std::map<K, V, C, A>> : std::true_type {};
-
-template <class T>
-struct is_part_list : std::false_type {};
-template <class V, auto Key, auto Order>
-struct is_part_list<PartList<V, Key, Order>> : std::true_type {};
 
 /// @return What @p before, @p after and @p current, compared by @p same, restore to: nullopt for a clash, else
 ///         whether the result takes before's (true) or current's (false).
@@ -632,84 +387,6 @@ template <class P>
 		result = before;
 	}
 	return take.has_value();
-}
-
-/// @brief A map: key by key, before's entry (or its absence) where the step changed it.
-template <class K, class V>
-[[nodiscard]] bool restore_member(const PartMap<K, V>& before, const PartMap<K, V>& after, const PartMap<K, V>& current,
-                                  PartMap<K, V>& result) {
-	bool ok = true;
-	auto visit = [&](const K& key) {
-		const Shared<V> was = before.version(key);
-		const auto take = takes_before(was, after.version(key), current.version(key),
-		                               [](const auto& x, const auto& y) { return x == y; });
-		ok = ok && take.has_value();
-		if (take && *take) {
-			result.put(key, was);
-		}
-	};
-	for (const auto& [key, version] : before.versions()) {
-		visit(key);
-	}
-	for (const auto& [key, version] : after.versions()) {
-		if (!before.contains(key)) {
-			visit(key);
-		}
-	}
-	return ok;
-}
-
-/// @return @p list's version of the entry @p key, or none.
-template <class V, auto Key, auto Order, class KeyType>
-[[nodiscard]] Shared<V> version_in(const PartList<V, Key, Order>& list, const KeyType& key) {
-	const std::size_t at = list.index_of(key);
-	return at == list.size() ? Shared<V>{} : list.versions()[at];
-}
-
-/// @brief Puts @p version (none: drops the entry) in place of @p key's entry in @p out.
-template <class V, class KeyOf, class KeyType>
-void replace_entry(model_vector<Shared<V>>& out, const KeyType& key, const Shared<V>& version, KeyOf key_of) {
-	const auto it = std::ranges::find_if(out, [&](const Shared<V>& e) { return key_of(*e) == key; });
-	if (it == out.end()) {
-		if (version) {
-			out.push_back(version);
-		}
-	}
-	else if (version) {
-		*it = version;
-	}
-	else {
-		out.erase(it);
-	}
-}
-
-/// @brief A list: entry by entry, before's entry (or its absence) where the step changed it, then put in order.
-template <class V, auto Key, auto Order>
-[[nodiscard]] bool restore_member(const PartList<V, Key, Order>& before, const PartList<V, Key, Order>& after,
-                                  const PartList<V, Key, Order>& current, PartList<V, Key, Order>& result) {
-	using List = PartList<V, Key, Order>;
-	model_vector<Shared<V>> out = current.versions();
-	bool ok = true;
-	auto visit = [&](const auto& key) {
-		const Shared<V> was = version_in(before, key);
-		const auto take = takes_before(was, version_in(after, key), version_in(current, key),
-		                               [](const auto& x, const auto& y) { return x == y; });
-		ok = ok && take.has_value();
-		if (take && *take) {
-			replace_entry(out, key, was, &List::key_of);
-		}
-	};
-	for (const Shared<V>& entry : before.versions()) {
-		visit(List::key_of(*entry));
-	}
-	for (const Shared<V>& entry : after.versions()) {
-		if (before.index_of(List::key_of(*entry)) == before.size()) {
-			visit(List::key_of(*entry));
-		}
-	}
-	std::ranges::stable_sort(out, {}, [](const Shared<V>& e) { return List::order_of(*e); });
-	result.assign(std::move(out));
-	return ok;
 }
 
 /// @brief An array: index by index while before, after and current hold as many entries; else as one value, before's
@@ -862,15 +539,6 @@ template <class M>
 	if constexpr (is_part<M>::value) {
 		return before.version() == after.version() ? 0 : payload_bytes(before.value());
 	}
-	else if constexpr (is_part_map<M>::value) {
-		std::size_t bytes = 0;
-		for (const auto& [key, version] : before.versions()) {
-			if (after.version(key) != version) {
-				bytes += payload_bytes(*version);
-			}
-		}
-		return bytes;
-	}
 	else if constexpr (is_part_array<M>::value) {
 		std::size_t bytes = 0;
 		for (std::size_t i = 0; i < before.size(); ++i) {
@@ -881,30 +549,14 @@ template <class M>
 		return bytes;
 	}
 	else if constexpr (is_keyed_list<M>::value) {
-		std::size_t bytes = 0;
-		for (const auto& entry : before) {
-			const auto* now = after.find(M::key_of(entry));
-			bytes += now == nullptr || !(*now == entry) ? sizeof(entry) : 0;
-		}
-		return bytes;
+		// Held by value: each record holds its own copy, whatever entries the two share by value
+		return before.size() * sizeof(*before.begin());
 	}
 	else if constexpr (is_plain_map<M>::value) {
-		std::size_t bytes = 0;
-		for (const auto& [key, value] : before) {
-			const auto it = after.find(key);
-			bytes += it == after.end() || !(it->second == value) ? sizeof(typename M::value_type) : 0;
-		}
-		return bytes;
+		return before.size() * (sizeof(typename M::value_type) + kMapNodeBytes);
 	}
-	else if constexpr (is_part_list<M>::value) {
-		std::size_t bytes = 0;
-		for (const auto& version : before.versions()) {
-			const std::size_t at = after.index_of(M::key_of(*version));
-			if (at == after.size() || after.versions()[at] != version) {
-				bytes += payload_bytes(*version);
-			}
-		}
-		return bytes;
+	else if constexpr (requires { before.heap_bytes(); }) {
+		return before.heap_bytes();
 	}
 	else {
 		return 0;
@@ -965,8 +617,9 @@ template <class T>
 	return result;
 }
 
-/// @return The bytes @p before holds that @p after does not share: the record itself and each part or entry whose
-///         version differs (0 when they are the same record).
+/// @return The bytes @p before holds that @p after does not share (0 when they are the same record): the record
+///         itself, each part whose version differs, and every entry of a list or map it holds by value (a copy of the
+///         record copies them), with the heap a plain field's heap_bytes() names.
 template <class T>
 [[nodiscard]] std::size_t changed_bytes(const T& before, const T& after) {
 	if (&before == &after) {
@@ -981,12 +634,18 @@ template <class T>
 	return bytes == 0 ? 0 : bytes + sizeof(T);
 }
 
-/// @return Whether T's parts() names every member: laid out in declaration order, they make up sizeof(T). A member
-///         missing from parts() makes the record larger than its parts (unless it fits in padding, which a record
-///         with parts and plain fields of one alignment never has).
+/// @return Whether T's parts() names every member: as many parts as members (where the compiler counts them), and,
+///         laid out in declaration order, they make up sizeof(T).
 template <class T>
 [[nodiscard]] consteval bool parts_cover() {
-	return parts_detail::cover<T, decltype(std::declval<const T&>().parts())>::value;
+	using Parts = decltype(std::declval<const T&>().parts());
+#if __has_builtin(__builtin_structured_binding_size)
+	// As many members as parts: a member left out that would fit in padding is caught too
+	if (__builtin_structured_binding_size(T) != std::tuple_size_v<Parts>) {
+		return false;
+	}
+#endif
+	return parts_detail::cover<T, Parts>::value;
 }
 
 } // namespace deluge::project

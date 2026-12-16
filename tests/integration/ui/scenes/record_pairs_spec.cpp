@@ -8,6 +8,7 @@
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
@@ -19,6 +20,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
 
@@ -459,6 +461,104 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("kit " + m); }
 		}
 		expect(missed).to_equal(std::vector<std::string>{});
+	});
+
+	it("a save that drops a CC and a route the step changed keeps the undo", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const project::OwnerId owner = project::OwnerId::instrument(*f.instrument->id());
+		constexpr uint8_t kCc = 74;
+		const deluge::plugin::ParamId route{7};
+		project::DocBaselines turned;
+		turned.ccs[kCc] = 50;
+		turned.routes[route] = {.amount = 50, .polarity = 0};
+		project::CapturedVersions versions;
+		versions.baselines.push_back({.key = owner,
+		                              .before = project::Shared<project::DocBaselines>::make(project::DocBaselines{}),
+		                              .after = project::Shared<project::DocBaselines>::make(turned)});
+		deluge::edits::RecordPairs pairs{std::move(versions)};
+		// The save takes the CC and the route to 0, which it keeps as no entry
+		pairs.keep_baselines(owner, turned, project::DocBaselines{});
+		{
+			const LaneWriteScope scope{LaneWrite::Load};
+			f.song->project.baselines.by_owner.restore(owner,
+			                                           project::Shared<project::DocBaselines>::make(project::DocBaselines{}));
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(pairs.refusal(ctx)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Undo}; // as a step's revert writes
+			expect(pairs.apply(ctx).has_value()).to_equal(true);
+		}
+		expect(std::pair{f.song->project.baselines.cc(owner, kCc), f.song->project.baselines.route(owner, route).amount})
+		    .to_equal(std::pair{int32_t{-50}, int32_t{-50}});
+	});
+
+	it("the budget counts a copied table's every entry", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::OwnerId owner = project::OwnerId::instrument(*f.instrument->id());
+		{
+			const LaneWriteScope seed{LaneWrite::Load};
+			project::DocBaselines table;
+			for (uint16_t id = 1; id <= 8; ++id) {
+				table.params[deluge::plugin::ParamId{id}] = id;
+			}
+			f.song->project.baselines.by_owner.restore(owner, project::Shared<project::DocBaselines>::make(table));
+		}
+		Touch touch;
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, touch, &step)).to_equal(Error::NONE);
+		const std::size_t held = actionLogger.undo_memory_bytes();
+		Run turn{[&](deluge::edits::Context& ctx) {
+			ctx.model.baselines.by_owner.write(owner)->params[deluge::plugin::ParamId{1}] = 100;
+		}};
+		expect(in_step(*f.song, turn, step)).to_equal(Error::NONE);
+		const std::size_t grown = actionLogger.undo_memory_bytes() - held;
+		using Entry = decltype(project::DocBaselines::params)::value_type;
+		expect(grown).to_equal(sizeof(ConsequenceEdit) + sizeof(deluge::edits::RecordPairs)
+		                       + sizeof(project::VersionPair<project::OwnerId, project::DocBaselines>)
+		                       + sizeof(project::DocBaselines) + 8 * (sizeof(Entry) + project::kMapNodeBytes));
+	});
+
+	it("an instrument part a step shares is held, though its record is the live one's own", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Rename rename{{{id, "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime}; // copies the record, the instrument part still shared
+			f.song->project.output_structure.write(id)->arrangement.write().muted_in_arrangement = true;
+		}
+		expect(f.song->project.output_structure.held(id)).to_equal(false);
+		expect(f.song->project.slot_held({.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = id}))
+		    .to_equal(true);
+	});
+
+	it("an instance added to an output with no track record yet goes with the undo", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::TrackId track{*f.instrument->id()};
+		{
+			const LaneWriteScope seed{LaneWrite::Load}; // an output added since the last refresh: no track yet
+			f.song->project.topology.restore_track(track, {});
+		}
+		expect(f.song->project.topology.track(track)).to_be_null();
+		deluge::edits::AddInstance add{track, {.clip = std::nullopt, .pos = 0, .length = 96}};
+		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
+		const auto instances = [&] {
+			const project::Track* record = f.song->project.topology.track(track);
+			return record != nullptr ? record->instances.size() : 0UZ;
+		};
+		expect(instances()).to_equal(1UZ);
+		expect(undo()).to_equal(true);
+		expect(instances()).to_equal(0UZ);
 	});
 
 	it("the budget counts the changed parts only", _ {
