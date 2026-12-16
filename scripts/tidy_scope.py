@@ -159,6 +159,12 @@ def flags_for(
         entry = next((e for e in database if legacy in e["file"]), None)
     if entry is None:
         entry = database[0]
+    return entry["directory"], compile_args(entry)
+
+
+def compile_args(entry: dict) -> list[str]:
+    """@p entry's compiler arguments without the compiler, the input, the output and the flags clang's front end
+    refuses."""
     args = entry.get("arguments") or shlex.split(entry["command"])
     kept, skip = [], False
     for arg in args[1:]:
@@ -176,7 +182,7 @@ def flags_for(
         ):
             continue
         kept.append(arg)
-    return entry["directory"], kept
+    return kept
 
 
 def find_tidy(env: dict[str, str], on_path: str | None, cache_root: Path) -> str:
