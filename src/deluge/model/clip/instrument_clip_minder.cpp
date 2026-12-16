@@ -141,7 +141,7 @@ bool InstrumentClipMinder::beginNewInstrumentAcquisition(OutputType newOutputTyp
 	// The acquisition may still fail once it runs (no unused slot, OOM, etc); the gesture itself was
 	// accepted here, so report success and let the completion surface any error, exactly as
 	// shell_host::change_output_type() does.
-	return deluge::gui::presetAcquirer.dispatch(request);
+	return deluge::storage::load::presetAcquirer.dispatch(request);
 }
 
 // The MinderNewInstrument completion. No extra tail: createNewInstrument()'s bool is deliberately

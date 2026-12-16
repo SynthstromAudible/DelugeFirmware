@@ -50,6 +50,8 @@
 #include <expected>
 #include <optional>
 
+using deluge::storage::load::presetAcquirer;
+
 namespace deluge::gui::shell_host {
 
 namespace {

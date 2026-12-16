@@ -8,13 +8,11 @@
 /// tier, then hands the result back here, and the gesture's own follow-up runs once the instrument is ready. MIDI and
 /// CV read no card, so their gestures never ask.
 
-#include "storage/preset_acquisition.h"
-
 #include <cstdint>
 
-class Instrument;
+#include "storage/preset_acquisition.h"
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 class PresetAcquirer {
 public:
@@ -72,4 +70,4 @@ private:
 
 extern PresetAcquirer presetAcquirer;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

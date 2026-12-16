@@ -3,7 +3,10 @@
 ///        counted once its walk is queued, and asks for nothing for an instrument that is no longer one of the song's
 ///        live outputs. On `tests/fixtures/card-preset-load.card`.
 
+#include "gui/ui/shell_host/engine_host.h"
 #include "model/project_bridge/param_held.h"
+#include "storage/load/preset_follow_ups.h"
+#include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -16,18 +19,20 @@
 
 #include "cppspec.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <variant>
 
 #include "support/spec_main.h"
 
 namespace {
 
 namespace fx = deluge::ui::scenes::spec;
-using deluge::gui::PresetAcquirer;
-using deluge::gui::presetAcquirer;
 using deluge::storage::PresetConsumer;
 using deluge::storage::PresetRequest;
+using deluge::storage::load::PresetAcquirer;
+using deluge::storage::load::presetAcquirer;
 
 /// @brief Run the instrument load's job until nothing is in flight.
 void run_out() {
@@ -55,10 +60,21 @@ struct Scope {
 	[[nodiscard]] PresetRequest next_preset() const {
 		return {.consumer = PresetConsumer::ViewNavigateClipPreset,
 		        .offset = 1,
-		        .clip = song.clip,
-		        .oldInstrument = song.instrument};
+		        .oldInstrument = song.instrument,
+		        .clip = song.clip};
 	}
 };
+
+/// What the counting follow-up saw: its runs, and the name of the instrument it was handed.
+int32_t g_follow_up_runs = 0;
+std::string g_follow_up_saw;
+
+/// @brief A follow-up that takes nothing: it counts its run and reads the acquired instrument, which the acquirer
+///        deletes only after it returns.
+void counting_follow_up(const PresetRequest& /*request*/, const deluge::storage::AcquireResult& acquired) {
+	++g_follow_up_runs;
+	g_follow_up_saw = acquired.instrument != nullptr ? acquired.instrument->name : std::string{};
+}
 
 } // namespace
 
@@ -95,6 +111,25 @@ describe preset_acquirer("the preset acquirer", $ {
 		expect(scope.song.clip->output->name).to_equal(std::string{"SYNT000"});
 	});
 
+	it("runs an installed follow-up once, before the preset it did not take is deleted, and reports the arrival", _ {
+		Scope scope;
+		g_follow_up_runs = 0;
+		g_follow_up_saw.clear();
+		deluge::storage::load::set_follow_up(PresetConsumer::ArrangerNewInstrument, &counting_follow_up);
+		uitest::OutcomeCapture outcomes;
+		expect(presetAcquirer.dispatch({.consumer = PresetConsumer::ArrangerNewInstrument})).to_be_true();
+		run_out();
+		deluge::gui::shell_host::installEngineHost(); // the host's own follow-ups again
+		expect(g_follow_up_runs).to_equal(1);
+		expect(g_follow_up_saw).not_().to_equal(std::string{}); // read while still alive
+		const auto found = std::ranges::find(outcomes.seen(), deluge::base::notify::OutcomeKind::InstrumentReplaced,
+		                                     &deluge::base::notify::Outcome::kind);
+		expect(outcomes.count(deluge::base::notify::OutcomeKind::InstrumentReplaced)).to_equal(size_t{1});
+		const auto& replaced = std::get<deluge::base::notify::InstrumentOutcome>(found->payload);
+		expect(static_cast<int>(replaced.how))
+		    .to_equal(static_cast<int>(deluge::base::notify::Replacement::NewInstrument));
+		uitest::present_outcomes();
+	});
 });
 // clang-format on
 

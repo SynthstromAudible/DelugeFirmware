@@ -40,8 +40,8 @@
 #include "storage/preset_acquisition.h"
 #include "util/outcome.h"
 
-using deluge::gui::PresetAcquirer;
-using deluge::gui::presetAcquirer;
+using deluge::storage::load::PresetAcquirer;
+using deluge::storage::load::presetAcquirer;
 
 namespace deluge::storage::load {
 

@@ -32,6 +32,8 @@
 #include "storage/load/preset_acquirer.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
+using deluge::storage::load::presetAcquirer;
+
 namespace deluge::gui::shell_host {
 
 void toggle_affect_entire() {

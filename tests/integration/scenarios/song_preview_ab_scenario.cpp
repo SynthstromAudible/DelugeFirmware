@@ -1511,10 +1511,10 @@ constexpr const char* kAcqTopLevelName = "PRESET00";
 // display name collides with one already seen, so reusing the top-level names here would make
 // AcquireStep::Nested's find silently skip the very entries recursion is supposed to prove reachable.
 constexpr const char* kAcqNestedFirstName = "NESTED00";
-// Read from the production counter (deluge::gui::PresetAcquirer::acquisitionsRun()): it counts ops
+// Read from the production counter (deluge::storage::load::PresetAcquirer::acquisitionsRun()): it counts ops
 // that actually RUN, not dispatch attempts.
 int32_t acqDispatches() {
-	return deluge::gui::PresetAcquirer::acquisitionsRun();
+	return deluge::storage::load::PresetAcquirer::acquisitionsRun();
 }
 int32_t g_acqLoads = 0;          // acquisition gestures that actually ran
 std::string g_acqReferenceName;  // the instrument the reference gesture settled on
@@ -1617,7 +1617,7 @@ void releaseAcquiredInstrument() {
 }
 
 void runAcquireTick() {
-	if (readsAcquisitionOutcome(g_acquireStep) && deluge::gui::presetAcquirer.inFlight()) {
+	if (readsAcquisitionOutcome(g_acquireStep) && deluge::storage::load::presetAcquirer.inFlight()) {
 		return; // the gesture's acquisition has not ended yet
 	}
 	switch (g_acquireStep) {
@@ -1710,7 +1710,7 @@ void runAcquireTick() {
 		// single-flight, so the second and third `request()`s land while the first op is still
 		// in-flight and only update its latest-wins slot rather than dispatching a NEW op --
 		// coalescing them onto (at most) one actual run. "loads" is read from the production
-		// counter (deluge::gui::PresetAcquirer::acquisitionsRun()) on CoalesceCheck, one tick after
+		// counter (deluge::storage::load::PresetAcquirer::acquisitionsRun()) on CoalesceCheck, one tick after
 		// this dispatches all three -- reading it here, in the same tick, would always see a delta of
 		// 0 (none of the three has run yet regardless of whether coalescing happened), which would
 		// make this check pass vacuously rather than for the reason it names.

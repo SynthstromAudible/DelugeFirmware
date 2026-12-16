@@ -1,40 +1,73 @@
 #include "storage/load/preset_acquirer.h"
-#include "base/notify/dirty_set.h"
-#include "board_config.h"
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
-#include "model/action/action_logger.h"
-#include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
-#include "model/instrument/instrument.h"
-#include "model/mod_controllable/delay_type.h"
-#include "model/model_stack.h"
-#include "model/session/output_swaps.h"
-#include "model/session/session_model.h"
-#include "model/song/song.h"
-#include "project/instrument_slot.h"
-#include "storage/load/instrument_load.h"
-#include "storage/load/preset_load_queries.h"
-#include "ui/controls/knob_focus.h"
-#include "util/functions.h"
-#include <cstdint>
+
 #include <expected>
 #include <optional>
 #include <string>
-#include <variant>
+
+#include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "model/action/action_logger.h"
+#include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
+#include "model/mod_controllable/delay_type.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/media_pool.h"
+#include "model/project_bridge/song_live.h"
+#include "model/session/output_swaps.h"
+#include "model/session/session_model.h"
+#include "model/song/song.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/preset_follow_ups.h"
+#include "storage/load/preset_load_queries.h"
+#include "storage/preset_acquisition.h"
+#include "util/functions.h"
+#include "util/outcome.h"
 
 using deluge::storage::load::instrumentLoad;
 using deluge::storage::load::InstrumentLoadRequest;
 using deluge::storage::load::isOnOutputList;
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 PLACE_SDRAM_BSS PresetAcquirer presetAcquirer{};
+
+namespace {
+
+/// @return How @p consumer's gesture replaces an instrument.
+deluge::base::notify::Replacement replacementOf(deluge::storage::PresetConsumer consumer) {
+	using deluge::base::notify::Replacement;
+	using deluge::storage::PresetConsumer;
+	switch (consumer) {
+	case PresetConsumer::ArrangerChangeType:
+	case PresetConsumer::SessionChangeType:
+	case PresetConsumer::SessionRowsChangeType:
+	case PresetConsumer::ViewChangeTypeMinder:
+	case PresetConsumer::KeyboardChangeType:
+		return Replacement::TypeChange;
+	case PresetConsumer::ArrangerNavigate:
+	case PresetConsumer::SessionNavigate:
+	case PresetConsumer::ViewNavigateClipPreset:
+		return Replacement::PresetStep;
+	default:
+		return Replacement::NewInstrument;
+	}
+}
+
+/// @brief Tell the scenes the gesture's instrument arrived.
+void raiseReplaced(const deluge::storage::PresetRequest& request, const deluge::storage::AcquireResult& acquired) {
+	using deluge::base::notify::kNoId;
+	deluge::outcome::raise(
+	    deluge::base::notify::OutcomeKind::InstrumentReplaced,
+	    deluge::base::notify::InstrumentOutcome{
+	        .clip = request.clip != nullptr ? request.clip->id() : kNoId,
+	        .output = acquired.instrument != nullptr ? acquired.instrument->id().value_or(kNoId) : kNoId,
+	        .how = replacementOf(request.consumer),
+	        .clip_screen = false});
+}
+
+} // namespace
 
 bool PresetAcquirer::dispatch(const deluge::storage::PresetRequest& request) {
 	return instrumentLoad.request({.kind = InstrumentLoadRequest::Kind::Acquire, .preset = request}).accepted();
@@ -156,34 +189,15 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		return;
 	}
 	switch (request.consumer) {
-	case PresetConsumer::BlankSongPreset: {
-		// The swap replaces the default synth, which the knobs still name if its clip was the one on screen: they move
-		// on to the preset that replaced it.
-		const std::optional<uint32_t> defaultSynth =
-		    currentSong->blankPresetInstrument != nullptr ? currentSong->blankPresetInstrument->id() : std::nullopt;
-		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&deluge::gui::shell_host::knob_focus().owner);
-		const bool knobsOnDefault = knobs != nullptr && defaultSynth
-		                            && knobs->slot.kind == deluge::project::SlotAddress::Kind::OUTPUT
-		                            && knobs->slot.id == *defaultSynth;
-		if (!currentSong->completeBlankPreset(acquired)) {
-			break;
-		}
-		if (knobsOnDefault) {
-			deluge::gui::shell_host::focus_knobs_on(acquired.instrument->getActiveClip());
-		}
-		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
-		// starts on it does.
-		renderUIsForOled();
-		break;
-	}
+	// Their tails are view code: the shell host installed them (`set_follow_up`).
+	case PresetConsumer::BlankSongPreset:
 	case PresetConsumer::ArrangerNewInstrument:
-		deluge::gui::shell_host::complete_new_track(request, acquired);
-		break;
 	case PresetConsumer::ArrangerChangeType:
-		deluge::gui::shell_host::complete_track_type(request, acquired);
-		break;
 	case PresetConsumer::ArrangerNavigate:
-		deluge::gui::shell_host::complete_track_preset(request, acquired);
+	case PresetConsumer::MinderNewInstrument:
+	case PresetConsumer::ViewNewInstrument:
+	case PresetConsumer::KeyboardNewInstrument:
+		(void)run_follow_up(request, acquired);
 		break;
 	case PresetConsumer::ViewChangeTypeMinder:
 	case PresetConsumer::SessionRowsChangeType:
@@ -209,41 +223,16 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		// The session scene takes the new track's clip at its next tick, which this wakes; the new track redraws all.
 		if (deluge::gui::session_model::grid_new_track(request.outputType, request.targetSection, &acquired)) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
-			deluge::gui::ui::ShellRuntime::armTickSoon();
+			deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArmTickSoon);
 		}
 		break;
 	case PresetConsumer::SessionNewTrackClone:
 		deluge::gui::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
 		break;
-	case PresetConsumer::MinderNewInstrument:
-		// InstrumentClipMinder::completeNewInstrument() reads only its `clip` parameter and global Song state, never
-		// `this`, so the clip screen's minder runs it whichever view hosts the clip.
-		instrumentClipMinder().InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType,
-		                                                                   request.isDx, acquired);
-		break;
-	case PresetConsumer::ViewNewInstrument:
-		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
-		break;
-	case PresetConsumer::KeyboardNewInstrument:
-		// Same tail as ViewNewInstrument, plus the layout refresh keyboard_screen.cpp needs -- see
-		// PresetConsumer::KeyboardNewInstrument's doc. Gated on the same "did it actually create" bool
-		// completeNewInstrument() already returns, so a failed acquisition (no unused slot, OOM) does
-		// not refresh the layout for nothing.
-		//
-		// ALSO gated on request.clip still being current: unlike the LED tail beside it (setLedStates(),
-		// a pure "show the truth" read), selectLayout() both reads AND WRITES per-clip model state
-		// (keyboardState.layout) -- if the current clip changed between dispatch and this
-		// completion running, writing through getCurrentInstrumentClip() would set the layout on the
-		// WRONG clip. request.clip already survived the liveness guard above; comparing it against
-		// what's current now is what makes the write itself safe, not just the pointer.
-		if (instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired)
-		    && getCurrentInstrumentClip() == request.clip) {
-			keyboardLayoutRefresh();
-		}
-		break;
 	}
+	raiseReplaced(request, acquired);
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

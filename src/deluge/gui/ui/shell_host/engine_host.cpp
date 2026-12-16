@@ -1,6 +1,7 @@
 #include "gui/ui/shell_host/engine_host.h"
 
 #include <cstdint>
+#include <optional>
 #include <variant>
 
 #include "base/notify/dirty_set.h"
@@ -12,8 +13,12 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -21,12 +26,18 @@
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "project/instrument_slot.h"
 #include "storage/deserializer.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/pattern_io.h"
+#include "storage/load/preset_follow_ups.h"
 #include "storage/load/song_loader.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "ui/controls/knob_focus.h"
 #include "util/functions.h"
 
 extern void setUIForLoadedSong(Song* song);
@@ -117,6 +128,9 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	case FollowUp::UiForNewSong:
 		setUIForNewSong(currentSong);
 		return;
+	case FollowUp::ArmTickSoon:
+		ui::ShellRuntime::armTickSoon();
+		return;
 	case FollowUp::OutputChangedUnderRoot:
 		// Under a browser the screen is the browser's.
 		if (getCurrentUI() == &shellHostUI) {
@@ -135,6 +149,61 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	default:
 		return;
 	}
+}
+
+/// @brief The preset consumers whose tail is view code, each today's arm of the acquirer's follow-up.
+void installPresetFollowUps() {
+	using storage::AcquireResult;
+	using storage::PresetConsumer;
+	using storage::PresetRequest;
+	using storage::load::set_follow_up;
+	set_follow_up(PresetConsumer::BlankSongPreset, [](const PresetRequest& /*request*/, const AcquireResult& acquired) {
+		// The swap replaces the default synth, which the knobs still name if its clip was the one on screen: they move
+		// on to the preset that replaced it.
+		const std::optional<uint32_t> defaultSynth =
+		    currentSong->blankPresetInstrument != nullptr ? currentSong->blankPresetInstrument->id() : std::nullopt;
+		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&knob_focus().owner);
+		const bool knobsOnDefault = knobs != nullptr && defaultSynth
+		                            && knobs->slot.kind == project::SlotAddress::Kind::OUTPUT
+		                            && knobs->slot.id == *defaultSynth;
+		if (!currentSong->completeBlankPreset(acquired)) {
+			return;
+		}
+		if (knobsOnDefault) {
+			focus_knobs_on(acquired.instrument->getActiveClip());
+		}
+		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
+		// starts on it does.
+		renderUIsForOled();
+	});
+	set_follow_up(
+	    PresetConsumer::ArrangerNewInstrument,
+	    [](const PresetRequest& request, const AcquireResult& acquired) { complete_new_track(request, acquired); });
+	set_follow_up(PresetConsumer::ArrangerChangeType, [](const PresetRequest& request, const AcquireResult& acquired) {
+		complete_track_type(request, acquired);
+	});
+	set_follow_up(PresetConsumer::ArrangerNavigate, [](const PresetRequest& request, const AcquireResult& acquired) {
+		complete_track_preset(request, acquired);
+	});
+	set_follow_up(PresetConsumer::MinderNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
+		// InstrumentClipMinder::completeNewInstrument() reads only its `clip` parameter and global Song state, never
+		// `this`, so the clip screen's minder runs it whichever view hosts the clip.
+		instrumentClipMinder().InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType,
+		                                                                   request.isDx, acquired);
+	});
+	set_follow_up(PresetConsumer::ViewNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
+		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
+	});
+	set_follow_up(PresetConsumer::KeyboardNewInstrument,
+	              [](const PresetRequest& request, const AcquireResult& acquired) {
+		              // ViewNewInstrument's tail, plus the layout refresh the keyboard needs, only when the instrument
+		              // was made. The refresh writes the current clip's layout, so it runs only while request.clip is
+		              // still the current one: a clip changed since the dispatch must not take it.
+		              if (instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired)
+		                  && getCurrentInstrumentClip() == request.clip) {
+			              keyboardLayoutRefresh();
+		              }
+	              });
 }
 
 } // namespace
@@ -207,7 +276,8 @@ void installEngineHost() {
 	static UiModeSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);
-	deluge::storage::load::instrumentLoad.setLister(walkLister());
+	storage::load::instrumentLoad.setLister(walkLister());
+	installPresetFollowUps();
 	// The pattern loader and saver reach the clip the view shows through these.
 	storage::load::set_pattern_io({
 	    .read =
