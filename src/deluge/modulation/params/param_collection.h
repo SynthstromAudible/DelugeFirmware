@@ -215,9 +215,10 @@ public:
 	                         int32_t reverseThisRepeatWithLength, bool pingpongingGenerally,
 	                         deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit);
 
-	/// @brief [render] or [interaction] Lane @p paramId as the render plays it: the published lane where
-	///        deluge::modulation::snapshotToPlay() gives a snapshot, else the model's. A lane with no nodes is an empty
-	///        view with base 0; every reader of one stops there.
+	/// @brief [render] or [interaction] Lane @p paramId as it plays: on the render the published lane (a lane being
+	///        recorded its working copy), framed by the published baselines, and nothing before the first publish
+	///        (counted); on the interaction tier the model's. A lane with no nodes is an empty view with base 0; every
+	///        reader of one stops there.
 	deluge::project::LaneView playedLane(int32_t paramId);
 
 	/// @brief [render] or [interaction] The snapshot the render plays this collection's lanes from; nullptr before its

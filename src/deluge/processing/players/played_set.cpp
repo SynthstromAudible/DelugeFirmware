@@ -17,6 +17,7 @@
 
 #include "processing/players/played_set.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "memory/heaps.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_collection.h"
 #include <algorithm>
@@ -128,7 +129,8 @@ int32_t PlayedSetCore::slot_of(int32_t key) const {
 }
 
 void PlayedSetCore::recount_automation() {
-	if (!source_.bound() || !source_.reads_model()) {
+	// Lanes the interaction tier reads (the model's) may change with no publish; the render's are the published ones
+	if (!source_.bound() || (memory::onRenderTier() && source_.snapshot() != nullptr)) {
 		return;
 	}
 	automated_ = 0;

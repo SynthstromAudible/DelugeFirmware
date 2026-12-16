@@ -20,6 +20,7 @@
 /// write's command): a lane that gained nodes since the set was bound, with no rebind and no render follow since, is an
 /// automated lane, and keeps what it plays when another param is written.
 
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/midi_cc_model.h"
@@ -32,6 +33,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_instrument.h"
@@ -157,6 +159,34 @@ describe played_set_follow(
 		                                    deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_RESONANCE)).to_equal(1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
+		        synth.player().unbind();
+		        deluge::test::make_current(nullptr);
+	        });
+
+	    it(
+	        "a set bound before its collection's first publish plays its published base", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        deluge::test::make_current(f.song);
+		        // A synth and clip made in the current song: no publish point has run since its collections were made
+		        SoundInstrument& synth = *spec::add_session_synth(f, "1");
+		        auto* clip = static_cast<InstrumentClip*>(f.song->live.clips.session_clips[0]); // the newest
+		        expect(clip->output).to_equal(static_cast<Output*>(&synth));
+		        PatchedParamSet& patched = *clip->paramManager.getPatchedParamSet();
+		        expect(patched.published()).to_be_null();
+		        // Making it active binds the synth's player, on the interaction tier
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, clip),
+		                                  PgmChangeSend::NEVER);
+		        synth.bindPlayer();
+		        expect(patched.published()).not_().to_be_null();
+		        const int32_t bound = synth.player().patched(params::LOCAL_LPF_FREQ);
+		        const uint32_t reads = deluge::modulation::renderUnpublishedReads;
+		        {
+			        const deluge::memory::RenderBlock block;
+			        deluge::players::playBlock(*f.song);
+		        }
+		        expect(deluge::modulation::renderUnpublishedReads - reads).to_equal(0u);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(bound);
 		        synth.player().unbind();
 		        deluge::test::make_current(nullptr);
 	        });

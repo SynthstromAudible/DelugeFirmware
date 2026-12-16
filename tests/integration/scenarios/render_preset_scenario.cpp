@@ -358,9 +358,10 @@ void report() {
 		                                     : "the app rendered in stereo with nothing plugged in");
 	}
 #if ALPHA_OR_BETA_VERSION
-	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n", deluge::modulation::renderModelReads,
-	       deluge::modulation::renderModelWrites, deluge::modulation::laneRequestOverflows);
-	if (deluge::modulation::renderModelReads != 0 || deluge::modulation::renderModelWrites != 0) {
+	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n",
+	       deluge::modulation::renderUnpublishedReads, deluge::modulation::renderModelWrites,
+	       deluge::modulation::laneRequestOverflows);
+	if (deluge::modulation::renderUnpublishedReads != 0 || deluge::modulation::renderModelWrites != 0) {
 		g_report.fail("SNAPSHOT the render read or wrote a lane in the model");
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {

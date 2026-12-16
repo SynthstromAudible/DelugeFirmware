@@ -26,6 +26,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
@@ -161,6 +162,11 @@ namespace {
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
+	// The render reads only published lanes: on the interaction tier a collection not yet published is published
+	// first, before the render is held off (the build allocates). The render's own late bind finds what is published.
+	if (!memory::onRenderTier() && manager != nullptr) {
+		(void)modulation::publishParamManager(*manager);
+	}
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {

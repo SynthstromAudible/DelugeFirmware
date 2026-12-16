@@ -104,7 +104,7 @@ namespace {
 /// @brief The lane the render reads for param @p paramId of @p collection: where the collection keeps it, or the unheld
 /// lane. It builds no address and reads no tree map.
 deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
-	deluge::modulation::noteRenderModelRead();
+	deluge::modulation::noteRenderUnpublishedRead();
 	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
 		return own;
 	}

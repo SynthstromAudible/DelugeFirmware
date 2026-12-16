@@ -65,17 +65,24 @@ ParamCollection::ParamCollection(const ParamCollection& other)
 }
 
 deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
-	if (deluge::memory::onRenderTier() && hasWorkingCopies()) {
-		if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
-			// a lane being recorded plays what the render writes
-			return deluge::project::LaneView::of(*copy, baselineOf(paramId), paramRange());
+	if (deluge::memory::onRenderTier()) {
+		// The render plays the published lanes, framed by the published baselines; a lane being recorded plays what
+		// the render writes into its working copy, in the same frame, so a baseline turned mid-take moves it at its
+		// publish. A collection not yet published plays nothing (counted).
+		const deluge::modulation::LaneSnapshot* snapshot = published();
+		if (snapshot == nullptr) {
+			deluge::modulation::noteRenderUnpublishedRead();
 		}
+		const deluge::project::LaneFrame frame =
+		    snapshot != nullptr ? snapshot->frame(paramId) : deluge::project::LaneFrame{.range = paramRange()};
+		if (hasWorkingCopies()) {
+			if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
+				return deluge::project::LaneView::of(*copy, frame.baseline, frame.range);
+			}
+		}
+		const deluge::modulation::PublishedLane* lane = snapshot != nullptr ? snapshot->find(paramId) : nullptr;
+		return (lane != nullptr) ? lane->view(frame) : deluge::project::LaneView{};
 	}
-	if (const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::snapshotToPlay(*this)) {
-		const deluge::modulation::PublishedLane* lane = snapshot->find(paramId);
-		return (lane != nullptr) ? lane->view(snapshot->frame(paramId)) : deluge::project::LaneView{};
-	}
-	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
 	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), paramRange())
 	                         : deluge::project::LaneView{};
@@ -97,6 +104,7 @@ void ParamCollection::forEachBase(
 }
 
 int32_t ParamCollection::baselineOf(int32_t key) {
+	deluge::modulation::noteRenderUnpublishedRead(); // the render reads its baselines from the published snapshot
 	if (baselines_ == nullptr) {
 		return 0;
 	}
