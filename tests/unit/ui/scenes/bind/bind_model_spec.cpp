@@ -169,7 +169,7 @@ describe bind_model("a model target", ${
 	it("reads an audio clip's own row for a sound setting an audio clip also has", _ {
 		ModelFixture f;
 		expect(deluge::project::write_setting(f.song, {SettingGroupId::AUDIO_CLIP, kAudioClip}, "priority",
-		                                      Value::make_scalar("2")))
+		                                      Value::make_text("2")))
 		    .to_be_true();
 		const Target priority{.kind = Target::Kind::SOUND, .path = "voicePriority", .audio_clip_path = "priority"};
 		const auto shown = view(priority, &f.song,

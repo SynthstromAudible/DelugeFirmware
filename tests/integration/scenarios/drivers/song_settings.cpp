@@ -100,11 +100,11 @@ std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const Set
 		break;
 	case SettingKind::Choice:
 		for (std::string_view choice : row.choices) {
-			values.push_back(Value::make_scalar(std::string{choice}));
+			values.push_back(Value::make_text(std::string{choice}));
 		}
 		break;
 	case SettingKind::Text:
-		values = {Value::make_scalar("SONG SETTINGS")};
+		values = {Value::make_text("SONG SETTINGS")};
 		break;
 	case SettingKind::Integer: {
 		// An id names another clip or track: none, or one the song holds.
@@ -216,7 +216,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		const SettingAddress input{SettingGroupId::AUDIO_INPUT, deluge::project::TrackAddress{*recorder->id()}};
 		const uint32_t recorderId = *recorder->id();
 		const uint32_t sourceId = *source->id();
-		const bool set = applySetting(song, input, "inputChannel", Value::make_scalar("specificTrack"))
+		const bool set = applySetting(song, input, "inputChannel", Value::make_text("specificTrack"))
 		                 && applySetting(song, input, "outputRecordingFrom", Value::make_integer(sourceId));
 		Song* reloaded = set ? savedAndReloaded(song) : nullptr;
 		auto* back = reloaded != nullptr ? static_cast<::AudioOutput*>(reloaded->outputForId(recorderId)) : nullptr;
@@ -239,7 +239,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		(void)applySetting(song, device, "hideUnlabeledCC", Value::make_integer(0));
 		midi->editedByUser = false; // a track the user has not otherwise edited
 		const bool set = applySetting(song, device, "hideUnlabeledCC", Value::make_integer(1))
-		                 && applySetting(song, device, "ccLabels/20", Value::make_scalar("SAVED LABEL"));
+		                 && applySetting(song, device, "ccLabels/20", Value::make_text("SAVED LABEL"));
 		Song* reloaded = set ? savedAndReloaded(song) : nullptr;
 		auto* back = reloaded != nullptr ? static_cast<::MIDIInstrument*>(reloaded->outputForId(midiId)) : nullptr;
 		if (back == nullptr || !back->hideUnlabeledCC || back->getNameFromCC(20) != "SAVED LABEL") {
@@ -274,12 +274,12 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		settings.notePattern[0] = 5;
 		const auto generated =
 		    std::tuple{settings.lockedNoteProbabilityValues, settings.lockedSpreadOctaveValues, settings.notePattern};
-		const bool set = applySetting(song, arp, "arpeggiator/arpMode", Value::make_scalar("arp"))
+		const bool set = applySetting(song, arp, "arpeggiator/arpMode", Value::make_text("arp"))
 		                 && applySetting(song, arp, "arpeggiator/randomizerLock", Value::make_integer(0))
 		                 && applySetting(song, arp, "arpeggiator/randomizerLock", Value::make_integer(1))
 		                 && applySetting(song, arp, "arpeggiator/numOctaves", Value::make_integer(3))
-		                 && applySetting(song, arp, "arpeggiator/noteMode", Value::make_scalar("down"))
-		                 && applySetting(song, arp, "arpeggiator/preset", Value::make_scalar("up"));
+		                 && applySetting(song, arp, "arpeggiator/noteMode", Value::make_text("down"))
+		                 && applySetting(song, arp, "arpeggiator/preset", Value::make_text("up"));
 		Song* reloaded = set ? savedAndReloaded(song) : nullptr;
 		auto* back = reloaded != nullptr ? static_cast<::InstrumentClip*>(reloaded->clipForId(clipId)) : nullptr;
 		if (back == nullptr || !back->arpSettings.randomizerLock

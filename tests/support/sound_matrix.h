@@ -47,7 +47,7 @@ namespace detail {
 /// @brief Write settings row @p path as the file text @p text, as a file places it: no menu rule, any engine or kind.
 inline void put(instruments::classic::SoundState& state, std::string_view path, std::string_view text) {
 	const std::optional<serialization::Value> value =
-	    instruments::classic::canonical_setting(path, serialization::Value::make_scalar(std::string(text)));
+	    instruments::classic::canonical_setting(path, serialization::Value::make_text(std::string(text)));
 	if (!value || plugin::find_setting(instruments::classic::kSettings, path) == nullptr) {
 		std::fprintf(stderr, "sound_matrix: %.*s takes no %.*s\n", static_cast<int>(path.size()), path.data(),
 		             static_cast<int>(text.size()), text.data());

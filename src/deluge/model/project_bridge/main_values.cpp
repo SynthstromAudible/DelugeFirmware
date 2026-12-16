@@ -70,7 +70,8 @@ void write_value(Extras& kept, std::string_view kept_key, Value& map, std::strin
 	}
 	const std::string text = project::write_main_value(kept, kept_key, written->str());
 	if (text != written->str()) {
-		map.replace_or_append(std::string{key}, Value::make_scalar(text, written->scalar_kind()));
+		map.replace_or_append(std::string{key},
+		                      written->is_number() ? Value::make_number_text(text) : Value::make_text(text));
 	}
 }
 
@@ -95,7 +96,7 @@ void keepSoundMainValues(const Value& sound, Extras& into) {
 		}
 		auto kept = Value::make_map();
 		kept.set("main", *mode);
-		kept.set("as", Value::make_scalar(std::to_string(kStretch)));
+		kept.set("as", Value::make_text(std::to_string(kStretch)));
 		into.keep(loop_mode_key(osc), std::move(kept));
 	}
 }

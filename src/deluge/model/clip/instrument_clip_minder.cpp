@@ -256,7 +256,7 @@ gotError:
 	setLedStates();
 
 	deluge::edits::trackSettingFor(*newInstrument, "name",
-	                               deluge::serialization::Value::make_scalar(std::string{newName}));
+	                               deluge::serialization::Value::make_text(std::string{newName}));
 
 	if (is_dx) {
 		// Site 11 of `gui/ui/menu_entry.cpp`'s table: "DX7 source" on the new FM synth.

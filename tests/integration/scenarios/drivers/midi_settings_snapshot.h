@@ -50,7 +50,7 @@ using serialization::Value;
 /// @brief A device's reference as JSON; `null` for a device the model cannot name.
 inline Value device_json(midi::Device& device, bool any_port = false) {
 	const std::optional<project::MidiDeviceRef> ref = bridge::reference_of(device, any_port);
-	return ref ? project::encode_device(*ref) : Value::make_scalar("null", serialization::ScalarKind::LITERAL);
+	return ref ? project::encode_device(*ref) : Value::make_null();
 }
 
 /// @brief A param target as the follow table's binding writes it, through the stage-1 codec.
@@ -95,9 +95,9 @@ inline Value commands_json(bool differentiating) {
 					for (int32_t number = 0; number < 128; number++) {
 						const control::Control probe{.kind = kind, .channel = channel, .zone = zone, .number = number};
 						if (midiBindings().commandAnswers(static_cast<project::GlobalCommand>(c), *device, probe)) {
-							answering.append(Value::make_scalar(std::to_string(static_cast<int>(kind)) + " "
-							                                    + std::to_string(channel) + " "
-							                                    + std::to_string(number)));
+							answering.append(Value::make_text(std::to_string(static_cast<int>(kind)) + " "
+							                                  + std::to_string(channel) + " "
+							                                  + std::to_string(number)));
 						}
 					}
 				}
@@ -121,8 +121,7 @@ inline Value follow_json() {
 	                                         std::tuple{"global", tables.global, project::ParamScope::Global}}) {
 		Value ccs = Value::make_array();
 		for (const std::optional<project::ParamTarget>& param : table) {
-			ccs.append(param ? param_json(*param, scope)
-			                 : Value::make_scalar("null", serialization::ScalarKind::LITERAL));
+			ccs.append(param ? param_json(*param, scope) : Value::make_null());
 		}
 		both.set(name, std::move(ccs));
 	}
@@ -161,8 +160,8 @@ inline Value follow_settings_json() {
 	for (LearnedMIDI& channel : midiEngine.midiFollowChannelType) {
 		Value entry = Value::make_map();
 		entry.set("channelOrZone", Value::make_integer(channel.channelOrZone));
-		entry.set("device", channel.cable != nullptr ? device_json(*channel.cable, channel.any_port)
-		                                             : Value::make_scalar("null", serialization::ScalarKind::LITERAL));
+		entry.set("device",
+		          channel.cable != nullptr ? device_json(*channel.cable, channel.any_port) : Value::make_null());
 		channels.append(std::move(entry));
 	}
 	settings.set("channels", std::move(channels));

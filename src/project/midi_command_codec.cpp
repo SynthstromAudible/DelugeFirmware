@@ -39,7 +39,7 @@ namespace {
 Value hex_text(uint32_t value, int digits) {
 	char text[11];
 	std::snprintf(text, sizeof text, "0x%0*X", digits, value);
-	return Value::make_scalar(text);
+	return Value::make_text(text);
 }
 
 } // namespace
@@ -50,13 +50,13 @@ Value encode_device(const MidiDeviceRef& device) {
 	    [&map](const auto& kind) {
 		    using Kind = std::decay_t<decltype(kind)>;
 		    if constexpr (std::is_same_v<Kind, MidiDin>) {
-			    map.set("port", Value::make_scalar("din"));
+			    map.set("port", Value::make_text("din"));
 		    }
 		    else if constexpr (std::is_same_v<Kind, MidiUsbUpstream>) {
-			    map.set("port", Value::make_scalar(std::string{kUpstreamPortWords[upstream_index(kind)]}));
+			    map.set("port", Value::make_text(std::string{kUpstreamPortWords[upstream_index(kind)]}));
 		    }
 		    else {
-			    map.set("name", Value::make_scalar(kind.name));
+			    map.set("name", Value::make_text(kind.name));
 			    map.set("vendorId", hex_text(kind.vendor_id, 4));
 			    map.set("productId", hex_text(kind.product_id, 4));
 			    if (kind.port) {

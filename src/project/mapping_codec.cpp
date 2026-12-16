@@ -65,7 +65,7 @@ uint8_t with_zone(uint8_t channel, const Value* zone) {
 
 /// The zone a channel of 16 or more writes as: the lower zone's, else the upper's.
 Value zone_text(uint8_t channel) {
-	return Value::make_scalar(channel == kLowerZone ? "lower" : "upper");
+	return Value::make_text(channel == kLowerZone ? "lower" : "upper");
 }
 
 /// A note command element (`channel` or `mpeZone`, `note`, `device`), or nullopt when it names no channel.

@@ -233,7 +233,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
 		std::vector<deluge::synth::SourceRange> ranges =

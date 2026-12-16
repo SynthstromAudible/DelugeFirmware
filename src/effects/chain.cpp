@@ -135,7 +135,7 @@ serialization::Value view_value(ChainView view) {
 	serialization::Value value = serialization::Value::make_map();
 	// An index past the words (only a record no reader wrote) writes the last word.
 	const auto word_of = [](std::span<const std::string_view> words, uint8_t index) {
-		return serialization::Value::make_scalar(std::string{words[std::min<size_t>(index, words.size() - 1)]});
+		return serialization::Value::make_text(std::string{words[std::min<size_t>(index, words.size() - 1)]});
 	};
 	value.set(std::string{kViewKeys[0]}, word_of(kModFxParamWords, view.mod_fx_param));
 	value.set(std::string{kViewKeys[1]}, word_of(kFilterTypeWords, view.filter_type));

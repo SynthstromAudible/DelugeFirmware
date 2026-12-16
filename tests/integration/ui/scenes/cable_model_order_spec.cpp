@@ -83,7 +83,7 @@ std::vector<uint32_t> added(std::vector<uint32_t> list, size_t before) {
 bool set_mode(spec::SongFixture& f, deluge::instruments::classic::SynthMode mode) {
 	deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 	const std::optional<deluge::serialization::Value> value = deluge::instruments::classic::canonical_setting(
-	    "mode", deluge::serialization::Value::make_scalar(std::string(deluge::instruments::classic::to_string(mode))));
+	    "mode", deluge::serialization::Value::make_text(std::string(deluge::instruments::classic::to_string(mode))));
 	if (!value) {
 		return false;
 	}

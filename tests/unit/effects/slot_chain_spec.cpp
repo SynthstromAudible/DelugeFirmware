@@ -222,7 +222,7 @@ describe slot_chain("a slot chain", ${
 		auto inner_slots = serialization::Value::make_array();
 		auto inner_slot = serialization::Value::make_map();
 		inner_slot.set("id", serialization::Value::make_integer(1));
-		inner_slot.set("kind", serialization::Value::make_scalar("spec.gain"));
+		inner_slot.set("kind", serialization::Value::make_text("spec.gain"));
 		inner_slot.set("state", DirectGain::encode({.gain = 0.7f, .mix = 1.f}, {}));
 		inner_slots.append(inner_slot);
 		inner.set("slots", inner_slots);

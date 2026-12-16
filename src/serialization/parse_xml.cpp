@@ -203,7 +203,7 @@ private:
 			if (!attr_value) {
 				return std::nullopt;
 			}
-			element.set(std::move(*attr_name), Value::make_scalar(std::move(*attr_value)));
+			element.set(std::move(*attr_name), Value::make_text(std::move(*attr_value)));
 			has_attributes = true;
 		}
 		if (consume("/>")) {
@@ -286,7 +286,7 @@ private:
 		if (text.find_first_not_of(" \t\r\n") == std::string::npos) {
 			return element; // empty Map
 		}
-		return Value::make_scalar(std::move(text));
+		return Value::make_text(std::move(text));
 	}
 };
 

@@ -11,9 +11,9 @@ describe build_value("deluge::storage::buildValue", ${
 	using deluge::storage::buildValue;
 	it("round-trips a tree through the adapter", _{
 		Value clip = Value::make_map();
-		clip.set("id", Value::make_scalar("7"));
+		clip.set("id", Value::make_text("7"));
 		Value nr = Value::make_map();
-		nr.set("y", Value::make_scalar("5"));
+		nr.set("y", Value::make_text("5"));
 		clip.set("noteRow", std::move(nr));
 
 		ValueTreeDeserializer d{clip};
@@ -28,16 +28,16 @@ describe build_value("deluge::storage::buildValue", ${
 
 	it("round-trips an array of multi-key element objects, in order", _{
 		Value song = Value::make_map();
-		song.set("name", Value::make_scalar("Track"));
+		song.set("name", Value::make_text("Track"));
 
 		Value clips = Value::make_array();
 		Value clip0 = Value::make_map();
-		clip0.set("id", Value::make_scalar("0"));
-		clip0.set("length", Value::make_scalar("96"));
+		clip0.set("id", Value::make_text("0"));
+		clip0.set("length", Value::make_text("96"));
 		clips.append(std::move(clip0));
 		Value clip1 = Value::make_map();
-		clip1.set("id", Value::make_scalar("1"));
-		clip1.set("length", Value::make_scalar("192"));
+		clip1.set("id", Value::make_text("1"));
+		clip1.set("length", Value::make_text("192"));
 		clips.append(std::move(clip1));
 		song.set("clips", std::move(clips));
 

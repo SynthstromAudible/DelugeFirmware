@@ -36,7 +36,7 @@ Value number(int64_t value) {
 }
 
 Value text(std::string_view value) {
-	return Value::make_scalar(std::string(value));
+	return Value::make_text(std::string(value));
 }
 
 Value flag(bool on) {

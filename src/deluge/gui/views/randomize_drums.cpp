@@ -305,7 +305,7 @@ bool RandomizeDrums::stepAwaitLoad() {
 		*dot = '\0';
 	}
 	deluge::edits::laneSettingFor(*rowDrum_, "name",
-	                              deluge::serialization::Value::make_scalar(std::string{lastName_.data()}));
+	                              deluge::serialization::Value::make_text(std::string{lastName_.data()}));
 	current_.kit->beenEdited();
 	rowsRandomized_++;
 	phase_ = Phase::ScanRow;

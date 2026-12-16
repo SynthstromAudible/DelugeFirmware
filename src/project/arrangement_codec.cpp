@@ -81,18 +81,18 @@ Value encode_macros(const Arrangement& arrangement) {
 		switch (m.kind) {
 		case SessionMacroKind::CLIP_LAUNCH:
 			if (m.clip_id) {
-				map.set("kind", Value::make_scalar(std::string(kind_text(m.kind))));
+				map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
 				map.set("clipId", Value::make_integer(static_cast<int32_t>(*m.clip_id)));
 			}
 			break;
 		case SessionMacroKind::OUTPUT_CYCLE:
 			if (m.output_id) {
-				map.set("kind", Value::make_scalar(std::string(kind_text(m.kind))));
+				map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
 				map.set("outputId", Value::make_integer(static_cast<int32_t>(*m.output_id)));
 			}
 			break;
 		case SessionMacroKind::SECTION:
-			map.set("kind", Value::make_scalar(std::string(kind_text(m.kind))));
+			map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
 			map.set("section", Value::make_integer(m.section));
 			break;
 		case SessionMacroKind::NO_MACRO:

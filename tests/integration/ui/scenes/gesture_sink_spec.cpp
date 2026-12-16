@@ -162,7 +162,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		currentSong = synth.song;
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0); // the range a zone editor makes, recorded as a gesture does
 		deluge::edits::recordRanges(sound, 0);
 		expect(deluge::gui::shell_host::host_ports().sound->sound_state(slot)).not_().to_be_null();
@@ -184,7 +184,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		currentSong = synth.song;
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
 		std::vector<SourceRange> ranges = deluge::ui::scenes::spec::first_ranges(slot);
@@ -205,7 +205,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		currentSong = synth.song;
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		expect(deluge::ui::scenes::spec::first_ranges(slot).empty()).to_be_true();
 		const std::vector<SourceRange> first{
 		    {.top_note = deluge::instruments::classic::kOpenTopNote, .zone = {.end = deluge::instruments::classic::kUnsetEndPos}}};
@@ -213,7 +213,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		expect(deluge::ui::scenes::spec::first_ranges(slot).size()).to_equal(size_t{1});
 		expect(std::ssize(sound.sourceResources[0].ranges)).to_equal(1);
 		// The range is the one a source makes for itself, as legacy's getOrCreateFirstRange leaves it.
-		deluge::edits::settingFor(sound, "osc2/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(sound, "osc2/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(1);
 		const std::vector<SourceRange> legacy = deluge::bridge::rangesOf(sound.sourceResources[1]);
 		const std::vector<SourceRange> recorded =

@@ -279,7 +279,7 @@ FakeDeviceSettings::FakeDeviceSettings() {
 		std::array<char, 12> digits{};
 		const std::optional<std::string_view> text = plugin::stored_text(row, row.default_value, digits);
 		values.emplace(std::string{row.path}, row.kind == plugin::SettingKind::Choice && text
-		                                          ? serialization::Value::make_scalar(std::string{*text})
+		                                          ? serialization::Value::make_text(std::string{*text})
 		                                          : serialization::Value::make_integer(row.default_value));
 	}
 }

@@ -449,7 +449,7 @@ Answer flag(bool on) {
 }
 
 Answer word(std::string_view text) {
-	return serialization::Value::make_scalar(std::string(text));
+	return serialization::Value::make_text(std::string(text));
 }
 
 /// A retrigger phase as a file writes it: the 32-bit phase as a signed integer.

@@ -91,7 +91,7 @@ std::optional<serialization::Value> value_of(const plugin::SettingInfo& row, int
 	if (row.kind == plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
-		return word ? std::optional{serialization::Value::make_scalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{serialization::Value::make_text(std::string(*word))} : std::nullopt;
 	}
 	return serialization::Value::make_integer(stored);
 }
@@ -409,7 +409,7 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 		refusals_++;
 		return false;
 	}
-	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_scalar(std::string{text})};
+	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
 	return counted_apply(edit);
 }
 
@@ -618,7 +618,7 @@ bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key,
 	if (currentSong == nullptr) {
 		return false;
 	}
-	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_scalar(std::string{word})};
+	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
 	return counted_apply(edit);
 }
 

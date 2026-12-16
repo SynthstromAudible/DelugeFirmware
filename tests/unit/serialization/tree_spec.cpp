@@ -31,7 +31,7 @@ describe tree("reading a document tree", ${
 	});
 
 	it("finds nothing in a scalar or a missing container", _ {
-		auto scalar = Value::make_scalar("x");
+		auto scalar = Value::make_text("x");
 		expect(elements_named(scalar, "section").empty()).to_equal(true);
 	});
 
@@ -41,9 +41,9 @@ describe tree("reading a document tree", ${
 		expect(*int_of(doc->find("t"))).to_equal(12);
 		expect(*int_of(doc->find("bad"))).to_equal(0);
 		expect(int_of(nullptr).has_value()).to_equal(false);
-		auto hex = Value::make_scalar("0x00FF");
+		auto hex = Value::make_text("0x00FF");
 		expect(*hex_of(&hex)).to_equal(255u);
-		auto notHex = Value::make_scalar("FF");
+		auto notHex = Value::make_text("FF");
 		expect(hex_of(&notHex).has_value()).to_equal(false);
 		expect(*text_of(doc->find("t"))).to_equal(std::string("12"));
 		expect(text_of(nullptr) == nullptr).to_equal(true);

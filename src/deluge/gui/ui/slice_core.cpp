@@ -106,7 +106,7 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 	Kit* kit = getCurrentKit();
 	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 	MultisampleRange* range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
-	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_scalar("1"));
+	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text("1"));
 	deluge::edits::settingFor(*drum, "osc1/loopMode",
 	                          deluge::serialization::Value::make_integer(std::to_underlying(SampleRepeatMode::Once)));
 
@@ -352,7 +352,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		SoundDrum* firstDrum = (SoundDrum*)target_.sound;
 
 		if (firstDrum->nameIsDiscardable) {
-			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::make_scalar("1"));
+			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::make_text("1"));
 		}
 
 		MultisampleRange* firstRange = (MultisampleRange*)firstDrum->getOrCreateFirstRange(0);
@@ -429,8 +429,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			kit->addDrum(newDrum);
 			// Name after addDrum binds the DocDrum (setName writes the model, which requires binding).
 			deluge::edits::laneSettingFor(
-			    *newDrum, "name",
-			    deluge::serialization::Value::make_scalar(std::string{deluge::string::fromInt(i + 1)}));
+			    *newDrum, "name", deluge::serialization::Value::make_text(std::string{deluge::string::fromInt(i + 1)}));
 
 			range->sampleHolder.startPos = nextDrumStart;
 			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / sliceCount;

@@ -124,7 +124,7 @@ void decode_next(const Value& song, const music::ScaleRegistry& registry, ScaleS
 
 Value encode_key(const music::Key& key) {
 	auto map = Value::make_map();
-	map.set("tuning", Value::make_scalar(std::string{music::kTwelveEdo}));
+	map.set("tuning", Value::make_text(std::string{music::kTwelveEdo}));
 	map.set("root", Value::make_integer(key.root));
 	map.set("mode", encode_pitch_classes(key.mode));
 	return map;
@@ -171,7 +171,7 @@ Value encode_scale_ids(music::ScaleSet scales, const music::ScaleRegistry& regis
 	auto list = Value::make_array();
 	for (const music::ScaleId id : registry.ids()) {
 		if (scales.contains(id)) {
-			list.append(Value::make_scalar(std::string{registry.get(id).id}));
+			list.append(Value::make_text(std::string{registry.get(id).id}));
 		}
 	}
 	return list;

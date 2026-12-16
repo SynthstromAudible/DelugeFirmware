@@ -66,7 +66,7 @@ describe sound_routing_codec("a sound's routing in its element", ${
 
 	it("reads an element that holds neither entry as no send and no MIDI output", _ {
 		Value element = Value::make_map();
-		element.set("mode", Value::make_scalar("fm"));
+		element.set("mode", Value::make_text("fm"));
 		expect(decode_routing(element)).to_equal(SoundRouting{});
 	});
 

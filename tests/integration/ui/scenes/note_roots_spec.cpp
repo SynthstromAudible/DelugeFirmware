@@ -205,7 +205,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		ctx.root = MenuContext::Root::NoteRowEditor;
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_scalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 		RowPort port{ctx, std::nullopt};
 
 		bool from_note_row = true; // seeded true so the fallback's `false` is asserted, not assumed
@@ -255,7 +255,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		expect(ctx.root).not_().to_equal(MenuContext::Root::NoteRowEditor);
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_scalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 
 		RowPort port{ctx, kRow};
 		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
@@ -385,7 +385,7 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 			return;
 		}
 		row->setSequenceDirectionModeRaw(SequenceDirection::PINGPONG);
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_scalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)})); // must NOT be what gets read
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)})); // must NOT be what gets read
 
 		expect(entry::openMenu(fx.clip, 0, false, false, false, /*kitGlobalFx=*/false,
 		                            entry::MenuNode::ContextRoot, entry::NoteMode::NoteRowEditor))

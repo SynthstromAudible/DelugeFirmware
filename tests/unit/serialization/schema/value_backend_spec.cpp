@@ -62,7 +62,7 @@ describe value_backend("the Value writer and reader", ${
 		expect(static_cast<float>(*in.real())).to_equal(0.3F);
 		expect(in.next_key()).to_equal(std::optional<std::string>{"none"});
 		expect(in.peek()).to_equal(Token::NONE);
-		expect(in.value()).to_equal(Value::make_scalar("null", deluge::serialization::ScalarKind::LITERAL));
+		expect(in.value()).to_equal(Value::make_null());
 		expect(in.next_key()).to_equal(std::optional<std::string>{});
 		expect(in.peek()).to_equal(Token::END);
 	});

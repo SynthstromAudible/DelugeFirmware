@@ -895,7 +895,7 @@ void projectCliplessBendRanges(::Output& output) {
 /// @brief @p output's engine copy at track or instrument-device path @p path, in the record's form.
 std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	if (path == "name") {
-		return Value::make_scalar(output.name);
+		return Value::make_text(output.name);
 	}
 	if (path == "trackLink") {
 		// The record alone holds it (applyTrackSetting): the engine's value is the record's
@@ -935,7 +935,7 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 		return Value::make_integer(midi.channelSuffix);
 	}
 	if (path == "deviceDefinitionFileName") {
-		return Value::make_scalar(midi.deviceDefinitionFileName);
+		return Value::make_text(midi.deviceDefinitionFileName);
 	}
 	if (path == "outputMpeY") {
 		return Value::make_integer(static_cast<int32_t>(midi.outputMPEY));
@@ -951,7 +951,7 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	}
 	if (path.starts_with("ccLabels/")) {
 		const std::optional<int64_t> cc = plugin::whole_number(path.substr(std::string_view{"ccLabels/"}.size()));
-		return cc ? std::optional<Value>{Value::make_scalar(std::string{midi.getNameFromCC(static_cast<int32_t>(*cc))})}
+		return cc ? std::optional<Value>{Value::make_text(std::string{midi.getNameFromCC(static_cast<int32_t>(*cc))})}
 		          : std::nullopt;
 	}
 	return std::nullopt;
@@ -1027,7 +1027,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return Value::make_integer(sound->sideChainSendLevel);
 		}
 		if (path == "midiOutput/channel") {
-			return Value::make_scalar(std::to_string(sound->outputMidiChannel));
+			return Value::make_text(std::to_string(sound->outputMidiChannel));
 		}
 		if (path == "midiOutput/noteForDrum") {
 			return Value::make_integer(sound->outputMidiNoteForDrum);
@@ -1041,12 +1041,12 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		}
 		auto& audio = static_cast<::AudioOutput&>(*output);
 		if (path == "mode") {
-			return Value::make_scalar(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
+			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
 		}
 		if (path == "inputChannel") {
 			const int32_t channel = std::max(0, util::to_underlying(audio.inputChannel));
 			return channel < std::ssize(project::kInputChannelWords)
-			           ? std::optional<Value>{Value::make_scalar(std::string{project::kInputChannelWords[channel]})}
+			           ? std::optional<Value>{Value::make_text(std::string{project::kInputChannelWords[channel]})}
 			           : std::nullopt;
 		}
 		if (path == "outputRecordingFrom") {
@@ -1085,9 +1085,9 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return std::nullopt;
 		}
 		if (path == "name") {
-			return Value::make_scalar(clip->name);
+			return Value::make_text(clip->name);
 		}
-		return path == "sequenceDirection" ? std::optional<Value>{Value::make_scalar(
+		return path == "sequenceDirection" ? std::optional<Value>{Value::make_text(
 		                                         std::string{project::to_string(clip->sequenceDirectionMode)})}
 		                                   : std::nullopt;
 	}
@@ -1099,8 +1099,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 	if (address.group == SettingGroupId::LANE) {
 		const auto& lane = std::get<project::LaneAddress>(address.owner);
 		::Drum* drum = findDrum(song, lane.kit_id, lane.drum_id);
-		return drum != nullptr && path == "name" ? std::optional<Value>{Value::make_scalar(drum->name())}
-		                                         : std::nullopt;
+		return drum != nullptr && path == "name" ? std::optional<Value>{Value::make_text(drum->name())} : std::nullopt;
 	}
 	if (address.group == SettingGroupId::NOTE_ROW) {
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
@@ -1108,7 +1107,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
 			return Value::make_integer(expression != nullptr ? expression->bendRange(BEND_RANGE_FINGER_LEVEL) : 48);
 		}
-		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::make_scalar(std::string{
+		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::make_text(std::string{
 		                                                           project::to_string(row->sequenceDirectionMode())})}
 		                                                     : std::nullopt;
 	}

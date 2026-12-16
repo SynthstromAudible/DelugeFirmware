@@ -180,7 +180,7 @@ struct SongScope {
 				// both hold.
 				deluge::edits::trackSettingFor(
 				    *song.instrument, "deviceDefinitionFileName",
-				    deluge::serialization::Value::make_scalar(std::format("{}/DEV001.XML", kDefinitions)));
+				    deluge::serialization::Value::make_text(std::format("{}/DEV001.XML", kDefinitions)));
 			}
 			break;
 		}

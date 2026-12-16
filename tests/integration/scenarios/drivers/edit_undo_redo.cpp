@@ -199,7 +199,7 @@ namespace {
 // A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
 void keepMainSaturationLane(Clip& clip) {
 	auto params = deluge::serialization::Value::make_map();
-	params.set("saturation", deluge::serialization::Value::make_scalar("0x10000000"));
+	params.set("saturation", deluge::serialization::Value::make_text("0x10000000"));
 	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
 }
 
@@ -3921,7 +3921,7 @@ void mainNoteLocksTarget(Song* song) {
 				continue;
 			}
 			rows++;
-			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::make_scalar("0x0000000000000001"));
+			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::make_text("0x0000000000000001"));
 			row.forgetStaleMainKeys();
 			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
 			Note& first = row.notes[0];

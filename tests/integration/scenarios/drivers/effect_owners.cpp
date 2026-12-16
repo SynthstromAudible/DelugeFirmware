@@ -66,7 +66,7 @@ void checkOwner(deluge::model::LaneOwner owner, const char* name) {
 	deluge::edits::changeEffect(owner, "sidechain/release", Value::make_integer(4242));
 	deluge::edits::changeEffect(owner, "audioCompressor/ratio", Value::make_integer(7 << 24));
 	deluge::edits::changeEffect(owner, "stutter/reverse", Value::make_integer(1));
-	deluge::edits::changeEffect(owner, "lpfMode", Value::make_scalar("SVF_Band"));
+	deluge::edits::changeEffect(owner, "lpfMode", Value::make_text("SVF_Band"));
 	const deluge::effects::EffectStates& record = deluge::model::effects_owner_of(owner)->effects();
 	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::Eighth && record.sidechain.release == 4242
 	          && record.compressor.ratio == (7 << 24) && record.stutter.reversed

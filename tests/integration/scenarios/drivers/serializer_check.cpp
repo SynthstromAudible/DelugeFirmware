@@ -104,11 +104,11 @@ int agree(const char* what, ValueSerializer::Writes writes, Write write) {
 /// 0 when the XML writer writes a Value as the attributes and elements the streaming calls would, else 3.
 int xmlWritesValues() {
 	auto osc = Value::make_map();
-	osc.set("type", Value::make_scalar("sine"));
+	osc.set("type", Value::make_text("sine"));
 	auto zone = Value::make_map();
 	zone.set("startSamplePos", Value::make_integer(0));
 	auto range = Value::make_map();
-	range.set("fileName", Value::make_scalar("A.WAV"));
+	range.set("fileName", Value::make_text("A.WAV"));
 	range.set("zone", std::move(zone));
 	auto boxed = Value::make_map();
 	boxed.set("sampleRange", std::move(range));
@@ -118,8 +118,8 @@ int xmlWritesValues() {
 	body.set("osc1", std::move(osc));
 	body.set("sampleRanges", std::move(ranges));
 	auto head = Value::make_map();
-	head.set("mode", Value::make_scalar("fm"));
-	head.set("name", Value::make_scalar(R"(say "hi" <now>)"));
+	head.set("mode", Value::make_text("fm"));
+	head.set("name", Value::make_text(R"(say "hi" <now>)"));
 
 	XMLSerializer xml;
 	xml.setMemoryBased();

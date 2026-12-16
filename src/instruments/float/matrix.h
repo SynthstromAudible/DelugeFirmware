@@ -442,13 +442,13 @@ template <class R, class Layer>
 		const mf::Cable& cable = layer.cables[c];
 		auto v = serialization::Value::make_map();
 		v.set("source",
-		      serialization::Value::make_scalar(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
-		v.set("target", serialization::Value::make_scalar(slot_param(cable.target) && !cable.to_depth
-		                                                      ? detail::slot_target_name(layer.slots, cable.target)
-		                                                      : std::string{detail::target_name<R>(cable)}));
-		v.set("slot", serialization::Value::make_scalar(std::string{detail::kDepthNames[cable.slot]}));
-		v.set("polarity", serialization::Value::make_scalar(
-		                      std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
+		      serialization::Value::make_text(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
+		v.set("target", serialization::Value::make_text(slot_param(cable.target) && !cable.to_depth
+		                                                    ? detail::slot_target_name(layer.slots, cable.target)
+		                                                    : std::string{detail::target_name<R>(cable)}));
+		v.set("slot", serialization::Value::make_text(std::string{detail::kDepthNames[cable.slot]}));
+		v.set("polarity",
+		      serialization::Value::make_text(std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));
 		v.set("invert", serialization::Value::make_integer(cable.invert ? 1 : 0));
 		v.set("curve", detail::thousandths(cable.curve));
 		out.append(std::move(v));
@@ -518,7 +518,7 @@ template <class Layer>
 	auto out = serialization::Value::make_array();
 	for (const mf::LfoSettings& lfo : layer.lfos) {
 		auto v = serialization::Value::make_map();
-		const auto word = [](std::string_view w) { return serialization::Value::make_scalar(std::string{w}); };
+		const auto word = [](std::string_view w) { return serialization::Value::make_text(std::string{w}); };
 		v.set("scope", word(detail::kScopeNames[std::to_underlying(lfo.scope)]));
 		v.set("trigger", word(mf::kLfoTriggerNames[std::to_underlying(lfo.trigger)]));
 		v.set("sync", word(mf::kLfoSyncNames[std::to_underlying(lfo.sync)]));
@@ -576,7 +576,7 @@ template <class Layer>
 	auto out = serialization::Value::make_array();
 	for (const mf::EnvSettings& env : layer.envelopes) {
 		auto v = serialization::Value::make_map();
-		const auto word = [](std::string_view w) { return serialization::Value::make_scalar(std::string{w}); };
+		const auto word = [](std::string_view w) { return serialization::Value::make_text(std::string{w}); };
 		v.set("kind", word(mf::kEnvKindNames[std::to_underlying(env.kind)]));
 		v.set("scope", word(detail::kScopeNames[std::to_underlying(env.scope)]));
 		v.set("attackCurve", detail::thousandths(env.attack_curve));

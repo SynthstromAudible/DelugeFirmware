@@ -240,7 +240,6 @@ void JsonSerializer::writeValue(const deluge::serialization::Value& members) {
 }
 
 void JsonSerializer::writeMember(char const* name, const deluge::serialization::Value& value) {
-	using deluge::serialization::ScalarKind;
 	if (value.is_map()) {
 		writeOpeningTagBeginning(name);
 		writeValue(value);
@@ -263,7 +262,7 @@ void JsonSerializer::writeMember(char const* name, const deluge::serialization::
 		write(name);
 		write("\": ");
 	}
-	if (value.scalar_kind() == ScalarKind::TEXT) {
+	if (value.is_text()) {
 		write("\"");
 		writeEscaped(value.str().c_str());
 		write("\"");

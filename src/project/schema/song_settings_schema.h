@@ -45,7 +45,7 @@ inline void write_tree(const serialization::Value& value, sch::Writer& out) {
 		out.end_list();
 	}
 	else if (int64_t number = 0;
-	         value.scalar_kind() == serialization::ScalarKind::NUMBER
+	         value.is_number()
 	         && std::from_chars(value.str().data(), value.str().data() + value.str().size(), number).ec
 	                == std::errc{}) {
 		out.integer(number);

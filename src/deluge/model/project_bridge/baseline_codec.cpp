@@ -186,7 +186,7 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 		}
 		const auto polarity = static_cast<classic::Polarity>(route.polarity);
 		if (polarity != classic::Polarity::Bipolar) {
-			polarities.set(key, Value::make_scalar(std::string{classic::to_string(polarity)}));
+			polarities.set(key, Value::make_text(std::string{classic::to_string(polarity)}));
 		}
 	}
 	writeMember(out, kPatchedTag, std::move(patched));

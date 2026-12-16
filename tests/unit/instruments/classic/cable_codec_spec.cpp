@@ -108,9 +108,9 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 	it("gives a decoded cable onto a sound-wide param the runtime's word for it, and reads the word back", _ {
 		Value cables = Value::make_array();
 		Value cable = Value::make_map();
-		cable.set("source", Value::make_scalar("compressor"));
-		cable.set("destination", Value::make_scalar("volumePostReverbSend"));
-		cable.set("amount", Value::make_scalar("0x10000000"));
+		cable.set("source", Value::make_text("compressor"));
+		cable.set("destination", Value::make_text("volumePostReverbSend"));
+		cable.set("amount", Value::make_text("0x10000000"));
 		Value box = Value::make_map();
 		box.set("patchCable", std::move(cable));
 		cables.append(std::move(box));
@@ -127,9 +127,9 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		Value many = Value::make_array();
 		for (size_t i = 0; i < 40; ++i) {
 			Value cable = Value::make_map();
-			cable.set("source", Value::make_scalar("lfo1"));
-			cable.set("destination", Value::make_scalar(std::string(kParams[i].file_name)));
-			cable.set("amount", Value::make_scalar("0x10000000"));
+			cable.set("source", Value::make_text("lfo1"));
+			cable.set("destination", Value::make_text(std::string(kParams[i].file_name)));
+			cable.set("amount", Value::make_text("0x10000000"));
 			Value box = Value::make_map();
 			box.set("patchCable", std::move(cable));
 			many.append(std::move(box));
@@ -142,9 +142,9 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 			Value cables = Value::make_array();
 			for (size_t i = 0; i < count; ++i) {
 				Value cable = Value::make_map();
-				cable.set("source", Value::make_scalar("lfo1"));
-				cable.set("destination", Value::make_scalar(std::string(kParams[i].file_name)));
-				cable.set("amount", Value::make_scalar("0x10000000"));
+				cable.set("source", Value::make_text("lfo1"));
+				cable.set("destination", Value::make_text(std::string(kParams[i].file_name)));
+				cable.set("amount", Value::make_text("0x10000000"));
 				Value box = Value::make_map();
 				box.set("patchCable", std::move(cable));
 				cables.append(std::move(box));
@@ -168,11 +168,11 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		};
 		const auto cable_from = [](const char* source, std::string_view destination) {
 			Value cable = Value::make_map();
-			cable.set("source", Value::make_scalar(source));
+			cable.set("source", Value::make_text(source));
 			if (!destination.empty()) {
-				cable.set("destination", Value::make_scalar(std::string(destination)));
+				cable.set("destination", Value::make_text(std::string(destination)));
 			}
-			cable.set("amount", Value::make_scalar("0x10000000"));
+			cable.set("amount", Value::make_text("0x10000000"));
 			return cable;
 		};
 		Value cables = Value::make_array();
@@ -192,7 +192,7 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 	});
 
 	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
-		const Value amount = Value::make_scalar(std::string{"0x10000000"});
+		const Value amount = Value::make_text(std::string{"0x10000000"});
 		const std::vector<CableState> cables{
 		    {.source = PatchSource::LfoGlobal1, .destination = param::kPitch, .amount = &amount},
 		    {.source = PatchSource::LfoGlobal1, .destination = ParamId{300}, .amount = &amount}};

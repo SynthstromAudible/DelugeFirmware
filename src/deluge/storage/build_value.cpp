@@ -33,7 +33,7 @@ Value buildValue(Deserializer& reader) {
 		}
 		else {
 			// Scalar.
-			Value child = Value::make_scalar(reader.readTagOrAttributeValue());
+			Value child = Value::make_text(reader.readTagOrAttributeValue());
 			reader.exitTag();
 			result.set(std::move(key), std::move(child));
 		}

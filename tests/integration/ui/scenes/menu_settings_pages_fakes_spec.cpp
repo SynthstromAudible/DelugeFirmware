@@ -153,7 +153,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		expect(names_of(nodes::default_patch_cable_polarity, ctx))
 			.to_equal(std::vector<std::string>{"unipolar", "bipolar"});
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                            deluge::serialization::Value::make_scalar("unipolar"));
+		                                            deluge::serialization::Value::make_text("unipolar"));
 		expect(menu::bindings::read(nodes::default_patch_cable_polarity, ctx)).to_equal(0);
 		expect(r.fakes.host.device.stores.empty()).to_be_true();
 	});
@@ -181,7 +181,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		const MenuContext ctx = r.open_settings(nodes::defaults_settings);
 		// The row forced to a word it cannot name: it reads as the default, and a value past its list is refused.
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                            deluge::serialization::Value::make_scalar("tripolar"));
+		                                            deluge::serialization::Value::make_text("tripolar"));
 		expect(menu::bindings::read(nodes::default_patch_cable_polarity, ctx)).to_equal(1);
 		(void)deluge::base::notify::dirty().drain();
 		menu::bindings::write(nodes::default_patch_cable_polarity, ctx, 2);
@@ -296,7 +296,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		                                            deluge::serialization::Value::make_integer(0));
 		expect(menu::bindings::read(nodes::feature_quantize, ctx)).to_equal(0);
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::feature(Feature::SHORTCUT_OVERLAY)},
-		                                            deluge::serialization::Value::make_scalar("menuAndClip"));
+		                                            deluge::serialization::Value::make_text("menuAndClip"));
 		expect(menu::bindings::read(nodes::feature_shortcut_overlay, ctx))
 			.to_equal(static_cast<int32_t>(deluge::project::ShortcutOverlay::MENU_AND_CLIP));
 		expect(r.fakes.host.device.stores.empty()).to_be_true();

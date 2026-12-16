@@ -328,7 +328,7 @@ serialization::Value WfmRow::encode_sound(const Sound& sound) {
 	for (const synth::fp::WfmOpSound& op : sound.ops) {
 		auto o = serialization::Value::make_map();
 		o.set("on", serialization::Value::make_integer(op.on ? 1 : 0));
-		o.set("shape", serialization::Value::make_scalar(std::string{kShapeWords[static_cast<std::size_t>(op.shape)]}));
+		o.set("shape", serialization::Value::make_text(std::string{kShapeWords[static_cast<std::size_t>(op.shape)]}));
 		o.set("fixed", serialization::Value::make_integer(op.fixed ? 1 : 0));
 		ops.append(std::move(o));
 	}

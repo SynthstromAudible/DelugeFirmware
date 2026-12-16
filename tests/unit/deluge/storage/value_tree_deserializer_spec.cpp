@@ -10,8 +10,8 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 	using deluge::storage::ValueTreeDeserializer;
 	it("replays scalar members in order", _{
 		Value clip = Value::make_map();
-		clip.set("id", Value::make_scalar("7"));
-		clip.set("section", Value::make_scalar("2"));
+		clip.set("id", Value::make_text("7"));
+		clip.set("section", Value::make_text("2"));
 		ValueTreeDeserializer d{clip};
 		d.match('{');
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("id"));
@@ -23,7 +23,7 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 	it("descends into a nested object and pops back", _{
 		Value root = Value::make_map();
 		Value inner = Value::make_map();
-		inner.set("y", Value::make_scalar("5"));
+		inner.set("y", Value::make_text("5"));
 		root.set("noteRow", std::move(inner));
 		ValueTreeDeserializer d{root};
 		d.match('{');
@@ -36,7 +36,7 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 	});
 	it("match('{') returns false (no consume) on a scalar", _{
 		Value m = Value::make_map();
-		m.set("id", Value::make_scalar("7"));
+		m.set("id", Value::make_text("7"));
 		ValueTreeDeserializer d{m};
 		d.match('{');
 		d.readNextTagOrAttributeName();
@@ -53,7 +53,7 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 		for (const char* v : {"10", "20"}) {
 			Value box = Value::make_map();
 			Value clip = Value::make_map();
-			clip.set("x", Value::make_scalar(v));
+			clip.set("x", Value::make_text(v));
 			box.set("clip", std::move(clip));
 			arr.append(std::move(box));
 		}

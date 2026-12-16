@@ -178,7 +178,7 @@ void keep_main_value(std::string_view key, const Value& element, std::string_vie
 	}
 	auto map = Value::make_map();
 	map.set("main", *held);
-	map.set("as", Value::make_scalar(std::string{fallback_text}));
+	map.set("as", Value::make_text(std::string{fallback_text}));
 	into.keep(std::string{key}, std::move(map));
 }
 

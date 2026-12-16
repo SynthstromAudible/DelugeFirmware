@@ -908,7 +908,7 @@ bool openOsc2Claim() {
 	frontClip(legName(g_leg), clip, &instrumentClipRootView(), nullptr);
 	if (g_leg == Leg::WaveTableOsc2) {
 		g_osc2TypeBefore = std::string{deluge::instruments::classic::to_string(g_synth->oscType(1))};
-		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_scalar("sample"));
+		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_text("sample"));
 	}
 	return true;
 }
@@ -1691,7 +1691,7 @@ void actShellSlice() {
 		}
 		drum->killAllVoices();
 		deluge::edits::settingFor(*drum, deluge::edits::oscSettingPath(0, "type"),
-		                          deluge::serialization::Value::make_scalar("wavetable"));
+		                          deluge::serialization::Value::make_text("wavetable"));
 		if (drum->oscType(0) != OscType::Wavetable) {
 			setupFailed(legName(g_leg), "the first drum's oscillator 1 did not become a wavetable");
 			g_shellEnded = true;
@@ -2260,8 +2260,7 @@ void checkLeg() {
 		}
 		else {
 			checkWaveTableKnobs("bitcrushAmount", "sampleRateReduction", 1);
-			deluge::edits::settingFor(*g_synth, "osc2/type",
-			                          deluge::serialization::Value::make_scalar(g_osc2TypeBefore));
+			deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_text(g_osc2TypeBefore));
 		}
 		break;
 	}

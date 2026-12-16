@@ -49,7 +49,7 @@ private:
 		return std::uniform_int_distribution<int64_t>{low, high}(rng_);
 	}
 	[[nodiscard]] bool one_in(int64_t n) { return pick(1, n) == 1; }
-	[[nodiscard]] static Value null() { return Value::make_scalar("null", ScalarKind::LITERAL); }
+	[[nodiscard]] static Value null() { return Value::make_null(); }
 
 	Value fields(const RecordDesc& desc, Value map) {
 		for (const FieldDesc& field : desc.fields) {
@@ -77,7 +77,7 @@ private:
 		const Alternative& alternative =
 		    desc.alternatives[static_cast<std::size_t>(pick(0, std::ssize(desc.alternatives) - 1))];
 		Value map = Value::make_map();
-		map.set(std::string{kKindKey}, Value::make_scalar(std::string{alternative.word}));
+		map.set(std::string{kKindKey}, Value::make_text(std::string{alternative.word}));
 		return fields(*alternative.record, std::move(map));
 	}
 
@@ -141,31 +141,31 @@ private:
 			}
 		}
 		if (!shape.rule.words.empty()) {
-			return Value::make_scalar(
+			return Value::make_text(
 			    std::string{shape.rule.words[static_cast<std::size_t>(pick(0, std::ssize(shape.rule.words) - 1))]});
 		}
 		const std::string_view form = shape.codec->form;
 		if (form == "bool") {
-			return Value::make_scalar(one_in(2) ? "true" : "false", ScalarKind::LITERAL);
+			return Value::make_bool(one_in(2));
 		}
 		if (form == "text") {
-			return Value::make_scalar(text());
+			return Value::make_text(text());
 		}
 		if (form == "real") {
 			return real();
 		}
 		if (form == "hex") {
-			return Value::make_scalar(hex(shape.rule.max)); // a byte array, its rule's max its byte count
+			return Value::make_text(hex(shape.rule.max)); // a byte array, its rule's max its byte count
 		}
 		if (form == "usbId") {
-			return Value::make_scalar(std::format("0x{:04x}", pick(0, 0xFFFF)));
+			return Value::make_text(std::format("0x{:04x}", pick(0, 0xFFFF)));
 		}
 		if (form == "pitchClasses") {
 			return pitch_classes();
 		}
 		if (form == "key") {
 			Value key = Value::make_map();
-			key.set("tuning", Value::make_scalar("12-edo"));
+			key.set("tuning", Value::make_text("12-edo"));
 			key.set("root", Value::make_integer(pick(-128, 127)));
 			key.set("mode", pitch_classes());
 			return key;
@@ -173,7 +173,7 @@ private:
 		if (form == "scaleIds") {
 			Value ids = Value::make_array(); // not ids any scale has: a decode ignores them
 			for (int64_t n = pick(0, 3); n > 0; --n) {
-				ids.append(Value::make_scalar(text()));
+				ids.append(Value::make_text(text()));
 			}
 			return ids;
 		}
@@ -194,7 +194,7 @@ private:
 	/// A value just outside @p shape's rule: a word no list has, or a number one past an end the rule narrows.
 	std::optional<Value> out_of_range(const ScalarShape& shape) {
 		if (!shape.rule.words.empty()) {
-			return Value::make_scalar("zzNoSuchWord");
+			return Value::make_text("zzNoSuchWord");
 		}
 		if (shape.codec->form != "integer") {
 			return std::nullopt;
@@ -226,9 +226,7 @@ private:
 	/// A real a float holds exactly, so that a float member reads back what was written.
 	Value real() {
 		const auto value = static_cast<double>(std::uniform_real_distribution<float>{-1000.F, 1000.F}(rng_));
-		std::array<char, 32> digits{};
-		const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-		return Value::make_scalar(std::string{digits.data(), end}, ScalarKind::NUMBER);
+		return Value::make_real(value);
 	}
 
 	std::string hex(int64_t bytes) {

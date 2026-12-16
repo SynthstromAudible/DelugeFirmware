@@ -77,12 +77,19 @@ describe parse_json("deluge::serialization::parse_json", ${
 		expect(arr->items().size()).to_equal(std::size_t{0});
 	});
 	it("keeps whether a scalar was a number, text or a literal", _{
-		using deluge::serialization::ScalarKind;
 		auto v = parse_json(R"({"n": 96, "t": "96", "l": true})");
-		expect(v->find("n")->scalar_kind()).to_equal(ScalarKind::NUMBER);
-		expect(v->find("t")->scalar_kind()).to_equal(ScalarKind::TEXT);
-		expect(v->find("l")->scalar_kind()).to_equal(ScalarKind::LITERAL);
+		expect(v->find("n")->is_number()).to_be_true();
+		expect(v->find("t")->is_text()).to_be_true();
+		expect(v->find("l")->is_bool()).to_be_true();
 		expect(v->find("n")->str()).to_equal(std::string("96"));
+	});
+	it("reads each scalar as its type, a number keeping its text", _{
+		auto v = parse_json(R"({"a":1.50,"b":true,"c":null,"d":"x"})");
+		expect(v->find("a")->str()).to_equal(std::string("1.50"));
+		expect(v->find("a")->as_real()).to_equal(std::optional{1.5});
+		expect(v->find("b")->as_bool()).to_equal(std::optional{true});
+		expect(v->find("c")->is_null()).to_be_true();
+		expect(v->find("d")->is_text()).to_be_true();
 	});
 });
 

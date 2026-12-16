@@ -15,11 +15,11 @@ struct Overloaded : Fs... {
 };
 
 Value text(std::string_view value) {
-	return Value::make_scalar(std::string{value});
+	return Value::make_text(std::string{value});
 }
 
 Value literal(bool value) {
-	return Value::make_scalar(value ? "true" : "false", ScalarKind::LITERAL);
+	return Value::make_bool(value);
 }
 
 class Describer {

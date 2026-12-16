@@ -29,9 +29,9 @@ using serialization::Value;
 
 Value make_clean_document(std::string_view kind, std::string_view firmware, Value body) {
 	Value header = Value::make_map();
-	header.set("kind", Value::make_scalar(std::string{kind}));
+	header.set("kind", Value::make_text(std::string{kind}));
 	header.set("schema", Value::make_integer(kSchemaRevision));
-	header.set("firmware", Value::make_scalar(std::string{firmware}));
+	header.set("firmware", Value::make_text(std::string{firmware}));
 	Value root = Value::make_map();
 	root.set(std::string{kCleanHeaderKey}, std::move(header));
 	root.set(std::string{kind}, std::move(body));

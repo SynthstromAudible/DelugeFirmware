@@ -1234,7 +1234,7 @@ describe float_instrument("the float instrument", ${
 		using deluge::serialization::Value;
 		auto bad = Value::make_array();
 		auto e = Value::make_map();
-		e.set("kind", Value::make_scalar(std::string{"adsrr"}));
+		e.set("kind", Value::make_text(std::string{"adsrr"}));
 		bad.append(std::move(e));
 		Direct::State::Layer layer;
 		expect(decode_envelopes(bad, layer)).to_equal(false);
@@ -1270,9 +1270,9 @@ describe float_instrument("the float instrument", ${
 		using deluge::serialization::Value;
 		const auto cable = [](std::string_view source, std::string_view target, std::string_view slot) {
 			auto v = Value::make_map();
-			v.set("source", Value::make_scalar(std::string{source}));
-			v.set("target", Value::make_scalar(std::string{target}));
-			v.set("slot", Value::make_scalar(std::string{slot}));
+			v.set("source", Value::make_text(std::string{source}));
+			v.set("target", Value::make_text(std::string{target}));
+			v.set("slot", Value::make_text(std::string{slot}));
 			return v;
 		};
 		const auto takes = [&](std::vector<Value> cables) {

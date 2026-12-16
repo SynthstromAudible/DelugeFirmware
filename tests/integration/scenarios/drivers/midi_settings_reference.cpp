@@ -63,7 +63,6 @@
 namespace {
 
 using deluge::scenarios::driver::Io;
-using deluge::serialization::ScalarKind;
 using deluge::serialization::Value;
 
 constexpr int kUsage = 255;
@@ -153,7 +152,7 @@ TagParams tag_params(const std::string& tag) {
 /// Each tag's params, for the tags that name any.
 Value params_json() {
 	Value params = Value::make_map();
-	const Value none = Value::make_scalar("null", ScalarKind::LITERAL);
+	const Value none = Value::make_null();
 	for (const std::string& tag : follow_tags()) {
 		const TagParams found = tag_params(tag);
 		if (!found.sound && !found.global) {

@@ -107,7 +107,7 @@ Value withLeaf(const Value& tree, std::string_view path, const std::string& text
 	bool done = false;
 	for (const auto& [key, value] : tree.entries()) {
 		if (key == head) {
-			out.set(key, slash == std::string_view::npos ? Value::make_scalar(text)
+			out.set(key, slash == std::string_view::npos ? Value::make_text(text)
 			                                             : withLeaf(value, path.substr(slash + 1), text));
 			done = true;
 		}
@@ -117,7 +117,7 @@ Value withLeaf(const Value& tree, std::string_view path, const std::string& text
 	}
 	if (!done) {
 		out.set(std::string(head), slash == std::string_view::npos
-		                               ? Value::make_scalar(text)
+		                               ? Value::make_text(text)
 		                               : withLeaf(Value::make_map(), path.substr(slash + 1), text));
 	}
 	return out;
@@ -219,26 +219,26 @@ describe settings("the Deluge instrument's settings schema", ${
 	it("refuses a value a row does not allow, and every structured setting", _ {
 		expect(check_setting("unison/num", Value::make_integer(9))).to_be_false();
 		expect(check_setting("unison/num", Value::make_integer(3))).to_be_true();
-		expect(check_setting("polyphonic", Value::make_scalar("sideways"))).to_be_false();
-		expect(check_setting("polyphonic", Value::make_scalar("poly"))).to_be_true();
+		expect(check_setting("polyphonic", Value::make_text("sideways"))).to_be_false();
+		expect(check_setting("polyphonic", Value::make_text("poly"))).to_be_true();
 		expect(check_setting("osc2/oscillatorSync", Value::make_integer(2))).to_be_false();
-		expect(check_setting("osc1/zone", Value::make_scalar("00"))).to_be_false();
+		expect(check_setting("osc1/zone", Value::make_text("00"))).to_be_false();
 		expect(check_setting("no/such/path", Value::make_integer(0))).to_be_false();
-		expect(check_setting("unison/num", Value::make_scalar("three"))).to_be_false();
+		expect(check_setting("unison/num", Value::make_text("three"))).to_be_false();
 	});
 
 	it("offers every oscillator type as an oscillator's type", _ {
 		for (auto t = 0; t <= static_cast<int>(OscType::InputStereo); ++t) {
 			const std::string name(to_string(static_cast<OscType>(t)));
-			const bool taken = check_setting("osc1/type", Value::make_scalar(name));
+			const bool taken = check_setting("osc1/type", Value::make_text(name));
 			expect(name + (taken ? " taken" : " refused")).to_equal(name + " taken");
 		}
 	});
 
 	it("writes an integer the way a file does, however it was given", _ {
-		expect(canonical_setting("unison/num", Value::make_scalar("03"))->str()).to_equal(std::string("3"));
-		expect(canonical_setting("polyphonic", Value::make_scalar("mono"))->str()).to_equal(std::string("mono"));
-		expect(canonical_setting("unison/num", Value::make_scalar("9"))).not_().to_have_value();
+		expect(canonical_setting("unison/num", Value::make_text("03"))->str()).to_equal(std::string("3"));
+		expect(canonical_setting("polyphonic", Value::make_text("mono"))->str()).to_equal(std::string("mono"));
+		expect(canonical_setting("unison/num", Value::make_text("9"))).not_().to_have_value();
 	});
 
 	it("offers voice priority as a choice whose words are the numbers a file writes, in the engine's order", _ {
@@ -253,7 +253,7 @@ describe settings("the Deluge instrument's settings schema", ${
 		}
 		expect(row->choices.size()).to_equal(size_t{3});
 		expect(check_setting("voicePriority", Value::make_integer(3))).to_be_false();
-		expect(check_setting("voicePriority", Value::make_scalar("02"))).to_be_false();
+		expect(check_setting("voicePriority", Value::make_text("02"))).to_be_false();
 		expect(canonical_setting("voicePriority", Value::make_integer(2))->str()).to_equal(std::string("2"));
 	});
 
@@ -436,12 +436,12 @@ describe settings("the Deluge instrument's settings schema", ${
 	});
 
 	it("keeps ring mod to the oscillators it can ring", _ {
-		expect(allows_setting(sampleState(), "mode", Value::make_scalar("ringmod"))).to_be_false();
-		expect(allows_setting(SoundState{}, "mode", Value::make_scalar("ringmod"))).to_be_true();
+		expect(allows_setting(sampleState(), "mode", Value::make_text("ringmod"))).to_be_false();
+		expect(allows_setting(SoundState{}, "mode", Value::make_text("ringmod"))).to_be_true();
 		const SoundState ringing = deluge::test::with(SoundState{}, "mode", to_string(SynthMode::Ringmod));
-		expect(allows_setting(ringing, "osc1/type", Value::make_scalar("sample"))).to_be_false();
-		expect(allows_setting(ringing, "osc1/type", Value::make_scalar("wavetable"))).to_be_true();
-		expect(allows_setting(sampleState(), "mode", Value::make_scalar("fm"))).to_be_true();
+		expect(allows_setting(ringing, "osc1/type", Value::make_text("sample"))).to_be_false();
+		expect(allows_setting(ringing, "osc1/type", Value::make_text("wavetable"))).to_be_true();
+		expect(allows_setting(sampleState(), "mode", Value::make_text("fm"))).to_be_true();
 	});
 
 	it("starts each instrument row at a new sound's value, in each mode", _ {

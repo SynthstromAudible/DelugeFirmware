@@ -32,38 +32,23 @@ void ValueWriter::integer(int64_t value) {
 }
 
 void ValueWriter::boolean(bool value) {
-	put(Value::make_scalar(value ? "true" : "false", ScalarKind::LITERAL));
+	put(Value::make_bool(value));
 }
 
 void ValueWriter::text(std::string_view value) {
-	put(Value::make_scalar(std::string{value}));
+	put(Value::make_text(std::string{value}));
 }
-
-namespace {
-
-/// The shortest text that parses back to @p value, as a NUMBER scalar; `null` for a value that is not finite.
-template <typename Real>
-Value number_of(Real value) {
-	if (!std::isfinite(value)) {
-		return Value::make_scalar("null", ScalarKind::LITERAL);
-	}
-	std::array<char, 32> digits{};
-	const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-	return Value::make_scalar(std::string{digits.data(), end}, ScalarKind::NUMBER);
-}
-
-} // namespace
 
 void ValueWriter::real(double value) {
-	put(number_of(value));
+	put(Value::make_real(value));
 }
 
 void ValueWriter::real(float value) {
-	put(number_of(value));
+	put(Value::make_real(value));
 }
 
 void ValueWriter::null() {
-	put(Value::make_scalar("null", ScalarKind::LITERAL));
+	put(Value::make_null());
 }
 
 void ValueWriter::value(const Value& subtree) {

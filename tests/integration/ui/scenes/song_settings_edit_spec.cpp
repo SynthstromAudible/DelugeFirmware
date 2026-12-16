@@ -174,9 +174,9 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		auto& midi = *static_cast<MIDIInstrument*>(f.instrument);
 		const std::pair<std::string_view, Value> writes[] = {
-		    {"channelSuffix", Value::make_integer(3)},          {"deviceDefinitionFileName", Value::make_scalar("A.XML")},
-		    {"outputMpeY", Value::make_scalar("1")},           {"collapseAftertouch", Value::make_integer(1)},
-		    {"collapseMpe", Value::make_integer(0)},            {"name", Value::make_scalar("KEYS")},
+		    {"channelSuffix", Value::make_integer(3)},          {"deviceDefinitionFileName", Value::make_text("A.XML")},
+		    {"outputMpeY", Value::make_text("1")},           {"collapseAftertouch", Value::make_integer(1)},
+		    {"collapseMpe", Value::make_integer(0)},            {"name", Value::make_text("KEYS")},
 		};
 		for (const auto& [path, value] : writes) {
 			deluge::edits::trackSettingFor(midi, path, value);
@@ -189,7 +189,7 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("marks a MIDI instrument edited when its Y axis or collapsing changes, so its device definition saves them", _ {
 		for (const std::pair<std::string_view, Value> write :
-		     {std::pair<std::string_view, Value>{"outputMpeY", Value::make_scalar("1")},
+		     {std::pair<std::string_view, Value>{"outputMpeY", Value::make_text("1")},
 		      std::pair<std::string_view, Value>{"collapseAftertouch", Value::make_integer(1)},
 		      std::pair<std::string_view, Value>{"collapseMpe", Value::make_integer(0)}}) {
 			spec::SongFixture f = spec::make_midi_song();
@@ -220,7 +220,7 @@ describe song_settings_edit("SetSetting", $ {
 	it("renames a track outside the song with the setter alone", _ {
 		spec::SongFixture f = spec::make_midi_song();
 		MIDIInstrument loose; // not in the song: no record to write
-		deluge::edits::trackSettingFor(loose, "name", Value::make_scalar("LOOSE"));
+		deluge::edits::trackSettingFor(loose, "name", Value::make_text("LOOSE"));
 		expect(loose.name).to_equal(std::string{"LOOSE"});
 	});
 	it("renames a kit row through its lane record", _ {
@@ -228,7 +228,7 @@ describe song_settings_edit("SetSetting", $ {
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		const auto lane = deluge::bridge::laneAddressOf(*drum, *f.song);
 		expect(lane.has_value()).to_be_true();
-		deluge::edits::laneSettingFor(*drum, "name", Value::make_scalar("KICK"));
+		deluge::edits::laneSettingFor(*drum, "name", Value::make_text("KICK"));
 		expect(recorded(*f.song, {SettingGroupId::LANE, *lane}, "name")).to_equal(std::string{"KICK"});
 		expect(projected(*f.song, {SettingGroupId::LANE, *lane}, "name")).to_equal(std::string{"KICK"});
 	});
@@ -239,7 +239,7 @@ describe song_settings_edit("SetSetting", $ {
 		expect(row).not_().to_be_null();
 		const auto address = deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song);
 		expect(address.has_value()).to_be_true();
-		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_scalar("reverse"));
+		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_text("reverse"));
 		expect(recorded(*f.song, {SettingGroupId::NOTE_ROW, *address}, "sequenceDirection")).to_equal(std::string{"reverse"});
 		expect(projected(*f.song, {SettingGroupId::NOTE_ROW, *address}, "sequenceDirection")).to_equal(std::string{"reverse"});
 	});
@@ -269,7 +269,7 @@ describe song_settings_edit("SetSetting", $ {
 		expect(deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song).has_value()).to_be_true();
 		f.clip->lastProcessedPos = 10;
 		row->lastProcessedPosIfIndependent = 999; // stale: the row has been following its clip
-		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_scalar("reverse"));
+		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_text("reverse"));
 		expect(row->lastProcessedPosIfIndependent).to_equal(f.clip->loopLength() - 10);
 	});
 	it("refuses, outside the song too, a value the setting's row refuses", _ {
@@ -278,7 +278,7 @@ describe song_settings_edit("SetSetting", $ {
 		loose.setChannel(2);
 		deluge::edits::trackSettingFor(loose, "channel", Value::make_integer(99));
 		expect(loose.getChannel()).to_equal(2);
-		deluge::edits::trackSettingFor(loose, "channelSuffix", Value::make_scalar("x"));
+		deluge::edits::trackSettingFor(loose, "channelSuffix", Value::make_text("x"));
 		expect(loose.channelSuffix).to_equal(-1);
 	});
 	it("leaves the record as it was when the engine refuses the value", _ {
@@ -298,7 +298,7 @@ describe song_settings_edit("SetSetting", $ {
 		Song* const song = currentSong;
 		currentSong = nullptr;
 		deluge::edits::songSettingFor("swingInterval", Value::make_integer(5));
-		deluge::edits::trackSettingFor(*f.instrument, "name", Value::make_scalar("NOSONG"));
+		deluge::edits::trackSettingFor(*f.instrument, "name", Value::make_text("NOSONG"));
 		currentSong = song;
 		expect(f.instrument->name).not_().to_equal("NOSONG");
 	});
@@ -306,7 +306,7 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		const auto clip = deluge::bridge::clipAddressOf(*f.clip, *f.song);
 		expect(clip.has_value()).to_be_true();
-		deluge::edits::clipSettingFor(*f.clip, "name", Value::make_scalar("VERSE"));
+		deluge::edits::clipSettingFor(*f.clip, "name", Value::make_text("VERSE"));
 		expect(recorded(*f.song, {SettingGroupId::CLIP, *clip}, "name")).to_equal(std::string{"VERSE"});
 		expect(f.clip->name).to_equal(std::string{"VERSE"});
 	});
@@ -315,7 +315,7 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_synth_song();
 		const auto clip = deluge::bridge::clipAddressOf(*f.clip, *f.song);
 		f.clip->lastProcessedPos = 10;
-		deluge::edits::clipSettingFor(*f.clip, "sequenceDirection", Value::make_scalar("reverse"));
+		deluge::edits::clipSettingFor(*f.clip, "sequenceDirection", Value::make_text("reverse"));
 		expect(recorded(*f.song, {SettingGroupId::CLIP, *clip}, "sequenceDirection")).to_equal(std::string{"reverse"});
 		expect(f.clip->lastProcessedPos).to_equal(f.clip->loopLength() - 10);
 		expect(f.clip->sequenceDirectionMode).to_equal(SequenceDirection::REVERSE);
@@ -400,9 +400,9 @@ describe song_settings_edit("SetSetting", $ {
 		const auto track = deluge::bridge::trackAddressOf(*f.output, *f.song);
 		expect(track.has_value()).to_be_true();
 		const SettingAddress input{SettingGroupId::AUDIO_INPUT, *track};
-		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::make_scalar("specificTrack"));
+		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::make_text("specificTrack"));
 		deluge::edits::audioInputSettingFor(*f.output, "outputRecordingFrom", Value::make_integer(*source->id()));
-		deluge::edits::audioInputSettingFor(*f.output, "mode", Value::make_scalar("Looper/FX"));
+		deluge::edits::audioInputSettingFor(*f.output, "mode", Value::make_text("Looper/FX"));
 		expect(recorded(*f.song, input, "inputChannel")).to_equal(std::string{"specificTrack"});
 		expect(recorded(*f.song, input, "outputRecordingFrom")).to_equal(std::to_string(*source->id()));
 		expect(recorded(*f.song, input, "mode")).to_equal(std::string{"Looper/FX"});
@@ -415,7 +415,7 @@ describe song_settings_edit("SetSetting", $ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		AudioOutput* source = f.song->createNewAudioOutput();
 		const SettingAddress input{SettingGroupId::AUDIO_INPUT, *deluge::bridge::trackAddressOf(*f.output, *f.song)};
-		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::make_scalar("specificTrack"));
+		deluge::edits::audioInputSettingFor(*f.output, "inputChannel", Value::make_text("specificTrack"));
 		deluge::edits::audioInputSettingFor(*f.output, "outputRecordingFrom", Value::make_integer(*source->id()));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -438,7 +438,7 @@ describe song_settings_edit("SetSetting", $ {
 	it("keeps a CC label in the record and on the instrument", _ {
 		spec::SongFixture f = spec::make_midi_song();
 		auto& midi = *static_cast<MIDIInstrument*>(f.instrument);
-		deluge::edits::trackSettingFor(midi, "ccLabels/20", Value::make_scalar("FILTER"));
+		deluge::edits::trackSettingFor(midi, "ccLabels/20", Value::make_text("FILTER"));
 		const SettingAddress device = track_of(*f.song, midi, "ccLabels/20");
 		expect(recorded(*f.song, device, "ccLabels/20")).to_equal(std::string{"FILTER"});
 		expect(std::string{midi.getNameFromCC(20)}).to_equal(std::string{"FILTER"});
@@ -465,7 +465,7 @@ describe song_settings_edit("SetSetting", $ {
 	it("chooses a preset as its three fields, and flags the arp to restart", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->arpSettings.flagForceArpRestart = false;
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_scalar("down"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_text("down"));
 		expect(f.clip->arpSettings.mode).to_equal(ArpMode::ARP);
 		expect(f.clip->arpSettings.octaveMode).to_equal(ArpOctaveMode::DOWN);
 		expect(f.clip->arpSettings.noteMode).to_equal(ArpNoteMode::DOWN);
@@ -477,22 +477,22 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("shows the custom preset a clip's arp was given, so its menu chains to the mode pages", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_scalar("custom"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_text("custom"));
 		expect(f.clip->arpSettings.preset).to_equal(ArpPreset::CUSTOM);
 		expect(f.clip->arpSettings.mode).to_equal(ArpMode::ARP);
 	});
 
 	it("re-derives the preset a clip's arp shows when its note mode changes", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_scalar("up"));
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/noteMode", Value::make_scalar("upDown"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_text("up"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/noteMode", Value::make_text("upDown"));
 		expect(f.clip->arpSettings.preset).to_equal(ArpPreset::CUSTOM);
 	});
 
 	it("sets a kit row's arp in its lane record", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_scalar("arp"));
+		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("arp"));
 		const SettingAddress arp{SettingGroupId::LANE_ARP, *deluge::bridge::laneAddressOf(*drum, *f.song)};
 		expect(recorded(*f.song, arp, "arpeggiator/arpMode")).to_equal(std::string{"arp"});
 		expect(drum->arpSettings.mode).to_equal(ArpMode::ARP);
@@ -519,22 +519,22 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		activate(f);
 		(void)midiQueued();
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_scalar("arp"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_text("arp"));
 		expect(midiQueued()).to_be_true();
 		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/numOctaves", Value::make_integer(4));
 		expect(midiQueued()).to_be_false(); // only turning the arp on or off silences it
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_scalar("off"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/preset", Value::make_text("off"));
 		expect(midiQueued()).to_be_true();
 	});
 
 	it("turning a playing synth's arp off lets go of the notes it held", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		activate(f);
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_scalar("arp"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_text("arp"));
 		ArpeggiatorBase& arp = *static_cast<SoundInstrument*>(f.instrument)->getArp();
 		holdNote(arp, f.clip->arpSettings);
 		expect(arp.hasAnyInputNotesActive()).to_be_true();
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_scalar("off"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_text("off"));
 		expect(arp.hasAnyInputNotesActive()).to_be_false();
 	});
 
@@ -542,10 +542,10 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		activate(f);
-		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_scalar("arp"));
+		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("arp"));
 		holdNote(drum->arpeggiator, drum->arpSettings);
 		expect(static_cast<ArpeggiatorBase&>(drum->arpeggiator).hasAnyInputNotesActive()).to_be_true();
-		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_scalar("off"));
+		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("off"));
 		expect(static_cast<ArpeggiatorBase&>(drum->arpeggiator).hasAnyInputNotesActive()).to_be_false();
 	});
 
@@ -553,10 +553,10 @@ describe song_settings_edit("SetSetting", $ {
 		spec::SongFixture f = spec::make_kit_song();
 		MIDIDrum* drum = spec::add_drum<MIDIDrum>(f);
 		activate(f);
-		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_scalar("arp"));
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_scalar("arp"));
+		deluge::edits::laneArpSettingFor(*drum, "arpeggiator/arpMode", Value::make_text("arp"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_text("arp"));
 		holdNote(drum->arpeggiator, drum->arpSettings);
-		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_scalar("off"));
+		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/arpMode", Value::make_text("off"));
 		expect(static_cast<ArpeggiatorBase&>(drum->arpeggiator).hasAnyInputNotesActive()).to_be_false();
 	});
 
@@ -663,7 +663,7 @@ describe song_settings_edit("SetSetting", $ {
 		const deluge::project::ArpRecord before = record;
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting edit{{SettingGroupId::CLIP_ARP, deluge::project::ClipAddress{.clip_id = 4242}},
-		                               "arpeggiator/preset", Value::make_scalar("down")};
+		                               "arpeggiator/preset", Value::make_text("down")};
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
 		expect(*orphan.values.arp).to_equal(before);
 	});

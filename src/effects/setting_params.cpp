@@ -29,7 +29,7 @@ namespace {
 }
 
 [[nodiscard]] Stepped worded(const EffectStates& after, std::string_view word) {
-	return {.after = after, .value = serialization::Value::make_scalar(std::string{word})};
+	return {.after = after, .value = serialization::Value::make_text(std::string{word})};
 }
 
 } // namespace

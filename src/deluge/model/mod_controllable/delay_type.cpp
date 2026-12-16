@@ -187,7 +187,7 @@ void resolve(Song& song, EffectsOwner owner, bool couldSound) {
 	if (resolved != type) {
 		// Through the owner's slot or chain where it has one, so the model's record holds the type too.
 		deluge::serialization::Value value =
-		    deluge::serialization::Value::make_scalar(std::string(deluge::effects::to_string(resolved)));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(resolved)));
 		// In the song being settled, which a load has not made current yet: each owner plays its record already.
 		deluge::edits::changeEffect(song, owner, "delay/type", std::move(value));
 	}
@@ -272,7 +272,7 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 	// change that lifted the feedback (itself an Edit when it is the knob's), as an undo step of its own; it reads and
 	// writes only the owner's delay type, so the outer Edit, still applying, is not disturbed by it.
 	deluge::edits::changeEffect(effects, "delay/type",
-	                            deluge::serialization::Value::make_scalar(std::string(deluge::effects::to_string(
+	                            deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(
 	                                deluge::effects::next_delay_type(deluge::effects::DelayType::Off)))));
 }
 

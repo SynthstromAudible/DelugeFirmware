@@ -17,7 +17,7 @@ void audioInputChannelFor(::AudioOutput& output, AudioInputChannel channel) {
 		return;
 	}
 	audioInputSettingFor(output, "inputChannel",
-	                     serialization::Value::make_scalar(std::string{project::kInputChannelWords[index]}));
+	                     serialization::Value::make_text(std::string{project::kInputChannelWords[index]}));
 }
 
 void audioInputSourceFor(::AudioOutput& output, ::Output* source) {
@@ -28,7 +28,7 @@ void audioInputSourceFor(::AudioOutput& output, ::Output* source) {
 void audioModeFor(::AudioOutput& output, AudioOutputMode mode) {
 	audioInputSettingFor(
 	    output, "mode",
-	    serialization::Value::make_scalar(std::string{project::kAudioModeWords[util::to_underlying(mode)]}));
+	    serialization::Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(mode)]}));
 }
 
 void scrollAudioModeFor(::AudioOutput& output, int32_t offset) {

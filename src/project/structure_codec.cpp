@@ -46,7 +46,7 @@ using serialization::Value;
 namespace {
 
 Value text(std::string_view s) {
-	return Value::make_scalar(std::string(s));
+	return Value::make_text(std::string(s));
 }
 
 /// @brief A mod knob's CC as its `cc` word names it: `none`, `bend`, `aftertouch` (any case, as the firmware reads

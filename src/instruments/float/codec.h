@@ -73,7 +73,7 @@ namespace detail {
 		const effects::SlotState& s = chain.slots[k];
 		auto v = serialization::Value::make_map();
 		v.set("id", serialization::Value::make_integer(s.id));
-		v.set("kind", serialization::Value::make_scalar(s.kind));
+		v.set("kind", serialization::Value::make_text(s.kind));
 		v.set("state", s.state);
 		out.append(std::move(v));
 	}
@@ -124,7 +124,7 @@ template <class... Rows>
 			    (
 			        [&] {
 				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
-					        v.set("engine", serialization::Value::make_scalar(std::string{Rows::kName}));
+					        v.set("engine", serialization::Value::make_text(std::string{Rows::kName}));
 					        v.set(std::string{Rows::kName}, Rows::encode_sound(sound));
 					        v.set("cables", encode_cables<Rows>(layer));
 				        }
@@ -142,7 +142,7 @@ template <class... Rows>
 		}
 		auto tables = serialization::Value::make_array();
 		for (std::size_t k = 0; k < used; ++k) {
-			tables.append(serialization::Value::make_scalar(std::string{layer.wavetables[k].view()}));
+			tables.append(serialization::Value::make_text(std::string{layer.wavetables[k].view()}));
 		}
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));

@@ -58,8 +58,8 @@ describe main_keys("main's keys next does not read", ${
 
 	it("keeps the last of a key written twice", _ {
 		auto section = Value::make_map();
-		section.set("colour", Value::make_scalar("1"));
-		section.set("colour", Value::make_scalar("7"));
+		section.set("colour", Value::make_text("1"));
+		section.set("colour", Value::make_text("7"));
 		Extras kept;
 		keep_main_keys(section, MainKeyHome::Section, kept);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
@@ -82,7 +82,7 @@ describe main_keys("main's keys next does not read", ${
 
 	it("writes scalars as attributes and elements into the body, never over a key the piece holds", _ {
 		Extras kept;
-		kept.keep("colour", Value::make_scalar("5"));
+		kept.keep("colour", Value::make_text("5"));
 		kept.keep("roundRobinAlternates", Value::make_map());
 		auto attributes = Value::make_map();
 		auto body = Value::make_map();
@@ -91,7 +91,7 @@ describe main_keys("main's keys next does not read", ${
 		expect(keys_of(body)).to_equal(std::vector<std::string>{"roundRobinAlternates"});
 
 		auto section_attributes = Value::make_map();
-		section_attributes.set("colour", Value::make_scalar("9"));
+		section_attributes.set("colour", Value::make_text("9"));
 		auto section_body = Value::make_map();
 		write_main_keys(kept, MainKeyHome::Section, section_attributes, section_body);
 		expect(keys_of(section_attributes)).to_equal(std::vector<std::string>{"colour"});
@@ -137,16 +137,16 @@ describe main_keys("main's keys next does not read", ${
 
 	it("drops a home's positional keys and keeps the rest", _ {
 		Extras kept;
-		kept.keep("noteLocks", Value::make_scalar("00000001"));
+		kept.keep("noteLocks", Value::make_text("00000001"));
 		kept.keep("lockParams", Value::make_map());
-		kept.keep("colour", Value::make_scalar("1"));
+		kept.keep("colour", Value::make_text("1"));
 		drop_positional(kept, MainKeyHome::NoteRow);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
 	});
 
 	it("frees its store when the last entry is erased", _ {
 		Extras kept;
-		kept.keep("colour", Value::make_scalar("1"));
+		kept.keep("colour", Value::make_text("1"));
 		expect(kept.erase("colour")).to_equal(true);
 		expect(kept.empty()).to_equal(true);
 		expect(kept.erase("colour")).to_equal(false);
@@ -166,18 +166,18 @@ describe main_keys("main's keys next does not read", ${
 		const auto range = [](const char* top) {
 			auto map = Value::make_map();
 			if (top != nullptr) {
-				map.set("rangeTopNote", Value::make_scalar(top));
+				map.set("rangeTopNote", Value::make_text(top));
 			}
-			map.set("fileName", Value::make_scalar("a.wav"));
+			map.set("fileName", Value::make_text("a.wav"));
 			auto zone = Value::make_map();
-			zone.set("startSamplePos", Value::make_scalar("0"));
+			zone.set("startSamplePos", Value::make_text("0"));
 			map.set("zone", std::move(zone));
 			auto box = Value::make_map();
 			box.set("sampleRange", std::move(map));
 			return box;
 		};
 		auto osc1 = Value::make_map();
-		osc1.set("type", Value::make_scalar("sample"));
+		osc1.set("type", Value::make_text("sample"));
 		auto ranges = Value::make_array();
 		ranges.append(range("60"));
 		ranges.append(range(nullptr));
@@ -206,7 +206,7 @@ describe main_keys("main's keys next does not read", ${
 		Extras kept;
 		keep_sound_keys(sound, kept);
 		auto moved = Value::make_map();
-		moved.set("rangeTopNote", Value::make_scalar("62"));
+		moved.set("rangeTopNote", Value::make_text("62"));
 		auto box = Value::make_map();
 		box.set("sampleRange", std::move(moved));
 		auto ranges = Value::make_array();
@@ -224,7 +224,7 @@ describe main_keys("main's keys next does not read", ${
 		Extras kept;
 		keep_sound_keys(sound, kept);
 		auto osc1 = Value::make_map();
-		osc1.set("fileName", Value::make_scalar("a.wav"));
+		osc1.set("fileName", Value::make_text("a.wav"));
 		osc1.set("zone", Value::make_map());
 		auto body = Value::make_map();
 		body.set("osc1", std::move(osc1));
@@ -247,7 +247,7 @@ describe main_keys("main's keys next does not read", ${
 		const Value clip = element(R"(<params saturation="0x10000000"/>)", "params");
 		Extras kept;
 		keep_main_keys_at(clip, MainKeyHome::Params, "params", kept);
-		kept.keep("other", Value::make_scalar("1"));
+		kept.keep("other", Value::make_text("1"));
 		drop_positional_at(kept, MainKeyHome::Params, "params");
 		expect(kept.holds("params")).to_equal(false);
 		expect(kept.holds("other")).to_equal(true);
@@ -269,7 +269,7 @@ describe main_keys("main's keys next does not read", ${
 			for (const char* top : tops) {
 				auto map = Value::make_map();
 				if (top != nullptr) {
-					map.set("rangeTopNote", Value::make_scalar(top));
+					map.set("rangeTopNote", Value::make_text(top));
 				}
 				map.set("zone", Value::make_map());
 				auto box = Value::make_map();

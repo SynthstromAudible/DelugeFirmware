@@ -85,7 +85,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 
 	it("reaches every lane, gate included, for a row every lane has", _ {
 		Lanes l;
-		expect(apply(l, "arpeggiator/arpMode", Value::make_scalar("arp"))).to_equal(4u);
+		expect(apply(l, "arpeggiator/arpMode", Value::make_text("arp"))).to_equal(4u);
 		for (Drum* drum : std::initializer_list<Drum*>{l.sound, l.second, l.midi, l.gate}) {
 			expect(lane(l, *drum, "arpeggiator/arpMode")).to_equal("arp");
 		}

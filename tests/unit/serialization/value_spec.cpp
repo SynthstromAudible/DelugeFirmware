@@ -1,19 +1,22 @@
 #include "serialization/value.h"
+
 #include "support/printers/value_printer.h"
 #include <cppspec.hpp>
+#include <limits>
+#include <optional>
 
 // clang-format off
 describe value("deluge::serialization::Value", ${
 	using deluge::serialization::Value;
 	it("scalar holds its string", _{
-		Value v = Value::make_scalar("42");
+		Value v = Value::make_text("42");
 		expect(v.is_scalar()).to_be_true();
 		expect(v.str()).to_equal(std::string("42"));
 	});
 	it("map preserves insertion order and finds by key", _{
 		Value m = Value::make_map();
-		m.set("id", Value::make_scalar("7"));
-		m.set("section", Value::make_scalar("2"));
+		m.set("id", Value::make_text("7"));
+		m.set("section", Value::make_text("2"));
 		expect(m.is_map()).to_be_true();
 		expect(m.entries().size()).to_equal(std::size_t{2});
 		expect(m.entries()[0].first).to_equal(std::string("id"));       // order, not sorted
@@ -23,27 +26,59 @@ describe value("deluge::serialization::Value", ${
 	});
 	it("array appends in order", _{
 		Value a = Value::make_array();
-		a.append(Value::make_scalar("a"));
-		a.append(Value::make_scalar("b"));
+		a.append(Value::make_text("a"));
+		a.append(Value::make_text("b"));
 		expect(a.is_array()).to_be_true();
 		expect(a.items().size()).to_equal(std::size_t{2});
 		expect(a.items()[1].str()).to_equal(std::string("b"));
 	});
 	it("compares structure, order, text and kind", _{
-		using deluge::serialization::ScalarKind;
 		Value a = Value::make_map();
 		a.set("x", Value::make_integer(96));
-		a.set("y", Value::make_scalar("96"));
+		a.set("y", Value::make_text("96"));
 		Value b = Value::make_map();
 		b.set("x", Value::make_integer(96));
-		b.set("y", Value::make_scalar("96"));
+		b.set("y", Value::make_text("96"));
 		expect(a).to_equal(b);
-		expect(a.find("x")->scalar_kind()).to_equal(ScalarKind::NUMBER);
+		expect(a.find("x")->is_number()).to_be_true();
 		expect(*a.find("x")).not_().to_equal(*a.find("y"));   // number 96 is not text "96"
 		Value c = Value::make_map();
-		c.set("y", Value::make_scalar("96"));
+		c.set("y", Value::make_text("96"));
 		c.set("x", Value::make_integer(96));
 		expect(a).not_().to_equal(c);                            // order matters
+	});
+	it("writes a real as the shortest text of the width it was made at", _{
+		expect(Value::make_real(0.1F).str()).to_equal(std::string("0.1"));
+		expect(Value::make_real(0.1).str()).to_equal(std::string("0.1"));
+		expect(Value::make_real(1.0F / 3.0F).str()).to_equal(std::string("0.33333334"));
+		expect(Value::make_integer(-5).str()).to_equal(std::string("-5"));
+		expect(Value::make_bool(true).str()).to_equal(std::string("true"));
+		expect(Value::make_null().is_null()).to_be_true();
+		expect(Value::make_real(std::numeric_limits<double>::infinity()).is_null()).to_be_true();
+	});
+	it("keeps a number's text as written beside its value", _{
+		const Value fraction = Value::make_number_text("1.50");
+		expect(fraction.str()).to_equal(std::string("1.50"));
+		expect(fraction.as_real()).to_equal(std::optional{1.5});
+		expect(fraction.as_integer()).to_equal(std::optional<int64_t>{});
+		const Value padded = Value::make_number_text("007");
+		expect(padded.as_integer()).to_equal(std::optional<int64_t>{7});
+		expect(padded.str()).to_equal(std::string("007"));
+		expect(Value::make_number_text("-0").str()).to_equal(std::string("-0"));
+		const Value exponent = Value::make_number_text("1e2");
+		expect(exponent.is_integer()).to_be_false();
+		expect(exponent.as_real()).to_equal(std::optional{100.0});
+		const Value huge = Value::make_number_text("99999999999999999999");
+		expect(huge.as_integer()).to_equal(std::optional<int64_t>{});
+		expect(huge.as_real()).to_equal(std::optional{1e20});
+		expect(huge.str()).to_equal(std::string("99999999999999999999"));
+	});
+	it("tells text, numbers and literals apart, by their text", _{
+		expect(Value::make_text("5")).not_().to_equal(Value::make_number_text("5"));
+		expect(Value::make_number_text("1.0")).not_().to_equal(Value::make_number_text("1"));
+		expect(Value::make_integer(5)).to_equal(Value::make_number_text("5"));
+		expect(Value::make_bool(false).as_bool()).to_equal(std::optional{false});
+		expect(Value::make_text("true").as_bool()).to_equal(std::optional<bool>{});
 	});
 	it("finds and erases nothing in a value that is not a map", _{
 		Value scalar = Value::make_integer(3);

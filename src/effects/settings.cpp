@@ -39,7 +39,7 @@ Answer flag(bool on) {
 }
 
 Answer word(std::string_view text) {
-	return serialization::Value::make_scalar(std::string(text));
+	return serialization::Value::make_text(std::string(text));
 }
 
 Answer sync_answer(std::string_view rest, plugin::SyncType type, plugin::SyncLevel level) {

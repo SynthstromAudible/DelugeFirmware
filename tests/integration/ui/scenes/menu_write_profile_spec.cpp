@@ -86,7 +86,7 @@ std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t st
 	if (row.kind == deluge::plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const auto word = deluge::plugin::stored_text(row, stored, unused);
-		return word ? std::optional{Value::make_scalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{Value::make_text(std::string(*word))} : std::nullopt;
 	}
 	return Value::make_integer(stored);
 }

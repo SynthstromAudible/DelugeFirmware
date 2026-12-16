@@ -67,8 +67,8 @@ describe tone_codec("a row sound's tone codec", ${
 
 	it("keeps the default on a missing key and on an unknown word, and reads the other key", _ {
 		auto map = ser::Value::make_map();
-		map.set("shaper", ser::Value::make_scalar(std::string{"wobble"}));
-		map.set("filterAmp", ser::Value::make_scalar(std::string{"lpgStrike"}));
+		map.set("shaper", ser::Value::make_text(std::string{"wobble"}));
+		map.set("filterAmp", ser::Value::make_text(std::string{"lpgStrike"}));
 		sfp::ToneSound tone{};
 		decode_tone(map, tone);
 		expect(static_cast<int>(tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));

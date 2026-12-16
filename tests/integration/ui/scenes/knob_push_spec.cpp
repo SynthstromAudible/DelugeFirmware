@@ -331,7 +331,7 @@ std::string set_mod_fx(Side& side, std::string_view type, std::string_view view)
 		return "no chain";
 	}
 	deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::make_scalar(std::string{type}))
+	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::make_text(std::string{type}))
 	    || !sink.chain_view(*chain, "modFXCurrentParam", view)) {
 		return "sink refused " + std::string{type} + "/" + std::string{view};
 	}

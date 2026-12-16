@@ -410,7 +410,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 
 Value encode_song(const SongDocument& song, std::string_view firmware_version, const CodecPlugins& plugins) {
 	auto map = Value::make_map();
-	map.set("firmwareVersion", Value::make_scalar(std::string(firmware_version)));
+	map.set("firmwareVersion", Value::make_text(std::string(firmware_version)));
 	const int32_t magnitude = song.transport.input_tick_magnitude();
 	append_entries(map, encode(song.transport));
 	append_entries(map, encode(song.groove, magnitude));

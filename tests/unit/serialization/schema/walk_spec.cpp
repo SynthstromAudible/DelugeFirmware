@@ -46,7 +46,7 @@ describe walk("the generic walk", ${
 		expect(keys(written)).to_equal(std::vector<std::string>{"level", "colour", "lit", "name", "gain", "length",
 		    "origin", "offset", "spare", "knobs", "pair", "labels", "figure", "figures", "plugin", "sparePlugin"});
 		expect(keys(*written.find("figure"))).to_equal(std::vector<std::string>{"kind", "side"});
-		expect(*written.find("colour")).to_equal(Value::make_scalar("blue"));
+		expect(*written.find("colour")).to_equal(Value::make_text("blue"));
 	});
 
 	it("writes an absent optional as null and reads null back as absent", _ {

@@ -128,7 +128,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 		// The track takes the written file as its definition.
 		if (job.instrument != nullptr && job.instrument->type == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*job.instrument, "deviceDefinitionFileName",
-			                               deluge::serialization::Value::make_scalar(std::string{request.filePath}));
+			                               deluge::serialization::Value::make_text(std::string{request.filePath}));
 		}
 		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_SAVED,
 		                             deluge::base::notify::Notice::Kind::Console);
@@ -136,7 +136,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument != nullptr) {
 			deluge::edits::trackSettingFor(*job.instrument, "name",
-			                               deluge::serialization::Value::make_scalar(std::string{request.enteredText}));
+			                               deluge::serialization::Value::make_text(std::string{request.enteredText}));
 			job.instrument->setDirPath(request.dirPath);
 			job.instrument->mightExistOnCard = true;
 		}
@@ -145,7 +145,7 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	case DocumentKind::KitRow:
 		if (job.drum != nullptr) {
 			deluge::edits::laneSettingFor(*job.drum, "name",
-			                              deluge::serialization::Value::make_scalar(std::string{request.enteredText}));
+			                              deluge::serialization::Value::make_text(std::string{request.enteredText}));
 			job.drum->set_path(request.dirPath);
 		}
 		preset_saved(job);

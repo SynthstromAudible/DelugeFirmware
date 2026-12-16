@@ -150,7 +150,7 @@ private:
 		if (!s) {
 			return std::nullopt;
 		}
-		return Value::make_scalar(std::move(*s));
+		return Value::make_text(std::move(*s));
 	}
 
 	// Appends the UTF-8 encoding of `codepoint` to `out`.
@@ -302,7 +302,7 @@ private:
 		for (std::string_view keyword : {kTrue, kFalse, kNull}) {
 			if (text_.substr(pos_, keyword.size()) == keyword) {
 				pos_ += keyword.size();
-				return Value::make_scalar(std::string(keyword), ScalarKind::LITERAL);
+				return keyword == kNull ? Value::make_null() : Value::make_bool(keyword == kTrue);
 			}
 		}
 		return parse_number();
@@ -350,7 +350,7 @@ private:
 				return std::nullopt; // digits required in exponent
 			}
 		}
-		return Value::make_scalar(std::string(text_.substr(start, pos_ - start)), ScalarKind::NUMBER);
+		return Value::make_number_text(std::string(text_.substr(start, pos_ - start)));
 	}
 };
 

@@ -175,7 +175,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
-			                            Value::make_scalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = loose->synth->core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -190,7 +190,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
-			                            Value::make_scalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Off))));
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* feedback = looseParam(*f.song, *loose, params::GLOBAL_DELAY_FEEDBACK, memory);
@@ -210,7 +210,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 			deluge::edits::changeEffect(*f.song, &synth, "delay/type",
-			                            Value::make_scalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = synth.core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -328,7 +328,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			AudioOutput* source = f.output;
 			AudioOutput* clone = f.song->createNewAudioOutput();
-			deluge::edits::changeEffect(*f.song, source, "lpfMode", Value::make_scalar("SVF_Notch"));
+			deluge::edits::changeEffect(*f.song, source, "lpfMode", Value::make_text("SVF_Notch"));
 			deluge::edits::changeEffect(*f.song, source, "delay/pingPong", Value::make_integer(0));
 			deluge::edits::changeEffect(*f.song, source, "stutter/reverse", Value::make_integer(1));
 			deluge::edits::changeEffect(*f.song, source, "audioCompressor/ratio", Value::make_integer(7 << 24));

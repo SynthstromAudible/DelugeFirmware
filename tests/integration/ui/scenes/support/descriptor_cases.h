@@ -213,7 +213,7 @@ inline AudioClipRig& audio_clip() {
 
 /// Set @p sound's setting at @p path to the word or number @p word.
 inline void sound_setting(Sound& sound, std::string_view path, std::string_view word) {
-	deluge::edits::settingFor(sound, path, Value::make_scalar(std::string(word)));
+	deluge::edits::settingFor(sound, path, Value::make_text(std::string(word)));
 }
 
 /// The song @p where's rig is in.
@@ -477,7 +477,7 @@ inline std::span<const SettingInfo> table_of(Family family) {
 /// @p stored in its file form: a CHOICE's word, else the number.
 inline Value file_form(const SettingInfo& row, int32_t stored) {
 	if (row.kind == SettingKind::Choice) {
-		return Value::make_scalar(std::string(row.choices[static_cast<size_t>(stored)]));
+		return Value::make_text(std::string(row.choices[static_cast<size_t>(stored)]));
 	}
 	return Value::make_integer(stored);
 }

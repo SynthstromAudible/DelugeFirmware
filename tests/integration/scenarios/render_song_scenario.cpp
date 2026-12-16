@@ -451,7 +451,7 @@ void switchDelays(uint64_t block) {
 		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog;
 		deluge::edits::changeEffect(
 		    owner, "delay/type",
-		    deluge::serialization::Value::make_scalar(std::string(deluge::effects::to_string(
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(
 		        analog ? deluge::effects::DelayType::Digital : deluge::effects::DelayType::Analog))));
 		g_tracksSwitched++;
 		printf("RS-DELAY-SWITCH block=%llu analog=%d\n", static_cast<unsigned long long>(block),
@@ -522,7 +522,7 @@ void readModFxSwitches() {
 /// @p block.
 void switchModFx(uint64_t block, const ModFxSwitch& switched) {
 	forEachModFxOwner(switched.owner, [&](deluge::model::LaneOwner owner, const std::string& name) {
-		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::make_scalar(switched.type));
+		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::make_text(switched.type));
 		g_tracksModFxSwitched++;
 		const std::string now(
 		    deluge::effects::to_string(deluge::model::effects_owner_of(owner)->effects().mod_fx.type));

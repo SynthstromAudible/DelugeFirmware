@@ -173,9 +173,9 @@ synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
 serialization::Value ResonatorRow::encode_sound(const Sound& sound) {
 	auto out = serialization::Value::make_map();
 	out.set("exciter",
-	        serialization::Value::make_scalar(std::string{kExciterWords[static_cast<std::size_t>(sound.exciter)]}));
+	        serialization::Value::make_text(std::string{kExciterWords[static_cast<std::size_t>(sound.exciter)]}));
 	out.set("resonator",
-	        serialization::Value::make_scalar(std::string{kResonatorWords[static_cast<std::size_t>(sound.resonator)]}));
+	        serialization::Value::make_text(std::string{kResonatorWords[static_cast<std::size_t>(sound.resonator)]}));
 	encode_tone(sound.tone, out);
 	return out;
 }

@@ -29,7 +29,7 @@ std::optional<PluginNode> read_plugin_node(const Value& node) {
 }
 
 bool is_null(const Value& node) {
-	return node.is_scalar() && node.scalar_kind() == ScalarKind::LITERAL && node.str() == "null";
+	return node.is_null();
 }
 
 } // namespace deluge::serialization::schema

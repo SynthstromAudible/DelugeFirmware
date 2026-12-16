@@ -789,7 +789,7 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 
 		// A value the row cannot name reads as the row's default, and is still a value the port holds.
 		host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                    deluge::serialization::Value::make_scalar("tripolar"));
+		                                    deluge::serialization::Value::make_text("tripolar"));
 		expect(p.device->read(device_path::kPatchCablePolarity).value_or(-1)).to_equal(1);
 		// An index past the row's choices is clamped into them, as a choice item's widget shows it.
 		host.device.values.insert_or_assign(std::string{device_path::kPlayCursor},

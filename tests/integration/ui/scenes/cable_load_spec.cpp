@@ -27,9 +27,9 @@ Value lfo_cables(size_t count) {
 	Value cables = Value::make_array();
 	for (size_t i = 0; i < count; ++i) {
 		Value cable = Value::make_map();
-		cable.set("source", Value::make_scalar("lfo1"));
-		cable.set("destination", Value::make_scalar(std::string(deluge::instruments::classic::kParams[i].file_name)));
-		cable.set("amount", Value::make_scalar("0x10000000"));
+		cable.set("source", Value::make_text("lfo1"));
+		cable.set("destination", Value::make_text(std::string(deluge::instruments::classic::kParams[i].file_name)));
+		cable.set("amount", Value::make_text("0x10000000"));
 		Value box = Value::make_map();
 		box.set("patchCable", std::move(cable));
 		cables.append(std::move(box));

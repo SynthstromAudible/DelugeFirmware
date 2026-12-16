@@ -926,7 +926,7 @@ getOut:
 					request_.target.sound->killAllVoices();
 					deluge::edits::settingFor(*request_.target.sound,
 					                          deluge::edits::oscSettingPath(request_.target.sourceIndex, "type"),
-					                          deluge::serialization::Value::make_scalar("sample"));
+					                          deluge::serialization::Value::make_text("sample"));
 				}
 
 				// Reset osc volume, if it's not automated
@@ -1011,7 +1011,7 @@ getOut:
 				}
 
 				deluge::edits::laneSettingFor(*drum, "name",
-				                              deluge::serialization::Value::make_scalar(std::string{newName.c_str()}));
+				                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 			}
 skipNameStuff:
 

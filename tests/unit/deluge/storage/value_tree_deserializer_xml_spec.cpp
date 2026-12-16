@@ -19,8 +19,8 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// because the document root is itself a Map, and returns "" at frame end.
 	it("walks a frame's entries and returns empty at the end", _{
 		Value doc = Value::make_map();
-		doc.set("id", Value::make_scalar("7"));
-		doc.set("section", Value::make_scalar("2"));
+		doc.set("id", Value::make_text("7"));
+		doc.set("section", Value::make_text("2"));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("id"));
 		expect(d.readTagOrAttributeValueInt()).to_equal(7);
@@ -33,7 +33,7 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// descends, pops, or consumes, so the entry read afterwards is unchanged.
 	it("match(*) is permissive and never consumes", _{
 		Value doc = Value::make_map();
-		doc.set("id", Value::make_scalar("7"));
+		doc.set("id", Value::make_text("7"));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(d.match('{')).to_be_true();
 		expect(d.match('}')).to_be_true();
@@ -50,8 +50,8 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	it("implicitly descends into a child Map and unwinds via exitTag", _{
 		Value doc = Value::make_map();
 		Value clip = Value::make_map();
-		clip.set("section", Value::make_scalar("2"));
-		clip.set("length", Value::make_scalar("384"));
+		clip.set("section", Value::make_text("2"));
+		clip.set("length", Value::make_text("384"));
 		doc.set("clip", std::move(clip));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("clip"));
@@ -70,9 +70,9 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	it("iterates every repeated child entry", _{
 		Value doc = Value::make_map();
 		Value rows = Value::make_map();
-		rows.set("noteRow", Value::make_scalar("0"));
-		rows.set("noteRow", Value::make_scalar("1"));
-		rows.set("noteRow", Value::make_scalar("2"));
+		rows.set("noteRow", Value::make_text("0"));
+		rows.set("noteRow", Value::make_text("1"));
+		rows.set("noteRow", Value::make_text("2"));
 		doc.set("noteRows", std::move(rows));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("noteRows"));

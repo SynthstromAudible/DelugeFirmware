@@ -112,7 +112,7 @@ static_assert(static_cast<std::size_t>(Modulator::Sine) + 1 == kModulatorWords.s
 
 template <class E, std::size_t N>
 [[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
-	return serialization::Value::make_scalar(std::string{words[static_cast<std::size_t>(value)]});
+	return serialization::Value::make_text(std::string{words[static_cast<std::size_t>(value)]});
 }
 /// The enum value @p node names, or nullopt.
 template <class E, std::size_t N>

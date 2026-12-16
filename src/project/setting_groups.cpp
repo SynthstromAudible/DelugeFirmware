@@ -404,7 +404,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		if (path == "trackLink") {
 			return number(o.track_link ? 1 : 0);
 		}
-		return path == "name" ? std::optional<Value>{Value::make_scalar(o.identity->name)} : std::nullopt;
+		return path == "name" ? std::optional<Value>{Value::make_text(o.identity->name)} : std::nullopt;
 	}
 	if (path == "channel") {
 		return number(o.device->channel);
@@ -413,7 +413,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		return number(o.device->channel_suffix);
 	}
 	if (path == "deviceDefinitionFileName") {
-		return Value::make_scalar(o.device->device_definition_file_name);
+		return Value::make_text(o.device->device_definition_file_name);
 	}
 	if (path == "outputMpeY") {
 		return number(o.device->output_mpe_y);
@@ -432,7 +432,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 	}
 	if (const std::optional<uint8_t> cc = cc_label_of(path)) {
 		const auto label = o.device->cc_labels.find(*cc);
-		return Value::make_scalar(label != o.device->cc_labels.end() ? label->second : std::string{});
+		return Value::make_text(label != o.device->cc_labels.end() ? label->second : std::string{});
 	}
 	return std::nullopt;
 }
@@ -572,7 +572,7 @@ std::optional<Value> read_routing(const SoundRouting& routing, std::string_view 
 		return number(routing.side_chain_send);
 	}
 	if (path == "midiOutput/channel") {
-		return Value::make_scalar(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
+		return Value::make_text(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
 	}
 	if (path == "midiOutput/noteForDrum") {
 		return number(routing.midi_note.value_or(SoundRouting::kNone));
@@ -645,10 +645,10 @@ static_assert(plugin::mappings_are_valid(kAudioInputTable));
 
 std::optional<Value> read_audio_input(const DocOutput& o, std::string_view path) {
 	if (path == "mode") {
-		return Value::make_scalar(std::string{kAudioModeWords[o.audio->audio_mode]});
+		return Value::make_text(std::string{kAudioModeWords[o.audio->audio_mode]});
 	}
 	if (path == "inputChannel") {
-		return Value::make_scalar(std::string{kInputChannelWords[o.audio->input_channel]});
+		return Value::make_text(std::string{kInputChannelWords[o.audio->input_channel]});
 	}
 	return number(o.audio->recording_from_output_id ? int64_t{*o.audio->recording_from_output_id} : -1);
 }
@@ -814,7 +814,7 @@ auto* arp_record_of(SongT& song, const SettingAddress& address) {
 }
 
 Value word(std::span<const std::string_view> words, size_t index) {
-	return Value::make_scalar(std::string{index < words.size() ? words[index] : words.front()});
+	return Value::make_text(std::string{index < words.size() ? words[index] : words.front()});
 }
 
 /// The arp record's key for the setting at @p path: the path's last part, for an arp path; empty for any other.
@@ -968,7 +968,7 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
 		const DocDrum* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
-		return drum != nullptr ? std::optional<Value>{Value::make_scalar(drum->name)} : std::nullopt;
+		return drum != nullptr ? std::optional<Value>{Value::make_text(drum->name)} : std::nullopt;
 	}
 	case SettingGroupId::NOTE_ROW: {
 		const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
@@ -979,7 +979,7 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 		if (path == "bendRange") {
 			return number(row->bend_range.value_or(kDefaultBendRangeMpe));
 		}
-		return Value::make_scalar(std::string{to_string(row->sequence_direction)});
+		return Value::make_text(std::string{to_string(row->sequence_direction)});
 	}
 	case SettingGroupId::AUDIO_CLIP: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
@@ -997,9 +997,9 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 			return number(resolve(record->values, path, plugin::find_setting(kClipValuesTable, path)->default_value));
 		}
 		if (path == "name") {
-			return Value::make_scalar(record->name);
+			return Value::make_text(record->name);
 		}
-		return Value::make_scalar(std::string{to_string(record->sequence_direction)});
+		return Value::make_text(std::string{to_string(record->sequence_direction)});
 	}
 	case SettingGroupId::CLIP_ARP:
 	case SettingGroupId::LANE_ARP: {

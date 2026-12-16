@@ -40,7 +40,7 @@ std::string path_of(std::string_view attribute) {
 }
 
 Value word(std::span<const std::string_view> words, uint8_t index) {
-	return Value::make_scalar(std::string{index < words.size() ? words[index] : words.front()});
+	return Value::make_text(std::string{index < words.size() ? words[index] : words.front()});
 }
 
 /// The index of @p element's @p attribute among @p words, or nullopt when absent. An unknown word is the first, as the
@@ -74,9 +74,9 @@ Value encode_generated(const ArpGenerated& generated) {
 	Value map = Value::make_map();
 	for (std::size_t set = 0; set < kArpLockedSetCount; ++set) {
 		map.set(std::string(kArpLockedKeys[set].last), Value::make_integer(generated.last_locked[set]));
-		map.set(std::string(kArpLockedKeys[set].values), Value::make_scalar(hex_of(generated.locked[set])));
+		map.set(std::string(kArpLockedKeys[set].values), Value::make_text(hex_of(generated.locked[set])));
 	}
-	map.set("notePattern", Value::make_scalar(hex_of(generated.note_pattern)));
+	map.set("notePattern", Value::make_text(hex_of(generated.note_pattern)));
 	return map;
 }
 

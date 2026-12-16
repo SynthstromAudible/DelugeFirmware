@@ -264,7 +264,7 @@ void copy_clip_name(const Clip& source, Clip& target, Output& output) {
 		name.resize(stem);
 		name += deluge::string::fromInt(counter++);
 	}
-	edits::clipSettingFor(target, "name", serialization::Value::make_scalar(std::string{name}));
+	edits::clipSettingFor(target, "name", serialization::Value::make_text(std::string{name}));
 }
 
 } // namespace

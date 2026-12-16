@@ -55,7 +55,7 @@ struct SettingCase {
 };
 
 Value word(std::string_view text) {
-	return Value::make_scalar(std::string{text});
+	return Value::make_text(std::string{text});
 }
 
 std::vector<SettingCase> settingCases() {

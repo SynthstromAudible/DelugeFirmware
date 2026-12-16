@@ -48,7 +48,7 @@ inline void set_word(Sound& sound, std::string_view path, std::string_view word)
 }
 inline void set_arp(const MenuContext& ctx, Song& song, std::string_view mode) {
 	deluge::edits::arpSettingFor(*spec::menu_engine(ctx, song).arp, "arpeggiator/arpMode",
-	                             Value::make_scalar(std::string{mode}));
+	                             Value::make_text(std::string{mode}));
 }
 inline void set_song_stutter(const MenuContext& ctx, Song& song, bool use) {
 	deluge::edits::effectSettingFor(deluge::ui::scenes::spec::menu_engine(ctx, song).mod, "stutter/useSongStutter",
@@ -314,12 +314,12 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"an audio clip", Where::AUDIO_CLIP, kAudioFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::make_scalar("left"));
+		                                         "inputChannel", Value::make_text("left"));
 	     }},
 	    {"an audio clip recording another track", Where::AUDIO_CLIP, kAudioFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::make_scalar("specificTrack"));
+		                                         "inputChannel", Value::make_text("specificTrack"));
 	     }},
 	    {"the song with the freeverb", Where::SONG, kSongFamilies,
 	     [](const MenuContext&, Song&) {

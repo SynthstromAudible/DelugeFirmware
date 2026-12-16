@@ -249,7 +249,7 @@ void expect_row_layout(auto& self, spec::SongFixture& f, SoundDrum& drum, const 
 
 /// @brief The menu's write of the synth mode on @p sound: `edits::settingFor`, an Edit on its slot when it has one.
 void set_mode(Sound& sound, const char* mode) {
-	deluge::edits::settingFor(sound, "mode", Value::make_scalar(mode));
+	deluge::edits::settingFor(sound, "mode", Value::make_text(mode));
 }
 
 /// @brief A plain param's knob target.
@@ -554,21 +554,21 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			SoundDrum* synth = spec::add_drum<SoundDrum>(f);
 			// The menu's fan-out for the mode (`fan_out::kRingable`) takes a drum whose oscillators are both
 			// ringable: the second row's are made saws, the first keeps its samples.
-			deluge::edits::settingFor(*synth, "osc1/type", Value::make_scalar("saw"));
-			deluge::edits::settingFor(*synth, "osc2/type", Value::make_scalar("saw"));
+			deluge::edits::settingFor(*synth, "osc1/type", Value::make_text("saw"));
+			deluge::edits::settingFor(*synth, "osc2/type", Value::make_text("saw"));
 			// A sample row's knobs (`Sound::setupAsSample`): mod button 6's lower knob is the pitch adjust.
 			constexpr Layout kRow = with_knob(kDefaultSynth, 6, 0, "pitch");
 			constexpr Layout kRowFm = with_knob(kDefaultFm, 6, 0, "pitch");
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRow);
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::make_scalar("fm"),
+			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::make_text("fm"),
 			                                deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, fm))).to_equal(int(Error::NONE), "the kit's FM mode edit");
 			expect(fm.drums_written()).to_equal(1u);
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRowFm);
-			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::make_scalar("subtractive"),
+			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::make_text("subtractive"),
 			                                  deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, back))).to_equal(int(Error::NONE), "the kit's subtractive mode edit");
 			expect(back.drums_written()).to_equal(1u);

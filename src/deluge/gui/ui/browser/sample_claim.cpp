@@ -426,7 +426,7 @@ bool SampleClaim::stepDecideSample() {
 		autoDetectSideChainSending(drum, current_.target.sourceIndex, current_.enteredText.c_str());
 
 		// Give Drum no name, momentarily. We don't want it to show up when we're searching for duplicates
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_scalar(""));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(""));
 
 		std::string newName = current_.enteredText;
 
@@ -440,7 +440,7 @@ bool SampleClaim::stepDecideSample() {
 		}
 
 		deluge::edits::laneSettingFor(*drum, "name",
-		                              deluge::serialization::Value::make_scalar(std::string{newName.c_str()}));
+		                              deluge::serialization::Value::make_text(std::string{newName.c_str()}));
 	}
 
 	// If a synth...

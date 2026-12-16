@@ -300,7 +300,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 			if (std::string_view{row.path}.ends_with("/type") && name == "dx7") {
 				continue;
 			}
-			values.push_back(Value::make_scalar(std::string(name)));
+			values.push_back(Value::make_text(std::string(name)));
 		}
 		break;
 	case Kind::Bool:
@@ -482,7 +482,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 	deluge::edits::Context ctx{song, song.project};
 	const Value old = *leafAt((*deluge::harness::encodedSlot(song, *address)), "mode");
 	for (std::string_view mode : {"subtractive", "fm", "subtractive"}) {
-		const Value value = Value::make_scalar(std::string(mode));
+		const Value value = Value::make_text(std::string(mode));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
 		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, "mode", value);
@@ -543,7 +543,7 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 	    deluge::instruments::classic::source_ranges(sound.state(), deluge::instruments::classic::SourceId::A);
 	const Value slotBefore = (*deluge::harness::encodedSlot(song, *address));
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetEngineSetting ringMod{*address, "mode", Value::make_scalar("ringmod")};
+	deluge::edits::SetEngineSetting ringMod{*address, "mode", Value::make_text("ringmod")};
 	std::string_view failed;
 	if (applyAsJob(ctx, ringMod) == Error::NONE) {
 		failed = "taken";
@@ -713,18 +713,18 @@ int settingsOf(Output& output, Song& song) {
 			}
 			if (const auto address = deluge::bridge::slotAddressOf(*static_cast<SoundDrum*>(drum))) {
 				deluge::edits::Context ctx{song, song.project};
-				deluge::edits::SetEngineSetting saw{*address, "osc1/type", Value::make_scalar("saw")};
+				deluge::edits::SetEngineSetting saw{*address, "osc1/type", Value::make_text("saw")};
 				(void)applyAsJob(ctx, saw);
 			}
 			break;
 		}
 		// Plain, with side effects (voices re-tuned, the FM switch), and refused by the drums that do not use it.
 		const std::array<std::pair<std::string_view, Value>, 6> legs{{
-		    {"polyphonic", Value::make_scalar("mono")},
+		    {"polyphonic", Value::make_text("mono")},
 		    {"osc1/reversed", Value::make_integer(1)},
 		    {"unison/num", Value::make_integer(4)},
 		    {"osc1/transpose", Value::make_integer(7)},
-		    {"mode", Value::make_scalar("fm")},
+		    {"mode", Value::make_text("fm")},
 		    {"modulator1/transpose", Value::make_integer(5)},
 		}};
 		for (const auto& [path, value] : legs) {
@@ -803,7 +803,7 @@ int liveModeLeg(Song& song) {
 		}
 		deluge::edits::Context ctx{song, song.project};
 		const std::string_view to = synth->getSynthMode() == SynthMode::Fm ? "subtractive" : "fm";
-		const Value value = Value::make_scalar(std::string(to));
+		const Value value = Value::make_text(std::string(to));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
 		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "mode", value);

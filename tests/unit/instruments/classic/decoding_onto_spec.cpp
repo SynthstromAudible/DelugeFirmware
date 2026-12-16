@@ -68,7 +68,7 @@ std::vector<std::string> with_setting_disagreements() {
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
 					const Value given =
-					    word ? Value::make_scalar(std::string(*word)) : Value::make_integer(stored->first);
+					    word ? Value::make_text(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;
@@ -153,7 +153,7 @@ std::vector<std::string> write_setting_disagreements() {
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
 					const Value given =
-					    word ? Value::make_scalar(std::string(*word)) : Value::make_integer(stored->first);
+					    word ? Value::make_text(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;

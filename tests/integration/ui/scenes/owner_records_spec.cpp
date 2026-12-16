@@ -107,7 +107,7 @@ describe owner_records("the engine's owner records", ${
 		const auto held = f.song->project.output_structure.version(*f.instrument->id());
 		const std::string before = mode_of(sound.state());
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
-		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_scalar("ringmod"));
+		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_text("ringmod"));
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetEngineSetting edit{slot, "mode", *value};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
@@ -143,7 +143,7 @@ describe owner_records("the engine's owner records", ${
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const auto held = f.song->project.output_structure.version(*f.instrument->id());
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
-		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_scalar("ringmod"));
+		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_text("ringmod"));
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetEngineSetting edit{slot, "mode", *value};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
@@ -162,7 +162,7 @@ describe owner_records("the engine's owner records", ${
 		{
 			const LaneWriteScope scope{LaneWrite::Fresh};
 			classic::write_setting(sound.writeRecord().state(), "mode",
-			                       deluge::serialization::Value::make_scalar("ringmod"));
+			                       deluge::serialization::Value::make_text("ringmod"));
 		}
 		expect(mode_of(sound.state())).to_equal(std::string{"ringmod"});
 		spec::make_current(nullptr);
@@ -211,7 +211,7 @@ describe owner_records("the engine's owner records", ${
 
 	it("a sound with no slot plays its own state", _ {
 		SoundDrum* drum = spec::detail::place<SoundDrum>();
-		classic::write_setting(drum->writeRecord().state(), "mode", deluge::serialization::Value::make_scalar("ringmod"));
+		classic::write_setting(drum->writeRecord().state(), "mode", deluge::serialization::Value::make_text("ringmod"));
 		expect(mode_of(drum->state())).to_equal(std::string{"ringmod"});
 		expect(deluge::bridge::slotAddressOf(*drum).has_value()).to_be_false();
 	});

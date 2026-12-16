@@ -106,7 +106,7 @@ Value flag(bool on) {
 ///        the device's flash held that no menu offers), the index itself as a number, which the port's read clamps.
 Value choice(const SettingInfo& row, int64_t index) {
 	return index >= 0 && static_cast<size_t>(index) < row.choices.size()
-	           ? Value::make_scalar(std::string{row.choices[static_cast<size_t>(index)]})
+	           ? Value::make_text(std::string{row.choices[static_cast<size_t>(index)]})
 	           : Value::make_integer(index);
 }
 
