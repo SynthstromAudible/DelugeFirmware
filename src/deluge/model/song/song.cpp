@@ -1573,6 +1573,15 @@ void Song::adoptOutput(Output* output) {
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
 	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
+	if (output->type == OutputType::KIT && !readingFromFile_) {
+		// A preset kit's sound drums were adopted before their params were read, so their clipless sets bind now; a
+		// song's read binds every clipless set once its ids are final
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+			if (drum->type == DrumType::SOUND) {
+				deluge::bridge::bind_clipless(*this, drum);
+			}
+		}
+	}
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && doc()
