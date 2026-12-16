@@ -9,7 +9,8 @@
 #include <utility>
 
 using namespace deluge::instruments::classic;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 using deluge::plugin::ParamId;
 using deluge::plugin::SyncLevel;
 
@@ -23,7 +24,7 @@ bool allowed(PatchSource source, ParamId destination, const SoundState& state = 
 	return cable_allowed(source, destination, state, is_drum);
 }
 
-SoundState with_filters(FilterMode lpf, FilterMode hpf) {
+SoundState with_filters(LpfMode lpf, HpfMode hpf) {
 	SoundState state = subtractive();
 	sound_effects(state).filter.lpf_mode = lpf;
 	sound_effects(state).filter.hpf_mode = hpf;
@@ -64,11 +65,11 @@ describe cable_acceptance("which sources a Deluge sound lets patch to which para
 
 	it("lets no cable reach a filter that is off", _ {
 		expect(allowed(PatchSource::Velocity, param::kLpfFrequency,
-		               with_filters(FilterMode::OFF, FilterMode::TRANSISTOR_24DB))).to_be_false();
+		               with_filters(LpfMode::Off, HpfMode::HpLadder))).to_be_false();
 		expect(allowed(PatchSource::Velocity, param::kHpfMorph,
-		               with_filters(FilterMode::TRANSISTOR_24DB, FilterMode::OFF))).to_be_false();
+		               with_filters(LpfMode::Transistor24dB, HpfMode::Off))).to_be_false();
 		expect(allowed(PatchSource::Velocity, param::kHpfMorph,
-		               with_filters(FilterMode::TRANSISTOR_24DB, FilterMode::TRANSISTOR_24DB))).to_be_true();
+		               with_filters(LpfMode::Transistor24dB, HpfMode::HpLadder))).to_be_true();
 	});
 
 	it("lets a synced LFO's rate take no cable", _ {

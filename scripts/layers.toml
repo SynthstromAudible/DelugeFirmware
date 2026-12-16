@@ -43,6 +43,7 @@ path = "project"
 
 [[directory]]
 path = "effects"
+clean = true
 
 [[directory]]
 path = "arp"
@@ -181,6 +182,7 @@ may_include = [
 name = "effects"
 root = "src/effects"
 prefix = "effects/"
+clean = true
 may_include = [
     "plugin/",
     "serialization/",

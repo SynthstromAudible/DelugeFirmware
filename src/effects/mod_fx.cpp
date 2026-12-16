@@ -31,9 +31,9 @@ ModFx::~ModFx() {
 	}
 }
 
-RingChange ModFx::prepare(ModFXType type) {
+RingChange ModFx::prepare(ModFxType type) const {
 	RingChange change;
-	if (!is_ring_type(type) || holdsRing()) {
+	if (!is_ring_type(type) || holds_ring()) {
 		return change;
 	}
 	constexpr std::size_t kBytes = Kernel::kRingFrames * sizeof(dsp::StereoSample);
@@ -45,9 +45,9 @@ RingChange ModFx::prepare(ModFXType type) {
 	return change;
 }
 
-void ModFx::commit(ModFXType type, RingChange& change) {
+void ModFx::commit(ModFxType type, RingChange& change) {
 	if (change.acquired != nullptr) {
-		if (holdsRing()) {
+		if (holds_ring()) {
 			change.released = std::exchange(change.acquired, nullptr);
 		}
 		else {
@@ -55,7 +55,7 @@ void ModFx::commit(ModFXType type, RingChange& change) {
 			soft_off_ = false; // prepare zeroed it
 		}
 	}
-	else if (!is_ring_type(type) && holdsRing()) {
+	else if (!is_ring_type(type) && holds_ring()) {
 		change.released = mono_.state().ring;
 		mono_.on<&Kernel::clear_ring>();
 	}
@@ -86,16 +86,15 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 	else if (frames_without_input_ < Kernel::kTailFramesWithFeedback) {
 		frames_without_input_ += static_cast<int32_t>(block.size());
 	}
-	if (in.active == ModFXType::NONE || in.active == ModFXType::GRAIN) {
+	if (in.active == ModFxType::None || in.active == ModFxType::Grain) {
 		return;
 	}
-	// The knobs arrive as final_value's words: the rate UQ0.32 per frame, the rest Q31.
 	const Kernel::Settings settings{
 	    .mode = mod_fx_mode(in.active, in.stereo),
-	    .rate = dsp::UQ<32>::from_raw(static_cast<uint32_t>(in.rate)),
-	    .depth = dsp::Q<31>::from_raw(in.depth),
-	    .offset = dsp::Q<31>::from_raw(in.offset),
-	    .feedback = dsp::Q<31>::from_raw(in.feedback),
+	    .rate = in.rate,
+	    .depth = in.depth,
+	    .offset = in.offset,
+	    .feedback = in.feedback,
 	};
 	if (!settings_ || *settings_ != settings) {
 		mono_.configure(settings);
@@ -106,17 +105,18 @@ void ModFx::render(std::span<dsp::StereoSample> block, const ModFxInputs& in, ds
 	if (!in.sound && frames_without_input_ > Kernel::tail_frames(settings.mode)) {
 		return; // the tail has rung out
 	}
-	if (ring_type && !holdsRing()) {
+	if (ring_type && !holds_ring()) {
 		return;
 	}
 	mono_.render_block(block, block, noise);
 }
 
-void ModFx::tick(int32_t frames, int32_t rate) {
-	mono_.on<&Kernel::tick>(static_cast<uint32_t>(frames), static_cast<uint32_t>(rate));
+void ModFx::tick(int32_t frames, dsp::UQ<32> rate) {
+	// The kernel's tick takes the phase increment word.
+	mono_.on<&Kernel::tick>(static_cast<uint32_t>(frames), rate.raw());
 }
 
-void ModFx::clearMemory() {
+void ModFx::clear_memory() {
 	if (soft_off_) {
 		mono_.on<&Kernel::clear_phaser>();
 		return;

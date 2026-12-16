@@ -35,8 +35,8 @@ namespace deluge::l10n {
 /// @brief What a param's name depends on: the filter modes (legacy names the morph param "LPF Drive" or "HPF FM"
 /// under a ladder filter).
 struct ParamNameContext {
-	effects::FilterMode lpf_mode{effects::FilterMode::TRANSISTOR_24DB};
-	effects::FilterMode hpf_mode{effects::FilterMode::HPLADDER};
+	effects::LpfMode lpf_mode{effects::LpfMode::Transistor24dB};
+	effects::HpfMode hpf_mode{effects::HpfMode::HpLadder};
 };
 
 /// @brief The texts a menu shows for one setting row.

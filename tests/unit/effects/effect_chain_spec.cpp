@@ -16,22 +16,22 @@ namespace serialization = deluge::serialization;
 // clang-format off
 describe effect_chain("each home's chain of effect slots", ${
 	it("lays a track chain out in its processing order", _ {
-		const auto ids = chain_effects(Home::TRACK);
+		const auto ids = chain_effects(Home::Track);
 		expect(std::vector<std::string_view>(ids.begin(), ids.end()))
 		    .to_equal(std::vector<std::string_view>{"saturation", "filter", "bitcrush", "mod_fx", "eq", "delay",
 		                                           "stutter", "compressor", "sidechain"});
-		expect(reverb_return(Home::TRACK)).not_().to_have_value();
+		expect(reverb_return(Home::Track)).not_().to_have_value();
 	});
 	it("splits the master at the reverb returns", _ {
-		const auto ids = chain_effects(Home::MASTER);
+		const auto ids = chain_effects(Home::Master);
 		expect(std::vector<std::string_view>(ids.begin(), ids.end()))
 		    .to_equal(std::vector<std::string_view>{"mod_fx", "eq", "delay", "filter", "bitcrush", "stutter",
 		                                           "compressor", "saturation", "sidechain"});
-		expect(*reverb_return(Home::MASTER)).to_equal(uint32_t{3});
+		expect(*reverb_return(Home::Master)).to_equal(uint32_t{3});
 	});
 	it("gives each effect the entries it owns, and the slots together the owner's whole encoding", _ {
 		const EffectStates s = busy();
-		const auto slots = encode_chain(s, Home::TRACK, kAtOne);
+		const auto slots = encode_chain(s, Home::Track, kAtOne);
 		expect(slots[1].entries.find("lpfMode")).not_().to_be_null();
 		expect(slots[5].entries.find("delay")).not_().to_be_null();
 		auto element = serialization::Value::makeMap();
@@ -41,7 +41,7 @@ describe effect_chain("each home's chain of effect slots", ${
 	it("reads each slot back onto its effect alone", _ {
 		const EffectStates s = busy();
 		EffectStates read;
-		for (const SlotEntries& slot : encode_chain(s, Home::TRACK, kAtOne)) {
+		for (const SlotEntries& slot : encode_chain(s, Home::Track, kAtOne)) {
 			decode_slot(slot.effect, slot.entries, read, kAtOne);
 		}
 		expect(read).to_equal(s);

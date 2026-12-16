@@ -8,6 +8,7 @@
 ///        destination alone, and every unpatched param past them sits 15 lower (16 past a chain's arp rate).
 
 #include "arp/params.h"
+#include "effects/words.h"
 #include "instruments/classic/params.h"
 #include "project/param_address.h"
 
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace deluge::ui::scenes::spec::main_numbering {
 
@@ -91,6 +93,17 @@ inline constexpr uint32_t kPatchedArpRate = 54;
 		}
 	}
 	return std::nullopt;
+}
+
+/// @brief main's number for low-pass mode @p mode. main had one filter mode for both filters, which numbered the
+/// low-pass circuits in the same order and Off 6.
+[[nodiscard]] constexpr int32_t main_number_of(effects::LpfMode mode) {
+	return mode == effects::LpfMode::Off ? 6 : std::to_underlying(mode);
+}
+
+/// @brief main's number for high-pass mode @p mode: its circuits were 3 (SVF_Band) to 5 (HPLadder), and Off 6.
+[[nodiscard]] constexpr int32_t main_number_of(effects::HpfMode mode) {
+	return mode == effects::HpfMode::Off ? 6 : 3 + std::to_underlying(mode);
 }
 
 } // namespace deluge::ui::scenes::spec::main_numbering

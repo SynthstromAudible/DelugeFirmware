@@ -137,8 +137,9 @@ std::string canonical(const Outcome& o) {
 		}
 		text += "|";
 	};
-	add({int(e.filter.lpf_mode), int(e.filter.hpf_mode), int(e.filter.route), e.saturation.clipping_amount,
-	     int(e.mod_fx.type)});
+	add({deluge::ui::scenes::spec::main_numbering::main_number_of(e.filter.lpf_mode),
+	     deluge::ui::scenes::spec::main_numbering::main_number_of(e.filter.hpf_mode), int(e.filter.route),
+	     e.saturation.clipping_amount, int(e.mod_fx.type)});
 	add({e.delay.ping_pong, int(e.delay.type), int(e.delay.sync_type), int(e.delay.sync_level)});
 	add({e.stutter.use_song_stutter, e.stutter.quantized, e.stutter.reversed, e.stutter.ping_pong});
 	add({e.compressor.attack, e.compressor.release, e.compressor.threshold, e.compressor.ratio,

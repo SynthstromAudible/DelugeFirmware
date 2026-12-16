@@ -87,40 +87,40 @@ int32_t tick_magnitude(const project::Song& song) {
 
 const char* filter_type_name(effects::FilterType type) {
 	switch (type) {
-	case effects::FilterType::LPF:
+	case effects::FilterType::Lpf:
 		return text(String::STRING_FOR_LPF);
-	case effects::FilterType::HPF:
+	case effects::FilterType::Hpf:
 		return text(String::STRING_FOR_HPF);
-	case effects::FilterType::EQ:
+	case effects::FilterType::Eq:
 		return text(String::STRING_FOR_EQ);
 	}
 	return text(String::STRING_FOR_NONE);
 }
 
-const char* lpf_mode_name(effects::FilterMode mode) {
+const char* lpf_mode_name(effects::LpfMode mode) {
 	switch (mode) {
-	case effects::FilterMode::TRANSISTOR_12DB:
+	case effects::LpfMode::Transistor12dB:
 		return text(String::STRING_FOR_12DB_LADDER);
-	case effects::FilterMode::TRANSISTOR_24DB:
+	case effects::LpfMode::Transistor24dB:
 		return text(String::STRING_FOR_24DB_LADDER);
-	case effects::FilterMode::TRANSISTOR_24DB_DRIVE:
+	case effects::LpfMode::Transistor24dBDrive:
 		return text(String::STRING_FOR_DRIVE);
-	case effects::FilterMode::SVF_BAND:
+	case effects::LpfMode::SvfBand:
 		return text(String::STRING_FOR_SVF_BAND);
-	case effects::FilterMode::SVF_NOTCH:
+	case effects::LpfMode::SvfNotch:
 		return text(String::STRING_FOR_SVF_NOTCH);
 	default:
 		return text(String::STRING_FOR_NONE);
 	}
 }
 
-const char* hpf_mode_name(effects::FilterMode mode) {
+const char* hpf_mode_name(effects::HpfMode mode) {
 	switch (mode) {
-	case effects::FilterMode::HPLADDER:
+	case effects::HpfMode::HpLadder:
 		return text(String::STRING_FOR_HPLADDER);
-	case effects::FilterMode::SVF_BAND:
+	case effects::HpfMode::SvfBand:
 		return text(String::STRING_FOR_SVF_BAND);
-	case effects::FilterMode::SVF_NOTCH:
+	case effects::HpfMode::SvfNotch:
 		return text(String::STRING_FOR_SVF_NOTCH);
 	default:
 		return text(String::STRING_FOR_NONE);
@@ -129,11 +129,11 @@ const char* hpf_mode_name(effects::FilterMode mode) {
 
 const char* filter_mode_name(effects::FilterType type, const effects::EffectStates& fx) {
 	switch (type) {
-	case effects::FilterType::LPF:
+	case effects::FilterType::Lpf:
 		return lpf_mode_name(fx.filter.lpf_mode);
-	case effects::FilterType::HPF:
+	case effects::FilterType::Hpf:
 		return hpf_mode_name(fx.filter.hpf_mode);
-	case effects::FilterType::EQ:
+	case effects::FilterType::Eq:
 		break;
 	}
 	return text(String::STRING_FOR_NONE);
@@ -141,11 +141,11 @@ const char* filter_mode_name(effects::FilterType type, const effects::EffectStat
 
 const char* delay_type_name(effects::DelayType type) {
 	switch (type) {
-	case effects::DelayType::OFF:
+	case effects::DelayType::Off:
 		return text(String::STRING_FOR_DELAY_OFF);
-	case effects::DelayType::ANALOG:
+	case effects::DelayType::Analog:
 		return text(String::STRING_FOR_ANALOG_DELAY);
-	case effects::DelayType::DIGITAL:
+	case effects::DelayType::Digital:
 		break;
 	}
 	return text(String::STRING_FOR_DIGITAL_DELAY);
@@ -179,7 +179,7 @@ const char* sidechain_name(const project::Song& song, const effects::EffectState
 
 std::string filter_popup(effects::FilterType type, const effects::EffectStates& fx) {
 	std::string out = filter_type_name(type);
-	if (type != effects::FilterType::EQ) {
+	if (type != effects::FilterType::Eq) {
 		out += "\n";
 		out += filter_mode_name(type, fx);
 	}
@@ -221,7 +221,7 @@ std::string comp_reverb_popup(const project::Song& song, const bind::CompView& c
 	return out + reverb_name(current_reverb_preset(song));
 }
 
-std::string mod_fx_popup(effects::ModFXType type, effects::ModFxParam param) {
+std::string mod_fx_popup(effects::ModFxType type, effects::ModFxParam param) {
 	return std::string{"Type: "} + std::string{l10n::mod_fx_name(type)}
 	       + "\nParam: " + std::string{l10n::mod_fx_param_name(type, param, false)};
 }
@@ -282,7 +282,7 @@ void say_step(KnobPush& out, const project::Song& song, plugin::ParamId id, cons
 		say(out, inputs, delay_popup(song, after, inputs.pages.alt_delay), notice);
 	}
 	else if (id == setting::kLpfMode || id == setting::kHpfMode) {
-		const effects::FilterType type = id == setting::kLpfMode ? effects::FilterType::LPF : effects::FilterType::HPF;
+		const effects::FilterType type = id == setting::kLpfMode ? effects::FilterType::Lpf : effects::FilterType::Hpf;
 		say(out, inputs, filter_popup(type, after), filter_mode_name(type, after));
 	}
 	else if (id == setting::kSidechainSyncLevel) {
@@ -293,14 +293,14 @@ void say_step(KnobPush& out, const project::Song& song, plugin::ParamId id, cons
 /// The chain's mod FX view, as its record holds it; feedback for no chain.
 uint32_t mod_fx_view(const project::Song& song, const bind::KnobFocus& focus) {
 	const project::FxChain* chain = chain_of(song, focus);
-	return chain != nullptr ? chain->mod_fx_param : std::to_underlying(effects::ModFxParam::FEEDBACK);
+	return chain != nullptr ? chain->mod_fx_param : std::to_underlying(effects::ModFxParam::Feedback);
 }
 
 /// After the mod FX type stepped to @p after's: a view the new type has no param for moves on to the next one it
 /// has, and the text names the type.
 void fix_mod_fx_view(KnobPush& out, const project::Song& song, const bind::KnobFocus& focus,
                      const effects::EffectStates& after, const Reads& inputs) {
-	const effects::ModFXType type = after.mod_fx.type;
+	const effects::ModFxType type = after.mod_fx.type;
 	const uint32_t view = mod_fx_view(song, focus);
 	uint32_t param = view;
 	for (int32_t tried = 0; tried < effects::kNumModFxParams && !host::chains::mod_fx_page_valid(type, param);
@@ -564,7 +564,7 @@ KnobPush knob_push(const project::Song& song, const bind::KnobFocus& focus, int3
 			return out;
 		}
 		out.effects.push_back({setting->file_name, stepped->value});
-		if (id == effects::setting::kModFXType) {
+		if (id == effects::setting::kModFxType) {
 			fix_mod_fx_view(out, song, focus, stepped->after, inputs);
 		}
 		else {
@@ -596,13 +596,13 @@ std::string mod_button_popup(const project::Song& song, const bind::KnobFocus& f
 		const std::optional<plugin::ParamId> bottom = param_at(0);
 		const auto pair = [&](plugin::ParamId upper, plugin::ParamId lower) { return top == upper && bottom == lower; };
 		if (pair(ip::kLpfFrequency, ip::kLpfResonance)) {
-			return filter_popup(effects::FilterType::LPF, fx);
+			return filter_popup(effects::FilterType::Lpf, fx);
 		}
 		if (pair(ip::kHpfFrequency, ip::kHpfResonance)) {
-			return filter_popup(effects::FilterType::HPF, fx);
+			return filter_popup(effects::FilterType::Hpf, fx);
 		}
 		if (pair(ip::kTreble, ip::kBass)) {
-			return filter_popup(effects::FilterType::EQ, fx);
+			return filter_popup(effects::FilterType::Eq, fx);
 		}
 		if (pair(ip::kDelayRate, ip::kDelayFeedback)) {
 			return delay_popup(song, fx, inputs.pages.alt_delay);
@@ -629,7 +629,7 @@ std::string mod_button_popup(const project::Song& song, const bind::KnobFocus& f
 	switch (button) {
 	case host::chains::kFilterSection:
 		return filter_popup(
-		    chain != nullptr ? static_cast<effects::FilterType>(chain->filter_type) : effects::FilterType::LPF, fx);
+		    chain != nullptr ? static_cast<effects::FilterType>(chain->filter_type) : effects::FilterType::Lpf, fx);
 	case 2: // the envelopes, which a chain has none of
 		return {};
 	case 3: // the delay
@@ -638,7 +638,7 @@ std::string mod_button_popup(const project::Song& song, const bind::KnobFocus& f
 		return is_song ? comp_reverb_popup(song, focus.comp) : sidechain_reverb_popup(song, fx);
 	case host::chains::kModFxSection:
 		return mod_fx_popup(fx.mod_fx.type, chain != nullptr ? static_cast<effects::ModFxParam>(chain->mod_fx_param)
-		                                                     : effects::ModFxParam::FEEDBACK);
+		                                                     : effects::ModFxParam::Feedback);
 	default:
 		return names_popup(song, focus, button, inputs);
 	}

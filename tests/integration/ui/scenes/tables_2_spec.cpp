@@ -1565,13 +1565,13 @@ describe tables_2_writes("scenes::menu sound-editor tables: writes", $ {
 		}
 
 		{ // --- mod_fx_type -------------------------------------------------------------------
-			const ModFXType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod)->binding->renderEffects().mod_fx.type;
-			menu::bindings::write(nodes::mod_fx_type, f.ctx, static_cast<int32_t>(ModFXType::NONE));
+			const ModFxType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod)->binding->renderEffects().mod_fx.type;
+			menu::bindings::write(nodes::mod_fx_type, f.ctx, static_cast<int32_t>(ModFxType::None));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::NONE);
-			menu::bindings::write(nodes::mod_fx_type, f.ctx, static_cast<int32_t>(ModFXType::FLANGER));
+			    .to_equal(ModFxType::None);
+			menu::bindings::write(nodes::mod_fx_type, f.ctx, static_cast<int32_t>(ModFxType::Flanger));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::FLANGER);
+			    .to_equal(ModFxType::Flanger);
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(f.ctx, *f.song.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });

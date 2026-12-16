@@ -102,10 +102,10 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 		e.mod_fx.type = fx::parse_mod_fx_type(text);
 	}
 	else if (path == "lpfMode") {
-		e.filter.lpf_mode = fx::parse_filter_mode(text);
+		e.filter.lpf_mode = fx::parse_lpf_mode(text);
 	}
 	else if (path == "hpfMode") {
-		e.filter.hpf_mode = fx::parse_filter_mode(text);
+		e.filter.hpf_mode = fx::parse_hpf_mode(text);
 	}
 	else if (path == "filterRoute") {
 		e.filter.route = fx::parse_filter_route(text);

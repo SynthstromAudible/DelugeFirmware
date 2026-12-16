@@ -183,10 +183,10 @@ Sound::Sound()
 	synth_.voices().reserve(AudioEngine::VoicePool::get().capacity());
 
 	deluge::model::changeEffects(*effectsOwner(),
-	                             [](deluge::effects::EffectStates& e) { e.mod_fx.type = ModFXType::NONE; });
+	                             [](deluge::effects::EffectStates& e) { e.mod_fx.type = ModFxType::None; });
 
 	deluge::model::changeEffects(*effectsOwner(), [](deluge::effects::EffectStates& e) {
-		e.filter.lpf_mode = FilterMode::TRANSISTOR_24DB;
+		e.filter.lpf_mode = deluge::effects::LpfMode::Transistor24dB;
 	}); // Good for samples, I think
 
 	// The default knobs: the instrument's published page for each mod button.
@@ -780,7 +780,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	case params::LOCAL_LPF_FREQ:
 	case params::LOCAL_LPF_MORPH:
 	case params::LOCAL_LPF_RESONANCE:
-		if (renderEffects().filter.lpf_mode == FilterMode::OFF) {
+		if (renderEffects().filter.lpf_mode == deluge::effects::LpfMode::Off) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		break;
@@ -788,7 +788,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	case params::LOCAL_HPF_FREQ:
 	case params::LOCAL_HPF_MORPH:
 	case params::LOCAL_HPF_RESONANCE:
-		if (renderEffects().filter.hpf_mode == FilterMode::OFF) {
+		if (renderEffects().filter.hpf_mode == deluge::effects::HpfMode::Off) {
 			return PatchCableAcceptance::DISALLOWED;
 		}
 		break;
@@ -1452,7 +1452,7 @@ void Sound::reassessRenderSkippingStatus(ModelStackWithSoundFlags* modelStack, b
 	// The arpeggiator's pending notes are started only from render(), so keep rendering while one is pending:
 	// otherwise it would stay pending forever (issue #2262)
 	bool skippingStatusNow =
-	    (synth_.voices().empty() && (core().delay().repeatsUntilAbandon() == 0u)
+	    (synth_.voices().empty() && (core().delay().repeats_until_abandon() == uint8_t{0})
 	     && (currentSong == nullptr || !currentSong->live.stutter.isStuttering(core()))
 	     && ((arpSettings == nullptr) || !getArp()->hasAnyInputNotesActive() || arpSettings->mode == ArpMode::OFF)
 	     && !getArp()->hasPendingNotes(arpSettings));
@@ -1769,15 +1769,20 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	// Do sidechain
 	if (paramView.wired(PatchSource::Sidechain)) {
 		if (sideChainHitPending) {
-			core().sidechain().register_hit(sideChainHitPending);
+			// The engine's pending hit is a Q31 word.
+			core().sidechain().register_hit(deluge::dsp::Q<31>::from_raw(sideChainHitPending));
 		}
 
 		const auto patchSourceSidechainUnderlying = util::to_underlying(PatchSource::Sidechain);
 
 		int32_t old = params.source_values[patchSourceSidechainUnderlying];
+		// The patcher takes the duck as a source word.
 		params.source_values[patchSourceSidechainUnderlying] =
-		    core().sidechain().render(output.size(), paramView.knob(params::UNPATCHED_SIDECHAIN_SHAPE),
-		                              renderEffects().sidechain, playbackHandler.getTimePerInternalTickInverse());
+		    core()
+		        .sidechain()
+		        .render(output.size(), paramView.knob(params::UNPATCHED_SIDECHAIN_SHAPE), renderEffects().sidechain,
+		                playbackHandler.getTimePerInternalTickInverse())
+		        .raw();
 		uint32_t anyChange = (old != params.source_values[patchSourceSidechainUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceSidechainUnderlying, std::memory_order_acq_rel);
 	}
@@ -1845,17 +1850,17 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	process_postarp_notes(modelStackWithSoundFlags, arpSettings, instruction);
 
 	// Setup delay
-	deluge::effects::Delay::State delayWorkingState{};
-	delayWorkingState.delayFeedbackAmount =
-	    params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL];
+	// The params' final values are the delay's words: its feedback Q31, its rate Q24.
+	auto delayFeedback =
+	    deluge::dsp::Q<31>::from_raw(params.param_final_values[params::GLOBAL_DELAY_FEEDBACK - params::FIRST_GLOBAL]);
 	if (shouldLimitDelayFeedback) {
-		delayWorkingState.delayFeedbackAmount =
-		    deluge::effects::Delay::limited_feedback(delayWorkingState.delayFeedbackAmount);
+		delayFeedback = deluge::effects::Delay::limited_feedback(delayFeedback);
 	}
-	delayWorkingState.userDelayRate = params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL];
-	uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
-	core().delay().setupWorkingState(delayWorkingState, renderEffects().delay, timePerTickInverse,
-	                                 !synth_.voices().empty());
+	const auto delayRate =
+	    deluge::dsp::Q<24>::from_raw(params.param_final_values[params::GLOBAL_DELAY_RATE - params::FIRST_GLOBAL]);
+	const uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
+	deluge::effects::Delay::State delayWorkingState = core().delay().begin_block(
+	    delayRate, delayFeedback, renderEffects().delay, timePerTickInverse, !synth_.voices().empty());
 	delayWorkingState.analog_saturation = 8;
 
 	// Render each voice into a local buffer here
@@ -1978,7 +1983,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		}
 	}
 	else {
-		if (!delayWorkingState.doDelay) {
+		if (!delayWorkingState.active) {
 			reassessRenderSkippingStatus(modelStackWithSoundFlags);
 		}
 
@@ -2014,8 +2019,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	dx7Patch.changed = false;
 
 	// Unlike all the other possible reasons we might want to start skipping rendering,
-	// core().delay().repeatsUntilAbandon() may have changed state just now.
-	if (core().delay().repeatsUntilAbandon() == 0u || startSkippingRenderingAtTime) {
+	// core().delay().repeats_until_abandon() may have changed state just now.
+	if (core().delay().repeats_until_abandon() == uint8_t{0} || startSkippingRenderingAtTime) {
 		reassessRenderSkippingStatus(modelStackWithSoundFlags);
 	}
 
@@ -2061,11 +2066,13 @@ void Sound::stopSkippingRendering(ArpeggiatorSettings* arpSettings) {
 			getArpBackInTimeAfterSkippingRendering(arpSettings);
 
 			// Do the mod FX, the sidechain and the send's first value. The tick inverse is read only for a hit
-			const int32_t lastHit = AudioEngine::sizeLastSideChainHit;
-			core().catch_up(modFXTimeOff, params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL],
-			                renderEffects().sidechain,
-			                lastHit != 0 ? playbackHandler.getTimePerInternalTickInverse() : 0, lastHit,
-			                AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
+			// The engine's last hit is a Q31 word, the rate's final value the UQ0.32 phase increment.
+			const auto lastHit = deluge::dsp::Q<31>::from_raw(AudioEngine::sizeLastSideChainHit);
+			const auto modFxRate = deluge::dsp::UQ<32>::from_raw(
+			    static_cast<uint32_t>(params.param_final_values[params::GLOBAL_MOD_FX_RATE - params::FIRST_GLOBAL]));
+			core().catch_up(modFXTimeOff, modFxRate, renderEffects().sidechain,
+			                lastHit != deluge::dsp::Q<31>{} ? playbackHandler.getTimePerInternalTickInverse() : 0,
+			                lastHit, AudioEngine::audioSampleTimer - AudioEngine::timeLastSideChainHit);
 
 			// clearModFXMemory(); // No need anymore, now we wait for this to basically empty before starting skipping
 		}
@@ -2357,7 +2364,8 @@ bool Sound::anyNoteIsOn() {
 }
 
 bool Sound::hasFilters() {
-	return (renderEffects().filter.lpf_mode != FilterMode::OFF || renderEffects().filter.hpf_mode != FilterMode::OFF);
+	return (renderEffects().filter.lpf_mode != deluge::effects::LpfMode::Off
+	        || renderEffects().filter.hpf_mode != deluge::effects::HpfMode::Off);
 }
 
 void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* paramManager,
@@ -2530,7 +2538,7 @@ Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 	// through; the next effects edit on this sound retries.
 	deluge::effects::EffectStates effects = deluge::instruments::classic::sound_effects(state);
 	if (effects.mod_fx.type != this->effects().mod_fx.type) {
-		const ModFXType type = effects.mod_fx.type;
+		const ModFxType type = effects.mod_fx.type;
 		deluge::model::changeEffects(*effectsOwner(),
 		                             [type](deluge::effects::EffectStates& e) { e.mod_fx.type = type; });
 	}

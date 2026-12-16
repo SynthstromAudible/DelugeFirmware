@@ -33,6 +33,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -46,11 +47,11 @@ struct FxInputs {
 	const EffectStates* settings;
 	/// The mod FX type in effect this block: a host chain's is NONE while its selected knob is at its minimum (its
 	/// soft off); a sound's is its setting.
-	ModFXType mod_fx_type;
-	int32_t mod_fx_rate;     ///< The rate param's final value, UQ0.32 per frame.
-	int32_t mod_fx_depth;    ///< The depth param's final value, Q31.
-	int32_t mod_fx_offset;   ///< The offset knob, Q31 signed.
-	int32_t mod_fx_feedback; ///< The feedback knob, Q31 signed.
+	ModFxType mod_fx_type;
+	dsp::UQ<32> mod_fx_rate;    ///< The rate param's final value, per frame.
+	dsp::Q<31> mod_fx_depth;    ///< The depth param's final value.
+	dsp::Q<31> mod_fx_offset;   ///< The offset knob.
+	dsp::Q<31> mod_fx_feedback; ///< The feedback knob.
 	EqualizerParams eq;
 	Delay::State delay;    ///< The block's working state, which the owner set up on the chain's delay.
 	bool stereo;           ///< Whether the engine renders in stereo.
@@ -85,11 +86,12 @@ class ChainCore {
 public:
 	/// @param mod_fx_allocator Where the mod FX's ring comes from.
 	/// @param granular_allocator Where the granular's State and ring come from.
-	/// @param enter What entering GRAIN does to the granular: CLEAR for a sound, KEEP for a host chain.
+	/// @param enter What entering Grain does to the granular: Clear for a sound, Keep for a host chain.
 	/// @param arena Where the delay's tapes come from.
-	/// @param last_post_reverb_volume The send and volume's first ramp start, Q27; -1 leaves it for the first block.
+	/// @param last_post_reverb_volume The send and volume's first ramp start; std::nullopt leaves it for the first
+	/// block.
 	ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter, DelayArena& arena,
-	          int32_t last_post_reverb_volume);
+	          std::optional<dsp::Q<27>> last_post_reverb_volume);
 	ChainCore(const ChainCore&) = delete;
 	ChainCore& operator=(const ChainCore&) = delete;
 
@@ -144,11 +146,11 @@ public:
 	static_assert(kFramesPerMs == base::kSampleRate / 1000);
 
 	/// @return Whether the chain rings on after its input stops: a mod FX @p type in effect, or a compressor threshold.
-	[[nodiscard]] bool has_tail(ModFXType type) const;
+	[[nodiscard]] bool has_tail(ModFxType type) const;
 
 	/// @return How many frames the chain rings on with mod FX @p type in effect: the granular's shutdown for GRAIN,
 	/// another type's own tail, at least the compressor's release.
-	[[nodiscard]] int32_t tail_frames(ModFXType type) const;
+	[[nodiscard]] int32_t tail_frames(ModFxType type) const;
 
 	/// @brief The chain's owner stops rendering it: the granular stops taking its input.
 	void start_skipping();
@@ -161,8 +163,8 @@ public:
 	/// @param tick_inverse The transport's internal tick inverse.
 	/// @param last_hit_strength The engine's last sidechain hit; 0 is none.
 	/// @param frames_since_hit The frames since that hit.
-	void catch_up(int32_t frames_off, int32_t mod_fx_rate, const SidechainState& sidechain, uint32_t tick_inverse,
-	              int32_t last_hit_strength, uint32_t frames_since_hit);
+	void catch_up(int32_t frames_off, dsp::UQ<32> mod_fx_rate, const SidechainState& sidechain, uint32_t tick_inverse,
+	              dsp::Q<31> last_hit_strength, uint32_t frames_since_hit);
 
 private:
 	Equalizer equalizer_;

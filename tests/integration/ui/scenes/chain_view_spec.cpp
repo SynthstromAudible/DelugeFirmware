@@ -74,7 +74,7 @@ describe chain_view("the Deluge's reading of a chain's view", ${
 			song.master_effects.write()->mod_fx_param = 0;
 		}
 		deluge::effects::EffectStates flanger{};
-		flanger.mod_fx.type = deluge::effects::ModFXType::FLANGER;
+		flanger.mod_fx.type = deluge::effects::ModFxType::Flanger;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			song.master_effects.write()->effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(flanger);

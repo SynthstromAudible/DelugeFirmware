@@ -188,8 +188,8 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	effects::EffectStates& fx = sound_effects(nonzero);
 	fx.saturation.clipping_amount = 4;
 	fx.stutter.use_song_stutter = false;
-	fx.filter.lpf_mode = effects::FilterMode::OFF;
-	fx.mod_fx.type = effects::ModFXType::CHORUS;
+	fx.filter.lpf_mode = effects::LpfMode::Off;
+	fx.mod_fx.type = effects::ModFxType::Chorus;
 	fx.compressor.ratio = 7 << 24;
 	states.emplace_back("non-zero", nonzero);
 	return states;

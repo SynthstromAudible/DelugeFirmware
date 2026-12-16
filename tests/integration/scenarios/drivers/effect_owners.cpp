@@ -39,6 +39,8 @@
 #include <span>
 #include <string>
 
+using deluge::effects::LpfMode;
+
 using namespace deluge;
 
 namespace {
@@ -68,7 +70,7 @@ void checkOwner(deluge::model::LaneOwner owner, const char* name) {
 	const deluge::effects::EffectStates& record = deluge::model::effects_owner_of(owner)->effects();
 	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::Eighth && record.sidechain.release == 4242
 	          && record.compressor.ratio == (7 << 24) && record.stutter.reversed
-	          && record.filter.lpf_mode == FilterMode::SVF_BAND,
+	          && record.filter.lpf_mode == LpfMode::SvfBand,
 	      name);
 	check(deluge::model::effects_owner_of(owner)->binding->renderEffects() == record, name);
 }

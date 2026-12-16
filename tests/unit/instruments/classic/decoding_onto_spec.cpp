@@ -323,12 +323,12 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 
 	it("reads a changed effect entry and keeps the others", _ {
 		SoundState state = sampled();
-		sound_effects(state).delay.type = deluge::effects::DelayType::ANALOG;
+		sound_effects(state).delay.type = deluge::effects::DelayType::Analog;
 		SoundState written = state;
-		sound_effects(written).filter.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH;
+		sound_effects(written).filter.lpf_mode = deluge::effects::LpfMode::SvfNotch;
 		const auto change = decode_change(encode(written, kContext), encode(state, kContext), state, kContext);
-		expect(sound_effects(change->state).filter.lpf_mode).to_equal(deluge::effects::FilterMode::SVF_NOTCH);
-		expect(sound_effects(change->state).delay.type).to_equal(deluge::effects::DelayType::ANALOG);
+		expect(sound_effects(change->state).filter.lpf_mode).to_equal(deluge::effects::LpfMode::SvfNotch);
+		expect(sound_effects(change->state).delay.type).to_equal(deluge::effects::DelayType::Analog);
 		expect(change->changed).to_equal(std::vector<std::string_view>{"lpfMode"});
 	});
 
@@ -347,9 +347,9 @@ describe decoding_onto("a slot decoded onto a sound's current state", ${
 
 	it("keeps an unchanged effect entry", _ {
 		SoundState state = sampled();
-		sound_effects(state).filter.lpf_mode = deluge::effects::FilterMode::SVF_NOTCH;
+		sound_effects(state).filter.lpf_mode = deluge::effects::LpfMode::SvfNotch;
 		const auto decoded = decode_onto(encode(state, kContext), state, kContext);
-		expect(sound_effects(*decoded).filter.lpf_mode).to_equal(deluge::effects::FilterMode::SVF_NOTCH);
+		expect(sound_effects(*decoded).filter.lpf_mode).to_equal(deluge::effects::LpfMode::SvfNotch);
 	});
 
 	it("writes a setting into the typed state as decoding the whole slot with the leaf changed does", _ {

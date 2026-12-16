@@ -72,21 +72,21 @@ describe chain_pages("the host chains' pages", ${
 		expect(pages[5].slots[1].press).to_equal(PressAction::ToggleGroup);
 	});
 	it("gives the mod FX button the params its type has", _{
-		auto pages = section_pages(5, {.mod_fx_type = effects::ModFXType::FLANGER});
+		auto pages = section_pages(5, {.mod_fx_type = effects::ModFxType::Flanger});
 		expect(pages.size()).to_equal(size_t{1});
 		expect(pages[0].page_id).to_equal(1u);
 		expect(*pages[0].slots[0].param).to_equal(hc::kModFXFeedback);
 		expect(*pages[0].slots[1].param).to_equal(hc::kModFXRate);
-		expect(*pages[0].slots[1].press_param).to_equal(st::kModFXType);
+		expect(*pages[0].slots[1].press_param).to_equal(st::kModFxType);
 		expect(pages[0].slots[0].press).to_equal(PressAction::NextPage);
-		pages = section_pages(5, {.mod_fx_type = effects::ModFXType::CHORUS});
+		pages = section_pages(5, {.mod_fx_type = effects::ModFxType::Chorus});
 		expect(pages.size()).to_equal(size_t{2});
 		expect(pages[1].page_id).to_equal(2u);
-		expect(host::chains::mod_fx_page_valid(effects::ModFXType::GRAIN, 2)).to_be_true();
-		expect(host::chains::mod_fx_page_valid(effects::ModFXType::FLANGER, 0)).to_be_false();
+		expect(host::chains::mod_fx_page_valid(effects::ModFxType::Grain, 2)).to_be_true();
+		expect(host::chains::mod_fx_page_valid(effects::ModFxType::Flanger, 0)).to_be_false();
 	});
 	it("gives Warble and Dimension their Offset page, as the sound editor's offset menu does (main #5458)", _{
-		for (const effects::ModFXType type : {effects::ModFXType::WARBLE, effects::ModFXType::DIMENSION}) {
+		for (const effects::ModFxType type : {effects::ModFxType::Warble, effects::ModFxType::Dimension}) {
 			const auto pages = section_pages(5, {.mod_fx_type = type});
 			std::vector<uint32_t> ids;
 			for (const auto& page : pages) {
@@ -95,7 +95,7 @@ describe chain_pages("the host chains' pages", ${
 			expect(ids).to_equal(std::vector<uint32_t>{0, 1, 2});
 			expect(host::chains::mod_fx_page_valid(type, 2)).to_equal(true);
 		}
-		expect(host::chains::mod_fx_page_valid(effects::ModFXType::PHASER, 2)).to_equal(false);
+		expect(host::chains::mod_fx_page_valid(effects::ModFxType::Phaser, 2)).to_equal(false);
 	});
 	it("holds the stutter from the upper knob, and the clip's chain has the pitch below it", _{
 		expect(section_pages(6, {})[0].slots[1].press).to_equal(PressAction::HoldStutter);
@@ -105,7 +105,7 @@ describe chain_pages("the host chains' pages", ${
 	it("gives each section's page by id alone, as its cycle holds it", _{
 		for (uint32_t section = 0; section < 8; section++) {
 			for (const bool song : {false, true}) {
-				const host::chains::PageInputs in{.song = song, .mod_fx_type = effects::ModFXType::CHORUS};
+				const host::chains::PageInputs in{.song = song, .mod_fx_type = effects::ModFxType::Chorus};
 				for (const auto& page : section_pages(section, in)) {
 					expect(host::chains::section_page(section, page.page_id, in)).to_equal(page);
 				}
@@ -114,7 +114,7 @@ describe chain_pages("the host chains' pages", ${
 		expect(host::chains::section_page(1, 3, {}).has_value()).to_be_false();
 		expect(host::chains::section_page(4, 1, {}).has_value()).to_be_false();
 		expect(host::chains::section_page(4, 6, {.song = true}).has_value()).to_be_false();
-		expect(host::chains::section_page(5, 0, {.mod_fx_type = effects::ModFXType::FLANGER}).has_value())
+		expect(host::chains::section_page(5, 0, {.mod_fx_type = effects::ModFxType::Flanger}).has_value())
 		    .to_be_false();
 	});
 	it("puts the sample rate reduction over the bitcrush", _{
@@ -141,10 +141,10 @@ describe chain_pages("the host chains' pages", ${
 	});
 	it("gets and finds exactly the pages section_page gives, for every chain state", _{
 		const auto& record = host::chains::kRemoteControls;
-		const effects::ModFXType types[] = {effects::ModFXType::NONE,   effects::ModFXType::FLANGER,
-		                                    effects::ModFXType::CHORUS, effects::ModFXType::PHASER,
-		                                    effects::ModFXType::GRAIN,  effects::ModFXType::CHORUS_STEREO};
-		for (const effects::ModFXType type : types) {
+		const effects::ModFxType types[] = {effects::ModFxType::None,   effects::ModFxType::Flanger,
+		                                    effects::ModFxType::Chorus, effects::ModFxType::Phaser,
+		                                    effects::ModFxType::Grain,  effects::ModFxType::ChorusStereo};
+		for (const effects::ModFxType type : types) {
 			effects::EffectStates states;
 			states.mod_fx.type = type;
 			const auto handle = plugin::StateHandle::of<effects::DelugeEffects>(states);

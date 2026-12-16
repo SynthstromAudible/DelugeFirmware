@@ -69,15 +69,15 @@ using deluge::dsp::test::ReferenceModFx;
 }
 
 /// @return The kernel's mode for @p type, rendering in stereo when @p stereo; @p type is a comb-filter type.
-[[nodiscard]] ModFx::Mode mode_of(ModFXType type, bool stereo) {
+[[nodiscard]] ModFx::Mode mode_of(ModFxType type, bool stereo) {
 	switch (type) {
-	case ModFXType::FLANGER:
+	case ModFxType::Flanger:
 		return stereo ? ModFx::Mode::FLANGER : ModFx::Mode::FLANGER_MONO;
-	case ModFXType::WARBLE:
+	case ModFxType::Warble:
 		return stereo ? ModFx::Mode::WARBLE : ModFx::Mode::WARBLE_MONO;
-	case ModFXType::DIMENSION:
+	case ModFxType::Dimension:
 		return ModFx::Mode::DIMENSION;
-	case ModFXType::PHASER:
+	case ModFxType::Phaser:
 		return ModFx::Mode::PHASER;
 	default: // CHORUS, CHORUS_STEREO
 		return stereo ? ModFx::Mode::CHORUS : ModFx::Mode::CHORUS_MONO;
@@ -120,7 +120,7 @@ public:
 		else if (frames_without_input_ < ModFx::kTailFramesWithFeedback) {
 			frames_without_input_ += static_cast<int32_t>(frames.size());
 		}
-		if (block.type == ModFXType::NONE || block.type == ModFXType::GRAIN) {
+		if (block.type == ModFxType::None || block.type == ModFxType::Grain) {
 			return;
 		}
 		const ModFx::Mode mode = mode_of(block.type, block.stereo);

@@ -57,9 +57,9 @@ void render_block(const GranularConfig& config) {
 void GranularCase::setup(std::size_t n) {
 	// A fresh component, so each case starts from the same state; the destroyed one releases its State and ring.
 	rig.granular.reset();
-	rig.granular.emplace(model::kGranularAllocator, effects::EnterGrain::CLEAR);
-	effects::GranularBlockChange change = rig.granular->prepare(ModFXType::GRAIN);
-	rig.granular->commit(ModFXType::GRAIN, change);
+	rig.granular.emplace(model::kGranularAllocator, effects::EnterGrain::Clear);
+	effects::GranularBlockChange change = rig.granular->prepare(ModFxType::Grain);
+	rig.granular->commit(ModFxType::Grain, change);
 	rig.granular->finish(change);
 	deluge::synth_noise.seed(kNoiseSeed);
 	fill_compressor_input();

@@ -646,7 +646,7 @@ Voice::VoicePan Voice::voice_pan(const BlockValues& cfg, bool applying_pan_at_vo
 template <bool kClipping>
 void Voice::write_stereo(const VoiceOutput& output) {
 	[[maybe_unused]] const deluge::effects::SaturationParams saturation{
-	    .clipping_amount = output.clipping_amount, .variant = deluge::effects::SaturationVariant::VOICE};
+	    .clipping_amount = output.clipping_amount, .variant = deluge::effects::SaturationVariant::Voice};
 	dsp::Q<31> const* __restrict__ osc_buffer_pos = output.buffer;
 	dsp::Q<31> const* const osc_buffer_end = output.buffer + (output.num_samples << 1);
 	auto* __restrict__ output_sample = reinterpret_cast<StereoSample*>(output.sound_buffer);
@@ -682,7 +682,7 @@ void Voice::write_stereo(const VoiceOutput& output) {
 template <bool kClipping>
 void Voice::write_mono(const VoiceOutput& output) {
 	[[maybe_unused]] const deluge::effects::SaturationParams saturation{
-	    .clipping_amount = output.clipping_amount, .variant = deluge::effects::SaturationVariant::VOICE};
+	    .clipping_amount = output.clipping_amount, .variant = deluge::effects::SaturationVariant::Voice};
 	dsp::Q<31> const* __restrict__ osc_buffer_pos = output.buffer;
 	dsp::Q<31> const* const osc_buffer_end = output.buffer + output.num_samples;
 	dsp::Q<31>* __restrict__ output_sample = output.sound_buffer;

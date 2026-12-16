@@ -242,13 +242,13 @@ char const* getPatchedParamShortName(ParamType type);
 /// mode-agnostic name if @p owner is null.
 char const* getPatchedParamShortName(ParamType type, const deluge::model::EffectsOwner* owner);
 /// As above, with the sound's filter modes given rather than read off its owner.
-char const* getPatchedParamShortName(ParamType type, deluge::effects::FilterMode lpf, deluge::effects::FilterMode hpf);
+char const* getPatchedParamShortName(ParamType type, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf);
 char const* getParamDisplayName(Kind kind, int32_t p);
 /// As above, but resolves the LPF/HPF morph params to the name the current filter mode gives them (the ladder filters
 /// call it drive and FM respectively). Falls back to the mode-agnostic name if @p owner is null.
 char const* getParamDisplayName(Kind kind, int32_t p, const deluge::model::EffectsOwner* owner);
 /// As above, with the owner's filter modes given rather than read off it.
-char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::FilterMode lpf, deluge::effects::FilterMode hpf);
+char const* getParamDisplayName(Kind kind, int32_t p, deluge::effects::LpfMode lpf, deluge::effects::HpfMode hpf);
 
 bool paramNeedsLPF(ParamType p, bool fromAutomation);
 

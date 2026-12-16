@@ -134,7 +134,7 @@ describe equality_sabotage("the model-equality gate", ${
 		EqualityFaults faults;
 		faults.on_decoded = [](SongDocument& document) {
 			document.master_effects.effects.as<deluge::effects::DelugeEffects>()->mod_fx.type =
-			    deluge::effects::ModFXType::CHORUS;
+			    deluge::effects::ModFxType::Chorus;
 		};
 		auto result = check_equality(fixture(), false, faults);
 		expect(result.has_value()).to_be_false();

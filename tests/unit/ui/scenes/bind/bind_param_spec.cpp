@@ -177,9 +177,9 @@ describe bind_param("a param target", ${
 		deluge::test::set(f.host.sound.states[kSynth.id], "mode", deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 		expect(applies(kFmOnly, kOnSynth)).to_be_true();
 		expect(applies(kWithFm, kOnSynth)).to_be_true();
-		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::FilterMode::OFF;
+		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::LpfMode::Off;
 		expect(applies(kChainLpfOn, kOnKitFx)).to_be_false();
-		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::FilterMode::SVF_BAND;
+		f.host.tracks.chains[FakeTrackFacts::chain_key(kKitChain)].filter.lpf_mode = deluge::effects::LpfMode::SvfBand;
 		expect(applies(kChainLpfOn, kOnKitFx)).to_be_true();
 	});
 

@@ -30,9 +30,9 @@ using namespace deluge::effects;
 // clang-format off
 describe mod_fx_param("the mod-FX params", ${
 	it("are in the order their file words are", _ {
-		expect(kModFxParamWords[std::to_underlying(ModFxParam::DEPTH)]).to_equal(std::string_view{"depth"});
-		expect(kModFxParamWords[std::to_underlying(ModFxParam::FEEDBACK)]).to_equal(std::string_view{"feedback"});
-		expect(kModFxParamWords[std::to_underlying(ModFxParam::OFFSET)]).to_equal(std::string_view{"offset"});
+		expect(kModFxParamWords[std::to_underlying(ModFxParam::Depth)]).to_equal(std::string_view{"depth"});
+		expect(kModFxParamWords[std::to_underlying(ModFxParam::Feedback)]).to_equal(std::string_view{"feedback"});
+		expect(kModFxParamWords[std::to_underlying(ModFxParam::Offset)]).to_equal(std::string_view{"offset"});
 	});
 });
 

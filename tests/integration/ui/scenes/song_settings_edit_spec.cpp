@@ -143,7 +143,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::songSettingFor("reverb/model", Value::makeNumber(2));
 		expect(static_cast<int>(f.song->project.reverb.model))
 		    .to_equal(static_cast<int>(deluge::project::ReverbModel::DIGITAL));
-		expect(static_cast<int>(AudioEngine::reverb.model())).to_equal(static_cast<int>(deluge::effects::ReverbModel::DIGITAL));
+		expect(static_cast<int>(AudioEngine::reverb.model())).to_equal(static_cast<int>(deluge::effects::ReverbModel::Digital));
 		const Value saved = deluge::project::encode(f.song->project.reverb, 0);
 		expect(saved.find("model")).not_().to_be_null();
 		if (saved.find("model") != nullptr) {

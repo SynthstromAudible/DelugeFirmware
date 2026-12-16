@@ -39,6 +39,9 @@
 #include <string_view>
 #include <utility>
 
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
+
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;
 
@@ -119,13 +122,13 @@ int32_t disagreements_everywhere(Sound& sound, Song& song, ParamManager& manager
 			first = "mode " + std::to_string(static_cast<int>(mode)) + " refused";
 			return found + 1;
 		}
-		for (const FilterMode lpf : {FilterMode::TRANSISTOR_24DB, FilterMode::OFF}) {
+		for (const LpfMode lpf : {LpfMode::Transistor24dB, LpfMode::Off}) {
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				deluge::model::changeEffects(*sound.effectsOwner(),
 				                             [&](deluge::effects::EffectStates& e) { e.filter.lpf_mode = lpf; });
 			}
-			for (const FilterMode hpf : {FilterMode::HPLADDER, FilterMode::OFF}) {
+			for (const HpfMode hpf : {HpfMode::HpLadder, HpfMode::Off}) {
 				{
 					const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 					deluge::model::changeEffects(*sound.effectsOwner(),

@@ -303,7 +303,8 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 
 	it("names and values the param from the records: a sound's filter, a chain's, the song's stutter, a MIDI clip's CC",
 	   _ {
-		using deluge::effects::FilterMode;
+		using deluge::effects::HpfMode;
+		using deluge::effects::LpfMode;
 		namespace params = deluge::modulation::params;
 		Song* const before = currentSong;
 		uint32_t now = 3'000'000;
@@ -321,7 +322,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		auto* sound = static_cast<SoundInstrument*>(synth.instrument);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = FilterMode::TRANSISTOR_24DB; });
+			deluge::model::changeEffects(*sound->effectsOwner(), [](deluge::effects::EffectStates& e) { e.filter.lpf_mode = LpfMode::Transistor24dB; });
 		}
 		const deluge::model::EffectsOwner sound_fx = *sound->effectsOwner();
 		overlay::PopupContext of_sound;

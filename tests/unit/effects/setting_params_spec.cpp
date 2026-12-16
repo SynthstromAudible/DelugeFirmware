@@ -46,33 +46,40 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the delay's type from digital through analog and off, by its word", _{
 		EffectStates fx{};
-		fx.delay.type = DelayType::DIGITAL;
+		fx.delay.type = DelayType::Digital;
 		for (const char* next : {"analog", "off", "digital"}) {
 			const auto s = step_setting(setting::kDelayType, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.delay.type).to_equal(DelayType::DIGITAL);
+		expect(fx.delay.type).to_equal(DelayType::Digital);
 	});
 	it("cycles the low-pass mode through the low-pass modes, by their words", _{
 		EffectStates fx{};
-		fx.filter.lpf_mode = FilterMode::TRANSISTOR_12DB;
+		fx.filter.lpf_mode = LpfMode::Transistor12dB;
 		for (const char* next : {"24dB", "24dBDrive", "SVF_Band", "SVF_Notch", "12dB"}) {
 			const auto s = step_setting(setting::kLpfMode, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.filter.lpf_mode).to_equal(FilterMode::TRANSISTOR_12DB);
+		expect(fx.filter.lpf_mode).to_equal(LpfMode::Transistor12dB);
 	});
 	it("cycles the high-pass mode through the high-pass modes, by their words", _{
 		EffectStates fx{};
-		fx.filter.hpf_mode = FilterMode::SVF_BAND;
+		fx.filter.hpf_mode = HpfMode::SvfBand;
 		for (const char* next : {"SVF_Notch", "HPLadder", "SVF_Band"}) {
 			const auto s = step_setting(setting::kHpfMode, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.filter.hpf_mode).to_equal(FilterMode::SVF_BAND);
+		expect(fx.filter.hpf_mode).to_equal(HpfMode::SvfBand);
+	});
+	it("cycles each filter from Off to the mode it always went to", _{
+		EffectStates fx{};
+		fx.filter.lpf_mode = LpfMode::Off;
+		fx.filter.hpf_mode = HpfMode::Off;
+		expect(step_setting(setting::kLpfMode, fx, {})->value.str()).to_equal(std::string{"24dBDrive"});
+		expect(step_setting(setting::kHpfMode, fx, {})->value.str()).to_equal(std::string{"SVF_Notch"});
 	});
 	it("toggles the sidechain between the song's slow and fast levels, both ways, at each tick magnitude", _{
 		for (const int32_t magnitude : {0, 1, 2}) {
@@ -93,14 +100,14 @@ describe setting_params("effect setting params", ${
 	});
 	it("cycles the mod FX type through every type and round, by its word", _{
 		EffectStates fx{};
-		fx.mod_fx.type = ModFXType::NONE;
+		fx.mod_fx.type = ModFxType::None;
 		for (const char* next : {"flanger", "chorus", "phaser", "StereoChorus", "TapeWarble", "dimension", "grainFX",
 		                         "none"}) {
-			const auto s = step_setting(setting::kModFXType, fx, {});
+			const auto s = step_setting(setting::kModFxType, fx, {});
 			expect(s->value.str()).to_equal(std::string{next});
 			fx = s->after;
 		}
-		expect(fx.mod_fx.type).to_equal(ModFXType::NONE);
+		expect(fx.mod_fx.type).to_equal(ModFxType::None);
 	});
 	it("steps nothing for a continuous setting", _{
 		expect(step_setting(setting::kCompThreshold, EffectStates{}, {}).has_value()).to_be_false();

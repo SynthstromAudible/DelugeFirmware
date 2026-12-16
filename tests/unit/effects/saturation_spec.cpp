@@ -57,33 +57,33 @@ describe saturation("tanh saturation per voice and per chain", ${
 	it("saturates a voice's sample harder, shifting from amount 2", _ {
 		for (uint8_t amount = 1; amount <= 4; amount++) {
 			Saturation s;
-			expect(s.saturate(kInput, 0, {.clipping_amount = amount, .variant = SaturationVariant::VOICE}).raw())
+			expect(s.saturate(kInput, 0, {.clipping_amount = amount, .variant = SaturationVariant::Voice}).raw())
 			    .to_equal(voice_by_hand(amount));
 		}
 	});
 	it("saturates a chain's sample from amount 1, shifting from amount 3", _ {
 		for (uint8_t amount = 1; amount <= 4; amount++) {
 			Saturation s;
-			expect(s.saturate(kInput, 0, {.clipping_amount = amount, .variant = SaturationVariant::CHAIN}).raw())
+			expect(s.saturate(kInput, 0, {.clipping_amount = amount, .variant = SaturationVariant::Chain}).raw())
 			    .to_equal(chain_by_hand(amount));
 		}
 	});
 	it("leaves a chain's block untouched at amount 0", _ {
 		Saturation s;
 		std::vector<StereoSample> block = ramp();
-		s.process(block, {.clipping_amount = 0, .variant = SaturationVariant::CHAIN});
+		s.process(block, {.clipping_amount = 0, .variant = SaturationVariant::Chain});
 		expect(same(block, ramp())).to_be_true();
 	});
 	it("changes a chain's block at amount 1", _ {
 		Saturation s;
 		std::vector<StereoSample> block = ramp();
-		s.process(block, {.clipping_amount = 1, .variant = SaturationVariant::CHAIN});
+		s.process(block, {.clipping_amount = 1, .variant = SaturationVariant::Chain});
 		expect(same(block, ramp())).to_be_false();
 	});
 	it("keeps each channel's antialiasing memory apart", _ {
 		Saturation byBlock;
 		Saturation bySample;
-		const SaturationParams params{.clipping_amount = 4, .variant = SaturationVariant::CHAIN};
+		const SaturationParams params{.clipping_amount = 4, .variant = SaturationVariant::Chain};
 		std::vector<StereoSample> block = ramp();
 		byBlock.process(block, params);
 		const std::vector<StereoSample> input = ramp();
