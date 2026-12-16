@@ -24,7 +24,7 @@
 #include "plugin/types/interpolation_mode.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
+#include "synth/sources/source_state.h" // IWYU pragma: export — the sources' states it reads and writes
 #include "synth/voice/voicing_state.h"
 
 #include <array>

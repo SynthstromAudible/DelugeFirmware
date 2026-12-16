@@ -66,6 +66,22 @@ pattern = "src/storage/sample/convert/cpp/*"
 reason = "the convert crate's C++ shim, compiled by its build.rs"
 
 [[facade]]
+header = "src/instruments/classic/words.h"
+reason = "the instrument's words are the synth's enums by name: the UI reaches them through the instrument"
+
+[[facade]]
+header = "src/instruments/classic/state_access.h"
+reason = "the UI reads and writes the sources' states through the instrument's state access"
+
+[[facade]]
+header = "src/instruments/classic/sound_state.h"
+reason = "the UI holds a sound's state, composed of its sources' states, through the instrument"
+
+[[facade]]
+header = "src/effects/compressor.h"
+reason = "the UI shows the compressor through the effect: its DSP display functions and the Q values they take"
+
+[[facade]]
 header = "src/definitions.h"
 reason = "the legacy tree reaches freezeWithError and FREEZE_WITH_ERROR through it"
 
