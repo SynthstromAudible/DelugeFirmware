@@ -469,7 +469,7 @@ TEST(AutomationViewTests, LearnAndTheHorizontalEncodersPressCopyAndPasteAutomati
 // step later. The paste kept the value before it with a node a tick before the start, which it wrapped round to the
 // song's last tick, 2147483646, as in a clip's loop, though the song's doesn't loop round (Song::getLoopLength()).
 // Inserting time then took that node past the largest position, to a negative one, and the parameter's next edit froze
-// (E441).
+// (E441; GESTURE_TESTS.md, finding 16).
 TEST(AutomationViewTests, TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger) {
 	Instruments world;
 	ParamEditor editor(world, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ);

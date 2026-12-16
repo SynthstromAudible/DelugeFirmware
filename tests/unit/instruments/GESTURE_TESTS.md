@@ -247,9 +247,9 @@ upstream in (on this branch already).
 | 13 | Segfault: SELECT opening the song's menu in the song view or the arranger with no current clip. Deciding from AFFECT ENTIRE whether a kit's menu is the kit's or a drum's (finding 8's fix) asked the current clip | Reads near address 0 on the device | Fixed in #5464: `InstrumentInputTests.TheSongsMenuOpensInTheSongViewWithNoClipEntered` and `...InTheArrangerWithNoClipEntered` |
 | 14 | A CV clip's channel turned (SELECT in its clip view, or its pad held and turned in the song view's rows layout) when no other channel is free moves the clip to another CV track and leaves its arranger instances on the old one. `View::navigateThroughPresetsForInstrumentClip()` checked the channel it tried last for BOTH, not the clip's own | Every build: instances misplaced, no freeze seen | Fixed on branch `Fix-cv-channel-change-moving-a-clip` (not yet in a pull request): `OutputChannelTests.ACvClipInTheArrangementStaysOnItsTrackWhenNoChannelIsFree` and `...TurnedInTheSessionViewStaysOnItsTrackWhenNoChannelIsFree`. Not on this branch |
 | 15 | Division by zero: automation shifted (`shiftAuto`) in the arranger's automation view with an empty arrangement. `AutoParam::shiftHorizontally()` takes the shift modulo the arrangement's length, 0 | None; the device's divide returns, and with no length no node is shifted | Fixed on branch `Fix-automation-divisions-by-zero`, with finding 4: `AutomationViewTests.ShiftingTheSongsAutomationWithNothingArrangedLeavesIt` |
-| 16 | E441: the song's automation pasted in the arranger's automation view leaves a node at 2147483646, the arrangement's last tick (the song's loop has no end, `Song::getLoopLength()`). Inserting time in the arranger (shift and the horizontal encoder) then moves that node past the largest position, where it wraps to a negative one, and the next edit of the parameter in the arranger's automation editor finds its nodes out of order | Without `NDEBUG` only; release builds keep the node out of order | Open, no test yet. The song's automation check fails at the insert in seeds 237, 1409, 2598 and 2743 (the old gestures freeze at seed 1409 too). Shrunk to 20 gestures from seed 2743, ending `paste`, three taps, `zoom 1`, `song`, `arTime 1` |
+| 16 | E441: the song's automation pasted in the arranger's automation view leaves a node at 2147483646, the arrangement's last tick (the song's loop has no end, `Song::getLoopLength()`). Inserting time in the arranger (shift and the horizontal encoder) then moves that node past the largest position, where it wraps to a negative one, and the next edit of the parameter in the arranger's automation editor finds its nodes out of order | Without `NDEBUG` only (confirmed in delugemu); release builds keep the node out of order, and the editor shows a stray value at the arrangement's start until the next edit | Fixed on this branch, not yet in a pull request: `AutomationViewTests.TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger`. `AutoParam::paste()` adds no node before a paste at the song's start, where nothing plays before it. Seeds 237, 1409, 2598 and 2743 pass, as does the sequence shrunk from seed 2743 (20 gestures, ending `paste`, three taps, `zoom 1`, `song`, `arTime 1`) |
 
-CI's default seeds stop at 200: seed 237 is finding 16, and seed 448 finding 1.
+CI's default seeds stop at 200: seed 448 is finding 1.
 
 ## Harness pitfalls
 
@@ -297,7 +297,9 @@ them, and the bugs `docs/dev/sequencing.md` describes), with, in this order:
 6. the session view's and the arranger's automation view's gestures, which the default seeds pass only with the fixes
    before them;
 7. `Fix-automation-divisions-by-zero`, not yet a pull request: shortening a clip whose shifted automation starts after
-   its start (finding 4), and shifting the song's automation with nothing arranged (15).
+   its start (finding 4), and shifting the song's automation with nothing arranged (15);
+8. the gestures made on the panel's inputs, with time passing, and the check of the song's automation nodes;
+9. finding 16's test and fix, not yet a pull request: the song's automation pasted at its start.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
@@ -306,10 +308,8 @@ requests merges, rebase this branch onto `main`, dropping its commits.
 
 1. **Finding 1 (E433).** Reachable by hand. Only builds without `NDEBUG` stop, but release builds keep the automation
    nodes out of order, so what plays can be wrong.
-2. **Finding 16 (E441).** Reachable by hand: paste the song's automation in the arranger's automation editor, then
-   insert time in the arranger. Release builds keep a node at a negative position.
-3. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
-4. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+2. **Finding 6.** The knob indicators show a wrong value for an instant, which the editor replaces straight away.
+3. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -345,7 +345,7 @@ corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
 
 ### Next
 
-- Write finding 16's test, and fix it.
+- Make finding 16's fix a pull request.
 - Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
   replays as the same gestures, but they're now made on the panel, so what it finds has changed.
 - For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
