@@ -16,10 +16,11 @@ bool lives_on_clip(const OwnerKey& key, uint32_t clip_id) {
 } // namespace
 
 void EditKeepAlive::publish(const std::optional<OwnerKey>& owner, std::optional<uint32_t> clip_id,
-                            std::optional<uint32_t> drum_id) {
+                            std::optional<uint32_t> drum_id, const Song* song) {
 	owner_.store(owner);
 	clip_id_ = clip_id;
 	drum_id_ = drum_id;
+	song_ = song;
 }
 
 bool EditKeepAlive::forget_clip(uint32_t clip_id) {
@@ -41,6 +42,15 @@ void EditKeepAlive::forget_all() {
 	clip_id_.reset();
 	drum_id_.reset();
 	focus_request_.reset();
+	song_ = nullptr;
+}
+
+bool EditKeepAlive::forget_song(const Song& song) {
+	if (song_ != nullptr && song_ != &song) {
+		return false;
+	}
+	forget_all();
+	return true;
 }
 
 EditKeepAlive& edit_keep_alive() {

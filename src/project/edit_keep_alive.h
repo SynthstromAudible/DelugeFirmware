@@ -9,6 +9,8 @@
 
 namespace deluge::project {
 
+class Song;
+
 /// @brief What the UI is editing, published for the model.
 ///
 /// The knobs' owner, and the clip and drum they are on. The model reads it, never the UI: the reclaim of sounds that
@@ -21,8 +23,9 @@ public:
 	/// @param owner The knobs' owner; none when they are on nothing.
 	/// @param clip_id The clip they are on; none when they are on the song or on nothing.
 	/// @param drum_id The drum they are on, if any.
-	void publish(const std::optional<OwnerKey>& owner, std::optional<uint32_t> clip_id,
-	             std::optional<uint32_t> drum_id);
+	/// @param song The song's record they are on; null when the knobs are bound to none.
+	void publish(const std::optional<OwnerKey>& owner, std::optional<uint32_t> clip_id, std::optional<uint32_t> drum_id,
+	             const Song* song);
 
 	/// @brief [interaction] Forget a clip that is going.
 	///
@@ -34,6 +37,10 @@ public:
 
 	/// @brief [interaction] Forget everything: a song swap, teardown.
 	void forget_all();
+	/// @brief [interaction] Forget everything if the knobs are on @p song, a song going: a job that ran after the swap
+	///        may already have put them on the incoming one. Knobs published on no song's record are forgotten too.
+	/// @return Whether anything was forgotten.
+	bool forget_song(const Song& song);
 
 	/// @brief [any] The owner the render matches automation against.
 	[[nodiscard]] std::optional<OwnerKey> owner() const { return owner_.load(); }
@@ -58,6 +65,7 @@ private:
 	std::optional<uint32_t> clip_id_;
 	std::optional<uint32_t> drum_id_;
 	std::optional<uint32_t> focus_request_;
+	const Song* song_ = nullptr; ///< the song's record the knobs were published on; only compared, never read
 };
 
 /// @brief The one set the model and the UI share.

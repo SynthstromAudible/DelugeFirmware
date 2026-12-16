@@ -46,7 +46,7 @@ describe param_notices_spec_body("project::param_notices", ${
 		static const OwnerKey menu{.owner = OwnerId::instrument(3), .clip_id = 7};
 		static const OwnerKey other{.owner = OwnerId::song(), .clip_id = std::nullopt};
 		before_each([] {
-			deluge::project::edit_keep_alive().publish(knobs, 7U, std::nullopt);
+			deluge::project::edit_keep_alive().publish(knobs, 7U, std::nullopt, nullptr);
 			(void)deluge::project::take_param_automation();
 		});
 		after_each([] { deluge::project::edit_keep_alive().forget_all(); });

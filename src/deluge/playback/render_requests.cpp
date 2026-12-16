@@ -123,8 +123,11 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	}
 	// Posted, the knobs are let go of only if they still name the outgoing song: an interaction job the render
 	// preempted may have put them on the incoming one since. At the swap itself, nothing else can be under them.
-	if (!posted || outgoing != nullptr) {
+	if (!posted) {
 		deluge::project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	}
+	else if (outgoing != nullptr && deluge::project::edit_keep_alive().forget_song(outgoing->project)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
 	// Not cleared outright: a note-on a preempted MIDI handler sent to the incoming song keeps its clip, so its

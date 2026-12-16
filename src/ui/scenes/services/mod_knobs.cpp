@@ -184,7 +184,7 @@ void ModKnobs::publish() {
 	                      ? std::optional{sound->slot.id}
 	                      : std::nullopt;
 	if (publishing_) {
-		project::edit_keep_alive().publish(published_owner_, published_clip_, published_drum_);
+		project::edit_keep_alive().publish(published_owner_, published_clip_, published_drum_, model_);
 	}
 }
 

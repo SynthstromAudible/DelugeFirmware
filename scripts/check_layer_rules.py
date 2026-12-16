@@ -111,7 +111,7 @@ LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 # This is `model-calls-ui`'s alternative list minus everything another row already holds the
 # scenes layer to: `display->` is `scenes-no-display`, and `getRootUI(`/`getCurrentUI(`/
 # `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. What was left over was
-# what this row covers for the scenes layer, and it matters because the three services here are the port of main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which was *the* legacy
+# what this row covers for the scenes layer, and it matters because the three services here are the port of main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which is main's
 # caller of all five -- `indicator_leds::setLedState`/`blinkLed`/`setKnobIndicatorLevel`/
 # `indicateAlertOnLed` for the transport and gold-knob LEDs, `uiTimerManager.setTimer` for the
 # MIDI-learn flash and the two 25 ms automation timers, `uiNeedsRendering`/`renderUIsForOled`
@@ -979,9 +979,9 @@ RULES = [
         "2026-12-13-instrument-clip-port.md",
     ),
     (
-        # `View` and its global are gone: its work lives in the shell's services and the roots. A `view.` call cannot
-        # come back without the class and the global, so the row matches those at file scope, and the header, rather
-        # than `view.`, which the bench and the menus' snapshots name as locals (and the DSP kernels' own `View`s).
+        # The legacy `View` class and its `view` global must not come back: the shell's services and the roots do their
+        # work. The row matches their file-scope declarations and the header rather than `view.`, which the bench and
+        # the menus' snapshots name as locals (and the DSP kernels' own `View`s).
         "no-view-global",
         "{src,tests}/**",
         "symbol-or-include",

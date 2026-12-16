@@ -2517,11 +2517,13 @@ void retire(Song* song) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// As retire(Clip*): the gold knobs' focus may still be on the old song (an armed swap on the render only asks for
-	// it to be dropped). Apply what the render asked for, then let go of them, so no handler resolves the knobs into
-	// the old song and no request is left naming it once it is freed.
+	// it to be dropped). Apply what the render asked for, then let go of them if they are still on it, so no handler
+	// resolves the knobs into the old song and no request is left naming it once it is freed; knobs a later job put on
+	// the incoming song stay.
 	deluge::playback::applyRenderRequests();
-	deluge::project::edit_keep_alive().forget_all();
-	deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	if (deluge::project::edit_keep_alive().forget_song(song->project)) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	}
 	withdraw_topology_naming(song);
 #ifdef DELUGE_HOST
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
