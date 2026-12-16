@@ -23,6 +23,7 @@
 #include "ui/scenes/menu/nodes/detail.h" // with_slots
 #include "ui/scenes/menu/nodes/nodes.h"  // the real `nodes::randomizer`/`randomizer_lock`
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
@@ -57,6 +58,7 @@
 #include "fakes.h"
 #include "support/lane_stacks.h"
 #include "support/menu_engine.h"
+#include "support/plugin_param.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -2259,6 +2261,37 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		r.shell.tick(230); // pump_input runs the depth-0 Back arm, queuing `CancelNotification`
 		r.shell.tick(240); // this tick's step 2 drains it, removing `SceneKind::Notification`
 		expect(r.shell.state_lines()).not_().to_contain("scene Notification");
+	});
+
+	it("Back closing a horizontal page takes a knob's value popup down, main's notification-typed popup", _ {
+		// main's knob value under a menu is the display's notification (`View::displayModEncoderValuePopup`), so the
+		// close's guarded cancel (`HorizontalMenu::endSession`) takes it down with the page.
+		select_language();
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		(void)r.open(horiz_page);
+		r.shell.tick(0);
+		const auto popup_up = [&] {
+			return std::ranges::any_of(r.shell.stack().scenes(), [](const deluge::ui::shell::Scene* scene) {
+				return scene->kind() == deluge::ui::scenes::overlay::kParamPopupSceneKind;
+			});
+		};
+
+		(void)deluge::ui::scenes::overlay::param_popup_scene().show(
+		    deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal,
+		                                           deluge::modulation::params::UNPATCHED_VOLUME),
+		    0, deluge::synth::PatchSource::None, deluge::synth::PatchSource::None, 100);
+		r.shell.stack().push(SceneId{deluge::ui::scenes::overlay::kParamPopupSceneKind, 0});
+		r.shell.tick(110);
+		r.shell.tick(120);
+		expect(popup_up()).to_equal(true);
+
+		r.button(kBackX, kBackY, true, 200);
+		r.button(kBackX, kBackY, false, 220);
+		r.shell.tick(230); // the depth-0 Back arm closes the page
+		r.shell.tick(240);
+		r.shell.tick(250);
+		expect(popup_up()).to_equal(false);
 	});
 
 	it("an unrelated Console notice survives a menu cancel", _ {

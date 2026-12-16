@@ -1629,7 +1629,7 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 		// `reroot_to_scene_opener_page()` puts a claimed file selector's browser back here at
 		// depth 0, so this is a shipped path, not a hypothetical one.
 		if (on_horizontal_page()) {
-			deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+			cancel_notification();
 		}
 		Result r;
 		r.handled = true;

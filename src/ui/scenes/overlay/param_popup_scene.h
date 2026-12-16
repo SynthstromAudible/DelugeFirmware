@@ -162,6 +162,10 @@ public:
 	/// @brief Ask for the next frame. A show from outside any `Result` -- the root views' turns, which reach the knobs
 	///        outside the shell's routing -- has no `Repaint` to file, so the popup's timer comes due at once instead.
 	void owe_frame() { frame_owed_ = true; }
+	/// @brief Take the popup down, and drop a deferred update: legacy's guarded notification cancel
+	///        (`if (display->hasPopupOfType(PopupType::NOTIFICATION)) display->cancelPopup();`), the knob popup being
+	///        the display's notification. The next frame removes the scene.
+	void cancel();
 
 	deluge::ui::shell::SceneKind kind() const override { return kParamPopupSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;

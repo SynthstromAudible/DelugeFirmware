@@ -22,6 +22,7 @@
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h" // is_automation_item
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx.h"
@@ -269,7 +270,7 @@ std::optional<Result> MenuPads::handle_pad(MenuCore core, MenuWalk& walk, ValueS
 			// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), and `HorizontalMenu::endSession` cancels its
 			// notification (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 			if (on_horizontal_page(ctx, st)) {
-				deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+				cancel_notification();
 			}
 			// `Replace`, not an in-place re-target: `SceneId::arg` is how the shell spells which
 			// node is open (`Shell::state_lines()` -> `app16/<id>`), and a path the scene moved

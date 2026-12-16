@@ -412,6 +412,15 @@ void ParamPopupScene::tick(uint32_t dt_ms) {
 	}
 }
 
+void ParamPopupScene::cancel() {
+	has_pending_ = false;
+	pending_flush_remaining_ms_ = 0;
+	if (remaining_ms_ != 0) {
+		remaining_ms_ = 0;
+		frame_owed_ = true;
+	}
+}
+
 Result ParamPopupScene::after_render() {
 	Result r;
 	if (was_showing_ && remaining_ms_ == 0) {

@@ -46,6 +46,10 @@ const Node* focused_value(const MenuContext& ctx, const MenuState& st);
 ///        (`origin/main:src/deluge/gui/menu_item/submenu.cpp`)).
 bool uses_affect_entire(const MenuContext& ctx, const MenuState& st);
 
+/// @brief Legacy's guarded notification cancel (`HorizontalMenu::endSession`, `::switchHorizontalMenu`): the banner,
+///        and a knob's value popup, which main draws as the display's notification.
+void cancel_notification();
+
 /// @brief `getCurrentMenuItem()->selectEncoderActionEditsInstrument()` after a select turn: a leaf whose legacy item
 ///        is a `Value` (every value kind, and a bespoke item's `CustomItem::is_value`), or a horizontal page whose
 ///        selected child is one; drawn as a list, that is the row under the cursor. A plain submenu answers false.
