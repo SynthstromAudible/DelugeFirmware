@@ -41,7 +41,7 @@
 /// stubs the two functions the guest calls (`pollShellBrowserHost`, `deliverShellBrowserAnswers`) in
 /// `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`. This header names no `ui/scenes/` type.
 
-#include "gui/ui/sound_target.h"
+#include "model/instrument/sound_target.h"
 
 #include <cstdint>
 #include <optional>

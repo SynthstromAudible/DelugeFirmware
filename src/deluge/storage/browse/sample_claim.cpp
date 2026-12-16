@@ -22,7 +22,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "instruments/classic/pages.h"
@@ -33,6 +32,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"

@@ -30,7 +30,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -53,6 +52,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"

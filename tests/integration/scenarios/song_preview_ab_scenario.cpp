@@ -64,7 +64,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
-#include "gui/ui/shell_host/output_swaps.h"    // the clip's two acquisition gestures
 #include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
@@ -79,6 +78,7 @@
 #include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the clip's gestures
 #include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
 #include "model/output.h"                      // Output::name, read by the acquire stage
+#include "model/session/output_swaps.h"        // the clip's two acquisition gestures
 #include "model/song/song.h"                   // currentSong, getNonAudioInstrumentToSwitchTo
 #include "modulation/params/param_manager.h"   // ParamManagerForTimeline, for the preset fixture writer
 #include "processing/sound/sound_instrument.h" // setupAsBlankSynth(), for the preset fixture writer

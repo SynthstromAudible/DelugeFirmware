@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/reversion.h"
+#include "model/action/reversion.h"
 
 #include "model/action/action.h"
 #include "model/action/action_logger.h"

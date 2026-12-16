@@ -19,10 +19,10 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/slice_core.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
+#include "model/instrument/slice_core.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"

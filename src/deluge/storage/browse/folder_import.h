@@ -18,8 +18,8 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/sound_target.h"
 #include "io/file.hpp"
+#include "model/instrument/sound_target.h"
 #include "model/sample/pitch_scan.h"
 #include "model/sample/recorder_write_policy.h" // UnproductiveSpan
 #include "model/sample/sample_holder.h"

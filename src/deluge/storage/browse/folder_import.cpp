@@ -23,7 +23,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
@@ -36,6 +35,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"

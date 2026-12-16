@@ -34,7 +34,6 @@
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/ui/reversion.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -43,6 +42,7 @@
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/reversion.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_swing.h"

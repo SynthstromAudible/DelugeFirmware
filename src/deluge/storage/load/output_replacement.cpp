@@ -16,7 +16,7 @@
  */
 
 #include "storage/load/output_replacement.h"
-#include "gui/ui/reversion.h"
+#include "model/action/reversion.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/load/instrument_load.h"

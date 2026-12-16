@@ -2,7 +2,6 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -16,6 +15,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"

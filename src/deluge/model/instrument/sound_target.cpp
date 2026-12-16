@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/sound_target.h"
+#include "model/instrument/sound_target.h"
 
 #include "gui/ui/ui.h"
 #include "instruments/classic/words.h"

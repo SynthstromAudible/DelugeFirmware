@@ -1,4 +1,4 @@
-#include "gui/ui/shell_host/output_swaps.h"
+#include "model/session/output_swaps.h"
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"

@@ -1,4 +1,4 @@
-#include "gui/ui/row_colours.h"
+#include "model/clip/row_colours.h"
 
 #include "io/midi/device_specific/specific_midi_device.h"
 

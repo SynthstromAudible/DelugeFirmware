@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/sound_target.h"
+#include "model/instrument/sound_target.h"
 #include "storage/audio/latest_sample_load.h"
 
 #include <cstdint>

@@ -9,12 +9,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/row_colours.h"
 #include "model/edits/change_scale.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
