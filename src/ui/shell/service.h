@@ -1,4 +1,5 @@
 #pragma once
+#include "base/notify/outcome.h"
 #include "ui/shell/scene.h"
 
 #include <cstdint>
@@ -38,6 +39,9 @@ public:
 	/// @brief Take this tick's facts, before any scene does.
 	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
 	virtual void on_model_changed(const base::notify::DirtySet& /*dirty*/) {}
+	/// @brief An engine's outcome (`base/notify/outcome.h`), handed to every installed service once, in raise order,
+	///        just before the notices drain. A service ignores what it does not present.
+	virtual void on_outcome(const base::notify::Outcome& /*outcome*/) {}
 	/// @brief Advance any time-based state.
 	/// @param now_ms The tick's wall clock.
 	/// @param dt_ms   Milliseconds since this service was last ticked.

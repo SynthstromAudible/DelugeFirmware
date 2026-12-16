@@ -227,7 +227,7 @@ void Shell::set_services(Services services) {
 
 void Shell::rebuild_service_list() {
 	// The slots change only when an application installs them, so the deduplicated list is built
-	// here rather than three times a tick. The three `Services` slots default to the one shared
+	// here rather than three times a tick. The `Services` slots default to the one shared
 	// `null_service()`, and nothing stops an application putting one object in two of them; a
 	// service must be ticked, asked for LEDs and asked for its timer exactly once.
 	//
@@ -235,7 +235,8 @@ void Shell::rebuild_service_list() {
 	// by an earlier call is not left behind, and installing the same set twice cannot double an
 	// entry (which would double-tick it and ask it for LEDs twice in one frame).
 	service_list_.clear();
-	Service* const all[] = {services_.mod_knobs, services_.global_controls, services_.midi_learn, &notices_,
+	Service* const all[] = {services_.mod_knobs, services_.global_controls, services_.midi_learn,
+	                        services_.load_save, services_.edits,           &notices_,
 	                        &screensaver_};
 	for (Service* service : all) {
 		if (service == nullptr) {
@@ -247,6 +248,15 @@ void Shell::rebuild_service_list() {
 		}
 		if (!seen) {
 			(void)service_list_.push_back(service);
+		}
+	}
+}
+
+void Shell::drain_outcomes() {
+	base::notify::Outcome outcome{};
+	while (base::notify::outcomes().pop(outcome)) {
+		for (Service* service : service_list_) {
+			service->on_outcome(outcome);
 		}
 	}
 }
@@ -467,6 +477,7 @@ void Shell::tick(uint32_t now_ms) {
 	apply_dirty(base::notify::dirty().drain(base::notify::DirtyConsumer::Shell));
 	// 2. Presentation requests -> the overlay scenes, while this shell owns the queue.
 	if (owns_notices_) {
+		drain_outcomes();
 		notices_.drain(base::notify::notices(), now_ms);
 	}
 	// 3. Lower, route and apply, in arrival order. A widget-owned shape the input-frontmost scene's
@@ -477,6 +488,7 @@ void Shell::tick(uint32_t now_ms) {
 	// The notices the input just raised, shown in the tick that routed it, as legacy's display showed them at once; a
 	// scene's `Popup` action, applied below, came after them.
 	if (owns_notices_) {
+		drain_outcomes();
 		notices_.drain(base::notify::notices(), now_ms);
 	}
 	// A `Action::Kind::Popup` applied anywhere above leaves its string id on the router; the
@@ -1031,6 +1043,7 @@ bool Shell::tick_notices(uint32_t now_ms) {
 		return shown;
 	};
 	const auto before = layer();
+	drain_outcomes();
 	notices_.drain(base::notify::notices(), now_ms);
 	notices_.tick(now_ms, 0);
 	// Counted, not taken: the full tick repaints for it too.
