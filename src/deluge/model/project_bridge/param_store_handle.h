@@ -1,0 +1,61 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "model/project_bridge/param_tree.h"
+#include "plugin/types/param_kind.h"
+#include <variant>
+#include <vector>
+
+namespace deluge::project {
+struct DocParamSet;
+struct DocCableDepth;
+struct DocCable;
+struct DocMidiParam;
+} // namespace deluge::project
+
+namespace deluge::bridge {
+
+/// @brief The song's own params: its master store, which no tree key names.
+struct SongMaster {
+	bool operator==(const SongMaster&) const = default;
+};
+
+/// @brief Where a runtime param collection's lanes are in the model: a song and the owner of a tree slot in it (or the
+/// song's master store). It holds no pointer into the song's stores: each use finds the slot again, so a slot erased
+/// and made again, or moved, is the one it reads.
+struct ParamStoreHandle {
+	project::Song* model{};
+	std::variant<ParamOwnerKey, SongMaster> owner;
+
+	/// @brief The owner's param manager in the model, or nullptr when the model holds none.
+	[[nodiscard]] project::DocParamManager* manager() const;
+	/// @brief The manager's store for a @p kind collection (storeFor), or nullptr when the manager or the store is
+	/// absent.
+	[[nodiscard]] project::DocParamSet* set(plugin::ParamKind kind) const;
+	/// @brief The manager's cable depth lanes, or nullptr.
+	[[nodiscard]] std::vector<project::DocCableDepth>* cableDepths() const;
+	/// @brief The manager's cable list, or nullptr.
+	[[nodiscard]] std::vector<project::DocCable>* cables() const;
+	/// @brief The manager's CC lanes, or nullptr.
+	[[nodiscard]] std::vector<project::DocMidiParam>* midiParams() const;
+
+	bool operator==(const ParamStoreHandle&) const = default;
+};
+
+} // namespace deluge::bridge

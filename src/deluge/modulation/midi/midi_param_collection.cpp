@@ -55,14 +55,14 @@ MIDIParamCollection::MIDIParamCollection(ParamCollectionSummary* summary)
 	summary->whichParamsAreAutomated[0] = 1;
 }
 
-// domStore_ / domMidiRef_ are intentionally left null: a cloned collection starts unbound (owns its nodes) until
+// domStore_ / treeMidi_ are intentionally left empty: a cloned collection starts unbound (owns its nodes) until
 // separately bound.
 MIDIParamCollection::MIDIParamCollection(MIDIParamCollection const& other)
     : ParamCollection(other), params(other.params), unsentSinceLoad_(other.unsentSinceLoad_) {
 	// If `other` reads its live nodes from an external tree store, its inline nodes_ is stale (edits went to the
 	// tree). Copy the current tree nodes so this clone starts self-owned with correct automation, as
 	// PatchCableSet's copy-ctor does.
-	if (other.domMidiRef_ != nullptr) {
+	if (other.boundList() != nullptr) {
 		for (MIDIParam& midiParam : params) {
 			if (deluge::project::DocAutoParam* live = other.findDomMidiNodes(midiParam.cc)) {
 				midiParam.nodes_ = *live;
@@ -91,7 +91,7 @@ deluge::project::DocAutoParam* MIDIParamCollection::docForParam(int32_t i) {
 	// When bound to the clip's project-tree CC store, resolve this CC's nodes from the tree entry matching its cc,
 	// so save and runtime edits share the persistent store (the inline nodes_ is then unused). Unbound, the CC owns
 	// its store inline and rides with the MIDIParam through the vector's reorders.
-	if (domMidiRef_ != nullptr) {
+	if (boundList() != nullptr) {
 		// The collection follows the list, so a CC it holds is listed; one that is not (a list changed by a model edit
 		// the collection has not followed yet) reads its inline lane until it follows, and is never made here.
 		if (deluge::project::DocMidiParam* entry = findDomMidi(params[i].cc)) {
@@ -102,7 +102,7 @@ deluge::project::DocAutoParam* MIDIParamCollection::docForParam(int32_t i) {
 }
 
 deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) const {
-	for (deluge::project::DocMidiParam& entry : *domMidiRef_) {
+	for (deluge::project::DocMidiParam& entry : *boundList()) {
 		if (entry.cc == cc) {
 			return &entry;
 		}
@@ -111,11 +111,12 @@ deluge::project::DocMidiParam* MIDIParamCollection::findDomMidi(uint8_t cc) cons
 }
 
 void MIDIParamCollection::takeListAdditions() {
-	if (domMidiRef_ == nullptr) {
+	const std::vector<deluge::project::DocMidiParam>* const list = boundList();
+	if (list == nullptr) {
 		return;
 	}
 	const std::size_t lanesBefore = params.size();
-	for (const deluge::project::DocMidiParam& entry : *domMidiRef_) {
+	for (const deluge::project::DocMidiParam& entry : *list) {
 		(void)params.getOrCreateParamFromCC(entry.cc, 0);
 	}
 	if (params.size() != lanesBefore) {
@@ -127,16 +128,17 @@ void MIDIParamCollection::takeListAdditions() {
 }
 
 void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t, int32_t>> given) {
-	if (domMidiRef_ == nullptr || given.empty()) {
+	std::vector<deluge::project::DocMidiParam>* const list = boundList();
+	if (list == nullptr || given.empty()) {
 		return;
 	}
 	{
 		EditGuard guard{ModelEdit::PARAM_STORE};
 		for (const auto& [cc, value] : given) {
-			const auto at = std::ranges::lower_bound(*domMidiRef_, cc, {}, &deluge::project::DocMidiParam::cc);
-			if (at != domMidiRef_->end() && at->cc == cc && at->param.nodes().empty()
+			const auto at = std::ranges::lower_bound(*list, cc, {}, &deluge::project::DocMidiParam::cc);
+			if (at != list->end() && at->cc == cc && at->param.nodes().empty()
 			    && int64_t{baselineOf(cc)} + at->param.clip_offset == value) {
-				domMidiRef_->erase(at);
+				list->erase(at);
 			}
 		}
 	}
@@ -144,7 +146,7 @@ void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t
 }
 
 void MIDIParamCollection::followList() {
-	if (domMidiRef_ == nullptr) {
+	if (boundList() == nullptr) {
 		return;
 	}
 	bool removed = false;
@@ -163,18 +165,19 @@ void MIDIParamCollection::followList() {
 	takeListAdditions();
 }
 
-void MIDIParamCollection::bindDomMidiExternal(std::vector<deluge::project::DocMidiParam>* ext) {
-	// The render resolves the CCs' lanes through domMidiRef_: it sees the inline lanes or the tree's, never neither.
+void MIDIParamCollection::bindTreeMidi(const deluge::bridge::ParamStoreHandle& store) {
+	// The render resolves the CCs' lanes through the handle: it sees the inline lanes or the tree's, never neither.
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	domMidiRef_ = ext;
+	treeMidi_ = store;
 	deluge::modulation::markLanesChanged(*this);
 }
 
 deluge::project::DocAutoParam* MIDIParamCollection::findDomMidiNodes(uint8_t cc) const {
-	if (domMidiRef_ == nullptr) {
+	std::vector<deluge::project::DocMidiParam>* const list = boundList();
+	if (list == nullptr) {
 		return nullptr;
 	}
-	for (deluge::project::DocMidiParam& entry : *domMidiRef_) {
+	for (deluge::project::DocMidiParam& entry : *list) {
 		if (entry.cc == cc) {
 			return &entry.param;
 		}
@@ -195,7 +198,7 @@ deluge::project::DocAutoParam* MIDIParamCollection::findDocParamForKey(int32_t p
 	if (i >= std::ssize(params) || params[i].cc != paramId) {
 		return nullptr;
 	}
-	return (domMidiRef_ != nullptr) ? findDomMidiNodes(params[i].cc) : &params[i].nodes_;
+	return (boundList() != nullptr) ? findDomMidiNodes(params[i].cc) : &params[i].nodes_;
 }
 
 void MIDIParamCollection::deleteAllParams(Action* action, bool deleteStorageToo) {

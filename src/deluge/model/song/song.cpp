@@ -70,6 +70,7 @@
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
@@ -425,11 +426,12 @@ namespace {
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
 // this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
 // base): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
-void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
+void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr,
+                              const deluge::bridge::ParamStoreHandle& handle) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
 	set->bindDomStore(); // ensure the own store exists (the read normally created it) before relocating
 	dest = std::move(*set->domStore());
-	set->bindDomStoreExternal(&*dest);
+	set->bindTreeStore(handle);
 }
 } // namespace
 
@@ -451,14 +453,15 @@ void Song::bindSongParamStore() {
 		FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
 	}
 #endif
-	unpatchedEngine->bindDomStoreExternal(&store); // idempotent if the <songParams> path already bound it
+	// idempotent if the <songParams> path already bound it
+	unpatchedEngine->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
 }
 
 void Song::takeSongBaselines() {
 	bindSongParamStore();
 	deluge::project::take_song_baselines(project);
 	UnpatchedParamSet& set = *paramManager.getUnpatchedParamSet();
-	set.setBaselineOwner(&project.baselines, deluge::project::OwnerId::song());
+	set.setBaselineOwner(&project, deluge::project::OwnerId::song());
 	deluge::modulation::markLanesChanged(set);
 }
 
@@ -2054,7 +2057,7 @@ loadOutput:
 				    deluge::bridge::globalEffectableStoreOf(project.master_params);
 				songSlot = std::move(*songUnpatched->domStore());
 				deluge::project::DocParamSet& songStore = *songSlot;
-				songUnpatched->bindDomStoreExternal(&songStore);
+				songUnpatched->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
 				deluge::bridge::clearLanesForLayeredRead(reader, &songStore);
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
@@ -2187,7 +2190,8 @@ loadOutput:
 				// engine set. Clips always have a durable id (ctor-minted), so relocate keyed by it.
 				if (std::optional<uint32_t> id = thisClip->id()) {
 					deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
-					relocateParamStoreToTree(unpatched, mgr);
+					relocateParamStoreToTree(unpatched, mgr,
+					                         {.model = &project, .owner = deluge::project::ClipId{*id}});
 				}
 			}
 			// Relocate instrument-shared clip-level automation into the persistent tree, keyed by
@@ -2213,24 +2217,27 @@ loadOutput:
 				}
 				if (relocate) {
 					deluge::project::DocParamManager& mgr = project.backed_params.getOrCreate(instrOwner, clipKey);
+					const deluge::bridge::ParamStoreHandle handle{
+					    .model = &project,
+					    .owner = deluge::project::BackedParamKey{.owner = instrOwner, .clip_id = clipKey}};
 					UnpatchedParamSet* unpatched = thisClip->paramManager.getUnpatchedParamSet();
-					relocateParamStoreToTree(unpatched, mgr);
+					relocateParamStoreToTree(unpatched, mgr, handle);
 					if (thisClip->output->type == OutputType::SYNTH) {
 						if (PatchedParamSet* patched = thisClip->paramManager.getPatchedParamSet()) {
-							relocateParamStoreToTree(patched, mgr);
+							relocateParamStoreToTree(patched, mgr, handle);
 						}
 						// Relocate the synth's cable depth lanes into the tree's table, keyed by depth id, so save and
 						// edits share it.
 						if (PatchCableSet* pcs = thisClip->paramManager.getPatchCableSet()) {
-							pcs->relocateDepthsInto(mgr.cable_depths);
-							pcs->bindCables(mgr.cables);
+							pcs->relocateDepthsInto(handle);
+							pcs->bindCables(handle);
 						}
 					}
 					// Relocate this manager's expression (MPE) automation into the tree at the same (instrument, clip)
 					// key. ExpressionParamSet is a ParamSet, so it binds exactly like the main sets;
 					// getExpressionParamSet() is null when the manager holds no MPE collection.
 					if (ExpressionParamSet* expression = thisClip->paramManager.getExpressionParamSet()) {
-						relocateParamStoreToTree(expression, mgr);
+						relocateParamStoreToTree(expression, mgr, handle);
 					}
 					seedBendRangesFromEngine(*thisClip);
 					// Per-drum (NoteRow) automation for a kit clip, keyed (drum(drum id), clip). Each SoundDrum NoteRow
@@ -2251,19 +2258,22 @@ loadOutput:
 							deluge::project::OwnerId drumOwner = deluge::project::OwnerId::drum(*drumId);
 							deluge::project::DocParamManager& dmgr =
 							    project.backed_params.getOrCreate(drumOwner, clipKey);
+							const deluge::bridge::ParamStoreHandle drumHandle{
+							    .model = &project,
+							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
 							UnpatchedParamSet* du = nr.paramManager.getUnpatchedParamSet();
-							relocateParamStoreToTree(du, dmgr);
+							relocateParamStoreToTree(du, dmgr, drumHandle);
 							if (PatchedParamSet* dp = nr.paramManager.getPatchedParamSet()) {
-								relocateParamStoreToTree(dp, dmgr);
+								relocateParamStoreToTree(dp, dmgr, drumHandle);
 							}
 							// Per-drum expression (MPE) automation: same (drum, clip) key.
 							if (ExpressionParamSet* de = nr.paramManager.getExpressionParamSet()) {
-								relocateParamStoreToTree(de, dmgr);
+								relocateParamStoreToTree(de, dmgr, drumHandle);
 							}
 							// Per-drum cable depth lanes: the same (drum, clip) key.
 							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
-								dpcs->relocateDepthsInto(dmgr.cable_depths);
-								dpcs->bindCables(dmgr.cables);
+								dpcs->relocateDepthsInto(drumHandle);
+								dpcs->bindCables(drumHandle);
 							}
 						}
 					}
@@ -2458,7 +2468,7 @@ loadOutput:
 								                                           instrumentClip->preV2CcLoopLength);
 								instrumentClip->preV2CcLoopLength = 0;
 							}
-							midi->bindDomMidiExternal(&mgr.midi_params);
+							midi->bindTreeMidi({.model = &project, .owner = deluge::project::ClipId{*id}});
 						}
 					}
 				}

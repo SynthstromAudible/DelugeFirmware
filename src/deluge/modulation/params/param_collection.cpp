@@ -38,6 +38,7 @@
 #include "processing/players/player_commands.h"
 #include "project/baselines.h"
 #include "project/param_edit.h"
+#include "project/song.h"
 #include <algorithm>
 #include <optional>
 #include <vector>
@@ -56,10 +57,9 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
-      baselines_(other.baselines_), baselineOwner_(other.baselineOwner_), positioned_(other.positioned()),
-      lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
-      lastPlayedReversed_(other.lastPlayedReversed_) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)), model_(other.model_),
+      baselineOwner_(other.baselineOwner_), positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_),
+      lastPlayedLength_(other.lastPlayedLength_), lastPlayedReversed_(other.lastPlayedReversed_) {
 	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
 }
@@ -105,23 +105,27 @@ void ParamCollection::forEachBase(
 
 int32_t ParamCollection::baselineOf(int32_t key) {
 	deluge::modulation::noteRenderUnpublishedRead(); // the render reads its baselines from the published snapshot
-	if (baselines_ == nullptr) {
+	if (model_ == nullptr) {
 		return 0;
 	}
 	const deluge::modulation::params::Kind kind = getParamKind();
-	return deluge::project::baseline_of(*baselines_, baselineOwner_, deluge::bridge::spaceOf(kind),
+	return deluge::project::baseline_of(model_->baselines, baselineOwner_, deluge::bridge::spaceOf(kind),
 	                                    deluge::bridge::paramIdOf(kind, key));
 }
 
-void ParamCollection::rebaseTo(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner) {
-	if (hasBaselineOwner(baselines, owner) || (baselines_ == nullptr && baselines == nullptr)) {
+const deluge::project::Baselines* ParamCollection::baselineTable() const {
+	return model_ != nullptr ? &model_->baselines : nullptr;
+}
+
+void ParamCollection::rebaseTo(const deluge::project::Song* model, deluge::project::OwnerId owner) {
+	if (hasBaselineOwner(model, owner) || (model_ == nullptr && model == nullptr)) {
 		return;
 	}
 	// Each lane's value stays: its offset from the old baseline becomes one from the new
 	std::vector<std::pair<int32_t, int32_t>> old;
 	forEachStoredLane(
 	    [&](int32_t key, const deluge::project::DocAutoParam&) { old.emplace_back(key, baselineOf(key)); });
-	setBaselineOwner(baselines, owner);
+	setBaselineOwner(model, owner);
 	// A lane's working copy is in the lane's frame, so it moves with it: the commit writes it back over the lane
 	std::optional<AudioExcludedSection> section;
 	if (hasWorkingCopies()) {

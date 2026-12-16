@@ -25,6 +25,7 @@
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -113,19 +114,20 @@ void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager
 		}
 		}
 	}
+	const ParamStoreHandle handle{.model = &project, .owner = key};
 	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
 	for (SetCopy& copy : sets) {
 		*copy.store = std::move(copy.lanes);
-		copy.set->bindDomStoreExternal(&**copy.store);
+		copy.set->bindTreeStore(handle);
 	}
 	if (ccs) {
 		slot.midi_params = std::move(*ccs);
-		midi->bindDomMidiExternal(&slot.midi_params);
+		midi->bindTreeMidi(handle);
 		midi->setBaselineOwner(nullptr, {}); // its lanes are a copy over baseline 0, which the rebase below converts
 	}
 	if (cables != nullptr) {
-		cables->relocateDepthsInto(slot.cable_depths);
-		cables->bindCables(slot.cables);
+		cables->relocateDepthsInto(handle);
+		cables->bindCables(handle);
 	}
 	rebase_to_owner(project, key, manager);
 }
@@ -155,14 +157,14 @@ void each_collection(ParamManager& manager, Visit&& visit) {
 void rebase_to_owner(project::Song& project, const ParamOwnerKey& key, ParamManager& manager) {
 	const std::optional<project::OwnerId> owner = baseline_owner_of(project, key);
 	each_collection(manager, [&](ParamCollection& collection) {
-		collection.rebaseTo(owner ? &project.baselines : nullptr, owner.value_or(project::OwnerId{}));
+		collection.rebaseTo(owner ? &project : nullptr, owner.value_or(project::OwnerId{}));
 	});
 }
 
 void frame_by_owner(project::Song& project, const ParamOwnerKey& key, ParamManager& manager) {
 	const std::optional<project::OwnerId> owner = baseline_owner_of(project, key);
 	each_collection(manager, [&](ParamCollection& collection) {
-		collection.setBaselineOwner(owner ? &project.baselines : nullptr, owner.value_or(project::OwnerId{}));
+		collection.setBaselineOwner(owner ? &project : nullptr, owner.value_or(project::OwnerId{}));
 	});
 }
 
