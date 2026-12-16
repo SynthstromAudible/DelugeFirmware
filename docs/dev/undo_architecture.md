@@ -56,7 +56,27 @@ events become writes to the note records, and an undo applies a transaction's in
     id (an output's and a drum's by their ids, a sound's slot by its `SlotAddress`, a chain by its `ChainAddress`)
     rather than holding a pointer into it. Every owner-record write says how the history holds it, in a
     `LaneWriteScope`: an edit, an undo, a recording's commit, a load, a fresh seed, a runtime-only write, or a change
-    kept out of the history; the scene specs fail on one made in none. Their undo by version pairs is step 1b-ii.
+    kept out of the history; the scene specs fail on one made in none;
+  - owner edits undo by their records' versions (P5-5 step 1b-ii):
+    - **Records of shared parts.** An output's record and a topology track are made of parts (`Part`, `PartArray`,
+      `parts()`): a write copies the record and the part it changes, sharing the rest with the version a step holds.
+    - **A step holds the versions either side.** An edit that says so (`ReversibleEdit::versioned()`) runs inside a
+      capture frame (`VersionCapture`), which notes each owner record (an output, an owner's baselines, a track) the
+      first time it is written under `LaneWrite::Edit` or `LaneWrite::RecordingCommit`. The step keeps the record's
+      version before and after (`RecordPairs`), folded into the step's newest pairs. A recording's take and the
+      render's instance commit synthesize their track pairs at the commit.
+    - **Undo is per part.** Where the record still holds the version the step left (by pointer, else by value), undo
+      puts the other back. Where a write no step holds has changed it since, undo merges part by part (`restore3`):
+      the parts the step changed go back, the others keep what was written since. Undo is refused only where a part
+      the step changed has itself changed since. A step's inverse sits beside its pairs for what no record holds: a
+      Track Link turn's lanes and cables (`BaselineLanes`), a recording's clip lists.
+    - **Projection.** After a restore the engine re-reads its copies of the record (`Output::projectRecord`, a
+      sound's slot, an effects binding, the baselines' follow), and a track's restored kit rows reach the kit through
+      the reconciler. A removed row's drum stays hibernated while a step's versions name its row
+      (`DrumHibernation::hold`), and goes with the last.
+    - **Converted:** arrangement instances, kit rows, a mod knob's CC move and a Track Link turn's baseline. A menu's
+      write of a part is still recorded by no step; the drum, slot, chain and mapping records join the parts and the
+      capture in step 2.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`, the clip-mode menu's). The rule protects against legacy menu

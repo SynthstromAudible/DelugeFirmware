@@ -27,6 +27,10 @@ void SlotRecordCase::setup(std::size_t /*n*/) {
 }
 void SlotRecordCase::block(std::size_t /*n*/) {
 }
+void OutputRecordCase::setup(std::size_t /*n*/) {
+}
+void OutputRecordCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

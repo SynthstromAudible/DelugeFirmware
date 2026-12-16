@@ -2160,6 +2160,28 @@ private:
 	int32_t value_{0};
 };
 
+/// @brief What an OutputRecordCase times.
+enum class OutputRecord : uint8_t {
+	Capture,      ///< a recorded edit's first write of a synth output's name: the record and its part copied, noted
+	UndoIdentity, ///< an undo of one output pair whose record is still at its after version: the before put back
+	UndoParts,    ///< the same after a write no step holds to another part: the parts merged back (restore3)
+};
+
+/// @brief The output record pair cases: what a step holding an output's versions either side costs to record and to
+/// undo, in a song of kSlotOutputs synth tracks.
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The undo
+/// cases make their pair in the block too (a write of the name, and for UndoParts one of the mute): compare the two.
+class OutputRecordCase {
+public:
+	explicit OutputRecordCase(OutputRecord kind) : kind_{kind} {}
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	OutputRecord kind_;
+	int32_t value_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {

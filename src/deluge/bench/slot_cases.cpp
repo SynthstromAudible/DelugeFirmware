@@ -44,7 +44,7 @@ project::Song& slot_song() {
 		auto* made = new project::Song{};
 		const project::LaneWriteScope scope{project::LaneWrite::Fresh};
 		for (uint32_t id = 1; id <= kSlotOutputs; ++id) {
-			made->output_structure.write(id)->instrument = project::InstrumentSlot{
+			made->output_structure.write(id)->instrument.write() = project::InstrumentSlot{
 			    .plugin = std::string(plugin::kDelugeInstrument.name),
 			    .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>({}),
 			};
