@@ -9,6 +9,7 @@
 #include "project/schema/note_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <array>
 #include <cstddef>
@@ -143,40 +144,31 @@ inline constexpr std::array kAlternatives{sch::Alternative{"instrument", &kInstr
                                           sch::Alternative{"audio", &kAudioClipDesc}};
 
 /// A clip's kind is its entry's: the view is the object both kinds' fields describe.
-[[nodiscard]] inline std::size_t kind_of(const void* view) {
-	return static_cast<const ConstClipView*>(view)->entry->audio ? kAudio : 0;
-}
-[[nodiscard]] inline const void* view_of(const void* view) {
-	return view;
-}
-[[nodiscard]] inline void* made_view(void* view, std::size_t /*kind*/) {
-	return view; // the list's append made the clip of its kind
+[[nodiscard]] inline std::size_t kind_of(const ConstClipView& view) {
+	return view.entry->audio ? kAudio : 0;
 }
 
-inline void for_each_clip(const void* list, sch::FunctionRef<void(const void*)> visit) {
-	const auto& song = *static_cast<const SongDocument*>(list);
+inline void for_each_clip(const SongDocument& song, sch::FunctionRef<void(const ConstClipView&)> visit) {
 	for (const SongDocument::ClipEntry& entry : song.clip_order) {
 		const ConstClipView view{&entry, &song.clips.at(entry.id),
 		                         entry.audio ? &song.audio_clips.at(entry.id) : nullptr};
-		visit(&view);
+		visit(view);
 	}
 }
 
-inline void clear_clips(void* list) {
-	auto& song = *static_cast<SongDocument*>(list);
+inline void clear_clips(SongDocument& song) {
 	song.clip_order.clear();
 	song.clips.clear();
 	song.audio_clips.clear();
 }
 
-inline sch::Appended append_clip(void* list, std::size_t /*index*/, std::size_t kind,
-                                 sch::FunctionRef<void(void*)> fill) {
-	auto& song = *static_cast<SongDocument*>(list);
+inline sch::Appended append_clip(SongDocument& song, std::size_t /*index*/, std::size_t kind,
+                                 sch::FunctionRef<void(ClipView&)> fill) {
 	SongDocument::ClipEntry entry{.audio = kind == kAudio};
 	DocClip clip;
 	DocAudioClip audio;
 	ClipView view{&entry, &clip, &audio};
-	fill(&view);
+	fill(view);
 	if (song.clips.contains(entry.id)) {
 		return sch::Appended::DuplicateId;
 	}
@@ -190,10 +182,11 @@ inline sch::Appended append_clip(void* list, std::size_t /*index*/, std::size_t 
 
 } // namespace clip_detail
 
-inline constexpr sch::VariantDesc kClipKinds{clip_detail::kAlternatives, &clip_detail::kind_of, &clip_detail::view_of,
-                                             &clip_detail::made_view};
-inline constexpr sch::ListOps kClipListOps{&clip_detail::for_each_clip, &clip_detail::clear_clips,
-                                           &clip_detail::append_clip};
+inline constexpr sch::VariantDesc kClipKinds =
+    sch::variant_ops_of<&clip_detail::kind_of, &sch::itself<ConstClipView>, &sch::itself_made<ClipView>>(
+        clip_detail::kAlternatives);
+inline constexpr sch::ListOps kClipListOps =
+    sch::list_ops_of<&clip_detail::for_each_clip, &clip_detail::clear_clips, &clip_detail::append_clip>();
 
 namespace clip_detail {
 inline constexpr sch::FieldDesc kClip = sch::value_variant(kClipKinds);

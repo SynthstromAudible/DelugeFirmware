@@ -13,6 +13,7 @@
 #include "project/schema/row_fields.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <array>
 #include <charconv>
@@ -55,57 +56,58 @@ inline void write_tree(const serialization::Value& value, sch::Writer& out) {
 	}
 }
 
-inline void write_key(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	write_tree(encode_key(*static_cast<const music::Key*>(member)), out);
+inline void write_key(const music::Key& key, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_key(key), out);
 }
-inline std::expected<void, sch::LoadError::Kind> read_key(void* member, const sch::ScalarRule& /*rule*/,
+inline std::expected<void, sch::LoadError::Kind> read_key(music::Key& key, const sch::ScalarRule& /*rule*/,
                                                           sch::Reader& in, sch::WalkContext& /*context*/) {
 	if (in.peek() != sch::Token::Record) {
 		(void)in.value();
 		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	*static_cast<music::Key*>(member) = decode_key(in.value());
+	key = decode_key(in.value());
 	return {};
 }
 
-inline void write_pitch_classes(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	write_tree(encode_pitch_classes(*static_cast<const music::PitchClassSet*>(member)), out);
+inline void write_pitch_classes(const music::PitchClassSet& set, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_pitch_classes(set), out);
 }
-inline std::expected<void, sch::LoadError::Kind> read_pitch_classes(void* member, const sch::ScalarRule& /*rule*/,
-                                                                    sch::Reader& in, sch::WalkContext& /*context*/) {
+inline std::expected<void, sch::LoadError::Kind> read_pitch_classes(music::PitchClassSet& set,
+                                                                    const sch::ScalarRule& /*rule*/, sch::Reader& in,
+                                                                    sch::WalkContext& /*context*/) {
 	if (in.peek() != sch::Token::List) {
 		(void)in.value();
 		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	*static_cast<music::PitchClassSet*>(member) = decode_pitch_classes(in.value());
+	set = decode_pitch_classes(in.value());
 	return {};
 }
 
-inline void write_scale_ids(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	write_tree(encode_scale_ids(*static_cast<const music::ScaleSet*>(member), music::built_in_scales()), out);
+inline void write_scale_ids(const music::ScaleSet& scales, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	write_tree(encode_scale_ids(scales, music::built_in_scales()), out);
 }
-inline std::expected<void, sch::LoadError::Kind> read_scale_ids(void* member, const sch::ScalarRule& /*rule*/,
-                                                                sch::Reader& in, sch::WalkContext& /*context*/) {
+inline std::expected<void, sch::LoadError::Kind> read_scale_ids(music::ScaleSet& scales,
+                                                                const sch::ScalarRule& /*rule*/, sch::Reader& in,
+                                                                sch::WalkContext& /*context*/) {
 	if (in.peek() != sch::Token::List) {
 		(void)in.value();
 		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	*static_cast<music::ScaleSet*>(member) = decode_scale_ids(in.value(), music::built_in_scales());
+	scales = decode_scale_ids(in.value(), music::built_in_scales());
 	return {};
 }
 
 } // namespace settings_detail
 
 /// @brief A key as {`tuning`, `root`, `mode`: [pitch classes]}; another tuning reads as the new-song key.
-inline constexpr sch::ScalarCodec kKeyCodec{
-    .form = "key", .write = &settings_detail::write_key, .read = &settings_detail::read_key};
+inline constexpr sch::ScalarCodec kKeyCodec =
+    sch::scalar_codec_of<&settings_detail::write_key, &settings_detail::read_key>("key");
 /// @brief A note set as a list of its pitch classes, ascending.
-inline constexpr sch::ScalarCodec kPitchClassesCodec{.form = "pitchClasses",
-                                                     .write = &settings_detail::write_pitch_classes,
-                                                     .read = &settings_detail::read_pitch_classes};
+inline constexpr sch::ScalarCodec kPitchClassesCodec =
+    sch::scalar_codec_of<&settings_detail::write_pitch_classes, &settings_detail::read_pitch_classes>("pitchClasses");
 /// @brief A set of the built-in scales as a list of their ids; an id no built-in scale has is ignored.
-inline constexpr sch::ScalarCodec kScaleIdsCodec{
-    .form = "scaleIds", .write = &settings_detail::write_scale_ids, .read = &settings_detail::read_scale_ids};
+inline constexpr sch::ScalarCodec kScaleIdsCodec =
+    sch::scalar_codec_of<&settings_detail::write_scale_ids, &settings_detail::read_scale_ids>("scaleIds");
 
 inline constexpr std::array<std::string_view, 3> kReverbModelWords{"freeverb", "mutable", "digital"};
 static_assert(kReverbModelWords.size() == std::to_underlying(ReverbModel::DIGITAL) + 1);

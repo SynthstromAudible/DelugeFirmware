@@ -28,7 +28,7 @@ struct Overloaded : Fs... {
 template <typename R>
 Value document(std::string_view kind, sch::Schema<R> schema, const R& record, std::string_view firmware,
                const schema::CleanContext& context) {
-	return make_clean_document(kind, firmware, sch::encode(schema, record, &context));
+	return make_clean_document(kind, firmware, sch::encode(schema, record, context));
 }
 
 template <typename R>
@@ -36,7 +36,7 @@ std::expected<sch::Loaded<R>, sch::LoadError> read_document(const Value& root, s
                                                             sch::Schema<R> schema, const CodecPlugins& plugins) {
 	// A decode takes each plugin node's own tick magnitude; the context's is for writing.
 	const schema::CleanContext context{&plugins, 0};
-	return read_clean_document(root, kind, schema, &context);
+	return read_clean_document(root, kind, schema, sch::WalkContext{context});
 }
 
 } // namespace

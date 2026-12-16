@@ -10,6 +10,7 @@
 #include "project/note_probability.h"
 #include "project/schema/row_fields.h"
 #include "project/timeline_limits.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <algorithm>
 #include <array>
@@ -42,91 +43,92 @@ read_clamped(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& con
 }
 
 /// The probability: the byte's low 7 bits. Reading it keeps the follow-previous bit.
-inline void write_probability(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(*static_cast<const uint8_t*>(member) & ~kFollowPreviousProbability);
+inline void write_probability(const uint8_t& byte, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(byte & ~kFollowPreviousProbability);
 }
-inline std::expected<void, sch::LoadError::Kind> read_probability(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_probability(uint8_t& byte, const sch::ScalarRule& rule,
                                                                   sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t chance) {
-		auto& byte = *static_cast<uint8_t*>(member);
 		byte = static_cast<uint8_t>((byte & kFollowPreviousProbability) | chance);
 	});
 }
 
 /// Whether the note follows the previous roll at its probability: the byte's bit 7.
-inline void write_follows_previous(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.boolean((*static_cast<const uint8_t*>(member) & kFollowPreviousProbability) != 0);
+inline void write_follows_previous(const uint8_t& byte, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.boolean((byte & kFollowPreviousProbability) != 0);
 }
-inline std::expected<void, sch::LoadError::Kind> read_follows_previous(void* member, const sch::ScalarRule& /*rule*/,
+inline std::expected<void, sch::LoadError::Kind> read_follows_previous(uint8_t& byte, const sch::ScalarRule& /*rule*/,
                                                                        sch::Reader& in, sch::WalkContext& /*context*/) {
 	const std::optional<bool> follows = in.boolean();
 	if (!follows) {
 		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
-	auto& byte = *static_cast<uint8_t*>(member);
 	byte = static_cast<uint8_t>(*follows ? byte | kFollowPreviousProbability : byte & ~kFollowPreviousProbability);
 	return {};
 }
 
 /// The iterance's divisor: the packed value's high byte. Reading it keeps the steps.
-inline void write_iterance_divisor(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(*static_cast<const uint16_t*>(member) >> 8);
+inline void write_iterance_divisor(const uint16_t& packed, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(packed >> 8);
 }
-inline std::expected<void, sch::LoadError::Kind> read_iterance_divisor(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_iterance_divisor(uint16_t& packed, const sch::ScalarRule& rule,
                                                                        sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t divisor) {
-		auto& packed = *static_cast<uint16_t*>(member);
 		packed = static_cast<uint16_t>((packed & 0x00FF) | (divisor << 8));
 	});
 }
 
 /// The iterance's steps: the packed value's low byte, one bit per repeat that plays. Reading it keeps the divisor.
-inline void write_iterance_steps(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(*static_cast<const uint16_t*>(member) & 0x00FF);
+inline void write_iterance_steps(const uint16_t& packed, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(packed & 0x00FF);
 }
-inline std::expected<void, sch::LoadError::Kind> read_iterance_steps(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_iterance_steps(uint16_t& packed, const sch::ScalarRule& rule,
                                                                      sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t steps) {
-		auto& packed = *static_cast<uint16_t*>(member);
 		packed = static_cast<uint16_t>((packed & 0xFF00) | steps);
 	});
 }
 
 /// The anchor marker's stored byte (AnchorMarker::byte), as a number.
-inline void write_anchor(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.integer(static_cast<const music::AnchorMarker*>(member)->byte());
+inline void write_anchor(const music::AnchorMarker& anchor, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(anchor.byte());
 }
-inline std::expected<void, sch::LoadError::Kind> read_anchor(void* member, const sch::ScalarRule& rule, sch::Reader& in,
-                                                             sch::WalkContext& context) {
+inline std::expected<void, sch::LoadError::Kind> read_anchor(music::AnchorMarker& anchor, const sch::ScalarRule& rule,
+                                                             sch::Reader& in, sch::WalkContext& context) {
 	return read_clamped(rule, in, context).transform([&](int64_t stored) {
-		*static_cast<music::AnchorMarker*>(member) = music::AnchorMarker::from_byte(static_cast<int8_t>(stored));
+		anchor = music::AnchorMarker::from_byte(static_cast<int8_t>(stored));
 	});
 }
 
 /// The anchor marker as an optional field: present when the note is marked, absent (derived) when not, so only the
 /// few marked notes carry it.
-inline constexpr sch::OptionalOps kAnchorOptional{
-    .has_value = [](const void* member) { return !static_cast<const music::AnchorMarker*>(member)->is_derived(); },
-    .value = [](const void* member) -> const void* { return member; },
-    .emplace = [](void* member) -> void* { return member; },
-    .reset = [](void* member) { *static_cast<music::AnchorMarker*>(member) = music::AnchorMarker::derived(); },
-};
+[[nodiscard]] inline bool anchor_marked(const music::AnchorMarker& anchor) {
+	return !anchor.is_derived();
+}
+[[nodiscard]] inline music::AnchorMarker& anchor_to_mark(music::AnchorMarker& anchor) {
+	return anchor;
+}
+inline void anchor_unmark(music::AnchorMarker& anchor) {
+	anchor = music::AnchorMarker::derived();
+}
+inline constexpr sch::OptionalOps kAnchorOptional =
+    sch::optional_ops_of<&anchor_marked, &sch::itself<music::AnchorMarker>, &anchor_to_mark, &anchor_unmark>();
 
 } // namespace note_detail
 
-inline constexpr sch::ScalarCodec kAnchorCodec{
-    .form = "integer", .write = &note_detail::write_anchor, .read = &note_detail::read_anchor};
+inline constexpr sch::ScalarCodec kAnchorCodec =
+    sch::scalar_codec_of<&note_detail::write_anchor, &note_detail::read_anchor>("integer");
 inline constexpr sch::FieldDesc kAnchorValue =
     sch::value_with<music::AnchorMarker>(kAnchorCodec, {.min = -128, .max = 127});
 
-inline constexpr sch::ScalarCodec kProbabilityCodec{
-    .form = "integer", .write = &note_detail::write_probability, .read = &note_detail::read_probability};
-inline constexpr sch::ScalarCodec kFollowPreviousCodec{
-    .form = "bool", .write = &note_detail::write_follows_previous, .read = &note_detail::read_follows_previous};
-inline constexpr sch::ScalarCodec kIteranceDivisorCodec{
-    .form = "integer", .write = &note_detail::write_iterance_divisor, .read = &note_detail::read_iterance_divisor};
-inline constexpr sch::ScalarCodec kIteranceStepsCodec{
-    .form = "integer", .write = &note_detail::write_iterance_steps, .read = &note_detail::read_iterance_steps};
+inline constexpr sch::ScalarCodec kProbabilityCodec =
+    sch::scalar_codec_of<&note_detail::write_probability, &note_detail::read_probability>("integer");
+inline constexpr sch::ScalarCodec kFollowPreviousCodec =
+    sch::scalar_codec_of<&note_detail::write_follows_previous, &note_detail::read_follows_previous>("bool");
+inline constexpr sch::ScalarCodec kIteranceDivisorCodec =
+    sch::scalar_codec_of<&note_detail::write_iterance_divisor, &note_detail::read_iterance_divisor>("integer");
+inline constexpr sch::ScalarCodec kIteranceStepsCodec =
+    sch::scalar_codec_of<&note_detail::write_iterance_steps, &note_detail::read_iterance_steps>("integer");
 
 namespace note_detail {
 

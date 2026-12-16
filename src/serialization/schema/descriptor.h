@@ -114,10 +114,6 @@ struct PluginOps {
 	PluginRead (*read)(void* member, const Value& node, WalkContext& context) = nullptr;
 };
 
-/// @brief A tag per member type, so that a lookup can tell a scalar field's member type whatever its codec.
-template <typename T>
-inline constexpr char kTypeTag = 0;
-
 struct ScalarShape {
 	const ScalarCodec* codec{nullptr};
 	ScalarRule rule{};

@@ -14,6 +14,7 @@
 #include "project/schema/values_schema.h"
 #include "project/structure_codec.h"
 #include "serialization/schema/containers.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <array>
 #include <cstddef>
@@ -30,20 +31,18 @@ namespace deluge::serialization::schema::detail {
 template <typename V>
 struct ListTraits<project::PartArray<V>> {
 	using C = project::PartArray<V>;
-	static void for_each(const void* list, FunctionRef<void(const void*)> visit) {
-		for (const V& item : *static_cast<const C*>(list)) {
-			visit(&item);
+	static void for_each(const C& array, FunctionRef<void(const V&)> visit) {
+		for (const V& item : array) {
+			visit(item);
 		}
 	}
-	static void clear(void* list) { static_cast<C*>(list)->clear(); }
-	static Appended append(void* list, std::size_t /*index*/, std::size_t /*alternative*/,
-	                       FunctionRef<void(void*)> fill) {
-		auto& array = *static_cast<C*>(list);
+	static void clear(C& array) { array.clear(); }
+	static Appended append(C& array, std::size_t /*index*/, std::size_t /*alternative*/, FunctionRef<void(V&)> fill) {
 		array.push_back(V{});
-		fill(&array.write(array.size() - 1));
+		fill(array.write(array.size() - 1));
 		return Appended::Yes;
 	}
-	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
+	static constexpr ListOps kOps = list_ops_of<&for_each, &clear, &append>();
 };
 
 } // namespace deluge::serialization::schema::detail
@@ -178,37 +177,28 @@ inline constexpr std::array kDrumAlternatives{sch::Alternative{"sound", &kSoundD
                                               sch::Alternative{"gateOutput", &kGateDrumDesc}};
 inline constexpr std::array kDrumTypes{DrumType::SOUND, DrumType::MIDI, DrumType::GATE};
 
-[[nodiscard]] inline std::size_t drum_kind(const void* view) {
-	return static_cast<std::size_t>(static_cast<const ConstDrumView*>(view)->drum->drum_type);
-}
-[[nodiscard]] inline const void* same_view(const void* view) {
-	return view;
-}
-[[nodiscard]] inline void* made_view(void* view, std::size_t /*kind*/) {
-	return view; // the list's append made the item of its kind
+[[nodiscard]] inline std::size_t drum_kind(const ConstDrumView& view) {
+	return static_cast<std::size_t>(view.drum->drum_type);
 }
 
-inline void for_each_drum(const void* list, sch::FunctionRef<void(const void*)> visit) {
-	const auto& kit = *static_cast<const ConstOutputView*>(list);
+inline void for_each_drum(const ConstOutputView& kit, sch::FunctionRef<void(const ConstDrumView&)> visit) {
 	for (const SongDocument::DrumEntry& entry : kit.entry->drums) {
 		const ConstDrumView view{&entry, &kit.drums->at(entry.id)};
-		visit(&view);
+		visit(view);
 	}
 }
-inline void clear_drums(void* list) {
-	auto& kit = *static_cast<OutputView*>(list);
+inline void clear_drums(OutputView& kit) {
 	for (const SongDocument::DrumEntry& entry : kit.entry->drums) {
 		kit.drums->erase(entry.id);
 	}
 	kit.entry->drums.clear();
 }
-inline sch::Appended append_drum(void* list, std::size_t /*index*/, std::size_t kind,
-                                 sch::FunctionRef<void(void*)> fill) {
-	auto& kit = *static_cast<OutputView*>(list);
+inline sch::Appended append_drum(OutputView& kit, std::size_t /*index*/, std::size_t kind,
+                                 sch::FunctionRef<void(DrumView&)> fill) {
 	SongDocument::DrumEntry entry{.element = std::string{kDrumAlternatives[kind].word}};
 	DocDrum drum{.drum_type = kDrumTypes[kind]};
 	DrumView view{&entry, &drum};
-	fill(&view);
+	fill(view);
 	if (kit.drums->contains(entry.id)) {
 		return sch::Appended::DuplicateId;
 	}
@@ -219,10 +209,11 @@ inline sch::Appended append_drum(void* list, std::size_t /*index*/, std::size_t 
 
 } // namespace output_detail
 
-inline constexpr sch::VariantDesc kDrumKinds{output_detail::kDrumAlternatives, &output_detail::drum_kind,
-                                             &output_detail::same_view, &output_detail::made_view};
-inline constexpr sch::ListOps kDrumListOps{&output_detail::for_each_drum, &output_detail::clear_drums,
-                                           &output_detail::append_drum};
+inline constexpr sch::VariantDesc kDrumKinds =
+    sch::variant_ops_of<&output_detail::drum_kind, &sch::itself<ConstDrumView>, &sch::itself_made<DrumView>>(
+        output_detail::kDrumAlternatives);
+inline constexpr sch::ListOps kDrumListOps =
+    sch::list_ops_of<&output_detail::for_each_drum, &output_detail::clear_drums, &output_detail::append_drum>();
 
 namespace output_detail {
 
@@ -352,44 +343,44 @@ inline constexpr std::array kOutputAlternatives{
     sch::Alternative{"cvChannel", &kCvOutputDesc},
 };
 
-[[nodiscard]] inline std::size_t output_kind(const void* view) {
-	const std::string& element = static_cast<const ConstOutputView*>(view)->entry->element;
+[[nodiscard]] inline std::size_t output_kind(const ConstOutputView& view) {
+	const std::string& element = view.entry->element;
 	const auto kind = std::ranges::find(kOutputAlternatives, std::string_view{element}, &sch::Alternative::word);
 	return static_cast<std::size_t>(kind - kOutputAlternatives.begin());
 }
 
 } // namespace output_detail
 
-inline constexpr sch::VariantDesc kOutputKinds{output_detail::kOutputAlternatives, &output_detail::output_kind,
-                                               &output_detail::same_view, &output_detail::made_view};
+inline constexpr sch::VariantDesc kOutputKinds =
+    sch::variant_ops_of<&output_detail::output_kind, &sch::itself<ConstOutputView>, &sch::itself_made<OutputView>>(
+        output_detail::kOutputAlternatives);
 
 /// @brief The output list over a document with `output_order`, `outputs` and `drums` (a SongDocument, a preset).
 /// @tparam Document The document type.
 /// @tparam Capacity The most outputs it holds.
 template <typename Document, std::size_t Capacity = std::numeric_limits<std::size_t>::max()>
 struct OutputList {
-	static void for_each(const void* list, sch::FunctionRef<void(const void*)> visit) {
-		const auto& document = *static_cast<const Document*>(list);
+	static void for_each(const Document& document, sch::FunctionRef<void(const ConstOutputView&)> visit) {
 		for (const SongDocument::OutputEntry& entry : document.output_order) {
 			const ConstOutputView view{&entry, &document.outputs.at(entry.id), &document.drums};
-			visit(&view);
+			visit(view);
 		}
 	}
-	static void clear(void* list) {
-		auto& document = *static_cast<Document*>(list);
+	static void clear(Document& document) {
 		document.output_order.clear();
 		document.outputs.clear();
 		document.drums.clear();
 	}
-	static sch::Appended append(void* list, std::size_t index, std::size_t kind, sch::FunctionRef<void(void*)> fill) {
+	static sch::Appended append(Document& document, std::size_t index, std::size_t kind,
+	                            sch::FunctionRef<void(OutputView&)> fill) {
 		if (index >= Capacity) {
 			return sch::Appended::Full;
 		}
-		auto& document = *static_cast<Document*>(list);
-		SongDocument::OutputEntry entry{.element = std::string{output_detail::kOutputAlternatives[kind].word}};
+		SongDocument::OutputEntry entry{
+		    .id = 0, .element = std::string{output_detail::kOutputAlternatives[kind].word}, .drums = {}};
 		DocOutput output = new_output(entry.element);
 		OutputView view{&entry, &output, &document.drums};
-		fill(&view);
+		fill(view);
 		if (document.outputs.contains(entry.id)) {
 			return sch::Appended::DuplicateId;
 		}
@@ -397,7 +388,7 @@ struct OutputList {
 		document.output_order.push_back(std::move(entry));
 		return sch::Appended::Yes;
 	}
-	static constexpr sch::ListOps kOps{&for_each, &clear, &append, Capacity};
+	static constexpr sch::ListOps kOps = sch::list_ops_of<&for_each, &clear, &append>(Capacity);
 };
 
 /// @brief An output item: a record of the output's kind.

@@ -138,7 +138,7 @@ describe clean_codec("the clean format's envelope", ${
 		const schema::CleanContext clean{&plugins(), 1};
 		for (uint32_t seed = 1; seed <= 100; ++seed) {
 			const auto checked = sch::test::round_trip(schema::kSongSchema,
-			    sch::test::Generator{seed}.record(schema::kSongDesc), &clean);
+			    sch::test::Generator{seed}.record(schema::kSongDesc), clean);
 			expect(checked.error_or(std::string{})).to_equal(std::string{});
 		}
 	});

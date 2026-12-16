@@ -23,6 +23,7 @@
 #include "project/schema/mapping_schema.h"
 #include "project/schema/param_target_schema.h"
 #include "serialization/schema/fields.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <algorithm>
 #include <array>
@@ -43,8 +44,7 @@ inline constexpr std::array<std::string_view, 3> kChannelWords{"lowerZone", "upp
 static_assert(kChannelWords.size() == kFollowChannel - kLowerZoneChannel + 1);
 
 /// Writes a channel 0 to 15 as 1 to 16, and one past them as its word.
-inline void write_channel(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	const uint8_t channel = *static_cast<const uint8_t*>(member);
+inline void write_channel(const uint8_t& channel, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
 	if (channel < kLowerZoneChannel) {
 		out.integer(channel + 1);
 		return;
@@ -53,9 +53,8 @@ inline void write_channel(const void* member, const sch::ScalarRule& /*rule*/, s
 }
 
 /// Reads 1 to 16 (clamped, with a note) or a word up to the rule's max (else noted and left as it was).
-inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_channel(uint8_t& channel, const sch::ScalarRule& rule,
                                                               sch::Reader& in, sch::WalkContext& context) {
-	auto& channel = *static_cast<uint8_t*>(member);
 	if (in.peek() == sch::Token::Text) {
 		const std::optional<std::string> word = in.text();
 		const auto* const named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
@@ -80,7 +79,7 @@ inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, cons
 }
 
 /// A channel: 1 to 16, or a word.
-inline constexpr sch::ScalarCodec kChannelCodec{.form = "channel", .write = &write_channel, .read = &read_channel};
+inline constexpr sch::ScalarCodec kChannelCodec = sch::scalar_codec_of<&write_channel, &read_channel>("channel");
 
 inline constexpr std::array<std::string_view, 3> kControlTypeWords{"note", "cc", "programChange"};
 static_assert(kControlTypeWords.size() == std::to_underlying(MidiControlType::ProgramChange) + 1);

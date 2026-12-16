@@ -42,8 +42,8 @@ SongDocument legacy(std::string_view xml) {
 
 SongDocument through_clean(const SongDocument& song) {
 	const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
-	const Value written = sch::encode(kOutputsOnly, song, &clean);
-	return sch::decode(kOutputsOnly, *parse_json(write_json(written)), &clean)->value;
+	const Value written = sch::encode(kOutputsOnly, song, clean);
+	return sch::decode(kOutputsOnly, *parse_json(write_json(written)), clean)->value;
 }
 } // namespace
 
@@ -71,7 +71,7 @@ describe output_schema("the outputs' schema", ${
 	it("writes each output as a record of its kind, an instrument as its plugin node", _ {
 		const SongDocument song = legacy(R"(<song><instruments><sound id="1" presetName="LEAD"><osc1 type="square"/></sound></instruments></song>)");
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
-		const Value written = sch::encode(kOutputsOnly, song, &clean);
+		const Value written = sch::encode(kOutputsOnly, song, clean);
 		const Value& sound = written.find("outputs")->items()[0];
 		expect(sound.find("kind")->str()).to_equal(std::string{"sound"});
 		expect(sound.find("instrument")->find("plugin")->str()).to_equal(std::string{"deluge.instrument"});
@@ -83,7 +83,7 @@ describe output_schema("the outputs' schema", ${
 	it("decodes an instrument whose state comes before its plugin id", _ {
 		const SongDocument song = legacy(R"(<song><instruments><sound id="1" presetName="LEAD"><osc1 type="square"/></sound></instruments></song>)");
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
-		const Value written = sch::encode(kOutputsOnly, song, &clean);
+		const Value written = sch::encode(kOutputsOnly, song, clean);
 		const Value& slot = *written.find("outputs")->items()[0].find("instrument");
 		Value reordered = Value::make_map();
 		for (const auto& [key, value] : slot.entries()) {
@@ -98,7 +98,7 @@ describe output_schema("the outputs' schema", ${
 		outputs.append(sound);
 		Value root = Value::make_map();
 		root.set("outputs", outputs);
-		const auto back = sch::decode(kOutputsOnly, *parse_json(write_json(root)), &clean);
+		const auto back = sch::decode(kOutputsOnly, *parse_json(write_json(root)), clean);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 		expect(back->value.outputs.at(1).instrument->state.has_value()).to_be_true();
 		expect(back->value.outputs.at(1).instrument).to_equal(song.outputs.at(1).instrument);
@@ -108,11 +108,11 @@ describe output_schema("the outputs' schema", ${
 		const CleanContext clean{&plugins(), 1};
 		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [{"kind": "sound", "id": 1,
 		    "instrument": {"plugin": "acme.synth", "routing": {"sideChainSend": 0, "midiChannel": null, "midiNote": null},
-		                   "state": {"version": 3, "tickMagnitude": 1, "entries": {"wobble": 9}}}}]})"), &clean);
+		                   "state": {"version": 3, "tickMagnitude": 1, "entries": {"wobble": 9}}}}]})"), clean);
 		expect(back).to_have_value();
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::PluginStateKept, "outputs/0/instrument/state"}});
-		const Value again = sch::encode(kOutputsOnly, back->value, &clean);
+		const Value again = sch::encode(kOutputsOnly, back->value, clean);
 		const Value& state = *again.find("outputs")->items()[0].find("instrument")->find("state");
 		expect(state.find("entries")->find("wobble")->str()).to_equal(std::string{"9"});
 	});
@@ -121,14 +121,14 @@ describe output_schema("the outputs' schema", ${
 		const CleanContext clean{&plugins(), 1};
 		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [
 		    {"kind": "kit", "id": 1, "drums": [{"kind": "gateOutput", "id": 5}]},
-		    {"kind": "kit", "id": 2, "drums": [{"kind": "gateOutput", "id": 5}]}]})"), &clean);
+		    {"kind": "kit", "id": 2, "drums": [{"kind": "gateOutput", "id": 5}]}]})"), clean);
 		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DuplicateId, "outputs/1/drums/0"});
 	});
 
 	it("round-trips generated outputs", _ {
 		const CleanContext clean{&plugins(), 1};
 		for (uint32_t seed = 1; seed <= 200; ++seed) {
-			const auto checked = sch::test::round_trip(kOutputsOnly, sch::test::Generator{seed}.record(kOutputsOnlyDesc), &clean);
+			const auto checked = sch::test::round_trip(kOutputsOnly, sch::test::Generator{seed}.record(kOutputsOnlyDesc), clean);
 			expect(checked.error_or(std::string{})).to_equal(std::string{});
 		}
 	});

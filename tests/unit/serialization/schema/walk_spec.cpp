@@ -75,7 +75,7 @@ describe walk("the generic walk", ${
 	it("keeps a field's value for an unknown word, and notes where", _ {
 		Panel onto;
 		onto.colour = Colour::GREEN;
-		const auto back = decode(kPanelSchema, json(R"({"colour": "purple"})"), nullptr, onto);
+		const auto back = decode(kPanelSchema, json(R"({"colour": "purple"})"), onto);
 		expect(back->value.colour).to_equal(Colour::GREEN);
 		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::UnknownWord, "colour"}});
 	});
