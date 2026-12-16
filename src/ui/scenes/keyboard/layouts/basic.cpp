@@ -2,11 +2,19 @@
 
 #include "base/divide.h"
 #include "base/notify/notice_queue.h"
+#include "music/pitch.h"
+#include "music/pitch_class_set.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace deluge::ui::scenes::keyboard {
 

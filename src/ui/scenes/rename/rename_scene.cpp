@@ -20,15 +20,22 @@
 
 #include "ui/scenes/rename/rename_scene.h"
 
+#include "serialization/value.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/rename.h"
 
 #include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 
 #include "gui/l10n/strings.h"
@@ -37,9 +44,16 @@
 #include "project/midi_command.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <utility>
 
 namespace deluge::ui::scenes::rename {

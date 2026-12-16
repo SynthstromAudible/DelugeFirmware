@@ -20,6 +20,9 @@
 ///        the exported root span. The `Node` literals are in `sound_osc.h`.
 
 #include "ui/scenes/menu/nodes/sound_osc.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/l10n_bridge.h"
@@ -29,6 +32,7 @@
 #include "ui/scenes/profile.h"
 
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
@@ -36,6 +40,9 @@
 #include "instruments/classic/words.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>

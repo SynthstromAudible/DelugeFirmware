@@ -25,6 +25,7 @@
 #include "ui/scenes/menu/context.h"
 
 #include "serialization/value.h"
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

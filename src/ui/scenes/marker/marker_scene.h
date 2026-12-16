@@ -84,19 +84,24 @@
 ///          its port is `InputLowering::set_sd_busy`, which is not an `Action` and is not this scene's to file.
 
 #include "project/sample_marker.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/grid/tween.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/marker.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/markers.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/grid/zoom_transition.h"
@@ -104,6 +109,7 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <array>
 #include <cstdint>

@@ -28,6 +28,7 @@
 #include "plugin/types/sync.h"
 #include "serialization/value.h"
 
+#include <span>
 #include <string>
 #include <string_view>
 

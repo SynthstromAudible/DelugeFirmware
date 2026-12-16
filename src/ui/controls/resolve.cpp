@@ -16,10 +16,17 @@
  */
 
 #include "ui/controls/resolve.h"
+#include "plugin/types/remote_controls.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::controls {
 

@@ -1,4 +1,7 @@
 #include "ui/views/grid/performance.h"
+#include "ui/widgets/grid/frame.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

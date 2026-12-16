@@ -1,8 +1,18 @@
 /// @file
 /// @brief The instrument clip scene's pads: the row facts at the scene's scroll and zoom, as the grid views take them.
 
+#include "project/device_settings.h"
+#include "project/note_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
+#include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/clip_composite.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/scenes/services/global_controls.h"
@@ -10,11 +20,21 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/note_grid.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/row_collapse.h"
 
 #include <algorithm>
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <variant>
 

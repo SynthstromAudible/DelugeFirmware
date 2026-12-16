@@ -141,10 +141,14 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <cstdint>
 #include <optional>

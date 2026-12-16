@@ -19,6 +19,9 @@
 /// @brief The members of the three sample items. See `nodes/sample.h`.
 
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/browser/browser_kind.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/browser/browser_scene.h" // FileBrowserItem::on_focus opens this
@@ -33,7 +36,10 @@
 #include "project/sample_marker.h"
 
 #include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
+#include <cstdint>
 #include <utility>
 
 namespace deluge::ui::scenes::menu::nodes {

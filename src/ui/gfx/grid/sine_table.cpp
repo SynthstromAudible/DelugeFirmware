@@ -1,4 +1,5 @@
 #include "ui/gfx/grid/sine_table.h"
+#include <cstdint>
 
 namespace deluge::ui::gfx::grid {
 

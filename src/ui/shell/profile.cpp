@@ -1,4 +1,7 @@
 #include "ui/shell/profile.h"
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::shell {
 

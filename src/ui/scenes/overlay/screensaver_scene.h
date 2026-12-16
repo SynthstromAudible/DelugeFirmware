@@ -61,6 +61,8 @@
 
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "ui/widgets/oled/rainfall.h"

@@ -3,6 +3,9 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/style.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::shell {
 

@@ -21,6 +21,12 @@
 
 #include "ui/scenes/menu/nodes/sound_fx.h"
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/column_drawings.h"
 
 #include <algorithm>
@@ -39,10 +45,16 @@
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/widgets/oled/columns.h"
 
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 

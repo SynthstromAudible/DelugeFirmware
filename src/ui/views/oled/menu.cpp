@@ -1,8 +1,19 @@
 #include "ui/views/oled/menu.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/column_drawings.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/values.h"
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::views::oled {
 

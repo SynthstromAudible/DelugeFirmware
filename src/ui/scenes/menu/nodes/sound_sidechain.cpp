@@ -23,8 +23,11 @@
 
 #include "plugin/types/rate_tables.h"
 #include "plugin/types/sync.h"
+#include "ui/scenes/menu/node.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

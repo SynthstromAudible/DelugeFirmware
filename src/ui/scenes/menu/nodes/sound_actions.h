@@ -48,7 +48,9 @@
 ///       otherwise latches `soundEditor.selectedNoteRow`. The refusal is already what `context_for` resolves to
 ///       `MenuContext::resolved == false`; the latch is the UI state above.
 
+#include "gui/l10n/strings.h"
 #include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h" // kResetParamValuesItem
@@ -57,7 +59,10 @@
 #include "ui/scenes/menu/nodes/sound_osc.h" // sample0_recorder, sample1_recorder
 #include "ui/scenes/menu/relevance.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

@@ -1,12 +1,17 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace deluge::ui::scenes::bind {
 

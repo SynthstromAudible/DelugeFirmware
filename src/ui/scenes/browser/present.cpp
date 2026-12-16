@@ -6,10 +6,16 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/grid/favourites.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/oled/browser.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>

@@ -16,7 +16,9 @@
  */
 
 #include "ui/controls/section.h"
+#include "ui/controls/knob_focus.h"
 
+#include <cstdint>
 #include <utility>
 #include <variant>
 

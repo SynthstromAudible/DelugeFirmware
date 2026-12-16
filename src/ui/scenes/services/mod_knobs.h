@@ -65,8 +65,11 @@
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
 #include "effects/state.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
+#include "project/owner_plugin.h"
 #include "project/param_notices.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -74,6 +77,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_target.h"
 
+#include "ui/shell/scene.h"
 #include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
@@ -85,6 +89,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <utility>
 
 namespace deluge::ui::scenes::bind {
 struct Ports;

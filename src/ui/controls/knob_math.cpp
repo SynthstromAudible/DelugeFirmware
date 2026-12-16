@@ -16,8 +16,12 @@
  */
 
 #include "ui/controls/knob_math.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "project/param_address.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 
 namespace deluge::ui::controls {

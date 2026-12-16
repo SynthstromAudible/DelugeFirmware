@@ -1,7 +1,15 @@
 #include "ui/shell/leds.h"
 
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::ui::shell {

@@ -21,12 +21,24 @@
 #include "ui/scenes/menu/page_buttons.h"
 
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 
 #include "base/notify/notice_queue.h"
 
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/value_session.h"
+#include "ui/scenes/menu/walk.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/oled/columns.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::ui::scenes::menu {

@@ -1,4 +1,5 @@
 #include "ui/widgets/core/repaint_gate.h"
+#include <cstdint>
 
 namespace deluge::ui::widgets::core {
 

@@ -19,6 +19,10 @@
 /// @brief `EditNameItem`'s three members. See `nodes/edit_name.h`.
 
 #include "ui/scenes/menu/nodes/edit_name.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/menu/menu_scene.h"
@@ -26,6 +30,8 @@
 #include "ui/scenes/rename/rename_scene.h"
 
 #include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
 namespace deluge::ui::scenes::menu::nodes {

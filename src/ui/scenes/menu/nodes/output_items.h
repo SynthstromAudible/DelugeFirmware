@@ -78,11 +78,14 @@
 ///     widget that would replace it. A name too wide for the panel is left-aligned and clipped, which is what legacy
 ///     draws on the first frame anyway.
 
+#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 
 #include "serialization/value.h"
 #include "ui/views/oled/menu_output_source.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 
 #include <cstdint>
 #include <optional>

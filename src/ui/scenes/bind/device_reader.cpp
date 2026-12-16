@@ -1,8 +1,12 @@
 #include "ui/scenes/bind/device_reader.h"
 
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
 
 #include <cassert>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace deluge::ui::scenes::bind {
 

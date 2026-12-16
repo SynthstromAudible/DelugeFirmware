@@ -58,16 +58,26 @@
 ///
 #include "base/error.h"
 #include "project/device_settings.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/shortcut_blink.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text_edit.h"
 
@@ -89,6 +99,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::scenes::browser {
 

@@ -1,13 +1,20 @@
 /// @file
 /// @brief The chord column and the two chord memory columns (the clip's and the song's).
 
+#include "project/keyboard_state.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "ui/scenes/keyboard/columns/columns.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 
 namespace deluge::ui::scenes::keyboard {

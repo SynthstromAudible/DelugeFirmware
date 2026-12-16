@@ -30,10 +30,14 @@
 ///       `ui/scenes/context_menu/` into every table that names an item. The numbering is pinned by
 ///       `static_assert` in the one translation unit that sees both (`context_menu_items.cpp`).
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
 
 #include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 

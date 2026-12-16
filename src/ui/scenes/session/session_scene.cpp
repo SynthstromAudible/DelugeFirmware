@@ -1,6 +1,16 @@
 #include "ui/scenes/session/session_scene.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "base/notify/notice_queue.h"
@@ -18,8 +28,13 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::scenes::session {
 

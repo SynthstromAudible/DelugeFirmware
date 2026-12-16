@@ -1,4 +1,6 @@
 #include "ui/scenes/services/record_arming.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::services {
 

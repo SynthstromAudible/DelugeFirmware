@@ -25,6 +25,7 @@
 /// exactly why the settings root's `MenuContext` has a null `params` and a null `sound`.
 
 #include "ui/scenes/menu/nodes/settings.h"
+#include "gui/l10n/strings.h"
 #include "music/western/spelling.h"
 #include "project/song.h"
 
@@ -35,8 +36,10 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h" // MenuState, kMenuDepth -- for the CustomItems below
-#include "ui/scenes/profile.h"         // deluge_profile() -- ditto
-#include "ui/scenes/registry.h"        // menu_scene()
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/nodes/detail.h"
+#include "ui/scenes/profile.h"  // deluge_profile() -- ditto
+#include "ui/scenes/registry.h" // menu_scene()
 
 #include "music/western/note_names.h"
 #include "project/device_settings.h"
@@ -44,17 +47,23 @@
 #include "project/midi_command.h"
 #include "ui/gfx/oled/glyphs.h"
 
-#include "ui/shell/scene.h"                       // UiEvent/UiContext/Result -- CustomItem::handle's signature
-#include "ui/widgets/core/metrics.h"              // kReadoutValueY
+#include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
+#include "ui/views/oled/menu_readout.h"
+#include "ui/widgets/core/metrics.h" // kReadoutValueY
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/detail/int_to_string.h" // format_range_integer -- the port of intToString
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/values.h"
 
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

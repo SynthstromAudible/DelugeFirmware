@@ -3,6 +3,7 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/style.h"
+#include <span>
 
 namespace deluge::ui::shell {
 

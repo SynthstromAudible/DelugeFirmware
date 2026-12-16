@@ -19,6 +19,11 @@
 /// @brief The `Descriptor` table and the scene. See `context_menu_scene.h`.
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "instruments/classic/sound_state.h"
+#include "project/launch_style.h"
+#include "project/owner_key.h"
+#include "serialization/value.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/present_window.h"
 
 #include "music/scales.h"
@@ -30,6 +35,7 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
@@ -39,23 +45,32 @@
 #include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/context_menu.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 #include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
 #include "ui/gfx/grid/pad_grid.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace deluge::ui::scenes::context_menu {
 

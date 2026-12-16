@@ -6,6 +6,7 @@
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 #include <cstdint>

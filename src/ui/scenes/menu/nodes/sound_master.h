@@ -32,6 +32,9 @@
 ///       `MasterTranspose::getColumnLabel` (`origin/main:src/deluge/gui/menu_item/master_transpose.h`) is
 ///       `master_transpose`'s `with_column_name`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/dx.h" // the mode's select chain into "DX7 source"

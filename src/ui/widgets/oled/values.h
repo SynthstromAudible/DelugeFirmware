@@ -5,6 +5,7 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/value_steps.h"
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>

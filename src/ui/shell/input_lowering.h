@@ -8,6 +8,7 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 

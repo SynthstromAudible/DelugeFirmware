@@ -19,6 +19,9 @@
 /// @brief `MultiRangeItem`'s members and the picker's chain hook. See `nodes/multi_range.h`.
 
 #include "ui/scenes/menu/nodes/multi_range.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "music/western/note_names.h"
@@ -27,17 +30,27 @@
 
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/glyphs.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
 
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/widgets/oled/value_steps.h"
 
 #include <algorithm>
 #include <array>

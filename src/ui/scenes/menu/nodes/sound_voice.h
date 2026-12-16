@@ -38,6 +38,9 @@
 ///       declared style is KNOB while what it *draws* is neither. `Hint::None` is the honest answer, the convention for
 ///       a column whose legacy style does not match what it draws.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
@@ -48,7 +51,10 @@
 
 #include "instruments/classic/words.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/values.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 

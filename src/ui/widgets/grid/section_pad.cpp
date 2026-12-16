@@ -1,6 +1,9 @@
 #include "ui/widgets/grid/section_pad.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include <cstdint>
 
 namespace deluge::ui::widgets::grid {
 

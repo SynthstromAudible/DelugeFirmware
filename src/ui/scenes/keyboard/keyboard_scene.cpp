@@ -1,13 +1,39 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/strings.h"
+#include "music/pitch.h"
 #include "project/device_settings.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/keyboard/columns/sidebar.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/layouts/chords.h"
+#include "ui/scenes/keyboard/notes.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/note_keyboard.h"
+#include "ui/views/grid/playhead.h"
 #include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace deluge::ui::scenes::keyboard {

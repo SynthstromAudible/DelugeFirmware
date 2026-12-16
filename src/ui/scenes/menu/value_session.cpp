@@ -20,11 +20,16 @@
 
 #include "ui/scenes/menu/value_session.h"
 
+#include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/dirty_set.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/widgets/oled/value_steps.h"
 
 namespace deluge::ui::scenes::menu {
 

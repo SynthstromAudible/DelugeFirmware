@@ -16,6 +16,7 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/value_steps.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

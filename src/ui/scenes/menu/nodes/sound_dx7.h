@@ -23,6 +23,9 @@
 ///       `dx7_engine_spec`); `main` showed the column for a DX7 oscillator all the same, and so does this page. Each
 ///       column shows in DX7 mode alone, and appends to OSC1's children, so no column of `main`'s moves.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"

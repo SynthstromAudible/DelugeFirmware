@@ -1,7 +1,9 @@
 #pragma once
 #include "host/chains/params.h"
+#include "plugin/types/param.h"
 #include "project/owner_plugin.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <array>
 #include <cstddef>

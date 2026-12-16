@@ -5,6 +5,7 @@
 /// (`plugin/types/param_mapping.h`), which reproduces legacy's value scaling (`util/value_scaling.cpp`).
 
 #include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <cstdint>
 #include <utility>

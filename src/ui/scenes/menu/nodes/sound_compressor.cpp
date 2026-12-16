@@ -26,11 +26,15 @@
 #include "base/string_format.h"
 #include "effects/compressor.h" // the DSP library display functions
 #include "plugin/types/display_mapping.h"
+#include "ui/scenes/menu/node.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 
 #include <limits>
+#include <optional>
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

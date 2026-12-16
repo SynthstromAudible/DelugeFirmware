@@ -21,17 +21,24 @@
 
 #include "ui/scenes/menu/nodes/midi_device.h"
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h" // MenuState, kMenuDepth
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
 #include "plugin/types/display_mapping.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
 #include "ui/views/oled/menu.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 #include "ui/scenes/bind/ports/midi_devices.h"

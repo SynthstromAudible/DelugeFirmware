@@ -1,8 +1,29 @@
 #include "ui/scenes/services/knob_push.h"
 
+#include "effects/state.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/page.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "effects/chain.h"
@@ -28,9 +49,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::ui::scenes::services {
 

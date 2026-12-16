@@ -1,6 +1,13 @@
 #include "ui/scenes/bind/chain_reader.h"
 
 #include "effects/settings.h"
+#include "plugin/types/setting.h"
+#include "project/fx_chain.h"
+#include "project/song.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace deluge::ui::scenes::bind {
 

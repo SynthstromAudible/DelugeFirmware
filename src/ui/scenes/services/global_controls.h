@@ -190,17 +190,22 @@
 ///          (`ui/shell/input_lowering.h`).
 
 #include "base/notify/dirty_set.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/learn_mode.h"
 
 #include "project/song.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 

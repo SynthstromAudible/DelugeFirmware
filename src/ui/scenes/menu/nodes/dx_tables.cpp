@@ -1,7 +1,13 @@
 #include "ui/scenes/menu/nodes/dx_tables.h"
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cstring>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu::dx {
 

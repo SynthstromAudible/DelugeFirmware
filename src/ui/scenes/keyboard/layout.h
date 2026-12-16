@@ -8,6 +8,7 @@
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "project/keyboard_state.h"
+#include "project/track_kind.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -15,6 +16,7 @@
 #include "ui/scenes/keyboard/notes.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>

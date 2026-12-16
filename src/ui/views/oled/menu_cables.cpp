@@ -1,8 +1,17 @@
 #include "ui/views/oled/menu_cables.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/routing.h"
+#include "ui/widgets/oled/values.h"
 
+#include <array>
+#include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace deluge::ui::views::oled {
 

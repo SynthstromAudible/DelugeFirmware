@@ -1,9 +1,18 @@
 #include "ui/shell/board_surfaces.h"
 
+#include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <type_traits>
 
 namespace deluge::ui::shell {

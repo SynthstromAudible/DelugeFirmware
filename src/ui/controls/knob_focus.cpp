@@ -18,9 +18,17 @@
 #include "ui/controls/knob_focus.h"
 
 #include "base/panic.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "project/song.h"
+#include "ui/controls/board.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <variant>
 
 namespace deluge::ui::controls {
 

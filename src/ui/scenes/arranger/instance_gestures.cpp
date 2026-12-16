@@ -3,14 +3,27 @@
 ///        second pad, deleted by a tap on its head, entered by a tap on its body, cloned white with SHIFT, and cycled
 ///        through its track's session clips by SELECT while held.
 
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
 #include "project/song.h"
 #include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/scene.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <limits>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::scenes::arranger {
 

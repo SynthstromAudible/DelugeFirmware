@@ -1,6 +1,11 @@
 #include "ui/widgets/grid/param_shortcut_overview.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::widgets::grid {
 

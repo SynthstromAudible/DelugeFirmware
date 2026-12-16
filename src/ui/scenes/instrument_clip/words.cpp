@@ -1,5 +1,6 @@
 #include "ui/scenes/instrument_clip/words.h"
 
+#include <cstdint>
 #include <string>
 
 namespace deluge::ui::scenes::instrument_clip {

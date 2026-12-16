@@ -77,6 +77,9 @@
 /// `Fixed::patchingSourceShortcutPress` and friends -- patching-source *pad* presses, which arrive as grid input -- are
 /// `source_press` below.
 
+#include "instruments/classic/params.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
@@ -87,7 +90,13 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_cables.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/values.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

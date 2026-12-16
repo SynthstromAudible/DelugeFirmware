@@ -58,8 +58,11 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
 
 #include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

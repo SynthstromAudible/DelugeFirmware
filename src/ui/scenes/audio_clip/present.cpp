@@ -2,20 +2,34 @@
 /// @brief What the audio clip view's two surfaces show, as the plain structs the views draw. Const members: nothing
 ///        here writes the scene or reads a frame.
 
+#include "project/device_settings.h"
+#include "project/setting_group.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/macro_cell.h"
+#include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/views/grid/audio_clip.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/row_colour.h"
+#include "ui/widgets/grid/waveform.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>

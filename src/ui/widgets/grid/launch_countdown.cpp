@@ -1,4 +1,6 @@
 #include "ui/widgets/grid/launch_countdown.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::widgets::grid {
 

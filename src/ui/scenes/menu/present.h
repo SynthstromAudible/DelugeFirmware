@@ -7,6 +7,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
+#include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
 #include <cstdint>

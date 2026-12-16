@@ -1,4 +1,6 @@
 #include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/state.h"
+#include <cstdint>
 
 namespace deluge::ui::widgets::core {
 

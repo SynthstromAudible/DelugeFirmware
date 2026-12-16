@@ -30,12 +30,25 @@
 /// @warning This scene must not raise `Action::Kind::LockInput`, and does not. See the warning on `Action` in
 ///          `ui/shell/scene.h`.
 
+#include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
 
 #include "project/device_settings.h"
@@ -57,6 +70,7 @@
 #include "ui/widgets/grid/slides.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

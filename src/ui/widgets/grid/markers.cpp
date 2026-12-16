@@ -1,6 +1,9 @@
 #include "ui/widgets/grid/markers.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <cstdint>
+#include <span>
 
 namespace deluge::ui::widgets::grid {
 

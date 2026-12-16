@@ -17,10 +17,15 @@
 
 #include "ui/widgets/oled/rainfall.h"
 
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <limits>
 
 namespace deluge::ui::widgets::oled {

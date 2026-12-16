@@ -1,16 +1,37 @@
 #include "ui/scenes/performance/performance_scene.h"
+#include "host/chains/params.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/performance.h"
+#include "ui/views/oled/performance.h"
 #include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/state.h"
 
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
+#include <utility>
 
 namespace deluge::ui::scenes::performance {
 

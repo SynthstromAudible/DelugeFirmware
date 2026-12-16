@@ -44,6 +44,7 @@
 /// @note **`bendMenu` and `drumBendRangeMenu` share a name.** See `sound_bend.h` and
 ///       `validate.cpp`'s `co_visible`: legacy separates them by relevance, never by name.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"

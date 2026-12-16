@@ -1,8 +1,10 @@
 #pragma once
 #include "ui/shell/scene.h"
+#include "ui/widgets/grid/effects.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace deluge::ui::shell {

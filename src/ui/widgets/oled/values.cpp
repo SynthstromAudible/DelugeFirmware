@@ -1,17 +1,26 @@
 #include "ui/widgets/oled/values.h"
 
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/blink.h"
 
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/value_steps.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <span>
 #include <utility>
 
 namespace deluge::ui::widgets::oled {

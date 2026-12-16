@@ -27,9 +27,13 @@
 ///       legacy's `DecimalWithoutScrolling` does (`audio_compressor::CompressorValue`); their banners and screens show
 ///       `getDisplayValue()`'s real units through `compressor_banner`/`compressor_screen`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include <cstdint>
 #include <span>
 
 namespace deluge::ui::scenes::menu {

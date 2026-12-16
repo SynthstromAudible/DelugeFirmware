@@ -1,7 +1,14 @@
 #include "ui/widgets/grid/accidental_rows.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/rows.h"
 
 #include <algorithm>
 #include <array>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::widgets::grid {
 

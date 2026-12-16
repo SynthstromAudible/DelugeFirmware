@@ -1,6 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
+#include <cstdint>
 #include <string_view>
 
 /// @file

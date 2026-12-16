@@ -52,7 +52,17 @@
 
 #include "ui/scenes/menu/context.h"
 
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/setting.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 
 #include "ui/scenes/menu/node.h"
@@ -61,10 +71,15 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/track_kind.h"
+#include "ui/scenes/services/view_state.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <vector>
 
 namespace deluge::ui::scenes::menu {
 

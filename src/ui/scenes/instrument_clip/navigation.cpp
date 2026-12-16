@@ -21,6 +21,10 @@
 ///
 /// The scroll and zoom slide from the pads as they were, as `PadLEDs` slides them.
 
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -35,6 +39,10 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/quantize_gesture.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 #include <algorithm>
 #include <cstdint>

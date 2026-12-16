@@ -35,11 +35,14 @@
 ///       current menu item -- a learn reached through its list -- and redraws otherwise. Here the item raises
 ///       `Dirty::Oled`, and `MenuLearn` pops when the item it learned into is not the focused one.
 
+#include "midi/device_id.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu_midi.h"
 
 #include "project/device_settings.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 
 #include <cstdint>
 

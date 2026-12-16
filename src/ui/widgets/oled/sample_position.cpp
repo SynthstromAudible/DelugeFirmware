@@ -1,6 +1,8 @@
 #include "ui/widgets/oled/sample_position.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <cstddef>
 #include <cstdint>

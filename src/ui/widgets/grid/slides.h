@@ -1,5 +1,6 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/grid/frame.h"

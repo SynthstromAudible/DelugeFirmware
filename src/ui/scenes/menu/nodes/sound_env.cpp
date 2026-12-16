@@ -21,14 +21,23 @@
 #include "ui/scenes/menu/nodes/sound_env.h"
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/views/oled/menu.h"
 #include "ui/widgets/oled/column_drawings.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
 #include <utility>
 
 namespace deluge::ui::scenes::menu::nodes {

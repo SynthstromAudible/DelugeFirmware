@@ -1,5 +1,8 @@
 #include "ui/shell/loading_scene.h"
 
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 namespace deluge::ui::shell {

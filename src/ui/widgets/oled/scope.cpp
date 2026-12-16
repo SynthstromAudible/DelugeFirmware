@@ -1,6 +1,11 @@
 #include "ui/widgets/oled/scope.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::widgets::oled {
 

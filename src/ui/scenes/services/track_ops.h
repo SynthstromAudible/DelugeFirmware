@@ -10,6 +10,8 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 
 #include <cstdint>
 #include <optional>

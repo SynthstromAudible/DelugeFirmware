@@ -2,16 +2,26 @@
 /// @brief What the automation view's screen shows, through `views::oled::value_editor`: the overview's line or the
 ///        kit's "select a row" popup, and the param and note editors' three lines. Main's screens, word for word.
 
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/value_editor.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/misc.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>

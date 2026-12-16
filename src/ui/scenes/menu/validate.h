@@ -15,6 +15,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 

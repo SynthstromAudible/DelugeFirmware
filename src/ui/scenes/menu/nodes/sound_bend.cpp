@@ -20,6 +20,8 @@
 ///        range by target.
 
 #include "ui/scenes/menu/nodes/sound_bend.h"
+#include "ui/scenes/menu/node.h"
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

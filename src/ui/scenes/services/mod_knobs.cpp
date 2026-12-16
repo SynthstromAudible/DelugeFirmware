@@ -19,41 +19,73 @@
 /// @brief `ModKnobs`. See `mod_knobs.h` for the interface and the layering.
 
 #include "ui/scenes/services/mod_knobs.h"
+#include "base/notify/dirty_set.h"
+#include "effects/state.h"
+#include "plugin/types/param.h"
+#include "project/doc_output.h"
 #include "project/edit_keep_alive.h"
+#include "project/fx_chain.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_notices.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 #include "project/song.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
+#include "ui/controls/facts.h"
 #include "ui/controls/follow.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/section.h"
 
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/param_facts.h"
+#include "ui/scenes/bind/ports/knob_holds.h"
+#include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
 
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/knob_indicator.h"
+#include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 
 namespace deluge::ui::scenes::services {
 

@@ -1,12 +1,27 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 
 #include "base/divide.h"
+#include "music/pitch.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
+#include "music/western/chords.h"
 #include "music/western/note_names.h"
+#include "music/western/spelling.h"
+#include "project/keyboard_state.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <ranges>
+#include <span>
 #include <string>
+#include <variant>
 
 namespace deluge::ui::scenes::keyboard {
 

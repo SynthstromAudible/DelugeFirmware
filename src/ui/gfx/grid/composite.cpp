@@ -1,6 +1,9 @@
 #include "ui/gfx/grid/composite.h"
 
 #include "ui/gfx/contract.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include <cstdint>
 
 namespace deluge::ui::gfx::grid {
 
