@@ -137,8 +137,8 @@ void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorkin
                                                           // CancelNotification
 
 /// @brief [any] Whether a working animation is up: raised (`Kind::Working`) and not cleared since
-///        (`Kind::ClearWorking`), whether or not the shell has drained the raise yet. The first clear takes it down, as
-///        the shell's does.
+///        (`Kind::ClearWorking`), or a load, save or import outcome begun and not ended (`OutcomeQueue::working_up`),
+///        whether or not the shell has drained the raise yet. The first clear takes it down, as the shell's does.
 [[nodiscard]] bool working_up();
 
 /// @brief Raise a `Notice::Kind::Notification`: legacy's `display->displayNotification(title, value)`
