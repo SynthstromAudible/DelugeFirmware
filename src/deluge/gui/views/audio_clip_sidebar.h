@@ -21,7 +21,7 @@
 /// @brief An audio clip's sidebar, as its legacy views draw it.
 
 #include "board_layout.hpp"
-#include "gui/colour/colour.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 

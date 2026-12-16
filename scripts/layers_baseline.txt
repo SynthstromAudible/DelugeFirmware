@@ -3,7 +3,6 @@ src/arp	library-readme	1
 src/base	library-readme	1
 src/deluge	legacy-shrinks	1152
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-includes-ui	1
-src/deluge/io/midi/device_specific/midi_device_lumi_keys.h	model-includes-ui	1
 src/deluge/io/midi/midi_device_manager.cpp	model-includes-ui	1
 src/deluge/io/midi/midi_engine.cpp	model-includes-ui	3
 src/deluge/io/midi/midi_follow.cpp	model-includes-ui	6
@@ -12,7 +11,6 @@ src/deluge/io/midi/sysex.cpp	model-includes-ui	1
 src/deluge/model/action/action_logger.cpp	model-includes-ui	9
 src/deluge/model/clip/audio_clip.cpp	model-includes-ui	1
 src/deluge/model/clip/clip.cpp	model-includes-ui	4
-src/deluge/model/clip/clip.h	model-includes-ui	1
 src/deluge/model/clip/clip_minder.cpp	model-includes-ui	2
 src/deluge/model/clip/clip_minder.h	model-includes-ui	1
 src/deluge/model/clip/instrument_clip.cpp	model-includes-ui	4
@@ -33,7 +31,6 @@ src/deluge/model/instrument/slice_core.cpp	model-includes-ui	3
 src/deluge/model/instrument/sound_target.cpp	model-includes-ui	1
 src/deluge/model/model_stack.h	model-includes-ui	1
 src/deluge/model/note/note_row.cpp	model-includes-ui	2
-src/deluge/model/note/note_row.h	model-includes-ui	1
 src/deluge/model/output.h	model-includes-ui	1
 src/deluge/model/sample/sample_holder.cpp	model-includes-ui	1
 src/deluge/model/sample/sample_recorder.cpp	model-includes-ui	2
@@ -48,7 +45,6 @@ src/deluge/modulation/params/param_set.cpp	model-includes-ui	1
 src/deluge/modulation/patch/patch_cable_set.cpp	model-includes-ui	1
 src/deluge/playback/mode/arrangement.cpp	model-includes-ui	5
 src/deluge/playback/mode/session.cpp	model-includes-ui	7
-src/deluge/playback/mode/session.h	model-includes-ui	1
 src/deluge/playback/playback_handler.cpp	model-includes-ui	18
 src/deluge/playback/render_requests.cpp	model-includes-ui	5
 src/deluge/processing/engines/audio_engine.cpp	model-includes-ui	3
@@ -95,12 +91,11 @@ src/deluge/storage/save/document_jobs.cpp	model-includes-ui	2
 src/deluge/storage/save/document_saver.cpp	model-includes-ui	1
 src/deluge/storage/save/song_saver.cpp	model-includes-ui	2
 src/deluge/storage/smsysex.cpp	model-includes-ui	4
-src/deluge/storage/song_preview.h	model-includes-ui	1
 src/deluge/storage/startup_song.cpp	model-includes-ui	3
 src/deluge/storage/storage_manager.cpp	model-includes-ui	1
 src/deluge/util/algorithm/quick_sorter.cpp	model-includes-ui	1
 src/deluge/util/container/list/bidirectional_linked_list.cpp	model-includes-ui	1
-src/deluge/util/functions.cpp	model-includes-ui	2
+src/deluge/util/functions.cpp	model-includes-ui	1
 src/deluge/util/string.cpp	model-includes-ui	1
 src/dsp	library-readme	1
 src/effects	library-readme	1

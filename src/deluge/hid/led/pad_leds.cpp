@@ -21,7 +21,6 @@
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/osc/sine_table.h"
-#include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
@@ -45,6 +44,8 @@
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
 
 #include <algorithm>
