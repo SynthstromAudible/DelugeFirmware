@@ -73,6 +73,7 @@
 #include "model/note/note_row.h"
 #include "model/scale/utils.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
@@ -6809,10 +6810,43 @@ ActionResult InstrumentClipView::commandTransposeKey(int32_t offset, bool inCard
 	ModelStackWithTimelineCounter* modelStack = currentSong->setupModelStackWithCurrentClip(modelStackMemory);
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
-	auto nudgeType = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
-	if (!clip->nudgeNotesVertically(offset, nudgeType, modelStack)) {
-		// Out of range, so nothing changed - leave the undo history alone.
-		return ActionResult::DEALT_WITH;
+	auto nudge_type = Buttons::isShiftButtonPressed() ? VerticalNudgeType::ROW : VerticalNudgeType::OCTAVE;
+	clip->nudgeNotesVertically(offset, nudge_type, modelStack);
+
+	if (display->haveOLED()) {
+		DEF_STACK_STRING_BUF(buffer, 40);
+		buffer.append(offset < 0 ? "--" : "++");
+
+		if (nudge_type == VerticalNudgeType::ROW) {
+			// int32_t note = clip->getYNoteFromYDisplay(0, currentSong);
+			if (getCurrentInstrumentClip()->inScaleMode) {
+				buffer.append("INTERVAL");
+			}
+			else {
+				buffer.append("SEMITONE");
+			}
+		}
+		else {
+			buffer.append("OCTAVE");
+		}
+		char top_note[7];
+		char bottom_note[7];
+		InstrumentClip* clip = getCurrentInstrumentClip(); // so we can account for the scale
+		int32_t top_note_code = clip->getYNoteFromYDisplay(7, currentSong);
+		int32_t bottom_note_code = clip->getYNoteFromYDisplay(0, currentSong);
+		noteCodeToString(top_note_code, top_note, nullptr, true, useSharpsForNoteNames());
+		noteCodeToString(bottom_note_code, bottom_note, nullptr, true, useSharpsForNoteNames());
+		buffer.append(" ");
+		if (nudge_type == VerticalNudgeType::OCTAVE
+		    || (nudge_type == VerticalNudgeType::ROW && strlen(bottom_note) == 2)) {
+			// Add padding to keep things more stable with the note switching between natural and flat,
+			// or just to keep things spaced out a bit more
+			buffer.append(" ");
+		}
+		buffer.append(bottom_note);
+		buffer.append(":");
+		buffer.append(top_note);
+		static_cast<deluge::hid::display::OLED*>(display)->displayNotification(buffer, std::nullopt);
 	}
 
 	actionLogger.deleteAllLogs(); // Can't undo past this
