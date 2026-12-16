@@ -83,6 +83,13 @@ public:
 	void sendCCWithoutModelStackForMidiFollowFeedback(bool isAutomation = false);
 	/// Resolve the configured MIDI Follow feedback targets and send a learned CC value to each one.
 	void sendCCForMidiFollowFeedback(int32_t ccNumber, int32_t knobPos);
+	/// Light a Launch Control XL MK2's mute / solo buttons, on USB port 3, for the Track1-8 channels that are set.
+	/// Unless forced, only sends when that's changed
+	void sendTrackMuteSoloFeedback(bool force = false);
+	/// Call when tracks are added, removed or reordered, or one's active clip, mute or solo changes - any of which can
+	/// change the mute / solo feedback. Sends it shortly after, once for a whole burst of changes. Does nothing unless
+	/// the community feature is on
+	void trackFeedbackChanged();
 
 	void handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounter& modelStack, Clip* clip, int32_t ccNumber,
 	                      int32_t ccValue);
@@ -159,6 +166,11 @@ private:
 	                                 int32_t ccNumber, int32_t knobPos);
 	/// Send a learned CC value to one feedback target channel.
 	void sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChannelType, int32_t ccNumber, int32_t knobPos);
+	static constexpr size_t kLaunchControlXLNumTracks = 8;
+	// Header and template, an LED index and value for each track's mute and solo, then F7
+	using LaunchControlXLMessage = std::array<uint8_t, 8 + kLaunchControlXLNumTracks * 4 + 1>;
+	LaunchControlXLMessage lastTrackFeedbackMessage;
+	bool trackFeedbackPending = false;
 
 	// Saving
 

@@ -20,6 +20,7 @@
 #include "emulated_display.h"
 #include "hid/display/display.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/midi_follow.h"
 #include "setting.h"
 #include "shift_is_sticky.h"
 #include <array>
@@ -45,6 +46,18 @@ public:
 		OledOnlySettingToggle::writeCurrentValue();
 		hid::display::oled_canvas::Canvas::roundedCornersEnabled =
 		    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners);
+	}
+};
+
+// Turning the Launch Control XL feedback on sends it straight away, rather than at the next change
+class LaunchControlXLFeedbackSettingToggle final : public SettingToggle {
+public:
+	using SettingToggle::SettingToggle;
+	void writeCurrentValue() override {
+		SettingToggle::writeCurrentValue();
+		if (runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+			midiFollow.sendTrackMuteSoloFeedback(true);
+		}
 	}
 };
 
@@ -75,6 +88,7 @@ SettingToggle menuTrimFromStartOfAudioClip(RuntimeFeatureSettingType::TrimFromSt
 SettingToggle menuShowBatteryLevel(RuntimeFeatureSettingType::ShowBatteryLevel);
 RoundedCornersSettingToggle menuRoundedCorners(RuntimeFeatureSettingType::RoundedCorners);
 Setting menuShortcutOverlay(RuntimeFeatureSettingType::ShortcutOverlay);
+LaunchControlXLFeedbackSettingToggle menuLaunchControlXLFeedback(RuntimeFeatureSettingType::LaunchControlXLFeedback);
 
 std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettings> subMenuEntries{
     &menuDrumRandomizer,
@@ -102,7 +116,8 @@ std::array<MenuItem*, RuntimeFeatureSettingType::MaxElement - kNonTopLevelSettin
     &menuRoundedCorners,
     &menuTrimFromStartOfAudioClip,
     &menuShowBatteryLevel,
-    &menuShortcutOverlay};
+    &menuShortcutOverlay,
+    &menuLaunchControlXLFeedback};
 
 Settings::Settings(l10n::String name, l10n::String title) : menu_item::Submenu(name, title, subMenuEntries) {
 }

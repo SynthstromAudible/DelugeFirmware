@@ -72,6 +72,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	ShowBatteryLevel,
 	RoundedCorners,
 	ShortcutOverlay,
+	LaunchControlXLFeedback,
 	MaxElement // Keep as boundary
 };
 
