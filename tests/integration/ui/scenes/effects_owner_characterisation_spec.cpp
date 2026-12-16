@@ -176,7 +176,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
 			                            Value::makeScalar(std::string(deluge::effects::to_string(
-			                                deluge::effects::DelayType::DIGITAL))));
+			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = loose->synth->core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* rate = looseParam(*f.song, *loose, params::GLOBAL_DELAY_RATE, memory);
@@ -191,15 +191,15 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
 			                            Value::makeScalar(std::string(deluge::effects::to_string(
-			                                deluge::effects::DelayType::OFF))));
+			                                deluge::effects::DelayType::Off))));
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* feedback = looseParam(*f.song, *loose, params::GLOBAL_DELAY_FEEDBACK, memory);
 			feedback->autoParam->setCurrentValueInResponseToUserInput(INT32_MIN, deluge::bridge::target_of(*feedback, std::nullopt));
-			expect(int(effectsOf(loose->synth).delay.type)).to_equal(int(deluge::effects::DelayType::OFF), "the delay type at no feedback");
+			expect(int(effectsOf(loose->synth).delay.type)).to_equal(int(deluge::effects::DelayType::Off), "the delay type at no feedback");
 			feedback->autoParam->setCurrentValueInResponseToUserInput(0, deluge::bridge::target_of(*feedback, std::nullopt));
 			expect(int(effectsOf(loose->synth).delay.type))
 			    .not_()
-			    .to_equal(int(deluge::effects::DelayType::OFF), "the delay type with feedback");
+			    .to_equal(int(deluge::effects::DelayType::Off), "the delay type with feedback");
 			spec::make_current(nullptr);
 		});
 	});
@@ -211,7 +211,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 			deluge::edits::changeEffect(*f.song, &synth, "delay/type",
 			                            Value::makeScalar(std::string(deluge::effects::to_string(
-			                                deluge::effects::DelayType::DIGITAL))));
+			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = synth.core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* rate =
@@ -332,7 +332,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			deluge::edits::changeEffect(*f.song, source, "delay/pingPong", Value::makeNumber(0));
 			deluge::edits::changeEffect(*f.song, source, "stutter/reverse", Value::makeNumber(1));
 			deluge::edits::changeEffect(*f.song, source, "audioCompressor/ratio", Value::makeNumber(7 << 24));
-			deluge::edits::changeView(source, "modFXCurrentParam", modFXParamToString(ModFXParam::DEPTH)); // not the default, so a clone that skips the view shows
+			deluge::edits::changeView(source, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth)); // not the default, so a clone that skips the view shows
 			source->effectsOwner()->knobs->loaded.emplace_back();
 			const deluge::effects::CompressorState compressor = effectsOf(clone).compressor;
 
@@ -351,7 +351,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			expect(int(got.delay.sync_level)).to_equal(int(from.delay.sync_level), "the clone's delay sync level");
 			expect(got.stutter).to_equal(from.stutter, "the clone's stutter");
 			expect(got.compressor).to_equal(compressor, "the clone's own compressor");
-			expect(int(clone->channel().view().modFXParam())).to_equal(int(ModFXParam::DEPTH), "the clone's mod FX view");
+			expect(int(clone->channel().view().modFXParam())).to_equal(int(ModFXParam::Depth), "the clone's mod FX view");
 			expect(clone->effectsOwner()->knobs->loaded.size()).to_equal(static_cast<std::size_t>(1));
 			source->effectsOwner()->knobs->loaded.clear();
 			clone->effectsOwner()->knobs->loaded.clear();

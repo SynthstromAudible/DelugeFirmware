@@ -37,7 +37,7 @@ Error SetEffectSetting::apply(Context& ctx) {
 	}
 	if (deluge::bridge::typedWriteAuditOn()) {
 		deluge::bridge::auditEffectWrite(
-		    owner->effects(), chain->reverb_return ? deluge::effects::Home::MASTER : deluge::effects::Home::TRACK,
+		    owner->effects(), chain->reverb_return ? deluge::effects::Home::Master : deluge::effects::Home::Track,
 		    path_, value_, ctx.song.getInputTickMagnitude(), next);
 	}
 	deluge::model::storeEffects(*owner, next);

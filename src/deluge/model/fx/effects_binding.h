@@ -89,7 +89,7 @@ private:
 	deluge::effects::EffectStates own_{};
 	const deluge::effects::EffectStates* bound_{nullptr};
 	deluge::effects::EffectStates render_effects_{};
-	ModFXParam render_mod_fx_param_{ModFXParam::FEEDBACK};
+	ModFXParam render_mod_fx_param_{ModFXParam::Feedback};
 };
 
 } // namespace deluge::model

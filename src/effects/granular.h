@@ -26,6 +26,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -39,16 +40,16 @@ struct GranularBlockChange {
 
 /// @brief What entering GRAIN does to the effect's State: the owner kinds differ.
 enum class EnterGrain : uint8_t {
-	CLEAR, ///< Stop the grains and begin the first pass again: a sound, whose change to GRAIN clears the effect.
-	KEEP,  ///< Only take the ring up afresh: a clip or master chain, which keeps the grains and memories.
+	Clear, ///< Stop the grains and begin the first pass again: a sound, whose change to GRAIN clears the effect.
+	Keep,  ///< Only take the ring up afresh: a clip or master chain, which keeps the grains and memories.
 };
 
 /// @brief What the owner hands render each block.
 struct GranularInputs {
-	int32_t rate;           ///< The rate knob, Q31 signed.
-	int32_t mix;            ///< The mix knob, Q31 signed.
-	int32_t density;        ///< The density knob, Q31 signed.
-	int32_t randomness;     ///< The pitch-randomness knob, Q31 signed.
+	dsp::Q<31> rate;        ///< The rate knob.
+	dsp::Q<31> mix;         ///< The mix knob.
+	dsp::Q<31> density;     ///< The density knob.
+	dsp::Q<31> randomness;  ///< The pitch-randomness knob.
 	dsp::Q<31> send_amount; ///< The reverb send amount.
 	bool sound;             ///< Whether any sound came in this block.
 };
@@ -64,9 +65,9 @@ struct GranularInputs {
 ///
 /// A type change runs in three steps around the owner's audio-excluded section: @ref prepare allocates, @ref commit
 /// swaps inside it, @ref finish frees. Leaving GRAIN restarts the effect and frees the ring; entering takes up a new
-/// ring and, for an owner built with EnterGrain::CLEAR, clears the effect. A chain's new State renders nothing until
+/// ring and, for an owner built with EnterGrain::Clear, clears the effect. A chain's new State renders nothing until
 /// its first sounding block, because the chain makes its effect then; a sound's renders from the type change. A
-/// chain's soft off, which leaves the type unchanged, calls @ref startSkippingRendering and keeps the ring.
+/// chain's soft off, which leaves the type unchanged, calls @ref start_skipping_rendering and keeps the ring.
 class Granular {
 public:
 	using Kernel = dsp::fixed::Granular<>;
@@ -85,13 +86,13 @@ public:
 	/// effect passing through.
 	/// @param type The mod FX type the owner is changing to.
 	/// @return The allocations made, for commit and finish.
-	[[nodiscard]] GranularBlockChange prepare(ModFXType type);
+	[[nodiscard]] GranularBlockChange prepare(ModFxType type) const;
 	/// @brief Inside the owner's AudioExcludedSection: takes up the acquired State and ring, or restarts the effect and
 	/// hands the ring back when @p type is not GRAIN. An acquired ring is not taken while one is held: it moves to
 	/// released_ring.
 	/// @param type The mod FX type the owner is changing to.
 	/// @param change What prepare returned; receives the ring to free.
-	void commit(ModFXType type, GranularBlockChange& change);
+	void commit(ModFxType type, GranularBlockChange& change);
 	/// @brief After the section: frees what commit took back, and what it did not take.
 	/// @param change What commit filled in.
 	void finish(GranularBlockChange& change);
@@ -113,13 +114,16 @@ public:
 	void clear();
 	/// @brief The owner has gone idle or soft off: the ring is taken up afresh and grains wait until it is half full
 	/// again, those sounding going on. The ring is kept. No effect without a State.
-	void startSkippingRendering();
+	void start_skipping_rendering();
 	/// @brief The frames left before the effect restarts: the laps left times the ring's length.
-	/// @return The frame count; 0 without a State.
-	[[nodiscard]] int32_t samplesToShutdown() const;
+	/// @return The frame count; 0 without a State, negative while it is idle.
+	[[nodiscard]] int32_t samples_to_shutdown() const;
+	/// @brief The ring laps left before the effect restarts.
+	/// @return The laps, or std::nullopt without a State or while it is idle (no shutdown pending).
+	[[nodiscard]] std::optional<uint32_t> wraps_to_shutdown() const;
 	/// @brief Whether a ring is held.
 	/// @return True while the type is GRAIN and the ring is allocated.
-	[[nodiscard]] bool holdsRing() const { return ring_ != nullptr; }
+	[[nodiscard]] bool holds_ring() const { return ring_ != nullptr; }
 	/// @brief The kernel's state, for specs.
 	/// @return The state, or null before the first entry into GRAIN.
 	[[nodiscard]] const Kernel::State* state() const;

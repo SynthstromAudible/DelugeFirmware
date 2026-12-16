@@ -29,8 +29,8 @@ SoundState fm_state() {
 	SoundState s;
 	test::set(s, "mode", to_string(SynthMode::Fm));
 	// The engine switch turned the filters off; set them on, so a later switch of engine leaves them as they are.
-	sound_effects(s).filter.lpf_mode = deluge::effects::FilterMode::TRANSISTOR_24DB;
-	sound_effects(s).filter.hpf_mode = deluge::effects::FilterMode::HPLADDER;
+	sound_effects(s).filter.lpf_mode = deluge::effects::LpfMode::Transistor24dB;
+	sound_effects(s).filter.hpf_mode = deluge::effects::HpfMode::HpLadder;
 	test::set(s, "voicePriority", number(deluge::plugin::VoicePriority::High));
 	test::set(s, "polyphonic", to_string(PolyphonyMode::Mono));
 	test::set(s, "maxVoices", "3");

@@ -42,7 +42,7 @@ inline constexpr plugin::ParamId kDelaySyncLevel{1027};
 inline constexpr plugin::ParamId kLpfMode{1028};
 inline constexpr plugin::ParamId kHpfMode{1029};
 inline constexpr plugin::ParamId kSidechainSyncLevel{1030};
-inline constexpr plugin::ParamId kModFXType{1031};
+inline constexpr plugin::ParamId kModFxType{1031};
 inline constexpr plugin::ParamId kCompThreshold{1032};
 inline constexpr plugin::ParamId kCompRatio{1033};
 inline constexpr plugin::ParamId kCompAttack{1034};
@@ -75,7 +75,7 @@ inline constexpr std::array<plugin::ParamInfo, 14> kSettingParams{{
     {.id = setting::kSidechainSyncLevel,
      .file_name = "sidechain/syncLevel",
      .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
-    {.id = setting::kModFXType,
+    {.id = setting::kModFxType,
      .file_name = "modFXType",
      .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kCompThreshold, .file_name = "audioCompressor/thresh", .flags = plugin::ParamFlag::Setting},

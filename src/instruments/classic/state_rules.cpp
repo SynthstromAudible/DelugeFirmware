@@ -72,15 +72,15 @@ void apply_loop_mode(SourceState& source, SampleRepeatMode mode) {
 /// back on (the low-pass as the 24 dB transistor ladder, the high-pass as the ladder).
 void switch_filters(effects::FilterState& filter, SynthMode from, SynthMode to) {
 	if (to == SynthMode::Fm && from != SynthMode::Fm) {
-		filter.lpf_mode = effects::FilterMode::OFF;
-		filter.hpf_mode = effects::FilterMode::OFF;
+		filter.lpf_mode = effects::LpfMode::Off;
+		filter.hpf_mode = effects::HpfMode::Off;
 	}
 	else if (to != SynthMode::Fm && from == SynthMode::Fm) {
-		if (filter.lpf_mode == effects::FilterMode::OFF) {
-			filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
+		if (filter.lpf_mode == effects::LpfMode::Off) {
+			filter.lpf_mode = effects::LpfMode::Transistor24dB;
 		}
-		if (filter.hpf_mode == effects::FilterMode::OFF) {
-			filter.hpf_mode = effects::FilterMode::HPLADDER;
+		if (filter.hpf_mode == effects::HpfMode::Off) {
+			filter.hpf_mode = effects::HpfMode::HpLadder;
 		}
 	}
 }
@@ -112,7 +112,7 @@ SoundState with_song_defaults(SoundState state, const effects::SongDefaults& def
 
 SoundState as_sample_sound(SoundState state) {
 	state.plays.voicing.polyphony = PolyphonyMode::Auto;
-	state.plays.fx.filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
+	state.plays.fx.filter.lpf_mode = effects::LpfMode::Transistor24dB;
 	for (size_t s = 0; s < 2; s++) {
 		edit_slot(state, s, [](SlotEdit& edit) { edit.source.osc_type = OscType::Sample; });
 	}
@@ -120,7 +120,7 @@ SoundState as_sample_sound(SoundState state) {
 }
 
 SoundState as_default_synth(SoundState state) {
-	state.plays.fx.filter.lpf_mode = effects::FilterMode::TRANSISTOR_24DB;
+	state.plays.fx.filter.lpf_mode = effects::LpfMode::Transistor24dB;
 	edit_slot(state, 0, [](SlotEdit& edit) { edit.source.osc_type = OscType::Saw; });
 	edit_slot(state, 1, [](SlotEdit& edit) { edit.source.transpose = -12; });
 	state.plays.voicing.unison.count = 4;

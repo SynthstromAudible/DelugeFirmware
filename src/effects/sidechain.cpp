@@ -50,19 +50,17 @@ dsp::fixed::DuckEnvelope::Settings Sidechain::settings(const SidechainState& sta
 	return out;
 }
 
-void Sidechain::registerHitRetrospectively(int32_t strength, uint32_t samples_ago, const SidechainState& state,
-                                           uint32_t time_per_tick_inverse) {
+void Sidechain::register_hit_retrospectively(dsp::Q<31> strength, uint32_t samples_ago, const SidechainState& state,
+                                             uint32_t time_per_tick_inverse) {
 	// hit_at reads no shape, so the middle one serves.
 	duck_.configure(settings(state, time_per_tick_inverse, dsp::Q<31>{}));
-	// The strength is the engine's sidechain hit word, Q31.
-	duck_.on<&dsp::fixed::DuckEnvelope::hit_at>(dsp::Q<31>::from_raw(strength), samples_ago);
+	duck_.on<&dsp::fixed::DuckEnvelope::hit_at>(strength, samples_ago);
 }
 
-int32_t Sidechain::render(uint32_t num_samples, dsp::Q<31> shape, const SidechainState& state,
-                          uint32_t time_per_tick_inverse) {
+dsp::Q<31> Sidechain::render(uint32_t num_samples, dsp::Q<31> shape, const SidechainState& state,
+                             uint32_t time_per_tick_inverse) {
 	duck_.configure(settings(state, time_per_tick_inverse, shape));
-	// render gives a word: the sound's patcher takes it as a source value.
-	return duck_.advance(num_samples).raw();
+	return duck_.advance(num_samples);
 }
 
 } // namespace deluge::effects

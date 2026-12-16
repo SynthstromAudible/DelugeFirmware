@@ -150,7 +150,7 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 synth::BlockValues DelugeSynth::begin_block(const synth::HostBlock& host, const SoundBlockFacts& facts) noexcept {
 	constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 	const bool low = facts.has_filters
-	                 && (facts.lpf_mode == effects::FilterMode::TRANSISTOR_24DB_DRIVE || facts.lpf_modulated
+	                 && (facts.lpf_mode == effects::LpfMode::Transistor24dBDrive || facts.lpf_modulated
 	                     || (facts.lpf_freq < 0x7FFFFFD2) || (facts.lpf_morph > kMin));
 	const bool high =
 	    facts.has_filters && (facts.hpf_modulated || (facts.hpf_freq != kMin) || (facts.hpf_morph > kMin));

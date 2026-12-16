@@ -72,12 +72,12 @@ std::optional<std::string_view> effect_of_key(std::string_view key) {
 } // namespace
 
 std::span<const std::string_view> chain_effects(Home home) {
-	return home == Home::TRACK ? std::span<const std::string_view>{kTrackChain}
+	return home == Home::Track ? std::span<const std::string_view>{kTrackChain}
 	                           : std::span<const std::string_view>{kMasterChain};
 }
 
 std::optional<uint32_t> reverb_return(Home home) {
-	return home == Home::MASTER ? std::optional<uint32_t>{kMasterReverbReturn} : std::nullopt;
+	return home == Home::Master ? std::optional<uint32_t>{kMasterReverbReturn} : std::nullopt;
 }
 
 std::optional<std::string_view> effect_of_setting(std::string_view path) {

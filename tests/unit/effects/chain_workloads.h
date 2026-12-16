@@ -25,6 +25,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
+#include "effects/filter.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 #include "util/synth_noise.h"
@@ -113,7 +114,7 @@ inline constexpr fx::DelayArenaMemory kArenaMemory{lend,       unlend,    create
 /// One workload: the settings and the per-block conditions both sides run.
 struct Workload {
 	std::string_view name;
-	fx::ModFXType mod_fx; ///< The owner's type.
+	fx::ModFxType mod_fx; ///< The owner's type.
 	bool knob_off;        ///< A host chain's soft off: the type in effect is NONE while the setting is not.
 	bool stereo;
 	bool silent;       ///< Silence comes in (a track chain's content did not render; a sound has no voices).
@@ -125,19 +126,19 @@ struct Workload {
 };
 
 inline constexpr std::array kWorkloads{
-    Workload{"plain", fx::ModFXType::NONE, false, true, false, false, 0, false, false, true},
-    Workload{"chorus", fx::ModFXType::CHORUS, false, true, false, false, 0, false, false, true},
-    Workload{"phaser_mono", fx::ModFXType::PHASER, false, false, false, false, 0, false, false, true},
-    Workload{"grain", fx::ModFXType::GRAIN, false, true, false, false, 0, false, false, true},
-    Workload{"grain_off", fx::ModFXType::GRAIN, true, true, false, false, 0, false, false, true},
-    Workload{"chorus_off", fx::ModFXType::CHORUS, true, false, false, false, 0, false, false, true},
-    Workload{"delay", fx::ModFXType::NONE, false, true, false, true, 0, false, false, true},
-    Workload{"compressor", fx::ModFXType::NONE, false, true, false, false, 0x40000000, false, false, true},
-    Workload{"compressor_off", fx::ModFXType::CHORUS, false, true, false, true, 0, false, false, true},
-    Workload{"silence", fx::ModFXType::CHORUS, false, true, true, true, 0x40000000, false, true, true},
-    Workload{"stutter", fx::ModFXType::NONE, false, true, false, true, 0, true, false, true},
-    Workload{"sidechain", fx::ModFXType::NONE, false, false, false, false, 0x40000000, false, true, true},
-    Workload{"no_post", fx::ModFXType::CHORUS, false, true, false, true, 0x40000000, true, false, false},
+    Workload{"plain", fx::ModFxType::None, false, true, false, false, 0, false, false, true},
+    Workload{"chorus", fx::ModFxType::Chorus, false, true, false, false, 0, false, false, true},
+    Workload{"phaser_mono", fx::ModFxType::Phaser, false, false, false, false, 0, false, false, true},
+    Workload{"grain", fx::ModFxType::Grain, false, true, false, false, 0, false, false, true},
+    Workload{"grain_off", fx::ModFxType::Grain, true, true, false, false, 0, false, false, true},
+    Workload{"chorus_off", fx::ModFxType::Chorus, true, false, false, false, 0, false, false, true},
+    Workload{"delay", fx::ModFxType::None, false, true, false, true, 0, false, false, true},
+    Workload{"compressor", fx::ModFxType::None, false, true, false, false, 0x40000000, false, false, true},
+    Workload{"compressor_off", fx::ModFxType::Chorus, false, true, false, true, 0, false, false, true},
+    Workload{"silence", fx::ModFxType::Chorus, false, true, true, true, 0x40000000, false, true, true},
+    Workload{"stutter", fx::ModFxType::None, false, true, false, true, 0, true, false, true},
+    Workload{"sidechain", fx::ModFxType::None, false, false, false, false, 0x40000000, false, true, true},
+    Workload{"no_post", fx::ModFxType::Chorus, false, true, false, true, 0x40000000, true, false, false},
 };
 
 /// The block lengths each workload runs, in order: 1 to 9 frames, then full blocks.
@@ -148,13 +149,13 @@ inline constexpr std::size_t kMaxFrames = 128;
 /// @return The settings an owner holds for @p w.
 inline fx::EffectStates settings(const Workload& w) {
 	fx::EffectStates s;
-	s.filter = {.lpf_mode = fx::FilterMode::TRANSISTOR_24DB,
-	            .hpf_mode = fx::FilterMode::HPLADDER,
-	            .route = fx::FilterRoute::HIGH_TO_LOW};
+	s.filter = {.lpf_mode = fx::LpfMode::Transistor24dB,
+	            .hpf_mode = fx::HpfMode::HpLadder,
+	            .route = fx::FilterRoute::HighToLow};
 	s.saturation.clipping_amount = 3;
 	s.mod_fx.type = w.mod_fx;
 	s.delay = {.ping_pong = true,
-	           .type = w.delay ? fx::DelayType::DIGITAL : fx::DelayType::OFF,
+	           .type = w.delay ? fx::DelayType::Digital : fx::DelayType::Off,
 	           .sync_type = deluge::plugin::SyncType::Even,
 	           .sync_level = deluge::plugin::SyncLevel::None};
 	s.stutter = {.use_song_stutter = false, .quantized = false, .reversed = false, .ping_pong = false};
@@ -180,8 +181,8 @@ inline void hand_over(fx::ChainCore& core, const fx::EffectStates& s) {
 
 /// @brief Gives the delay's tapes back as an owner's teardown does.
 inline void release(fx::ChainCore& core) {
-	fx::DelayChange off = core.delay().prepare(fx::DelayType::OFF);
-	core.delay().commit(fx::DelayType::OFF, off);
+	fx::DelayChange off = core.delay().prepare(fx::DelayType::Off);
+	core.delay().commit(fx::DelayType::Off, off);
 	core.delay().finish(off);
 }
 
@@ -220,11 +221,11 @@ inline bool sounding(const Workload& w, int block) {
 inline fx::FxInputs fx_inputs(const Workload& w, const fx::EffectStates& s) {
 	return fx::FxInputs{
 	    .settings = &s,
-	    .mod_fx_type = w.knob_off ? fx::ModFXType::NONE : w.mod_fx,
-	    .mod_fx_rate = 0x00800000,
-	    .mod_fx_depth = 0x20000000,
-	    .mod_fx_offset = 0x08000000,
-	    .mod_fx_feedback = 0x10000000,
+	    .mod_fx_type = w.knob_off ? fx::ModFxType::None : w.mod_fx,
+	    .mod_fx_rate = deluge::dsp::UQ<32>::from_raw(0x00800000),
+	    .mod_fx_depth = deluge::dsp::q<31>(0.25),
+	    .mod_fx_offset = deluge::dsp::q<31>(0x1p-4),
+	    .mod_fx_feedback = deluge::dsp::q<31>(0.125),
 	    .eq = {.bass = deluge::dsp::Q<31>::from_raw(0x20000000),
 	           .treble = deluge::dsp::Q<31>::from_raw(-0x10000000),
 	           .bass_frequency = deluge::dsp::Q<31>::from_raw(0x10000000),
@@ -238,27 +239,25 @@ inline fx::FxInputs fx_inputs(const Workload& w, const fx::EffectStates& s) {
 
 /// @brief The block's delay working state on @p core's delay, as an owner sets it up before rendering.
 inline fx::Delay::State delay_state(fx::ChainCore& core, const Workload& w, const fx::EffectStates& s, bool sound) {
-	fx::Delay::State state{};
-	state.delayFeedbackAmount = w.delay ? 0x30000000 : 0;
-	state.userDelayRate = 16777216 * 16; // a 1,024-frame tape: echoes within the workload
-	core.delay().setupWorkingState(state, s.delay, 0x00800000, sound);
-	return state;
+	// A 1,024-frame tape: echoes within the workload.
+	return core.delay().begin_block(deluge::dsp::Q<24>::from_raw(16777216 * 16),
+	                                deluge::dsp::Q<31>::from_raw(w.delay ? 0x30000000 : 0), s.delay, 0x00800000, sound);
 }
 
 inline constexpr fx::BitcrushParams kBitcrush{.bitcrush = deluge::dsp::q<31>(-0.5),
                                               .sample_rate_reduction = deluge::dsp::q<31>(-0.5)};
 
 inline constexpr fx::FilterParams kFilter{
-    .lpf_frequency = 0x30000000,
-    .lpf_resonance = 0x10000000,
-    .lpf_morph = 0,
-    .hpf_frequency = 0x04000000,
-    .hpf_resonance = 0x08000000,
-    .hpf_morph = 0,
-    .lpf_frequency_param = 0x30000000,
-    .lpf_morph_param = -0x7FFFFFFF - 1,
-    .hpf_frequency_param = -0x40000000,
-    .hpf_morph_param = -0x7FFFFFFF - 1,
+    .lpf_frequency = deluge::dsp::q<31>(0.375),
+    .lpf_resonance = deluge::dsp::q<29>(0.5),
+    .lpf_morph = {},
+    .hpf_frequency = deluge::dsp::q<31>(0x1p-5),
+    .hpf_resonance = deluge::dsp::q<29>(0.25),
+    .hpf_morph = {},
+    .lpf_frequency_param = deluge::dsp::q<31>(0.375),
+    .lpf_morph_param = fx::kMorphMinimum,
+    .hpf_frequency_param = deluge::dsp::q<31>(-0.5),
+    .hpf_morph_param = fx::kMorphMinimum,
     .allow_oversampling = true,
 };
 

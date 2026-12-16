@@ -101,7 +101,7 @@ describe main_keys_guard("main's keys next keeps are keys next neither reads nor
 		const Value* loop_mode = pieces.body.find("osc1")->find("loopMode");
 		expect(loop_mode != nullptr ? loop_mode->str() : std::string{"(none)"})
 		    .not_().to_equal(std::string{"4"});
-		expect(std::string{deluge::effects::to_string(deluge::effects::parse_filter_mode("LPG"))})
+		expect(std::string{deluge::effects::to_string(deluge::effects::parse_lpf_mode("LPG"))})
 		    .not_().to_equal(std::string{"LPG"});
 		expect(std::string{deluge::effects::to_string(deluge::effects::parse_mod_fx_type("trio"))})
 		    .not_().to_equal(std::string{"trio"});

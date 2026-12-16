@@ -29,12 +29,12 @@ namespace deluge::effects {
 /// @brief Where saturation runs: a sound's voices (at 5 + amount, shifting back up from amount 2; a voice skips it
 /// at amount 0) or a kit's or an audio track's bus (while the amount is not 0, at 3 + amount, shifting back up from
 /// amount 3).
-enum class SaturationVariant : uint8_t { VOICE, CHAIN };
+enum class SaturationVariant : uint8_t { Voice, Chain };
 
 /// @brief What one block of saturation uses: the clipping amount (0–15) and the home's variant.
 struct SaturationParams {
 	uint8_t clipping_amount{0};
-	SaturationVariant variant{SaturationVariant::CHAIN};
+	SaturationVariant variant{SaturationVariant::Chain};
 };
 
 /// @brief Tanh saturation of a stereo signal: an anti-aliased tanh per channel, whose drive follows the params on
@@ -69,7 +69,7 @@ public:
 	                                                      const SaturationParams& params) {
 		const uint32_t amount = params.clipping_amount;
 		Curve::State& position = channel == 0 ? left_ : right_;
-		const bool voice = params.variant == SaturationVariant::VOICE;
+		const bool voice = params.variant == SaturationVariant::Voice;
 		const Curve::Coefficients c = Curve::coefficients({.drive = drive(voice, amount)});
 		// The make-up gain: a shift by the amount's octaves, wrapping
 		return scale_shl_wrap(Curve::step(c, {}, position, sample), static_cast<int>(shift(voice, amount)));

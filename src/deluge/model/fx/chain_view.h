@@ -98,8 +98,8 @@ public:
 	}
 
 private:
-	ModFXParam param_{ModFXParam::FEEDBACK};
-	FilterType type_{FilterType::LPF};
+	ModFXParam param_{ModFXParam::Feedback};
+	FilterType type_{FilterType::Lpf};
 	project::Song* model_{nullptr};
 	project::ChainAddress address_{};
 };

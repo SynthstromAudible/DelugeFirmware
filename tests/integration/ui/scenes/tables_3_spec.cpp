@@ -448,8 +448,8 @@ describe tables_3_shape("scenes::menu settings and other roots tables: shape", $
 				// The model as the menu sets it, through the song's own setting.
 				menu::bindings::write(nodes::reverb_model, root->ctx, v);
 				const deluge::effects::ReverbModel model = AudioEngine::reverb.model();
-				const char* const suffix = model == deluge::effects::ReverbModel::FREEVERB  ? "@freeverb"
-				                           : model == deluge::effects::ReverbModel::MUTABLE ? "@mutable"
+				const char* const suffix = model == deluge::effects::ReverbModel::Freeverb  ? "@freeverb"
+				                           : model == deluge::effects::ReverbModel::Mutable ? "@mutable"
 				                                                                            : nullptr;
 				if (suffix == nullptr) {
 					continue;
@@ -1136,13 +1136,13 @@ describe tables_3_writes("scenes::menu settings and other roots tables: writes",
 
 		{ // --- mod_fx_type: the type set on the target directly ------------------------------------
 			const TablesRoot& sound = installed_root("sound");
-			const ModFXType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type;
-			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFXType::NONE));
+			const ModFxType before = deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type;
+			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFxType::None));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::NONE);
-			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFXType::FLANGER));
+			    .to_equal(ModFxType::None);
+			menu::bindings::write(nodes::mod_fx_type, sound.ctx, static_cast<int32_t>(ModFxType::Flanger));
 			expect(deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod)->binding->renderEffects().mod_fx.type)
-			    .to_equal(ModFXType::FLANGER);
+			    .to_equal(ModFxType::Flanger);
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				deluge::model::changeEffects(*deluge::model::effects_owner_of(deluge::ui::scenes::spec::menu_engine(sound.ctx, *sound.song).mod), [&](deluge::effects::EffectStates& e) { e.mod_fx.type = before; });

@@ -1505,7 +1505,9 @@ void renderReverb(size_t numSamples) {
 	// ducks: between songs there is no tempo to read.
 	const uint32_t tickInverse = reverb.return_ducks() ? playbackHandler.getTimePerInternalTickInverse() : 0;
 	const deluge::dsp::Q<31> reverbOutputVolume =
-	    reverb.return_level(numSamples, sideChainHitPending, reverbSidechainSettings, tickInverse);
+	    // The engine's pending hit is a Q31 word.
+	    reverb.return_level(numSamples, deluge::dsp::Q<31>::from_raw(sideChainHitPending), reverbSidechainSettings,
+	                        tickInverse);
 
 	// Run the reverb for 12 seconds after anything was last sent to it, and after that for as long as its own output
 	// is still audible. Not the whole mix's level, which includes the dry sound, and so kept a reverb nothing sends to

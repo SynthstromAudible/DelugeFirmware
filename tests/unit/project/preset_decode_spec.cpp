@@ -92,9 +92,9 @@ describe preset_decode("a legacy preset read into the model", ${
 			return deluge::instruments::classic::sound_effects(*state).filter.lpf_mode;
 		};
 		expect(lpf_of(R"(<sound firmwareVersion="c1.1.0" mode="fm" lpfMode="24dB"/>)"))
-		    .to_equal(deluge::effects::FilterMode::OFF);
+		    .to_equal(deluge::effects::LpfMode::Off);
 		expect(lpf_of(R"(<sound firmwareVersion="c1.2.0" mode="fm" lpfMode="24dB"/>)"))
-		    .to_equal(deluge::effects::FilterMode::TRANSISTOR_24DB);
+		    .to_equal(deluge::effects::LpfMode::Transistor24dB);
 	});
 
 	it("gives a kit row without an arp a new row's, synced to the song it loads into", _ {

@@ -45,8 +45,8 @@ constexpr bool is_envelope(PatchSource source) {
 /// What a cable's acceptance reads of a sound: its engine, its filters' modes and LFO1's and LFO3's sync.
 struct CableFacts {
 	SynthMode mode;
-	effects::FilterMode lpf_mode;
-	effects::FilterMode hpf_mode;
+	effects::LpfMode lpf_mode;
+	effects::HpfMode hpf_mode;
 	plugin::SyncLevel lfo1_sync;
 	plugin::SyncLevel lfo3_sync;
 };
@@ -92,10 +92,10 @@ bool allowed_by(PatchSource source, plugin::ParamId destination, const CableFact
 		return fm;
 	}
 	if (is(param::kLpfFrequency) || is(param::kLpfMorph) || is(param::kLpfResonance)) {
-		return state.lpf_mode != effects::FilterMode::OFF;
+		return state.lpf_mode != effects::LpfMode::Off;
 	}
 	if (is(param::kHpfFrequency) || is(param::kHpfMorph) || is(param::kHpfResonance)) {
-		return state.hpf_mode != effects::FilterMode::OFF;
+		return state.hpf_mode != effects::HpfMode::Off;
 	}
 	if (is(param::kLfo1Rate)) {
 		return state.lfo1_sync == plugin::SyncLevel::None;

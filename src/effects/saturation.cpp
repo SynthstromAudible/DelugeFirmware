@@ -21,10 +21,10 @@ namespace deluge::effects {
 
 void Saturation::process(std::span<dsp::StereoSample> block, const SaturationParams& params) {
 	const uint32_t amount = params.clipping_amount;
-	if (params.variant == SaturationVariant::CHAIN && amount == 0) {
+	if (params.variant == SaturationVariant::Chain && amount == 0) {
 		return;
 	}
-	const bool voice = params.variant == SaturationVariant::VOICE;
+	const bool voice = params.variant == SaturationVariant::Voice;
 	const Curve::Coefficients c = Curve::coefficients({.drive = drive(voice, amount)});
 	const uint32_t up = shift(voice, amount);
 	for (dsp::StereoSample& sample : block) {

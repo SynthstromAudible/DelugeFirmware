@@ -31,7 +31,7 @@
 namespace deluge::effects {
 
 /// @brief Where a chain runs: a kit's or an audio track's output, or the song's master.
-enum class Home : uint8_t { TRACK, MASTER };
+enum class Home : uint8_t { Track, Master };
 
 /// @brief One slot of a chain: its effect's id and the owner element's entries that effect owns, as a file holds them.
 struct SlotEntries {

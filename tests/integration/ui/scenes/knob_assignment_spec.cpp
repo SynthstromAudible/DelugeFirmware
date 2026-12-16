@@ -106,9 +106,9 @@ void report(const std::vector<std::string>& found) {
 std::vector<std::string> over_views(deluge::model::LaneOwner ge,
                                     const std::function<std::vector<std::string>(std::string)>& check) {
 	std::vector<std::string> found;
-	for (const FilterType filter : {FilterType::LPF, FilterType::HPF, FilterType::EQ}) {
+	for (const FilterType filter : {FilterType::Lpf, FilterType::Hpf, FilterType::Eq}) {
 		deluge::edits::changeView(ge, "currentFilterType", filterTypeToString(filter));
-		for (const ModFXParam fx : {ModFXParam::DEPTH, ModFXParam::FEEDBACK, ModFXParam::OFFSET}) {
+		for (const ModFXParam fx : {ModFXParam::Depth, ModFXParam::Feedback, ModFXParam::Offset}) {
 			deluge::edits::changeView(ge, "modFXCurrentParam", modFXParamToString(fx));
 			const std::string label = std::string{filterTypeToString(filter)} + "/" + modFXParamToString(fx);
 			std::vector<std::string> more = check(label);

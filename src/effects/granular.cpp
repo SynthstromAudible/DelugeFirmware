@@ -45,9 +45,9 @@ Granular::~Granular() {
 	}
 }
 
-GranularBlockChange Granular::prepare(ModFXType type) {
+GranularBlockChange Granular::prepare(ModFxType type) const {
 	GranularBlockChange change;
-	if (type != ModFXType::GRAIN) {
+	if (type != ModFxType::Grain) {
 		return change;
 	}
 	if (mono_ == nullptr) {
@@ -67,10 +67,10 @@ GranularBlockChange Granular::prepare(ModFXType type) {
 	return change;
 }
 
-void Granular::commit(ModFXType type, GranularBlockChange& change) {
+void Granular::commit(ModFxType type, GranularBlockChange& change) {
 	if (change.acquired_state != nullptr && mono_ == nullptr) {
 		mono_ = static_cast<Mono*>(std::exchange(change.acquired_state, nullptr));
-		if (enter_ == EnterGrain::KEEP) {
+		if (enter_ == EnterGrain::Keep) {
 			mono_->on<&Granular::idle>();
 		}
 	}
@@ -81,12 +81,12 @@ void Granular::commit(ModFXType type, GranularBlockChange& change) {
 		else {
 			ring_ = static_cast<dsp::StereoSample*>(std::exchange(change.acquired_ring, nullptr));
 			mono_->on<&Kernel::set_ring>(ring_);
-			if (enter_ == EnterGrain::CLEAR) {
+			if (enter_ == EnterGrain::Clear) {
 				mono_->on<&Kernel::clear>();
 			}
 		}
 	}
-	else if (type != ModFXType::GRAIN && ring_ != nullptr) {
+	else if (type != ModFxType::Grain && ring_ != nullptr) {
 		mono_->on<&Kernel::restart>();
 		mono_->on<&Kernel::clear_ring>();
 		change.released_ring = std::exchange(ring_, nullptr);
@@ -113,19 +113,15 @@ void Granular::render(std::span<dsp::StereoSample> block, const GranularInputs& 
 		return;
 	}
 	Mono& mono = *mono_;
-	if (in.sound || mono.state().wraps_to_shutdown >= 0) {
+	if (in.sound || wraps_to_shutdown()) {
 		if (in.sound) {
 			mono.on<&Kernel::arm_shutdown>();
 		}
-		// The knobs arrive as the app's raw Q31 words.
-		mono.configure({.rate = dsp::Q<31>::from_raw(in.rate),
-		                .mix = dsp::Q<31>::from_raw(in.mix),
-		                .density = dsp::Q<31>::from_raw(in.density),
-		                .randomness = dsp::Q<31>::from_raw(in.randomness)});
+		mono.configure({.rate = in.rate, .mix = in.mix, .density = in.density, .randomness = in.randomness});
 		post_fx_volume = Kernel::post_fx_volume(post_fx_volume);
 		mono.on<&Kernel::set_send>(reverb_send.data(), in.send_amount);
 		mono.render_block(block, block, noise);
-		if (mono.state().wraps_to_shutdown < 0) {
+		if (!wraps_to_shutdown()) {
 			mono.on<&Kernel::restart>();
 		}
 	}
@@ -138,14 +134,22 @@ void Granular::clear() {
 	}
 }
 
-void Granular::startSkippingRendering() {
+void Granular::start_skipping_rendering() {
 	if (mono_ != nullptr) {
 		mono_->on<&Kernel::restart>();
 	}
 }
 
-int32_t Granular::samplesToShutdown() const {
+int32_t Granular::samples_to_shutdown() const {
 	return mono_ == nullptr ? 0 : mono_->state().wraps_to_shutdown * Kernel::kRingFrames;
+}
+
+std::optional<uint32_t> Granular::wraps_to_shutdown() const {
+	// The kernel holds -1 (any negative) while idle.
+	if (mono_ == nullptr || mono_->state().wraps_to_shutdown < 0) {
+		return std::nullopt;
+	}
+	return static_cast<uint32_t>(mono_->state().wraps_to_shutdown);
 }
 
 const Granular::Kernel::State* Granular::state() const {

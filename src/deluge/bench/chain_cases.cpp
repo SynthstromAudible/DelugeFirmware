@@ -52,9 +52,9 @@ FxChainRig rig{};
 effects::EffectStates chain_settings() {
 	effects::EffectStates s;
 	s.saturation.clipping_amount = 3;
-	s.mod_fx.type = ModFXType::CHORUS;
+	s.mod_fx.type = ModFxType::Chorus;
 	s.delay = {.ping_pong = true,
-	           .type = effects::DelayType::DIGITAL,
+	           .type = effects::DelayType::Digital,
 	           .sync_type = plugin::SyncType::Even,
 	           .sync_level = plugin::SyncLevel::None};
 	s.compressor = {.attack = 10 << 24,
@@ -68,8 +68,8 @@ effects::EffectStates chain_settings() {
 
 /// @brief Gives @p core's delay tapes back, as an owner's teardown does.
 void release(effects::ChainCore& core) {
-	effects::DelayChange off = core.delay().prepare(effects::DelayType::OFF);
-	core.delay().commit(effects::DelayType::OFF, off);
+	effects::DelayChange off = core.delay().prepare(effects::DelayType::Off);
+	core.delay().commit(effects::DelayType::Off, off);
 	core.delay().finish(off);
 }
 
@@ -84,17 +84,16 @@ void hand_over(effects::ChainCore& core) {
 /// @return The mod FX, EQ and delay inputs, the delay's working state set up on @p core's delay as an owner sets it
 /// up each block.
 effects::FxInputs fx_inputs(effects::ChainCore& core, dsp::Q<31> grain_send) {
-	effects::Delay::State delay{};
-	delay.delayFeedbackAmount = 0x30000000;
-	delay.userDelayRate = 16777216;
-	core.delay().setupWorkingState(delay, rig.settings.delay, kTickInverse, true);
+	// The neutral rate's Q24 word and a feedback word, as an owner's params give them.
+	const effects::Delay::State delay = core.delay().begin_block(
+	    dsp::Q<24>::from_raw(16777216), dsp::Q<31>::from_raw(0x30000000), rig.settings.delay, kTickInverse, true);
 	return {
 	    .settings = &rig.settings,
 	    .mod_fx_type = rig.settings.mod_fx.type,
-	    .mod_fx_rate = 0x00800000,
-	    .mod_fx_depth = 0x20000000,
-	    .mod_fx_offset = 0x08000000,
-	    .mod_fx_feedback = 0x10000000,
+	    .mod_fx_rate = dsp::UQ<32>::from_raw(0x00800000),
+	    .mod_fx_depth = dsp::q<31>(0.25),
+	    .mod_fx_offset = dsp::q<31>(0x1p-4),
+	    .mod_fx_feedback = dsp::q<31>(0.125),
 	    .eq = {.bass = dsp::q<31>(0.25),
 	           .treble = dsp::q<31>(-0.125),
 	           .bass_frequency = dsp::q<31>(0.125),
@@ -111,16 +110,16 @@ constexpr effects::BitcrushParams kBitcrush{.bitcrush = dsp::q<31>(-0.5), .sampl
 /// @return The filter params a host chain reads: a low-pass and a high-pass both running.
 effects::FilterParams filter_params() {
 	return {
-	    .lpf_frequency = 0x30000000,
-	    .lpf_resonance = 0x10000000,
-	    .lpf_morph = 0,
-	    .hpf_frequency = 0x04000000,
-	    .hpf_resonance = 0x08000000,
-	    .hpf_morph = 0,
-	    .lpf_frequency_param = 0x30000000,
-	    .lpf_morph_param = INT32_MIN,
-	    .hpf_frequency_param = -0x40000000,
-	    .hpf_morph_param = INT32_MIN,
+	    .lpf_frequency = dsp::q<31>(0.375),
+	    .lpf_resonance = dsp::q<29>(0.5),
+	    .lpf_morph = {},
+	    .hpf_frequency = dsp::q<31>(0x1p-5),
+	    .hpf_resonance = dsp::q<29>(0.25),
+	    .hpf_morph = {},
+	    .lpf_frequency_param = dsp::q<31>(0.375),
+	    .lpf_morph_param = effects::kMorphMinimum,
+	    .hpf_frequency_param = dsp::q<31>(-0.5),
+	    .hpf_morph_param = effects::kMorphMinimum,
 	    .allow_oversampling = true,
 	};
 }

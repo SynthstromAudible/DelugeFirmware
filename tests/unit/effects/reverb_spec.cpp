@@ -41,6 +41,7 @@
 
 namespace {
 namespace rw = reverb_workloads;
+using deluge::dsp::Q;
 using deluge::dsp::test::RawFrame;
 using deluge::dsp::test::ReferenceRunner;
 using deluge::effects::Reverb;
@@ -68,7 +69,7 @@ struct ComponentRunner {
 		               deluge::dsp::Q<31>::from_raw(l), deluge::dsp::Q<31>::from_raw(r));
 	}
 	void digest_state(rw::Digest& d) const {
-		if (reverb->model() == ReverbModel::FREEVERB) {
+		if (reverb->model() == ReverbModel::Freeverb) {
 			rw::digest_freeverb(d, deluge::dsp::test::freeverb_view(reverb->freeverb_state(),
 			                                                        deluge::dsp::raw_view(reverb->freeverb_memory())));
 		}
@@ -184,9 +185,9 @@ describe reverb("the reverb component", ${
 		runner.reverb->begin_change();
 		runner.reverb->clear();
 		expect(runner.reverb->changing()).to_be_true();
-		runner.reverb->prepare(ReverbModel::MUTABLE);
+		runner.reverb->prepare(ReverbModel::Mutable);
 		runner.reverb->commit();
-		expect(runner.reverb->model()).to_equal(ReverbModel::MUTABLE);
+		expect(runner.reverb->model()).to_equal(ReverbModel::Mutable);
 	});
 
 	it("applies published settings from the next block", _ {
@@ -219,7 +220,7 @@ describe reverb("the reverb component", ${
 
 	it("starts at known settings", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		expect(reverb->model()).to_equal(ReverbModel::FREEVERB);
+		expect(reverb->model()).to_equal(ReverbModel::Freeverb);
 		expect(Reverb::Settings{})
 		    .to_equal(Reverb::Settings{.room_size = 0.5f, .damping = 0.5f, .width = 1.f, .hpf = 0.f, .lpf = 0.f});
 
@@ -227,7 +228,7 @@ describe reverb("the reverb component", ${
 		// caches at construction. Both leave the low-pass at 0, so a plate's block is the dry block in each; no knob
 		// reaches a model from uninitialised memory.
 		reverb->begin_change();
-		reverb->prepare(ReverbModel::MUTABLE);
+		reverb->prepare(ReverbModel::Mutable);
 		reverb->commit();
 		Block mine(0);
 		reverb->render(deluge::dsp::test::typed_frames(std::span{mine.out}), deluge::dsp::typed_view(std::span{mine.send}), deluge::dsp::Q<31>::from_raw(rw::kCentred), deluge::dsp::Q<31>::from_raw(rw::kCentred));
@@ -288,18 +289,18 @@ describe reverb("the reverb component", ${
 		runner.set_knobs(rw::kTurned);
 		Reverb& reverb = *runner.reverb;
 		reverb.begin_change();
-		reverb.prepare(ReverbModel::MUTABLE);
+		reverb.prepare(ReverbModel::Mutable);
 		expect(reverb.changing()).to_be_true();
-		reverb.request(ReverbModel::DIGITAL);
+		reverb.request(ReverbModel::Digital);
 		const std::optional<ReverbModel> requested = reverb.take_request();
 		expect(requested.has_value()).to_be_true();
 		if (requested.has_value()) {
-			expect(*requested).to_equal(ReverbModel::DIGITAL);
+			expect(*requested).to_equal(ReverbModel::Digital);
 		}
 		reverb.prepare(*requested);
 		expect(reverb.take_request().has_value()).to_be_false(); // taken once
 		reverb.commit();
-		expect(reverb.model()).to_equal(ReverbModel::DIGITAL);
+		expect(reverb.model()).to_equal(ReverbModel::Digital);
 
 		ReferenceRunner fresh;
 		fresh.set_model(rw::Model::DIGITAL);
@@ -313,16 +314,16 @@ describe reverb("the reverb component", ${
 
 	it("forgets a request left over from an earlier change", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		reverb->request(ReverbModel::DIGITAL);
+		reverb->request(ReverbModel::Digital);
 		reverb->begin_change();
 		expect(reverb->take_request().has_value()).to_be_false();
-		reverb->prepare(ReverbModel::FREEVERB);
+		reverb->prepare(ReverbModel::Freeverb);
 		reverb->commit();
 	});
 
 	it("reports the model last prepared", _ {
 		const auto reverb = std::make_unique<Reverb>();
-		for (const ReverbModel m : {ReverbModel::DIGITAL, ReverbModel::MUTABLE, ReverbModel::FREEVERB}) {
+		for (const ReverbModel m : {ReverbModel::Digital, ReverbModel::Mutable, ReverbModel::Freeverb}) {
 			reverb->begin_change();
 			reverb->prepare(m);
 			expect(reverb->model()).to_equal(m);
@@ -346,18 +347,18 @@ describe reverb("the reverb component", ${
 
 		// At depth 0 the return is unducked, and a hit neither registers nor advances the envelope.
 		expect(reverb->return_ducks()).to_be_false();
-		expect(reverb->return_level(128, kHit, rates, kInverse).raw()).to_equal(1 << 29);
+		expect(reverb->return_level(128, Q<31>::from_raw(kHit), rates, kInverse)).to_equal(Q<31>::from_raw(1 << 29));
 
 		reverb->set_return_duck(ReturnDuck{.depth = deluge::dsp::Q<29>::from_raw(0x20000000), .shape = deluge::dsp::Q<31>::from_raw(kShape)});
 		expect(reverb->return_ducks()).to_be_true();
 		for (int block = 0; block < 40; block++) {
 			const int32_t hit = block == 2 || block == 25 ? kHit : 0;
 			if (hit != 0) {
-				alongside.register_hit(hit);
+				alongside.register_hit(Q<31>::from_raw(hit));
 			}
-			const int32_t duck = alongside.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
-			expect(reverb->return_level(128, hit, rates, kInverse).raw())
-			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(deluge::dsp::Q<31>::from_raw(duck), deluge::dsp::Q<29>::from_raw(0x20000000)));
+			const Q<31> duck = alongside.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
+			expect(reverb->return_level(128, Q<31>::from_raw(hit), rates, kInverse).raw())
+			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(duck, deluge::dsp::Q<29>::from_raw(0x20000000)));
 		}
 	});
 
@@ -378,15 +379,15 @@ describe reverb("the reverb component", ${
 			const int32_t depth = block < 10 ? 0x20000000 : (block < 20 ? 0 : 0x30000000);
 			const int32_t hit = block == 2 || block == 12 || block == 25 ? kHit : 0;
 			reverb->set_return_duck(ReturnDuck{.depth = deluge::dsp::Q<29>::from_raw(depth), .shape = deluge::dsp::Q<31>::from_raw(kShape)});
-			int32_t duck = 0;
+			Q<31> duck{};
 			if (depth != 0) {
 				if (hit != 0) {
-					by_hand.register_hit(hit);
+					by_hand.register_hit(Q<31>::from_raw(hit));
 				}
 				duck = by_hand.render(128, deluge::dsp::Q<31>::from_raw(kShape), rates, kInverse);
 			}
-			expect(reverb->return_level(128, hit, rates, kInverse).raw())
-			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(deluge::dsp::Q<31>::from_raw(duck), deluge::dsp::Q<29>::from_raw(depth)));
+			expect(reverb->return_level(128, Q<31>::from_raw(hit), rates, kInverse).raw())
+			    .to_equal(duck_gain<DuckScale::REVERB_RETURN>(duck, deluge::dsp::Q<29>::from_raw(depth)));
 		}
 	});
 });

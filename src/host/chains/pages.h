@@ -41,7 +41,7 @@ static_assert(std::ranges::all_of(kParams,
 /// @brief What changes a chain's pages.
 struct PageInputs {
 	bool song{false};                                         ///< the song's chain, not a clip's
-	effects::ModFXType mod_fx_type{effects::ModFXType::NONE}; ///< the chain's mod FX type; which mod FX pages exist
+	effects::ModFxType mod_fx_type{effects::ModFxType::None}; ///< the chain's mod FX type; which mod FX pages exist
 	bool alt_delay{false};                                    ///< the alternative delay knobs
 };
 
@@ -75,7 +75,7 @@ inline constexpr uint32_t kCompPages = 5;
 /// @param type         The chain's mod FX type.
 /// @param mod_fx_param The view: 0 depth, 1 feedback, 2 offset.
 /// @return True when the type has the param.
-[[nodiscard]] bool mod_fx_page_valid(effects::ModFXType type, uint32_t mod_fx_param);
+[[nodiscard]] bool mod_fx_page_valid(effects::ModFxType type, uint32_t mod_fx_param);
 
 /// @brief The mod FX page of a view, whether or not a type has its param: a chain whose saved view its type lacks
 /// still turns that view's param.

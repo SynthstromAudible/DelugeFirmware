@@ -13,7 +13,8 @@
 #include <vector>
 
 using namespace deluge::ui::scenes::bind;
-using deluge::effects::FilterMode;
+using deluge::effects::HpfMode;
+using deluge::effects::LpfMode;
 using deluge::project::ChainAddress;
 using deluge::ui::scenes::bind::test::FakeTrackFacts;
 using deluge::ui::scenes::bind::test::kAudioChain;
@@ -84,7 +85,7 @@ describe bind_effect("an effect target on a sound or a chain", ${
 	it("reads an effect row's held value as its file word or number gives it", _ {
 		deluge::effects::EffectStates states;
 		expect(held_mismatches(states)).to_equal(std::vector<std::string>{});
-		states.filter.lpf_mode = FilterMode::OFF;
+		states.filter.lpf_mode = LpfMode::Off;
 		states.delay.ping_pong = false;
 		states.saturation.clipping_amount = 7;
 		states.sidechain.attack = 123456;
@@ -95,7 +96,7 @@ describe bind_effect("an effect target on a sound or a chain", ${
 	it("reads a sound's own effects through its slot", _ {
 		ModelFixture fixture;
 		deluge::instruments::classic::SoundState state = fixture.host.sound.states.at(kSynth.id);
-		deluge::instruments::classic::sound_effects(state).filter.lpf_mode = FilterMode::SVF_NOTCH;
+		deluge::instruments::classic::sound_effects(state).filter.lpf_mode = LpfMode::SvfNotch;
 		fixture.set_state(kSynth, state);
 		const auto shown = view(effect("lpfMode"), &fixture.song, {.slot = kSynth}, fixture.ports());
 		expect(shown.has_value()).to_be_true();

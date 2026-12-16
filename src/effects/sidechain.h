@@ -63,32 +63,29 @@ public:
 	[[nodiscard]] static dsp::fixed::DuckEnvelope::Settings settings(const SidechainState& state,
 	                                                                 uint32_t time_per_tick_inverse, dsp::Q<31> shape);
 
-	/// @brief Records a hit of @p strength (Q31) for the next render, combined with any already pending.
-	/// @param strength The hit's strength, Q31.
-	void register_hit(int32_t strength) {
-		// The strength is the engine's pending hit word (the sound passes sideChainHitPending).
-		duck_.on<&dsp::fixed::DuckEnvelope::hit>(dsp::Q<31>::from_raw(strength));
-	}
+	/// @brief Records a hit of @p strength for the next render, combined with any already pending.
+	/// @param strength The hit's strength.
+	void register_hit(dsp::Q<31> strength) { duck_.on<&dsp::fixed::DuckEnvelope::hit>(strength); }
 
-	/// @brief Places the duck where a hit of @p strength (Q31) @p samples_ago would have put it, at @p state's rates
+	/// @brief Places the duck where a hit of @p strength @p samples_ago would have put it, at @p state's rates
 	/// for @p time_per_tick_inverse.
 	/// @details The placement reads the rates alone: dsp::fixed::DuckEnvelope::hit_at takes no shape, and the next
 	/// render configures the shape it is given.
-	/// @param strength              The hit's strength, Q31.
+	/// @param strength              The hit's strength.
 	/// @param samples_ago           How many samples before now the hit happened.
 	/// @param state                 The sidechain's attack, release and sync.
 	/// @param time_per_tick_inverse The playback handler's getTimePerInternalTickInverse().
-	void registerHitRetrospectively(int32_t strength, uint32_t samples_ago, const SidechainState& state,
-	                                uint32_t time_per_tick_inverse);
+	void register_hit_retrospectively(dsp::Q<31> strength, uint32_t samples_ago, const SidechainState& state,
+	                                  uint32_t time_per_tick_inverse);
 
 	/// @brief Advances the duck by @p num_samples at @p state's rates for @p time_per_tick_inverse.
 	/// @param num_samples           The block's length in samples.
 	/// @param shape                 The shape param, Q31: the release's curve.
 	/// @param state                 The sidechain's attack, release and sync.
 	/// @param time_per_tick_inverse The playback handler's getTimePerInternalTickInverse().
-	/// @return The duck after the block, Q31: 0 is none, negative ducks.
-	[[nodiscard]] int32_t render(uint32_t num_samples, dsp::Q<31> shape, const SidechainState& state,
-	                             uint32_t time_per_tick_inverse);
+	/// @return The duck after the block: 0 is none, negative ducks.
+	[[nodiscard]] dsp::Q<31> render(uint32_t num_samples, dsp::Q<31> shape, const SidechainState& state,
+	                                uint32_t time_per_tick_inverse);
 
 	/// @brief Registers @p b's hit, advances the duck by its block and gives the level at @p S's scale.
 	/// @tparam S The owner's volume scale.
@@ -99,12 +96,11 @@ public:
 		if (b.hit != dsp::Q<31>{}) {
 			duck_.on<&dsp::fixed::DuckEnvelope::hit>(b.hit);
 		}
-		const int32_t duck = render(b.frames, b.shape, b.state, b.tick_inverse);
+		const dsp::Q<31> duck = render(b.frames, b.shape, b.state, b.tick_inverse);
 		// The ranges duck_gain's square stays in range for (see its Wrapping note).
-		assert(duck <= 0 && duck > INT32_MIN);
+		assert(duck <= dsp::Q<31>{} && dsp::Q<31>::min() < duck);
 		assert(b.depth >= dsp::q<29>(-2.0) && b.depth <= dsp::q<29>(2.0));
-		// render gives the patcher's source word; the duck is Q31.
-		return dsp::fixed::duck_gain<S>(dsp::Q<31>::from_raw(duck), b.depth);
+		return dsp::fixed::duck_gain<S>(duck, b.depth);
 	}
 
 	/// @brief Ends the duck, as for an owner that will not render for a while; see dsp::fixed::DuckEnvelope::stop.

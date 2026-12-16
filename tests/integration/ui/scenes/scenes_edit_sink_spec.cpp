@@ -221,7 +221,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                         .fan_out_when = menu::fan_out::kBothFilters};
 		deluge::gui::shell_host::host_ports().writes->write({.target = route, .where = ctx.addresses,
 		                               .menu_value = deluge::plugin::to_menu(row, 2)}); // parallel
-		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::PARALLEL);
+		expect(both->effects().filter.route).to_equal(deluge::effects::FilterRoute::Parallel);
 		expect(lpf_off->effects().filter.route).to_equal(before);
 	});
 
@@ -287,7 +287,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		                               .menu_value = deluge::plugin::to_menu(row, 4)}); // SVF_Notch
 		const auto chain = deluge::project::ChainAddress{.id = kit->id().value_or(0)};
 		expect(deluge::bridge::chainAt(chain, *f.song)->effects().filter.lpf_mode)
-		    .to_equal(deluge::effects::FilterMode::SVF_NOTCH);
+		    .to_equal(deluge::effects::LpfMode::SvfNotch);
 		expect(drum->effects().filter.lpf_mode).to_equal(row_before);
 	});
 

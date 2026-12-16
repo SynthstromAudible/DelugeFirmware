@@ -23,49 +23,45 @@
 namespace deluge::effects {
 
 /// @brief What a filter set's low-pass slot runs for @p mode: a ladder for the three ladder modes, an SVF for the two
-/// SVF modes, and nothing for OFF or for HPLADDER (a high-pass mode, which no low-pass runs).
+/// SVF modes, and nothing for Off.
 /// @param mode The owner's low-pass filter mode.
 /// @return The slot configuration.
-[[nodiscard]] constexpr dsp::fixed::LowPassSlot low_pass_slot(FilterMode mode) noexcept {
+[[nodiscard]] constexpr dsp::fixed::LowPassSlot low_pass_slot(LpfMode mode) noexcept {
 	using dsp::fixed::LowPassLadderMode;
 	using dsp::fixed::LowPassSlot;
 	using dsp::fixed::SvfMode;
 	switch (mode) {
-	case FilterMode::TRANSISTOR_12DB:
+	case LpfMode::Transistor12dB:
 		return {.kind = LowPassSlot::Kind::LADDER, .ladder = LowPassLadderMode::TRANSISTOR_12DB};
-	case FilterMode::TRANSISTOR_24DB:
+	case LpfMode::Transistor24dB:
 		return {.kind = LowPassSlot::Kind::LADDER, .ladder = LowPassLadderMode::TRANSISTOR_24DB};
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
+	case LpfMode::Transistor24dBDrive:
 		return {.kind = LowPassSlot::Kind::LADDER, .ladder = LowPassLadderMode::TRANSISTOR_24DB_DRIVE};
-	case FilterMode::SVF_BAND:
+	case LpfMode::SvfBand:
 		return {.kind = LowPassSlot::Kind::SVF, .svf = SvfMode::BAND};
-	case FilterMode::SVF_NOTCH:
+	case LpfMode::SvfNotch:
 		return {.kind = LowPassSlot::Kind::SVF, .svf = SvfMode::NOTCH};
-	case FilterMode::HPLADDER:
-	case FilterMode::OFF:
+	case LpfMode::Off:
 		break;
 	}
 	return {.kind = LowPassSlot::Kind::OFF};
 }
 
-/// @brief What a filter set's high-pass slot runs for @p mode: the ladder for HPLADDER, an SVF for the two SVF modes,
-/// and nothing for OFF or for the three low-pass ladder modes (which no high-pass runs).
+/// @brief What a filter set's high-pass slot runs for @p mode: the ladder for HpLadder, an SVF for the two SVF modes,
+/// and nothing for Off.
 /// @param mode The owner's high-pass filter mode.
 /// @return The slot configuration.
-[[nodiscard]] constexpr dsp::fixed::HighPassSlot high_pass_slot(FilterMode mode) noexcept {
+[[nodiscard]] constexpr dsp::fixed::HighPassSlot high_pass_slot(HpfMode mode) noexcept {
 	using dsp::fixed::HighPassSlot;
 	using dsp::fixed::SvfMode;
 	switch (mode) {
-	case FilterMode::HPLADDER:
+	case HpfMode::HpLadder:
 		return {.kind = HighPassSlot::Kind::LADDER};
-	case FilterMode::SVF_BAND:
+	case HpfMode::SvfBand:
 		return {.kind = HighPassSlot::Kind::SVF, .svf = SvfMode::BAND};
-	case FilterMode::SVF_NOTCH:
+	case HpfMode::SvfNotch:
 		return {.kind = HighPassSlot::Kind::SVF, .svf = SvfMode::NOTCH};
-	case FilterMode::TRANSISTOR_12DB:
-	case FilterMode::TRANSISTOR_24DB:
-	case FilterMode::TRANSISTOR_24DB_DRIVE:
-	case FilterMode::OFF:
+	case HpfMode::Off:
 		break;
 	}
 	return {.kind = HighPassSlot::Kind::OFF};
@@ -76,11 +72,11 @@ namespace deluge::effects {
 /// @return The DSP library route.
 [[nodiscard]] constexpr dsp::fixed::FilterRoute filter_route(FilterRoute route) noexcept {
 	switch (route) {
-	case FilterRoute::HIGH_TO_LOW:
+	case FilterRoute::HighToLow:
 		return dsp::fixed::FilterRoute::HIGH_TO_LOW;
-	case FilterRoute::LOW_TO_HIGH:
+	case FilterRoute::LowToHigh:
 		return dsp::fixed::FilterRoute::LOW_TO_HIGH;
-	case FilterRoute::PARALLEL:
+	case FilterRoute::Parallel:
 		break;
 	}
 	return dsp::fixed::FilterRoute::PARALLEL;

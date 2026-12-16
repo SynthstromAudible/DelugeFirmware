@@ -55,12 +55,13 @@ namespace fx = deluge::effects;
 /// @param anySoundComingIn Whether the block carries sound, for the mod FX.
 /// @param verbAmount       The grain's reverb feed amount.
 /// @param reverbBuffer     The reverb send the grain feeds.
-inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::ModFXType modFXType,
+inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::ModFxType modFXType,
                        const fx::FxInputs& in, int32_t* postFXVolume, bool anySoundComingIn, int32_t verbAmount,
                        fx::ReverbSend reverbBuffer) {
-	if (modFXType == fx::ModFXType::GRAIN) {
+	if (modFXType == fx::ModFxType::Grain) {
 		const fx::GranularInputs grain{
-		    .rate = in.mod_fx_rate,
+		    // The grain reads the rate param's word as a signed knob.
+		    .rate = deluge::dsp::reinterpret_bits<deluge::dsp::Q<31>>(in.mod_fx_rate),
 		    .mix = in.mod_fx_depth,
 		    .density = in.mod_fx_offset,
 		    .randomness = in.mod_fx_feedback,
@@ -179,10 +180,12 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	int32_t postReverbVolume = in.post_reverb_volume_neutral.raw();
 	if (in.sidechain_on) {
 		if (in.sidechain_hit.raw() != 0) {
-			c.sidechain().register_hit(in.sidechain_hit.raw());
+			c.sidechain().register_hit(in.sidechain_hit);
 		}
-		int32_t sidechainOutput = c.sidechain().render(global_effectable_audio.size(), in.sidechain_shape,
-		                                               settings.sidechain, in.tick_inverse);
+		int32_t sidechainOutput =
+		    c.sidechain()
+		        .render(global_effectable_audio.size(), in.sidechain_shape, settings.sidechain, in.tick_inverse)
+		        .raw();
 
 		int32_t positivePatchedValue = multiply_32x32_rshift32(sidechainOutput, in.sidechain_depth.raw()) + 536870912;
 
@@ -194,7 +197,7 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	c.compressor().dsp().set_threshold(deluge::dsp::Q<31>::from_raw(compThreshold));
 
 	saturation_.process(global_effectable_audio, {.clipping_amount = settings.saturation.clipping_amount,
-	                                              .variant = fx::SaturationVariant::CHAIN});
+	                                              .variant = fx::SaturationVariant::Chain});
 
 	if (renderedLastTime) {
 		filter_.process(global_effectable_audio, in.filter_scratch, *in.fx.noise);
@@ -202,8 +205,8 @@ bool clip(fx::ChainCore& c, fx::Filter& filter_, fx::Saturation& saturation_, co
 	}
 
 	// The soft off of a GRAIN the setting holds, then the mod FX, EQ and delay.
-	if (in.fx.mod_fx_type != fx::ModFXType::GRAIN && settings.mod_fx.type == fx::ModFXType::GRAIN) {
-		c.granular().startSkippingRendering();
+	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
+		c.granular().start_skipping_rendering();
 	}
 	process_fx(c, global_effectable_audio, in.fx.mod_fx_type, in.fx, &volumePostFX, renderedLastTime,
 	           in.fx.grain_send.raw(), reverbBuffer);
@@ -242,8 +245,8 @@ bool master(fx::ChainCore& c, fx::Filter& filter_, const fx::MasterChainInputs& 
 	const fx::EffectStates& settings = *in.fx.settings;
 	int32_t volumePostFX = in.volume_post_fx.raw();
 
-	if (in.fx.mod_fx_type != fx::ModFXType::GRAIN && settings.mod_fx.type == fx::ModFXType::GRAIN) {
-		c.granular().startSkippingRendering();
+	if (in.fx.mod_fx_type != fx::ModFxType::Grain && settings.mod_fx.type == fx::ModFxType::Grain) {
+		c.granular().start_skipping_rendering();
 	}
 	process_fx(c, renderingBuffer, in.fx.mod_fx_type, in.fx, &volumePostFX, true, in.fx.grain_send.raw(), reverbBuffer);
 

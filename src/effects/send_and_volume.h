@@ -22,6 +22,7 @@
 #include "dsp/fixed/vca/send_and_volume.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -42,10 +43,11 @@ struct SendAndVolumeParams {
 /// volume across the block from the last block's.
 class SendAndVolume {
 public:
-	/// @brief Ramps first from @p last_post_reverb_volume; -1 is "unset", which prime() fills in.
-	/// @param last_post_reverb_volume The volume to ramp from, Q27, or -1 for unset.
-	explicit SendAndVolume(int32_t last_post_reverb_volume = 0) {
-		gains_.on<&dsp::fixed::SendAndVolume::start_from>(dsp::Q<27>::from_raw(last_post_reverb_volume));
+	/// @brief Ramps first from @p last_post_reverb_volume; without one, prime() fills it in.
+	/// @param last_post_reverb_volume The volume to ramp from, or std::nullopt for unset.
+	explicit SendAndVolume(std::optional<dsp::Q<27>> last_post_reverb_volume = dsp::Q<27>{}) {
+		gains_.on<&dsp::fixed::SendAndVolume::start_from>(
+		    last_post_reverb_volume.value_or(dsp::fixed::SendAndVolume::kUnset));
 	}
 
 	/// @brief Adds the send to @p reverb and applies the volumes to @p block in place; returns whether anything was
