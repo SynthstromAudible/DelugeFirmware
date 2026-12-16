@@ -68,25 +68,20 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 };
 
-/// One threshold of the abandon table: a feedback and the repeats it leaves the delay sounding for.
+/// One feedback of the abandon table and the repeats it leaves the delay sounding for: each step's lowest feedback and
+/// its highest.
 struct Repeats {
 	int32_t feedback;
 	int repeats;
 };
 
-constexpr std::array<Repeats, 13> kRepeats{{{33554431, 1},
-                                            {100663296, 2},
-                                            {218103808, 3},
-                                            {318767103, 4},
-                                            {352321535, 5},
-                                            {452984831, 6},
-                                            {520093695, 9},
-                                            {637534207, 12},
-                                            {704643071, 13},
-                                            {771751935, 18},
-                                            {838860799, 24},
-                                            {939524095, 40},
-                                            {1040187391, 110}}};
+constexpr std::array<Repeats, 26> kRepeats{{
+    {256, 1},         {33554431, 1},     {33554432, 2},   {100663296, 2},  {100663297, 3},  {218103808, 3},
+    {218103809, 4},   {318767103, 4},    {318767104, 5},  {352321535, 5},  {352321536, 6},  {452984831, 6},
+    {452984832, 9},   {520093695, 9},    {520093696, 12}, {637534207, 12}, {637534208, 13}, {704643071, 13},
+    {704643072, 18},  {771751935, 18},   {771751936, 24}, {838860799, 24}, {838860800, 40}, {939524095, 40},
+    {939524096, 110}, {1040187391, 110},
+}};
 
 /// The feedback at and above which the delay never gives its tapes back.
 constexpr int32_t kNeverAbandons = 1040187392;

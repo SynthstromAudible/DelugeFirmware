@@ -26,7 +26,7 @@ constexpr std::array<std::string_view, 6> kOrder{"bitcrush", "mod_fx", "eq", "de
 } // namespace
 
 FxSection::FxSection(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena)
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Clear, arena, -1} {
+    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Clear, arena, std::nullopt} {
 }
 
 bool FxSection::process(std::span<dsp::StereoSample> block, const FxSectionInputs& in, ReverbSend send) {

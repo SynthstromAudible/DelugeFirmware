@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cppspec.hpp>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "support/printers/fixed_point_printer.h"
@@ -85,7 +86,7 @@ describe send_and_volume("the reverb send, post-FX volume and pan", ${
 		expect(block[0].r.raw()).to_equal(268435424);
 	});
 	it("ramps a panned stereo signal by exact steps", _ {
-		SendAndVolume s{100000000};
+		SendAndVolume s{q27(100000000)};
 		std::vector<StereoSample> block = constant(4, 1 << 28, 1 << 28);
 		std::vector<int32_t> reverb(4, 0);
 		(void)s.process(block, deluge::dsp::typed_view(std::span{reverb}),
@@ -96,7 +97,7 @@ describe send_and_volume("the reverb send, post-FX volume and pan", ${
 		expect(right).to_equal(std::vector<int32_t>{285544288, 302653152, 319762016, 336870848});
 	});
 	it("ramps from a primed volume without a jump", _ {
-		SendAndVolume s{-1};
+		SendAndVolume s{std::nullopt};
 		s.prime(q27(kVolume));
 		std::vector<StereoSample> block = constant(16, 1 << 28, 1 << 28);
 		std::vector<int32_t> reverb(16, 0);
@@ -104,7 +105,7 @@ describe send_and_volume("the reverb send, post-FX volume and pan", ${
 		expect(block.front().l.raw()).to_equal(block.back().l.raw());
 	});
 	it("ramps from the last block's volume", _ {
-		SendAndVolume s{-1};
+		SendAndVolume s{std::nullopt};
 		s.prime(q27(kVolume / 2));
 		std::vector<StereoSample> block = constant(16, 1 << 28, 1 << 28);
 		std::vector<int32_t> reverb(16, 0);
@@ -112,7 +113,7 @@ describe send_and_volume("the reverb send, post-FX volume and pan", ${
 		expect(block.front().l).to_be_less_than(block.back().l);
 	});
 	it("leaves a primed volume alone once it has one", _ {
-		SendAndVolume s{kVolume};
+		SendAndVolume s{q27(kVolume)};
 		s.prime(q27(kVolume / 2));
 		std::vector<StereoSample> block = constant(16, 1 << 28, 1 << 28);
 		std::vector<int32_t> reverb(16, 0);

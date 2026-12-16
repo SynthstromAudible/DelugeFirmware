@@ -33,6 +33,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::effects {
@@ -85,11 +86,12 @@ class ChainCore {
 public:
 	/// @param mod_fx_allocator Where the mod FX's ring comes from.
 	/// @param granular_allocator Where the granular's State and ring come from.
-	/// @param enter What entering GRAIN does to the granular: CLEAR for a sound, KEEP for a host chain.
+	/// @param enter What entering Grain does to the granular: Clear for a sound, Keep for a host chain.
 	/// @param arena Where the delay's tapes come from.
-	/// @param last_post_reverb_volume The send and volume's first ramp start, Q27; -1 leaves it for the first block.
+	/// @param last_post_reverb_volume The send and volume's first ramp start; std::nullopt leaves it for the first
+	/// block.
 	ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter, DelayArena& arena,
-	          int32_t last_post_reverb_volume);
+	          std::optional<dsp::Q<27>> last_post_reverb_volume);
 	ChainCore(const ChainCore&) = delete;
 	ChainCore& operator=(const ChainCore&) = delete;
 

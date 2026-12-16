@@ -45,7 +45,7 @@ Granular::~Granular() {
 	}
 }
 
-GranularBlockChange Granular::prepare(ModFxType type) {
+GranularBlockChange Granular::prepare(ModFxType type) const {
 	GranularBlockChange change;
 	if (type != ModFxType::Grain) {
 		return change;

@@ -41,7 +41,7 @@ void ChainCore::finish(CoreChange& change) {
 }
 
 ChainCore::ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter,
-                     DelayArena& arena, int32_t last_post_reverb_volume)
+                     DelayArena& arena, std::optional<dsp::Q<27>> last_post_reverb_volume)
     : delay_{arena}, mod_fx_{mod_fx_allocator}, granular_{granular_allocator, enter},
       send_and_volume_{last_post_reverb_volume} {
 }

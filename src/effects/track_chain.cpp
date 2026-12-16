@@ -28,8 +28,7 @@ constexpr std::array<std::string_view, 8> kOrder{"saturation", "filter", "bitcru
 
 TrackChain::TrackChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena,
                        dsp::Q<27> post_reverb_volume_neutral)
-    // The core's start volume is a word, as its −1 marks one unset
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, post_reverb_volume_neutral.raw()} {
+    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, post_reverb_volume_neutral} {
 }
 
 TrackBlock TrackChain::begin_block(const TrackChainInputs& in, std::size_t frames) {

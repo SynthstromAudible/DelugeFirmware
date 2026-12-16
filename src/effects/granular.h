@@ -86,7 +86,7 @@ public:
 	/// effect passing through.
 	/// @param type The mod FX type the owner is changing to.
 	/// @return The allocations made, for commit and finish.
-	[[nodiscard]] GranularBlockChange prepare(ModFxType type);
+	[[nodiscard]] GranularBlockChange prepare(ModFxType type) const;
 	/// @brief Inside the owner's AudioExcludedSection: takes up the acquired State and ring, or restarts the effect and
 	/// hands the ring back when @p type is not GRAIN. An acquired ring is not taken while one is held: it moves to
 	/// released_ring.
