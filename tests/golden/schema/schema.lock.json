@@ -1,5 +1,5 @@
 {
- "revision": 11,
+ "revision": 12,
  "records": [
   {
    "name": "transport",
@@ -1718,6 +1718,13 @@
      "max": 4294967295
     },
     {
+     "key": "track",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
      "key": "arrangementOnly",
      "kind": "scalar",
      "form": "bool"
@@ -1795,6 +1802,13 @@
    "fields": [
     {
      "key": "id",
+     "kind": "scalar",
+     "form": "integer",
+     "min": 0,
+     "max": 4294967295
+    },
+    {
+     "key": "track",
      "kind": "scalar",
      "form": "integer",
      "min": 0,

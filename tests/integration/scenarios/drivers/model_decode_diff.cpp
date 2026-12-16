@@ -500,6 +500,12 @@ int compare_topology_order(const deluge::project::Topology& topology, const Song
 	if (!std::ranges::equal(arrangement_only, topology.arrangement_only_clips)) {
 		return differ("the arrangement-only clips");
 	}
+	for (const SongDocument::ClipEntry& clip : file.clip_order) {
+		const deluge::project::ClipId id{clip.id};
+		if (topology.track_of(id) != file.track_of(id)) {
+			return differ("clip " + std::to_string(clip.id) + "'s track");
+		}
+	}
 	return 0;
 }
 

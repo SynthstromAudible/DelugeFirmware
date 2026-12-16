@@ -30,6 +30,7 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
+#include "project/topology/ids.h"
 #include "project/transport.h"
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
@@ -37,6 +38,7 @@
 #include <cstdint>
 #include <expected>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +52,7 @@ struct SongDocument {
 	/// A clip's place in the song: its id, and what its element is.
 	struct ClipEntry {
 		uint32_t id{0};
+		uint32_t track{0};            ///< the id of the output the clip plays on; 0 when the song holds none it names
 		bool audio{false};            ///< an `audioClip` (else an `instrumentClip`)
 		bool in_kit{false};           ///< its note rows belong to a kit's drums
 		bool arrangement_only{false}; ///< in the arrangement's clips rather than the session's
@@ -92,6 +95,11 @@ struct SongDocument {
 	serialization::schema::Extras extras;
 	/// The entry of the clip with @p id, or nullptr.
 	[[nodiscard]] const ClipEntry* clip_entry(uint32_t id) const;
+	/// @brief The track a clip belongs to.
+	/// @param clip A clip's id.
+	/// @return The id of the output the clip plays on, or nullopt for a clip the document does not hold or one on no
+	///         output the song holds.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const;
 
 	bool operator==(const SongDocument&) const = default;
 };

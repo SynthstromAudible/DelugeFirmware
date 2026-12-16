@@ -77,7 +77,7 @@ describe clip_schema("the clips' schema", ${
 		const Value& audio = written.find("clips")->items()[1];
 		expect(kit.find("kind")->str()).to_equal(std::string{"instrument"});
 		expect(audio.find("kind")->str()).to_equal(std::string{"audio"});
-		expect(keys(kit)).to_equal(std::vector<std::string>{"kind", "id", "arrangementOnly", "name",
+		expect(keys(kit)).to_equal(std::vector<std::string>{"kind", "id", "track", "arrangementOnly", "name",
 		    "sequenceDirection", "values", "loopLength", "colourOffset", "launchStyle", "section", "inKit", "noteRows"});
 		expect(audio.find("filePath")->str()).to_equal(std::string{"SAMPLES/loop.wav"});
 		expect(audio.find("voicePriority")->str()).to_equal(std::string{"high"});

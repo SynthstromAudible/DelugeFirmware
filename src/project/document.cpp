@@ -35,6 +35,7 @@
 #include <array>
 #include <initializer_list>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -44,6 +45,7 @@ using serialization::children;
 using serialization::elements_named;
 using serialization::int_of;
 using serialization::NamedChild;
+using serialization::text_of;
 using serialization::Value;
 
 namespace {
@@ -77,6 +79,11 @@ bool is_clip_element(std::string_view name) {
 bool is_output_element(std::string_view name) {
 	return name == "sound" || name == "kit" || name == "audioTrack" || name == "midi" || name == "midiChannel"
 	       || name == "mpeZone" || name == "cvChannel";
+}
+
+/// Whether an output @p element is a MIDI output, whatever the element was called when it was saved.
+bool is_midi_output(std::string_view element) {
+	return element == "midi" || element == "midiChannel" || element == "mpeZone";
 }
 
 bool is_drum_element(std::string_view name) {
@@ -282,10 +289,150 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
 	}
 }
 
+/// Whether @p a and @p b are equal, ignoring the case of ASCII letters.
+bool caseless_equal(std::string_view a, std::string_view b) {
+	const auto lower = [](char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; };
+	return std::ranges::equal(a, b, [&](char x, char y) { return lower(x) == lower(y); });
+}
+
+/// @p slot as a preset slot's digits: at least three, zero-padded.
+std::string slot_digits(int64_t slot) {
+	std::string digits = std::to_string(slot);
+	if (slot >= 0 && digits.size() < 3) {
+		digits.insert(0, 3 - digits.size(), '0');
+	}
+	return digits;
+}
+
+/// What a clip element names of the output it plays on, gathered as the engine's clip read gathers it.
+struct OutputLink {
+	enum class Kind : uint8_t { Synth, Kit, MidiOut, CvOut, Audio };
+	Kind kind{Kind::Synth};
+	std::string name;                  ///< a synth's or kit's preset name, or an audio track's name
+	std::optional<std::string> folder; ///< a synth's or kit's preset folder, when the clip names one
+	int32_t channel{0};                ///< a MIDI or CV output's channel
+	int32_t channel_suffix{-1};        ///< a MIDI output's channel suffix; -1 for none
+
+	/// @brief Takes in @p key if it names the preset: a slot's digits go before the name read so far, a sub-slot's
+	/// letter after it, and a name or folder replaces what was read.
+	/// @return Whether @p key was one of the preset's keys.
+	bool take_preset_key(const NamedChild& key);
+	/// @brief Takes in @p key if it says the output's kind or channel: the last of `midiChannel`, `cvChannel`,
+	/// `soundParams` and `kitParams` says the kind.
+	void take_kind_key(const NamedChild& key);
+};
+
+bool OutputLink::take_preset_key(const NamedChild& key) {
+	if (key.name == "instrumentPresetSlot") {
+		if (auto slot = int_of(key.node)) {
+			name.insert(0, slot_digits(*slot));
+		}
+	}
+	else if (key.name == "instrumentPresetSubSlot") {
+		if (auto sub = int_of(key.node); sub && *sub >= 0 && *sub < 26) {
+			name.push_back(static_cast<char>('A' + *sub));
+		}
+	}
+	else if (key.name == "instrumentPresetName") {
+		if (const std::string* text = text_of(key.node)) {
+			name = *text;
+		}
+	}
+	else if (key.name == "instrumentPresetFolder") {
+		if (const std::string* text = text_of(key.node)) {
+			folder = *text;
+		}
+	}
+	else {
+		return false;
+	}
+	return true;
+}
+
+void OutputLink::take_kind_key(const NamedChild& key) {
+	if (key.name == "midiChannel" || key.name == "cvChannel") {
+		kind = key.name == "midiChannel" ? Kind::MidiOut : Kind::CvOut;
+		channel = static_cast<int32_t>(int_of(key.node).value_or(0));
+	}
+	else if (key.name == "midiChannelSuffix") {
+		channel_suffix = static_cast<int32_t>(int_of(key.node).value_or(-1));
+	}
+	else if (key.name == "soundParams") {
+		kind = Kind::Synth;
+	}
+	else if (key.name == "kitParams") {
+		kind = Kind::Kit;
+	}
+}
+
+/// What @p clip names of its output, its keys read in file order as the engine reads them (a synth when nothing says
+/// the kind).
+OutputLink link_of(const NamedChild& clip) {
+	OutputLink link;
+	if (clip.name == "audioClip") {
+		link.kind = OutputLink::Kind::Audio;
+		if (const std::string* name = text_of(clip.node->find("trackName"))) {
+			link.name = *name;
+		}
+		return link;
+	}
+	for (const NamedChild& key : children(*clip.node)) {
+		if (!link.take_preset_key(key)) {
+			link.take_kind_key(key);
+		}
+	}
+	return link;
+}
+
+/// The folder a synth's or kit's preset is in when its element names none.
+std::string_view default_folder(OutputLink::Kind kind) {
+	return kind == OutputLink::Kind::Kit ? "KITS" : "SYNTHS";
+}
+
+/// Whether the output @p entry of @p document is the one @p link names, by the engine's rule: a synth or kit by its
+/// name and folder (case ignored; a missing folder is its kind's default), a MIDI output by channel and suffix, a CV
+/// output by channel (either side's "both" matching any), an audio track by its name (case ignored).
+bool links_to(const OutputLink& link, const SongDocument::OutputEntry& entry, const SongDocument& document) {
+	const DocOutput& output = document.outputs.at(entry.id);
+	switch (link.kind) {
+	case OutputLink::Kind::Synth:
+	case OutputLink::Kind::Kit: {
+		if (entry.element != (link.kind == OutputLink::Kind::Kit ? "kit" : "sound")) {
+			return false;
+		}
+		const std::string_view fallback = default_folder(link.kind);
+		const std::string& folder = output.identity->dir_path;
+		return caseless_equal(link.name, output.identity->name)
+		       && caseless_equal(link.folder ? std::string_view{*link.folder} : fallback,
+		                         folder.empty() ? fallback : std::string_view{folder});
+	}
+	case OutputLink::Kind::MidiOut:
+		return is_midi_output(entry.element) && output.device->channel == link.channel
+		       && output.device->channel_suffix == link.channel_suffix;
+	case OutputLink::Kind::CvOut: {
+		constexpr int32_t kBoth = 2; // a CV output or clip on both channels
+		const int32_t channel = output.device->channel;
+		return entry.element == "cvChannel" && (channel == link.channel || channel == kBoth || link.channel == kBoth);
+	}
+	case OutputLink::Kind::Audio:
+		return entry.element == "audioTrack" && caseless_equal(link.name, output.identity->name);
+	}
+	return false;
+}
+
+/// The id of the first output of @p document, in song order, that @p clip names; 0 when there is none.
+uint32_t track_named_by(const NamedChild& clip, const SongDocument& document) {
+	const OutputLink link = link_of(clip);
+	const auto found = std::ranges::find_if(
+	    document.output_order, [&](const SongDocument::OutputEntry& entry) { return links_to(link, entry, document); });
+	return found != document.output_order.end() ? found->id : 0;
+}
+
 /// Reads one clip element, a map, into @p document. It is a kit clip when a row has no `y` or it holds kit params.
 void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_ids, const DecodeContext& context,
                  SongDocument& document) {
 	SongDocument::ClipEntry entry{.id = clip_ids.id_of(*clip.node),
+	                              .track = track_named_by(clip, document),
 	                              .audio = clip.name == "audioClip",
 	                              .in_kit = false,
 	                              .arrangement_only = arrangement_only};
@@ -352,11 +499,52 @@ void resolve_session_macros(const LegacyMacroTargets& legacy, SongDocument& docu
 	}
 }
 
+/// Writes what names @p entry's output in its clip @p element, as the engine's clip writer does, so a read finds the
+/// same output again: a synth's or kit's preset name and folder (and a kit clip's `kitParams`, which say its kind), a
+/// MIDI output's channel and suffix, a CV output's channel, an audio track's name.
+void encode_link(const SongDocument& song, const SongDocument::ClipEntry& entry, Value& element) {
+	const auto output = song.outputs.find(entry.track);
+	const auto place = std::ranges::find(song.output_order, entry.track, &SongDocument::OutputEntry::id);
+	if (output == song.outputs.end() || place == song.output_order.end()) {
+		return;
+	}
+	const std::string& kind = place->element;
+	if (kind == "audioTrack") {
+		element.set("trackName", Value::makeScalar(output->second.identity->name));
+	}
+	else if (is_midi_output(kind)) {
+		element.set("midiChannel", Value::makeNumber(output->second.device->channel));
+		if (output->second.device->channel_suffix != -1) {
+			element.set("midiChannelSuffix", Value::makeNumber(output->second.device->channel_suffix));
+		}
+	}
+	else if (kind == "cvChannel") {
+		element.set("cvChannel", Value::makeNumber(output->second.device->channel));
+	}
+	else {
+		element.set("instrumentPresetName", Value::makeScalar(output->second.identity->name));
+		if (!output->second.identity->dir_path.empty()) {
+			element.set("instrumentPresetFolder", Value::makeScalar(output->second.identity->dir_path));
+		}
+		if (kind == "kit") {
+			element.set("kitParams", Value::makeMap());
+		}
+	}
+}
+
 } // namespace
 
 const SongDocument::ClipEntry* SongDocument::clip_entry(uint32_t id) const {
 	auto it = std::ranges::find(clip_order, id, &ClipEntry::id);
 	return it != clip_order.end() ? &*it : nullptr;
+}
+
+std::optional<TrackId> SongDocument::track_of(ClipId clip) const {
+	const ClipEntry* entry = clip_entry(static_cast<uint32_t>(clip));
+	if (entry == nullptr || entry->track == 0) {
+		return std::nullopt;
+	}
+	return TrackId{entry->track};
 }
 
 std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource source, const CodecPlugins& plugins) {
@@ -507,6 +695,7 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 		element.set("id", Value::makeNumber(entry.id));
 		append_entries(element, encode(record));
 		encode_mappings(song.mappings, ClipOwner{entry.id}, element);
+		encode_link(song, entry, element);
 		if (song.transport.sync_scaling_clip_id == entry.id) {
 			element.set("isSyncScaleClip", Value::makeNumber(1));
 		}

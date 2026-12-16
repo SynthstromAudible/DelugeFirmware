@@ -86,6 +86,7 @@ using NoteRows = decltype(DocClip::note_rows);
 
 inline constexpr std::array kSharedFields{
     clip_scalar<[](auto& view) -> auto& { return view.entry->id; }>("id"),
+    clip_scalar<[](auto& view) -> auto& { return view.entry->track; }>("track"),
     clip_scalar<[](auto& view) -> auto& { return view.entry->arrangement_only; }>("arrangementOnly"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->name; }>("name"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->sequence_direction; }>("sequenceDirection",
