@@ -117,6 +117,10 @@ struct NamedBaselines {
 	bool operator==(const NamedBaselines&) const = default;
 };
 
+/// @brief Whether the table of @p owner in @p song names param @p id: a set holds a slot for every param of its block,
+/// some of which its owner may not have.
+using ParamNamed = bool (*)(const Song& song, const OwnerId& owner, plugin::ParamId id);
+
 /// @brief The depth id of the cable a set's cable list (DocParamManager::cables) names as @p cable: the host decodes
 /// the runtime's word it is held by.
 using CableDepthOf = plugin::ParamId (*)(plugin::ParamId cable);
@@ -163,7 +167,10 @@ inline constexpr std::size_t kMaxRoutesPerSet = 32;
 /// @param song     The song, as read.
 /// @param named    Each owner's tables, for a file that names its baselines in part.
 /// @param depth_of How a set's cable list names a cable's depth (a route's polarity is its cable's).
-void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr);
+/// @param names    Which params an owner's table names: a set's slot for a param no table names holds no baseline.
+///                 Unset, every slot does.
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named = {}, CableDepthOf depth_of = nullptr,
+                    ParamNamed names = nullptr);
 /// @brief As take_baselines(Song&, …), on a decoded document: the same steps, so a decode holds what a load holds.
 void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named = {},
                     CableDepthOf depth_of = nullptr);

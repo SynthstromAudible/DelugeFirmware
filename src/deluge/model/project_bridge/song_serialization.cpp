@@ -244,7 +244,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 		if (absolute) {
 			// A baseline #5425's tables leave out is the first bound set's value (a route or CC a table it holds
 			// leaves out, 0); then each lane, read as its clip value, becomes its offset from its owner's baseline
-			project::take_baselines(song.project, named, depthOfCableWord);
+			project::take_baselines(song.project, named, depthOfCableWord, ownerNamesParam);
 		}
 		song.takeSongBaselines();
 		if (!lackingRoutesFollow) {
@@ -255,7 +255,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	}
 	// Each owner's baselines come from its lanes as read; from here its lanes are offsets from them
 	frame_all_by_owner(song);
-	project::take_baselines(song.project, {}, depthOfCableWord);
+	project::take_baselines(song.project, {}, depthOfCableWord, ownerNamesParam);
 	song.takeSongBaselines();
 	project::pin_lacking_routes(song.project, depthOfCableWord, cableWordIdOf);
 	deluge::model::follow_all_baselines(song);

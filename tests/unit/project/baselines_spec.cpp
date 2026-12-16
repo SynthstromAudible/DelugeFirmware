@@ -108,6 +108,11 @@ ParamId identity_word(ParamId id) {
 	return id;
 }
 
+/// @brief Instrument 1's table lacks kOtherParam; every other owner's names it.
+bool lacks_other_param(const deluge::project::Song& /*song*/, const OwnerId& owner, ParamId id) {
+	return owner != OwnerId::instrument(1) || id != kOtherParam;
+}
+
 /// @brief Runs the load's layer steps on @p holder, as a load does, inside a load's write scope.
 template <class Holder>
 void take_layers(Holder& holder) {
@@ -356,6 +361,18 @@ describe baselines("an owner's baselines", ${
 		const auto& clip = document.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
 		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
 		expect(document.master_params.engine_params[0]->params[0].clip_offset).to_equal(int64_t{0});
+	});
+
+	it("takes no baseline for a slot the owner's table lacks, its lanes staying over 0", _ {
+		deluge::project::Song song = song_as_read();
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		deluge::project::take_baselines(song, {}, nullptr, &lacks_other_param);
+		expect(song.baselines.of(OwnerId::instrument(1))->params.contains(kOtherParam)).to_be_false();
+		expect(song.baselines.param(OwnerId::instrument(1), kVolume)).to_equal(100);
+		expect(song.baselines.of(OwnerId::instrument(kAudioTrack))->params.contains(kOtherParam)).to_be_true();
+		const auto& clip = song.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
+		expect(clip.engine_params[0]->params[1].clip_offset).to_equal(int64_t{7});
 	});
 
 	it("pins the route a document's clip set lacks, at its baseline less", _ {
