@@ -5,8 +5,8 @@
 /// The clip screen's own movements a command asks for stay the clip root's (`instrument_clip_root.h`): its zoom and the
 /// menu note editors' entries.
 
+#include "gui/ui/shell_host/clip_commands.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
 
 #include "board_config.h"
@@ -47,6 +47,12 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "modulation/action/action_type.h"
+#include "project/drum_type.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
 #include <cstdint>
 #include <optional>
 #include <utility>

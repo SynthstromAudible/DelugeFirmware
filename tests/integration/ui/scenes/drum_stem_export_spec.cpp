@@ -9,13 +9,18 @@
 
 #include "fakes.h"
 
-#include "gui/ui/shell_host/shell_host.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

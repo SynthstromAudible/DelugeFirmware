@@ -38,19 +38,13 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/browser/folder_import.h"
-#include "gui/ui/browser/sample_claim.h"
-#include "gui/ui/browser/sample_preview.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/slice_core.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/randomize_drums.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -68,6 +62,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/slice_core.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -90,8 +85,13 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/browse/folder_import.h"
+#include "storage/browse/sample_claim.h"
+#include "storage/browse/sample_preview.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "storage/cluster/cluster.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/randomize_drums.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
@@ -115,10 +115,29 @@
 #include "util/functions.h"
 #include "util/menu_entry.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "memory/heaps.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/param_kind.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
+#include "project/drum_type.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "util/misc.h"
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this

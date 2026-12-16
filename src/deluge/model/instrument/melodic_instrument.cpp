@@ -17,7 +17,7 @@
 
 #include "model/instrument/melodic_instrument.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_follow.h"
@@ -41,13 +41,26 @@
 #include "modulation/arpeggiator.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "project/doc_output.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/record_store.h"
+#include "synth/types/limits.h"
+#include "synth/types/midi_characteristic.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <ranges>
+#include <span>
 
 namespace {
 

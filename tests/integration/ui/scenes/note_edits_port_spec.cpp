@@ -18,7 +18,8 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -65,7 +66,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
+#include <span>
+#include <variant>
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

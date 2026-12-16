@@ -46,7 +46,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -64,11 +63,20 @@
 #include "ui/scenes/save/save_scene.h"
 #include "util/string.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>

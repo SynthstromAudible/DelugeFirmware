@@ -6,7 +6,7 @@
 ///        process's globals with.
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/take_actions.h"
 #include "model/edits/setting_edit.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"
@@ -40,9 +40,15 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/record_state.h"
 
+#include "definitions_cxx.hpp"
+#include "project/instrument_slot.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/target.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <string>
 

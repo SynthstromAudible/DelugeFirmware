@@ -4,14 +4,14 @@
 
 #include "support/song_fixture.h"
 
-#include "gui/ui/browser/default_name.h"
-#include "gui/ui/shell_host/walks/confirm_preset.h"
-#include "gui/ui/shell_host/walks/preset_navigation.h"
-#include "gui/ui/shell_host/walks/preset_walk.h"
-#include "gui/ui/shell_host/walks/slot_name_scan.h"
-#include "gui/ui/shell_host/walks/walk_listing.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "storage/browse/default_name.h"
+#include "storage/browse/walks/confirm_preset.h"
+#include "storage/browse/walks/preset_navigation.h"
+#include "storage/browse/walks/preset_walk.h"
+#include "storage/browse/walks/slot_name_scan.h"
+#include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include "fakes.h"

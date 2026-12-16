@@ -110,7 +110,7 @@
 /// services).
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/take_actions.h"
 #include "project/lane_write_scope.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -191,8 +191,16 @@
 #include <fstream>
 #include <string>
 
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include <optional>
+#include <span>
+#include <utility>
 
 using namespace deluge;
 

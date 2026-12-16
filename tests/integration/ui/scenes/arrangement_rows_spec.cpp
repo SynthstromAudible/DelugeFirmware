@@ -6,7 +6,9 @@
 ///        by the arranger's frozen frames (`arranger_differential_spec`).
 
 #include "board_config.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
@@ -35,7 +37,11 @@
 #include <string>
 #include <vector>
 
+#include "definitions_cxx.hpp"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 
 namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;

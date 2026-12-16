@@ -8,8 +8,8 @@
 
 #include "base/divide.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/clip.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/output.h"
@@ -22,6 +22,9 @@
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
+#include "plugin/types/param.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include <algorithm>
 #include <cstdint>
 #include <optional>

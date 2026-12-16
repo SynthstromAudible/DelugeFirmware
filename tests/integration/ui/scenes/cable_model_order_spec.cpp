@@ -1,7 +1,7 @@
 // A patch cable set's model list: the clip's cables in edit order, which the set compiles from every time and never
 // rewrites with the compile's order (P5-4a2c3b2, decisions 2 and 3).
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/sound_facts.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"
 #include "model/clip/instrument_clip.h"
@@ -28,11 +28,25 @@
 
 #include "support/spec_main.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/synth_mode.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;

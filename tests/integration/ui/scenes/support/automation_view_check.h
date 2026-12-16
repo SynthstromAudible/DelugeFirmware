@@ -12,6 +12,7 @@
 /// from the left one's start to the right one's last node in the lane.
 
 #include "gui/l10n/l10n.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"

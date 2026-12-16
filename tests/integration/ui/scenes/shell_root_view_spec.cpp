@@ -7,9 +7,9 @@
 /// (`gui/views/audio_clip_root.h`).
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
+#include "storage/load/instrument_load.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"
@@ -25,8 +25,11 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
+#include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_host/view_leds.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_root_view.h"
@@ -63,10 +66,35 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "memory/heaps.h"
+#include "music/key.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/profile.h"
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;

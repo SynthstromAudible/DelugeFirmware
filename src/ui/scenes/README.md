@@ -601,7 +601,7 @@ only a folder change waits.
   forgets one a closing browser leaves behind.
 * **Three listers.** The browsers list through `shell_host::lister()`; the preset walks a view starts (the select
   encoder's preset turn, SYNTH/KIT change-type, a new track's preset, a new instrument's slot name; in
-  `gui/ui/shell_host/walks/`) list through the one `InstrumentLoad` owns; the MIDI next song lists its folder through
+  `storage/browse/walks/`) list through the one `InstrumentLoad` owns; the MIDI next song lists its folder through
   `SongLoader`'s. A walk runs only when no browser is up; one that asks while the browsers' lister has a job out is
   counted (`HostLister::collisions`) and, in alpha and beta builds, refused with `Error::BUG`. The browsers' lister is
   never refused: the channel keys answers by path, so a displaced open asks again. The next song's lister yields: it

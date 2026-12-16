@@ -3,7 +3,6 @@
 // rows share their kit's flag.
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/save/document_jobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -21,6 +20,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/track_link.h"
+#include "storage/save/document_jobs.h"
 #include "storage/storage_manager.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"

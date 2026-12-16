@@ -161,8 +161,8 @@ menu, measured on `RelWithDebInfo`:
 - SDRAM content costs no SRAM: the loader places it before the app starts (see
   [The flash slot budget](#the-flash-slot-budget)).
 - In `.sdram_init`: the scenes' menu node and cell tables (118,795 B, `deluge::ui::scenes::menu`, ASSERTed over 64 KB), the
-  scenes' vtables, and the code under `src/deluge/gui/` (`libdeluge_app_gui.a`, the guest's `gui/ui/shell_*` among
-  it). In `.sdram_bss`: `shellHostUI` (25.7 KB) and the scenes' statics (13 KB). The UI tier alone reads any of them.
+  scenes' vtables, and the code of the sources `src/deluge/sdram_sources.txt` lists (`libdeluge_app_gui.a`: `gui/`,
+  with the guest's `gui/ui/shell_*`, and the interaction-tier engines in `storage/` and `model/`). In `.sdram_bss`: `shellHostUI` (25.7 KB) and the scenes' statics (13 KB). The UI tier alone reads any of them.
 - The scenes' and shell's own code now runs from SDRAM too, with the rest of `deluge::ui` (see
   [Placement by library](#placement-by-library)).
 - Deleting the legacy menu, measured on `RelWithDebInfo` from `c5b0f7e0d`: the SRAM heap 556,784 B -> 584,592 B
@@ -318,8 +318,8 @@ and a sample pool; everything else runs or lives in SDRAM.
   `min_bss`). `test_placement` (in `registry-selftest`) fails when the blocks are stale. To place another library, add
   its entry and run the generator.
 - **What is placed.** `src/ui`: 214 KB of code, 227 KB of data and 13 KB of statics. Legacy `src/deluge` code is in
-  the global namespace and cannot be placed by name; the GUI keeps its own archive, built without LTO
-  (`libdeluge_app_gui.a`). A force-included `#pragma clang section` was tried and rejected: under ThinLTO it moves
+  the global namespace and cannot be placed by name; the sources `src/deluge/sdram_sources.txt` lists keep their own
+  archive, built without LTO (`libdeluge_app_gui.a`). A force-included `#pragma clang section` was tried and rejected: under ThinLTO it moves
   the prevailing copies of shared header inlines into SDRAM, and 45 hot paths then reached them.
 - **The check.** `tools/check_placement.py` runs in the build's staging. It walks direct calls (and lld's long-branch
   thunks) from the boot's code before SDRAM is restarted, the audio and streaming tiers' tasks and every interrupt handler, and

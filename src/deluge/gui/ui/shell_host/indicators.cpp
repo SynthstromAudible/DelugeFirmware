@@ -1,5 +1,6 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/indicators.h"
 #include "hid/led/pad_leds.h"
+#include "ui/scenes/bind/ports/indicators.h"
 
 namespace deluge::gui::shell_host {
 namespace {

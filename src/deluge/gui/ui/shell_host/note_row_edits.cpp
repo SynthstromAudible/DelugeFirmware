@@ -6,7 +6,8 @@
 /// turn keeps the clip's end on screen as the encoder's other scrolls do, and the rows scroll with the held auditions
 /// following.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 
 #include "base/divide.h"
 #include "base/fixed_vector.h"
@@ -47,6 +48,13 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

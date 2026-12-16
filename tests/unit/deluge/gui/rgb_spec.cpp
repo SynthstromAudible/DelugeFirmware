@@ -1,5 +1,5 @@
-#include "gui/colour/rgb.h"
 #include "hid/led/draw_square.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/functions.h"
 
 #include "cppspec.hpp"
