@@ -131,6 +131,7 @@ uint32_t audioSampleTimer = 0;
 bool inputMonitoringWarmedUp = false;
 uint8_t usbInputsMonitoredByTrack = 0;
 uint32_t i2sRXBufferPos;
+uint32_t i2sTXBufferPos;
 bool micPluggedIn;
 bool lineInPluggedIn;
 bool speakerOn;

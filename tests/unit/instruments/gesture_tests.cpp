@@ -1,6 +1,7 @@
 // Seeded random sequences of the gestures a user makes, with checks after every gesture (GESTURE_TESTS.md). The
 // engine (gestures.h) knows no view: this file has each view's gestures, the gestures of any view, and the scenarios
-// which build a world for a sequence and choose its gestures and checks.
+// which build a world for a sequence and choose its gestures and checks. A gesture is made of the panel's pads, buttons
+// and encoders, and the time between them, given to the firmware as the device gives them (panel.h).
 //
 // To cover another view, add a function returning its ViewGestures, as automationEditor() and clipView() do, and the
 // gestures of the buttons which reach it to anywhere(). To cover another kind of edit, add a Scenario and its line in
@@ -23,11 +24,13 @@
 #include "model/clip/clip_instance.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "panel.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -43,16 +46,65 @@ using gestures::Sequence;
 using gestures::ViewGestures;
 
 namespace {
-// What the gestures act on: the song, the clip a scenario edits, nullptr for the arrangement, and playback while it
-// plays.
+// What the gestures act on: the song, and the clip a scenario edits, nullptr for the arrangement.
 struct Stage {
 	Instruments& world;
 	Clip* clip = nullptr;
-	std::optional<Playback> playback;
-	// Playback plays the arrangement, its song's parameters, rather than the clip: a scenario which makes and deletes
-	// clips, so that playback doesn't outlive the clip it plays.
-	bool arrangement = false;
 };
+
+using panel::Encoder;
+
+// Long enough for a held pad to count as held, for the gold knobs to turn its step (kEditPadHoldTime, 80 ms), and past
+// a short press (kShortPressTime, 500 ms).
+constexpr uint32_t kHoldMs = 100;
+constexpr uint32_t kLongHoldMs = 550;
+// The time a tick takes at the Instruments' tempo, in milliseconds.
+constexpr uint32_t kMsPerTick = kSamplesPerTick / 44;
+
+// Whether playback is going on, as the play button starts and stops it.
+[[nodiscard]] bool playing() {
+	return playbackHandler.isEitherClockActive();
+}
+
+// A button held while others are worked, then let go.
+void holding(deluge::hid::Button b, const std::function<void()>& meanwhile) {
+	panel::button(b, true);
+	meanwhile();
+	panel::button(b, false);
+}
+// A pad held while others are worked, then let go.
+void holdingPad(int32_t x, int32_t y, const std::function<void()>& meanwhile) {
+	panel::pad(x, y, true);
+	meanwhile();
+	panel::pad(x, y, false);
+}
+// The press of the gold knob of index 0 or 1.
+deluge::hid::Button goldPress(int32_t knob) {
+	return knob == 0 ? button::MOD_ENCODER_0 : button::MOD_ENCODER_1;
+}
+
+// Where a scenario's inputs are written: to the trace, each under its gesture, and to the file DELUGE_GESTURES_SCRIPT
+// names, as a UI script of the next branch's (GESTURE_TESTS.md, "Physical inputs").
+std::function<void(const std::string&)> inputLog(const std::string& setup) {
+	const char* script = std::getenv("DELUGE_GESTURES_SCRIPT");
+	const bool trace = gestures::options().trace >= 1;
+	if (script == nullptr && !trace) {
+		return {};
+	}
+	auto out = std::make_shared<std::ofstream>();
+	if (script != nullptr) {
+		out->open(script);
+		*out << "# " << setup << '\n' << std::flush;
+	}
+	return [out, trace](const std::string& line) {
+		if (trace) {
+			std::fputs(("    " + line + "\n").c_str(), stderr);
+		}
+		if (out->is_open()) {
+			*out << line << '\n' << std::flush;
+		}
+	};
+}
 
 // The clip view's and the automation view's copied automation, kept to paste into any clip and outliving the world it
 // was copied in, which the leak check would count.
@@ -74,61 +126,55 @@ void freeCopiedAutomation() {
 // Gestures of no view: undo and redo, transport, doubling, and the buttons which change view.
 std::vector<Gesture> anywhere(Stage& stage) {
 	return {
-	    {.name = "undo", .weight = 2, .make = [](const Args&) { undo(); }},
-	    {.name = "redo", .make = [](const Args&) { redo(); }},
-	    {.name = "playOrStop",
+	    // Back undoes the last edit, and shift and back redo it.
+	    {.name = "undo",
+	     .weight = 2,
 	     .make =
-	         [&stage](const Args&) {
-		         if (stage.playback) {
-			         stage.playback.reset();
-		         }
-		         else {
-			         stage.playback.emplace(stage.world, stage.arrangement ? nullptr : stage.clip);
-		         }
+	         [](const Args&) {
+		         panel::pressButton(button::BACK);
+		         panel::settle();
 	         }},
-	    // Playback going on for a while, which only a sequence playing does.
+	    {.name = "redo",
+	     .make =
+	         [](const Args&) {
+		         holding(button::SHIFT, [] { panel::pressButton(button::BACK); });
+		         panel::settle();
+	         }},
+	    // The play button: playback on the internal clock, of the session or the arrangement as the view shown
+	    // decides, or stopped.
+	    {.name = "playOrStop", .make = [](const Args&) { panel::pressButton(button::PLAY); }},
+	    // Time going by, in milliseconds, during which playback, if it's on, goes on.
 	    {.name = "advance",
 	     .arity = 1,
 	     .choose =
 	         [](Pick& pick, Args& a) {
-		         a[0] = pick.between(1, static_cast<int32_t>(4 * kSamplesPerStep));
+		         a[0] = pick.between(1, static_cast<int32_t>(48 * kMsPerTick));
 		         return true;
 	         },
-	     .make =
-	         [&stage](const Args& a) {
-		         if (stage.playback) {
-			         stage.playback->play(static_cast<uint32_t>(a[0]));
-			         Playback::showAutomation();
-		         }
-	         }},
+	     .make = [](const Args& a) { panel::wait(static_cast<uint32_t>(a[0])); }},
 	    {.name = "record",
 	     // An audio clip records audio, which the tests don't build.
 	     .choose = [&stage](Pick&, Args&) { return stage.clip == nullptr || stage.clip->type != ClipType::AUDIO; },
-	     .make =
-	         [](const Args&) {
-		         press(button::RECORD);
-		         release(button::RECORD);
-	         }},
+	     .make = [](const Args&) { panel::pressButton(button::RECORD); }},
+	    // Shift and the horizontal encoder pressed: the clip's length doubled, in the automation view or the clip
+	    // view.
 	    {.name = "double",
 	     .choose = [&stage](Pick&, Args&) { return stage.clip == nullptr || stage.clip->loopLength <= 768; },
-	     .make = [](const Args&) { doubleClip(); }},
+	     .make =
+	         [](const Args&) {
+		         holding(button::SHIFT, [] { panel::pressButton(button::X_ENC); });
+		         panel::settle();
+	         }},
 	    {.name = "toggleClipView",
 	     .choose = [&stage](Pick&, Args&) { return stage.clip != nullptr && stage.clip->type == ClipType::INSTRUMENT; },
 	     .make =
 	         [](const Args&) {
-		         press(button::CLIP_VIEW);
-		         release(button::CLIP_VIEW);
-		         finishAnimations();
+		         panel::pressButton(button::CLIP_VIEW);
+		         panel::settle();
 	         }},
 	    // Only replayed: generated, its out-of-bounds read with a drum's depth route showing ends searches
 	    // (FreezeTests.AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters).
-	    {.name = "affectEntire",
-	     .weight = 0,
-	     .make =
-	         [](const Args&) {
-		         press(button::AFFECT_ENTIRE);
-		         release(button::AFFECT_ENTIRE);
-	         }},
+	    {.name = "affectEntire", .weight = 0, .make = [](const Args&) { panel::pressButton(button::AFFECT_ENTIRE); }},
 	};
 }
 
@@ -151,24 +197,22 @@ ViewGestures menus() {
 	             .choose = turn,
 	             .make =
 	                 [](const Args& a) {
-		                 getCurrentUI()->selectEncoderAction(a[0]);
-		                 finishAnimations();
+		                 panel::turn(Encoder::SELECT, a[0]);
+		                 panel::settle();
 	                 }},
 	            {.name = "mSelect",
 	             .weight = 3,
 	             .make =
 	                 [](const Args&) {
-		                 press(button::SELECT_ENC);
-		                 release(button::SELECT_ENC);
-		                 finishAnimations();
+		                 panel::pressButton(button::SELECT_ENC);
+		                 panel::settle();
 	                 }},
 	            {.name = "mBack",
 	             .weight = 2,
 	             .make =
 	                 [](const Args&) {
-		                 press(button::BACK);
-		                 release(button::BACK);
-		                 finishAnimations();
+		                 panel::pressButton(button::BACK);
+		                 panel::settle();
 	                 }},
 	            {.name = "mPad",
 	             .arity = 2,
@@ -180,11 +224,8 @@ ViewGestures menus() {
 	                 },
 	             .make =
 	                 [](const Args& a) {
-		                 getCurrentUI()->padAction(a[0], a[1], 127);
-		                 if (getCurrentUI() != nullptr) {
-			                 getCurrentUI()->padAction(a[0], a[1], 0);
-		                 }
-		                 finishAnimations();
+		                 panel::tapPad(a[0], a[1]);
+		                 panel::settle();
 	                 }},
 	            {.name = "mKnob",
 	             .arity = 2,
@@ -193,34 +234,43 @@ ViewGestures menus() {
 		                 a = {pick.below(2), pick.direction()};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { getCurrentUI()->modEncoderAction(a[0], a[1]); }},
+	             .make = [](const Args& a) { panel::turn(panel::gold(a[0]), a[1]); }},
 	            {.name = "mHorizontal",
 	             .arity = 1,
 	             .choose = turn,
 	             .make =
 	                 [](const Args& a) {
-		                 getCurrentUI()->horizontalEncoderAction(a[0]);
-		                 finishAnimations();
+		                 panel::turn(Encoder::HORIZONTAL, a[0]);
+		                 panel::settle();
 	                 }},
 	            {.name = "mVertical",
 	             .arity = 1,
 	             .choose = turn,
 	             .make =
 	                 [](const Args& a) {
-		                 getCurrentUI()->verticalEncoderAction(a[0], false);
-		                 finishAnimations();
+		                 panel::turn(Encoder::VERTICAL, a[0]);
+		                 panel::settle();
 	                 }},
 	        },
 	};
 }
 
-// Back out of any menus left open, as a user would, before a scenario takes its world down.
+// Back out of any menus left open, as a user would, before a scenario takes its world down: at once, as no time passes
+// once a sequence has ended (panel::end()).
 void closeMenus() {
 	for (int32_t i = 0; i < 16 && getCurrentUI() != deluge::gui::getRootUI(); ++i) {
 		press(button::BACK);
 		release(button::BACK);
 		finishAnimations();
 	}
+}
+
+// Playback ended, as the play button ends it, and the automation editor's refresh it leaves due.
+void stopPlayback() {
+	if (playbackHandler.playbackState != 0) {
+		playbackHandler.endPlayback();
+	}
+	uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 }
 
 // The automation editor's gestures.
@@ -239,7 +289,12 @@ ViewGestures automationEditor() {
 	    .showing = [] { return showing(automationView); },
 	    .gestures =
 	        {
-	            {.name = "tap", .arity = 2, .weight = 3, .choose = pad, .make = [](const Args& a) { tap(a[0], a[1]); }},
+	            {.name = "tap",
+	             .arity = 2,
+	             .weight = 3,
+	             .choose = pad,
+	             .make = [](const Args& a) { panel::tapPad(a[0], a[1]); }},
+	            // A pad held and another pressed, drawing a ramp between them.
 	            {.name = "longPress",
 	             .arity = 4,
 	             .choose =
@@ -248,7 +303,8 @@ ViewGestures automationEditor() {
 		                      pick.below(kDisplayHeight)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { longPress(a[0], a[1], a[2], a[3]); }},
+	             .make = [](const Args& a) { holdingPad(a[0], a[1], [&a] { panel::tapPad(a[2], a[3]); }); }},
+	            // A pad held and a gold knob turned: the pad's step set.
 	            {.name = "knobOnHeld",
 	             .arity = 4,
 	             .choose =
@@ -257,7 +313,13 @@ ViewGestures automationEditor() {
 		                      pick.between(-20, 20)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { knobOnHeld(a[0], a[1], a[2], a[3]); }},
+	             .make =
+	                 [](const Args& a) {
+		                 holdingPad(a[0], a[1], [&a] {
+			                 panel::wait(kHoldMs);
+			                 panel::turn(panel::gold(a[2]), a[3]);
+		                 });
+	                 }},
 	            {.name = "knob",
 	             .arity = 2,
 	             .choose =
@@ -265,32 +327,64 @@ ViewGestures automationEditor() {
 		                 a = {pick.below(2), pick.between(-10, 10)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { automationView.modEncoderAction(a[0], a[1]); }},
+	             .make = [](const Args& a) { panel::turn(panel::gold(a[0]), a[1]); }},
 	            {.name = "padSelection",
-	             .make =
-	                 [](const Args&) {
-		                 press(button::SHIFT);
-		                 tap(0, kPadSelectionPadY);
-		                 release(button::SHIFT);
-	                 }},
+	             .make = [](const Args&) { holding(button::SHIFT, [] { panel::tapPad(0, kPadSelectionPadY); }); }},
 	            {.name = "interpolation",
+	             .make = [](const Args&) { holding(button::SHIFT, [] { panel::tapPad(0, kInterpolationPadY); }); }},
+	            // Shift and the horizontal encoder: the clip a step longer or shorter.
+	            {.name = "length",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 holding(button::SHIFT, [&a] { panel::turn(Encoder::HORIZONTAL, a[0]); });
+		                 panel::settle();
+	                 }},
+	            // The vertical encoder held and the horizontal turned: the shown parameter's automation shifted a
+	            // step.
+	            {.name = "shiftAuto",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) { holding(button::Y_ENC, [&a] { panel::turn(Encoder::HORIZONTAL, a[0]); }); }},
+	            // The horizontal encoder turned, which scrolls a page a click; held and turned, which zooms.
+	            {.name = "scroll",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 panel::turn(Encoder::HORIZONTAL, a[0]);
+		                 panel::settle();
+	                 }},
+	            {.name = "zoom",
+	             .arity = 1,
+	             .choose = direction,
+	             .make =
+	                 [](const Args& a) {
+		                 holding(button::X_ENC, [&a] {
+			                 panel::turn(Encoder::HORIZONTAL, a[0]);
+			                 panel::settle();
+		                 });
+	                 }},
+	            // Learn and a gold knob pressed copies the shown parameter's automation; with shift too, pastes it;
+	            // shift and a gold knob pressed deletes it.
+	            {.name = "copy",
+	             .make =
+	                 [](const Args&) { holding(button::LEARN, [] { panel::pressButton(button::MOD_ENCODER_0); }); }},
+	            {.name = "paste",
 	             .make =
 	                 [](const Args&) {
-		                 press(button::SHIFT);
-		                 tap(0, kInterpolationPadY);
-		                 release(button::SHIFT);
+		                 holding(button::SHIFT,
+		                         [] { holding(button::LEARN, [] { panel::pressButton(button::MOD_ENCODER_0); }); });
 	                 }},
-	            {.name = "length", .arity = 1, .choose = direction, .make = [](const Args& a) { shorten(a[0]); }},
-	            {.name = "shiftAuto", .arity = 1, .choose = direction, .make = [](const Args& a) { shiftAuto(a[0]); }},
-	            {.name = "scroll", .arity = 1, .choose = direction, .make = [](const Args& a) { scroll(a[0]); }},
-	            {.name = "zoom", .arity = 1, .choose = direction, .make = [](const Args& a) { zoom(a[0]); }},
-	            {.name = "copy", .make = [](const Args&) { copyAuto(); }},
-	            {.name = "paste", .make = [](const Args&) { pasteAuto(); }},
-	            {.name = "delete", .make = [](const Args&) { deleteAuto(); }},
+	            {.name = "delete",
+	             .make =
+	                 [](const Args&) { holding(button::SHIFT, [] { panel::pressButton(button::MOD_ENCODER_0); }); }},
 	            {.name = "select",
 	             .arity = 1,
 	             .choose = direction,
-	             .make = [](const Args& a) { automationView.selectEncoderAction(a[0]); }},
+	             .make = [](const Args& a) { panel::turn(Encoder::SELECT, a[0]); }},
 	        },
 	};
 }
@@ -315,9 +409,8 @@ ViewGestures clipView(Stage& stage) {
 	            {.name = "cvMenu",
 	             .make =
 	                 [](const Args&) {
-		                 press(button::SELECT_ENC);
-		                 release(button::SELECT_ENC);
-		                 finishAnimations();
+		                 panel::pressButton(button::SELECT_ENC);
+		                 panel::settle();
 	                 }},
 	            {.name = "cvShortcut",
 	             .arity = 2,
@@ -328,11 +421,8 @@ ViewGestures clipView(Stage& stage) {
 	                 },
 	             .make =
 	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 instrumentClipView.padAction(a[0], a[1], 127);
-		                 instrumentClipView.padAction(a[0], a[1], 0);
-		                 release(button::SHIFT);
-		                 finishAnimations();
+		                 holding(button::SHIFT, [&a] { panel::tapPad(a[0], a[1]); });
+		                 panel::settle();
 	                 }},
 	            {.name = "cvNote",
 	             .arity = 2,
@@ -342,7 +432,9 @@ ViewGestures clipView(Stage& stage) {
 		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { ClipViewPads::note(a[0], a[1]); }},
+	             .make = [](const Args& a) { panel::tapPad(a[0], a[1]); }},
+	            // A note held and both gold knobs turned, which for a parameter a note can't lock automates the note's
+	            // region (View::modEncoderAction_existentParam()).
 	            {.name = "cvTurnOnNote",
 	             .arity = 3,
 	             .choose =
@@ -350,7 +442,14 @@ ViewGestures clipView(Stage& stage) {
 		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight), pick.between(-15, 15)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { ClipViewPads::turnOnNote(a[0], a[1], a[2]); }},
+	             .make =
+	                 [](const Args& a) {
+		                 holdingPad(a[0], a[1], [&a] {
+			                 panel::wait(kHoldMs);
+			                 panel::turn(Encoder::GOLD_LOWER, a[2]);
+			                 panel::turn(Encoder::GOLD_UPPER, -a[2]);
+		                 });
+	                 }},
 	            {.name = "cvNudge",
 	             .arity = 3,
 	             .choose =
@@ -360,21 +459,16 @@ ViewGestures clipView(Stage& stage) {
 	                 },
 	             .make =
 	                 [](const Args& a) {
-		                 instrumentClipView.padAction(a[0], a[1], 127);
-		                 press(button::X_ENC);
-		                 instrumentClipView.horizontalEncoderAction(a[2]);
-		                 release(button::X_ENC);
-		                 instrumentClipView.padAction(a[0], a[1], 0);
+		                 holdingPad(a[0], a[1],
+		                            [&a] { holding(button::X_ENC, [&a] { panel::turn(Encoder::HORIZONTAL, a[2]); }); });
 	                 }},
 	            {.name = "cvShiftNotes",
 	             .arity = 1,
 	             .choose = direction,
 	             .make =
-	                 [](const Args& a) {
-		                 press(button::Y_ENC);
-		                 instrumentClipView.horizontalEncoderAction(a[0]);
-		                 release(button::Y_ENC);
-	                 }},
+	                 [](const Args& a) { holding(button::Y_ENC, [&a] { panel::turn(Encoder::HORIZONTAL, a[0]); }); }},
+	            // An audition pad held and the horizontal encoder turned: the row a step longer or shorter than its
+	            // clip (InstrumentClipView::editNoteRowLength()).
 	            {.name = "cvRowLength",
 	             .arity = 2,
 	             .choose =
@@ -382,7 +476,11 @@ ViewGestures clipView(Stage& stage) {
 		                 a = {pick.below(kDisplayHeight), pick.direction()};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { ClipViewPads::rowLength(a[0], a[1]); }},
+	             .make =
+	                 [](const Args& a) {
+		                 holdingPad(kDisplayWidth + 1, a[0], [&a] { panel::turn(Encoder::HORIZONTAL, a[1]); });
+		                 panel::settle();
+	                 }},
 	            {.name = "cvAudition",
 	             .arity = 1,
 	             .choose =
@@ -390,7 +488,7 @@ ViewGestures clipView(Stage& stage) {
 		                 a[0] = pick.below(kDisplayHeight);
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { ClipViewPads::audition(a[0]); }},
+	             .make = [](const Args& a) { panel::tapPad(kDisplayWidth + 1, a[0]); }},
 	            {.name = "cvKnob",
 	             .arity = 2,
 	             .choose =
@@ -398,7 +496,8 @@ ViewGestures clipView(Stage& stage) {
 		                 a = {pick.below(2), pick.between(-10, 10)};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { instrumentClipView.modEncoderAction(a[0], a[1]); }},
+	             .make = [](const Args& a) { panel::turn(panel::gold(a[0]), a[1]); }},
+	            // A knob mode's button: which parameters the gold knobs turn.
 	            {.name = "cvKnobMode",
 	             .arity = 1,
 	             .choose =
@@ -408,82 +507,57 @@ ViewGestures clipView(Stage& stage) {
 	                 },
 	             .make =
 	                 [](const Args& a) {
-		                 ModControllable* controls = view.activeModControllableModelStack.modControllable;
-		                 if (controls != nullptr && controls->getModKnobMode() != nullptr) {
-			                 *controls->getModKnobMode() = static_cast<uint8_t>(a[0]);
-			                 view.setKnobIndicatorLevels();
-		                 }
+		                 panel::modButton(a[0], true);
+		                 panel::modButton(a[0], false);
 	                 }},
 	            {.name = "cvScroll",
 	             .arity = 1,
 	             .choose = direction,
 	             .make =
 	                 [](const Args& a) {
-		                 instrumentClipView.horizontalEncoderAction(a[0]);
-		                 finishAnimations();
+		                 panel::turn(Encoder::HORIZONTAL, a[0]);
+		                 panel::settle();
 	                 }},
 	            {.name = "cvZoom",
 	             .arity = 1,
 	             .choose = direction,
 	             .make =
 	                 [](const Args& a) {
-		                 press(button::X_ENC);
-		                 instrumentClipView.horizontalEncoderAction(a[0]);
-		                 finishAnimations();
-		                 release(button::X_ENC);
+		                 holding(button::X_ENC, [&a] {
+			                 panel::turn(Encoder::HORIZONTAL, a[0]);
+			                 panel::settle();
+		                 });
 	                 }},
 	            {.name = "cvLength",
 	             .arity = 1,
 	             .choose = direction,
 	             .make =
 	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 instrumentClipView.horizontalEncoderAction(a[0]);
-		                 release(button::SHIFT);
-		                 finishAnimations();
+		                 holding(button::SHIFT, [&a] { panel::turn(Encoder::HORIZONTAL, a[0]); });
+		                 panel::settle();
 	                 }},
 	            {.name = "cvCopy",
 	             .arity = 1,
 	             .choose = knob,
-	             .make =
-	                 [](const Args& a) {
-		                 press(button::LEARN);
-		                 instrumentClipView.modEncoderButtonAction(a[0], true);
-		                 instrumentClipView.modEncoderButtonAction(a[0], false);
-		                 release(button::LEARN);
-	                 }},
+	             .make = [](const Args& a) { holding(button::LEARN, [&a] { panel::pressButton(goldPress(a[0])); }); }},
 	            {.name = "cvPaste",
 	             .arity = 1,
 	             .choose = knob,
 	             .make =
 	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 press(button::LEARN);
-		                 instrumentClipView.modEncoderButtonAction(a[0], true);
-		                 instrumentClipView.modEncoderButtonAction(a[0], false);
-		                 release(button::LEARN);
-		                 release(button::SHIFT);
+		                 holding(button::SHIFT,
+		                         [&a] { holding(button::LEARN, [&a] { panel::pressButton(goldPress(a[0])); }); });
 	                 }},
 	            {.name = "cvDeleteAuto",
 	             .arity = 1,
 	             .choose = knob,
-	             .make =
-	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 instrumentClipView.modEncoderButtonAction(a[0], true);
-		                 instrumentClipView.modEncoderButtonAction(a[0], false);
-		                 release(button::SHIFT);
-	                 }},
+	             .make = [](const Args& a) { holding(button::SHIFT, [&a] { panel::pressButton(goldPress(a[0])); }); }},
 	            {.name = "cvAffectEntire",
 	             .choose =
 	                 [&stage](Pick&, Args&) {
 		                 return stage.clip != nullptr && stage.clip->output->type == OutputType::KIT;
 	                 },
-	             .make =
-	                 [](const Args&) {
-		                 press(button::AFFECT_ENTIRE);
-		                 release(button::AFFECT_ENTIRE);
-	                 }},
+	             .make = [](const Args&) { panel::pressButton(button::AFFECT_ENTIRE); }},
 	        },
 	};
 }
@@ -532,6 +606,12 @@ public:
 		nudge_.emplace(FlashStorage::automationNudgeNote, nudge != 0);
 		clear_.emplace(FlashStorage::automationClear, clear != 0);
 		open(length);
+		// The song's other clips muted, so that play plays the clip edited alone, or the arrangement for the song's
+		// parameters.
+		for (int32_t i = 0; i < world.song->sessionClips.getNumElements(); ++i) {
+			Clip* other = world.song->sessionClips.getClipAtIndex(i);
+			other->activeIfNoSolo = other == stage_.clip;
+		}
 
 		sequence.addView(menus());
 		sequence.addView(automationEditor());
@@ -542,12 +622,11 @@ public:
 		sequence.addAfterEach([this](const std::string& gesture) {
 			// The clip button goes back from the clip view to the automation overview: the parameter is opened again.
 			if (showing(automationView) && automationView.onAutomationOverview()) {
-				tap(kLpfPad[0], kLpfPad[1]);
+				panel::tapPad(kLpfPad[0], kLpfPad[1]);
 			}
 			// The time a person takes before the next gesture, during which playback goes on.
-			if (gestures::options().gap_ticks > 0 && stage_.playback && gesture != "advance") {
-				stage_.playback->play(gestures::options().gap_ticks * kSamplesPerTick);
-				Playback::showAutomation();
+			if (gesture != "advance") {
+				panel::wait(gestures::options().gap_ticks * kMsPerTick);
 			}
 		});
 		sequence.addCheck(
@@ -555,13 +634,14 @@ public:
 		sequence.setState([this] { return state(); });
 	}
 	~AutomationScenario() override {
+		panel::end();
 		closeMenus();
 		if (showing(instrumentClipView)) {
 			press(button::CLIP_VIEW);
 			release(button::CLIP_VIEW);
 			finishAnimations();
 		}
-		stage_.playback.reset();
+		stopPlayback();
 		editor_.reset();
 		stage_.world.kit_clip->affectEntire = false;
 		freeCopiedAutomation();
@@ -646,8 +726,7 @@ private:
 		                           && static_cast<const InstrumentClip*>(stage_.clip)->affectEntire;
 		std::array<char, 160> b{};
 		snprintf(b.data(), b.size(), "  [%s, %s%s, loop %d, shown kind %d id %d%s] nodes: ", shown,
-		         stage_.playback ? "playing" : "stopped",
-		         playbackHandler.recording != RecordingMode::OFF ? " recording" : "",
+		         playing() ? "playing" : "stopped", playbackHandler.recording != RecordingMode::OFF ? " recording" : "",
 		         stage_.clip != nullptr ? stage_.clip->loopLength : -1,
 		         static_cast<int32_t>(clip->lastSelectedParamKind), clip->lastSelectedParamID,
 		         affect_entire ? ", affect entire" : "");
@@ -659,26 +738,27 @@ private:
 	std::optional<SettingFor> shift_;
 	std::optional<SettingFor> nudge_;
 	std::optional<SettingFor> clear_;
+	SettingFor midi_clock_{playbackHandler.midiOutClockEnabled, false};
 	std::optional<ParamEditor> editor_;
 };
 
-// The pads and encoders of whichever view is in front, as the firmware sends them there (MatrixDriver::padAction()).
 void pad(int32_t x, int32_t y, bool on) {
-	getCurrentUI()->padAction(x, y, on ? 127 : 0);
+	panel::pad(x, y, on);
 }
 void turnHorizontal(int32_t offset) {
-	getCurrentUI()->horizontalEncoderAction(offset);
-	finishAnimations();
+	panel::turn(Encoder::HORIZONTAL, offset);
+	panel::settle();
 }
 void turnVertical(int32_t offset) {
-	getCurrentUI()->verticalEncoderAction(offset, false);
-	finishAnimations();
+	panel::turn(Encoder::VERTICAL, offset);
+	panel::settle();
 }
 
 // A gesture's presses and turns, made in order as the device gets them: if the firmware waits for input during one
 // (yield()), those after it are given while it waits, as the scheduler goes on handling input meanwhile, and the
 // gesture goes on after the last one given. A wait the gesture's own presses don't end, e.g. the grid's for a new
-// clip's type, the user ends with back, which cancels it.
+// clip's type, the user ends with back, which cancels it. Those given while it waits take no time, as the firmware is
+// in the middle of an earlier one.
 void inOrder(const std::vector<std::function<void()>>& steps) {
 	size_t next = 0;
 	while (next < steps.size()) {
@@ -686,13 +766,14 @@ void inOrder(const std::vector<std::function<void()>>& steps) {
 		firmware_host::clearInputWhileWaiting();
 		for (size_t later = next; later < steps.size(); ++later) {
 			firmware_host::giveWhileWaiting([&steps, &next, later] {
+				const panel::NoGaps meanwhile;
 				steps.at(later)();
 				next = later + 1;
 			});
 		}
 		firmware_host::giveWhileWaiting([] {
-			press(button::BACK);
-			release(button::BACK);
+			const panel::NoGaps meanwhile;
+			panel::pressButton(button::BACK);
 		});
 		steps.at(current)();
 	}
@@ -723,20 +804,14 @@ ViewGestures arranger() {
 	             .choose = cell,
 	             .make =
 	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 pad(a[0], a[1], false);
-		                 finishAnimations();
+		                 panel::tapPad(a[0], a[1]);
+		                 panel::settle();
 	                 }},
 	            // Held past a short press and let go, which does nothing more than the press did.
 	            {.name = "arHold",
 	             .arity = 2,
 	             .choose = cell,
-	             .make =
-	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 AudioEngine::audioSampleTimer += kShortPressTime + 1;
-		                 pad(a[0], a[1], false);
-	                 }},
+	             .make = [](const Args& a) { holdingPad(a[0], a[1], [] { panel::wait(kLongHoldMs); }); }},
 	            // An instance held and a pad to its right pressed: the instance lengthened or shortened to it.
 	            {.name = "arResize",
 	             .arity = 3,
@@ -747,13 +822,7 @@ ViewGestures arranger() {
 		                 a[2] = pick.between(a[0] + 1, kDisplayWidth - 1);
 		                 return true;
 	                 },
-	             .make =
-	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 pad(a[2], a[1], true);
-		                 pad(a[2], a[1], false);
-		                 pad(a[0], a[1], false);
-	                 }},
+	             .make = [](const Args& a) { holdingPad(a[0], a[1], [&a] { panel::tapPad(a[2], a[1]); }); }},
 	            // An instance held and the horizontal encoder turned: the instance dragged along its row.
 	            {.name = "arDrag",
 	             .arity = 3,
@@ -765,11 +834,11 @@ ViewGestures arranger() {
 	                 },
 	             .make =
 	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 for (int32_t i = 0; i < std::abs(a[2]); ++i) {
-			                 turnHorizontal(a[2] > 0 ? 1 : -1);
-		                 }
-		                 pad(a[0], a[1], false);
+		                 holdingPad(a[0], a[1], [&a] {
+			                 for (int32_t i = 0; i < std::abs(a[2]); ++i) {
+				                 turnHorizontal(a[2] > 0 ? 1 : -1);
+			                 }
+		                 });
 	                 }},
 	            // An instance held and the vertical encoder turned: the instance dragged to another row.
 	            {.name = "arDragRow",
@@ -779,45 +848,26 @@ ViewGestures arranger() {
 		                 a = {pick.below(kDisplayWidth), pick.below(kDisplayHeight), pick.direction()};
 		                 return true;
 	                 },
-	             .make =
-	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 turnVertical(a[2]);
-		                 pad(a[0], a[1], false);
-	                 }},
+	             .make = [](const Args& a) { holdingPad(a[0], a[1], [&a] { turnVertical(a[2]); }); }},
 	            // Shift and an instance pressed: its clip cloned for it alone, a white instance.
 	            {.name = "arClone",
 	             .arity = 2,
 	             .choose = cell,
-	             .make =
-	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 pad(a[0], a[1], true);
-		                 pad(a[0], a[1], false);
-		                 release(button::SHIFT);
-	                 }},
+	             .make = [](const Args& a) { holding(button::SHIFT, [&a] { panel::tapPad(a[0], a[1]); }); }},
 	            // An instance held and the song button pressed: its clip moved to the session.
 	            {.name = "arToSession",
 	             .arity = 2,
 	             .choose = cell,
 	             .make =
 	                 [](const Args& a) {
-		                 pad(a[0], a[1], true);
-		                 press(button::SESSION_VIEW);
-		                 release(button::SESSION_VIEW);
-		                 pad(a[0], a[1], false);
-		                 finishAnimations();
+		                 holdingPad(a[0], a[1], [] { panel::pressButton(button::SESSION_VIEW); });
+		                 panel::settle();
 	                 }},
 	            // Shift and the horizontal encoder: time inserted or deleted at the screen's left, while stopped.
 	            {.name = "arTime",
 	             .arity = 1,
 	             .choose = direction,
-	             .make =
-	                 [](const Args& a) {
-		                 press(button::SHIFT);
-		                 turnHorizontal(a[0]);
-		                 release(button::SHIFT);
-	                 }},
+	             .make = [](const Args& a) { holding(button::SHIFT, [&a] { turnHorizontal(a[0]); }); }},
 	            {.name = "arScroll",
 	             .arity = 1,
 	             .weight = 2,
@@ -826,12 +876,7 @@ ViewGestures arranger() {
 	            {.name = "arZoom",
 	             .arity = 1,
 	             .choose = direction,
-	             .make =
-	                 [](const Args& a) {
-		                 press(button::X_ENC);
-		                 turnHorizontal(a[0]);
-		                 release(button::X_ENC);
-	                 }},
+	             .make = [](const Args& a) { holding(button::X_ENC, [&a] { turnHorizontal(a[0]); }); }},
 	            {.name = "arScrollRows",
 	             .arity = 1,
 	             .choose = direction,
@@ -844,11 +889,7 @@ ViewGestures arranger() {
 		                 a[0] = pick.below(kDisplayHeight);
 		                 return true;
 	                 },
-	             .make =
-	                 [](const Args& a) {
-		                 pad(kDisplayWidth, a[0], true);
-		                 pad(kDisplayWidth, a[0], false);
-	                 }},
+	             .make = [](const Args& a) { panel::tapPad(kDisplayWidth, a[0]); }},
 	            {.name = "arAudition",
 	             .arity = 1,
 	             .choose =
@@ -856,19 +897,14 @@ ViewGestures arranger() {
 		                 a[0] = pick.below(kDisplayHeight);
 		                 return true;
 	                 },
-	             .make =
-	                 [](const Args& a) {
-		                 pad(kDisplayWidth + 1, a[0], true);
-		                 pad(kDisplayWidth + 1, a[0], false);
-	                 }},
+	             .make = [](const Args& a) { panel::tapPad(kDisplayWidth + 1, a[0]); }},
 	            // The clip button: the arranger's automation view, for the song's parameters, whether or not the song
 	            // has a current clip.
 	            {.name = "arAutomation",
 	             .make =
 	                 [](const Args&) {
-		                 press(button::CLIP_VIEW);
-		                 release(button::CLIP_VIEW);
-		                 finishAnimations();
+		                 panel::pressButton(button::CLIP_VIEW);
+		                 panel::settle();
 	                 }},
 	        },
 	};
@@ -904,7 +940,7 @@ ViewGestures session() {
 	             .make =
 	                 [](const Args& a) {
 		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { pad(a[0], a[1], false); }});
-		                 finishAnimations();
+		                 panel::settle();
 	                 }},
 	            // One pad held while another is tapped: a clip copied to an empty pad, or both selected.
 	            {.name = "svHoldTap",
@@ -920,7 +956,7 @@ ViewGestures session() {
 	                 [](const Args& a) {
 		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { pad(a[2], a[3], true); },
 		                          [&] { pad(a[2], a[3], false); }, [&] { pad(a[0], a[1], false); }});
-		                 finishAnimations();
+		                 panel::settle();
 	                 }},
 	            // A pad held while an encoder turns: 0 the select encoder, 1 horizontal, 2 vertical.
 	            {.name = "svHoldTurn",
@@ -936,7 +972,7 @@ ViewGestures session() {
 		                 inOrder({[&] { pad(a[0], a[1], true); },
 		                          [&] {
 			                          if (a[2] == 0) {
-				                          getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[3]));
+				                          panel::turn(Encoder::SELECT, a[3]);
 			                          }
 			                          else if (a[2] == 1) {
 				                          turnHorizontal(a[3]);
@@ -946,7 +982,7 @@ ViewGestures session() {
 			                          }
 		                          },
 		                          [&] { pad(a[0], a[1], false); }});
-		                 finishAnimations();
+		                 panel::settle();
 	                 }},
 	            // A clip's pad held and the save button pressed, which deletes the clip.
 	            {.name = "svDelete",
@@ -954,9 +990,9 @@ ViewGestures session() {
 	             .choose = anyPad,
 	             .make =
 	                 [](const Args& a) {
-		                 inOrder({[&] { pad(a[0], a[1], true); }, [] { press(button::SAVE); },
-		                          [] { release(button::SAVE); }, [&] { pad(a[0], a[1], false); }});
-		                 finishAnimations();
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [] { panel::button(button::SAVE, true); },
+		                          [] { panel::button(button::SAVE, false); }, [&] { pad(a[0], a[1], false); }});
+		                 panel::settle();
 	                 }},
 	            // An empty pad held and an output's button pressed: a new clip of that output's kind. 0 synth, 1 kit,
 	            // 2 MIDI, 3 CV.
@@ -971,9 +1007,9 @@ ViewGestures session() {
 	                 [](const Args& a) {
 		                 const std::array<deluge::hid::Button, 4> kinds{button::SYNTH, button::KIT, button::MIDI,
 		                                                                button::CV};
-		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { press(kinds.at(a[2])); },
-		                          [&] { release(kinds.at(a[2])); }, [&] { pad(a[0], a[1], false); }});
-		                 finishAnimations();
+		                 inOrder({[&] { pad(a[0], a[1], true); }, [&] { panel::button(kinds.at(a[2]), true); },
+		                          [&] { panel::button(kinds.at(a[2]), false); }, [&] { pad(a[0], a[1], false); }});
+		                 panel::settle();
 	                 }},
 	            // The song button held while the select encoder turns: the other layout.
 	            {.name = "svLayout",
@@ -981,10 +1017,8 @@ ViewGestures session() {
 	             .choose = direction,
 	             .make =
 	                 [](const Args& a) {
-		                 press(button::SESSION_VIEW);
-		                 getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[0]));
-		                 release(button::SESSION_VIEW);
-		                 finishAnimations();
+		                 holding(button::SESSION_VIEW, [&a] { panel::turn(Encoder::SELECT, a[0]); });
+		                 panel::settle();
 	                 }},
 	            {.name = "svScroll",
 	             .arity = 1,
@@ -1000,8 +1034,8 @@ ViewGestures session() {
 	             .choose = direction,
 	             .make =
 	                 [](const Args& a) {
-		                 getCurrentUI()->selectEncoderAction(static_cast<int8_t>(a[0]));
-		                 finishAnimations();
+		                 panel::turn(Encoder::SELECT, a[0]);
+		                 panel::settle();
 	                 }},
 	            {.name = "svKnob",
 	             .arity = 2,
@@ -1010,7 +1044,7 @@ ViewGestures session() {
 		                 a = {pick.below(2), pick.direction()};
 		                 return true;
 	                 },
-	             .make = [](const Args& a) { getCurrentUI()->modEncoderAction(a[0], a[1]); }},
+	             .make = [](const Args& a) { panel::turn(panel::gold(a[0]), a[1]); }},
 	        },
 	};
 }
@@ -1025,8 +1059,7 @@ public:
 		return b.data();
 	}
 
-	ArrangerScenario(Instruments& world, Sequence& sequence, std::istringstream& args)
-	    : stage_{.world = world, .arrangement = true} {
+	ArrangerScenario(Instruments& world, Sequence& sequence, std::istringstream& args) : stage_{.world = world} {
 		int32_t zoom = 12;
 		std::array<int32_t, 3> starts{-1, -1, -1};
 		args >> zoom >> starts[0] >> starts[1] >> starts[2];
@@ -1061,15 +1094,14 @@ public:
 		}
 		// The song button: from the arranger to the session, and back; from a clip, back where it was entered from.
 		sequence.addAnywhere({.name = "song", .make = [](const Args&) {
-			                      press(button::SESSION_VIEW);
-			                      release(button::SESSION_VIEW);
-			                      finishAnimations();
+			                      panel::pressButton(button::SESSION_VIEW);
+			                      panel::settle();
 		                      }});
 		sequence.addAfterEach([this](const std::string& gesture) {
 			// The clip a clip view shows, which the clip view's gestures act on.
 			stage_.clip = currentSong->getCurrentClip();
-			if (gestures::options().gap_ticks > 0 && stage_.playback && gesture != "advance") {
-				stage_.playback->play(gestures::options().gap_ticks * kSamplesPerTick);
+			if (gesture != "advance") {
+				panel::wait(gestures::options().gap_ticks * kMsPerTick);
 			}
 		});
 		sequence.addCheck({.name = "clip instances misplaced", .wrong = [this] { return instancesMisplaced(); }});
@@ -1077,8 +1109,9 @@ public:
 		sequence.setState([this] { return state(); });
 	}
 	~ArrangerScenario() override {
+		panel::end();
 		closeMenus();
-		stage_.playback.reset();
+		stopPlayback();
 		freeCopiedAutomation();
 		currentUIMode = UI_MODE_NONE;
 		view.setActiveModControllableTimelineCounter(nullptr);
@@ -1171,7 +1204,7 @@ private:
 		                                                  : "another view";
 		const char* current = stage_.world.song->getCurrentClip() == nullptr ? ", no current clip" : "";
 		const char* editing = showing(automationView) && automationView.inAutomationEditor() ? " editor" : "";
-		std::string s = std::string("  [") + shown + editing + ", " + (stage_.playback ? "playing" : "stopped")
+		std::string s = std::string("  [") + shown + editing + ", " + (playing() ? "playing" : "stopped")
 		                + (playbackHandler.recording != RecordingMode::OFF ? " recording" : "") + current + "]";
 		for (Output* output = stage_.world.song->firstOutput; output != nullptr; output = output->next) {
 			s += " |";
@@ -1184,6 +1217,7 @@ private:
 	}
 
 	Stage stage_;
+	SettingFor midi_clock_{playbackHandler.midiOutClockEnabled, false};
 };
 
 // The scenarios a setup line names, and a random setup of each for a generated sequence.
@@ -1204,6 +1238,7 @@ const std::array<ScenarioKind, 2> kScenarios{{
 }};
 
 std::unique_ptr<Scenario> build(const std::string& setup, Instruments& world, Sequence& sequence) {
+	panel::begin(inputLog(setup));
 	std::istringstream line(setup);
 	std::string word;
 	std::string name;

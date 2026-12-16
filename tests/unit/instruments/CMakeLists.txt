@@ -14,6 +14,7 @@ add_executable(InstrumentTests
   knob_value_tests.cpp
   note_recording_tests.cpp
   oled_popup_tests.cpp
+  panel.cpp
   song_files.cpp
   song_round_trip_tests.cpp
   odd_meter_grid_tests.cpp)
@@ -34,6 +35,7 @@ if (DELUGE_FUZZ)
     fuzz_symbolizer.cpp
     automation_editor.cpp
     gesture_tests.cpp
+    panel.cpp
     song_files.cpp)
   target_compile_options(GestureFuzzer PRIVATE -ffunction-sections -fdata-sections)
   target_compile_definitions(GestureFuzzer PRIVATE RECORDED_DIR="${CMAKE_CURRENT_LIST_DIR}/recorded")

@@ -6,10 +6,11 @@ replays one, and shrinks one to the fewest gestures failing the same way.
                                                           gestures to DIR/gestures-SEED.txt and its failure to
                                                           DIR/failures.tsv, then a summary
     gestures.py summary DIR                               the summary of a search's failures again
-    gestures.py replay FILE [--trace]                     replays a sequence, printing its failure
+    gestures.py replay FILE [--trace] [--script OUT]      replays a sequence, printing its failure; with --script,
+                                                          writing its pads, buttons and turns to OUT as a UI script
     gestures.py shrink FILE                               prints the shortest sequence found which fails as FILE's does
 
-Options for every command: --binary (InstrumentTests), --steps, --gap-ticks, --no-checks (GESTURE_TESTS.md,
+Options for every command: --binary (InstrumentTests), --steps, --gap-ticks, --input-ms, --no-checks (GESTURE_TESTS.md,
 "Options"). A command runs the tests' binary as given; to run it under an emulator, put the emulator in --binary's
 place with --runner, e.g. --runner "qemu-i386 -L /usr/i686-linux-gnu".
 """
@@ -40,6 +41,7 @@ class Runner:
         self.env = {
             "DELUGE_GESTURES_STEPS": str(args.steps),
             "DELUGE_GESTURES_GAP_TICKS": str(args.gap_ticks),
+            "DELUGE_GESTURES_INPUT_MS": str(args.input_ms),
             "DELUGE_GESTURES_CHECK": "0" if args.no_checks else "1",
         }
         self.timeout = args.timeout
@@ -169,13 +171,14 @@ def summarize(out):
             print(f"  {len(seeds):5}  {how}   seeds {', '.join(map(str, seeds[:5]))}")
 
 
-def replay(runner, path, trace):
-    output, how = runner.run(
-        {
-            "DELUGE_GESTURES_REPLAY": os.path.abspath(path),
-            "DELUGE_GESTURES_TRACE": str(trace),
-        }
-    )
+def replay(runner, path, trace, script=None):
+    env = {
+        "DELUGE_GESTURES_REPLAY": os.path.abspath(path),
+        "DELUGE_GESTURES_TRACE": str(trace),
+    }
+    if script:
+        env["DELUGE_GESTURES_SCRIPT"] = os.path.abspath(script)
+    output, how = runner.run(env)
     if trace:
         sys.stderr.write(output)
     return how
@@ -242,7 +245,13 @@ def main():
         "--gap-ticks",
         type=int,
         default=2,
-        help="playback between gestures, in ticks (default 2)",
+        help="time between gestures, in ticks (default 2)",
+    )
+    parser.add_argument(
+        "--input-ms",
+        type=int,
+        default=20,
+        help="milliseconds between a gesture's inputs (default 20)",
     )
     parser.add_argument(
         "--no-checks", action="store_true", help="look only for freezes and crashes"
@@ -267,7 +276,10 @@ def main():
         "--trace",
         type=int,
         default=2,
-        help="1: each gesture; 2: also the state before it",
+        help="1: each gesture and its inputs; 2: also the state before it",
+    )
+    replaying.add_argument(
+        "--script", help="a file to write the sequence's inputs to, as a UI script"
     )
     shrinking = commands.add_parser("shrink")
     shrinking.add_argument("file")
@@ -278,7 +290,7 @@ def main():
     elif args.command == "summary":
         summarize(args.out)
     elif args.command == "replay":
-        print(replay(runner, args.file, args.trace) or "passes")
+        print(replay(runner, args.file, args.trace, args.script) or "passes")
     else:
         shrink(runner, args.file)
 
