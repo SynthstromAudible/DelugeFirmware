@@ -14,6 +14,7 @@
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/performance_view.h"
+#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -1792,4 +1793,70 @@ TEST(InstrumentInputTests, AnInstrumentIsReplacedInASongWhichGoesOn) {
 		world.cc(24, 80);
 		CHECK(world.ofAudio(params::UNPATCHED_PAN) != 0);
 	}
+}
+
+namespace {
+// The pad of the grid layout that holds a clip: a column per output with a clip, the song's first output rightmost,
+// and a row per section, the first at the bottom (SessionView::gridXFromTrack(), SessionView::gridYFromSection()).
+// Held past a short press, which selects the clip without entering it, the pad must hold that clip.
+std::array<int32_t, 2> gridPadHolding(Clip* clip) {
+	int32_t tracks = 0;
+	int32_t before = 0;
+	for (Output* output = currentSong->firstOutput; output != nullptr; output = output->next) {
+		if (output->getActiveClip() == nullptr) {
+			continue;
+		}
+		if (output == clip->output) {
+			before = tracks;
+		}
+		++tracks;
+	}
+	const std::array<int32_t, 2> at{(tracks - 1) - before - currentSong->songGridScrollX,
+	                                (static_cast<int32_t>(kGridHeight) - 1) - clip->section
+	                                    + currentSong->songGridScrollY};
+	sessionView.padAction(at[0], at[1], 127);
+	POINTERS_EQUAL(clip, sessionView.getClipForLayout());
+	AudioEngine::audioSampleTimer += kShortPressTime * 2;
+	sessionView.padAction(at[0], at[1], 0);
+	return at;
+}
+} // namespace
+
+// In the grid layout, a clip's pad tapped zooms into the clip. Until the zoom ends, the save button pressed must
+// leave that clip alone, as in the rows layout, and the gold knobs must still turn something the song has. The press
+// used to stay held through the zoom, so the save button deleted the clip being entered, and the gold knobs then
+// turned the deleted clip.
+TEST(InstrumentInputTests, TheSaveButtonLeavesAClipTheGridIsEntering) {
+	Instruments world;
+	deluge::gui::setRootUILowLevel(&sessionView);
+	struct Leave {
+		~Leave() {
+			// The gold knobs turn the synth's clip, which goes with the test's song
+			view.setActiveModControllableTimelineCounter(currentSong);
+			firmware_host::showNoUI();
+			currentUIMode = UI_MODE_NONE;
+			if (currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
+				currentSong->sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
+			}
+		}
+	} leave;
+	Buttons::buttonAction(deluge::hid::button::SESSION_VIEW, true, false);
+	sessionView.selectEncoderAction(1);
+	Buttons::buttonAction(deluge::hid::button::SESSION_VIEW, false, false);
+	CHECK(currentSong->sessionLayout == SessionLayoutType::SessionLayoutTypeGrid);
+
+	const auto at = gridPadHolding(world.synth_clip);
+	const int32_t clips = currentSong->sessionClips.getNumElements();
+
+	sessionView.padAction(at[0], at[1], 127);
+	sessionView.padAction(at[0], at[1], 0);
+	CHECK_EQUAL(UI_MODE_EXPLODE_ANIMATION, currentUIMode);
+	Buttons::buttonAction(deluge::hid::button::SAVE, true, false);
+	Buttons::buttonAction(deluge::hid::button::SAVE, false, false);
+
+	CHECK_EQUAL(clips, currentSong->sessionClips.getNumElements());
+	CHECK(currentSong->sessionClips.getIndexForClip(world.synth_clip) >= 0);
+	CHECK(view.activeModControllableModelStack.getTimelineCounterAllowNull() == world.synth_clip
+	      || view.activeModControllableModelStack.getTimelineCounterAllowNull() == currentSong);
+	sessionView.modEncoderAction(0, -1);
 }

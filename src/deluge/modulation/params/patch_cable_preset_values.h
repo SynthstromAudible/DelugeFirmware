@@ -1,6 +1,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "modulation/patch/polarity.h"
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -8,7 +9,6 @@
 #include <span>
 
 // UNIPOLAR is 0 and BIPOLAR 1, which the table keeps in one bit (mod_controllable_audio_presets.cpp checks).
-enum class Polarity : uint8_t;
 
 // A preset has at most kMaxNumPatchCables. New routes absent from that preset
 // have a zero baseline. Nonzero entries never move. Before reusing a zero slot,
@@ -37,7 +37,8 @@ struct PatchCablePresetValues {
 	void setPolarityAt(int32_t index, Polarity polarity) {
 		auto i = static_cast<size_t>(index);
 		polarity_known.set(i);
-		polarity_value.set(i, static_cast<uint8_t>(polarity) != 0);
+		// Only bipolar sets the bit: a legacy unipolar route read from an older file is unipolar
+		polarity_value.set(i, polarity == Polarity::BIPOLAR);
 	}
 	// The slot reuseZeroEntry() would hand out, so bindings to it can be detached first.
 	[[nodiscard]] const int32_t* zeroEntry() const {

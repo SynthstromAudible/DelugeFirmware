@@ -140,6 +140,8 @@ public:
 
 	// Grouping and navigation use the root view, including for edits made in an overlay.
 	RootUI* view;
+	// Whether view was the arranger's automation view, which edits the song's parameters, not a clip's
+	bool viewIsArrangersAutomation = false;
 
 	Clip* currentClip; // Watch out - this might get set to NULL
 

@@ -2763,6 +2763,7 @@ createNewParamManager:
 			if (Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos)) {
 				arp_rate_converted = false;
 			}
+			paramManager.getPatchCableSet()->convertLegacyUnipolarCables(paramManager, readAutomationUpToPos);
 		}
 
 		else if (!strcmp(tagName, "kitParams")) {

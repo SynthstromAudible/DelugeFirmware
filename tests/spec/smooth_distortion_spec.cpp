@@ -6,6 +6,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 // The smooth distortions (dsp/smooth_distortion.h): saturation near clean at the bottom of its knob and never past
@@ -200,12 +202,13 @@ describe smooth_distortion(
 			        }
 			        return std::sqrt(noise / signal);
 		        };
-		        for (float amount : {0.f, 0.25f, 0.5f}) {
+		        // Over the lower part of the knob; further along, the floor rises into a signal this quiet
+		        for (float amount : {0.f, 0.25f, 0.375f}) {
 			        const double loud = relativeError(amount, kUnit);
 			        const double quiet = relativeError(amount, kUnit / 32.);
 			        expect(quiet / loud).to_be_between(0.6, 2.0); // within a few dB, 30 dB apart
 		        }
-		        expect(relativeError(0.f, kUnit)).to_be_less_than(0.003); // near enough clean
+		        expect(relativeError(0.f, kUnit)).to_be_between(0.005, 0.03); // subtle, but there from the first step
 		        double last = 0;
 		        for (float amount = 0.f; amount <= 1.f; amount += 0.125f) {
 			        const double now = relativeError(amount, kUnit);
@@ -213,6 +216,54 @@ describe smooth_distortion(
 			        last = now;
 		        }
 		        expect(last).to_be_greater_than(0.2); // and a lot at the top
+	        });
+
+	    it(
+	        "bitcrushes more at each step of the menu, faster at the bottom, with no step doing nothing or a lot", _ {
+		        // A decaying sawtooth, so it's at every level, and the signal to error at each of the menu's steps
+		        std::vector<int32_t> in(44100);
+		        for (size_t i = 0; i < in.size(); i++) {
+			        const double t = static_cast<double>(i) / 44100.;
+			        double s = 0;
+			        for (int h = 1; h <= 12; h++) {
+				        s += std::sin(kTau * h * 110. * t) / h;
+			        }
+			        in[i] = static_cast<int32_t>(kUnit * 0.44 * std::pow(10., -t) * s);
+		        }
+		        // How much is crushed, and for how long the decay still sounds before the floor gates it
+		        auto measure = [&](int step) {
+			        auto out = in;
+			        crush::process(out.data(), out.size(), crush::settings(static_cast<float>(step) / 50.f, kUnit));
+			        double noise = 0;
+			        double signal = 0;
+			        size_t sounding = 0;
+			        for (size_t i = 0; i < in.size(); i++) {
+				        const double d = static_cast<double>(out[i]) - in[i];
+				        noise += d * d;
+				        signal += static_cast<double>(in[i]) * in[i];
+				        if (out[i] != 0) {
+					        sounding = i;
+				        }
+			        }
+			        return std::pair{10. * std::log10(signal / noise), sounding};
+		        };
+		        std::array<double, 51> db{};
+		        std::array<size_t, 51> sounding{};
+		        for (int step = 1; step <= 50; step++) {
+			        std::tie(db[step], sounding[step]) = measure(step);
+		        }
+		        for (int step = 2; step <= 50; step++) {
+			        expect(db[step - 1] - db[step]).to_be_less_than(1.5); // no cliff
+		        }
+		        // Above 46 the steps are about as coarse as they get, and the floor shortens the tail instead
+		        for (int step = 4; step <= 46; step++) {
+			        expect(db[step - 3] - db[step]).to_be_greater_than(0.9); // no flat stretch
+		        }
+		        for (int step = 47; step <= 50; step++) {
+			        expect(sounding[step]).to_be_less_than(sounding[step - 1]);
+		        }
+		        // More adjustment at the top: the last 10 steps change less each than the first 10
+		        expect((db[1] - db[10]) / 9.).to_be_greater_than(1.4 * (db[40] - db[50]) / 10.);
 	        });
 
 	    it(

@@ -21,11 +21,13 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "modulation/patch/unipolar_cable.h"
 #include "processing/sound/sound.h"
 #include <etl/vector.h>
 #include <utility>
 
 namespace params = deluge::modulation::params;
+namespace unipolar = deluge::modulation::unipolar;
 
 // If NULL Destination, that means no cables - just the preset value
 template <bool kLocks>
@@ -236,14 +238,30 @@ template <bool kLocks>
 
 	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
 
-	// Do the "preset value" (which we treat like a "cable" here)
-	running_total =
-	    cableToLinearParamWithoutRangeAdjustment(running_total, presetValue<kLocks>(p, sound, values), paramRanges[p]);
-
+	// The "preset value", plus unipolar cables, which add to it a fraction of the knob's whole range
+	int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(p, sound, values), paramRanges[p]);
+	int32_t unipolar_sum = 0;
 	if (destination != nullptr) {
-		// For each patch cable affecting this parameter
 		for (int32_t cable = destination->firstCable; cable < destination->endCable; cable++) {
 			PatchCable& patch_cable = patch_cable_set.patchCables[cable];
+			if (!patch_cable.isAdditiveUnipolar()) {
+				continue;
+			}
+			int32_t source_value = patch_cable.toPolarity(source_values_[std::to_underlying(patch_cable.from)]);
+			unipolar_sum =
+			    add_saturate(unipolar_sum, unipolar::offset(source_value, patch_cable_set.getStrengthForRender(cable),
+			                                                *patch_cable.rangeAdjustmentPointer, paramRanges[p]));
+		}
+	}
+	running_total = unipolar::linearBase(knob, unipolar_sum);
+
+	if (destination != nullptr) {
+		// Then each bipolar cable multiplies in
+		for (int32_t cable = destination->firstCable; cable < destination->endCable; cable++) {
+			PatchCable& patch_cable = patch_cable_set.patchCables[cable];
+			if (patch_cable.isAdditiveUnipolar()) {
+				continue;
+			}
 			PatchSource source = patch_cable.from;
 			int32_t source_value = source_values_[std::to_underlying(source)];
 			source_value = patch_cable.toPolarity(source_value);
@@ -269,22 +287,31 @@ template <bool kLocks>
 	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
 
 	if (destination != nullptr) {
-		// For each patch cable affecting this parameter
+		// Unipolar cables add a fraction of the knob's whole range; bipolar ones add at a fixed scale
+		int32_t unipolar_sum = 0;
 		for (int32_t c = destination->firstCable; c < destination->endCable; c++) {
 			PatchCable& patch_cable = patch_cable_set.patchCables[c];
 			int32_t source_value = source_values_[std::to_underlying(patch_cable.from)];
 			source_value = patch_cable.toPolarity(source_value);
 			int32_t cable_strength = patch_cable_set.getModifiedPatchCableAmount(c, param);
-			running_total = cableToExpParam(running_total, patch_cable, source_value, cable_strength);
+			if (patch_cable.isAdditiveUnipolar()) {
+				unipolar_sum = add_saturate(unipolar_sum,
+				                            unipolar::offset(source_value, cable_strength,
+				                                             *patch_cable.rangeAdjustmentPointer, paramRanges[param]));
+			}
+			else {
+				running_total = cableToExpParam(running_total, patch_cable, source_value, cable_strength);
+			}
 		}
 
 		// Hack for wave index params - make the patching (but not the preset value) stretch twice as far, to allow the
 		// opposite end to be reached even if the user's preset value is all the way to one end. These params are
 		// "hybrid" ones, and probably in a perfect world I would have made the other ones behave the same way. But I
-		// can't break users' songs.
+		// can't break users' songs. Unipolar cables already reach the whole range, so they skip it.
 		if (param == params::LOCAL_OSC_A_WAVE_INDEX || param == params::LOCAL_OSC_B_WAVE_INDEX) {
 			running_total = lshiftAndSaturate<1>(running_total);
 		}
+		running_total = add_saturate(running_total, unipolar_sum);
 	}
 
 	// Do the "preset value" (which we treat like a "cable" here)

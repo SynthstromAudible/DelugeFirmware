@@ -904,6 +904,13 @@ void MidiEngine::check_incoming_usb() {
 	}
 }
 
+void MidiEngine::serviceUSBWhileBusy() {
+	if (!usbCurrentlyInitialized || intc_func_active != 0) {
+		return;
+	}
+	check_incoming_usb();
+}
+
 void MidiEngine::checkIncomingUsbMidi() {
 
 	if (!usbCurrentlyInitialized) {

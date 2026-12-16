@@ -5565,7 +5565,7 @@
       {
         "spans": [
           {
-            "text": "In green (launch) mode, arms the clip to start or stop at the next loop. With SELECT IN GREEN MODE on, the clip arms when you release the pad."
+            "text": "In green (launch) mode, arms the clip to start or stop at the next loop. With SELECT IN GREEN MODE on, a short tap arms it on release; holding it past HOLD PRESS TIME or turning a gold knob selects it instead."
           }
         ]
       }

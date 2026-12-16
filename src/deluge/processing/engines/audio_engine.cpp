@@ -51,6 +51,7 @@
 #include "model/voice/voice_sample.h"
 #include "modulation/envelope.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "modulation/patch/unipolar_cable.h"
 #include "processing/audio_output.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/live/live_input_buffer.h"
@@ -548,6 +549,9 @@ void routineWithClusterLoading(bool mayProcessUserActionsBetween) {
 		logAction("call runRoutine() from routineWithClusterLoading()");
 		runRoutine();
 	}
+
+	// The routine above may have queued MIDI for USB devices - keep it going out on time
+	MidiEngine::serviceUSBWhileBusy();
 }
 
 void runRoutine() {
@@ -2039,11 +2043,17 @@ void registerSideChainHit(int32_t strength) {
 }
 
 PreviewVolume PreviewVolume::neutral() {
+	// The depth is in the old maths, as setupAsSample() gives it: convert it the same way for a unipolar default
+	Polarity polarity = PatchCable::getDefaultPolarity(PatchSource::VELOCITY);
+	int32_t depth = getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue);
+	if (polarity == Polarity::UNIPOLAR) {
+		depth = deluge::modulation::unipolar::legacyLinearAmount(depth, 0, paramRanges[params::LOCAL_VOLUME]);
+	}
 	return {
 	    .volumePostFX = getParamFromUserValue(params::GLOBAL_VOLUME_POST_FX, kDefaultSoundVolumeUserValue),
 	    .localVolume = 0,
-	    .velocityCableDepth = getParamFromUserValue(params::PATCH_CABLE, kSampleDrumVelocityCableUserValue),
-	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::VELOCITY),
+	    .velocityCableDepth = depth,
+	    .velocityCablePolarity = polarity,
 	};
 }
 

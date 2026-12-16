@@ -1255,6 +1255,11 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("inputTickMagnitude", getInputTickMagnitude());
 	writer.writeAttribute("swingAmount", swingAmount);
 	writer.writeAbsoluteSyncLevelToFile(this, "swingInterval", (SyncLevel)swingInterval, true);
+	if (!timeSignature.isDefault()) {
+		std::array<char, 64> text{};
+		timeSignature.toString(text.data(), text.size());
+		writer.writeAttribute("timeSignature", text.data());
+	}
 
 	if (tripletsOn) {
 		writer.writeAttribute("tripletsLevel", tripletsLevel);
@@ -1344,6 +1349,11 @@ weAreInArrangementEditorOrInClipInstance:
 		writer.writeAttribute("numRepeats", sections[s].num_repetitions, false);
 		// Persist the colour independently of the section ID so reordering survives a reload.
 		writer.writeAttribute("colour", sections[s].colour_index, false);
+		if (sections[s].timeSignature.has_value()) {
+			std::array<char, 64> text{};
+			sections[s].timeSignature->toString(text.data(), text.size());
+			writer.writeAttribute("timeSignature", text.data(), false);
+		}
 		if (sections[s].launchMIDICommand.containsSomething()) {
 			// Annoyingly, I used one-off tag names here, rather than it conforming to what the LearnedMIDI
 			// class now uses.
@@ -1757,6 +1767,12 @@ unknownTag:
 				reader.exitTag("swingInterval");
 			}
 
+			else if (!strcmp(tagName, "timeSignature")) {
+				// An invalid one is ignored: the song is 4/4.
+				timeSignature = TimeSignature::parse(reader.readTagOrAttributeValue()).value_or(TimeSignature{});
+				reader.exitTag("timeSignature");
+			}
+
 			else if (!strcmp(tagName, "tripletsLevel")) {
 				tripletsLevel = reader.readTagOrAttributeValueInt();
 				reader.exitTag("tripletsLevel");
@@ -1985,6 +2001,8 @@ unknownTag:
 						int16_t numRepeats = 0;
 						// Missing colour attributes in older songs leave the default mapping intact.
 						int32_t colour_index = -1;
+						// Missing or invalid in a song: the section follows the song's.
+						std::optional<TimeSignature> timeSignature;
 						reader.match('{');
 						while (*(tagName = reader.readNextTagOrAttributeName())) {
 							if (!strcmp(tagName, "id")) {
@@ -2000,6 +2018,10 @@ unknownTag:
 
 							else if (strcmp(tagName, "colour") == 0) {
 								colour_index = reader.readTagOrAttributeValueInt();
+							}
+
+							else if (strcmp(tagName, "timeSignature") == 0) {
+								timeSignature = TimeSignature::parse(reader.readTagOrAttributeValue());
 							}
 
 							// Annoyingly, I used one-off tag names here, rather than it conforming to what the
@@ -2032,6 +2054,7 @@ unknownTag:
 							if (colour_index >= 0 && colour_index < kMaxNumSections) {
 								sections[id].colour_index = static_cast<uint8_t>(colour_index);
 							}
+							sections[id].timeSignature = timeSignature;
 						}
 						reader.match('}');               // leave values object
 						reader.exitTag("section", true); // leave box.
@@ -2600,19 +2623,24 @@ void Song::renderAudio(std::span<StereoSample> outputBuffer, int32_t* reverbBuff
 
 		bool isClipActiveNow =
 		    (output->getActiveClip() && isClipActive(output->getActiveClip()->getClipBeingRecordedFrom()));
-		// A track routed to a multitrack USB bus renders into that instead of the main mix. Never while multitrack's
-		// off
-		std::span<StereoSample> destination = outputBuffer;
-		if (deluge::usb_audio::routingToTrackBuses) [[unlikely]] {
-			if (uint8_t bus = output->getUSBBus()) {
-				destination = deluge::usb_audio::trackBus(bus, outputBuffer.size());
-			}
-		}
 		if (output->shouldRenderInSong()) {
+			// A track routed to multitrack USB renders into its bus instead of the main mix - or, for a single
+			// channel, into a buffer that's then folded to mono into it. Never while multitrack's off
+			std::span<StereoSample> destination = outputBuffer;
+			uint8_t usbRouting = 0;
+			if (deluge::usb_audio::routingToTrackBuses) [[unlikely]] {
+				usbRouting = output->getUSBBus();
+				if (usbRouting) {
+					destination = deluge::usb_audio::trackDestination(usbRouting, outputBuffer.size());
+				}
+			}
 			// Holds off every interrupt except USB audio's, which can't wait for a render
 			InterruptMaskGuard guard{RENDER_INTERRUPT_MASK};
 			output->renderOutput(modelStack, destination, reverbBuffer, volumePostFX >> 1, sideChainHitPending,
 			                     !isClipActiveNow, isClipActiveNow);
+			if (deluge::usb_audio::isMonoRouting(usbRouting)) [[unlikely]] {
+				deluge::usb_audio::mixToMonoChannel(usbRouting, destination);
+			}
 		}
 #if DO_AUDIO_LOG
 		char buf[64];
@@ -5734,7 +5762,7 @@ lookAtNextOne:
 	if (foundAtLeastOneInstanceInArranger) {
 
 		arrangementOnlyClips.insertClipAtIndex((InstrumentClip*)clip, 0);
-		clip->section = 255;
+		clip->detachFromSection(*this);
 	}
 
 	// Otherwise, delete as usual

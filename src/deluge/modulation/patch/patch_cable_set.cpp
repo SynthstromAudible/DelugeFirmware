@@ -28,6 +28,7 @@
 #include "modulation/params/param_control_value.h"
 #include "modulation/params/patch_cable_preset_values.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/patch/unipolar_cable.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -35,15 +36,18 @@
 #include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
 #include "util/algorithm/quick_sorter.h"
+#include "util/containers.h"
 #include "util/d_stringbuf.h"
 #include "util/misc.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 #include <string.h>
 #include <utility>
 
 namespace params = deluge::modulation::params;
+namespace unipolar = deluge::modulation::unipolar;
 
 void flagCable(uint32_t* flags, int32_t c) {
 	int32_t idx;
@@ -798,6 +802,116 @@ bool PatchCableSet::patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings 
 	        == PatchCableAcceptance::ALLOWED);
 }
 
+namespace {
+bool isLinearParam(int32_t p) {
+	return p < params::FIRST_LOCAL__HYBRID || (p >= params::FIRST_GLOBAL && p < params::FIRST_GLOBAL_HYBRID);
+}
+
+bool hasSquaredCableAmount(int32_t p) {
+	switch (p) {
+	case params::LOCAL_PITCH_ADJUST:
+	case params::LOCAL_OSC_A_PITCH_ADJUST:
+	case params::LOCAL_OSC_B_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
+	case params::GLOBAL_DELAY_RATE:
+		return true; // see getModifiedPatchCableAmount()
+	default:
+		return false;
+	}
+}
+
+void copyNodes(AutoParam& param, deluge::vector<unipolar::Node>& out) {
+	out.clear();
+	for (int32_t i = 0; i < param.nodeCount(); i++) {
+		const ParamNode* node = param.nodeAt(i);
+		out.push_back({node->pos, param.getNodeValue(node), node->interpolated});
+	}
+}
+} // namespace
+
+namespace {
+double legacyExpFactorForParam(int32_t p) {
+	bool doubled = p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX;
+	return unipolar::legacyExpFactor(paramRanges[p], doubled, hasSquaredCableAmount(p));
+}
+} // namespace
+
+int32_t PatchCableSet::convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue) {
+	if (isLinearParam(p)) {
+		return unipolar::legacyLinearAmount(amount, knobValue, paramRanges[p]);
+	}
+	return static_cast<int32_t>(std::lround(amount * legacyExpFactorForParam(p)));
+}
+
+bool PatchCableSet::hasAdditiveUnipolarCableTo(int32_t p) const {
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable const& cable = patchCables[c];
+		if (cable.isAdditiveUnipolar() && cable.destinationParamDescriptor.isSetToParamWithNoSource(p)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {
+	for (int32_t c = firstCable; c < numPatchCables; c++) {
+		if (patchCables[c].polarity == Polarity::UNIPOLAR) {
+			patchCables[c].polarity = Polarity::UNIPOLAR_LEGACY;
+		}
+	}
+}
+
+void PatchCableSet::convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength) {
+	if (effectiveLength <= 0) {
+		effectiveLength = kMaxSequenceLength;
+	}
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable& cable = patchCables[c];
+		if (cable.polarity != Polarity::UNIPOLAR_LEGACY) {
+			continue;
+		}
+		cable.polarity = Polarity::UNIPOLAR;
+
+		// Cables controlling another cable's depth keep their maths, and X and Y ignore polarity
+		if (!cable.destinationParamDescriptor.isJustAParam() || !cable.isAdditiveUnipolar()) {
+			continue;
+		}
+		int32_t p = cable.destinationParamDescriptor.getJustTheParam();
+		int32_t range = paramRanges[p];
+		AutoParam& amount = cable.param;
+
+		AutoParam& knob = paramManager.getPatchedParamSet()->params[p];
+		if (!isLinearParam(p) || !knob.isAutomated()) {
+			// A fixed factor, so the automation scales node by node
+			int32_t knobValue = knob.getCurrentValue();
+			amount.setCurrentValueBasicForSetup(convertLegacyUnipolarAmount(p, amount.getCurrentValue(), knobValue));
+			// Nodes hold offsets from the clip value, so each is rewritten whole, at its position
+			for (int32_t i = 0; i < amount.nodeCount(); i++) {
+				const ParamNode* node = amount.nodeAt(i);
+				amount.setNodeAtPos(node->pos, convertLegacyUnipolarAmount(p, amount.getNodeValue(node), knobValue),
+				                    node->interpolated);
+			}
+			continue;
+		}
+
+		// The new amount follows the knob, so it gets automation wherever either has nodes
+		deluge::vector<unipolar::Node> knobNodes;
+		deluge::vector<unipolar::Node> amountNodes;
+		copyNodes(knob, knobNodes);
+		copyNodes(amount, amountNodes);
+		int32_t knobConst = knob.getCurrentValue();
+		int32_t amountConst = amount.getCurrentValue();
+		amount.deleteAutomationBasicForSetup();
+		unipolar::remapLegacyLinearAutomation(
+		    knobNodes, knobConst, amountNodes, amountConst, range, effectiveLength,
+		    [&](int32_t pos, int32_t value, bool interpolated) { amount.setNodeAtPos(pos, value, interpolated); });
+		amount.setCurrentValueBasicForSetup(
+		    unipolar::legacyLinearAmount(unipolar::valueAt(amountNodes, amountConst, 0, effectiveLength),
+		                                 unipolar::valueAt(knobNodes, knobConst, 0, effectiveLength), range));
+	}
+}
+
 int32_t PatchCableSet::getModifiedPatchCableAmount(int32_t c, int32_t p) {
 	// For some params, we square the cable strength, to make it slope up more slowly at first, so we have access
 	// to small effects as well as big
@@ -1185,7 +1299,8 @@ void PatchCableSet::readPatchCablesFromFile(Deserializer& reader, int32_t readAu
 				if (!strcmp(tagName, "source")) {
 					source = stringToSource(reader.readTagOrAttributeValue());
 					if (source == PatchSource::AFTERTOUCH) {
-						polarity = Polarity::UNIPOLAR;
+						// Before polarity was saved (1.3), aftertouch always behaved like a (legacy) unipolar cable
+						polarity = Polarity::UNIPOLAR_LEGACY;
 					}
 				}
 				else if (!strcmp(tagName, "destination")) {
@@ -1458,7 +1573,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.writeAttribute("source", sourceToString(route.from));
 		writer.writeAttribute("destination", params::paramNameForFile(params::Kind::UNPATCHED_SOUND,
 		                                                              route.destination.getJustTheParam()));
-		writer.writeAttribute("polarity", polarityToString(polarity).data());
+		writer.writeAttribute("polarity", polarityToFileString(polarity).data());
 		if (placeholder) {
 			writer.writeAttribute("absent", 1);
 		}
@@ -1490,7 +1605,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 
 				writer.writeOpeningTagBeginning("patchCable", true);
 				writer.writeAttribute("source", sourceToString(depth.from));
-				writer.writeAttribute("polarity", polarityToString(depth_polarity).data());
+				writer.writeAttribute("polarity", polarityToFileString(depth_polarity).data());
 				write_amount(depth, depth_copied ? &depth_copy : nullptr, route.amount == 0);
 				writer.closeTag(true);
 			}

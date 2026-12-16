@@ -10,7 +10,8 @@ The parameter tests (`../parameters`) send the same input to a synth, for what i
 cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
-in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
+in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's
+and a gold knob turned on a held note writes the note's;
 in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
 `arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
 firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
@@ -51,6 +52,7 @@ unnoticed.
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 | `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
+| `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip` | A gold knob turned on a note held on a row longer than its clip sets the whole clip, its region running round the row's longer loop, and leaves the nodes in order (E433) |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
 | `TheAutomationEditorCreatesARouteOnlyForAnEdit` | The automation editor looks a route up without creating it, and shows it at the value a turn edits |
@@ -108,6 +110,7 @@ a MIDI clip's CC and the arrangement.
 | `ShiftingMovesOnlyTheShownParametersAutomation` | The vertical encoder held and the horizontal turned shift the shown parameter's automation a step, wrapping round, and no other's |
 | `LearnAndAGoldKnobsPressCopyAndPasteAutomation` | Learn and a gold knob's press copy automation, and with shift paste it onto another parameter; the overview shows both automated |
 | `LearnAndTheHorizontalEncodersPressCopyAndPasteAutomation` | Learn and the horizontal encoder's press copy and paste automation too |
+| `TheSongsAutomationPastedAtTheStartMovesWithTimeInsertedInTheArranger` | The song's automation pasted at the arrangement's start, over another value, keeps its nodes within the longest arrangement, so time inserted at the start in the arranger moves all of it a step later |
 | `ShiftAndAGoldKnobsPressDeleteAutomation` | Shift and a gold knob's press delete automation, leaving the last pad's value |
 | `TheHorizontalEncoderAndBackDeleteAutomation` | The horizontal encoder held and back pressed delete automation too |
 | `ShiftAndTheHorizontalEncoderChangeTheClipsLength` | Shift and the horizontal encoder shorten and lengthen the clip a step at a time, the grid greying past its end |
@@ -145,6 +148,17 @@ at each step:
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
 synth's automation interpolated through each render window between them. The UI timer which shows the value playing
 runs as on the device, only once it's due, and playback stops as the play button stops it.
+
+## The arranger
+
+`arranger_view_tests.cpp` drives the arranger view through its pads, buttons and encoders, as on the device, on the
+song's synth, kit and audio output rows, and undoes and redoes its edits with the back button.
+
+| Test | Shows |
+| --- | --- |
+| `UndoingInsertedTimeMovesEachInstanceBack` | Time inserted at the arranger's start is undone and redone for every instance, also two on a row starting closer together than the time inserted, which stay in order |
+| `ShiftAndAnInstancePressedChangeOnlyThatInstance` | Shift and an instance pressed make it white, and its release deletes nothing, though the last tap deleted an instance |
+| `UndoingADragPastTheStartScrollsToTheStart` | An instance dragged left past the arrangement's start, undone and redone, leaves the arranger at the start, where a pad makes an instance at the start, not before it |
 
 ## Values
 

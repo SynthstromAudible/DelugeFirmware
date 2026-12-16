@@ -537,7 +537,7 @@ Error Arrangement::doUniqueCloneOnClipInstance(ClipInstance* clipInstance, int32
 
 	Clip* newClip = (Clip*)modelStack->getTimelineCounter();
 
-	newClip->section = 255;
+	newClip->detachFromSection(*currentSong);
 	newClip->activeIfNoSolo = false; // Always need to set arrangement-only Clips like this on create
 
 	if (shouldCloneRepeats && newLength != -1) {

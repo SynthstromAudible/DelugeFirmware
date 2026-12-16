@@ -148,6 +148,13 @@ public:
 	// public so instrument clip view can access it
 	void initParameterSelection(bool updateDisplay = true);
 	bool onArrangerView;
+	// The clip whose parameters the view edits, or none in the arranger's, which edits the song's: there the song may
+	// have no current clip at all, e.g. once the clip last entered is deleted.
+	Clip* getEditedClip();
+	// The edited clip's output, or none with no clip.
+	static Output* getEditedOutput(Clip* clip);
+	// The edited output's kind, or NONE with no output, for the song's parameters.
+	static OutputType getEditedOutputType(Output* output);
 
 	// public so uiTimerManager and editor layouts can access it
 	void blinkInterpolationShortcut();

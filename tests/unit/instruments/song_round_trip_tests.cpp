@@ -253,3 +253,82 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 		FAIL(("loaded otherwise than saved:\n" + differences).c_str());
 	}
 }
+
+namespace {
+
+TimeSignature signatureOf(const char* text) {
+	auto parsed = TimeSignature::parse(text);
+	CHECK_TRUE(parsed.has_value());
+	return *parsed;
+}
+
+// The session clip of a song with the given output type.
+Clip* clipFor(Song& song, OutputType type) {
+	for (int32_t i = 0; i < song.sessionClips.getNumElements(); ++i) {
+		Clip* clip = song.sessionClips.getClipAtIndex(i);
+		if (clip->output->type == type) {
+			return clip;
+		}
+	}
+	FAIL("no clip of that type");
+	return nullptr;
+}
+
+} // namespace
+
+// A section's time signature, with its grouping, and a clip's own override load back as saved; a clip without one
+// still follows its section.
+TEST(SongRoundTripTests, TimeSignaturesLoadBackAsSaved) {
+	Instruments world;
+	world.song->sections[1].timeSignature = signatureOf("7/8:2+2+3");
+	world.kit_clip->section = 1;
+	world.synth_clip->timeSignatureOverride = signatureOf("5/4");
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	Clip* synth = clipFor(*loaded, OutputType::SYNTH);
+	Clip* kit = clipFor(*loaded, OutputType::KIT);
+	const bool sectionsLoaded =
+	    loaded->sections[1].timeSignature == signatureOf("7/8:2+2+3") && !loaded->sections[0].timeSignature.has_value();
+	const bool synthLoaded = synth->timeSignatureOverride == signatureOf("5/4");
+	const bool kitLoaded =
+	    !kit->timeSignatureOverride.has_value() && kit->getEffectiveTimeSignature(*loaded) == signatureOf("7/8:2+2+3");
+	loaded->~Song();
+	delugeDealloc(loaded);
+
+	CHECK_TRUE(sectionsLoaded);
+	CHECK_TRUE(synthLoaded);
+	CHECK_TRUE(kitLoaded);
+}
+
+// The song's time signature loads back, and a section set to 4/4 in a song that isn't stays 4/4, not following the
+// song's.
+TEST(SongRoundTripTests, TheSongsTimeSignatureLoadsBack) {
+	Instruments world;
+	world.song->timeSignature = signatureOf("3/4");
+	world.song->sections[1].timeSignature = TimeSignature{};
+	world.kit_clip->section = 1;
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	Clip* synth = clipFor(*loaded, OutputType::SYNTH);
+	Clip* kit = clipFor(*loaded, OutputType::KIT);
+	const bool songLoaded = loaded->timeSignature == signatureOf("3/4");
+	const bool sectionsLoaded =
+	    loaded->sections[1].timeSignature == TimeSignature{} && !loaded->sections[0].timeSignature.has_value();
+	const bool clipsFollow = synth->getEffectiveTimeSignature(*loaded) == signatureOf("3/4")
+	                         && kit->getEffectiveTimeSignature(*loaded).isDefault();
+	loaded->~Song();
+	delugeDealloc(loaded);
+
+	CHECK_TRUE(songLoaded);
+	CHECK_TRUE(sectionsLoaded);
+	CHECK_TRUE(clipsFollow);
+}
+
+// A 4/4 song, with sections and clips that follow it, writes nothing, so a song that doesn't use time signatures saves
+// as before.
+TEST(SongRoundTripTests, DefaultsWriteNoTimeSignature) {
+	Instruments world;
+	CHECK_EQUAL(std::string::npos, save(*world.song).find("timeSignature"));
+}
