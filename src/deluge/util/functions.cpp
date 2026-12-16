@@ -882,8 +882,6 @@ char const* fxTypeToString(ModFXType fxType) {
 	case ModFXType::CHORUS:
 		return "chorus";
 
-	case ModFXType::CHORUS_STEREO:
-		return "StereoChorus";
 	case ModFXType::GRAIN:
 		return "grainFX";
 	case ModFXType::TRIO:
@@ -911,7 +909,7 @@ ModFXType stringToFXType(char const* string) {
 		return ModFXType::CHORUS;
 	}
 	else if (!strcmp(string, "StereoChorus")) {
-		return ModFXType::CHORUS_STEREO;
+		return ModFXType::CHORUS; // Stereo chorus was removed as it was identical to chorus
 	}
 	else if (!strcmp(string, "grainFX")) {
 		return ModFXType::GRAIN;

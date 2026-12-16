@@ -4850,6 +4850,9 @@ void SessionView::gridTransitionToSessionView() {
 }
 
 void SessionView::gridTransitionToViewForClip(Clip* clip) {
+	// The pad that entered the clip is no longer held as a selection: the save button would otherwise delete the clip
+	// being entered while the zoom plays, and the gold knobs would then turn the deleted clip
+	gridResetPresses();
 	currentUIMode = UI_MODE_EXPLODE_ANIMATION;
 
 	auto clipX = std::clamp<int32_t>(gridXFromTrack(gridTrackIndexFromTrack(getCurrentOutput(), gridTrackCount())), 0,

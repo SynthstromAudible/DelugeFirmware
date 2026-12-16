@@ -369,7 +369,7 @@ TEST(ParameterSaveTests, ASongSavesARoutesPolarityWithItsStrength) {
 	bool bipolar_with_first =
 	    occurrences(written.bytes, "polarity=bipolar") == 1 && occurrences(written.bytes, layered(1 << 28)) == 1;
 	bool unipolar_with_second =
-	    occurrences(written.bytes, "polarity=unipolar") == 1 && occurrences(written.bytes, layered(1 << 29)) == 1;
+	    occurrences(written.bytes, "polarity=unipolar2") == 1 && occurrences(written.bytes, layered(1 << 29)) == 1;
 	CHECK(bipolar_with_first || unipolar_with_second);
 }
 
