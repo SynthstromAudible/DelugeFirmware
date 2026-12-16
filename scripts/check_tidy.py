@@ -14,8 +14,8 @@ Each file is checked on its own: a source file with its library's compile flags 
 so their sources are not compile-database entries), a header as a C++ header with the same flags, which also
 holds every header to compiling standalone. Any finding, or any compiler error, fails the check.
 
-Needs build/compile_commands.json (`./dbt configure`). The pre-commit hook installs the pinned clang-tidy;
-run by hand, the clang-tidy on PATH (or $CLANG_TIDY) must be that version.
+Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_tidy.py FILE...           # check the staged lines of FILE...
@@ -35,14 +35,14 @@ from pathlib import Path
 
 import check_layers
 from tidy_scope import (
-    TIDY_VERSION,
+    build_compiler,
     flags_for,
     general_checks,
     in_scope,
     parse_findings,
     run_tidy,
     tidy_binary,
-    tidy_version,
+    version_problem,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -112,12 +112,9 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    version = tidy_version(tidy_binary())
-    if version != TIDY_VERSION:
-        print(
-            f"check_tidy: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})",
-            file=sys.stderr,
-        )
+    problem = version_problem(tidy_binary(), build_compiler())
+    if problem:
+        print(f"check_tidy: {problem}", file=sys.stderr)
         return 1
 
     with open(DATABASE) as f:

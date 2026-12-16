@@ -171,12 +171,9 @@ jobs:
         with:
           submodules: recursive
 
-      # The compile database names clang 23 (the device build's compiler, with the arm-none-eabi sysroot), and
-      # clang-tidy is pinned to the version .clang-tidy and the pre-commit hook name.
+      # The compile database names clang 23 (the device build's compiler, with the arm-none-eabi sysroot); the clang
+      # action puts the clang-tidy installed with it on PATH, which reads the module interfaces it builds.
       - uses: ./.github/actions/clang
-
-      - name: Install clang-tidy
-        run: pipx install clang-tidy==23.1.4
 
       - name: Generate compilation database
         run: ./dbt configure

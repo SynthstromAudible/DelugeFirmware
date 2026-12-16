@@ -24,7 +24,13 @@ from pathlib import Path
 
 import check_layers
 
-TIDY_VERSION = "23.1.4"
+REPO = Path(__file__).resolve().parent.parent
+
+# clang-tidy's major version, which .clang-tidy's check families are reviewed against: a new major enables new checks.
+# Within it, clang-tidy is the one installed with the compiler, at its version (find_tidy, version_problem).
+TIDY_MAJOR = "23"
+# Compiler launchers a compile database's command may start with.
+LAUNCHERS = frozenset({"ccache", "sccache"})
 
 # The checks principle 3 names that a tool can see: the house names, no C arrays, no mutable globals, no macros, no
 # unscoped enums. check_shape.py counts them; check_tidy.py leaves them to it.
@@ -216,26 +222,66 @@ def compile_flags(entry: dict, keep_module_map: bool) -> list[str]:
     return kept
 
 
-def find_tidy(env: dict[str, str], on_path: str | None, cache_root: Path) -> str:
-    """The clang-tidy to run: $CLANG_TIDY if set; else the one on PATH at TIDY_VERSION; else the one pre-commit's
-    clang-tidy hook installed at TIDY_VERSION; else the one on PATH (whose version the caller then refuses)."""
+def compiler_of(database: list[dict]) -> str | None:
+    """The compiler @p database's first entry runs, past a launcher such as ccache; None for an empty database."""
+    if not database:
+        return None
+    entry = database[0]
+    args = entry.get("arguments") or shlex.split(entry["command"])
+    while args and Path(args[0]).name in LAUNCHERS:
+        args = args[1:]
+    return args[0] if args else None
+
+
+def find_tidy(env: dict[str, str], compiler: str | None, on_path: str | None) -> str:
+    """The clang-tidy to run: $CLANG_TIDY if set; else the one installed beside @p compiler, where it is or where its
+    links lead (clang-tidy-23 beside clang++-23, else clang-tidy); else the one on PATH.
+
+    clang-tidy reads the module interfaces the compiler built (BMIs), which only a clang-tidy of the same LLVM build
+    can be relied on to read.
+    """
     if env.get("CLANG_TIDY"):
         return env["CLANG_TIDY"]
-    if on_path and tidy_version(on_path) == TIDY_VERSION:
-        return on_path
-    for candidate in sorted(cache_root.glob("*/py_env-*/bin/clang-tidy")):
-        if tidy_version(str(candidate)) == TIDY_VERSION:
-            return str(candidate)
+    if compiler:
+        found = shutil.which(compiler) or compiler
+        places = [Path(found), Path(found).resolve()]
+        for place in places:
+            suffix = place.name.removeprefix("clang++").removeprefix("clang")
+            for name in dict.fromkeys((f"clang-tidy{suffix}", "clang-tidy")):
+                candidate = place.parent / name
+                if candidate.is_file():
+                    return str(candidate)
     return on_path or "clang-tidy"
+
+
+def version_problem(tidy: str, compiler: str | None) -> str | None:
+    """Why @p tidy cannot check this build, or None: it must be at TIDY_MAJOR and at @p compiler's exact version."""
+    version = tidy_version(tidy)
+    if not version:
+        return f"clang-tidy {TIDY_MAJOR}.x is required (not found: {tidy})"
+    if version.split(".")[0] != TIDY_MAJOR:
+        return f"clang-tidy {TIDY_MAJOR}.x is required (found {version}: {tidy})"
+    compiler_version = tidy_version(compiler) if compiler else ""
+    if compiler_version and compiler_version != version:
+        return (
+            f"clang-tidy {version} ({tidy}) does not match the compiler ({compiler}, {compiler_version}); it must be "
+            "the clang-tidy installed with it, which reads the module interfaces it builds"
+        )
+    return None
+
+
+@functools.cache
+def build_compiler() -> str | None:
+    """The compiler build/compile_commands.json names, or None without one."""
+    path = REPO / "build" / "compile_commands.json"
+    if not path.exists():
+        return None
+    return compiler_of(json.loads(path.read_text()))
 
 
 @functools.cache
 def tidy_binary() -> str:
-    return find_tidy(
-        dict(os.environ),
-        shutil.which("clang-tidy"),
-        Path.home() / ".cache" / "pre-commit",
-    )
+    return find_tidy(dict(os.environ), build_compiler(), shutil.which("clang-tidy"))
 
 
 def tidy_version(binary: str) -> str:

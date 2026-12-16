@@ -63,7 +63,6 @@ repos:
         description: every library outside the legacy tree meets .clang-tidy's general lint on every line a commit changes (the shape checks are the shape hook's)
         entry: python3 scripts/check_tidy.py
         language: python
-        additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
@@ -72,7 +71,6 @@ repos:
         description: house names, no C arrays, mutable globals, macros or unscoped enums, counted over whole files against scripts/tidy_baseline.txt
         entry: python3 scripts/check_shape.py
         language: python
-        additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true

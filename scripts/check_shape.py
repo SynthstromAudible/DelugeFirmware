@@ -20,8 +20,8 @@ rows once, as a first recording for that check alone, and only while the baselin
 is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows are recorded. A library or
 directory marked clean allows no finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
-Needs build/compile_commands.json (`./dbt configure`) and clang-tidy at tidy_scope.TIDY_VERSION ($CLANG_TIDY, else
-the one on PATH; the pre-commit hook installs it).
+Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
+compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_shape.py FILE...          # check FILE... (those in scope), whole files
@@ -58,8 +58,8 @@ from enumerator_case import (
 )
 from tidy_scope import (
     SHAPE_CHECKS,
-    TIDY_VERSION,
     Finding,
+    build_compiler,
     flags_for,
     in_scope,
     parse_findings,
@@ -67,7 +67,7 @@ from tidy_scope import (
     scope_files,
     shape_check_of,
     tidy_binary,
-    tidy_version,
+    version_problem,
 )
 
 REPO = Path(__file__).resolve().parent.parent
@@ -210,9 +210,9 @@ def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
         return (
             "check_shape: build/compile_commands.json is missing; run ./dbt configure"
         )
-    version = tidy_version(tidy_binary())
-    if version != TIDY_VERSION:
-        return f"check_shape: clang-tidy {TIDY_VERSION} is required (found {version or 'none'})"
+    problem = version_problem(tidy_binary(), build_compiler())
+    if problem:
+        return f"check_shape: {problem}"
     database = json.loads(database_path.read_text())
     checks = "-*," + ",".join(SHAPE_CHECKS)
 

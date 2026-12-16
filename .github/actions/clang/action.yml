@@ -20,7 +20,7 @@ runs:
       uses: ./.github/actions/apt-install
       with:
         cache-name: clang-23
-        packages: clang-23 lld-23 llvm-23 libclang-rt-23-dev libstdc++-16-dev
+        packages: clang-23 clang-tidy-23 lld-23 llvm-23 libclang-rt-23-dev libstdc++-16-dev
 
     - name: Put it on PATH as clang and CC/CXX
       shell: bash
@@ -29,6 +29,8 @@ runs:
         mkdir -p "$bin"
         ln -sf /usr/bin/clang-23 "$bin/clang"
         ln -sf /usr/bin/clang++-23 "$bin/clang++"
+        # clang-tidy from the same LLVM: it reads the module interfaces clang builds (scripts/tidy_scope.py).
+        ln -sf /usr/bin/clang-tidy-23 "$bin/clang-tidy"
         # The builds name LLVM's binutils unversioned (llvm-ar indexes the LTO archives).
         for tool in llvm-ar llvm-ranlib llvm-nm llvm-objdump llvm-objcopy llvm-readelf llvm-cxxfilt; do
           ln -sf "/usr/bin/$tool-23" "$bin/$tool"

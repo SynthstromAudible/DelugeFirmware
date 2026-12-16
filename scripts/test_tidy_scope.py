@@ -98,42 +98,94 @@ class Scope(unittest.TestCase):
 
 
 class Binary(unittest.TestCase):
-    """Where the gates find clang-tidy at the pinned version."""
+    """Which clang-tidy the gates run: the one beside the compiler the compile database names, at its version."""
 
     def setUp(self):
-        import tempfile
-
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
 
     def tearDown(self):
         self._tmp.cleanup()
 
-    def fake(self, rel: str, version: str) -> str:
+    def fake(self, rel: str, banner: str) -> str:
         path = self.dir / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"#!/bin/sh\necho 'LLVM version {version}'\n")
+        path.write_text(f"#!/bin/sh\necho '{banner}'\n")
         path.chmod(0o755)
         return str(path)
 
+    def link(self, rel: str, target: str) -> str:
+        path = self.dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.symlink_to(target)
+        return str(path)
+
     def test_clang_tidy_env_wins(self):
-        chosen = self.fake("env/clang-tidy", "1.0.0")
-        self.assertEqual(ts.find_tidy({"CLANG_TIDY": chosen}, None, self.dir), chosen)
+        chosen = self.fake("env/clang-tidy", "LLVM version 1.0.0")
+        compiler = self.fake("llvm/clang++", "clang version 23.1.5")
+        self.assertEqual(ts.find_tidy({"CLANG_TIDY": chosen}, compiler, None), chosen)
 
-    def test_the_path_binary_at_the_pinned_version(self):
-        on_path = self.fake("path/clang-tidy", ts.TIDY_VERSION)
-        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), on_path)
+    def test_the_tidy_beside_the_compiler(self):
+        compiler = self.fake("llvm/clang++", "clang version 23.1.5")
+        beside = self.fake("llvm/clang-tidy", "LLVM version 23.1.5")
+        on_path = self.fake("path/clang-tidy", "LLVM version 23.1.4")
+        self.assertEqual(ts.find_tidy({}, compiler, on_path), beside)
 
-    def test_the_pre_commit_install_when_the_path_binary_differs(self):
-        on_path = self.fake("path/clang-tidy", "99.0.0")
-        hooked = self.fake(
-            "cache/repoabc/py_env-python3/bin/clang-tidy", ts.TIDY_VERSION
+    def test_a_versioned_compiler_takes_the_tidy_of_its_version(self):
+        compiler = self.fake("usr/bin/clang++-23", "clang version 23.1.5")
+        versioned = self.fake("usr/bin/clang-tidy-23", "LLVM version 23.1.5")
+        self.fake("usr/bin/clang-tidy", "LLVM version 22.1.0")
+        self.assertEqual(ts.find_tidy({}, compiler, None), versioned)
+
+    def test_a_linked_compiler_is_followed_to_its_installation(self):
+        real = self.fake("llvm-23/bin/clang++", "clang version 23.1.5")
+        tidy = self.fake("llvm-23/bin/clang-tidy", "LLVM version 23.1.5")
+        compiler = self.link("ci-bin/clang++", real)
+        self.assertEqual(ts.find_tidy({}, compiler, None), tidy)
+
+    def test_the_path_tidy_when_none_is_beside_the_compiler(self):
+        compiler = self.fake("llvm/clang++", "clang version 23.1.5")
+        on_path = self.fake("path/clang-tidy", "LLVM version 23.1.5")
+        self.assertEqual(ts.find_tidy({}, compiler, on_path), on_path)
+
+    def test_the_compiler_is_the_database_s_first_command_word_past_a_launcher(self):
+        db = [
+            {
+                "directory": "/b",
+                "file": "/r/x.cpp",
+                "command": "/usr/bin/ccache /opt/llvm/bin/clang++ -c /r/x.cpp",
+            }
+        ]
+        self.assertEqual(ts.compiler_of(db), "/opt/llvm/bin/clang++")
+        db = [
+            {
+                "directory": "/b",
+                "file": "/r/x.cpp",
+                "arguments": ["clang++", "-c", "/r/x.cpp"],
+            }
+        ]
+        self.assertEqual(ts.compiler_of(db), "clang++")
+
+    def test_a_tidy_at_the_compiler_s_version_and_major_passes(self):
+        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MAJOR}.1.5")
+        tidy = self.fake("llvm/clang-tidy", f"LLVM version {ts.TIDY_MAJOR}.1.5")
+        self.assertIsNone(ts.version_problem(tidy, compiler))
+
+    def test_a_tidy_at_another_version_than_the_compiler_is_refused(self):
+        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MAJOR}.1.5")
+        tidy = self.fake("other/clang-tidy", f"LLVM version {ts.TIDY_MAJOR}.1.4")
+        self.assertIn("does not match the compiler", ts.version_problem(tidy, compiler))
+
+    def test_a_tidy_of_another_major_is_refused(self):
+        compiler = self.fake("llvm/clang++", "clang version 99.1.0")
+        tidy = self.fake("llvm/clang-tidy", "LLVM version 99.1.0")
+        self.assertIn(f"clang-tidy {ts.TIDY_MAJOR}", ts.version_problem(tidy, compiler))
+
+    def test_a_missing_tidy_is_refused(self):
+        compiler = self.fake("llvm/clang++", "clang version 23.1.5")
+        self.assertIn(
+            "not found", ts.version_problem(str(self.dir / "nothing"), compiler)
         )
-        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), hooked)
-
-    def test_the_path_binary_when_nothing_matches(self):
-        on_path = self.fake("path/clang-tidy", "99.0.0")
-        self.assertEqual(ts.find_tidy({}, on_path, self.dir / "cache"), on_path)
 
 
 class Command(unittest.TestCase):
