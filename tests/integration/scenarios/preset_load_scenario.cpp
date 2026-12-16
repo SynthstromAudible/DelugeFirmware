@@ -25,6 +25,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "base/notify/notice_queue.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
@@ -1805,7 +1806,7 @@ void checkNavWrapTurned(const std::string& name) {
 	const bool stayed = name == kNavWrapFrom && g_aqClip->output != g_navWrapOther;
 	// The notices the turn raised reach the display at the tick's drain, which may not have run yet.
 	drain_notifications();
-	const bool working = deluge::hid::display::OLED::isWorkingAnimationPresent();
+	const bool working = deluge::base::notify::working_up();
 	// The landing raised the output's change: a shell tick redraws the screen, which then stays as drawn, and the clip
 	// screen names the kit the clip stayed on, with no candidate of the walk left over.
 	auto& runtime = deluge::gui::ui::shellRuntime();

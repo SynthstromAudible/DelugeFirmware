@@ -190,6 +190,20 @@ describe notice_queue("notify::NoticeQueue", $ {
 		while (notices().pop(out)) {}
 		popup_gone(mine);
 	});
+
+	it("says a working animation is up from its raise until a clear, drained or not", _ {
+		Notice out{};
+		while (notices().pop(out)) {}
+		notice_kind(Notice::Kind::ClearWorking);
+		expect(working_up()).to_equal(false);
+		notice_text("Loading", Notice::Kind::Working);
+		expect(working_up()).to_equal(true);
+		while (notices().pop(out)) {}
+		expect(working_up()).to_equal(true);
+		notice_kind(Notice::Kind::ClearWorking);
+		expect(working_up()).to_equal(false);
+		while (notices().pop(out)) {}
+	});
 });
 
 DELUGE_SPEC(notice_queue_spec, notice_queue)

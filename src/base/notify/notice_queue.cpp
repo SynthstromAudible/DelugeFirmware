@@ -110,6 +110,12 @@ bool NoticeQueue::push(const Notice& n) {
 	if (takes_slot(n)) {
 		slot_owner_.store(n.token, std::memory_order_relaxed);
 	}
+	if (n.kind == Notice::Kind::Working) {
+		working_up_.store(true, std::memory_order_relaxed);
+	}
+	else if (n.kind == Notice::Kind::ClearWorking) {
+		working_up_.store(false, std::memory_order_relaxed);
+	}
 	uint32_t head = head_.load(std::memory_order_relaxed);
 	uint32_t tail = tail_.load(std::memory_order_acquire);
 	bool overwrote = false;
@@ -186,6 +192,10 @@ void notice_kind(Notice::Kind k, uint8_t popup_type) {
 	n.kind = k;
 	n.popup_type = popup_type;
 	push_counting_drops(n);
+}
+
+bool working_up() {
+	return g_notices.working_up();
 }
 
 } // namespace deluge::base::notify

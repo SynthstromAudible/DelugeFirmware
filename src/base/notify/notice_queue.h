@@ -97,6 +97,8 @@ public:
 	void popup_gone(PopupToken token);
 	/// @brief A popup no token names took the slot. [task]
 	void popup_slot_taken();
+	/// @brief Is a working animation up? See the free `working_up`. [any]
+	[[nodiscard]] bool working_up() const { return working_up_.load(std::memory_order_relaxed); }
 
 private:
 	Notice ring_[kNoticeCapacity];
@@ -107,6 +109,9 @@ private:
 	std::atomic<PopupToken> slot_owner_{0};
 	/// The last token handed out.
 	std::atomic<PopupToken> last_token_{0};
+	/// Whether the last working raise a push carried was `Kind::Working` rather than `Kind::ClearWorking`. Relaxed, as
+	/// `slot_owner_`.
+	std::atomic<bool> working_up_{false};
 };
 
 /// @brief The process-global NoticeQueue.
@@ -130,6 +135,11 @@ void notice_string(uint16_t string_id, Notice::Kind k = Notice::Kind::Text, uint
 void notice_error_code(int16_t code);
 void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorking/CancelPopup/
                                                           // CancelNotification
+
+/// @brief [any] Whether a working animation is up: raised (`Kind::Working`) and not cleared since
+///        (`Kind::ClearWorking`), whether or not the shell has drained the raise yet. The first clear takes it down, as
+///        the shell's does.
+[[nodiscard]] bool working_up();
 
 /// @brief Raise a `Notice::Kind::Notification`: legacy's `display->displayNotification(title, value)`
 ///        pair, carried in the one `text` buffer as "<title>\0<value>\0".
