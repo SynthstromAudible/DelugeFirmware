@@ -25,6 +25,20 @@ include of CppSpec.
 clangd shows the same diagnostics, but sees only the device build: where it calls an include unused that the host build
 needs, the gate is right.
 
+## CppSpec comes last
+
+CppSpec's macros (`context`, `subject`, `it`, `expect` and the rest) rewrite any header parsed after them that uses
+those names, so a spec includes CppSpec after everything else. `last` in `scripts/includes.toml` names CppSpec; every
+header of ours that includes it is a last header too. A file's includes go in three tiers, each a block of its own
+(clang-format sorts within a block, never across one):
+
+1. every other include;
+2. the bodies: last headers that also bring headers of ours, which must be parsed before any CppSpec macro exists;
+3. CppSpec and the last headers that bring only it (`support/spec_main.h`, the matchers).
+
+The gate reports a file whose includes break the order, and `--fix` moves them. A source that includes another source
+(a twin spec, which compiles its original under other defines) is not judged; its original is.
+
 ## Fixing a finding
 
     scripts/check_includes.py --fix path/to/file.cpp

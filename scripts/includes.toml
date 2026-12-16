@@ -3,6 +3,10 @@
 
 trees = ["src/", "include/", "tests/"]
 
+# Headers every file includes after all its others: CppSpec's macros (`context`, `subject`, `it`, ...) rewrite any
+# later header that uses those names. Every header of ours that includes one comes last too.
+last = ["cppspec.hpp"]
+
 # Include roots beyond scripts/layers.toml's, for finding which files include a header.
 include_roots = ["tests", "include"]
 

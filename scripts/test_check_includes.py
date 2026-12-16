@@ -16,10 +16,12 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 import check_includes as ci
 import includes_edit as ed
 import includes_engine as en
+import includes_order as od
 import includes_reach as rc
 import includes_rules as ru
 import includes_scope as sc
@@ -30,6 +32,7 @@ TOML = """
 trees = ["src/", "include/", "tests/"]
 include_roots = ["tests", "include"]
 c_headers = ["include/libdeluge/*"]
+last = ["cppspec.hpp"]
 [config.device]
 database = "build/compile_commands.json"
 build_config = "RelWithDebInfo"
@@ -83,6 +86,7 @@ class Loading(RepoCase):
         self.assertEqual(self.cfg.ignore_headers, ("sys/_.*\\.h",))
         self.assertEqual(self.cfg.c_headers, ("include/libdeluge/*",))
         self.assertEqual(self.cfg.include_roots, ("tests", "include"))
+        self.assertEqual(self.cfg.last, ("cppspec.hpp",))
         self.assertEqual(
             [(c.name, c.build_config) for c in self.cfg.configs],
             [("device", "RelWithDebInfo"), ("host", "Debug")],
@@ -113,6 +117,15 @@ class Scope(RepoCase):
     def test_a_crates_c_abi_header_is_not(self):
         self.repo.plant("src/storage/stream/Cargo.toml", "")
         self.assertFalse(self.scoped("src/storage/stream/include/stream.h"))
+
+    def test_a_source_that_includes_a_source_is_not(self):
+        self.repo.plant("tests/unit/a_spec.cpp", "")
+        self.repo.plant(
+            "tests/unit/fused/a_fused_spec.cpp",
+            '#define TWIN 1\n#include "a_spec.cpp" // NOLINT(bugprone-suspicious-include)\n',
+        )
+        self.assertTrue(self.scoped("tests/unit/a_spec.cpp"))
+        self.assertFalse(self.scoped("tests/unit/fused/a_fused_spec.cpp"))
 
     def test_scope_files_lists_the_trees_sorted(self):
         self.repo.plant("src/lib/b.cpp", "")
@@ -678,6 +691,91 @@ class Driving(RepoCase):
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Ordering(unittest.TestCase):
+    """The headers that bring CppSpec's macros come after every other include: first the ones that also bring headers
+    of ours (bodies), then the ones that bring only CppSpec."""
+
+    # spec_main.h brings only CppSpec; body.h brings CppSpec and a header of ours.
+    GRAPH: ClassVar[dict[str, set[str]]] = {
+        "tests/support/spec_main.h": {"tests/unit/a_spec.cpp"},
+        "tests/support/body.h": {"tests/unit/a_spec.cpp"},
+        "src/dsp/core/mono.h": {"tests/support/body.h", "tests/unit/a_spec.cpp"},
+        "tests/support/plain.h": {"tests/unit/a_spec.cpp"},
+    }
+    TEXTS: ClassVar[dict[str, str]] = {
+        "tests/support/spec_main.h": '#include "cppspec.hpp"\n',
+        "tests/support/body.h": '#include "dsp/core/mono.h"\n\n#include "cppspec.hpp"\n',
+        "tests/support/plain.h": "",
+        "src/dsp/core/mono.h": "",
+    }
+    LAST = ("cppspec.hpp",)
+
+    def order(self):
+        return od.Last.of(self.LAST, self.TEXTS, self.GRAPH)
+
+    def test_headers_that_reach_cppspec_are_last_and_bodies_are_told_apart(self):
+        last = self.order()
+        self.assertEqual(
+            last.headers, {"tests/support/spec_main.h", "tests/support/body.h"}
+        )
+        self.assertEqual(last.bodies, {"tests/support/body.h"})
+
+    def test_an_include_after_the_last_ones_is_a_finding(self):
+        text = '#include "support/spec_main.h"\n#include "dsp/core/mono.h"\n#include <vector>\n'
+        found = self.order().findings("tests/unit/a_spec.cpp", text)
+        self.assertEqual(len(found), 1)
+        self.assertIn('"dsp/core/mono.h"', found[0])
+        self.assertIn('"support/spec_main.h"', found[0])
+
+    def test_a_body_after_cppspec_is_a_finding(self):
+        text = (
+            '#include <vector>\n\n#include "cppspec.hpp"\n#include "support/body.h"\n'
+        )
+        found = self.order().findings("tests/unit/a_spec.cpp", text)
+        self.assertEqual(len(found), 1)
+        self.assertIn('"support/body.h"', found[0])
+
+    def test_the_tiers_in_order_are_clean(self):
+        text = (
+            '#include "dsp/core/mono.h"\n#include <vector>\n\n#include "support/body.h"\n\n'
+            '#include "cppspec.hpp"\n#include "support/spec_main.h"\n'
+        )
+        self.assertEqual(self.order().findings("tests/unit/a_spec.cpp", text), [])
+
+    def test_placing_moves_bodies_then_cppspec_into_final_blocks(self):
+        text = (
+            "// header\n"
+            '#include "support/spec_main.h"\n'
+            '#include "dsp/core/mono.h"\n'
+            "#include <cppspec.hpp>\n"
+            '#include "support/body.h"\n'
+            "#include <vector>\n"
+            "\n"
+            "int x;\n"
+        )
+        self.assertEqual(
+            self.order().place("tests/unit/a_spec.cpp", text),
+            "// header\n"
+            '#include "dsp/core/mono.h"\n'
+            "#include <vector>\n"
+            "\n"
+            '#include "support/body.h"\n'
+            "\n"
+            '#include "support/spec_main.h"\n'
+            "#include <cppspec.hpp>\n"
+            "\n"
+            "int x;\n",
+        )
+
+    def test_placing_a_clean_file_changes_nothing(self):
+        text = '#include <vector>\n\n#include "cppspec.hpp"\n'
+        self.assertEqual(self.order().place("tests/unit/a_spec.cpp", text), text)
+
+    def test_includes_under_a_conditional_stay_put(self):
+        text = '#include "support/spec_main.h"\n#if X\n#include "a.h"\n#endif\n'
+        self.assertEqual(self.order().findings("tests/unit/a_spec.cpp", text), [])
 
 
 class ClangdSync(unittest.TestCase):

@@ -8,7 +8,8 @@
 misc-include-cleaner (clang-tidy, pinned) judges each file under every config that builds it: a source where the
 config's database compiles it, a header where it compiles standalone. An include is unused only when every judging
 config finds it unused; a missing include is inserted only when it resolves under every judging config. Pragmas are
-keep and export, each with a reason, exports only in the listed facades. docs/dev/includes.md has the rules.
+keep and export, each with a reason, exports only in the listed facades. The headers that bring CppSpec's macros come
+after every other include. docs/dev/includes.md has the rules.
 
 Needs build/compile_commands.json (`./dbt configure`); configures build/test-host itself when its database is missing.
 
@@ -34,6 +35,7 @@ from pathlib import Path
 import check_layers
 import includes_edit
 import includes_engine
+import includes_order
 import includes_reach
 import includes_rules
 import includes_scope
@@ -178,6 +180,13 @@ def main(argv: list[str] | None = None) -> int:
             json.loads(database.read_text()), build.build_config
         )
 
+    texts = {
+        rel: (REPO / rel).read_text(errors="replace")
+        for rel in scope
+        if includes_scope.is_header(rel)
+    }
+    last = includes_order.Last.of(cfg.last, texts, graph)
+
     findings: list[str] = []
     for rel in files:
         findings += includes_rules.pragma_findings(
@@ -216,6 +225,17 @@ def main(argv: list[str] | None = None) -> int:
             f"{rel}: +{i.header} ({', '.join(outcome.wanted_by[i.header])})"
             for i in outcome.insert
         ]
+    for rel in files:
+        path = REPO / rel
+        text = path.read_text(errors="replace")
+        if options.fix:
+            placed = last.place(rel, text)
+            if placed != text:
+                path.write_text(placed)
+                if rel not in edited:
+                    edited.append(rel)
+        else:
+            findings += last.findings(rel, text)
     includes_edit.format_files(REPO, edited)
 
     if edited:

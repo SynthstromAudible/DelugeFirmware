@@ -45,6 +45,7 @@ class IncludesConfig:
     configs: tuple[BuildConfig, ...]
     c_headers: tuple[str, ...] = ()
     include_roots: tuple[str, ...] = ()
+    last: tuple[str, ...] = ()
 
 
 def load(path: Path) -> IncludesConfig:
@@ -62,6 +63,7 @@ def load(path: Path) -> IncludesConfig:
         ),
         c_headers=tuple(data.get("c_headers", [])),
         include_roots=tuple(data.get("include_roots", [])),
+        last=tuple(data.get("last", [])),
     )
 
 
@@ -113,7 +115,8 @@ def _entry_is_c(entry: dict) -> bool:
 
 def in_scope(cfg: IncludesConfig, repo: Path, rel_path: str) -> bool:
     """Whether @p rel_path is a C or C++ file of a listed tree, outside vendor code, a crate's C ABI headers or build
-    output, and every exclude pattern."""
+    output, and every exclude pattern, and not a wrapper: a source that includes another source compiles it under its
+    own defines, and the included source is the one judged."""
     path = Path(rel_path)
     if path.suffix not in SOURCE_SUFFIXES | HEADER_SUFFIXES:
         return False
@@ -124,11 +127,28 @@ def in_scope(cfg: IncludesConfig, repo: Path, rel_path: str) -> bool:
     if any(fnmatch.fnmatchcase(rel_path, pattern) for pattern in cfg.exclude):
         return False
     parts = path.parts
-    return not any(
+    if any(
         part in CRATE_SEGMENTS and (repo.joinpath(*parts[:i]) / "Cargo.toml").is_file()
         for i, part in enumerate(parts[:-1])
         if i >= 1
-    )
+    ):
+        return False
+    return not (path.suffix in SOURCE_SUFFIXES and _includes_a_source(repo / rel_path))
+
+
+INCLUDED_SOURCE = re.compile(
+    r'^\s*#\s*include\s*"[^"]+\.(?:'
+    + "|".join(s.lstrip(".") for s in sorted(SOURCE_SUFFIXES))
+    + r')"',
+    re.MULTILINE,
+)
+
+
+def _includes_a_source(path: Path) -> bool:
+    try:
+        return INCLUDED_SOURCE.search(path.read_text(errors="replace")) is not None
+    except OSError:
+        return False
 
 
 def scope_files(cfg: IncludesConfig, repo: Path) -> list[str]:
