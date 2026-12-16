@@ -116,6 +116,14 @@ void Topology::assign_lists(Topology&& other) {
 		note_clip_id(id);
 	}
 	next_clip_ = std::max(next_clip_, other.next_clip_);
+	// A track read equal to the one the records hold keeps its version: a re-read copies nothing, and an undo's
+	// restored version stays the one it restored
+	for (Record<Track>& read : other.tracks_) {
+		const auto held = find_track(tracks_, read.get()->id);
+		if (held != tracks_.end() && *held->get() == *read.get()) {
+			read = *held;
+		}
+	}
 	tracks_ = std::move(other.tracks_);
 	session_clips = std::move(other.session_clips);
 	arrangement_only_clips = std::move(other.arrangement_only_clips);

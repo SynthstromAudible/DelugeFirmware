@@ -49,6 +49,7 @@ struct Kit;
 }
 namespace deluge::model {
 deluge::project::Kit* kit_record(::Song& song, const ::Kit& kit);
+std::optional<deluge::project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit);
 } // namespace deluge::model
 
 class Kit final : public Instrument {
@@ -307,6 +308,7 @@ private:
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
+	friend std::optional<deluge::project::TrackId> deluge::model::seed_kit_rows(::Song& song, const ::Kit& kit);
 
 	// Kit Arp
 	void setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
