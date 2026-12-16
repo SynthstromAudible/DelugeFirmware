@@ -18,6 +18,7 @@ import unittest
 from pathlib import Path
 
 import includes_engine as en
+import includes_rules as ru
 import includes_scope as sc
 from test_check_layers import Repo
 
@@ -292,6 +293,94 @@ class RealEngine(unittest.TestCase):
         }
         self.assertTrue(en.resolves(e, Path("/tmp/x.cpp"), "<vector>"))
         self.assertFalse(en.resolves(e, Path("/tmp/x.cpp"), '"no/such/header.h"'))
+
+
+LOG = en.Removal('#include "log.h"', 0, 17)
+ITER = en.Removal("#include <iterator>", 17, 20)
+
+
+def judgement(removals=(), insertions=()):
+    return en.Judgement(tuple(removals), tuple(insertions), ())
+
+
+def always(config: str, header: str) -> bool:
+    return True
+
+
+class Combining(unittest.TestCase):
+    def test_removes_only_what_every_config_finds_unused(self):
+        out = ru.combine(
+            {"device": judgement([LOG, ITER]), "host": judgement([ITER])}, always
+        )
+        self.assertEqual(out.remove, (ITER,))
+
+    def test_a_single_judging_config_decides_alone(self):
+        out = ru.combine({"device": judgement([LOG])}, always)
+        self.assertEqual(out.remove, (LOG,))
+
+    def test_inserts_what_any_config_misses(self):
+        cstddef = en.Insertion("<cstddef>", 5)
+        out = ru.combine(
+            {"device": judgement(insertions=[cstddef]), "host": judgement()}, always
+        )
+        self.assertEqual(out.insert, (cstddef,))
+        self.assertEqual(out.wanted_by, {"<cstddef>": ("device",)})
+
+    def test_a_header_one_config_cannot_find_is_left_to_a_human(self):
+        neon = en.Insertion("<arm_neon.h>", 5)
+        out = ru.combine(
+            {"device": judgement(insertions=[neon]), "host": judgement()},
+            lambda config, header: config == "device",
+        )
+        self.assertEqual(out.insert, ())
+        self.assertEqual(len(out.hand), 1)
+        self.assertIn("<arm_neon.h>", out.hand[0])
+        self.assertIn("host", out.hand[0])
+
+    def test_no_judging_config_means_no_edits(self):
+        out = ru.combine({}, always)
+        self.assertEqual((out.remove, out.insert, out.hand), ((), (), ()))
+
+
+class Pragmas(unittest.TestCase):
+    FACADES = frozenset({"src/definitions.h"})
+
+    def findings(self, rel, line):
+        return ru.pragma_findings(rel, [line], self.FACADES)
+
+    def test_a_keep_with_a_reason_passes(self):
+        self.assertEqual(
+            self.findings(
+                "src/a.cpp", "#include <x> // IWYU pragma: keep — overrides printf"
+            ),
+            [],
+        )
+
+    def test_a_keep_without_a_reason_fails(self):
+        self.assertEqual(
+            len(self.findings("src/a.cpp", "#include <x> // IWYU pragma: keep")), 1
+        )
+        self.assertEqual(
+            len(self.findings("src/a.cpp", "#include <x> // IWYU pragma: keep -")), 1
+        )
+
+    def test_an_export_in_a_listed_facade_passes(self):
+        self.assertEqual(
+            self.findings(
+                "src/definitions.h", '#include "b.h" // IWYU pragma: export — b is here'
+            ),
+            [],
+        )
+
+    def test_an_export_elsewhere_fails(self):
+        out = self.findings("src/a.h", '#include "b.h" // IWYU pragma: export — reason')
+        self.assertEqual(len(out), 1)
+        self.assertIn("facade", out[0])
+
+    def test_other_pragmas_fail(self):
+        self.assertEqual(
+            len(self.findings("src/a.h", '// IWYU pragma: private, include "b.h"')), 1
+        )
 
 
 if __name__ == "__main__":
