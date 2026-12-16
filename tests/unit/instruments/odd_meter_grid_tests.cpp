@@ -51,7 +51,7 @@ public:
 	~Grid() {
 		world_.song->tripletsOn = false;
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	Grid(const Grid&) = delete;
 	Grid& operator=(const Grid&) = delete;
@@ -636,7 +636,7 @@ public:
 	~Menu() {
 		time_signature::EditTarget::setSection(-1);
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	Menu(const Menu&) = delete;
 	Menu& operator=(const Menu&) = delete;

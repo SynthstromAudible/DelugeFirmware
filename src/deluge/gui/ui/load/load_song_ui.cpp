@@ -419,9 +419,13 @@ gotErrorAfterCreatingSong:
 
 	AudioEngine::logAction("initialized new song");
 
-	// Will return false if we ran out of RAM. This isn't currently detected for while loading ParamNodes, but chances
-	// are, after failing on one of those, it'd try to load something else and that would fail.
+	// Will return an error if we ran out of RAM. Readers of automation which can't hold all of a curve's nodes report
+	// it rather than returning it, so the song fails to load rather than losing the curve.
+	static_cast<void>(activeDeserializer->takeReportedError());
 	error = preLoadedSong->readFromFile(*activeDeserializer);
+	if (error == Error::NONE) {
+		error = activeDeserializer->takeReportedError();
+	}
 	if (error != Error::NONE) {
 		goto gotErrorAfterCreatingSong;
 	}

@@ -22,6 +22,8 @@
 #include "modulation/params/param_set.h"
 
 namespace MidiTakeover {
+// The knob position an absolute controller sending ccValue is at.
+int32_t knobPosFromCC(int32_t ccValue);
 int32_t calculateKnobPos(MIDICable& cable, int32_t knobPos, int32_t ccValue, MIDIKnob* knob = nullptr,
                          bool doingMidiFollow = false, int32_t ccNumber = MIDI_CC_NONE, bool isStepEditing = false);
 } // namespace MidiTakeover

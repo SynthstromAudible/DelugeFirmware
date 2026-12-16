@@ -178,6 +178,7 @@
 #include "gui/menu_item/record/countin.h"
 #include "gui/menu_item/record/quantize.h"
 #include "gui/menu_item/record/threshold_mode.h"
+#include "gui/menu_item/reset_param_values.h"
 #include "gui/menu_item/reset_settings/reset.h"
 #include "gui/menu_item/reverb/amount.h"
 #include "gui/menu_item/reverb/amount_unpatched.h"
@@ -231,6 +232,7 @@
 #include "gui/menu_item/swing/interval.h"
 #include "gui/menu_item/synth_mode.h"
 #include "gui/menu_item/time_signature.h"
+#include "gui/menu_item/track_link.h"
 #include "gui/menu_item/trigger/in/ppqn.h"
 #include "gui/menu_item/trigger/out/ppqn.h"
 #include "gui/menu_item/unison/count.h"
@@ -968,10 +970,15 @@ Submenu editNameMenu{
     },
 };
 
+menu_item::TrackLink track_link_menu{STRING_FOR_TRACK_LINK};
+menu_item::ResetParamValues reset_param_values_menu{STRING_FOR_RESET_PARAM_VALUES};
+
 Submenu audioClipActionsMenu{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
+        &track_link_menu,
         &setClipLengthMenu,
     },
 };
@@ -1608,12 +1615,12 @@ Submenu soundFXMenu{
 
 Submenu soundEditorRootActionsMenu{
     STRING_FOR_ACTIONS,
-    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu},
+    {&editNameMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu, &track_link_menu},
 };
 
 Submenu soundEditorRootDrumActionsMenu{
     STRING_FOR_ACTIONS,
-    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu},
+    {&drumNameEditMenu, &sample0RecorderMenu, &sample1RecorderMenu, &reset_param_values_menu, &track_link_menu},
 };
 
 Submenu soundEditorRootMenu{
@@ -1797,6 +1804,8 @@ Submenu soundEditorRootActionsMenuMIDIOrCV{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
+        &track_link_menu,
     },
 };
 
@@ -1934,10 +1943,13 @@ Submenu songThresholdRecordingSubmenu{
 song::ConfigureMacros configureSongMacrosMenu{STRING_FOR_CONFIGURE_SONG_MACROS};
 song::MidiLearn midiLearnMenu{STRING_FOR_MIDI_LEARN};
 
+Submenu song_actions_menu{STRING_FOR_ACTIONS, {&reset_param_values_menu}};
+
 // Root menu for Song View
 menu_item::Submenu soundEditorRootMenuSongView{
     STRING_FOR_SONG,
     {
+        &song_actions_menu,
         &songMasterMenu,
         &globalFiltersMenu,
         &globalFXMenu,
@@ -1955,6 +1967,8 @@ menu_item::Submenu kitGlobalFXActionsMenu{
     STRING_FOR_ACTIONS,
     {
         &editNameMenu,
+        &reset_param_values_menu,
+        &track_link_menu,
         &kitGlobalFXStemExportMenu,
     },
 };

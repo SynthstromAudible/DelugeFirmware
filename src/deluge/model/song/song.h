@@ -292,8 +292,6 @@ public:
 
 	bool inClipMinderViewOnLoad; // Temp variable only valid while loading Song
 
-	int32_t unautomatedParamValues[deluge::modulation::params::kMaxNumUnpatchedParams];
-
 	String dirPath;
 
 	std::array<SessionMacro, 8> sessionMacros{};
@@ -348,6 +346,11 @@ public:
 	bool doesOutputHaveAnyClips(Output* output);
 	void deleteBackedUpParamManagersForClip(Clip* clip);
 	void deleteBackedUpParamManagersForModControllable(ModControllableAudio* modControllable);
+	// In builds with extra error-checking, freezes if parameters the song keeps, in a backup or in a clip of the
+	// output, are still bound to the baselines of an owner about to be deleted, which they would read freed. The owner
+	// is the output's, or one of its drums.
+	void checkNothingBoundToBaselinesOf(ModControllableAudio* owner, Output* output);
+	void checkNothingBoundToBaselinesOf(Output* output);
 	void deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name);
 	void loadCrucialSamplesOnly();
 	Clip* getSessionClipWithOutput(Output* output, int32_t requireSection = -1, Clip* excludeClip = nullptr,
@@ -477,7 +480,17 @@ public:
 
 	// Tempo automation
 	void clearTempoAutomation();
-	void updateBPMFromAutomation();
+	void updateBPMFromAutomation(bool force = false);
+	// Set the clock directly, as tap tempo and tempo from an audio clip do. The clock itself stays
+	// exact. Unautomated tempo's scalar follows, as for an encoder edit, so leaving arrangement
+	// playback keeps this tempo. Automated tempo's scalar is left as it was, as the automation holds
+	// absolute tempos, so leaving arrangement playback returns to the scalar's tempo. Each returns
+	// the scalar before, for the undo record.
+	int64_t setClockTempo(uint64_t newTimeBig);
+	int64_t setClockTempoFromNumSamples(double newTempoSamples);
+	// Restore an exact clock for undo, once the tempo scalar is restored. Automation playback
+	// sets the clock again only when the automated tempo differs from it.
+	void restoreClockTempo(uint64_t timePerTimerTick);
 
 	float calculateBPM() {
 		float timePerTimerTick = getTimePerTimerTickFloat();
@@ -505,6 +518,10 @@ public:
 private:
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
+	// The tempo, in hundredths of a BPM, which the clock currently plays.
+	int32_t clockTempo();
+	void followClockWithTempoScalar();
+	void clockTempoSetDirectly();
 	ScaleMapper scaleMapper;
 	NoteSet userScaleNotes;
 	bool fillModeActive;

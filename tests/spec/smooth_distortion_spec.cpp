@@ -20,7 +20,7 @@ namespace crush = smooth::bitcrush;
 namespace decimation = smooth::decimation;
 
 constexpr double kTau = 6.283185307179586;
-constexpr float kUnit = 67108864.f; // 2^26, a voice's normal peak
+constexpr float kUnit = 67108864.f; // a normal peak: everything here is relative to it
 
 std::vector<int32_t> sine(double amplitude, double hz, size_t count, size_t channels = 1) {
 	std::vector<int32_t> out(count * channels);
@@ -68,16 +68,45 @@ describe smooth_distortion(
 			        expect(peak(loud)).to_be_less_than(c.outScale * 1.0001);
 			        expect(peak(loud)).to_be_greater_than(c.outScale * 0.99);
 		        }
-		        // the ceiling falls from 2 units to 1 as the drive goes up
+		        // the ceiling is 2 units at the bottom of the knob, untrimmed there
 		        expect(sat::coefficients(0.f, kUnit).outScale / kUnit).to_be_between(1.99f, 2.01f);
-		        expect(sat::coefficients(1.f, kUnit).outScale / kUnit).to_be_between(0.99f, 1.01f);
 	        });
 
 	    it(
-	        "gives small signals the drive's gain, and is odd and monotonic", _ {
+	        "keeps a normal level about as loud all along the knob", _ {
+		        // A sawtooth peaking at the unit, its RMS in and out
+		        std::vector<int32_t> saw(4410);
+		        double top = 0;
+		        std::vector<double> shape(saw.size());
+		        for (size_t i = 0; i < saw.size(); i++) {
+			        for (int h = 1; h <= 12; h++) {
+				        shape[i] += std::sin(kTau * h * 110. * static_cast<double>(i) / 44100.) / h;
+			        }
+			        top = std::max(top, std::abs(shape[i]));
+		        }
+		        for (size_t i = 0; i < saw.size(); i++) {
+			        saw[i] = static_cast<int32_t>(kUnit * shape[i] / top);
+		        }
+		        for (float drive = 0.f; drive <= 1.f; drive += 0.05f) {
+			        const sat::Coefficients c = sat::coefficients(drive, kUnit);
+			        auto out = saw;
+			        sat::process<false>(out.data(), out.size(), 1, c, c);
+			        double in = 0;
+			        double through = 0;
+			        for (size_t i = 0; i < saw.size(); i++) {
+				        in += static_cast<double>(saw[i]) * saw[i];
+				        through += static_cast<double>(out[i]) * out[i];
+			        }
+			        expect(10. * std::log10(through / in)).to_be_between(-0.7, 0.7); // dB
+		        }
+	        });
+
+	    it(
+	        "gives small signals the drive's gain less the trim, and is odd and monotonic", _ {
 		        for (float drive : {0.f, 0.4f, 1.f}) {
 			        const sat::Coefficients c = sat::coefficients(drive, kUnit);
-			        const double gain = std::exp2(sat::kDriveOctaves * drive);
+			        const double trim = drive * (sat::kTrim1 + drive * (sat::kTrim2 + drive * sat::kTrim3));
+			        const double gain = std::exp2(sat::kDriveOctaves * drive - trim);
 			        const int32_t small = 1 << 14;
 			        const double out = sat::sample(small, c.inGain, c.outScale);
 			        expect(out / small).to_be_between(gain * 0.99, gain * 1.01);
