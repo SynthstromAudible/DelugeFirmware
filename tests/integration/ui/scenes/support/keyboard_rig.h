@@ -23,7 +23,7 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -48,12 +48,21 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "music/key.h"
+#include "music/pitch_class_set.h"
+#include "project/keyboard_state.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>

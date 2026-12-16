@@ -216,7 +216,7 @@ SONG_STATE_ALLOWED: dict[str, dict[str, str]] = {
         "reverbSidechainSettings.sync_type = type;": "the reverb sidechain's sync type is the "
         "engine's alone, with no row to write; its level is the song's record, written through SetSetting",
     },
-    "deluge/gui/ui/browser/sample_claim.cpp": {
+    "deluge/storage/browse/sample_claim.cpp": {
         "": "a claim records the sample it loaded onto an audio clip as a load does (syncSampleRecordFromEngine)",
     },
 }

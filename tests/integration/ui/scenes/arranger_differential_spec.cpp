@@ -10,7 +10,9 @@
 /// transition's state, the transport's flags tick by tick, a stem export's screen) is in the frozen facts beside them
 /// (`support/arranger_facts.h`).
 
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "project/lane_write_scope.h"
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"

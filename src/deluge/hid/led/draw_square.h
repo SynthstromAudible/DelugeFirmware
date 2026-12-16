@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "gui/colour/rgb.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/const_functions.h"
 #include <algorithm>
 #include <cstdint>

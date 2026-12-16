@@ -1,7 +1,7 @@
 #pragma once
 
-#include "gui/colour/rgb.h"
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 

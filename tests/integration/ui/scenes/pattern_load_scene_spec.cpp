@@ -10,7 +10,7 @@
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/profile.h"
@@ -24,7 +24,16 @@
 #include <string>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace {
 

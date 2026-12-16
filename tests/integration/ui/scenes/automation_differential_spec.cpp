@@ -25,7 +25,12 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/track_edits.h"
+#include "gui/ui/shell_host/velocity_edits.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/mapping_index.h"
@@ -78,7 +83,22 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/menu/context.h"
+#include <expected>
+#include <span>
 
 using namespace deluge::ui::test::automation_ledger;
 

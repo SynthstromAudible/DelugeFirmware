@@ -1,6 +1,7 @@
+#include "gui/ui/shell_host/clip_facts.h"
+#include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
@@ -12,11 +13,22 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "music/key.h"
 #include "music/pitch.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {

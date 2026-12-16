@@ -7,8 +7,8 @@
 /// The synth song is in C major, a square 24 ticks, the screen 384: its rows are pitches 62 (notes at 48, 72 and 336,
 /// velocity 60), 65 (120 and 288, velocity 80) and 69 (216, velocity 100).
 
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
@@ -42,7 +42,10 @@
 #include <utility>
 #include <vector>
 
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/ports.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

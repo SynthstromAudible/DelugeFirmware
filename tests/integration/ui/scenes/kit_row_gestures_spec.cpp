@@ -8,8 +8,8 @@
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
@@ -57,7 +57,17 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/arp_record.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/ports.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

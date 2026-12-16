@@ -20,12 +20,13 @@
 
 #include "gui/views/audio_clip_sidebar.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_macros.h"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 
 #include <algorithm>
+#include <cstdint>
 
 bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
                             uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {

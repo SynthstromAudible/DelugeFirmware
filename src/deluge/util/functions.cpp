@@ -18,7 +18,6 @@
 #include "util/functions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/instant_tan.h"
-#include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
@@ -28,6 +27,7 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/name_compare.h"
 #include <cmath>

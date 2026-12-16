@@ -31,10 +31,9 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
@@ -57,6 +56,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -85,8 +85,20 @@
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
+#include "base/notify/notice_queue.h"
+#include "midi/device_id.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "synth/types/limits.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
 #include <atomic>
+#include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
+#include <utility>
 
 namespace deluge::gui::ui {
 namespace {

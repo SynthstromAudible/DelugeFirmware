@@ -7,7 +7,7 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -21,7 +21,13 @@
 
 #include <optional>
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "music/key.h"
+#include "project/clip_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include <cstdint>
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;

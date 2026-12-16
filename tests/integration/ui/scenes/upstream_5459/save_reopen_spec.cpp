@@ -11,6 +11,7 @@
 #include <array>
 #include <string>
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

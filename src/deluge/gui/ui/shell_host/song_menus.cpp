@@ -6,8 +6,8 @@
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
 
+#include "gui/ui/shell_host/guest_scenes.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -15,6 +15,13 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
+#include <optional>
 #include <utility>
 
 namespace deluge::gui::ui {

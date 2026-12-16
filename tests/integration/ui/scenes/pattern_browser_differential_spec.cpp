@@ -27,12 +27,11 @@
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/save_job.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/load_browsers.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/oled.h"
@@ -49,6 +48,10 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/pattern_loader.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/save_job.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -78,7 +81,15 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "project/note_address.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
 
 namespace {
 

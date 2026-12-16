@@ -15,9 +15,10 @@
 #include "support/transport_ticks.h"
 
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
@@ -80,8 +81,19 @@
 #include <variant>
 #include <vector>
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/note_address.h"
+#include "project/param_node.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
 
 namespace am = deluge::ui::test::automation;
 namespace am_ledger = deluge::ui::test::automation_ledger;

@@ -3,17 +3,16 @@
 ///        `InstrumentClipMinder::buttonAction` and `selectEncoderAction`, which call them too, so the keyboard scene
 ///        and the legacy clip screens run one copy.
 
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
-#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -31,15 +30,25 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/owner_key.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/track_kind.h"
+#include <cstdint>
+#include <optional>
 #include <string>
 
 namespace deluge::gui::shell_host {

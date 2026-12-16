@@ -100,16 +100,33 @@ set(_deluge_cold_sources ${deluge_SOURCES})
 list(FILTER _deluge_cold_sources INCLUDE REGEX
   "/src/deluge/(gui|hid|storage|io/debug|model/(project_bridge|edits|action|consequence|favourite)|processing/stem_export)/")
 list(FILTER _deluge_cold_sources EXCLUDE REGEX "/src/deluge/storage/(audio|cluster|multi_range)/")
+
+# The sources that run from SDRAM (sdram_sources.txt): built for size, and on the device without LTO.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/sdram_sources.txt)
+file(STRINGS ${CMAKE_CURRENT_LIST_DIR}/sdram_sources.txt _deluge_sdram_entries)
+set(_deluge_sdram_sources)
+list(TRANSFORM _deluge_sdram_entries STRIP)
+list(FILTER _deluge_sdram_entries EXCLUDE REGEX "^(#|$)")
+foreach(_src IN LISTS deluge_SOURCES)
+  cmake_path(RELATIVE_PATH _src BASE_DIRECTORY ${CMAKE_CURRENT_LIST_DIR} OUTPUT_VARIABLE _rel)
+  foreach(_entry IN LISTS _deluge_sdram_entries)
+    string(FIND "${_rel}" "${_entry}" _at)
+    if((_entry MATCHES "/$" AND _at EQUAL 0) OR _rel STREQUAL _entry)
+      list(APPEND _deluge_sdram_sources ${_src})
+      break()
+    endif()
+  endforeach()
+endforeach()
+
+list(APPEND _deluge_cold_sources ${_deluge_sdram_sources})
+list(REMOVE_DUPLICATES _deluge_cold_sources)
 deluge_optimise_sources_for_size(${_deluge_cold_sources})
 
-# The device runs the GUI from SDRAM. The BSP archives these objects apart (libdeluge_app_gui.a) and
-# its linker fragment places their code by that archive, so they must reach the link as native
+# The device runs the SDRAM sources from SDRAM. The BSP archives their objects apart (libdeluge_app_gui.a)
+# and its linker fragment places their code by that archive, so they must reach the link as native
 # objects: under ThinLTO lld would see only its own anonymous backend outputs.
 if(NOT DELUGE_HOST)
-  set(_deluge_gui_sources ${deluge_SOURCES})
-  list(FILTER _deluge_gui_sources INCLUDE REGEX "/src/deluge/gui/")
-  list(REMOVE_DUPLICATES _deluge_gui_sources)
-  set_property(SOURCE ${_deluge_gui_sources} APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+  set_property(SOURCE ${_deluge_sdram_sources} APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 endif()
 
 target_include_directories(deluge_app PUBLIC

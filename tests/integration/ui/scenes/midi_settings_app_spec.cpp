@@ -22,7 +22,7 @@
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/midi_live_group.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/learn_sink.h"
 #include "io/file.hpp"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -52,7 +52,14 @@
 
 #include "cppspec.hpp"
 
+#include "midi/device_id.h"
+#include "project/device_settings.h"
+#include "serialization/schema/extras.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include <cstdint>
+#include <expected>
 
 namespace settings = deluge::midi::settings;
 using deluge::ui::scenes::bind::LearnedBinding;

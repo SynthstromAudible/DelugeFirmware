@@ -19,7 +19,7 @@
 /// `automation_differential_spec` holds the examples.
 
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip_writes.h"
@@ -55,6 +55,11 @@
 
 #include "cppspec.hpp"
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -63,7 +63,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/learn_sink.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
@@ -113,8 +113,31 @@
 #include <string>
 #include <vector>
 
+#include "base/error.h"
+#include "midi/device_id.h"
+#include "model/edits/edit.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "serialization/value.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include "util/misc.h"
+#include <string_view>
+#include <utility>
+#include <variant>
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

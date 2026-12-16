@@ -1,7 +1,7 @@
 /// @file
 /// @brief A scene opened through the guest over the view: the one way the hosts' browsers, menus and editors come up.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/guest_scenes.h"
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"

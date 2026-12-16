@@ -23,6 +23,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ui/gfx/grid/palette.h"
 
 using deluge::midi::Device;
 

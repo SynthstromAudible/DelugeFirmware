@@ -6,9 +6,12 @@
 /// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
+#include "gui/ui/shell_host/velocity_edits.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/mpe_capture.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
@@ -45,12 +48,21 @@
 #include "util/notify.h"
 #include "util/string.h"
 
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host {

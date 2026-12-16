@@ -4,6 +4,7 @@
 /// @brief Playback on the scene rig for #5459's playback rows: the transport's ticks and each block's automation
 ///        interpolated as the render interpolates it, the rig's clock kept with it.
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "playback/mode/arrangement.h"
