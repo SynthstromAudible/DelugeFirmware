@@ -24,6 +24,7 @@ function(deluge_library_target target)
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS ON
     UNITY_BUILD true
+    CXX_SCAN_FOR_MODULES OFF
     DELUGE_LIBRARY TRUE
   )
   target_compile_definitions(${target} PUBLIC

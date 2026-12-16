@@ -120,7 +120,7 @@ function(deluge_test_library_variant library suffix)
   foreach(property COMPILE_DEFINITIONS COMPILE_OPTIONS COMPILE_FEATURES INCLUDE_DIRECTORIES LINK_LIBRARIES
                    INTERFACE_COMPILE_DEFINITIONS INTERFACE_COMPILE_OPTIONS INTERFACE_INCLUDE_DIRECTORIES
                    INTERFACE_LINK_LIBRARIES C_STANDARD C_STANDARD_REQUIRED CXX_STANDARD CXX_STANDARD_REQUIRED
-                   CXX_EXTENSIONS UNITY_BUILD)
+                   CXX_EXTENSIONS UNITY_BUILD CXX_SCAN_FOR_MODULES)
     get_target_property(value ${library} ${property})
     if(NOT value STREQUAL "value-NOTFOUND")
       set_property(TARGET ${variant} PROPERTY ${property} ${value})

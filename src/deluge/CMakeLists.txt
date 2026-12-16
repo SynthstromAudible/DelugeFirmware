@@ -91,8 +91,6 @@ endif()
 add_library(deluge_app OBJECT
   ${deluge_SOURCES}
 )
-# The app sources that import a C++ module.
-set_source_files_properties(gui/ui/shell_host/ui_facts.cpp PROPERTIES CXX_SCAN_FOR_MODULES ON)
 
 # The UI, input, file and project-edit code, and stem export, are built for size: none runs per sample.
 # Excluded: storage's sample streaming, cluster cache and multisample ranges, which voices read while they

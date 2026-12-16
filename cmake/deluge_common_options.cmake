@@ -27,6 +27,9 @@ set(CMAKE_C_STANDARD ${DELUGE_C_STANDARD})
 set(CMAKE_CXX_STANDARD ${DELUGE_CXX_STANDARD})
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Every target made after this scans its C++ sources for module imports. The unity-built libraries turn it off
+# (deluge_library_target), since a scanned source leaves its unity build; their sources that import set it themselves.
+set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 list(APPEND DELUGE_COMMON_COMPILE_OPTIONS
     $<$<AND:$<BOOL:${MAINTAINER_MODE}>,$<CXX_COMPILER_ID:GNU>>:-fanalyzer> # static analysis
 
