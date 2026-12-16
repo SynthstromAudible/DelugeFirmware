@@ -40,6 +40,7 @@
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include <optional>
 #include <string_view>
 
@@ -181,7 +182,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

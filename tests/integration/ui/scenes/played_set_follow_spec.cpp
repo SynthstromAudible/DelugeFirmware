@@ -45,6 +45,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -110,7 +111,7 @@ describe played_set_follow(
 	    it(
 	        "leaves a MIDI CC lane automated since the bind alone when another CC is written stopped", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        currentSong = f.song;
+		        deluge::test::make_current(f.song);
 		        const ParamAddress clip{.owner = OwnerId::clip(f.clip->id())};
 		        for (const uint8_t cc : {uint8_t{106}, uint8_t{119}}) {
 			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No)
@@ -130,13 +131,13 @@ describe played_set_follow(
 		        expect(turn(*f.song, cc_at(*f.clip, 106), 1 << 27)).to_equal(true);
 		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kNodeValue});
 		        player.unbind();
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
 	        });
 
 	    it(
 	        "leaves a sound's param automated since the bind alone when another param is written stopped", _ {
 		        spec::SongFixture f = spec::make_synth_song();
-		        currentSong = f.song;
+		        deluge::test::make_current(f.song);
 		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
 		        set_base(patched, params::LOCAL_LPF_FREQ);
@@ -157,7 +158,7 @@ describe played_set_follow(
 		        expect(synth.player().patched(params::LOCAL_LPF_RESONANCE)).to_equal(1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
 		        synth.player().unbind();
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
 	        });
     });
 

@@ -53,6 +53,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -116,7 +117,7 @@ Song* load_fixture() {
 		std::fprintf(io.err, "LOADFAIL -> Error %d\n", static_cast<int>(e));
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

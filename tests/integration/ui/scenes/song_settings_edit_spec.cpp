@@ -50,6 +50,7 @@
 
 #include <string>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -296,10 +297,10 @@ describe song_settings_edit("SetSetting", $ {
 	it("changes nothing, and does not fault, with no current song", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const song = currentSong;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 		deluge::edits::songSettingFor("swingInterval", Value::makeNumber(5));
 		deluge::edits::trackSettingFor(*f.instrument, "name", Value::makeScalar("NOSONG"));
-		currentSong = song;
+		deluge::test::make_current(song);
 		expect(f.instrument->name).not_().to_equal("NOSONG");
 	});
 	it("renames a clip in its record and on the clip", _ {

@@ -119,6 +119,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -756,7 +757,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	it("writes a source's first range into the record when the editor is reached on a source with none", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
@@ -769,7 +770,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			expect(menu::ensure_first_range(recorded)).to_be_true();
 			expect(recording.calls.size()).to_equal(size_t{1});
 			if (recording.calls.empty()) {
-				currentSong = saved;
+				deluge::test::make_current(saved);
 				return;
 			}
 			expect(recording.calls[0].kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::RANGES);
@@ -794,7 +795,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			expect(first[0]).to_equal(legacy[0]);
 		}
 		expect(had_none).to_be_true();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("keeps the range's loop lock when another file is loaded into the range, as main's holder keeps it", _ {

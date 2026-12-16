@@ -369,11 +369,15 @@ void setupBlankSong() {
 
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
-	currentSong = preLoadedSong;
+	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
+	{
+		AudioExcludedSection section; // the render's song and its snapshot change together
+		currentSong = preLoadedSong;
+		deluge::model::promote_incoming(*currentSong);
+	}
 	preLoadedSong = nullptr;
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
 	deluge::markSongChanged();            // the index and the takeover states are the current song's
-	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 

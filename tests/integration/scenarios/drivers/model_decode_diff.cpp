@@ -65,6 +65,7 @@
 
 #include "model/project_bridge/controls_bridge.h"
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
 
@@ -91,7 +92,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }
@@ -588,7 +589,7 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	deluge::model::initGlobalParams(&song->paramManager);
 	song->project.transport.inside_world_tick_magnitude = songMagnitude;
 	song->project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
-	currentSong = song;
+	deluge::test::make_current(song);
 	const int32_t magnitude = song->project.transport.input_tick_magnitude();
 
 	char const* firstTag = nullptr;

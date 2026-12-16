@@ -51,8 +51,10 @@ using project::TrackId;
 /// The generation of noted changes the current song's records were last refreshed from; empty before the first
 /// refresh and after a publish found the records stale, so the next publish point reads the runtime again.
 std::optional<uint32_t> refreshed_generation;
-/// Whether an operation's end refreshed the records with the lanes' rebase left to the next publish point.
-bool rebase_owed = false;
+/// The song publish_incoming() refreshed, and the generation it refreshed at: once a swap makes it current, the first
+/// publish point takes that refresh as its own rather than refreshing again.
+const ::Song* incoming_song = nullptr;
+uint32_t incoming_generation = 0;
 
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
@@ -115,14 +117,8 @@ Topology read_topology(::Song& song, Topology& ids) {
 	return read;
 }
 
-void refresh_topology(::Song& song) {
-	refresh_topology_records(song);
-	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
-	if (!memory::onRenderTier()) {
-		rebase_all_to_owner(song);
-	}
-}
-
+namespace {
+/// [interaction] Re-reads @p song's records from its runtime lists; the lanes are not rebased.
 void refresh_topology_records(::Song& song) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
@@ -142,6 +138,15 @@ void refresh_topology_records(::Song& song) {
 	AudioExcludedSection section;
 	records.assign_lists(std::move(read));
 }
+} // namespace
+
+void refresh_topology(::Song& song) {
+	refresh_topology_records(song);
+	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
+	if (!memory::onRenderTier()) {
+		rebase_all_to_owner(song);
+	}
+}
 
 void refresh_topology_if_dirty(::Song& song) {
 	if (&song != currentSong) {
@@ -149,20 +154,20 @@ void refresh_topology_if_dirty(::Song& song) {
 		return;
 	}
 	const uint32_t generation = model::topology_generation();
+	if (incoming_song == &song) {
+		// Swapped in: its records were refreshed, and its snapshot and table published, before the swap
+		refreshed_generation = incoming_generation;
+		incoming_song = nullptr;
+	}
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
-		rebase_owed = false;
 		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
 		// refresh minted
 		model::publish_tracks(song);
 	}
 	else if (model::tracks_table_of(song) == nullptr) {
 		model::publish_tracks(song); // a song with no table yet (a load, a new song)
-	}
-	if (rebase_owed) {
-		rebase_all_to_owner(song);
-		rebase_owed = false;
 	}
 	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
 		if (!model::publish_topology(song, *refreshed_generation)) {
@@ -178,12 +183,27 @@ void publish_topology_at_operation_end(::Song& song) {
 		return;
 	}
 	if (refreshed_generation != generation) {
-		refresh_topology_records(song); // on a failure nothing below runs: the next publish point tries again
+		// The lanes are rebased with the records, so nothing reads one refreshed and the other not
+		refresh_topology(song); // on a failure nothing below runs: the next publish point tries again
 		refreshed_generation = generation;
-		rebase_owed = true;
 	}
 	if (!model::publish_topology(song, generation)) {
 		refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
+	}
+}
+
+bool publish_incoming(::Song& song) noexcept {
+	try {
+		refresh_topology(song);
+		const uint32_t generation = model::topology_generation();
+		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
+			return false;
+		}
+		incoming_song = &song;
+		incoming_generation = generation;
+		return true;
+	} catch (...) {
+		return false;
 	}
 }
 

@@ -90,6 +90,20 @@ void clear_published_tracks() noexcept;
 /// @param scratch Where the kit's drums are gathered when the table does not hold the kit.
 [[nodiscard]] std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch);
 
+/// @brief [interaction] Builds @p song's table into the incoming slot, for the swap that makes it current.
+/// @param song A song a swap is about to make current.
+/// @return Whether it was built.
+/// @throws The allocator's exception when there is no room.
+bool publish_incoming_tracks(::Song& song);
+
+/// @brief [interaction] Retires the incoming table: its song will not be swapped in.
+void discard_incoming_tracks();
+
+/// @brief [audio] [interaction] At a swap making @p song current: moves its incoming table into the slot; the one it
+///        replaces is retired by the interaction tier's next publish.
+/// @param song The song now current.
+void promote_incoming_tracks(const ::Song& song) noexcept;
+
 /// @brief [interaction] A write to the records: holds the render off while it lives and, when the
 ///        outermost one ends, publishes the table before the render resumes, so the render never reads instances the
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not

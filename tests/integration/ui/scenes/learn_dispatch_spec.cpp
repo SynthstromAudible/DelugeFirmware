@@ -26,6 +26,7 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include <optional>
@@ -126,13 +127,13 @@ struct Current {
 	Song* saved_song = currentSong;
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
 	explicit Current(UI& ui) {
-		currentSong = song;
+		deluge::test::make_current(song);
 		nullifyUIs();
 		setRootUILowLevel(&ui);
 	}
 	~Current() {
 		nullifyUIs();
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	}
 };
 

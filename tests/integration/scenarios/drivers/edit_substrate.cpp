@@ -105,6 +105,7 @@
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
@@ -1887,7 +1888,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	Song* song = new (mem) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	currentSong = song;
+	deluge::test::make_current(song);
 
 	// A real song always has clips: give the harness one AUDIO clip (it keeps no view state in an undo step) so the
 	// undo path the SetParamValue edit exercises behaves as it does on-device.

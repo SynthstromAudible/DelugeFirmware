@@ -35,6 +35,7 @@
 #include <string_view>
 
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
 
@@ -94,7 +95,7 @@ static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	return song;
 }
 
@@ -115,7 +116,7 @@ static Song* loadFromJson(char* json, size_t jsonLen, Error* loadErr) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	return song;
 }
 

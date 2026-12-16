@@ -32,6 +32,7 @@
 #include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -76,7 +77,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 	it("writes a track's, a clip's and a lane's name into the record", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const MenuContext on_synth = spec::ctx_of(*synth.song, deluge::gui::menuViewOf(synth.clip), 0, false, false, false, false);
 		bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
 		using deluge::project::SettingGroupId;
@@ -87,17 +88,17 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 
 		spec::SongFixture kit = spec::make_kit_song();
 		(void)spec::add_drum<SoundDrum>(kit);
-		currentSong = kit.song;
+		deluge::test::make_current(kit.song);
 		const MenuContext on_row = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, false);
 		expect(sink.write_text(name_of(SettingGroupId::LANE), on_row.addresses, "KICK")).to_be_true();
 		expect(recorded_name(*kit.song, SettingGroupId::LANE, on_row.addresses)).to_equal(std::string{"KICK"});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("clears a clip's automation as one undo step, which restores it", _ {
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		Song* const saved = currentSong;
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		audio.song->setCurrentClip(audio.clip);
 		const deluge::project::ParamAddress lpf = audio_lpf(audio);
 		expect(deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
@@ -118,13 +119,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		expect(audio.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("recolours a clip in its record", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const int16_t before = synth.clip->colourOffset();
 		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(deluge::project::ClipAddress{synth.clip->id()}, 5)).to_be_true();
 		const deluge::project::DocClip* doc =
@@ -134,13 +135,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		if (doc != nullptr) {
 			expect(doc->colour_offset).to_equal(static_cast<int16_t>(before + 5));
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("moves an audio clip's marker in its record", _ {
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		Song* const saved = currentSong;
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		expect(deluge::gui::shell_host::host_ports().clip_writes->move_audio_clip_marker(deluge::project::ClipAddress{audio.clip->id()},
 		                                                              "endSamplePos", 4321))
 		    .to_be_true();
@@ -153,13 +154,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		if (end.has_value()) {
 			expect(end->str()).to_equal("4321");
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("writes a source's ranges by its slot", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
 		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
@@ -175,13 +176,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		if (!after.empty()) {
 			expect(after[0].tuning.transpose).to_equal(7);
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("takes a marker editor's ranges as an edit of the instrument", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
 		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
@@ -196,13 +197,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		    .to_be_true();
 		expect(synth.instrument->editedByUser).to_be_true();
 		expect(deluge::ui::scenes::spec::first_ranges(slot)[0].zone.start).to_equal(uint64_t{100});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("makes a source's first range by its slot", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(synth.instrument);
 		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
@@ -223,13 +224,13 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 			expect(recorded[0]).to_equal(legacy[0]);
 		}
 		expect(static_cast<int64_t>(recorded[0].zone.end)).to_equal(static_cast<int64_t>(legacy[0].zone.end));
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("refuses each request on an address that does not resolve", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		bind::WriteSink& sink = *deluge::gui::shell_host::host_ports().writes;
 		const deluge::project::ClipAddress nowhere{synth.clip->id() + 1000};
 		bind::Addresses lost = spec::ctx_of(*synth.song, deluge::gui::menuViewOf(synth.clip), 0, false, false, false, false).addresses;
@@ -243,7 +244,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		const deluge::project::SlotAddress lost_slot{deluge::project::SlotAddress::Kind::OUTPUT,
 		                                             *synth.instrument->id() + 1000};
 		expect(sound_writes.write_ranges(lost_slot, 0, {}, {})).to_be_false();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 

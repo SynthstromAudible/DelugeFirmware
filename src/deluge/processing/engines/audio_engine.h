@@ -25,6 +25,7 @@
 #include "model/output.h"
 #include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/model_retire.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
 #include "synth/voice/voice_clock.h"
@@ -74,7 +75,6 @@ enum class ReverbModel : uint8_t;
 } // namespace deluge::effects
 namespace deluge::project {
 struct ReverbSettings;
-struct RetireLink;
 } // namespace deluge::project
 
 /*
@@ -506,11 +506,6 @@ void retire(Song* song);
 ///        be reading in the block it is in, and holds no pointer into across blocks (a replaced published lane or lane
 ///        snapshot). At once if the render has never run.
 void retireMemory(void* object, void (*destroy)(void*));
-/// @brief [interaction] Free the model payload @p link heads once two render blocks have begun since, holding it by
-///        its own link (no allocation, whatever the burst). At once if the render has never run.
-void retireModel(deluge::project::RetireLink* link) noexcept;
-/// @return The most model payloads that have waited at once since boot.
-std::size_t modelRetiredMostPending() noexcept;
 /// @brief [interaction] Make room for @p count retireMemory() calls, so they cannot fail for want of memory.
 /// @throws The allocator's exception when there is no room.
 void reserveRetirements(size_t count);

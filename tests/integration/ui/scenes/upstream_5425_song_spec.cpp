@@ -56,6 +56,7 @@
 #include "support/song_load.h"
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include <algorithm>
@@ -779,7 +780,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		if (song == nullptr) {
 			return;
 		}
-		currentSong = song;
+		deluge::test::make_current(song);
 		std::vector<char> buffer(1 << 20);
 		const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
 		expect(length).to_be_greater_than(0L);
@@ -789,7 +790,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		if (again == nullptr) {
 			return;
 		}
-		currentSong = again;
+		deluge::test::make_current(again);
 		expect(tempo_lane(*again)).to_equal(tempo_lane(*song));
 		expect(again->calculateBPM()).to_equal(song->calculateBPM());
 	});

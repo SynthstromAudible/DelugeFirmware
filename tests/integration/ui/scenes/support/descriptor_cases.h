@@ -60,6 +60,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -84,7 +85,7 @@ using Range = std::pair<int32_t, int32_t>;
 
 /// Point the song and the clip at what @p ctx edits.
 inline void install(const MenuContext& ctx, Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	const spec::MenuEngine engine = spec::menu_engine(ctx, *song);
 	if (engine.clip != nullptr) {
 		song->setCurrentClip(engine.clip);
@@ -119,7 +120,7 @@ inline Synth& synth() {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Synth r;
 		r.song = spec::make_synth_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -138,7 +139,7 @@ inline KitLane& kit_lane() {
 		r.song = spec::make_kit_song();
 		r.drum = spec::add_drum<SoundDrum>(r.song);
 		static_cast<Kit*>(r.song.instrument)->select_drum(r.drum);
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -171,7 +172,7 @@ inline MidiClip& midi_clip() {
 	static MidiClip m = [] {
 		MidiClip r;
 		r.song = spec::make_midi_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -187,7 +188,7 @@ inline CvClip& cv_clip() {
 	static CvClip c = [] {
 		CvClip r;
 		r.song = spec::make_cv_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -203,7 +204,7 @@ inline AudioClipRig& audio_clip() {
 	static AudioClipRig a = [] {
 		AudioClipRig r;
 		r.song = spec::make_audio_clip_song();
-		currentSong = r.song.song; // the app binds through the song it plays
+		deluge::test::make_current(r.song.song); // the app binds through the song it plays
 		r.ctx = deluge::ui::scenes::spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false,
 		                                         false, false);
 		return r;
@@ -247,7 +248,7 @@ inline const MenuContext& settle(Where where) {
 	};
 	Song& song = song_of(where);
 	const bool song_root = where == Where::SONG;
-	currentSong = &song; // the app binds through the song it plays
+	deluge::test::make_current(&song); // the app binds through the song it plays
 	ctx = deluge::ui::scenes::spec::ctx_of(song, deluge::gui::menuViewOf(clip_of(where)), 0, false, song_root,
 	                                       song_root, where == Where::KIT || where == Where::KIT_GATE_ROW);
 	install(ctx, &song);
@@ -277,7 +278,7 @@ inline const MenuContext& enter(Where where, int8_t source = 0) {
 		if (where == Where::SYNTH_DX7) {
 			sound_setting(sound, "mode", "dx7");
 		}
-		currentSong = s.song.song; // the app binds through the song it plays
+		deluge::test::make_current(s.song.song); // the app binds through the song it plays
 		s.ctx = deluge::ui::scenes::spec::ctx_of(*s.song.song, deluge::gui::menuViewOf(s.song.clip), source, false,
 		                                         false, false, false);
 		install(s.ctx, s.song.song);
@@ -286,7 +287,7 @@ inline const MenuContext& enter(Where where, int8_t source = 0) {
 	case Where::KIT_LANE: {
 		KitLane& k = kit_lane();
 		sound_setting(*k.drum, "mode", "subtractive");
-		currentSong = k.song.song; // the app binds through the song it plays
+		deluge::test::make_current(k.song.song); // the app binds through the song it plays
 		k.ctx = deluge::ui::scenes::spec::ctx_of(*k.song.song, deluge::gui::menuViewOf(k.song.clip), source, false,
 		                                         false, false, false);
 		install(k.ctx, k.song.song);

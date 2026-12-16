@@ -25,7 +25,7 @@
 #include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
 #include "model/project_bridge/topology_bridge.h"
-#include "processing/engines/audio_engine.h"
+#include "processing/engines/model_retire.h"
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
 #include "util/exceptions.h"

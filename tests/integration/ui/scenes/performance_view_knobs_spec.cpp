@@ -28,6 +28,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -48,7 +49,7 @@ struct PerformanceRig {
 	Song* const saved_song = currentSong;
 	const uint32_t saved_samples = AudioEngine::audioSampleTimer;
 	PerformanceRig() {
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		scene().set_ports(&deluge::gui::shell_host::host_ports());
 		scene().reset();
 		setRootUILowLevel(&performanceView);
@@ -65,7 +66,7 @@ struct PerformanceRig {
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		scene().reset();
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		AudioEngine::audioSampleTimer = saved_samples; // the examples move the clock
 	}
 	/// @brief The guest's timer: the shell takes the input fed since, and draws.

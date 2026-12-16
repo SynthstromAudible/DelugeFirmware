@@ -125,6 +125,7 @@
 #include <optional>
 #include <string>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -993,7 +994,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 	it("a note-on, a program change and a CC while LEARN is held write the focused command's slot", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 		// A learn keeps the cable it came from only with inputs told apart (the parent spec's Learning rule).
@@ -1031,7 +1032,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		closeGuest();
 		slot = saved_slot;
 		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a transparent overlay over the menu does not stop the learn; the menu not being there does", _ {
@@ -1040,7 +1041,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		// opaque scene in the registry refuses `on_enter` without setup this file does not build.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 
@@ -1065,13 +1066,13 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		press_learn(false);
 		closeGuest();
 		slot = saved_slot;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a menu closed with LEARN held and opened again is not learning", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 
@@ -1086,7 +1087,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		press_learn(false);
 		closeGuest();
 		slot = saved_slot;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 });
 namespace {

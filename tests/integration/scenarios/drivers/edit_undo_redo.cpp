@@ -172,6 +172,7 @@
 #include "playback/mode/arrangement.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
+#include "support/current_song.h"
 #include "support/lane_values.h"
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
@@ -434,7 +435,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	deluge::bridge::mark_topology_dirty(); // as the app's song change does: the next publish point publishes it
 	song->setCurrentClip(nullptr);
 	return song;
@@ -8880,7 +8881,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
 	namespace params = deluge::modulation::params;
 	Song* const currentBefore = currentSong;
-	currentSong = song;
+	deluge::test::make_current(song);
 	const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
 	int32_t states = 0;
 	int32_t owners = 0;
@@ -8938,7 +8939,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 		}
 		deluge::model::storeEffects(effects, before);
 	}
-	currentSong = currentBefore;
+	deluge::test::make_current(currentBefore);
 	std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d owners, %d states)\n", owners, states);
 }
 
@@ -8968,9 +8969,9 @@ void stutterEndPostsBaseTarget(Song* song) {
 		stutter.playing.quantized = true;
 		stutter.valueBeforeStuttering = restored;
 		Song* const currentBefore = currentSong;
-		currentSong = song;
+		deluge::test::make_current(song);
 		deluge::model::endStutter(&clip->paramManager);
-		currentSong = currentBefore;
+		deluge::test::make_current(currentBefore);
 		std::fprintf(io.out, "LEG-RAN stutter-end-posts-base\n");
 		check(base_value(unpatched.baselineOf(kRate), *unpatched.docForParam(kRate)) == restored,
 		      "stutter-end-posts-base: the restored rate is the lane's base");

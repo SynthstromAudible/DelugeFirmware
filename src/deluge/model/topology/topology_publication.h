@@ -41,6 +41,31 @@ namespace deluge::model {
 ///        going. The next publish point publishes again.
 void clear_published_topology();
 
+/// @brief [interaction] Builds @p song's snapshot from its records into the incoming slot, for the swap that makes it
+///        current (promote_incoming_topology()). The records must be refreshed first.
+/// @param song       A song a swap is about to make current.
+/// @param generation The generation of noted changes the records were refreshed at: the published generation once
+///                   the swap promotes it.
+/// @return Whether a whole snapshot was built.
+/// @throws The allocator's exception when there is no room.
+bool publish_incoming_topology(::Song& song, uint32_t generation);
+
+/// @brief [interaction] Retires the incoming snapshot: its song will not be swapped in.
+void discard_incoming_topology();
+
+/// @brief [audio] [interaction] At a swap making @p song current: moves its incoming snapshot into the slot. The one
+///        it replaces is retired by the interaction tier's next publish. A swap with none for @p song is a fault
+///        (counted on host): the render has no snapshot until the next publish.
+/// @param song The song now current.
+void promote_incoming_topology(const ::Song& song) noexcept;
+
+/// @brief [audio] [interaction] At a swap making @p song current: its incoming snapshot and table become the render's.
+/// @param song The song now current.
+void promote_incoming(const ::Song& song) noexcept;
+
+/// @brief [interaction] Retires the incoming snapshot and table: their song will not be swapped in.
+void discard_incoming() noexcept;
+
 /// @brief [interaction] Publishes the snapshot without @p object, which is going: off its list, about to be retired.
 ///        Built in a spare kept as roomy as the published snapshot, so it allocates nothing. A snapshot that does not
 ///        name it is kept; one of a song that is going, or with no spare, is withdrawn until the next publish.
@@ -81,6 +106,8 @@ struct TopologyShadowCounts {
 void check_topology_shadow(const ::Song& song) noexcept;
 /// @brief The shadow check's counts so far.
 [[nodiscard]] TopologyShadowCounts topology_shadow_counts() noexcept;
+/// @brief Swaps that found no incoming snapshot for their song.
+[[nodiscard]] uint32_t swaps_unpublished() noexcept;
 /// @brief Snapshots built while the records named an output or drum twice, or missed one: never published.
 [[nodiscard]] uint32_t incomplete_publishes() noexcept;
 /// @brief The sites of the newest noted change at each mismatch seen, each once ("file:line ..."), or empty.

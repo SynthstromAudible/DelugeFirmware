@@ -57,6 +57,27 @@ void destroy_snapshot(void* snapshot) {
 	delete static_cast<TopologySnapshot*>(snapshot);
 }
 
+/// The snapshot of a song a swap is about to make current, built before the swap; the swap moves it into the slot.
+std::atomic<TopologySnapshot*> incoming{nullptr};
+/// The generation of noted changes the incoming snapshot was built at.
+std::atomic<uint32_t> incoming_gen{0};
+/// The snapshot a swap moved out of the slot, for the interaction tier to retire (the swap may run on the render).
+std::atomic<TopologySnapshot*> swapped_out{nullptr};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_swaps_unpublished{0};
+#endif
+
+/// [interaction] Retires the snapshot a swap moved out, if any.
+void retire_swapped_out() {
+	if (swapped_out.load(std::memory_order_acquire) == nullptr) {
+		return;
+	}
+	AudioEngine::reserveRetirements(1);
+	if (TopologySnapshot* old = swapped_out.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_snapshot);
+	}
+}
+
 /// [interaction] A snapshot kept with room for the published one's lists, and room on the retire list for the swap,
 /// so a retire republishes without allocating.
 std::unique_ptr<TopologySnapshot> spare;
@@ -116,6 +137,7 @@ bool publish_topology(::Song& song, uint32_t generation) {
 #endif
 		return false;
 	}
+	retire_swapped_out();
 	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
 	// After the swap: a reader that sees this generation sees this snapshot or a newer one
 	published_gen.store(generation, std::memory_order_release);
@@ -126,6 +148,66 @@ bool publish_topology(::Song& song, uint32_t generation) {
 void clear_published_topology() {
 	swap_in(nullptr);
 }
+
+bool publish_incoming_topology(::Song& song, uint32_t generation) {
+	retire_swapped_out();
+	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
+	if (!built || !built->complete) {
+		return false;
+	}
+	AudioEngine::reserveRetirements(1);
+	auto next = std::make_unique<TopologySnapshot>(std::move(*built));
+	incoming_gen.store(generation, std::memory_order_relaxed);
+	if (TopologySnapshot* old = incoming.exchange(next.release(), std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_snapshot);
+	}
+	return true;
+}
+
+void discard_incoming_topology() {
+	AudioEngine::reserveRetirements(1);
+	if (TopologySnapshot* old = incoming.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_snapshot);
+	}
+}
+
+void promote_incoming_topology(const ::Song& song) noexcept {
+	TopologySnapshot* in = incoming.load(std::memory_order_acquire);
+	if (in == nullptr || in->song != &song) {
+		note_topology_change(); // the next publish point refreshes and publishes the song from its runtime
+#ifdef DELUGE_HOST
+		g_swaps_unpublished.fetch_add(1, std::memory_order_relaxed);
+#endif
+		return;
+	}
+	incoming.store(nullptr, std::memory_order_release);
+	TopologySnapshot* old = published.exchange(in, std::memory_order_acq_rel);
+	published_gen.store(incoming_gen.load(std::memory_order_relaxed), std::memory_order_release);
+	TopologySnapshot* none = nullptr;
+	if (old != nullptr && !swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
+		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
+	}
+}
+
+void promote_incoming(const ::Song& song) noexcept {
+	promote_incoming_topology(song);
+	promote_incoming_tracks(song);
+}
+
+void discard_incoming() noexcept {
+	try {
+		discard_incoming_topology();
+		discard_incoming_tracks();
+	} catch (...) {
+		// No room on the retire list: what is left is let go of at the next swap's publish
+	}
+}
+
+#ifdef DELUGE_HOST
+uint32_t swaps_unpublished() noexcept {
+	return g_swaps_unpublished.load(std::memory_order_relaxed);
+}
+#endif
 
 void republish_topology_without(const void* object) noexcept {
 	const TopologySnapshot* current = published.load(std::memory_order_relaxed);
@@ -358,6 +440,12 @@ extern "C" uint32_t deluge_render_walks_changed(void) {
 ///        golden harness's exit check.
 extern "C" uint32_t deluge_topology_mismatches(void) {
 	return deluge::model::topology_shadow_counts().mismatches;
+}
+
+/// @brief [task] Render blocks that found no published snapshot of the current song, for the golden harness's exit
+///        check: a song is published before the render gets it.
+extern "C" uint32_t deluge_topology_missing(void) {
+	return deluge::model::topology_shadow_counts().missing;
 }
 
 /// @brief [task] The sites of the newest noted change at each topology mismatch ("file:line ..."), for the golden

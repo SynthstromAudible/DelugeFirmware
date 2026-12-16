@@ -43,6 +43,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 #include "support/sound_fixtures.h"
 
 #include <cstdio>
@@ -86,7 +87,7 @@ void report(Io io, const char* point, SoundInstrument& synth) {
 
 int source_memory_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline paramManager;
 	Instrument* instrument = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	if (instrument == nullptr) {

@@ -32,6 +32,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <array>
 #include <cstdio>
@@ -207,7 +208,7 @@ int serializer_check_main(int argc, char** argv, Io driverIo) {
 		std::fprintf(io.err, "LOADFAIL -> Error %d\n", static_cast<int>(e));
 		return 1;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 
 	int index = 0;

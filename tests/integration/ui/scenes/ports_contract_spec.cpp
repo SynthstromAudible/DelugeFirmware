@@ -77,6 +77,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -139,7 +140,7 @@ struct RangeHeld {
 	MultisampleRange* multisample = nullptr;
 	WaveformAddress address{};
 	explicit RangeHeld(Sample* sample) {
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*synth.instrument))->sound;
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -155,7 +156,7 @@ struct RangeHeld {
 	}
 	~RangeHeld() {
 		multisample->sampleHolder.audioFile = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	}
 	RangeHeld(const RangeHeld&) = delete;
 	RangeHeld& operator=(const RangeHeld&) = delete;
@@ -585,7 +586,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		expect(static_cast<int>(p.device->write(device_path::kVelocity, 100))).to_equal(static_cast<int>(bind::DeviceWrite::STORED));
 		expect(static_cast<int>(FlashStorage::defaultVelocity)).to_equal(100);
 		expect(static_cast<int>(f.instrument->defaultVelocity)).to_equal(100);
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 		expect(static_cast<int>(p.device->write(device_path::kVelocity, 90))).to_equal(static_cast<int>(bind::DeviceWrite::STORED));
 		expect(static_cast<int>(FlashStorage::defaultVelocity)).to_equal(90);
 		expect(static_cast<int>(f.instrument->defaultVelocity)).to_equal(100);
@@ -1035,7 +1036,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	it("answers a synth's range and an audio clip, and nothing where no file is loaded", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *synth.instrument->id()};
 		const WaveformAddress range{.kind = WaveformAddress::Kind::RANGE, .slot = slot, .source = 0, .range = 0};
 		const bind::Waveforms& waveforms = app_waveforms();
@@ -1063,7 +1064,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		}
 
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		const WaveformAddress clip{.kind = WaveformAddress::Kind::AUDIO_CLIP,
 		                           .clip = deluge::project::ClipAddress{audio.clip->id()}};
 		expect(waveforms.info(clip).has_value()).to_be_false();
@@ -1073,13 +1074,13 @@ describe waveforms_host("the app's waveforms port, by address", ${
 			expect(waveforms.info(clip)->length_samples).to_equal(kSampleLength);
 		}
 		audio.clip->sampleHolder.audioFile = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("fills the peaks the scan fills for the sample the address names", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*synth.instrument))->sound;
 		SourceResources& source = sound->sourceResources[0];
 		{
@@ -1099,7 +1100,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		expect(through.column(0).state()).to_equal(deluge::ui::views::waveform::ColumnState::PEAK);
 		expect(through).to_equal(direct);
 		multisample->sampleHolder.audioFile = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("Q32: answers the range the sample's index holds, whatever the reads through the host port read", _ {
@@ -1152,7 +1153,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	it("answers a take's captured columns PEAK and its edge column and those after it PAST_END", _ {
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		Song* const saved = currentSong;
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		Sample* sample = make_sample();
 		auto* recorder = new SampleRecorder(); // left to the heap: its destructor would free the take
 		recorder->sample = sample;
@@ -1175,7 +1176,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		}
 		expect(read.pending()).to_be_false();
 		audio.clip->recorder = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	// A sample freed and another constructed in its memory: each sample owns its own peak index, so the new one is read
@@ -1201,7 +1202,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	it("reads every captured column of a take constructed in a freed take's memory, not the freed take's", _ {
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		Song* const saved = currentSong;
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		const WaveformAddress clip{.kind = WaveformAddress::Kind::AUDIO_CLIP,
 		                           .clip = deluge::project::ClipAddress{audio.clip->id()}};
 		const Window whole{.scroll = 0, .zoom = kWholeZoom};
@@ -1223,7 +1224,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		expect(after).to_equal(own);
 		expect(after).not_().to_equal(before);
 		audio.clip->recorder = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("answers every column PAST_END at an address that resolves to nothing", _ {
@@ -1367,7 +1368,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		}
 
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		Sample* const in_clip = make_sample();
 		audio.clip->sampleHolder.audioFile = in_clip;
 		const std::optional<bind::WaveformInfo> clip = waveforms.info(
@@ -1378,7 +1379,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 			expect(clip->recording).to_be_false();
 		}
 		audio.clip->sampleHolder.audioFile = nullptr;
-		currentSong = held.synth.song;
+		deluge::test::make_current(held.synth.song);
 
 		PreviewSound sound;
 		Sample* const in_preview = make_sample();
@@ -1394,7 +1395,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 	it("answers a linear recording's take, from its recorder, as recording", _ {
 		spec::AudioSongFixture audio = spec::make_audio_clip_song();
 		Song* const saved = currentSong;
-		currentSong = audio.song;
+		deluge::test::make_current(audio.song);
 		audio.clip->sampleHolder.audioFile = make_sample(); // the clip's file, which the take stands in for
 		Sample* const take = make_sample();
 		auto* recorder = new SampleRecorder(); // left to the heap: its destructor would free the take
@@ -1410,7 +1411,7 @@ describe waveforms_host("the app's waveforms port, by address", ${
 		}
 		audio.clip->recorder = nullptr;
 		audio.clip->sampleHolder.audioFile = nullptr;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 
@@ -1418,7 +1419,7 @@ describe take_host("the app's take port, over the sim's inputs", ${
 	it("begins a take it publishes and reads back, and holds none once it has orphaned it", _ {
 		spec::SongFixture synth = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = synth.song;
+		deluge::test::make_current(synth.song);
 		bind::TakeActions& takes = deluge::gui::shell_host::take_actions();
 		const bind::AudioFacts& audio = deluge::gui::shell_host::audio_facts();
 		const bool stereo = audio.audio_inputs_present();
@@ -1448,7 +1449,7 @@ describe take_host("the app's take port, over the sim's inputs", ${
 		spec::settle_torn_down_take();
 		expect(AudioEngine::foregroundRecorder()).to_be_null();
 		expect(AudioEngine::foregroundRecordingSource()).to_equal(AudioInputChannel::NONE);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 

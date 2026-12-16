@@ -3590,6 +3590,7 @@ uint32_t Song::getTimePerTimerTickRounded() {
 }
 
 void Song::addOutput(Output* output, bool atStart) {
+	deluge::model::RecordOperation operation{*this}; // the render reads the new output when the add ends
 
 	if (atStart) {
 		{
