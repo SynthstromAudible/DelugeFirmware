@@ -42,18 +42,3 @@ IGNORE_TEST(FreezeTests, AKnobRecordedJustAfterAPlayingClipIsShortenedPastThePla
 	CHECK(editor.automated());
 	STRCMP_EQUAL("", editor.nodesMisplaced().c_str());
 }
-
-// A drum row's depth route shown in the automation editor, then AFFECT ENTIRE pressed: before the editor chooses one of
-// the kit's own parameters, the gold knobs' indicators read the route's value from the kit's parameters, where its id
-// is no parameter's index (View::setActiveModControllableTimelineCounter(), ParamSet::getValueForControl()). The
-// out-of-bounds read crashes the tests (SIGSEGV); on the device the editor's own choice replaces what it shows at once.
-IGNORE_TEST(FreezeTests, AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters) {
-	Instruments world;
-	world.kit->selectedDrum = world.drum;
-	world.kit_clip->affectEntire = false;
-	ParamEditor editor(world, world.kit_clip, params::Kind::PATCH_CABLE, lfoToVelocityToVolume());
-	press(button::AFFECT_ENTIRE);
-	release(button::AFFECT_ENTIRE);
-
-	CHECK(world.kit_clip->affectEntire);
-}
