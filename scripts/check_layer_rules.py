@@ -22,7 +22,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = REPO / "scripts" / "layer_rules_baseline.txt"
-SUFFIXES = {".c", ".cpp", ".h", ".hpp"}
+SUFFIXES = {".c", ".cpp", ".cppm", ".h", ".hpp"}
 
 
 def fetched_vendor(repo: Path) -> Callable[[Path], bool]:

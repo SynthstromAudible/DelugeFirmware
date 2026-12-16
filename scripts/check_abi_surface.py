@@ -220,8 +220,8 @@ RUST = source_files(
     *(d.relative_to(ROOT).as_posix() for d in (*MEMBERS, *workspace_excluded())),
     suffixes=(".rs",),
 )
-CXX_APP = source_files("src/deluge", suffixes=(".c", ".cpp", ".h", ".hpp"))
-CXX_TESTS = source_files("tests", suffixes=(".c", ".cpp", ".h", ".hpp", ".rs"))
+CXX_APP = source_files("src/deluge", suffixes=(".c", ".cpp", ".cppm", ".h", ".hpp"))
+CXX_TESTS = source_files("tests", suffixes=(".c", ".cpp", ".cppm", ".h", ".hpp", ".rs"))
 
 
 def cxx_definition(name: str) -> re.Pattern[str]:

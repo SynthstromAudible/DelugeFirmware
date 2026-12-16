@@ -127,7 +127,7 @@ RAW_WRITE = re.compile(
 )
 #: The receiver's last name before the call: `a->b.name`, `name()`, `name[i]`.
 RECEIVER = re.compile(r"([A-Za-z_]\w*)\s*(?:\(\s*\))?\s*(?:\[[^\]]*\])?\s*$")
-SUFFIXES = {".h", ".hpp", ".cpp"}
+SUFFIXES = {".h", ".hpp", ".cpp", ".cppm"}
 
 
 #: The last name before a call or field, past any `()`, `[i]`, `*` or closing parenthesis: `(*item_)->x` names item_.
@@ -338,7 +338,7 @@ def host_writes(dirs: tuple[Path, ...] = HOST_OWNER_DIRS) -> list[str]:
     found = []
     for root in dirs:
         for path in sorted(root.rglob("*")) if root.is_dir() else [root]:
-            if path.suffix not in {".cpp"} or not path.is_file():
+            if path.suffix not in {".cpp", ".cppm"} or not path.is_file():
                 continue
             function = ""
             owner = ""

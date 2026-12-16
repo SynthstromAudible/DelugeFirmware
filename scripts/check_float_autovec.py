@@ -53,7 +53,7 @@ REMARK = re.compile(
     r"due to unsafe FP support|cannot prove it is safe to reorder floating-point operations)",
     re.MULTILINE,
 )
-SOURCES = (".c", ".cc", ".cpp", ".cxx")
+SOURCES = (".c", ".cc", ".cpp", ".cxx", ".cppm")
 # Flags dropped from a unit's command: its output and dependency files, ThinLTO (vectorization would wait for the
 # link) and the diagnostics' presentation.
 DROPPED = {
