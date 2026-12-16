@@ -12,6 +12,7 @@
     "generate:pdf": "bash ./scripts/generate-pdf.sh",
     "generate:recent-changes": "node ./scripts/generate-recent-changes.mjs",
     "generate:menu-hierarchy": "node ./scripts/generate-menu-hierarchies.mjs",
+    "verify:menu-hierarchy": "node ./scripts/verify-menu-hierarchies.mjs",
     "build": "pnpm run generate:recent-changes && pnpm run generate:menu-hierarchy && pnpm run generate:companion-data && astro build",
     "preview": "pnpm run build && astro preview",
     "astro": "astro",

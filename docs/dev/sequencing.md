@@ -1,14 +1,13 @@
 # Sequencing: recording notes into a playing clip
 
-This page covers how recording notes into a playing clip differs from `main`, which is what the
-`Fix-reversed-row-recording` branch changes. It's in two parts:
+This page covers how #5478 changed recording notes into a playing clip. It's in two parts:
 
-- [Bugs on `main`](#bugs-on-main), each with steps to reproduce it on the device and what happens instead. Bugs 1, 3,
-  6, 8, 10 and 11 were found or confirmed on the device. The steps for the others follow what their tests do.
-- [Behaviour changed from `main`](#behaviour-changed-from-main): what recording does differently on purpose.
+- [Bugs before #5478](#bugs-before-5478), each with steps to reproduce it on the device and what happened instead. Bugs
+  1, 3, 6, 8, 10 and 11 were found or confirmed on the device. The steps for the others follow what their tests do.
+- [Behaviour changed by #5478](#behaviour-changed-by-5478): what recording does differently on purpose.
 
-Every fix has a test commit before it, in `tests/unit/instruments/note_recording_tests.cpp`, which fails on the code
-before the fix. Two commits, which change no behaviour, replace the gotos in the code the fixes change:
+In #5478, every fix had a test commit before it, in `tests/unit/instruments/note_recording_tests.cpp`, which fails on
+the code before the fix. Two commits, which change no behaviour, replace the gotos in the code the fixes change:
 `NoteRow::processCurrentPos()`, and the instruments' recording of MIDI note-ons. A third moves the recording of the
 notes played just before linear recording into `InstrumentClip::recordEarlyNotes()`.
 
@@ -25,7 +24,7 @@ notes played just before linear recording into `InstrumentClip::recordEarlyNotes
 
 Unless a step says otherwise, use a synth clip one bar long, so 16 columns, with record quantize on.
 
-## Bugs on main
+## Bugs before #5478
 
 ### 1. A note recorded into a reversed clip's shorter row lands in the wrong place
 
@@ -39,7 +38,7 @@ the clip is on the column the row doesn't have, the note lands past the row's en
 4. Press RECORD, then PLAY, and let it run for 2 or 3 loops.
 5. Tap the bottom row's audition pad once.
 
-**Expected:** the note plays back at the moment you tapped. **On main:** it plays at another time, often with a
+**Expected:** the note plays back at the moment you tapped. **Before #5478:** it plays at another time, often with a
 tail across most of the row. If you released the pad with the clip's playhead on column 16, the note never plays.
 
 **Fix:** "Place a recorded note's end where its row plays".
@@ -71,7 +70,7 @@ at 1/16 and 120 BPM, in the last 60 ms or so before the playhead reaches it. A l
 4. On the next loop, a step or two before the playhead reaches the first of the middle notes, press the same pad just
    before the playhead reaches a step, and hold it for about a step.
 
-**Expected:** all the notes play on the next loops, and the new note lasts as long as it was held. **On main:** the
+**Expected:** all the notes play on the next loops, and the new note lasts as long as it was held. **Before #5478:** the
 two middle notes are silent for the rest of that loop, and the new note is a tick long. The row doesn't need a length
 of its own.
 
@@ -86,8 +85,8 @@ lengthened the older note and left the new one a tick long.
 2. On the first loop, tap a row's audition pad at step 5.
 3. On the next loop, hold the same pad from step 3 to step 8.
 
-**Expected:** one note from step 3 to step 8. **On main:** a tick-long note at step 3, and step 5's note stretched to
-step 8. The same happens in reverse.
+**Expected:** one note from step 3 to step 8. **Before #5478:** a tick-long note at step 3, and step 5's note stretched
+to step 8. The same happens in reverse.
 
 **Fix:** "Make a recorded note last as long as its pad was held, replacing what it covers".
 
@@ -100,7 +99,7 @@ sounds but still costs a full note-on every loop.
 1. Press RECORD, then PLAY.
 2. Tap a row's audition pad very briefly, just before a step.
 
-**Expected:** a note at that step, as long as the tap. **On main:** a note one tick long.
+**Expected:** a note at that step, as long as the tap. **Before #5478:** a note one tick long.
 
 **Fix:** same commit as bug 4.
 
@@ -113,7 +112,7 @@ stretching it.
 2. On the first loop, hold a row's audition pad from step 1 to step 12.
 3. On the next loop, tap the same row's pad at step 6.
 
-**Expected:** the tap is recorded. **On main:** nothing is recorded at step 6. This is the silent note reported in
+**Expected:** the tap is recorded. **Before #5478:** nothing is recorded at step 6. This is the silent note reported in
 testing: record notes on a row, record a long note over them, then record notes over the long note.
 
 In reverse, a note recorded on the loop's first step inside a note running round the loop's end could also leave the
@@ -131,7 +130,7 @@ before it, stretching that note to the release.
 3. Press RECORD, then PLAY. During the count-in, before its last beat, press and hold that row's audition pad.
 4. Release the pad at around step 8.
 
-**Expected:** the row's notes are unchanged. **On main:** step 3's note is stretched to step 8.
+**Expected:** the row's notes are unchanged. **Before #5478:** step 3's note is stretched to step 8.
 
 **Fix:** same commit as bug 4.
 
@@ -145,7 +144,7 @@ note didn't go round to the last note either.
 2. Press RECORD, then PLAY.
 3. Hold a row's audition pad from step 3, as the playhead runs down past step 1 and round to step 14, then release.
 
-**Expected:** on the next loop, the note plays from step 3 down and round to step 14. **On main:** it's silent.
+**Expected:** on the next loop, the note plays from step 3 down and round to step 14. **Before #5478:** it's silent.
 
 **Fix:** "Start a note wrapping round the row's end when playing in reverse".
 
@@ -158,10 +157,10 @@ playing a note. The note wasn't heard or recorded, and the row's note played on.
 2. Press RECORD, then PLAY.
 3. While the playhead is on steps 2–7, play that row's note from a MIDI keyboard or the keyboard view.
 
-**Expected:** you hear your note and it's recorded. **On main:** nothing is heard or recorded.
+**Expected:** you hear your note and it's recorded. **Before #5478:** nothing is heard or recorded.
 
 **Fix:** "Sound a note played over the note its row plays, recording or not". The clip view's audition pads, which
-behaved differently, are covered under [Behaviour changed from `main`](#behaviour-changed-from-main).
+behaved differently, are covered under [Behaviour changed by #5478](#behaviour-changed-by-5478).
 
 ### 10. A note held round the loop back to its start isn't a drone
 
@@ -171,7 +170,7 @@ note. Linear recording already turns a note still held when it ends into a drone
 1. Press RECORD, then PLAY.
 2. Hold a row's audition pad from step 5 for a whole loop, until the playhead passes step 5 again, then release.
 
-**Expected:** a drone, as long as the row, that keeps sounding after you release. **On main:** a short note.
+**Expected:** a drone, as long as the row, that keeps sounding after you release. **Before #5478:** a short note.
 
 **Fix:** "Make a note held round the loop to its start while recording a drone".
 
@@ -186,7 +185,7 @@ cleared as the count-in ended.
 3. Press RECORD, then PLAY. Press a row's audition pad just before the count-in's last beat ends, and hold it past
    the count-in.
 
-**Expected:** the note is recorded at the clip's start. **On main:** nothing is recorded. An empty clip records it.
+**Expected:** the note is recorded at the clip's start. **Before #5478:** nothing is recorded. An empty clip records it.
 
 **Fix:** "Record the notes played just before a count-in ends in any clip".
 
@@ -201,19 +200,19 @@ wasn't a drone.
 3. On a forward pass, hold that row's audition pad from step 13 through the turnaround at step 16, and release on the
    way back at around step 14.
 
-**Expected:** see [Ping-pong recording](#ping-pong-recording) below. **On main:** the recorded note isn't the steps you
-held through, and another note may be stretched.
+**Expected:** see [Ping-pong recording](#ping-pong-recording) below. **Before #5478:** the recorded note isn't the steps
+you held through, and another note may be stretched.
 
 **Fix:** "Record a note playing ping-pong over the steps passed while its pad was held".
 
-## Behaviour changed from main
+## Behaviour changed by #5478
 
 The rule behind these changes is that **what plays back should sound like what was played**.
 
 ### A recorded note lasts as long as its pad was held
 
-The note starts where record quantize put it, and its end moves by the same number of ticks, so it lasts exactly as
-long as the pad was held. On `main`, the end stayed at the release, so quantizing made a note longer or shorter by up to
+The note starts where record quantize put it, and its end moves by the same number of ticks, so it lasts exactly as long
+as the pad was held. Before #5478, the end stayed at the release, so quantizing made a note longer or shorter by up to
 half a step (bug 5).
 
 A tap released before the row reaches its quantized start still keeps its held length. The row doesn't play it again
@@ -228,8 +227,8 @@ note now overwrites the same way:
 - A note the recorded note starts inside is cut where the recorded note starts, keeping the part played before it.
 - A note on the same step is replaced.
 
-On `main`, the note was refused or another note was stretched (bugs 4 and 6). Undo restores the overwritten notes, but
-it undoes the whole recording take with them, not just the overwrite.
+Before #5478, the note was refused or another note was stretched (bugs 4 and 6). Undo restores the overwritten notes,
+but it undoes the whole recording take with them, not just the overwrite.
 
 ### What you play is always heard
 
@@ -237,7 +236,7 @@ A note played on a row that's playing one of its notes now stops the row's note 
 you're recording, from the clip view's audition pads, MIDI input or the keyboard view. It's a swap, not an extra
 note-on. If you're recording, the note is recorded and cuts the row's note.
 
-On `main`, the clip view's audition pads auditioned silently over a playing note, so as not to cut it off. MIDI input
+Before #5478, the clip view's audition pads auditioned silently over a playing note, so as not to cut it off. MIDI input
 and the keyboard view ignored the note (bug 9). Shortcut presses still audition silently.
 
 ### A note held round the loop becomes a drone
