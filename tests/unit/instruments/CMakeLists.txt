@@ -8,6 +8,7 @@ add_executable(InstrumentTests
   automation_view_tests.cpp
   instrument_input_tests.cpp
   knob_value_tests.cpp
+  note_recording_tests.cpp
   oled_popup_tests.cpp
   song_files.cpp
   song_round_trip_tests.cpp)

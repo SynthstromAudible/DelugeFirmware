@@ -61,6 +61,10 @@ NoteRow::NoteRow(int16_t newY) {
 	firstOldDrumName = nullptr;
 	sequenced = false;
 	ignoreNoteOnsBefore_ = 0;
+	recordingNotePos_ = -1;
+	recordingNoteDelay_ = 0;
+	recordingNotePressedTick_ = 0;
+	recordingNoteReversed_ = false;
 	probabilityValue = kNumProbabilityValues;
 	iteranceValue = kDefaultIteranceValue;
 	fillValue = FillMode::OFF;
@@ -97,6 +101,7 @@ Error NoteRow::beenCloned(ModelStackWithNoteRow* modelStack, bool shouldFlattenR
 
 	firstOldDrumName = nullptr;
 	ignoreNoteOnsBefore_ = 0;
+	recordingNotePos_ = -1;
 	// sequenced = false;
 
 	int32_t effectiveLength = modelStack->getLoopLength();
@@ -1040,85 +1045,269 @@ thatsDone:
 }
 
 void NoteRow::recordNoteOff(uint32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity) {
+	// Only a note its press recorded ends at a pad's release: one whose press wasn't recorded, as during a count-in
+	// before its last moments or before recording began, leaves the notes alone
+	endRecordingNote(static_cast<int32_t>(noteOffPos), modelStack, action, velocity);
+}
 
-	// If we're just about to pass the actual recorded note, though, don't do it.
-	if (noteOffPos < ignoreNoteOnsBefore_) {
-		return;
-	}
-
+// Makes room for a note being recorded at pos, a tick long (InstrumentClip::recordNoteOn()), as playing over a note
+// while recording sounds: a note it lands inside is cut where the new one starts, keeping the part played before it,
+// and a note starting on the same step is replaced. With startsAtItsEnd, as playing reversed with note tails, a note
+// starts at its end. Left as they were if there's no memory to move a note.
+void NoteRow::makeRoomToRecordAt(int32_t pos, int32_t effectiveLength, bool startsAtItsEnd) {
 	if (!notes.getNumElements()) {
 		return;
 	}
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool reversed = modelStack->isCurrentlyPlayingReversed();
-	Note* note;
-	int32_t newLength;
-	int32_t newNoteLeftPos;
-
-	int32_t i = notes.search(noteOffPos + !reversed, GREATER_OR_EQUAL) - !reversed;
-	bool wrapping = (i == -1 || i == notes.getNumElements());
+	// The note at or before pos, or the last note, which may wrap round the loop's end to cover it
+	int32_t i = notes.search(pos + 1, GREATER_OR_EQUAL) - 1;
+	const bool wrapping = i < 0;
 	if (wrapping) {
-
-		// If pingponging, do something quite unique
-		if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-			note = notes.getElement((notes.getNumElements() - 1) * reversed); // Will be 0 if playing forwards
-			newNoteLeftPos = note->pos * reversed;                            // Will be 0 if playing forwards
-			newLength = reversed ? (effectiveLength - note->pos) : (note->pos + note->length);
-			wrapping = false; // Ensure we don't execute that if-block below
-			goto modifyNote;
-		}
-		i = (notes.getNumElements() - 1) * !reversed;
+		i = notes.getNumElements() - 1;
+	}
+	Note* note = notes.getElement(i);
+	const int32_t notePos = wrapping ? note->pos - effectiveLength : note->pos;
+	const int32_t noteEnd = notePos + note->length;
+	if (noteEnd <= pos) {
+		return; // Nothing there
 	}
 
-	note = notes.getElement(i);
-
-	{
-		int32_t notePos = note->pos;
-		if (wrapping) {
-			notePos += reversed ? effectiveLength : -effectiveLength;
+	if (!startsAtItsEnd) {
+		if (notePos == pos) {
+			notes.deleteAtIndex(i, 1);
 		}
-		newLength = noteOffPos - notePos;
+		else {
+			note->setLength(pos - notePos);
+		}
+		return;
 	}
-	if (reversed) {
-		newLength = -newLength;
+
+	// It starts at its end, so it keeps the part from there down to just after the new note
+	if (noteEnd == pos + 1) {
+		notes.deleteAtIndex(i, 1);
+		return;
 	}
-	newNoteLeftPos = reversed ? noteOffPos : note->pos;
+	const int32_t keptPos = pos + 1;
+	if (!wrapping && keptPos < effectiveLength) {
+		note->pos = keptPos; // Still before the next note, which can't start until it ends
+		note->setLength(noteEnd - keptPos);
+		return;
+	}
+	// Round the loop's end, what's kept is at its start, before every other note: move it to the array's start.
+	// Insert the new slot first: the insert can need memory, and if it fails nothing has changed.
+	if (notes.insertAtIndex(0) != Error::NONE) {
+		return;
+	}
+	Note* kept = notes.getElement(0);
+	*kept = *notes.getElement(i + 1); // Re-fetch both: the insert may have moved the array
+	kept->pos = wrapping ? keptPos : keptPos - effectiveLength;
+	kept->setLength(noteEnd - keptPos);
+	notes.deleteAtIndex(i + 1, 1, false);
+}
 
-modifyNote:
-	// Don't allow a note to be created that's the length of the whole Clip. Because there's a scenario that can lead to
-	// this happening erroneously
-	if (newLength < effectiveLength) {
-		if (newLength <= 0) {
-			newLength = 1;
-		}
-		if (action) {
-			action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
-			                                                     modelStack->noteRowId, &notes, false);
-		}
+// Ends the note being recorded, which recordNoteOn() added a tick long, as its pad is released at noteOffPos: it lasts
+// as long as the pad was held, from where recording placed its note on, so if quantizing moved its start, its end moves
+// as far. The notes it then covers are deleted: those the row didn't play while the pad was held, and any the moved
+// note would overlap. Pingponging, it covers the steps passed (endPingpongRecordingNote()). Returns false, changing
+// nothing, if there's no such note: recordNoteOn() didn't add one, or it's been changed since.
+bool NoteRow::endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action,
+                               int32_t velocity) {
+	const int32_t pos = recordingNotePos_;
+	recordingNotePos_ = -1;
+	if (pos < 0) {
+		return false;
+	}
+	int32_t i = notes.search(pos, GREATER_OR_EQUAL);
+	if (i == notes.getNumElements() || notes.getElement(i)->pos != pos || notes.getElement(i)->length != 1) {
+		return false;
+	}
 
-		// Doing a wrap while reversed is unique because we have to move our note from one end of the array to the
-		// other. With only one note it's at both ends already. Otherwise insert the new slot first: the insert can need
-		// memory (deleting first could even free the whole array), and if it fails nothing has changed yet.
-		if (wrapping && reversed && notes.getNumElements() > 1) {
-			int32_t newI = notes.getNumElements();
-			if (notes.insertAtIndex(newI) != Error::NONE) {
-				ignoreNoteOnsBefore_ = 0;
-				return; // Leave the note as it was
-			}
-			*notes.getElement(newI) = *notes.getElement(0); // Re-fetch both: the insert may have moved the array
-			notes.deleteAtIndex(0, 1, false);
-			i = newI - 1;
-			note = notes.getElement(i);
-		}
+	const int32_t effectiveLength = modelStack->getLoopLength();
+	const bool reversed = modelStack->isCurrentlyPlayingReversed();
+	auto wrapped = [&](int32_t ticks) {
+		ticks %= effectiveLength;
+		return ticks < 0 ? ticks + effectiveLength : ticks;
+	};
 
-		note->pos = newNoteLeftPos; // This will stay the same if we're pingponging
-		note->setLength(newLength);
+	// How long the pad was held, from where it was pressed, which is recordingNoteDelay_ before the row reaches the
+	// note on: reversed, the row reaches a note at its end.
+	const int32_t noteOnPos = reversed ? pos + 1 : pos;
+	const int32_t pressedAt = reversed ? noteOnPos + recordingNoteDelay_ : noteOnPos - recordingNoteDelay_;
+	const int32_t newLength = std::max<int32_t>(wrapped(reversed ? pressedAt - noteOffPos : noteOffPos - pressedAt), 1);
+
+	if (action) {
+		action->recordNoteArrayChangeIfNotAlreadySnapshotted((InstrumentClip*)modelStack->getTimelineCounter(),
+		                                                     modelStack->noteRowId, &notes, false);
+	}
+
+	// Held until the playhead came round to the note's start again, which is recordingNoteDelay_ ticks after the press
+	// a loop later, or held a loop, it covers the whole row, so it becomes a drone, as long as the row, and the only
+	// note in it. The row plays it on from now, so its sound carries on once the pad is released
+	// (MelodicInstrument::endAuditioningForNote()). Not while recording linearly, when the clip is still growing:
+	// finishLinearRecording() makes a drone of a note still held then.
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	const int64_t heldTicks = playbackHandler.getActualSwungTickCount() - recordingNotePressedTick_;
+	if (!clip->getCurrentlyRecordingLinearly()
+	    && heldTicks >= effectiveLength + std::min<int32_t>(recordingNoteDelay_, 0)) {
+		const int32_t numNotes = notes.getNumElements();
+		if (i + 1 < numNotes) {
+			notes.deleteAtIndex(i + 1, numNotes - i - 1);
+		}
+		if (i > 0) {
+			notes.deleteAtIndex(0, i);
+		}
+		Note* note = notes.getElement(0);
+		note->pos = 0;
+		note->setLength(effectiveLength);
 		note->setLift(velocity);
+		ignoreNoteOnsBefore_ = 0;
+		sequenced = true;
+		clip->expectEvent();
+		return true;
 	}
 
-	ignoreNoteOnsBefore_ = 0;
+	if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
+		endPingpongRecordingNote(i, noteOffPos, heldTicks, modelStack, velocity);
+		return true;
+	}
 
+	// Delete the notes starting within it, in the direction the row plays: reversed, a note starts at its end
+	auto pastNoteOn = [&](const Note* other) {
+		return wrapped(reversed ? noteOnPos - (other->pos + other->length) : other->pos - noteOnPos);
+	};
+	while (notes.getNumElements() > 1) {
+		int32_t j = reversed ? i - 1 : i + 1;
+		if (j < 0) {
+			j = notes.getNumElements() - 1;
+		}
+		else if (j == notes.getNumElements()) {
+			j = 0;
+		}
+		if (pastNoteOn(notes.getElement(j)) >= newLength) {
+			break;
+		}
+		notes.deleteAtIndex(j, 1);
+		if (j < i) {
+			i--;
+		}
+	}
+
+	int32_t newPos = pos;
+	if (reversed) {
+		newPos = noteOnPos - newLength;
+		// Round the loop's start, the note moves from the start of the array to its end, past every note left, as the
+		// notes before it were deleted. Insert the new slot first: the insert can need memory, and if it fails nothing
+		// has changed but the deletions, which the note's own length would have overwritten.
+		if (newPos < 0) {
+			newPos += effectiveLength;
+			int32_t last = notes.getNumElements();
+			if (i != last - 1) {
+				if (notes.insertAtIndex(last) != Error::NONE) {
+					return true;
+				}
+				*notes.getElement(last) = *notes.getElement(i); // Re-fetch both: the insert may have moved the array
+				notes.deleteAtIndex(i, 1, false);
+				i = last - 1;
+			}
+		}
+	}
+	Note* note = notes.getElement(i);
+	note->pos = newPos;
+	note->setLength(newLength);
+	note->setLift(velocity);
+
+	// Released before the row reached its note on, the row still mustn't play it there this loop: the pad's press
+	// already sounded it
+	if (newLength > recordingNoteDelay_) {
+		ignoreNoteOnsBefore_ = 0;
+	}
+	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
+	return true;
+}
+
+// Ends the note being recorded on a pingponging row, at i, as its pad is released at noteOffPos, heldTicks after it was
+// pressed. Every note plays both ways there, going forward from its start and coming back from its end, so it covers
+// every step the playhead passed while the pad was held: from where the press placed it to the turnaround if the
+// playhead got there, and on to the release, which can be back past the press. With recording quantized, the release's
+// end rounds to the nearest step, as the press did, so the note starts on a step both ways. It replaces the notes in
+// those steps, whose sound the press's took, and cuts any running into them back to outside them.
+void NoteRow::endPingpongRecordingNote(int32_t i, int32_t noteOffPos, int64_t heldTicks,
+                                       ModelStackWithNoteRow* modelStack, int32_t velocity) {
+	const int32_t length = modelStack->getLoopLength();
+	const bool reversedNow = modelStack->isCurrentlyPlayingReversed();
+	const int32_t grid = InstrumentClip::getRecordQuantizeInterval(modelStack->song);
+
+	// Where the press placed the note: going forward its start, coming back its end, where the row reaches it then
+	const int32_t pressedAt = recordingNoteReversed_ ? notes.getElement(i)->pos + 1 : notes.getElement(i)->pos;
+
+	// The release, rounded to the nearest step: halfway, to the later one, as for a press. Playing in reverse, 0 is
+	// the turnaround at the end.
+	int32_t releasedAt = (reversedNow && noteOffPos == 0) ? length : noteOffPos;
+	if (grid) {
+		const int32_t intoStep = releasedAt % grid;
+		const bool later = (intoStep * 2 > grid) || (intoStep * 2 == grid && !reversedNow);
+		releasedAt = std::min(releasedAt - intoStep + (later ? grid : 0), length);
+	}
+
+	// The playhead's path while the pad was held, unfolded: 0 to length going forward, and length to 2 * length coming
+	// back. Held for less than the row's length, it passed at most one turnaround.
+	const int32_t cycle = 2 * length;
+	const int32_t releasedOnPath = reversedNow ? cycle - ((noteOffPos == 0) ? length : noteOffPos) : noteOffPos;
+	int32_t pressedOnPath = static_cast<int32_t>((releasedOnPath - heldTicks) % cycle);
+	if (pressedOnPath < 0) {
+		pressedOnPath += cycle;
+	}
+	const bool passedTheEnd = pressedOnPath < length && pressedOnPath + heldTicks >= length;
+	const bool passedTheStart = pressedOnPath >= length && pressedOnPath + heldTicks >= cycle;
+
+	int32_t start = passedTheStart ? 0 : std::min(pressedAt, releasedAt);
+	int32_t end = passedTheEnd ? length : std::max(pressedAt, releasedAt);
+	// At least a step, or a tick unquantized, from the press
+	const int32_t minLength = std::max<int32_t>(grid, 1);
+	if (end - start < minLength) {
+		if (recordingNoteReversed_) {
+			start = std::max<int32_t>(end - minLength, 0);
+			end = start + minLength;
+		}
+		else {
+			end = std::min(start + minLength, length);
+			start = end - minLength;
+		}
+	}
+
+	for (int32_t j = notes.getNumElements() - 1; j >= 0; --j) {
+		if (j == i) {
+			continue;
+		}
+		Note* other = notes.getElement(j);
+		const int32_t otherEnd = other->pos + other->length;
+		if (otherEnd <= start || other->pos >= end) {
+			continue;
+		}
+		if (other->pos < start) {
+			other->setLength(start - other->pos); // Keeps the part before
+		}
+		else if (otherEnd > end) {
+			other->pos = end; // Keeps the part after, still before the next note
+			other->setLength(otherEnd - end);
+		}
+		else {
+			notes.deleteAtIndex(j, 1);
+			if (j < i) {
+				i--;
+			}
+		}
+	}
+
+	Note* note = notes.getElement(i);
+	note->pos = start;
+	note->setLength(end - start);
+	note->setLift(velocity);
+
+	// Released before the row reached its note on, the row still mustn't play it there this pass: the press already
+	// sounded it
+	if (heldTicks > recordingNoteDelay_) {
+		ignoreNoteOnsBefore_ = 0;
+	}
 	((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 }
 
@@ -2181,7 +2370,6 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		ticksTilNextParamManagerEvent = paramManager.ticksTilNextEvent;
 	}
 
-	int32_t ticksTilNextNoteEvent = 2147483647;
 	int32_t effectiveCurrentPos = modelStack->getLastProcessedPos(); // May have got incremented above
 	int32_t effectiveForwardPos =
 	    playingReversedNow ? (effectiveLength - effectiveCurrentPos - 1) : effectiveCurrentPos;
@@ -2193,251 +2381,249 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		ignoreNoteOnsBefore_ = 0;
 	}
 
-	if (muted) {
-noFurtherNotes:
-		// If this NoteRow has independent length set, make sure we come back at its end. Otherwise, the Clip
-		// handles this.
-		if (loopLengthIfIndependent) {
-			ticksTilNextNoteEvent = effectiveCurrentPos;
-			if (!playingReversedNow) {
-				ticksTilNextNoteEvent = loopLengthIfIndependent - ticksTilNextNoteEvent;
-			}
-			else if (!ticksTilNextNoteEvent) {
-				ticksTilNextNoteEvent =
-				    loopLengthIfIndependent; // Wrap from 0 up to length. Need to do this when playing reversed.
-			}
-		}
-	}
-
-	else {
-		bool justStoppedConstantNote = false;
-		bool alreadySearchedBackwards = false;
-		Note* thisNote = nullptr;
-
-		// If user is auditioning note...
-		if (isAuditioning(modelStack)) {
-
-			// If they've also just recorded a note and it was quantized later, we do need to keep an eye out
-			// for it, despite the fact that we're auditioning.
-			if (effectiveForwardPos < ignoreNoteOnsBefore_) {
-				goto currentlyOff;
-			}
-
-			// There's nothing else we can do.
-			goto noFurtherNotes;
-		}
-
-		// If a note is currently playing, all we can do is see if it's stopped yet.
-		if (sequenced) {
-
-			if (!notes.getNumElements()) {
-stopNote:
-				// Ideally (but optionally) supply the note, so lift-velocity can be used
-				stopCurrentlyPlayingNote(modelStack, true, thisNote);
-			}
-			else {
-
-				// First search for the (should-be-existent) note which begins "earlier" than our current pos.
-				int32_t searchLessThan = effectiveCurrentPos;
-
-				// If we're playing backwards, we want to include notes whose pos is *equal* to the current pos,
-				// which would mean ending right now (cos we're playing backwards).
-				searchLessThan += (bool)playingReversedNow;
-				// Buuut, a special condition for pingponging to allow notes touching the right-end of this Clip
-				// / NoteRow to just keep sounding as the direction changes. Nah actually don't do that.
-				//&& (effectiveCurrentPos || getEffectiveSequenceDirectionMode(modelStack) !=
-				// SequenceDirection::PINGPONG));
-
-				int32_t i = notes.search(searchLessThan, LESS);
-				bool wrapping = (i == -1);
-				if (wrapping) {
-					i = notes.getNumElements() - 1;
-				}
-				thisNote = notes.getElement(i);
-
-				// If playing reversed, we have to check that we've even reached this note yet. Maybe we
-				// haven't, and there's actually no note that should be currently playing (e.g. after an undo).
-				if (playingReversedNow) {
-					int32_t posRelativeToNoteLeftEdge = effectiveCurrentPos - thisNote->pos;
-					if (posRelativeToNoteLeftEdge < 0) {
-						posRelativeToNoteLeftEdge += effectiveLength;
-					}
-					if (posRelativeToNoteLeftEdge >= thisNote->length) {
-						goto stopNote; // This is probably fine as either ">" or ">="
-					}
-				}
-
-				int32_t noteLateEdgePos = thisNote->pos; // Depending on play direction, this will be either the
-				                                         // left or right edge of the Note.
-				if (!playingReversedNow) {
-					noteLateEdgePos += thisNote->length;
-				}
-
-				if (wrapping) {
-					noteLateEdgePos -= effectiveLength;
-				}
-
-				ticksTilNextNoteEvent = noteLateEdgePos - effectiveCurrentPos;
-				if (playingReversedNow) {
-					ticksTilNextNoteEvent = -ticksTilNextNoteEvent;
-				}
-
-				// If note ends right now (or even earlier, which shouldn't normally happen but let's be
-				// safe)...
-				if (ticksTilNextNoteEvent <= 0) {
-
-					// If it's a droning, full-length note...
-					if (thisNote->isDrone(effectiveLength)) {
-
-						// If it's a cut-mode sample, though, we want it to stop, so it can get retriggered
-						// again from the start. Same for time-stretching - although those can loop themselves,
-						// caching comes along and stuffs that up, so let's just stop em.
-						if (clip->output->type == OutputType::SYNTH
-						    && clip->arpSettings.mode == ArpMode::OFF) { // For Sounds
-
-							if (((SoundInstrument*)clip->output)->hasCutModeSamples(&clip->paramManager)) {
-								goto stopNote;
-							}
-
-							if (((SoundInstrument*)clip->output)->hasAnyTimeStretchSyncing(&clip->paramManager)) {
-								goto stopNote;
-							}
-						}
-						else if (clip->output->type == OutputType::KIT && drum && drum->type == DrumType::SOUND
-						         && clip->arpSettings.mode == ArpMode::OFF) { // For Kits
-							if (((SoundDrum*)drum)->hasCutModeSamples(&paramManager)) {
-								goto stopNote;
-							}
-
-							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(&paramManager)) {
-								goto stopNote;
-							}
-						}
-
-						justStoppedConstantNote = true;
-						sequenced = false;
-					}
-
-					// Or normal case - just stop sounding the Note.
-					else {
-						goto stopNote;
-					}
-				}
-			}
-		}
-
-		// Now, if no note is playing (even if that only became the case just now as one ended, above)...
-		if (!sequenced) {
-currentlyOff:
-			ticksTilNextNoteEvent = 2147483647; // Do it again
-
-			// If no Notes at all...
-			if (!notes.getNumElements()) {
-				goto noFurtherNotes;
-			}
-
-			// Or, more normally, when some Notes do exist...
-			else {
-
-				// We want to search for the next note which will sound (which depends on our play direction)...
-				int32_t searchPos = effectiveCurrentPos;
-				int32_t nextNoteI;
-
-				bool allowingNoteTailsNow; // We'll only bother populating this if playingReversedNow
-
-				// If playing reversed, a bunch of extra logic needs applying
-				if (playingReversedNow) {
-					allowingNoteTailsNow = clip->allowNoteTails(modelStack);
-
-					// Special case for currentPos 0...
-					if (searchPos == 0) {
-						if (!allowingNoteTailsNow) {
-							if (!alreadySearchedBackwards && notes.getNumElements() && !notes.getElement(0)->pos) {
-								nextNoteI = 0;
-								goto gotValidNoteIndex;
-							}
-						}
-						effectiveCurrentPos = effectiveLength;
-						searchPos = effectiveLength;
-					}
-
-					// Or normal case, for all other currentPos's...
-					else {
-						// Basic case for say synth sounds, when playing reversed, is we want to stop sounding
-						// each Note at its "pos". So it's appropriate to just search further-left than that.
-						// But for one-shot sounds, we do still sound the Note at the "pos", so we need to
-						// include that in the search so we'll see that Note now. But, not if we've actually
-						// already sounded it just before (on previous loop of this code) and are now wanting to
-						// search past it.
-						searchPos += (!allowingNoteTailsNow && !alreadySearchedBackwards);
-					}
-				}
-
-				nextNoteI = notes.search(searchPos, -(int32_t)playingReversedNow);
-
-				// Or if no further Notes until end of this NoteRow...
-				if (nextNoteI < 0 || nextNoteI >= notes.getNumElements()) {
-					// If playing reversed, we might still want to try again, taking notice of a "wrapping" note
-					// at the right-hand end of this NoteRow.
-					if (playingReversedNow && allowingNoteTailsNow) {
-						nextNoteI = notes.getNumElements() - 1;
-					}
-
-					// Otherwise, yeah, there are no further notes, so change course.
-					else {
-						goto noFurtherNotes;
-					}
-				}
-
-				// Or if still here, we've decided on a valid note index
-gotValidNoteIndex:
-				Note* nextNote = (Note*)notes.getElementAddress(nextNoteI);
-				int32_t newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards - it'll get
-				                                                           // modified just below otherwise
-
-				// If playing reversed...
-				if (playingReversedNow) {
-					newTicksTil = -newTicksTil;
-
-					// So long as notes have tails (e.g. they're synth sounds, not one-shot), we of course want
-					// to start sounding the note at its right-most edge, which we'll hit a while sooner.
-					if (allowingNoteTailsNow) {
-						newTicksTil -= nextNote->length;
-					}
-
-					// If it's past the wrap-point, we don't care where the Note is anymore. But we might care
-					// where the wrap-point is.
-					if (newTicksTil < 0) {
-						goto noFurtherNotes;
-					}
-				}
-
-				// If we've arrived at a Note right now...
-				if (newTicksTil <= 0) {
-					if (effectiveForwardPos >= ignoreNoteOnsBefore_) {
-						playNote(true, modelStack, nextNote, 0, 0, justStoppedConstantNote, pendingNoteOnList);
-					}
-
-					// If playing reversed and not allowing note tails (i.e. doing one-shot drums), we're
-					// already at the left-most edge of the note, so immediately stop it again
-					// - and we'll then come back near here and look at the *next* Note further to the left, too
-					if (playingReversedNow && !allowingNoteTailsNow) {
-						alreadySearchedBackwards = true;
-						thisNote = nextNote;
-						goto stopNote;
-					}
-
-					newTicksTil =
-					    nextNote->length; // Want this even if we're "skipping" playing the note (why exactly?)
-				}
-
-				ticksTilNextNoteEvent = newTicksTil;
-			}
-		}
-	}
+	int32_t ticksTilNextNoteEvent = muted ? ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow)
+	                                      : processNotes(modelStack, effectiveCurrentPos, effectiveForwardPos,
+	                                                     effectiveLength, playingReversedNow, pendingNoteOnList);
 
 	ignoreUntil = std::min(ticksTilNextNoteEvent, ticksTilNextParamManagerEvent);
 	return ignoreUntil;
+}
+
+// Ticks until this NoteRow's own end, if it has an independent length, to come back then. Otherwise the Clip handles
+// its end.
+int32_t NoteRow::ticksTilIndependentEnd(int32_t effectiveCurrentPos, bool playingReversedNow) const {
+	if (!loopLengthIfIndependent) {
+		return 2147483647;
+	}
+	if (!playingReversedNow) {
+		return loopLengthIfIndependent - effectiveCurrentPos;
+	}
+	// Wrap from 0 up to length. Need to do this when playing reversed.
+	return effectiveCurrentPos ? effectiveCurrentPos : loopLengthIfIndependent;
+}
+
+// Starts and stops this NoteRow's Notes as the play position reaches them, and returns the ticks until it next needs
+// to, or until its own end, if it has an independent length.
+int32_t NoteRow::processNotes(ModelStackWithNoteRow* modelStack, int32_t effectiveCurrentPos,
+                              int32_t effectiveForwardPos, int32_t effectiveLength, bool playingReversedNow,
+                              PendingNoteOnList* pendingNoteOnList) {
+	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
+	bool justStoppedConstantNote = false;
+
+	// If user is auditioning note...
+	if (isAuditioning(modelStack)) {
+		// If they've also just recorded a note and it was quantized later, we do need to keep an eye out for it,
+		// despite the fact that we're auditioning. Otherwise, there's nothing else we can do.
+		if (effectiveForwardPos >= ignoreNoteOnsBefore_) {
+			return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+		}
+	}
+
+	// If a note is currently playing, all we can do is see if it's stopped yet.
+	else if (sequenced) {
+		Note* playingNote = nullptr;
+		int32_t ticksTilItEnds =
+		    ticksTilPlayingNoteEnds(effectiveCurrentPos, effectiveLength, playingReversedNow, &playingNote);
+		if (ticksTilItEnds > 0) {
+			return ticksTilItEnds;
+		}
+		// If it's a droning, full-length note, it keeps sounding
+		if (playingNote && playingNote->isDrone(effectiveLength) && !droneMustRetrigger(clip)) {
+			justStoppedConstantNote = true;
+			sequenced = false;
+		}
+		// Or normal case - just stop sounding the Note. Ideally (but optionally) supply the note, so lift-velocity
+		// can be used
+		else {
+			stopCurrentlyPlayingNote(modelStack, true, playingNote);
+		}
+	}
+
+	// Now no note is playing (even if that only became the case just now as one ended, above), so we search for the
+	// next note which will sound (which depends on our play direction). One-shot drums playing reversed stop each
+	// note as they start it, then search again for the next.
+	bool alreadySearchedBackwards = false;
+	while (true) {
+		const int32_t numNotes = notes.getNumElements();
+		// If no Notes at all...
+		if (!numNotes) {
+			return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+		}
+
+		int32_t searchPos = effectiveCurrentPos;
+		int32_t nextNoteI = -1;
+		bool lookingRoundTheEnd = false;   // At the last Note, which may wrap round the end to before here
+		bool allowingNoteTailsNow = false; // Only looked at if playingReversedNow
+
+		// If playing reversed, a bunch of extra logic needs applying
+		if (playingReversedNow) {
+			allowingNoteTailsNow = clip->allowNoteTails(modelStack);
+
+			// Special case for currentPos 0...
+			if (searchPos == 0) {
+				if (!allowingNoteTailsNow && !alreadySearchedBackwards && !notes.getElement(0)->pos) {
+					nextNoteI = 0;
+				}
+				else {
+					effectiveCurrentPos = effectiveLength;
+					searchPos = effectiveLength;
+				}
+			}
+
+			// Or normal case, for all other currentPos's...
+			else {
+				// Basic case for say synth sounds, when playing reversed, is we want to stop sounding each Note at
+				// its "pos". So it's appropriate to just search further-left than that. But for one-shot sounds, we
+				// do still sound the Note at the "pos", so we need to include that in the search so we'll see that
+				// Note now. But, not if we've actually already sounded it just before (on previous loop of this
+				// code) and are now wanting to search past it.
+				searchPos += (!allowingNoteTailsNow && !alreadySearchedBackwards);
+			}
+		}
+
+		if (nextNoteI < 0) {
+			nextNoteI = notes.search(searchPos, -(int32_t)playingReversedNow);
+
+			// Or if no further Notes until end of this NoteRow...
+			if (nextNoteI < 0 || nextNoteI >= numNotes) {
+				// If playing reversed, we might still want to try again, taking notice of a "wrapping" note at the
+				// right-hand end of this NoteRow. Otherwise, yeah, there are no further notes.
+				if (!playingReversedNow || !allowingNoteTailsNow) {
+					return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+				}
+				nextNoteI = numNotes - 1;
+				lookingRoundTheEnd = true;
+			}
+		}
+
+		// Ticks until the Note starts sounding
+		Note* nextNote;
+		int32_t newTicksTil;
+		bool wentRoundTheEnd = lookingRoundTheEnd;
+		while (true) {
+			nextNote = notes.getElement(nextNoteI);
+			newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards
+			if (!playingReversedNow) {
+				break;
+			}
+			newTicksTil = -newTicksTil;
+
+			// So long as notes have tails (e.g. they're synth sounds, not one-shot), we of course want to start
+			// sounding the note at its right-most edge, which we'll hit a while sooner.
+			if (allowingNoteTailsNow) {
+				newTicksTil -= nextNote->length;
+				// A Note wrapping round the end starts sounding at its right-most edge before the end, near the start
+				if (lookingRoundTheEnd && nextNote->pos + nextNote->length > effectiveLength) {
+					newTicksTil += effectiveLength;
+				}
+			}
+			if (newTicksTil >= 0) {
+				break;
+			}
+
+			// If it's past the wrap-point, we don't care where the Note is anymore. But we might care where the
+			// wrap-point is. Unless we're inside it, which it didn't start sounding for, as when a recorded note's end
+			// moves past the play position with its start (endRecordingNote()): the next Note to sound is then the
+			// one before it, or from the first Note, the last, round the row's end, which may be this one again.
+			if (!allowingNoteTailsNow || newTicksTil + nextNote->length <= 0) {
+				return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+			}
+			if (nextNoteI > 0) {
+				nextNoteI--;
+				lookingRoundTheEnd = false;
+			}
+			else if (!wentRoundTheEnd) {
+				nextNoteI = numNotes - 1;
+				lookingRoundTheEnd = wentRoundTheEnd = true;
+			}
+			else {
+				return ticksTilIndependentEnd(effectiveCurrentPos, playingReversedNow);
+			}
+		}
+
+		if (newTicksTil > 0) {
+			return newTicksTil;
+		}
+
+		// We've arrived at a Note right now
+		if (effectiveForwardPos >= ignoreNoteOnsBefore_) {
+			playNote(true, modelStack, nextNote, 0, 0, justStoppedConstantNote, pendingNoteOnList);
+		}
+
+		if (!playingReversedNow || allowingNoteTailsNow) {
+			return nextNote->length; // Want this even if we're "skipping" playing the note (why exactly?)
+		}
+
+		// If playing reversed and not allowing note tails (i.e. doing one-shot drums), we're already at the left-most
+		// edge of the note, so immediately stop it again - and we'll then look at the *next* Note further to the
+		// left, too
+		alreadySearchedBackwards = true;
+		stopCurrentlyPlayingNote(modelStack, true, nextNote);
+	}
+}
+
+// Ticks until the Note this NoteRow is playing ends: 0 or less if it ends now, or if playing reversed it hasn't been
+// reached yet. Gives the Note, if there is one, for its lift-velocity.
+int32_t NoteRow::ticksTilPlayingNoteEnds(int32_t effectiveCurrentPos, int32_t effectiveLength, bool playingReversedNow,
+                                         Note** playingNote) {
+	if (!notes.getNumElements()) {
+		return 0;
+	}
+
+	// First search for the (should-be-existent) note which begins "earlier" than our current pos. If we're playing
+	// backwards, we want to include notes whose pos is *equal* to the current pos, which would mean ending right now
+	// (cos we're playing backwards).
+	int32_t searchLessThan = effectiveCurrentPos + (int32_t)playingReversedNow;
+
+	int32_t i = notes.search(searchLessThan, LESS);
+	bool wrapping = (i == -1);
+	if (wrapping) {
+		i = notes.getNumElements() - 1;
+	}
+	Note* thisNote = notes.getElement(i);
+	*playingNote = thisNote;
+
+	// If playing reversed, we have to check that we've even reached this note yet. Maybe we haven't, and there's
+	// actually no note that should be currently playing (e.g. after an undo).
+	if (playingReversedNow) {
+		int32_t posRelativeToNoteLeftEdge = effectiveCurrentPos - thisNote->pos;
+		if (posRelativeToNoteLeftEdge < 0) {
+			posRelativeToNoteLeftEdge += effectiveLength;
+		}
+		if (posRelativeToNoteLeftEdge >= thisNote->length) {
+			return 0; // This is probably fine as either ">" or ">="
+		}
+	}
+
+	// Depending on play direction, this will be either the left or right edge of the Note.
+	int32_t noteLateEdgePos = thisNote->pos;
+	if (!playingReversedNow) {
+		noteLateEdgePos += thisNote->length;
+	}
+	if (wrapping) {
+		noteLateEdgePos -= effectiveLength;
+	}
+
+	int32_t ticksTilEnd = noteLateEdgePos - effectiveCurrentPos;
+	return playingReversedNow ? -ticksTilEnd : ticksTilEnd;
+}
+
+// A droning, full-length Note keeps sounding round the loop, unless it's a cut-mode sample, which we want to stop so it
+// can get retriggered again from the start. Same for time-stretching - although those can loop themselves, caching
+// comes along and stuffs that up, so let's just stop em.
+bool NoteRow::droneMustRetrigger(InstrumentClip* clip) {
+	if (clip->arpSettings.mode != ArpMode::OFF) {
+		return false;
+	}
+	if (clip->output->type == OutputType::SYNTH) { // For Sounds
+		SoundInstrument* sound = (SoundInstrument*)clip->output;
+		return sound->hasCutModeSamples(&clip->paramManager) || sound->hasAnyTimeStretchSyncing(&clip->paramManager);
+	}
+	if (clip->output->type == OutputType::KIT && drum && drum->type == DrumType::SOUND) { // For Kits
+		SoundDrum* soundDrum = (SoundDrum*)drum;
+		return soundDrum->hasCutModeSamples(&paramManager) || soundDrum->hasAnyTimeStretchSyncing(&paramManager);
+	}
+	return false;
 }
 
 bool NoteRow::isAuditioning(ModelStackWithNoteRow* modelStack) {
@@ -3053,10 +3239,13 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 	else {
 		notes.generateRepeats(oldLoopLength, newLoopLength);
+		// That drops any note at or past the old length, which the row never played, so the notes repeated may be
+		// fewer than the row had: only they are gone through below
+		numNotesBefore = notes.search(oldLoopLength, GREATER_OR_EQUAL);
 	}
 
 	// Ensure final note doesn't go on too long.
-	if ((newLoopLength % oldLoopLength) != 0) {
+	if ((newLoopLength % oldLoopLength) != 0 && notes.getNumElements() != 0) {
 		Note* lastNote = notes.getLast();
 		int32_t maxNoteLength = newLoopLength - lastNote->pos;
 		lastNote->length = std::min(lastNote->length, maxNoteLength);
@@ -3676,6 +3865,7 @@ getOut: {}
 			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
 			if (expressionParams) {
 				expressionParams->readFromFile(reader, summary, readAutomationUpToPos);
+				continue; // It exits the tag itself.
 			}
 		}
 
@@ -3918,6 +4108,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 				}
 			}
 		}
+
+		soundDrum->bindPresetValues(&paramManager);
 
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThings(soundDrum, &paramManager);
@@ -4613,8 +4805,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 		bool doMPEMode = (distanceToNextNode >= distanceToNextNote);
 
-		param->setCurrentValueInResponseToUserInput(
-		    newValueBig, modelStackWithAutoParam, true, livePos, false,
+		param->setValueForLiveInput(
+		    newValueBig, modelStackWithAutoParam, static_cast<int32_t>(livePos), false,
 		    doMPEMode); // Don't allow deletion of nodes in linear run. See comments above that function
 	}
 

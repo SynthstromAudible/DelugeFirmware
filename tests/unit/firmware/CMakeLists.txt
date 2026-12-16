@@ -58,6 +58,13 @@ target_compile_options(HostedFirmware PRIVATE -w -ffunction-sections -fdata-sect
 target_link_libraries(HostedFirmware PRIVATE CppUTestExt argon etl::etl)
 set_target_properties(HostedFirmware PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON C_STANDARD 23)
 
+# Builds the firmware with PARAMETER_RESOLVED_VERIFY, which checks every resolved render read against the parameter's
+# layers. The parameter tests then fail if any read mismatched.
+option(PARAMETER_TESTS_RESOLVED_VERIFY "Check every resolved render read in the tests built on the firmware" OFF)
+if(PARAMETER_TESTS_RESOLVED_VERIFY)
+  target_compile_definitions(HostedFirmware PUBLIC PARAMETER_RESOLVED_VERIFY)
+endif()
+
 # What the tests give the firmware in place of its hardware and start-up, linked into each test executable as objects
 # the firmware library's references resolve to: the stand-ins, the display, and the parameter tests' allocator.
 add_library(FirmwareHost OBJECT
@@ -72,7 +79,7 @@ add_library(FirmwareHost OBJECT
   ${firmware_version}/version.cpp
   ../parameters/mocks/memory.cpp)
 target_include_directories(FirmwareHost PUBLIC ${firmware_INCLUDES})
-# What the tests share in this directory: their leak checks.
+# What the tests share in this directory: their leak checks, and what they set and read of the firmware.
 target_include_directories(FirmwareHost PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(FirmwareHost PUBLIC IN_UNIT_TESTS=1 CPPUTEST_MEM_LEAK_DETECTION_DISABLED)
 target_compile_options(FirmwareHost PRIVATE -ffunction-sections -fdata-sections)

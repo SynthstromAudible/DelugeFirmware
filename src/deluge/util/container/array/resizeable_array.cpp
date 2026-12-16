@@ -17,12 +17,13 @@
 
 #include "util/container/array/resizeable_array.h"
 #include "definitions_cxx.hpp"
-#include "processing/engines/audio_engine.h"
+#include "processing/engines/voice_culling.h"
 // #include <algorithm>
 #include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "util/functions.h"
+#include <algorithm>
 #include <string.h>
 
 #if RESIZEABLE_ARRAY_DO_LOCKS
@@ -235,6 +236,20 @@ void ResizeableArray::attemptMemoryShorten() {
 			                                           extra_space_left + (memorySize * elementSize));
 		}
 	}
+}
+
+void ResizeableArray::shrinkAllocationToFit() {
+	if (staticMemoryAllocationSize || memoryAllocationStart == nullptr || numElements <= 0) {
+		return;
+	}
+	LOCK_ENTRY
+	if (memory == memoryAllocationStart && memoryStart == 0 && numElements <= memorySize) {
+		uint32_t newAllocatedSize =
+		    GeneralMemoryAllocator::get().shortenRight(memoryAllocationStart, numElements * elementSize);
+		// shortenRight() returns the whole allocation's size when it can't shorten it, so never grow memorySize here
+		memorySize = std::min(memorySize, static_cast<int32_t>(newAllocatedSize / elementSize));
+	}
+	LOCK_EXIT
 }
 
 void ResizeableArray::deleteAtIndex(int32_t i, int32_t numToDelete, bool mayShortenMemoryAfter) {

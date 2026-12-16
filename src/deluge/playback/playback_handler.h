@@ -40,6 +40,7 @@ class Clip;
 class InstrumentClip;
 class Kit;
 class MIDICable;
+class ModelStack;
 class NoteRow;
 class Song;
 
@@ -193,6 +194,12 @@ public:
 	void setMidiOutClockMode(bool newValue);
 	void pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2, bool* doingMidiThru);
 	void midiCCReceived(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru);
+	// midiCCReceived()'s offer of a message to the parameter handlers, which waits while a song is written.
+	void handleParameterCC(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value, bool* doingMidiThru,
+	                       ModelStack* modelStack, bool isMPE);
+	// The parameter half of midiCCReceived(), which replayParameterInput() runs on its own.
+	void offerReceivedCCToParams(MIDICable& cable, uint8_t channel, uint8_t ccNumber, uint8_t value,
+	                             bool* doingMidiThru, ModelStack* modelStack, bool isMPE);
 	void programChangeReceived(MIDICable& cable, int32_t channel, int32_t program);
 	void aftertouchReceived(MIDICable& cable, int32_t channel, int32_t value, int32_t noteCode,
 	                        bool* doingMidiThru); // noteCode -1 means channel-wide

@@ -21,6 +21,7 @@
 #include "modulation/params/param_descriptor.h"
 #include "modulation/patch/polarity.h"
 #include "util/fixedpoint.h"
+#include <algorithm>
 #include <cstdint>
 
 class Sound;
@@ -29,7 +30,13 @@ class InstrumentClip;
 
 class PatchCable {
 public:
-	PatchCable() = default;
+	PatchCable() { param.rebindClipValueAfterMove(&clipValue); }
+	// Layering a clip adjustment over a changed baseline can exceed the strength range
+	// which patching assumes. Clamp what rendering sees; the stored layers stay intact.
+	[[nodiscard]] [[gnu::noinline]] int32_t getValue() const {
+		return std::clamp(param.getValueForRender(), -kMaxStrength, kMaxStrength);
+	}
+	static constexpr int32_t kMaxStrength = 1073741824;
 	void setDefaultPolarity();
 	static bool hasPolarity(PatchSource source);
 	static Polarity getDefaultPolarity(PatchSource source);
@@ -66,6 +73,7 @@ public:
 	PatchSource from{PatchSource::NONE};
 	Polarity polarity{Polarity::BIPOLAR};
 	ParamDescriptor destinationParamDescriptor;
+	ClipParamValue clipValue;
 	AutoParam param; // Amounts have to be within +1073741824 and -1073741824
 	int32_t const* rangeAdjustmentPointer = nullptr;
 };

@@ -5,8 +5,8 @@
 // it.
 //
 // A question about the hardware is answered as the hardware answers with nothing connected: no card is in, there's
-// no USB controller, and with no codec no audio runs. Anything else fails the test which calls it, naming the
-// function: the test has reached code it doesn't cover.
+// no USB controller, with no codec no audio runs, and what the display and serial ports send goes nowhere. Anything
+// else fails the test which calls it, naming the function: the test has reached code it doesn't cover.
 #pragma once
 #include <source_location>
 

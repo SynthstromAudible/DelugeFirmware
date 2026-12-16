@@ -4,6 +4,8 @@
 #include "deluge.h"
 #include "extern.h"
 #include "model/song/song.h"
+#include "processing/engines/audio_engine.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "unbuilt.h"
 
@@ -29,8 +31,9 @@ void batteryLEDBlink() {
 void deleteOldSongBeforeLoadingNew() {
 	unbuiltFirmware();
 }
-bool isShortPress(uint32_t /*pressTime*/) {
-	unbuiltFirmware();
+// The keyboard's drum layout asks it of every pad pressed, so it has deluge.cpp's body.
+bool isShortPress(uint32_t pressTime) {
+	return ((int32_t)(AudioEngine::audioSampleTimer - pressTime) < FlashStorage::holdTime);
 }
 namespace Deluge {
 void factoryReset() {

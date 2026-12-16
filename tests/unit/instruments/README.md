@@ -6,12 +6,17 @@ A test's CC or pitch bend enters where the MIDI engine hands it to the firmware,
 `PlaybackHandler::midiCCReceived()` or `pitchBendReceived()`, and everything from there to the parameter is the
 firmware's code.
 
-They cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
+The parameter tests (`../parameters`) send the same input to a synth, for what it does to the parameters. These
+cover how each instrument passes a message on, and MIDI Follow's way to a parameter through
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
 in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
-in `automation_view_tests.cpp`, the automation view as its documentation describes it; and, in
-`oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
+in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
+`arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
+firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
+pads, MIDI input and the keyboard view during playback, forward, in reverse and ping-pong, notes played over the notes
+a row plays, and doubling the clip they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a load's
+loading animation.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -37,14 +42,48 @@ unnoticed.
 | `TurningOneEndOfTwoSelectedPadsLeavesTheOther` | Turning one end of two pads selected, however far, leaves the other end's value as it was |
 | `AnAudioOutputPassesALearnedCCToItsKnobs` | An audio output's learned knob is turned |
 | `ALearnedKnobsRegionWriteStepsWhileTheAutomationEditorIsShown` | A learned knob turned while its clip is step-edited sets the region as a step, also with the automation editor shown and its interpolation on |
-| `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output |
+| `EveryInstrumentsLearnedEditWaitsForASongWriteAndIsMadeOnce` | One CC learned to all four waits for a song's write, then moves each one step |
+| `EveryInstrumentPassesLearnedPitchBendOn` | Learned pitch bend reaches a synth, a kit and an audio output, and waits for a write |
 | `AKitPassesLearnedPitchBendToADrumsRow` | Learned pitch bend sets a drum's parameter in its row |
 | `MidiFollowTurnsTheCurrentClipsParameter` | MIDI Follow reaches a synth, a kit's drum, a kit with affect-entire, and an audio output |
 | `MidiFollowRecordsArrangementAutomationIntoTheTake` | A CC MIDI Follow sends during arrangement recording records into the take, not the session clip |
+| `AMidiFollowFaderMovedAndReturnedDuringASongWriteEndsWhereItBegan` | Each waiting MIDI Follow message starts from where the last left the parameter |
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
-| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
+| `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
+| `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
+| `TheAutomationEditorCreatesARouteOnlyForAnEdit` | The automation editor looks a route up without creating it, and shows it at the value a turn edits |
+| `PerformanceViewsSelectEncoderStepsAnAutomatedEffectOnEachDetent` | Performance view's Select encoder turns on from the value it set, a step a detent |
+| `TheAutomationEditorsEncoderCreatesARouteOnlyWhereItWrites` | The automation editor's encoder creates no route on a pad past the clip's end, and creates it on a pad in the clip |
+| `ALearnedKnobCreatesARouteOnlyOnceItPicksItsValueUp` | A learned knob creates no route until MIDI takeover's pickup lets it move the value |
+| `SelectingAPadOfARouteTheClipLacksAuditionsTheClipsOtherAutomation` | Selecting a pad auditions the clip's other automation though the selected route doesn't exist |
+| `RedoingALearnedKnobsNewRouteRestoresItsPolarity` | Redoing a learned knob's edit which created a route recreates it with its polarity |
+| `ADrumsStutterRateTurnIsUndoneAndRedone` | A drum's stutter rate turned on its gold knob in the clip view is undone and redone, as in the automation editor, without freezing (E369) |
+| `StutterRateTurnedWhileRecordingIsAutomated` | Stutter rate turned on its gold knob in the clip view while the clip records is recorded as automation, as any parameter is |
+| `ARecordingSynthsEditIsntMadeAgainForAKitWhichWaited` | An edit a recording clip took isn't repeated when the message is handled again for a kit |
+| `AKnobTurnedAsACountInEndsDuringASongWriteIsMadeOnce` | A knob turned as a count-in ends during a song's write is edited once, as it would have been as it arrived |
+| `ATempoKnobTurnedAsACountInEndsDuringASongWriteRecordsNothing` | The song's tempo, edited as live input, records nothing when a knob which waited is handled after a count-in ends |
+| `AClipDisarmedDuringASongWriteIsntEditedAgain` | A clip which recorded a CC isn't edited again by it, though disarmed by the time it's handled for a kit |
+| `AMidiFollowEchoIgnoredDuringASongWriteIsntTakenForAnEditLater` | A CC MIDI Follow ignored as its feedback's echo stays ignored once the echo's second has passed |
+| `AnEditWaitingForAClipIsMadeBeforeTheClipRecordsDuringASongWrite` | A count-in edit held by a song's write is made before the clip records, so the recording plays back as without a save |
+| `AnArrangementTakesFirstEditIsntMadeAgainForAKitWhichWaited` | A take's first recorded edit isn't made again when the message is handled for a kit |
+| `AnInstrumentsOwnUseOfACCIsntRepeatedForAnEditWhichWaited` | A synth's use of the mod wheel on its own channel isn't repeated when the CC is handled again for a knob which waited |
+| `MidiFollowsPassToTheInstrumentIsntRepeated` | Nor is MIDI Follow's pass of a CC to the current clip's instrument |
+| `AMidiFollowTrackChannelsPassToTheInstrumentIsntRepeated` | Nor a Track channel's |
+| `AMidiFollowTrackMuteIsntRepeatedForAnEditWhichWaited` | A Track channel's mute toggles its clip once |
+| `AMidiFollowTrackSoloIsntRepeatedForAnEditWhichWaited` | A Track channel's solo is done once |
+| `AClipAddedToTheArrangementDuringASongWriteGoesAfterTheOthers` | A clip added to the arrangement during a song's write leaves the others' positions as they're written |
+| `ANewInstrumentsParametersAreBoundToItsBaselines` | A new synth's, kit's, drum's and audio output's parameters are bound to their owner's baselines |
+| `ADeletedKitRowsDrumGetsItsParametersBack` | A kit row is deleted; a row given the drum again gets its parameters back from the song's backups |
+| `ARowInAnotherClipIsBoundToTheSameDrum` | A second kit clip's row for the same drum is bound to it, and with Track Link follows its knob |
+| `AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft` | A clip is deleted from the song view; a new clip of the synth takes what it left |
+| `AnInstrumentIsReplacedInASongWhichGoesOn` | A new synth replaces the song's; the track keeps its learned knob and its Track Link |
+
+The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
+for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one
+fails its test and no other. Each has something move on before the write ends, so that a second handling would put
+it back: another controller moves the wheel, or a toggle would undo itself.
 
 ## The automation view
 
@@ -93,14 +132,19 @@ at each step:
 | `ZoomingOutShowsBothPagesOnOne` | Zoomed out, both pages show on one; zoomed back in, one page again |
 | `PadSelectionsCursorStaysOnItsColumnThroughAScroll` | Pad selection mode's cursor stays on its column through a scroll, and the gold knobs turn that column's step on the page scrolled to |
 | `APageCopiedPastesOntoAnother` | A page copied and pasted on another is drawn there |
+| `PastingOnAPagePastTheClipsEndPastesNothing` | A row longer than its clip lets the editor scroll to a page past the clip's end; pasted there, automation pastes nothing, leaving no node past the end, and the display says "Can't paste automation"; a pad pressed afterwards edits its step |
+| `PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing` | The clip view scrolls past the clip's end to a longer row's too; learn, shift and a gold knob's press paste nothing there, leaving no node past the end, and the display says "Can't paste automation" |
 | `EachEditIsUndoneAndRedone` | Back undoes a pad, a long press, a held pad's gold knob turn and a deletion in turn, each shown as it was, and shift and back redo them |
 | `LengthChangesAreUndoneAndRedone` | Back undoes a change of the clip's length and a doubling, zooming back, and shift and back redo them |
 | `PlaybackPlaysEachDrawnStep` | Played back on the internal clock, a parameter drawn in steps takes each step's value as playback reaches it, which the display and the gold knobs' indicators show |
 | `PlaybackPlaysALongPresssRampSmoothly` | Played back, a long press's ramp rises smoothly through each step, from the value drawn at its start |
+| `StoppingPlaybackShowsTheClipValueAgain` | Playback stopped on a step whose value the UI timer has already shown: the display and the gold knobs' indicators show the clip value again, not the value last played (issue #5460) |
+| `StartingPlaybackShowsTheValuePlaying` | Playback started on a step whose value the sound already has, as the last stop left it: the display and the gold knobs' indicators show the value playing |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
-synth's automation interpolated through each render window between them.
+synth's automation interpolated through each render window between them. The UI timer which shows the value playing
+runs as on the device, only once it's due, and playback stops as the play button stops it.
 
 ## Values
 
@@ -110,7 +154,7 @@ value; a MIDI clip's CC as its output sends it; and an unpatched parameter throu
 with, where it has one:
 
 - a sound's or a kit's arp parameters, as the arpeggiator reads them
-  (`ArpeggiatorSettings::updateParamsFromUnpatchedParamSet()`);
+  (`ArpeggiatorSettings::updateParamsFromParamManager()`);
 - a kit's or an audio output's volume and pitch, as its render does (`GlobalEffectableForClip::RenderAdjustments`);
 - the delay's amount and rate of a kit, an audio output or the song, as the delay's working state has them
   (`GlobalEffectable::createDelayWorkingState()`);
@@ -118,8 +162,9 @@ with, where it has one:
   with them (`GlobalEffectable::setupFilterSetConfig()`, read back through `FilterSet::lastConfig()`);
 - anything's stutter rate, as a stutter plays at it at the song's tempo (`Stutterer::getStutterRate()`).
 
-Rendering converts the other unpatched parameters inline, where a test can't call it, and those are read as they're
-stored (see below). Their values were recorded from main. A change to the parameter code should leave each one as
+Rendering converts the other unpatched parameters inline, where a test can't call it, and those are read as rendering
+reads them before converting, the clip's value layered on its baseline (`ParamManager::getUnpatchedValueForRender()`;
+see below). Their values were recorded from main. A change to the parameter code should leave each one as
 recorded.
 
 | Test | Shows |
@@ -155,14 +200,21 @@ On the firmware above its hardware, as the parameter tests are: see `../firmware
 
 ## What isn't covered
 
+- Deleting an instrument's last clip, which removes the instrument from the song or puts it away (hibernation),
+  and bringing one back. The tests delete a kit row, a second clip, and replace a synth.
+- Three of the calls which bind parameters to their owner's baselines can't be told apart by these tests: in
+  `Song::backUpParamManager()`, in `Clip::solicitParamManager()` where it finds a backup, and in
+  `NoteRow::setDrum()`. Removing any one changes no result here, as the parameters arrive bound already: a binding
+  survives being moved to the backups and being cloned. Each would matter for parameters which arrive from another
+  owner, which no test here makes.
 - No audio is rendered and no note is played. The value tests read what rendering reads, before the DSP turns it
   into sound.
 - The conversions rendering does inline, which a test can't reach without the firmware moving each into a function
   of its own: the mod FX, EQ, bitcrushing and sample rate reduction, the sidechain and compressor, reverb send and
-  pan, a sound's portamento, the arp's gate and a kit's arp rate, and the song's volume. Those are read as they're
-  stored, which checks the CC or knob that sets them but not how they render. A kit's arp also clears its chord
-  polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read them as
-  converted.
+  pan, a sound's portamento, the arp's gate and a kit's arp rate, and the song's volume. Those are read before
+  rendering converts them, which checks the CC or knob that sets them but not how they render. A kit's arp also clears
+  its chord polyphony, chord probability and spread octave after converting them (`Kit::render()`): the tests read
+  them as converted.
 - Automation's values during playback, but for the automation view's playback tests, and note locks.
 - MIDI and CV instruments, and MPE. A member channel's CC to an instrument goes through the same check as the mod
   wheel's test covers, but no test sends one.

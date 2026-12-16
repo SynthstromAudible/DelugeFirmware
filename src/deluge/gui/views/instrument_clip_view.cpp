@@ -96,6 +96,7 @@
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <array>
 #include <new>
 #include <string.h>
 #include <vector>
@@ -1359,6 +1360,13 @@ void InstrumentClipView::pasteAutomation(int32_t whichModEncoder, int32_t navSys
 	float scaleFactor = (float)pastedAutomationWidth / copiedParamAutomation.width;
 
 	if (!view.activeModControllableModelStack.modControllable) {
+		return;
+	}
+
+	// A page past the clip's end, or the drum's row's, which a longer row lets the grid scroll to, has nothing of the
+	// automation to paste onto.
+	if (startPos >= view.activeModControllableModelStack.getLoopLength()) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
 		return;
 	}
 
@@ -5726,6 +5734,22 @@ int32_t InstrumentClipView::getVelocityToSound(int32_t velocity) {
 	return velocityToSound;
 }
 
+// Stops the note a row of the Instrument's active Clip is playing, as a press on that row sounds instead
+void InstrumentClipView::stopNoteOnActiveClip(NoteRow* noteRow) {
+	auto* active_clip = static_cast<InstrumentClip*>(getCurrentInstrument()->getActiveClip());
+	for (int32_t i = 0; i < active_clip->noteRows.getNumElements(); ++i) {
+		if (active_clip->noteRows.getElement(i) == noteRow) {
+			std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
+			ModelStackWithNoteRow* model_stack_with_note_row =
+			    setupModelStackWithSong(model_stack_memory.data(), currentSong)
+			        ->addTimelineCounter(active_clip)
+			        ->addNoteRow(active_clip->getNoteRowId(noteRow, i), noteRow);
+			noteRow->stopCurrentlyPlayingNote(model_stack_with_note_row);
+			return;
+		}
+	}
+}
+
 // sub-function of AuditionPadAction
 // audition pad is pressed, we'll either do a silent audition or non-silent audition
 bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay, bool shiftButtonDown, bool isKit,
@@ -5737,31 +5761,24 @@ bool InstrumentClipView::startAuditioningRow(int32_t velocity, int32_t yDisplay,
 	auditionPadIsPressed[yDisplay] = velocityToSound; // Yup, need to do this even if we're going to do a
 	                                                  // "silent" audition, so pad lights up etc.
 
-	if (noteRowOnActiveClip != nullptr) {
-		// Ensure our auditioning doesn't override a note playing in the sequence
-		if (playbackHandler.isEitherClockActive() && noteRowOnActiveClip->sequenced) {
-			doSilentAudition = true;
-		}
+	// Audition silently for shortcut presses (shift or euclidean), which won't actually sound the Instrument
+	if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
+		fileBrowserShouldNotPreview = true;
+
+		doSilentAudition = true;
 	}
+	else if (!auditioningSilently) {
+		fileBrowserShouldNotPreview = false;
 
-	// if we aren't auditioning silently due to sequenced notes, check if we should be auditioning silently
-	// because of shortcut presses (shift or euclidean)
-	if (!doSilentAudition) {
-		// If won't be actually sounding Instrument...
-		if (shiftButtonDown || Buttons::isButtonPressed(deluge::hid::button::Y_ENC)) {
-			fileBrowserShouldNotPreview = true;
-
-			doSilentAudition = true;
+		// A press on a row playing one of its notes replaces it, recorded or not, so what's played is heard: the row
+		// stops its note
+		if (noteRowOnActiveClip != nullptr && noteRowOnActiveClip->sequenced) {
+			stopNoteOnActiveClip(noteRowOnActiveClip);
 		}
-		else {
-			if (!auditioningSilently) {
-				fileBrowserShouldNotPreview = false;
 
-				sendAuditionNote(true, yDisplay, velocityToSound, 0);
+		sendAuditionNote(true, yDisplay, velocityToSound, 0);
 
-				lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
-			}
-		}
+		lastAuditionedVelocityOnScreen[yDisplay] = velocityToSound;
 	}
 
 	// if we are auditioning silently
@@ -6010,6 +6027,7 @@ void InstrumentClipView::deleteDrum(SoundDrum* drum) {
 
 	// Delete the Drum we came here to delete
 	currentSong->deleteBackedUpParamManagersForModControllable(drum);
+	currentSong->checkNothingBoundToBaselinesOf(drum, kit);
 	void* toDealloc = dynamic_cast<void*>(drum);
 	drum->~SoundDrum();
 	delugeDealloc(toDealloc);
