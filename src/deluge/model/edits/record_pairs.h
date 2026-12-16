@@ -43,6 +43,14 @@ public:
 	/// after.
 	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 
+	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other
+	///        records are judged by the baselines it leaves; a clash writes nothing (refusal() refuses it).
+	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
+	/// @brief Both versions held of @p owner's baselines take the save's move, key by key, saturating: a record the
+	///        save rebased is at its after version still, and gives back its before, moved as the save moved it.
+	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+	                    const project::DocBaselines& after) override;
+
 	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
 	void fold(project::CapturedVersions newer, ::Song& song);
 	/// @return The pairs it holds.

@@ -150,7 +150,15 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	}
 	if (edit.versioned()) {
 		if (*inverse) {
-			add_inverse(*step, std::move(*inverse));
+			// An inverse beside the versions (what no record holds) merges as any does, with the one of its kind
+			if (ReversibleEdit* target = merge_target(*step, **inverse)) {
+				if (!target->absorb(**inverse)) {
+					actionLogger.note_record_failed();
+				}
+			}
+			else {
+				add_inverse(*step, std::move(*inverse));
+			}
 		}
 		record_pairs(*step, ctx.song, std::move(captured));
 		return Error::NONE;

@@ -5,11 +5,16 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/parts.h"
 #include "project/song.h"
 #include "util/exceptions.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
+#include <optional>
 #include <utility>
 
 namespace deluge::edits {
@@ -120,6 +125,63 @@ void fold_into(project::model_vector<project::VersionPair<Key, T>>& into,
 	std::erase_if(into, [](const auto& pair) { return pair.before == pair.after; });
 }
 
+/// @return @p table moved as a save moved its owner's baselines from @p before to @p after: each param, route amount
+///         and CC by the save's difference, saturating; a route's polarity the save changed takes the save's.
+project::DocBaselines moved_by(project::DocBaselines table, const project::DocBaselines& before,
+                               const project::DocBaselines& after) {
+	const auto saturated = [](int64_t value) {
+		return static_cast<int32_t>(
+		    std::clamp<int64_t>(value, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+	};
+	const auto move_values = [&](auto& into, const auto& from, const auto& to) {
+		const auto value_in = [](const auto& map, const auto& key) {
+			const auto found = map.find(key);
+			return found != map.end() ? int64_t{found->second} : int64_t{0};
+		};
+		const auto move_key = [&](const auto& key) {
+			if (const int64_t moved = value_in(to, key) - value_in(from, key); moved != 0) {
+				into[key] = saturated(value_in(into, key) + moved);
+			}
+		};
+		for (const auto& [key, value] : from) {
+			move_key(key);
+		}
+		for (const auto& [key, value] : to) {
+			if (!from.contains(key)) {
+				move_key(key);
+			}
+		}
+	};
+	move_values(table.params, before.params, after.params);
+	move_values(table.ccs, before.ccs, after.ccs);
+	const auto route_in = [](const auto& routes, plugin::ParamId id) {
+		const auto found = routes.find(id);
+		return found != routes.end() ? found->second : project::RouteBaseline{};
+	};
+	const auto move_route = [&](plugin::ParamId id) {
+		const project::RouteBaseline from = route_in(before.routes, id);
+		const project::RouteBaseline to = route_in(after.routes, id);
+		if (from == to) {
+			return;
+		}
+		project::RouteBaseline route = route_in(table.routes, id);
+		route.amount = saturated(int64_t{route.amount} + int64_t{to.amount} - from.amount);
+		if (from.polarity != to.polarity) {
+			route.polarity = to.polarity;
+		}
+		table.routes[id] = route;
+	};
+	for (const auto& [id, route] : before.routes) {
+		move_route(id);
+	}
+	for (const auto& [id, route] : after.routes) {
+		if (!before.routes.contains(id)) {
+			move_route(id);
+		}
+	}
+	return table;
+}
+
 } // namespace
 
 RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_{std::move(pairs)} {
@@ -182,6 +244,32 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	}
 	project_restored(ctx, next);
 	return make_inverse<RecordPairs>(std::move(next), &ctx.song);
+}
+
+void RecordPairs::end_baselines(const project::Baselines& from, project::Baselines& into) const {
+	const project::DefaultWriteScope record_scope{
+	    project::LaneWrite::Fresh}; // a copy of the baselines being built for a check
+	for (const auto& pair : pairs_.baselines) {
+		const project::Shared<project::DocBaselines> now =
+		    into.by_owner.contains(pair.key) ? into.by_owner.version(pair.key) : from.by_owner.version(pair.key);
+		if (std::optional<project::Shared<project::DocBaselines>> back = outcome(pair.before, pair.after, now)) {
+			into.by_owner.restore(pair.key, std::move(*back));
+		}
+	}
+}
+
+void RecordPairs::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+                                 const project::DocBaselines& after) {
+	for (auto& pair : pairs_.baselines) {
+		if (pair.key != owner) {
+			continue;
+		}
+		for (project::Shared<project::DocBaselines>* version : {&pair.before, &pair.after}) {
+			if (*version) {
+				*version = project::Shared<project::DocBaselines>::make(moved_by(**version, before, after));
+			}
+		}
+	}
 }
 
 Error RecordPairs::refusal(Context& ctx) const {
