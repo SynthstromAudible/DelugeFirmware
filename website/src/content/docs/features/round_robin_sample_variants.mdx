@@ -15,6 +15,13 @@ A folder of at most 4 files that all carry the _same_ embedded root note is trea
 prepared round-robin set - for example four takes of one kick, all tagged C3 - and imports as a single
 full-keyboard zone with the takes as variants.
 
+Files that are takes of the same sound - their names match once round-robin and velocity tags are taken out (see
+[Kits](#kits) below) - always share a zone, whatever note each one is detected on. Pitch detection often hears a
+drum's takes, or a sound recorded softly and loudly, on different notes, so name them `Snare_rr1.wav`,
+`Snare_rr2.wav` or `Snare_vel40.wav`, `Snare_vel100.wav` to keep them together. The zone goes on the note of the
+first take whose note was found. A sound's takes keep their zone to themselves: another sample on that note gets a
+zone of its own next to theirs.
+
 If every sample that lands on a note has a velocity tag in its filename - `vel` (or `velocity`) followed by a
 number from 1 to 127, such as `Snare_vel40.wav` and `Snare_vel100.wav` - that zone is set to `VELOCITY` mode
 and 1-127 is split between its tags, each boundary falling halfway between neighbouring ones. Samples with the

@@ -1897,7 +1897,11 @@ void applyVelocityTags(MultisampleRange* range, const SampleGroup& group) {
 /// Folder import: what the import keeps about a sample beside it, moved along with it whenever the samples are
 /// reordered.
 struct FolderSample {
-	uint32_t takeKey; // getSampleTakeKey() of its file name
+	uint32_t takeKey;     // getSampleTakeKey() of its file name
+	uint8_t numTakes = 0; // On the first take of a sound, how many takes it has (1 for a file on its own). 0 on the
+	                      // sound's other takes.
+	bool hadNote = false; // Synth import: whether it had a note of its own before its sound's takes were put on one
+	float noteShift = 0;  // Synth import: how far its own note was from the one its takes were put on
 };
 
 /// Folder import: a FolderSample for each of `samples`, in the same order, with its take key worked out. nullptr if
@@ -1928,8 +1932,8 @@ void dropFolderSamples(Sample** samples, int32_t numSamples) {
 
 /// Folder import: moves the samples after `first` that are takes of the same sound as it (see
 /// areTakesOfSameSample()) up to sit right behind it, keeping the order of everything, and returns how many
-/// takes that makes - at most one zone's worth. Any further takes stay where they are and are gathered on their own.
-/// `about` is reordered with `samples`.
+/// takes that makes - at most one zone's worth, which it notes in about[first].numTakes. Any further takes stay
+/// where they are and are gathered on their own. `about` is reordered with `samples`.
 int32_t gatherTakes(Sample** samples, FolderSample* about, int32_t first, int32_t numSamples) {
 	char takeName[kMaxSampleTakeNameLength + 1];
 	getSampleTakeName(getFileNameFromEndOfPath(samples[first]->filePath.get()), takeName, sizeof(takeName));
@@ -1949,7 +1953,68 @@ int32_t gatherTakes(Sample** samples, FolderSample* about, int32_t first, int32_
 		about[next] = aboutTake;
 		numTakes++;
 	}
+	about[first].numTakes = numTakes;
 	return numTakes;
+}
+
+/// Synth folder import: puts each sound's takes on one note, so they share a zone - its first take whose note was
+/// found, from its file or by pitch detection - and puts the samples back in order of note. A drum's takes, or a sound
+/// played softly and loudly, are often detected on different notes, or not at all. Takes of one sound stay together
+/// in the order of their names. A folder without takes is left exactly as it was. Each take's own note is kept in
+/// `about`, which is reordered with `samples`, for giveTakesTheirOwnNotes() to put back once the zones are built.
+void putTakesOnOneNote(Sample** samples, FolderSample* about, int32_t numSamples) {
+	bool anyTakes = false;
+	int32_t numSounds = 0;
+	int32_t numTakes;
+	for (int32_t s = 0; s < numSamples; s += numTakes) {
+		if (!(numSounds++ & 15)) {
+			AudioEngine::routineWithClusterLoading();
+		}
+		numTakes = gatherTakes(samples, about, s, numSamples);
+		anyTakes = anyTakes || numTakes > 1;
+		float note = MIDI_NOTE_ERROR;
+		for (int32_t m = 0; m < numTakes && note == MIDI_NOTE_ERROR; m++) {
+			note = samples[s + m]->midiNote;
+		}
+		for (int32_t m = 0; m < numTakes; m++) {
+			Sample* take = samples[s + m];
+			about[s + m].hadNote = (take->midiNote != MIDI_NOTE_ERROR);
+			about[s + m].noteShift = about[s + m].hadNote ? take->midiNote - note : 0;
+			take->midiNote = note;
+		}
+	}
+
+	if (!anyTakes) {
+		return;
+	}
+
+	// An insertion sort, which keeps samples on the same note in the order they're in - so a sound's takes stay
+	// together
+	for (int32_t s = 1; s < numSamples; s++) {
+		Sample* sample = samples[s];
+		FolderSample aboutSample = about[s];
+		int32_t t = s;
+		for (; t > 0 && samples[t - 1]->midiNote > sample->midiNote; t--) {
+			samples[t] = samples[t - 1];
+			about[t] = about[t - 1];
+		}
+		samples[t] = sample;
+		about[t] = aboutSample;
+	}
+}
+
+/// Synth folder import: once the zones are built and tuned, gives each sample back the note it had before
+/// putTakesOnOneNote() - moved by any octave the import corrected since - as a sample keeps its note for as long as
+/// it's in memory, and a later load of the file on its own starts from it.
+void giveTakesTheirOwnNotes(Sample** samples, FolderSample const* about, int32_t numSamples) {
+	for (int32_t s = 0; s < numSamples; s++) {
+		if (!about[s].hadNote) {
+			samples[s]->midiNote = MIDI_NOTE_ERROR;
+		}
+		else if (samples[s]->midiNote != MIDI_NOTE_ERROR) {
+			samples[s]->midiNote += about[s].noteShift;
+		}
+	}
 }
 
 /// Kit folder import: loads a drum's other takes (`takes.members[1]` onwards) into its zone's variant slots and,
@@ -1998,6 +2063,9 @@ void flushSampleGroup(SampleGroup& group, int32_t finalTopNote, bool doingSingle
 		range = (MultisampleRange*)soundEditor.currentSource->ranges.insertMultiRange(
 		    rangeIndex); // We know it's gonna succeed
 	}
+
+	// Sounds whose zones are kept apart can be on one note: each zone still gets at least one key of its own
+	finalTopNote = std::max(finalTopNote, previousGroupTopNote + 1);
 
 	D_PRINT("top note:  %d", finalTopNote);
 
@@ -2065,6 +2133,13 @@ doReturnFalse:
 
 	D_PRINTLN("loaded and sorted samples");
 
+	FolderSample* about = aboutFolderSamples(sortArea, numSamples);
+	if (about == nullptr) {
+		dropFolderSamples(sortArea, numSamples);
+		goto doReturnFalse;
+	}
+	putTakesOnOneNote(sortArea, about, numSamples);
+
 	AudioEngine::routineWithClusterLoading();
 
 	// Delete all but first pre-existing range
@@ -2091,6 +2166,7 @@ doReturnFalse:
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
 			}
+			delugeDealloc(about);
 			delugeDealloc(sortArea);
 			display->displayError(Error::INSUFFICIENT_RAM);
 			goto doReturnFalse;
@@ -2175,6 +2251,7 @@ skipOctaveCorrection:
 	SampleGroup group;
 	int32_t groupNote = 0;         // this group's own rounded note - valid once group.count > 0
 	float groupPrimaryNote = 0.0f; // the group's primary's own raw detected note, for boundary math
+	bool groupIsTakes = false;     // whether the group is a sound's takes (see putTakesOnOneNote())
 	int32_t previousGroupTopNote = MIDI_NOTE_ERROR;
 
 	for (int32_t s = 0; s < numSamples; s++) {
@@ -2192,7 +2269,10 @@ skipOctaveCorrection:
 		}
 
 		int32_t thisNoteRounded = (int32_t)roundf(thisSample->midiNote);
-		bool startsNewGroup = (group.count == 0) || (thisNoteRounded != groupNote);
+		// A sound's takes keep their zone to themselves: another sound detected on their note gets a zone of its own.
+		// Files that are no one's takes share a zone if they're on one note, as ever.
+		bool startsOtherSound = about[s].numTakes > 1 || (about[s].numTakes == 1 && groupIsTakes);
+		bool startsNewGroup = (group.count == 0) || (thisNoteRounded != groupNote) || startsOtherSound;
 
 		char const* fileNameOnly = getFileNameFromEndOfPath(thisSample->filePath.get());
 
@@ -2206,6 +2286,7 @@ skipOctaveCorrection:
 
 			groupNote = thisNoteRounded;
 			groupPrimaryNote = thisSample->midiNote;
+			groupIsTakes = about[s].numTakes > 1;
 			group.members[0] = thisSample;
 			group.hasVelocity[0] = tryParseVelocityFromFilename(fileNameOnly, &group.velocities[0]);
 			group.count = 1;
@@ -2224,6 +2305,9 @@ skipOctaveCorrection:
 
 	flushSampleGroup(group, 32767, doingSingleCycle, rangeIndex, previousGroupTopNote,
 	                 totals); // The very last group always extends to the top, same as a lone final sample did before.
+
+	giveTakesTheirOwnNotes(sortArea, about, numSamples);
+	delugeDealloc(about);
 
 	numSamples = rangeIndex;
 
