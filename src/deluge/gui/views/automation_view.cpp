@@ -905,7 +905,7 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 				if (getMIDICCForAutomation(xDisplay, yDisplay) != kNoParamID) {
 					modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
 					                                                    getMIDICCForAutomation(xDisplay, yDisplay),
-					                                                    params::Kind::NONE, false);
+					                                                    params::Kind::MIDI, false);
 				}
 			}
 			else if (outputType == OutputType::CV) {

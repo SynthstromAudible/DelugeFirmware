@@ -464,6 +464,11 @@ void AudioOutput::getThingWithMostReverb(Sound** soundWithMostReverb, ParamManag
 ModelStackWithAutoParam* AudioOutput::getModelStackWithParam(ModelStackWithTimelineCounter* modelStack, Clip* clip,
                                                              int32_t paramID, params::Kind paramKind, bool affectEntire,
                                                              bool useMenuStack, bool allowCreation) {
+	// An audio clip has only its unpatched global parameters, whose ids a sound's mean other parameters.
+	if (paramKind != params::Kind::UNPATCHED_GLOBAL) {
+		return nullptr;
+	}
+
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
 
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
