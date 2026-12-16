@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <utility>
 
 namespace deluge::project {
 
@@ -123,6 +124,22 @@ public:
 	/// @return The track's writer, or nullopt when the topology has none with that id.
 	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
 
+	/// @brief The track @p id holds @p version: appended last when the topology has none, erased when the version is
+	///        empty.
+	/// @param id A track's id.
+	/// @param version The version to hold, or none.
+	void restore_track(TrackId id, Shared<Track> version);
+
+	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
+	///        held): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
+	struct TrackNoted {
+		void (*note)(TrackId id, const Shared<Track>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
+	/// @brief @p noted runs before each track write and restore. A copy of the topology carries none.
+	/// @return The hook it replaces.
+	TrackNoted on_track_noted(TrackNoted noted) noexcept { return std::exchange(noted_.hook, noted); }
+
 	/// @brief Appends @p track, last in order.
 	/// @param track The track; no other track of the topology has its id.
 	/// @return The new track's writer.
@@ -160,7 +177,11 @@ public:
 	[[nodiscard]] bool operator==(const Topology& other) const;
 
 private:
+	/// @brief Runs the note hook for @p id holding @p before.
+	void note(TrackId id, const Shared<Track>& before) const;
+
 	model_vector<Record<Track>> tracks_; ///< in order
+	OwnHook<TrackNoted> noted_;
 	uint32_t next_instance_{1};
 	uint32_t next_note_row_{1};
 	uint32_t next_clip_{1};

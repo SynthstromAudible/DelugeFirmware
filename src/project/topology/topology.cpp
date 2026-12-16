@@ -44,7 +44,35 @@ Shared<Track> Topology::track_version(TrackId id) const {
 
 std::optional<RecordWriter<Track>> Topology::write_track(TrackId id) {
 	const auto found = find_track(tracks_, id);
-	return found == tracks_.end() ? std::nullopt : std::optional<RecordWriter<Track>>{found->write()};
+	if (found == tracks_.end()) {
+		return std::nullopt;
+	}
+	note(id, found->version());
+	return std::optional<RecordWriter<Track>>{found->write()};
+}
+
+void Topology::restore_track(TrackId id, Shared<Track> version) {
+	const auto found = find_track(tracks_, id);
+	note(id, found == tracks_.end() ? Shared<Track>{} : found->version());
+	if (found != tracks_.end()) {
+		if (version) {
+			found->restore(std::move(version));
+		}
+		else {
+			const EditGuard guard{ModelEdit::PARAM_STORE};
+			tracks_.erase(found);
+		}
+	}
+	else if (version) {
+		const EditGuard guard{ModelEdit::PARAM_STORE};
+		tracks_.emplace_back(std::move(version));
+	}
+}
+
+void Topology::note(TrackId id, const Shared<Track>& before) const {
+	if (noted_.hook.note != nullptr) {
+		noted_.hook.note(id, before, noted_.hook.context);
+	}
 }
 
 RecordWriter<Track> Topology::add_track(Track track) {
