@@ -104,6 +104,7 @@ public:
 	/// Calls the base (which covers the base fields), then reseeds dir_path and default_velocity, so every
 	/// polymorphic seedDocOutputIdentity() call site (adoptOutput, the song clone/replace blocks) covers them.
 	void seedDocOutputIdentity() override;
+	void projectRecord(Song& song) override;
 
 	virtual bool isNoteRowStillAuditioningAsLinearRecordingEnded(NoteRow* noteRow) = 0;
 	virtual void processParamFromInputMIDIChannel(int32_t cc, int32_t newValue,

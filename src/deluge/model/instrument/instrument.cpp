@@ -72,6 +72,14 @@ void Instrument::seedDocOutputIdentity() {
 	}
 }
 
+void Instrument::projectRecord(Song& song) {
+	Output::projectRecord(song);
+	if (doc() != nullptr) {
+		dirPath = doc()->identity->dir_path;
+		defaultVelocity = doc()->identity->default_velocity;
+	}
+}
+
 void Instrument::setDirPath(std::string_view newPath) {
 	dirPath = newPath;
 	if (doc() != nullptr) {

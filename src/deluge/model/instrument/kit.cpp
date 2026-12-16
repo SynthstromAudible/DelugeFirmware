@@ -112,6 +112,14 @@ void Kit::select_drum(Drum* drum) {
 	}
 }
 
+void Kit::projectRecord(Song& song) {
+	Instrument::projectRecord(song);
+	if (doc() != nullptr) {
+		resolve_selected_drum();
+		deluge::model::followChainRecord(*effectsOwner());
+	}
+}
+
 void Kit::resolve_selected_drum() {
 	if (doc() != nullptr) {
 		selected_drum_ = doc()->selected_drum ? drumWithId(*doc()->selected_drum) : nullptr;

@@ -45,6 +45,9 @@ public:
 	/// channel and cv2_source are record-authoritative at save. Calls the NonAudioInstrument base first, which
 	/// reseeds channel.
 	void seedDocOutputIdentity() override;
+	/// @copydoc Output::projectRecord
+	/// The modes follow the channel, as setChannel() sets them, and the second CV its record's source.
+	void projectRecord(Song& song) override;
 	void monophonicExpressionEvent(int32_t newValue, int32_t expressionDmiension) override;
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	void setupWithoutActiveClip(ModelStack* modelStack) override;

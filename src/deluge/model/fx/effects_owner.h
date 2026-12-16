@@ -60,7 +60,12 @@ void storeEffects(EffectsOwner owner, const effects::EffectStates& next);
 /// projects them.
 /// @param owner  The owner.
 /// @param record The record that holds the settings, or nullptr.
-void bindEffects(EffectsOwner owner, effects::EffectStates* record);
+void bindEffects(EffectsOwner owner, const effects::EffectStates* record);
+
+/// @brief A host chain bound into a record plays the effects its record holds now (another version may have been put
+/// in place); nothing when it plays them already, or is not bound.
+/// @param owner The owner: a host chain's.
+void followChainRecord(EffectsOwner owner);
 
 /// @brief Sets which mod FX value and filter a host chain's knobs edit, in its bound record while there is one, and
 /// projects the settings with it.

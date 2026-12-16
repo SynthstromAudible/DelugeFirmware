@@ -51,14 +51,15 @@ public:
 	/// @return Whether the binding plays a record's effects (bind()) rather than its own.
 	[[nodiscard]] bool bound() const { return bound_ != nullptr; }
 
-	/// @brief Makes @p next the settings, in the bound record while there is one. Does not project.
+	/// @brief Makes @p next the settings. A bound record is written only through its owner's record writer, which binds
+	/// again where the write left it: here the binding lets the record go and keeps @p next itself. Does not project.
 	/// @param next The new settings.
 	void store(const deluge::effects::EffectStates& next);
 
-	/// @brief Plays the settings @p record holds, and keeps every later store in it; nullptr keeps them here again,
-	/// copying the record's back. Does not project.
+	/// @brief Plays the settings @p record holds, reading them there and never writing them (a version an undo step
+	/// holds may be bound); nullptr keeps them here again, copying the record's back. Does not project.
 	/// @param record The record that holds the settings, or nullptr.
-	void bind(deluge::effects::EffectStates* record);
+	void bind(const deluge::effects::EffectStates* record);
 
 	/// @return The render's copy of the settings: the render reads nothing else of them.
 	[[nodiscard]] const deluge::effects::EffectStates& renderEffects() const { return render_effects_; }
@@ -86,7 +87,7 @@ public:
 
 private:
 	deluge::effects::EffectStates own_{};
-	deluge::effects::EffectStates* bound_{nullptr};
+	const deluge::effects::EffectStates* bound_{nullptr};
 	deluge::effects::EffectStates render_effects_{};
 	ModFXParam render_mod_fx_param_{ModFXParam::FEEDBACK};
 };

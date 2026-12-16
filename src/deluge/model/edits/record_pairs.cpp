@@ -1,6 +1,8 @@
 #include "model/edits/record_pairs.h"
 
+#include "model/edits/record_projection.h"
 #include "model/edits/record_states.h"
+#include "model/topology/track_table.h"
 #include "project/parts.h"
 #include "project/song.h"
 #include "util/exceptions.h"
@@ -129,8 +131,11 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 	for (const auto& pair : next.baselines) {
 		restore(ctx, pair.key, pair.after);
 	}
-	for (const auto& pair : next.tracks) {
-		restore(ctx, pair.key, pair.after);
+	if (!next.tracks.empty()) {
+		model::RecordOperation operation{ctx.song}; // at its end the kits follow their rows, and the table republishes
+		for (const auto& pair : next.tracks) {
+			restore(ctx, pair.key, pair.after);
+		}
 	}
 	project_restored(ctx, next);
 	return make_inverse<RecordPairs>(std::move(next));
@@ -172,9 +177,6 @@ void RecordPairs::fold(project::CapturedVersions newer) {
 	fold_into(pairs_.outputs, newer.outputs);
 	fold_into(pairs_.baselines, newer.baselines);
 	fold_into(pairs_.tracks, newer.tracks);
-}
-
-void project_restored(Context& /*ctx*/, const project::CapturedVersions& /*restored*/) {
 }
 
 } // namespace deluge::edits

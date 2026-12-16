@@ -39,6 +39,14 @@ void CVInstrument::seedDocOutputIdentity() {
 	}
 }
 
+void CVInstrument::projectRecord(Song& song) {
+	NonAudioInstrument::projectRecord(song);
+	if (doc() != nullptr) {
+		setMode(static_cast<CVInstrumentMode>(getChannel() <= both ? getChannel() : 0));
+		cvmode[1] = doc()->device->cv2_source;
+	}
+}
+
 // setMode (called below) mutates cvmode[1] (= cv2_source) as a side effect of a channel change, so reseed
 // cv2_source here too — not just channel — after delegating to the base setter.
 void CVInstrument::setChannel(int channel) {

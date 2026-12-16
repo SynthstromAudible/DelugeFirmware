@@ -98,6 +98,18 @@ void Output::seedDocOutputIdentity() {
 	record->arrangement.write().armed_for_recording = armedForRecording;
 }
 
+void Output::projectRecord(Song& /*song*/) {
+	if (doc() == nullptr) {
+		return;
+	}
+	name = doc()->identity->name;
+	colour = doc()->identity->colour;
+	modKnobMode = doc()->mod_knob_mode;
+	mutedInArrangementMode = doc()->arrangement->muted_in_arrangement;
+	soloingInArrangementMode = doc()->arrangement->soloing_in_arrangement;
+	armedForRecording = doc()->arrangement->armed_for_recording;
+}
+
 void Output::takeTrackLink(Output& replaced) {
 	const bool linked = replaced.doc() != nullptr ? std::exchange(replaced.writeDoc()->track_link, false)
 	                                              : std::exchange(replaced.trackLinkPending, false);

@@ -145,6 +145,26 @@ void AudioOutput::seedDocOutputIdentity() {
 	}
 }
 
+void AudioOutput::projectRecord(Song& song) {
+	Output::projectRecord(song);
+	if (doc() == nullptr) {
+		return;
+	}
+	const deluge::project::AudioSettings& audio = *doc()->audio;
+	if (recordedChannel(inputChannel) != std::optional<int8_t>{audio.input_channel}) {
+		inputChannel = static_cast<AudioInputChannel>(audio.input_channel);
+	}
+	Output* source = audio.recording_from_output_id ? song.outputForId(*audio.recording_from_output_id) : nullptr;
+	const auto played = static_cast<AudioOutputMode>(audio.audio_mode);
+	if (source != outputRecordingFrom || played != mode) {
+		releaseMonitoringClaim();
+		outputRecordingFrom = source;
+		mode = played;
+		updateMonitoringClaim();
+	}
+	deluge::model::followChainRecord(*effectsOwner());
+}
+
 void AudioOutput::cloneFrom(AudioOutput* other) {
 	bool originalBecomesPlayer = false;
 	{

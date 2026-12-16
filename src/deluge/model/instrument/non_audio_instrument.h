@@ -61,6 +61,7 @@ public:
 	/// The channel is record-authoritative at save: every write funnels through setChannel() (or, for the
 	/// polymorphic/clone sites, this).
 	void seedDocOutputIdentity() override;
+	void projectRecord(Song& song) override;
 	// Cache these here just in case there's no ParamManager - because CVInstruments don't do backedUpParamManagers.
 	uint8_t cachedBendRanges[2]{};
 	bool needsEarlyPlayback() const override;

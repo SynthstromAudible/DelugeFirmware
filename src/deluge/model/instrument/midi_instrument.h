@@ -54,6 +54,9 @@ public:
 	/// Calls the base (channel), then reseeds channelSuffix, deviceDefinitionFileName, collapseAftertouch,
 	/// collapseMPE and outputMPEY.
 	void seedDocOutputIdentity() override;
+	/// @copydoc Output::projectRecord
+	/// A knob past the record's mod_knob_ccs sends nothing (an unedited track's record holds none), as it saves.
+	void projectRecord(Song& song) override;
 
 	/// @name "Record-authoritative fields"
 	/// channelSuffix, deviceDefinitionFileName, collapseAftertouch, collapseMPE and outputMPEY are

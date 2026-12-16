@@ -95,6 +95,28 @@ void MIDIInstrument::seedDocOutputIdentity() {
 	}
 }
 
+void MIDIInstrument::projectRecord(Song& song) {
+	NonAudioInstrument::projectRecord(song);
+	if (doc() == nullptr) {
+		return;
+	}
+	const deluge::project::OutputDevice& device = *doc()->device;
+	channelSuffix = device.channel_suffix;
+	deviceDefinitionFileName = device.device_definition_file_name;
+	collapseAftertouch = device.collapse_aftertouch;
+	collapseMPE = device.collapse_mpe;
+	outputMPEY = static_cast<CCNumber>(device.output_mpe_y);
+	hideUnlabeledCC = device.hide_unlabeled_cc;
+	labels.clear();
+	for (const auto& [cc, label] : device.cc_labels) {
+		labels[cc] = label;
+	}
+	const auto& ccs = doc()->mod_knob_ccs;
+	for (std::size_t m = 0; m < modKnobCCAssignments.size(); ++m) {
+		modKnobCCAssignments[m] = m < ccs.size() ? engineCcOf(ccs[m]) : static_cast<int8_t>(CC_NUMBER_NONE);
+	}
+}
+
 void MIDIInstrument::setChannelSuffix(int32_t v) {
 	channelSuffix = v;
 	if (doc() != nullptr) {

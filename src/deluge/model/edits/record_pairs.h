@@ -40,7 +40,4 @@ private:
 	project::CapturedVersions pairs_;
 };
 
-/// @brief Brings the engine to the owner records @p restored names, as an undo or redo left them.
-void project_restored(Context& ctx, const project::CapturedVersions& restored);
-
 } // namespace deluge::edits

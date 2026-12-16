@@ -3,18 +3,27 @@
 
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "instruments/classic/state_access.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/instrument/cv_instrument.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
+#include "processing/audio_output.h"
+#include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -48,6 +57,21 @@ public:
 
 private:
 	std::vector<std::pair<uint32_t, std::string>> names_;
+};
+
+/// @brief Runs a write; its undo is the versions of the records it writes.
+class Run final : public deluge::edits::ReversibleEdit {
+public:
+	explicit Run(std::function<void(deluge::edits::Context&)> write) : write_{std::move(write)} {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
+		write_(ctx);
+		return deluge::edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	std::function<void(deluge::edits::Context&)> write_;
 };
 
 /// @brief Changes nothing, its inverse another: a record of the step between two renames.
@@ -108,6 +132,73 @@ int records_in(const Action* step) {
 		++n;
 	}
 	return n;
+}
+
+/// One engine copy of an output record's part: a write that changes the copy and the record, and the copy as read.
+struct CopyRow {
+	const char* part;
+	std::function<void(Output&)> write;
+	std::function<std::string(Output&)> read;
+};
+
+/// @brief For each row of @p rows: writes it under Runtime, puts the output record's version before back as an undo
+///        does, and reads the engine's copy. @return The rows whose copy did not go back, by name.
+std::vector<std::string> copies_not_restored(Song& song, Output& output, const std::vector<CopyRow>& rows) {
+	std::vector<std::string> missed;
+	const uint32_t id = *output.id();
+	for (const CopyRow& row : rows) {
+		const std::string was = row.read(output);
+		deluge::project::Shared<deluge::project::DocOutput> before = song.project.output_structure.version(id);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime};
+			row.write(output);
+		}
+		deluge::project::CapturedVersions pairs;
+		pairs.outputs.push_back(
+		    {.key = id, .before = std::move(before), .after = song.project.output_structure.version(id)});
+		deluge::edits::RecordPairs undo_of{std::move(pairs)};
+		deluge::edits::Context ctx{song, song.project};
+		const LaneWriteScope scope{LaneWrite::Runtime};
+		if (!undo_of.apply(ctx).has_value() || row.read(output) != was) {
+			missed.emplace_back(row.part);
+		}
+	}
+	return missed;
+}
+
+std::string str(int64_t v) {
+	return std::to_string(v);
+}
+
+/// The copies every output keeps of its record.
+std::vector<CopyRow> output_rows() {
+	return {
+	    {"identity.name", [](Output& o) { o.setName("other"); }, [](Output& o) { return o.name; }},
+	    {"identity.colour", [](Output& o) { o.setColour(static_cast<int16_t>(o.colour + 7)); },
+	     [](Output& o) { return str(o.colour); }},
+	    {"arrangement.muted", [](Output& o) { o.setMutedInArrangement(!o.mutedInArrangementMode); },
+	     [](Output& o) { return str(o.mutedInArrangementMode); }},
+	    {"arrangement.soloing", [](Output& o) { o.setSoloingInArrangement(!o.soloingInArrangementMode); },
+	     [](Output& o) { return str(o.soloingInArrangementMode); }},
+	    {"arrangement.armed", [](Output& o) { o.setArmedForRecording(!o.armedForRecording); },
+	     [](Output& o) { return str(o.armedForRecording); }},
+	    {"mod_knob_mode", [](Output& o) { o.setModKnobMode(static_cast<uint8_t>((o.modKnobMode + 1) % 8)); },
+	     [](Output& o) { return str(o.modKnobMode); }},
+	};
+}
+
+/// The copies an instrument keeps besides an output's.
+std::vector<CopyRow> instrument_rows() {
+	std::vector<CopyRow> rows = output_rows();
+	rows.push_back({"identity.dir_path", [](Output& o) { static_cast<Instrument&>(o).setDirPath("SYNTHS/ELSE"); },
+	                [](Output& o) { return static_cast<Instrument&>(o).dirPath; }});
+	rows.push_back({"identity.default_velocity",
+	                [](Output& o) {
+		                auto& i = static_cast<Instrument&>(o);
+		                i.setDefaultVelocity(static_cast<uint8_t>(i.defaultVelocity == 50 ? 51 : 50));
+	                },
+	                [](Output& o) { return str(static_cast<Instrument&>(o).defaultVelocity); }});
+	return rows;
 }
 
 } // namespace
@@ -219,6 +310,155 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(name_of(*f.song, id)).to_equal(was);
 		expect(redo()).to_equal(true);
 		expect(name_of(*f.song, id)).to_equal(std::string{"two"});
+	});
+
+	it("an output's restored parts reach the engine", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		const int32_t suffix = midi.channelSuffix;
+		const int8_t knob = midi.modKnobCCAssignments[0];
+		Run run{[&](deluge::edits::Context& /*ctx*/) {
+			midi.setChannelSuffix(suffix + 3);
+			midi.changeControlNumberForModKnob(1, 0, 0);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(std::pair{midi.channelSuffix == suffix, midi.modKnobCCAssignments[0] == knob}).to_equal(std::pair{false, false});
+		expect(undo()).to_equal(true);
+		expect(std::pair{midi.channelSuffix, static_cast<int32_t>(midi.modKnobCCAssignments[0])})
+		    .to_equal(std::pair{suffix, static_cast<int32_t>(knob)});
+	});
+
+	it("a restore of a synth's instrument part rebinds its effects", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& sound = static_cast<Sound&>(static_cast<SoundInstrument&>(*f.instrument));
+		const bool ping_pong = sound.effects().delay.ping_pong;
+		Run run{[&](deluge::edits::Context& /*ctx*/) {
+			deluge::effects::EffectStates next = sound.effects();
+			next.delay.ping_pong = !ping_pong;
+			sound.setEffects(next);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(sound.state());
+		expect(static_cast<const void*>(&sound.effects())).to_equal(static_cast<const void*>(&held));
+		expect(sound.effects().delay.ping_pong).to_equal(ping_pong);
+	});
+
+	it("a restore that leaves the instrument part keeps the binding", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& sound = static_cast<Sound&>(static_cast<SoundInstrument&>(*f.instrument));
+		const void* bound = &sound.effects();
+		Rename rename{{{*f.instrument->id(), "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(static_cast<const void*>(&sound.effects())).to_equal(bound);
+	});
+
+	it("a restored track's kit rows reach the kit", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		auto& kit = static_cast<Kit&>(*f.instrument);
+		const uint32_t id = *drum->id();
+		Run run{[&](deluge::edits::Context& ctx) {
+			deluge::edits::writes::remove_kit_row(ctx, kit, deluge::project::KitRowId{id});
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(kit.drumWithId(id)).to_be_null();
+		expect(undo()).to_equal(true);
+		expect(kit.drumWithId(id)).not_().to_be_null();
+	});
+
+	it("every engine copy of an output record is re-read", _ {
+		std::vector<std::string> missed;
+		{
+			spec::SongFixture f = spec::make_synth_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			{
+				// A track whose record holds its arp, as one loaded with one does
+				const LaneWriteScope scope{LaneWrite::Fresh};
+				auto& s = static_cast<SoundInstrument&>(*f.instrument);
+				s.writeDoc()->arp.write() = deluge::bridge::arpRecordOf(s.defaultArpSettings, false);
+			}
+			rows.push_back({"arp", [](Output& o) {
+				auto& s = static_cast<SoundInstrument&>(o);
+				s.defaultArpSettings.numOctaves = s.defaultArpSettings.numOctaves == 2 ? 3 : 2;
+				s.writeDoc()->arp.write() = deluge::bridge::arpRecordOf(s.defaultArpSettings, false);
+			}, [](Output& o) { return str(static_cast<SoundInstrument&>(o).defaultArpSettings.numOctaves); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("synth " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_midi_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			auto midi = [](Output& o) -> MIDIInstrument& { return static_cast<MIDIInstrument&>(o); };
+			rows.push_back({"device.channel", [=](Output& o) { midi(o).setChannel((midi(o).getChannel() + 1) % 16); },
+			                [=](Output& o) { return str(midi(o).getChannel()); }});
+			rows.push_back({"device.channel_suffix", [=](Output& o) { midi(o).setChannelSuffix(midi(o).channelSuffix + 2); },
+			                [=](Output& o) { return str(midi(o).channelSuffix); }});
+			rows.push_back({"device.definition_file", [=](Output& o) { midi(o).setDeviceDefinitionFileName("MIDI/x.json"); },
+			                [=](Output& o) { return midi(o).deviceDefinitionFileName; }});
+			rows.push_back({"device.collapse_aftertouch", [=](Output& o) { midi(o).setCollapseAftertouch(!midi(o).collapseAftertouch); },
+			                [=](Output& o) { return str(midi(o).collapseAftertouch); }});
+			rows.push_back({"device.collapse_mpe", [=](Output& o) { midi(o).setCollapseMPE(!midi(o).collapseMPE); },
+			                [=](Output& o) { return str(midi(o).collapseMPE); }});
+			rows.push_back({"device.output_mpe_y", [=](Output& o) { midi(o).setOutputMPEY(static_cast<CCNumber>(midi(o).outputMPEY == 3 ? 4 : 3)); },
+			                [=](Output& o) { return str(static_cast<int32_t>(midi(o).outputMPEY)); }});
+			rows.push_back({"device.hide_unlabeled_cc", [=](Output& o) {
+				midi(o).hideUnlabeledCC = !midi(o).hideUnlabeledCC;
+				midi(o).writeDoc()->device.write().hide_unlabeled_cc = midi(o).hideUnlabeledCC;
+			}, [=](Output& o) { return str(midi(o).hideUnlabeledCC); }});
+			rows.push_back({"device.cc_labels", [=](Output& o) {
+				midi(o).setNameForCC(5, "five");
+				midi(o).writeDoc()->device.write().cc_labels[5] = "five";
+			}, [=](Output& o) { return std::string{midi(o).getNameFromCC(5)}; }});
+			rows.push_back({"mod_knob_ccs", [=](Output& o) { midi(o).changeControlNumberForModKnob(1, 0, 0); },
+			                [=](Output& o) { return str(midi(o).modKnobCCAssignments[0]); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("midi " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_cv_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			auto cv = [](Output& o) -> CVInstrument& { return static_cast<CVInstrument&>(o); };
+			rows.push_back({"device.channel", [=](Output& o) { cv(o).setChannel(cv(o).getChannel() == 1 ? 2 : 1); },
+			                [=](Output& o) { return str(cv(o).getChannel()); }});
+			rows.push_back({"device.cv2_source", [=](Output& o) {
+				cv(o).setCV2Mode(cv(o).getCV2Mode() == deluge::project::CVMode::VELOCITY ? deluge::project::CVMode::AFTERTOUCH
+				                                                                        : deluge::project::CVMode::VELOCITY);
+			}, [=](Output& o) { return str(static_cast<int32_t>(cv(o).getCV2Mode())); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("cv " + m); }
+		}
+		{
+			spec::AudioSongFixture f = spec::make_audio_clip_song();
+			std::vector<CopyRow> rows = output_rows();
+			auto audio = [](Output& o) -> AudioOutput& { return static_cast<AudioOutput&>(o); };
+			rows.push_back({"audio.mode", [=](Output& o) {
+				audio(o).setMode(audio(o).mode == AudioOutputMode::looper ? AudioOutputMode::sampler : AudioOutputMode::looper);
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).mode)); }});
+			rows.push_back({"audio.input_channel", [=](Output& o) {
+				audio(o).setInputChannel(audio(o).inputChannel == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
+				                                                                         : AudioInputChannel::LEFT);
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).inputChannel)); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.output, rows)) { missed.push_back("audio " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_kit_song();
+			SoundDrum* first = spec::add_drum<SoundDrum>(f);
+			(void)spec::add_drum<SoundDrum>(f);
+			std::vector<CopyRow> rows = instrument_rows();
+			rows.push_back({"selected_drum", [=](Output& o) {
+				auto& kit = static_cast<Kit&>(o);
+				kit.select_drum(kit.selected_drum() == first ? nullptr : first);
+			}, [](Output& o) { return str(reinterpret_cast<intptr_t>(static_cast<Kit&>(o).selected_drum())); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("kit " + m); }
+		}
+		expect(missed).to_equal(std::vector<std::string>{});
 	});
 
 	it("the budget counts the changed parts only", _ {

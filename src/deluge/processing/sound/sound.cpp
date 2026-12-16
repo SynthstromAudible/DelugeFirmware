@@ -2733,6 +2733,19 @@ void Sound::unbindSlot() {
 	applyRouting();
 }
 
+void Sound::followSlot() {
+	if (slotModel_ == nullptr) {
+		return;
+	}
+	const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(state());
+	if (&effects() == &held) {
+		return;
+	}
+	bindEffects(&held);
+	deriveConfig();
+	applyRouting();
+}
+
 void Sound::applyRouting() {
 	const deluge::project::SoundRouting& routing = this->routing();
 	sideChainSendLevel = routing.side_chain_send;

@@ -38,6 +38,13 @@ void NonAudioInstrument::seedDocOutputIdentity() {
 	}
 }
 
+void NonAudioInstrument::projectRecord(Song& song) {
+	MelodicInstrument::projectRecord(song);
+	if (doc() != nullptr) {
+		channel = doc()->device->channel;
+	}
+}
+
 // Every write funnels through this setter (native cache + record; guarded, no FREEZE), like
 // Output::set*()/Instrument::set*().
 void NonAudioInstrument::setChannel(int newChannel) {
