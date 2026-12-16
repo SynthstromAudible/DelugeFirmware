@@ -23,18 +23,23 @@
 #include "project/audio_input.h"
 #include "project/sound_routing_codec.h"
 
+#include "arp/params.h"
 #include "base/panic.h"
+#include "plugin/types/param.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
 #include "project/baseline_names.h"
 #include "project/baselines.h"
 #include "project/controls_codec.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_codec.h"
 #include "project/midi_command.h"
+#include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
 #include "project/timeline_limits.h"
+#include "project/transport.h"
 #include "serialization/tree.h"
 
 #include <algorithm>
@@ -188,6 +193,34 @@ struct ParamsRead {
 /// The bound a clip's automation is read to: its loop length, or the longest sequence where it has none.
 int32_t clip_bound(const DocClip& clip) {
 	return clip.loop_length > 0 ? clip.loop_length : kMaxSequenceLength;
+}
+
+/// The song's tempo as its load sets it, in hundredths of a BPM: from the transport's tick length, in the float steps
+/// the firmware takes.
+int32_t loaded_tempo(const Transport& transport) {
+	float tick = static_cast<float>(transport.samples_per_timer_tick_big) / 4294967296.0F;
+	const int32_t magnitude = transport.inside_world_tick_magnitude;
+	if (magnitude > 0) {
+		tick *= static_cast<float>(uint32_t{1} << magnitude);
+	}
+	float bpm = 110250.0F / tick;
+	if (magnitude < 0) {
+		bpm *= static_cast<float>(uint32_t{1} << -magnitude);
+	}
+	return static_cast<int32_t>(bpm * 100.0F);
+}
+
+/// Set the song's tempo lane in @p master to the tempo the transport plays, as a load does where the lane has no
+/// automation (a tempo curve plays as saved).
+void set_loaded_tempo(DocParamManager& master, const ParamRead& read, const Transport& transport) {
+	if (read.naming == nullptr) {
+		return;
+	}
+	const plugin::ParamInfo* tempo = plugin::find_param(read.naming->params, "tempo");
+	DocAutoParam* lane = tempo != nullptr ? master.findEngineParam(tempo->id) : nullptr;
+	if (lane != nullptr && lane->nodes().empty()) {
+		lane->clip_offset = loaded_tempo(transport);
+	}
 }
 
 /// Every lane of @p store's param blocks and arp at offset 0 with no automation: a set of a file saving layers names
@@ -566,9 +599,27 @@ std::string_view output_element(const SongDocument& document, uint32_t track) {
 	return found != document.output_order.end() ? std::string_view{found->element} : std::string_view{};
 }
 
-/// A kit clip's rows' sets: each row playing a sound drum of the kit, the first row to play it, keeps its
-/// `soundParams` and expression under (drum, clip), read to the row's own length where it has one above 0, else the
-/// clip's bound.
+/// An arp set as a MIDI or CV clip's, or a MIDI or gate kit row's, plays it: each lane at the word @p record holds
+/// for it, else at its start for @p owner.
+DocParamManager arp_set(arp::Owner owner, const std::optional<ArpRecord>& record, const ParamsRead& params) {
+	DocParamManager store =
+	    new_store(ParamRead{.naming = nullptr, .arp = owner, .up_to = 0, .plugins = params.plugins});
+	if (!record || !store.arp) {
+		return store;
+	}
+	for (const arp::Param& row : arp::kParams) {
+		const std::optional<int32_t> field =
+		    host_value(*record, std::string{"arpeggiator/"} + std::string{row.setting_name});
+		if (DocAutoParam* lane = store.arp->find(row.info.id); field && lane != nullptr) {
+			set_base(*lane, kUnownedBaseline, arp::word_of_field(row.info.id, *field));
+		}
+	}
+	return store;
+}
+
+/// A kit clip's rows' sets: each row playing a drum of the kit, the first row to play it, keeps its set under (drum,
+/// clip). A sound drum's row holds its `soundParams` and expression, read to the row's own length where it has one
+/// above 0, else the clip's bound; a MIDI or gate drum's holds its arp alone, at its drum's arp's words.
 void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocClip& record, SongDocument& document,
                      ParamsRead& params) {
 	const auto entry = std::ranges::find(document.output_order, kit, &SongDocument::OutputEntry::id);
@@ -585,11 +636,15 @@ void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocCl
 		const uint32_t drum = std::to_underlying(*doc_row->kit_row);
 		const bool in_kit = std::ranges::contains(entry->drums, drum, &SongDocument::DrumEntry::id);
 		const auto found = document.drums.find(drum);
-		if (!in_kit || found == document.drums.end() || found->second.drum_type != DrumType::SOUND
-		    || std::ranges::contains(played, drum)) {
+		if (!in_kit || found == document.drums.end() || std::ranges::contains(played, drum)) {
 			continue;
 		}
 		played.push_back(drum);
+		if (found->second.drum_type != DrumType::SOUND) {
+			document.backed_params.by_owner[BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip}] =
+			    arp_set(arp::Owner::ROW, found->second.arp, params);
+			continue;
+		}
 		const Value* sound_params = row->find("soundParams");
 		if (sound_params == nullptr) {
 			continue;
@@ -639,8 +694,12 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 			read_row_params(*rows, entry.track, entry.id, record, document, params);
 		}
 	}
+	else if (element == "cvChannel") {
+		// A CV clip holds its arp's set alone
+		document.clip_params.by_id[entry.id] = arp_set(arp::Owner::CLIP, record.values.arp, params);
+	}
 	else if (is_midi_output(element)) {
-		DocParamManager store;
+		DocParamManager store = arp_set(arp::Owner::CLIP, record.values.arp, params);
 		if (const Value* own = clip.find("midiParams")) {
 			params.note(decode_midi_params(*own, context.firmware, up_to, record.loop_length, store));
 		}
@@ -654,11 +713,16 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 /// saving none takes every baseline from its owner's first set. The song's baselines are taken from its own set either
 /// way, and a clip saved before it played the routes it lacks pins them.
 void take_layers(SongDocument& document, ParamsRead& params, bool lacking_routes_follow) {
-	const auto identity = [](plugin::ParamId id) { return id; };
+	// A set's cable list names each cable as the instrument's codec does: by its depth where the codec gives no ids
+	const InstrumentCodec& codec = params.plugins->instruments;
+	const CableDepthOf depth_of =
+	    codec.depth_of_cable != nullptr ? codec.depth_of_cable : +[](plugin::ParamId id) { return id; };
+	const CableWordOf word_of =
+	    codec.cable_of_depth != nullptr ? codec.cable_of_depth : +[](plugin::ParamId id) { return id; };
 	if (params.form == ParamsRead::LaneForm::Values) {
-		take_baselines(document);
+		take_baselines(document, {}, depth_of);
 		take_song_baselines(document);
-		pin_lacking_routes(document, identity, identity);
+		pin_lacking_routes(document, depth_of, word_of);
 		return;
 	}
 	model_map<OwnerId, NamedBaselines> named;
@@ -667,11 +731,11 @@ void take_layers(SongDocument& document, ParamsRead& params, bool lacking_routes
 		named[owner] = std::move(tables.named);
 	}
 	if (params.form == ParamsRead::LaneForm::Absolute) {
-		take_baselines(document, named);
+		take_baselines(document, named, depth_of);
 	}
 	take_song_baselines(document);
 	if (!lacking_routes_follow) {
-		pin_lacking_routes(document, identity, identity);
+		pin_lacking_routes(document, depth_of, word_of);
 	}
 }
 
@@ -866,6 +930,9 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 	                          .plugins = &plugins};
 	const Value* song_params = song->find("songParams");
 	document.master_params = song_params != nullptr ? read_set(*song_params, song_read, params) : new_store(song_read);
+	if (params.form != ParamsRead::LaneForm::Absolute) {
+		set_loaded_tempo(document.master_params, song_read, document.transport);
+	}
 	const Value* layers = song->find("paramLayers");
 	const std::string* layers_text = text_of(layers);
 	if (params.out_of_memory) {
