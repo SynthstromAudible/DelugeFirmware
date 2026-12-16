@@ -15,7 +15,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -59,7 +59,7 @@ std::vector<std::string> keys(const Value& map) {
 describe note_schema("a note row's notes in the clean format", ${
 	it("round-trip every field, the packed ones in their parts", _ {
 		const DocNoteRow row = row_with_notes();
-		const auto back = sch::decode(kRowSchema, *parseJson(write_json(sch::encode(kRowSchema, row))));
+		const auto back = sch::decode(kRowSchema, *parse_json(write_json(sch::encode(kRowSchema, row))));
 		expect(back).to_have_value();
 		expect(back->value.notes).to_equal(row.notes);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
@@ -79,7 +79,7 @@ describe note_schema("a note row's notes in the clean format", ${
 	});
 
 	it("clamp a probability past its range, keep a fill whose word is unknown, and give a missing field a new note's", _ {
-		const auto back = sch::decode(kRowSchema, *parseJson(R"({"notes": [{"probability": 30, "fill": "sometimes"}]})"));
+		const auto back = sch::decode(kRowSchema, *parse_json(R"({"notes": [{"probability": 30, "fill": "sometimes"}]})"));
 		expect(int{back->value.notes[0].probability}).to_equal(kProbabilityValueCount);
 		expect(int{back->value.notes[0].fill}).to_equal(0);
 		expect(back->value.notes[0].length).to_equal(1);
@@ -95,7 +95,7 @@ describe note_schema("a note row's notes in the clean format", ${
 		const Value written = sch::encode(kRowSchema, row);
 		expect(written.find("notes")->items()[0].find("anchor")->str()).to_equal(std::string{"null"}); // derived: absent, as null
 		expect(written.find("notes")->items()[1].find("anchor")->str()).to_equal(std::string{"-1"});
-		const auto back = sch::decode(kRowSchema, *parseJson(write_json(written)));
+		const auto back = sch::decode(kRowSchema, *parse_json(write_json(written)));
 		expect(back->value.notes).to_equal(row.notes);
 	});
 

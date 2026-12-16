@@ -192,8 +192,7 @@ void rebase(DocAutoParam& lane, int32_t baseline) {
 }
 
 /// @brief Take into @p out the baseline of each param @p set holds a lane of, that @p named (whether the owner has
-/// the param) names and @p out has none
-/// of yet: its lane's value as read (over baseline 0).
+/// the param) names and @p out has none of yet: its lane's value as read (over baseline 0).
 void take_params_from(const DocParamManager& set, DocBaselines& out,
                       const std::predicate<plugin::ParamId> auto& named) {
 	for (const std::optional<DocParamSet>& block : set.engine_params) {

@@ -32,9 +32,9 @@
 namespace deluge::project {
 
 /// The first of a sound's two params tables; the instrument says which of its params it holds.
-inline constexpr std::string_view kPatchedParamsTag = "presetPatchedParams";
+inline constexpr std::string_view kFirstBlockParamsTag = "presetPatchedParams";
 /// The second of a sound's params tables, and a kit's or audio track's only one.
-inline constexpr std::string_view kUnpatchedParamsTag = "presetUnpatchedParams";
+inline constexpr std::string_view kRestParamsTag = "presetUnpatchedParams";
 /// A sound's routes' amounts, by route key.
 inline constexpr std::string_view kRouteAmountsTag = "presetPatchCables";
 /// A sound's routes' polarities, by route key.

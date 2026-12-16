@@ -31,9 +31,9 @@ constexpr uint32_t kCcCount = 128;
 constexpr std::string_view kUnipolarWord = "unipolar";
 constexpr std::string_view kBipolarWord = "bipolar";
 
-constexpr std::array<std::string_view, 4> kSoundTags{kPatchedParamsTag, kUnpatchedParamsTag, kRouteAmountsTag,
+constexpr std::array<std::string_view, 4> kSoundTags{kFirstBlockParamsTag, kRestParamsTag, kRouteAmountsTag,
                                                      kRoutePolaritiesTag};
-constexpr std::array<std::string_view, 1> kEffectsTags{kUnpatchedParamsTag};
+constexpr std::array<std::string_view, 1> kEffectsTags{kRestParamsTag};
 constexpr std::array<std::string_view, 1> kMidiTags{kCcValuesTag};
 
 } // namespace

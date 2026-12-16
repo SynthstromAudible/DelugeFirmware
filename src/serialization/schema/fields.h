@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string_view>
@@ -33,6 +34,19 @@ struct MemberOf<Member> {
 
 template <typename View, auto Project>
 using Projected = std::remove_cvref_t<decltype(Project(std::declval<View&>()))>;
+
+/// Never defined: calling it while compiling a descriptor is the error.
+void a_codec_is_made_for_its_member_type();
+
+/// @brief A scalar shape of a member of type @p T with @p codec, refused while compiling when the codec is made for
+/// another type.
+template <typename T>
+[[nodiscard]] constexpr ScalarShape scalar_shape(const ScalarCodec& codec, ScalarRule rule) {
+	if (!codec_fits(codec, &kTypeTag<T>)) {
+		a_codec_is_made_for_its_member_type(); // not constexpr: a compile error
+	}
+	return {.codec = &codec, .rule = rule, .type = &kTypeTag<T>};
+}
 
 } // namespace detail
 
@@ -100,9 +114,8 @@ template <typename ConstView, typename View, auto Project>
 /// @return The field.
 template <auto Member>
 [[nodiscard]] constexpr FieldDesc scalar_with(std::string_view key, const ScalarCodec& codec, ScalarRule rule) {
-	return {.key = key,
-	        .access = kMemberAccess<Member>,
-	        .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<MemberType<Member>>}};
+	return {
+	    .key = key, .access = kMemberAccess<Member>, .shape = detail::scalar_shape<MemberType<Member>>(codec, rule)};
 }
 
 /// @brief A scalar field a projection names, with its own codec.
@@ -117,7 +130,7 @@ template <typename ConstView, typename View, auto Project>
 [[nodiscard]] constexpr FieldDesc scalar_with_at(std::string_view key, const ScalarCodec& codec, ScalarRule rule) {
 	return {.key = key,
 	        .access = kProjectedAccess<ConstView, View, Project>,
-	        .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<detail::Projected<View, Project>>}};
+	        .shape = detail::scalar_shape<detail::Projected<View, Project>>(codec, rule)};
 }
 
 /// @brief A nested record field.
@@ -263,7 +276,7 @@ template <typename T>
 /// @return The field.
 template <typename T>
 [[nodiscard]] constexpr FieldDesc value_with(const ScalarCodec& codec, ScalarRule rule) {
-	return {.key = {}, .access = kSelf, .shape = ScalarShape{.codec = &codec, .rule = rule, .type = &kTypeTag<T>}};
+	return {.key = {}, .access = kSelf, .shape = detail::scalar_shape<T>(codec, rule)};
 }
 
 /// @brief A list item or optional value that is a record.
@@ -287,15 +300,42 @@ template <typename T>
 	return {.key = {}, .access = kSelf, .shape = PluginShape{.ops = &ops}};
 }
 
+namespace detail {
+
+/// Never defined: calling it while compiling a descriptor is the error.
+void a_record_holds_one_field_per_key();
+
+/// @brief The keys of @p Fields with their indices, sorted by key.
+template <const auto& Fields>
+[[nodiscard]] consteval auto key_index() {
+	static_assert(std::size(Fields) <= std::numeric_limits<uint16_t>::max(), "a record's fields fit a KeyIndex");
+	std::array<KeyIndex, std::size(Fields)> index{};
+	for (std::size_t i = 0; i < index.size(); ++i) {
+		index[i] = {.key = Fields[i].key, .field = static_cast<uint16_t>(i)};
+	}
+	std::ranges::sort(index, {}, &KeyIndex::key);
+	if (std::ranges::adjacent_find(index, {}, &KeyIndex::key) != index.end()) {
+		a_record_holds_one_field_per_key(); // not constexpr: a compile error
+	}
+	return index;
+}
+
+/// @brief The key index of @p Fields, in static storage for a descriptor's span.
+template <const auto& Fields>
+inline constexpr auto kKeyIndex = key_index<Fields>();
+
+} // namespace detail
+
 /// @brief A record that keeps unknown keys in its member @p ExtrasMember.
 /// @tparam ExtrasMember A pointer to the record's Extras member.
+/// @tparam Fields Its fields, in the order written.
 /// @param name The record's name, as the schema lock records it.
-/// @param fields Its fields, in the order written.
 /// @return The record's descriptor.
-template <auto ExtrasMember>
-[[nodiscard]] constexpr RecordDesc open_record(std::string_view name, std::span<const FieldDesc> fields) {
+template <auto ExtrasMember, const auto& Fields>
+[[nodiscard]] constexpr RecordDesc open_record(std::string_view name) {
 	return {.name = name,
-	        .fields = fields,
+	        .fields = Fields,
+	        .by_key = detail::kKeyIndex<Fields>,
 	        .extras = [](const void* record) -> const Extras* {
 		        return static_cast<const Extras*>(kMemberAccess<ExtrasMember>.get(record));
 	        },
@@ -308,13 +348,14 @@ template <auto ExtrasMember>
 /// @tparam ConstView The object the field is read from.
 /// @tparam View The object the field is written into.
 /// @tparam Project The projection naming the member (see this file's note).
+/// @tparam Fields Its fields, in the order written.
 /// @param name The record's name, as the schema lock records it.
-/// @param fields Its fields, in the order written.
 /// @return The record's descriptor.
-template <typename ConstView, typename View, auto Project>
-[[nodiscard]] constexpr RecordDesc open_record_at(std::string_view name, std::span<const FieldDesc> fields) {
+template <typename ConstView, typename View, auto Project, const auto& Fields>
+[[nodiscard]] constexpr RecordDesc open_record_at(std::string_view name) {
 	return {.name = name,
-	        .fields = fields,
+	        .fields = Fields,
+	        .by_key = detail::kKeyIndex<Fields>,
 	        .extras = [](const void* record) -> const Extras* {
 		        return static_cast<const Extras*>(kProjectedAccess<ConstView, View, Project>.get(record));
 	        },
@@ -324,11 +365,13 @@ template <typename ConstView, typename View, auto Project>
 }
 
 /// @brief A record that drops unknown keys (an address or identity type).
+/// @tparam Fields Its fields, in the order written.
 /// @param name The record's name, as the schema lock records it.
-/// @param fields Its fields, in the order written.
 /// @return The record's descriptor.
-[[nodiscard]] constexpr RecordDesc closed_record(std::string_view name, std::span<const FieldDesc> fields) {
-	return {.name = name, .fields = fields, .extras = nullptr, .extras_mut = nullptr};
+template <const auto& Fields>
+[[nodiscard]] constexpr RecordDesc closed_record(std::string_view name) {
+	return {
+	    .name = name, .fields = Fields, .by_key = detail::kKeyIndex<Fields>, .extras = nullptr, .extras_mut = nullptr};
 }
 
 /// @brief The fields of @p parts, one after another.

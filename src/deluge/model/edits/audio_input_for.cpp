@@ -17,18 +17,18 @@ void audioInputChannelFor(::AudioOutput& output, AudioInputChannel channel) {
 		return;
 	}
 	audioInputSettingFor(output, "inputChannel",
-	                     serialization::Value::makeScalar(std::string{project::kInputChannelWords[index]}));
+	                     serialization::Value::make_text(std::string{project::kInputChannelWords[index]}));
 }
 
 void audioInputSourceFor(::AudioOutput& output, ::Output* source) {
 	const int64_t id = source != nullptr && source->id() ? int64_t{*source->id()} : -1;
-	audioInputSettingFor(output, "outputRecordingFrom", serialization::Value::makeNumber(id));
+	audioInputSettingFor(output, "outputRecordingFrom", serialization::Value::make_integer(id));
 }
 
 void audioModeFor(::AudioOutput& output, AudioOutputMode mode) {
 	audioInputSettingFor(
 	    output, "mode",
-	    serialization::Value::makeScalar(std::string{project::kAudioModeWords[util::to_underlying(mode)]}));
+	    serialization::Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(mode)]}));
 }
 
 void scrollAudioModeFor(::AudioOutput& output, int32_t offset) {

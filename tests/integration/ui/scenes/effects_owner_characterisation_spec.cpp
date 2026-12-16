@@ -60,7 +60,7 @@ const deluge::effects::EffectStates& effectsOf(deluge::model::LaneOwner owner) {
 void setSongStutterQuantized(Song& song, bool quantized) {
 	deluge::edits::Context ctx{song, song.project};
 	deluge::edits::SetEffectSetting edit{project::ChainAddress{.kind = project::ChainAddress::Kind::SONG},
-	                                     "stutter/quantized", Value::makeNumber(quantized ? 1 : 0)};
+	                                     "stutter/quantized", Value::make_integer(quantized ? 1 : 0)};
 	(void)deluge::edits::apply(ctx, edit);
 }
 
@@ -138,14 +138,14 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 				return setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, &kit, f.clip,
 				                                                      &f.clip->paramManager);
 			};
-			deluge::edits::changeEffect(*f.song, &kit, "stutter/useSongStutter", Value::makeNumber(0));
-			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::makeNumber(1));
+			deluge::edits::changeEffect(*f.song, &kit, "stutter/useSongStutter", Value::make_integer(0));
+			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::make_integer(1));
 			expect(middleShown(stack())).to_be_false();
 			{
 				UiMode stuttering{UI_MODE_STUTTERING};
 				expect(middleShown(stack())).to_be_true();
 			}
-			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::makeNumber(0));
+			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::make_integer(0));
 			expect(middleShown(stack())).to_be_true();
 			spec::make_current(nullptr);
 		});
@@ -159,8 +159,8 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 				return setupModelStackWithThreeMainThingsButNoNoteRow(memory, f.song, &synth, f.clip,
 				                                                      &f.clip->paramManager);
 			};
-			deluge::edits::changeEffect(*f.song, &synth, "stutter/useSongStutter", Value::makeNumber(1));
-			deluge::edits::changeEffect(*f.song, &synth, "stutter/quantized", Value::makeNumber(0));
+			deluge::edits::changeEffect(*f.song, &synth, "stutter/useSongStutter", Value::make_integer(1));
+			deluge::edits::changeEffect(*f.song, &synth, "stutter/quantized", Value::make_integer(0));
 			setSongStutterQuantized(*f.song, true);
 			expect(middleShown(stack())).to_be_false();
 			setSongStutterQuantized(*f.song, false);
@@ -175,7 +175,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
-			                            Value::makeScalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = loose->synth->core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -190,7 +190,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			LooseSynth* loose = makeLooseSynth();
 			deluge::edits::changeEffect(*f.song, loose->synth, "delay/type",
-			                            Value::makeScalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Off))));
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* feedback = looseParam(*f.song, *loose, params::GLOBAL_DELAY_FEEDBACK, memory);
@@ -210,7 +210,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 			deluge::edits::changeEffect(*f.song, &synth, "delay/type",
-			                            Value::makeScalar(std::string(deluge::effects::to_string(
+			                            Value::make_text(std::string(deluge::effects::to_string(
 			                                deluge::effects::DelayType::Digital))));
 			const std::size_t before = synth.core().delay().reserve();
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -241,8 +241,8 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::SongFixture f = spec::make_kit_song();
 			spec::make_current(f.song);
 			auto& kit = *static_cast<Kit*>(f.instrument);
-			deluge::edits::changeEffect(*f.song, &kit, "stutter/useSongStutter", Value::makeNumber(0));
-			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::makeNumber(1));
+			deluge::edits::changeEffect(*f.song, &kit, "stutter/useSongStutter", Value::make_integer(0));
+			deluge::edits::changeEffect(*f.song, &kit, "stutter/quantized", Value::make_integer(1));
 			UnpatchedParamSet* unpatched = f.clip->paramManager.getUnpatchedParamSet();
 			const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20);
 			setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
@@ -273,7 +273,7 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::SongFixture f = spec::make_synth_song();
 			spec::make_current(f.song);
 			auto& synth = *static_cast<SoundInstrument*>(f.instrument);
-			deluge::edits::changeEffect(*f.song, &synth, "stutter/useSongStutter", Value::makeNumber(0));
+			deluge::edits::changeEffect(*f.song, &synth, "stutter/useSongStutter", Value::make_integer(0));
 			UiMode pressed{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
 			expect(deluge::bridge::stutterAt(*f.song, instrumentAddress(f), true)).to_be_true();
 			expect(f.song->live.stutter.isStuttering(synth.core())).to_be_true();
@@ -328,10 +328,10 @@ describe effects_owner_characterisation("the effects owners, through the paths t
 			spec::make_current(f.song);
 			AudioOutput* source = f.output;
 			AudioOutput* clone = f.song->createNewAudioOutput();
-			deluge::edits::changeEffect(*f.song, source, "lpfMode", Value::makeScalar("SVF_Notch"));
-			deluge::edits::changeEffect(*f.song, source, "delay/pingPong", Value::makeNumber(0));
-			deluge::edits::changeEffect(*f.song, source, "stutter/reverse", Value::makeNumber(1));
-			deluge::edits::changeEffect(*f.song, source, "audioCompressor/ratio", Value::makeNumber(7 << 24));
+			deluge::edits::changeEffect(*f.song, source, "lpfMode", Value::make_text("SVF_Notch"));
+			deluge::edits::changeEffect(*f.song, source, "delay/pingPong", Value::make_integer(0));
+			deluge::edits::changeEffect(*f.song, source, "stutter/reverse", Value::make_integer(1));
+			deluge::edits::changeEffect(*f.song, source, "audioCompressor/ratio", Value::make_integer(7 << 24));
 			deluge::edits::changeView(source, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth)); // not the default, so a clone that skips the view shows
 			source->effectsOwner()->knobs->loaded.emplace_back();
 			const deluge::effects::CompressorState compressor = effectsOf(clone).compressor;

@@ -44,7 +44,7 @@ std::array<uint8_t, 156> patchBytes() {
 
 /// The sound an XML document holds, decoded into a new synth's state; none when it does not read.
 std::optional<SoundState> fromXml(const std::string& xml) {
-	auto doc = deluge::serialization::parseXml(xml);
+	auto doc = deluge::serialization::parse_xml(xml);
 	SoundState state;
 	if (!doc || !decode(*doc->find("sound"), state, kNewSong)) {
 		return std::nullopt;
@@ -139,7 +139,7 @@ describe dx7_mode("a sound in DX7 mode", ${
 		std::optional<SoundState> state = fromXml(dx7Sound());
 		expect(state.has_value()).to_equal(true);
 		const std::vector<std::string_view> changed =
-		    write_setting(*state, "dx7/cents", deluge::serialization::Value::makeNumber(-9));
+		    write_setting(*state, "dx7/cents", deluge::serialization::Value::make_integer(-9));
 		expect(changed.size()).to_equal(size_t{1});
 		expect(std::string{changed.empty() ? std::string_view{} : changed.front()}).to_equal(std::string{"dx7"});
 		expect(int{dx7_pitch(*state).tuning.cents}).to_equal(-9);

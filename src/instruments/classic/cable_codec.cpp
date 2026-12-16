@@ -57,7 +57,7 @@ std::string_view text(const Value* node) {
 [[nodiscard]] bool decode_depth_controllers(const Value& depth_controlled_by, size_t first, size_t limit,
                                             std::vector<CableState>& cables, const AmountTest& contains_something) {
 	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
-		if (nested.name != "patchCable" || !nested.node->isMap()) {
+		if (nested.name != "patchCable" || !nested.node->is_map()) {
 			continue;
 		}
 		if (cables.size() >= limit) {
@@ -181,7 +181,7 @@ bool decode_cable_entry(const Value& node, std::vector<CableState>& cables, cons
 DecodedCables decode_cable_set(const Value& patch_cables, const AmountTest& contains_something) {
 	DecodedCables decoded;
 	for (const serialization::NamedChild& entry : serialization::children(patch_cables)) {
-		const bool cable = entry.name == "patchCable" && entry.node->isMap();
+		const bool cable = entry.name == "patchCable" && entry.node->is_map();
 		if (decoded.cables.size() >= kMaxCables) {
 			// Full: a further cable is left out, and the load says so
 			decoded.over_limit = decoded.over_limit || cable;
@@ -243,16 +243,16 @@ namespace {
 
 /// @brief A boxed `patchCable` item holding @p cable.
 serialization::Value boxed_cable(serialization::Value cable) {
-	serialization::Value item = serialization::Value::makeMap();
+	serialization::Value item = serialization::Value::make_map();
 	item.set("patchCable", std::move(cable));
 	return item;
 }
 
 /// @brief A depth-controlling cable's members: its source, its polarity and its `amount`.
 serialization::Value controller_cable(PatchSource source, Polarity polarity, const serialization::Value& amount) {
-	serialization::Value cable = serialization::Value::makeMap();
-	cable.set("source", serialization::Value::makeScalar(std::string{to_string(source)}));
-	cable.set("polarity", serialization::Value::makeScalar(std::string{to_string(polarity)}));
+	serialization::Value cable = serialization::Value::make_map();
+	cable.set("source", serialization::Value::make_text(std::string{to_string(source)}));
+	cable.set("polarity", serialization::Value::make_text(std::string{to_string(polarity)}));
 	cable.set("amount", amount);
 	return cable;
 }
@@ -270,22 +270,22 @@ serialization::Value encode_cable_list(std::span<const plugin::ParamId> depths, 
 		                  .polarity = static_cast<Polarity>(polarities[c]),
 		                  .amount = &amounts[c]});
 	}
-	serialization::Value list = serialization::Value::makeArray();
+	serialization::Value list = serialization::Value::make_array();
 	for (const EncodedCable& encoded : encode_cables(states)) {
-		serialization::Value cable = serialization::Value::makeMap();
-		cable.set("source", serialization::Value::makeScalar(std::string{to_string(encoded.route.source)}));
+		serialization::Value cable = serialization::Value::make_map();
+		cable.set("source", serialization::Value::make_text(std::string{to_string(encoded.route.source)}));
 		const plugin::ParamInfo* destination = plugin::find_param(kParams, encoded.route.destination);
-		cable.set("destination", serialization::Value::makeScalar(
+		cable.set("destination", serialization::Value::make_text(
 		                             std::string{destination != nullptr ? destination->file_name : "none"}));
 		if (encoded.absent) {
-			cable.set("absent", serialization::Value::makeScalar("1"));
+			cable.set("absent", serialization::Value::make_text("1"));
 		}
 		else {
-			cable.set("polarity", serialization::Value::makeScalar(std::string{to_string(encoded.polarity)}));
+			cable.set("polarity", serialization::Value::make_text(std::string{to_string(encoded.polarity)}));
 			cable.set("amount", amounts[encoded.record]);
 		}
 		if (!encoded.depth_controllers.empty()) {
-			serialization::Value controllers = serialization::Value::makeArray();
+			serialization::Value controllers = serialization::Value::make_array();
 			for (const EncodedCable::Controller& controller : encoded.depth_controllers) {
 				controllers.append(
 				    boxed_cable(controller_cable(controller.source, controller.polarity, amounts[controller.record])));

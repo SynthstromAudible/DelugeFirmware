@@ -65,8 +65,8 @@ describe sound_routing_codec("a sound's routing in its element", ${
 	});
 
 	it("reads an element that holds neither entry as no send and no MIDI output", _ {
-		Value element = Value::makeMap();
-		element.set("mode", Value::makeScalar("fm"));
+		Value element = Value::make_map();
+		element.set("mode", Value::make_text("fm"));
 		expect(decode_routing(element)).to_equal(SoundRouting{});
 	});
 
@@ -76,14 +76,14 @@ describe sound_routing_codec("a sound's routing in its element", ${
 			for (const SoundRouting& routing : routings()) {
 				const Value host = encode_routing(routing);
 				const instrument::SoundPieces placed = instrument::encode_pieces(sound, {}, std::nullopt, &host);
-				Value head = Value::makeMap();
+				Value head = Value::make_map();
 				for (const auto& [key, value] : own.head.entries()) {
 					head.set(key, value);
 					if (key == "voicePriority" && routing.side_chain_send != 0) {
 						head.set("sideChainSend", *host.find("sideChainSend"));
 					}
 				}
-				Value midi_output = Value::makeMap();
+				Value midi_output = Value::make_map();
 				midi_output.set("midiOutput", *host.find("midiOutput"));
 				instrument::SoundPieces want = own;
 				want.head = head;

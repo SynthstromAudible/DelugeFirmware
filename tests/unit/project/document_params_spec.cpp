@@ -28,8 +28,8 @@
 using namespace deluge::project;
 namespace classic = deluge::instruments::classic;
 using deluge::plugin::ParamId;
-using deluge::serialization::parseJson;
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_json;
+using deluge::serialization::parse_xml;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 
@@ -37,7 +37,7 @@ namespace {
 
 /// @brief @p xml read as a song, as the firmware's reader takes it, inside no write scope (the decode opens its own).
 SongDocument decoded(const std::string& xml) {
-	auto root = parseXml(xml);
+	auto root = parse_xml(xml);
 	return *decode_song(*root, SongSource::MainXml, test::test_plugins());
 }
 
@@ -79,9 +79,9 @@ constexpr std::array<std::string_view, 5> kLayeredSaves{
 
 /// @brief The param members (param_members) the document @p name decodes to writes.
 Value written_members(std::string_view name) {
-	const auto root = parseJson(layered_save(name));
+	const auto root = parse_json(layered_save(name));
 	const auto song = decode_song(*root, SongSource::NextJson, test::test_plugins());
-	return param_members(*parseJson(write_json(encode_song(*song, "c2.0.0", test::test_plugins()))));
+	return param_members(*parse_json(write_json(encode_song(*song, "c2.0.0", test::test_plugins()))));
 }
 
 constexpr ParamId kVolume = classic::param::kVolumePostFX;
@@ -245,7 +245,7 @@ describe document_params("a decoded song's and preset's param state", ${
 	});
 
 	it("holds a kit preset's drums' sets under each drum, over no baseline", _ {
-		auto root = parseXml(R"(<kit><soundSources><sound name="A"><defaultParams lpfFrequency="7"/></sound>)"
+		auto root = parse_xml(R"(<kit><soundSources><sound name="A"><defaultParams lpfFrequency="7"/></sound>)"
 		                     R"(<sound name="B"><defaultParams lpfFrequency="8"/></sound></soundSources></kit>)");
 		const auto preset = decode_preset(*root, test::test_plugins(), 1);
 		expect(preset.has_value()).to_be_true();
@@ -264,7 +264,7 @@ describe document_params("a decoded song's and preset's param state", ${
 	});
 
 	it("holds a MIDI preset's CC values as its clipless set's lanes, a channel-mode number none", _ {
-		auto root = parseXml(R"(<midi channel="1"><presetMidiValues p74="30" p1="-5" p120="9"/></midi>)");
+		auto root = parse_xml(R"(<midi channel="1"><presetMidiValues p74="30" p1="-5" p120="9"/></midi>)");
 		const auto preset = decode_preset(*root, test::test_plugins(), 1);
 		expect(preset.has_value()).to_be_true();
 		if (!preset || preset->output_order.empty()) {
@@ -296,9 +296,9 @@ describe document_params("a decoded song's and preset's param state", ${
 
 	it("writes paramLayers 2 and each owner's baseline tags, as the firmware saves them", _ {
 		const Value members = written_members("SYNTH_LAYERED.json");
-		const Value saved = param_members(*parseJson(layered_save("SYNTH_LAYERED.json")));
+		const Value saved = param_members(*parse_json(layered_save("SYNTH_LAYERED.json")));
 		const Value* layers = members.find("paramLayers");
-		expect(layers != nullptr && layers->isScalar() ? layers->str() : std::string{"none"}).to_equal(std::string{"2"});
+		expect(layers != nullptr && layers->is_scalar() ? layers->str() : std::string{"none"}).to_equal(std::string{"2"});
 		for (const char* tag : {"instruments[0].sound.presetPatchedParams", "instruments[0].sound.presetUnpatchedParams"}) {
 			expect(members.find(tag) != nullptr ? write_json(*members.find(tag)) : std::string{"none"})
 			    .to_equal(write_json(*saved.find(tag)));

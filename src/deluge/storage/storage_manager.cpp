@@ -407,7 +407,7 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 	else if (updateFileName) {
 		// The record must hold the RESOLVED path this call computed, not just the native cache.
 		deluge::edits::trackSettingFor(*midiInstrument, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{fileName->c_str()}));
+		                               deluge::serialization::Value::make_text(std::string{fileName->c_str()}));
 	}
 
 	return Error::NONE;

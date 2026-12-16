@@ -35,7 +35,7 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 /// A cable's amount, as the app's bridge reads it (cable_bridge's amountOf): a layered lane (our JSON), #5425's layered
 /// string (its clip value over no baseline), or a value as the firmware has always saved it.
 inline DocAutoParam amount_of(const serialization::Value& leaf, int32_t up_to) {
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return decode_layered_lane(leaf, up_to).value_or(DocAutoParam{});
 	}
 	if (const std::string* text = serialization::text_of(&leaf); text != nullptr && is_layered_string(*text)) {
@@ -53,7 +53,7 @@ inline DocAutoParam amount_of(const serialization::Value& leaf, int32_t up_to) {
 
 /// Whether a cable's amount holds something, as the app's bridge judges it (cable_bridge's containsSomething).
 inline bool holds_something(const serialization::Value& leaf, int32_t up_to) {
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return true;
 	}
 	const DocAutoParam amount = amount_of(leaf, up_to);

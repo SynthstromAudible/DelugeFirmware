@@ -41,7 +41,7 @@ struct Fake {
 		return {.id = plugin::PluginId{"test.fake"}, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& /*state*/, const plugin::CodecContext& /*context*/) {
-		return serialization::Value::makeMap();
+		return serialization::Value::make_map();
 	}
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& /*value*/, State& /*out*/,
 	                                                      const plugin::CodecContext& /*context*/) {

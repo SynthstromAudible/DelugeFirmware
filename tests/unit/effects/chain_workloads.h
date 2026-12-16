@@ -159,12 +159,12 @@ inline fx::EffectStates settings(const Workload& w) {
 	           .sync_type = deluge::plugin::SyncType::Even,
 	           .sync_level = deluge::plugin::SyncLevel::None};
 	s.stutter = {.use_song_stutter = false, .quantized = false, .reversed = false, .ping_pong = false};
-	s.compressor = {.attack = 10 << 24,
-	                .release = 20 << 24,
-	                .threshold = 0x30000000,
-	                .ratio = 64 << 24,
-	                .sidechain_hpf = 0,
-	                .blend = 0x7FFFFFFF};
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(10 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(20 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(0x30000000),
+	                .ratio = deluge::dsp::Q<31>::from_raw(64 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(0),
+	                .blend = deluge::dsp::Q<31>::from_raw(0x7FFFFFFF)};
 	s.sidechain = {.attack = 327244,
 	               .release = 992,
 	               .sync_type = deluge::plugin::SyncType::Even,

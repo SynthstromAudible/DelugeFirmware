@@ -89,6 +89,21 @@ struct DecodedBaselines {
 	bool operator==(const DecodedBaselines&) const = default;
 };
 
+/// @brief How one element's baseline tags name what they hold.
+struct BaselineTagNames {
+	const plugin::ParamNaming* naming;                                ///< its params' names; null: none read
+	std::optional<plugin::ParamId> (*route_of_key)(std::string_view); ///< its routes' names; null: none read
+};
+
+/// @brief Read one baseline tag's map, as the firmware's reader takes it (see decode_baselines).
+/// @param tag   The tag (project/baseline_names.h).
+/// @param map   Its map.
+/// @param names How the element names its params and routes.
+/// @param table Where the values go.
+/// @param named What the tag names, for take_baselines' rules on #5425's songs.
+void read_baseline_tag(std::string_view tag, const serialization::Value& map, const BaselineTagNames& names,
+                       DocBaselines& table, NamedBaselines& named);
+
 /// @brief Read the baseline tags (project/baseline_names.h) @p element holds for @p holder, as the firmware's reader
 /// takes them: a param by its file name in @p naming, a route by @p route_of_key, a CC by its `p` key. A value that is
 /// no whole decimal int32, and a name that names nothing, are passed over; a polarity word other than `unipolar` is

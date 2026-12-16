@@ -33,7 +33,7 @@ namespace deluge::bridge {
 deluge::project::DocAutoParam amountOf(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos,
                                        Error* failure) {
 	// A song saving param layers saves an amount as its layered lane, its offset from its route's baseline
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return deluge::project::decode_layered_lane(leaf, readAutomationUpToPos)
 		    .value_or(deluge::project::DocAutoParam{});
 	}
@@ -85,7 +85,7 @@ std::vector<deluge::project::DocCable> decodeCableList(const deluge::serializati
 }
 
 bool containsSomething(const deluge::serialization::Value& leaf, int32_t readAutomationUpToPos) {
-	if (leaf.isMap()) {
+	if (leaf.is_map()) {
 		return true; // a layered amount is an offset from its route's baseline: its cable is kept as saved
 	}
 	const deluge::project::DocAutoParam amount = amountOf(leaf, readAutomationUpToPos);

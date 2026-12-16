@@ -32,7 +32,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -42,7 +42,7 @@ namespace {
 /// @p value through JSON text and back.
 template <typename T>
 auto json_round_trip(const sch::Schema<T>& schema, const T& value) {
-	return sch::decode(schema, *parseJson(write_json(sch::encode(schema, value))));
+	return sch::decode(schema, *parse_json(write_json(sch::encode(schema, value))));
 }
 
 /// The JSON of @p node, as written, without the final newline.
@@ -59,7 +59,7 @@ std::string json_of(const Value* node) {
 
 /// @p text as json_of writes it.
 std::string json(std::string_view text) {
-	const auto parsed = parseJson(text);
+	const auto parsed = parse_json(text);
 	return parsed ? json_of(&*parsed) : std::string{"(not JSON)"};
 }
 
@@ -105,7 +105,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 	});
 
 	it("clamps a channel outside 1 to 16 and notes a word a field does not take, and loads", _ {
-		const auto mappings = sch::decode(kMidiMappingsSchema, *parseJson(R"({"bindings": [
+		const auto mappings = sch::decode(kMidiMappingsSchema, *parse_json(R"({"bindings": [
 		    {"control": {"type": "cc", "channel": 17, "number": 74},
 		     "target": {"kind": "command", "command": "play"}}]})"));
 		expect(mappings).to_have_value();
@@ -114,7 +114,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 
 		// A follow channel is a channel or a zone; "follow" names no channel there
 		const auto follow =
-		    sch::decode(kMidiFollowSchema, *parseJson(R"({"channels": {"a": {"channel": "follow", "device": null}}})"));
+		    sch::decode(kMidiFollowSchema, *parse_json(R"({"channels": {"a": {"channel": "follow", "device": null}}})"));
 		expect(follow).to_have_value();
 		expect(follow.has_value() ? follow->report.notes.size() : std::size_t{99}).to_equal(std::size_t{1});
 		expect(follow.has_value() ? follow->value.channels[0] : std::nullopt)
@@ -161,7 +161,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 	});
 
 	it("keeps keys a newer firmware wrote in every record but an identity", _ {
-		const auto mappings = sch::decode(kMidiMappingsSchema, *parseJson(R"({"bindings": [{
+		const auto mappings = sch::decode(kMidiMappingsSchema, *parse_json(R"({"bindings": [{
 		    "control": {"type": "cc", "channel": 1, "number": 74, "resolution": 14},
 		    "target": {"kind": "command", "command": "play"}, "curve": "exp"}]})"));
 		expect(mappings).to_have_value();
@@ -170,7 +170,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 		expect(json_of(binding.find("curve"))).to_equal(json(R"("exp")"));
 		expect(json_of(binding.find("control")->find("resolution"))).to_equal(json("14"));
 
-		const auto device = sch::decode(kMidiDeviceSettingsSchema, *parseJson(R"({"device": {"kind": "din"},
+		const auto device = sch::decode(kMidiDeviceSettingsSchema, *parse_json(R"({"device": {"kind": "din"},
 		    "connection": {"thru": true, "mpeBendRange": 48}, "zones": {"in": {"lowerMembers": 3, "bendRange": 2},
 		    "out": {}, "fallback": "lower"}})"));
 		expect(device).to_have_value();
@@ -179,7 +179,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 		expect(json_of(d.find("zones")->find("in")->find("bendRange"))).to_equal(json("2"));
 		expect(json_of(d.find("zones")->find("fallback"))).to_equal(json(R"("lower")"));
 
-		const auto follow = sch::decode(kMidiFollowSchema, *parseJson(R"({
+		const auto follow = sch::decode(kMidiFollowSchema, *parse_json(R"({
 		    "channels": {"a": {"channel": 1, "device": null, "priority": 2}},
 		    "feedback": {"channel": "a", "automation": "low", "filter": false, "rate": 5}})"));
 		expect(follow).to_have_value();
@@ -189,7 +189,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 	});
 
 	it("drops a binding of an unknown target kind, and unsets a follow channel of an unknown device kind", _ {
-		const auto mappings = sch::decode(kMidiMappingsSchema, *parseJson(R"({"bindings": [
+		const auto mappings = sch::decode(kMidiMappingsSchema, *parse_json(R"({"bindings": [
 		    {"control": {"type": "cc", "channel": 1, "number": 74}, "target": {"kind": "scene", "scene": 3}},
 		    {"control": {"type": "cc", "channel": 1, "number": 75}, "target": {"kind": "command", "command": "play"}}]})"));
 		expect(mappings).to_have_value();
@@ -198,7 +198,7 @@ describe midi_settings_schema("the MIDI settings documents' schemas", ${
 		expect(mappings.has_value() ? mappings->report.notes : std::vector<sch::LoadNote>{})
 		    .to_equal(std::vector<sch::LoadNote>{{.kind = sch::LoadNote::Kind::UnknownKindDropped, .path = "bindings/0"}});
 
-		const auto follow = sch::decode(kMidiFollowSchema, *parseJson(R"({"channels": {
+		const auto follow = sch::decode(kMidiFollowSchema, *parse_json(R"({"channels": {
 		    "a": {"channel": 1, "device": {"kind": "bluetooth"}}, "b": {"channel": 2, "device": null}}})"));
 		expect(follow).to_have_value();
 		expect(follow.has_value() ? follow->value.channels[0] : FollowChannel{}).to_equal(std::optional<FollowChannel>{});

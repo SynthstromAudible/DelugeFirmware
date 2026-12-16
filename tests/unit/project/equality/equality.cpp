@@ -112,7 +112,10 @@ std::string set_difference(const DocParamManager& a, const DocParamManager& b) {
 	if (!(a.cable_depths == b.cable_depths)) {
 		return std::format("cable depths ({} became {})", a.cable_depths.size(), b.cable_depths.size());
 	}
-	return std::format("CCs ({} became {})", a.midi_params.size(), b.midi_params.size());
+	if (!(a.midi_params == b.midi_params)) {
+		return std::format("CCs ({} became {})", a.midi_params.size(), b.midi_params.size());
+	}
+	return "kept entries";
 }
 
 /// The name of @p owner in a difference.
@@ -261,7 +264,7 @@ bool is_param_member(std::string_view key) {
 /// Add @p element's param members to @p out, each under @p at and its key, but @p skip.
 void collect_members(const serialization::Value& element, const std::string& at, serialization::Value& out,
                      std::string_view skip = {}) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : element.entries()) {
@@ -273,12 +276,12 @@ void collect_members(const serialization::Value& element, const std::string& at,
 
 /// Call @p visit with each boxed item of @p list: its place, its element name and its element.
 void each_item(const serialization::Value* list, const auto& visit) {
-	if (list == nullptr || !list->isArray()) {
+	if (list == nullptr || !list->is_array()) {
 		return;
 	}
 	for (size_t i = 0; i < list->items().size(); ++i) {
 		const serialization::Value& item = list->items()[i];
-		if (item.isMap() && item.entries().size() == 1) {
+		if (item.is_map() && item.entries().size() == 1) {
 			visit(i, item.entries().front().first, item.entries().front().second);
 		}
 	}
@@ -370,9 +373,9 @@ SongDocument as_saved(SongDocument song) {
 } // namespace
 
 serialization::Value param_members(const serialization::Value& root) {
-	serialization::Value out = serialization::Value::makeMap();
-	const serialization::Value* song = root.isMap() ? root.find("song") : nullptr;
-	if (song == nullptr || !song->isMap()) {
+	serialization::Value out = serialization::Value::make_map();
+	const serialization::Value* song = root.is_map() ? root.find("song") : nullptr;
+	if (song == nullptr || !song->is_map()) {
 		return out;
 	}
 	for (const std::string_view key : {"paramLayers", "songParams"}) {
@@ -397,7 +400,7 @@ serialization::Value param_members(const serialization::Value& root) {
 				          // A melodic row (one with a y) keeps its MPE expression in its own set, which the document
 				          // does not hold
 				          collect_members(row, std::format("{}.noteRows[{}].{}", at, r, row_kind), out,
-				                          row.isMap() && row.find("y") != nullptr ? "expressionData" : "");
+				                          row.is_map() && row.find("y") != nullptr ? "expressionData" : "");
 			          });
 		});
 	}
@@ -405,7 +408,7 @@ serialization::Value param_members(const serialization::Value& root) {
 }
 
 std::expected<void, std::string> check_equality(std::string_view songText, bool isJson, const EqualityFaults& faults) {
-	auto parsed = isJson ? serialization::parseJson(songText) : serialization::parseXml(songText);
+	auto parsed = isJson ? serialization::parse_json(songText) : serialization::parse_xml(songText);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -424,7 +427,7 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 		faults.on_encoded(encoded);
 	}
 	const std::string written = serialization::write_json(encoded);
-	auto reparsed = serialization::parseJson(written);
+	auto reparsed = serialization::parse_json(written);
 	if (!reparsed) {
 		return std::unexpected("its JSON does not parse");
 	}
@@ -454,8 +457,8 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 }
 
 std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto parsedA = aIsJson ? serialization::parseJson(a) : serialization::parseXml(a);
-	auto parsedB = bIsJson ? serialization::parseJson(b) : serialization::parseXml(b);
+	auto parsedA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
+	auto parsedB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
 	if (!parsedA || !parsedB) {
 		return std::unexpected(!parsedA ? "the first does not parse" : "the second does not parse");
 	}
@@ -473,8 +476,8 @@ std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson,
 }
 
 std::expected<void, std::string> compare_trees(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto treeA = aIsJson ? serialization::parseJson(a) : serialization::parseXml(a);
-	auto treeB = bIsJson ? serialization::parseJson(b) : serialization::parseXml(b);
+	auto treeA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
+	auto treeB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
 	if (!treeA || !treeB) {
 		return std::unexpected(!treeA ? "the first does not parse" : "the second does not parse");
 	}

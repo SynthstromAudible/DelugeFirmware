@@ -47,7 +47,7 @@ namespace detail {
 /// @brief Write settings row @p path as the file text @p text, as a file places it: no menu rule, any engine or kind.
 inline void put(instruments::classic::SoundState& state, std::string_view path, std::string_view text) {
 	const std::optional<serialization::Value> value =
-	    instruments::classic::canonical_setting(path, serialization::Value::makeScalar(std::string(text)));
+	    instruments::classic::canonical_setting(path, serialization::Value::make_text(std::string(text)));
 	if (!value || plugin::find_setting(instruments::classic::kSettings, path) == nullptr) {
 		std::fprintf(stderr, "sound_matrix: %.*s takes no %.*s\n", static_cast<int>(path.size()), path.data(),
 		             static_cast<int>(text.size()), text.data());
@@ -190,7 +190,7 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	fx.stutter.use_song_stutter = false;
 	fx.filter.lpf_mode = effects::LpfMode::Off;
 	fx.mod_fx.type = effects::ModFxType::Chorus;
-	fx.compressor.ratio = 7 << 24;
+	fx.compressor.ratio = deluge::dsp::Q<31>::from_raw(7 << 24);
 	states.emplace_back("non-zero", nonzero);
 	return states;
 }

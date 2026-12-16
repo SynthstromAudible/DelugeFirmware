@@ -58,7 +58,7 @@ public:
 			end_group();
 			if (!member.group.empty()) {
 				group_name_ = member.group;
-				group_ = Value::makeMap();
+				group_ = Value::make_map();
 			}
 		}
 		switch (member.space) {
@@ -143,9 +143,9 @@ private:
 
 	const DocParamManager* set_;
 	const SetEncode* how_;
-	Value out_ = Value::makeMap();
+	Value out_ = Value::make_map();
 	std::string_view group_name_;
-	Value group_ = Value::makeMap();
+	Value group_ = Value::make_map();
 };
 
 /// @brief Whether @p lane holds something away from @p neutral: automation, or a value other than it.
@@ -173,7 +173,7 @@ std::optional<Value> encode_expression_data(const DocParamSet& expression, bool 
 			continue;
 		}
 		if (!element) {
-			element = Value::makeMap();
+			element = Value::make_map();
 		}
 		if (held(*lane)) {
 			element->set(std::string{row.name}, encode_layered_lane(*lane, with_nodes));
@@ -186,10 +186,10 @@ std::optional<Value> encode_midi_params(std::span<const DocMidiParam> ccs, bool 
 	if (ccs.empty()) {
 		return std::nullopt;
 	}
-	Value element = Value::makeMap();
+	Value element = Value::make_map();
 	for (const DocMidiParam& cc : ccs) {
-		Value param = Value::makeMap();
-		param.set("cc", cc.cc == kNoCc ? Value::makeScalar("none") : Value::makeNumber(cc.cc));
+		Value param = Value::make_map();
+		param.set("cc", cc.cc == kNoCc ? Value::make_text("none") : Value::make_integer(cc.cc));
 		// The CC entry stays (it is structure); its value only while held
 		if (held(cc.param)) {
 			param.set("value", encode_layered_lane(cc.param, with_nodes));
@@ -211,8 +211,8 @@ void set_tag(Value& into, std::string_view tag, Value members) {
 /// @brief A table's params as @p naming names them, a sound's split into its first block's and the rest.
 void encode_params(const DocBaselines& table, BaselineHolder holder, const plugin::ParamNaming& naming,
                    EncodedBaselines& out) {
-	Value first = Value::makeMap();
-	Value rest = Value::makeMap();
+	Value first = Value::make_map();
+	Value rest = Value::make_map();
 	for (const auto& [id, value] : table.params) {
 		if (value == 0) {
 			continue;
@@ -224,16 +224,16 @@ void encode_params(const DocBaselines& table, BaselineHolder holder, const plugi
 		}
 		const bool first_block = !naming.blocks.empty() && naming.blocks.front().contains(id);
 		Value& tag = holder == BaselineHolder::Sound && first_block ? first : rest;
-		tag.set(std::string{info->file_name}, Value::makeNumber(value));
+		tag.set(std::string{info->file_name}, Value::make_integer(value));
 	}
-	set_tag(out.members, kPatchedParamsTag, std::move(first));
-	set_tag(out.members, kUnpatchedParamsTag, std::move(rest));
+	set_tag(out.members, kFirstBlockParamsTag, std::move(first));
+	set_tag(out.members, kRestParamsTag, std::move(rest));
 }
 
 /// @brief A sound's routes: each nonzero amount, and each polarity other than bipolar, under its route key.
 void encode_routes(const DocBaselines& table, std::string (*route_key)(plugin::ParamId depth), EncodedBaselines& out) {
-	Value amounts = Value::makeMap();
-	Value polarities = Value::makeMap();
+	Value amounts = Value::make_map();
+	Value polarities = Value::make_map();
 	constexpr uint8_t kBipolar = RouteBaseline{}.polarity;
 	constexpr uint8_t kUnipolar = 0;
 	for (const auto& [depth, route] : table.routes) {
@@ -243,10 +243,10 @@ void encode_routes(const DocBaselines& table, std::string (*route_key)(plugin::P
 			continue;
 		}
 		if (route.amount != 0) {
-			amounts.set(key, Value::makeNumber(route.amount));
+			amounts.set(key, Value::make_integer(route.amount));
 		}
 		if (route.polarity != kBipolar) {
-			polarities.set(key, Value::makeScalar(route.polarity == kUnipolar ? "unipolar" : "bipolar"));
+			polarities.set(key, Value::make_text(route.polarity == kUnipolar ? "unipolar" : "bipolar"));
 		}
 	}
 	set_tag(out.members, kRouteAmountsTag, std::move(amounts));
@@ -257,12 +257,12 @@ void encode_routes(const DocBaselines& table, std::string (*route_key)(plugin::P
 
 EncodedBaselines encode_baselines(const DocBaselines& table, BaselineHolder holder, const plugin::ParamNaming* naming,
                                   std::string (*route_key)(plugin::ParamId depth)) {
-	EncodedBaselines out{.members = Value::makeMap(), .unnamed = false};
+	EncodedBaselines out{.members = Value::make_map(), .unnamed = false};
 	if (holder == BaselineHolder::Midi) {
-		Value ccs = Value::makeMap();
+		Value ccs = Value::make_map();
 		for (const auto& [cc, value] : table.ccs) {
 			if (value != 0) {
-				ccs.set(cc_key(cc), Value::makeNumber(value));
+				ccs.set(cc_key(cc), Value::make_integer(value));
 			}
 		}
 		set_tag(out.members, kCcValuesTag, std::move(ccs));

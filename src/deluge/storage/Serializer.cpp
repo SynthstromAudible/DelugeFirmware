@@ -58,7 +58,7 @@ void Serializer::writeValue(const deluge::serialization::Value& /*members*/) {
 void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 	bool sawChild = false;
 	for (const auto& [name, value] : members.entries()) {
-		if (value.isScalar()) {
+		if (value.is_scalar()) {
 			if (sawChild) {
 				FREEZE_WITH_ERROR("SV02");
 				return;
@@ -72,7 +72,7 @@ void XMLSerializer::writeValue(const deluge::serialization::Value& members) {
 }
 
 void XMLSerializer::writeElement(char const* name, const deluge::serialization::Value& value) {
-	if (value.isArray()) {
+	if (value.is_array()) {
 		writeArrayStart(name);
 		for (const auto& item : value.items()) {
 			for (const auto& [itemName, itemValue] : item.entries()) {
@@ -85,7 +85,7 @@ void XMLSerializer::writeElement(char const* name, const deluge::serialization::
 	writeOpeningTagBeginning(name);
 	bool hasChildren = false;
 	for (const auto& [key, member] : value.entries()) {
-		if (member.isScalar()) {
+		if (member.is_scalar()) {
 			writeAttribute(key.c_str(), member.str().c_str());
 		}
 		else {
@@ -98,7 +98,7 @@ void XMLSerializer::writeElement(char const* name, const deluge::serialization::
 	}
 	writeOpeningTagEnd();
 	for (const auto& [key, member] : value.entries()) {
-		if (!member.isScalar()) {
+		if (!member.is_scalar()) {
 			writeElement(key.c_str(), member);
 		}
 	}

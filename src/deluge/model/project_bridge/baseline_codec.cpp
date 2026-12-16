@@ -21,10 +21,8 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "host/chains/naming.h"
-#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/route_key.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -34,6 +32,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baseline_names.h"
+#include "project/param_codec.h"
 #include "project/param_encode.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -41,7 +40,6 @@
 #include "storage/value_tree_deserializer.h"
 
 #include <algorithm>
-#include <charconv>
 #include <string>
 #include <string_view>
 
@@ -53,72 +51,11 @@ using serialization::Value;
 namespace classic = deluge::instruments::classic;
 
 using project::BaselineHolder;
-using project::kCcValuesTag;
-using project::kRouteAmountsTag;
-using project::kRoutePolaritiesTag;
-
-/// @brief The table naming the params of a @p holder element.
-std::span<const plugin::ParamInfo> tableOf(BaselineHolder holder) {
-	if (holder == BaselineHolder::Sound) {
-		return classic::kParams;
-	}
-	return host::chains::kParams;
-}
-
 /// @brief A baseline that changes its param has no name to save it under: the song would reload it as 0 and shift
 /// every clip of its owner by it. Every param and route a baseline is taken for has one, so this is a bug.
 void skippedBaseline() {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		FREEZE_WITH_ERROR("E484");
-	}
-}
-
-/// @brief A scalar's whole decimal int32, or nullopt.
-std::optional<int32_t> intOf(const Value& value) {
-	const std::string* text = serialization::text_of(&value);
-	if (text == nullptr) {
-		return std::nullopt;
-	}
-	int32_t number = 0;
-	const auto [end, error] = std::from_chars(text->data(), text->data() + text->size(), number, 10);
-	if (error != std::errc{} || end != text->data() + text->size()) {
-		return std::nullopt;
-	}
-	return number;
-}
-
-/// @brief Read one baseline tag's map into @p into, recording in @p named what it names.
-void readTag(std::string_view tag, const Value& map, BaselineHolder holder, project::DocBaselines& into,
-             project::NamedBaselines& named) {
-	named.routes = named.routes || tag == kRouteAmountsTag;
-	named.ccs = named.ccs || tag == kCcValuesTag;
-	for (const auto& [name, value] : map.entries()) {
-		if (tag == kRoutePolaritiesTag) {
-			if (const std::optional<plugin::ParamId> route = classic::route_of_key(name)) {
-				const std::string* text = serialization::text_of(&value);
-				into.routes[*route].polarity =
-				    static_cast<uint8_t>(classic::parse_polarity(text != nullptr ? *text : std::string_view{}));
-				named.polarities.push_back(*route);
-			}
-			continue;
-		}
-		const std::optional<int32_t> number = intOf(value);
-		if (!number) {
-			continue;
-		}
-		if (tag == kRouteAmountsTag) {
-			if (const std::optional<plugin::ParamId> route = classic::route_of_key(name)) {
-				into.routes[*route].amount = *number;
-			}
-		}
-		else if (tag == kCcValuesTag) {
-			if (const std::optional<uint8_t> cc = project::cc_of_key(name)) {
-				into.ccs[*cc] = *number;
-			}
-		}
-		else if (const plugin::ParamInfo* info = plugin::find_param(tableOf(holder), name)) {
-			into.params[info->id] = *number;
-		}
 	}
 }
 
@@ -196,8 +133,11 @@ bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, Bas
 	}
 	if (LayeredRead* read = in.layeredRead(); read != nullptr) {
 		const Value* map = storage::treeReaderOf(in).currentValue();
-		if (map != nullptr && map->isMap()) {
-			readTag(tagName, *map, holder, read->by_holder[key], read->named_by_holder[key]);
+		if (map != nullptr && map->is_map()) {
+			const project::BaselineTagNames names{.naming = holder == BaselineHolder::Sound ? &classic::kNaming
+			                                                                                : &host::chains::kNaming,
+			                                      .route_of_key = &classic::route_of_key};
+			project::read_baseline_tag(tagName, *map, names, read->by_holder[key], read->named_by_holder[key]);
 		}
 	}
 	in.exitTag(tagName);

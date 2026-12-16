@@ -15,17 +15,35 @@
 /// A baseline table: `{"params": {name: value}, "routes": {route: {"amount", "polarity"}}, "ccs": [{"cc",
 /// "value"}]}`, a closed record. A zero value is left out, and a route's polarity is written only when unipolar.
 
+#include "project/backed_params.h"
 #include "project/param_automation.h"
 #include "project/schema/plugin_nodes.h"
+#include "project/topology/ids.h"
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <cstdint>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 struct DocBaselines;
 }
 
+namespace deluge::project {
+struct SongDocument;
+} // namespace deluge::project
+
 namespace deluge::project::schema {
+
+struct OutputView;
+struct ConstOutputView;
+struct DrumView;
+struct ConstDrumView;
+struct ClipView;
+struct ConstClipView;
+struct RowView;
+struct ConstRowView;
 
 /// The form a set's and a baseline table's records are written in.
 inline constexpr uint32_t kParamStateVersion = 1;
@@ -44,81 +62,165 @@ inline constexpr uint32_t kParamStateVersion = 1;
 [[nodiscard]] serialization::Value encode_baseline_table(const DocBaselines& table, const plugin::ParamNaming* naming,
                                                          const CodecPlugins& plugins);
 
-/// @name The plugin fields of each record that owns param state; each member is the record's view (or the document).
+/// @brief The sets a kit clip's rows were read with, by drum: placed once the clip's id is known.
+using RowSets = std::vector<std::pair<KitRowId, DocParamManager>>;
+
+/// @brief Place a kit clip's row sets in the document: each its drum's set in the clip.
+/// @param sets The document's sets over an owner.
+/// @param clip The clip's id.
+/// @param rows The sets its rows were read with.
+void place_row_sets(BackedParams& sets, uint32_t clip, RowSets rows);
+
+/// @name The plugin fields of each record that owns param state, over the record's view (or the document)
 /// @{
-[[nodiscard]] bool song_params_held(const void* member);
-void write_song_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_song_params(void* member, const serialization::Value& node,
-                                               sch::WalkContext& context);
-[[nodiscard]] bool output_params_held(const void* member);
-void write_output_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_output_params(void* member, const serialization::Value& node,
-                                                 sch::WalkContext& context);
-[[nodiscard]] bool output_baselines_held(const void* member);
-void write_output_baselines(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_output_baselines(void* member, const serialization::Value& node,
-                                                    sch::WalkContext& context);
-[[nodiscard]] bool drum_params_held(const void* member);
-void write_drum_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_drum_params(void* member, const serialization::Value& node,
-                                               sch::WalkContext& context);
-[[nodiscard]] bool drum_baselines_held(const void* member);
-void write_drum_baselines(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_drum_baselines(void* member, const serialization::Value& node,
-                                                  sch::WalkContext& context);
-[[nodiscard]] bool clip_params_held(const void* member);
-void write_clip_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_clip_params(void* member, const serialization::Value& node,
-                                               sch::WalkContext& context);
-[[nodiscard]] bool row_params_held(const void* member);
-void write_row_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_row_params(void* member, const serialization::Value& node,
-                                              sch::WalkContext& context);
+/// @brief Whether the song holds a set of its own.
+/// @param view The song.
+/// @return True when there is one to write.
+[[nodiscard]] bool song_params_held(const SongDocument& view);
+/// @brief Write the song's set as its node; `null` when it holds none.
+/// @param view    The song.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_song_params(const SongDocument& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the song's set from its node; `null` reads as none.
+/// @param view    The song.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_song_params(SongDocument& view, const serialization::Value& node,
+                                               const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the output holds a set of its own.
+/// @param view The output's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool output_params_held(const ConstOutputView& view);
+/// @brief Write the output's set as its node; `null` when it holds none.
+/// @param view    The output's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_output_params(const ConstOutputView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the output's set from its node; `null` reads as none.
+/// @param view    The output's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_output_params(OutputView& view, const serialization::Value& node,
+                                                 const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the output holds baselines of its own.
+/// @param view The output's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool output_baselines_held(const ConstOutputView& view);
+/// @brief Write the output's baselines as its node; `null` when it holds none.
+/// @param view    The output's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_output_baselines(const ConstOutputView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the output's baselines from its node; `null` reads as none.
+/// @param view    The output's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_output_baselines(OutputView& view, const serialization::Value& node,
+                                                    const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the sound drum holds a set of its own.
+/// @param view The sound drum's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool drum_params_held(const ConstDrumView& view);
+/// @brief Write the sound drum's set as its node; `null` when it holds none.
+/// @param view    The sound drum's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_drum_params(const ConstDrumView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the sound drum's set from its node; `null` reads as none.
+/// @param view    The sound drum's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_drum_params(DrumView& view, const serialization::Value& node,
+                                               const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the sound drum holds baselines of its own.
+/// @param view The sound drum's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool drum_baselines_held(const ConstDrumView& view);
+/// @brief Write the sound drum's baselines as its node; `null` when it holds none.
+/// @param view    The sound drum's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_drum_baselines(const ConstDrumView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the sound drum's baselines from its node; `null` reads as none.
+/// @param view    The sound drum's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_drum_baselines(DrumView& view, const serialization::Value& node,
+                                                  const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the clip holds a set of its own.
+/// @param view The clip's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool clip_params_held(const ConstClipView& view);
+/// @brief Write the clip's set as its node; `null` when it holds none.
+/// @param view    The clip's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_clip_params(const ConstClipView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the clip's set from its node; `null` reads as none.
+/// @param view    The clip's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_clip_params(ClipView& view, const serialization::Value& node,
+                                               const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether the row holds a set of its own.
+/// @param view The row's view.
+/// @return True when there is one to write.
+[[nodiscard]] bool row_params_held(const ConstRowView& view);
+/// @brief Write the row's set as its node; `null` when it holds none.
+/// @param view    The row's view.
+/// @param out     Where to write.
+/// @param context The codecs.
+void write_row_params(const ConstRowView& view, sch::Writer& out, const CleanContext& context);
+/// @brief Read the row's set from its node; `null` reads as none.
+/// @param view    The row's view.
+/// @param node    The node.
+/// @param context The codecs.
+/// @param walk    The walk, which takes the read's notes and the path of a failure.
+/// @return What the read made of the node: a set naming a plugin not registered is kept.
+[[nodiscard]] sch::PluginRead read_row_params(RowView& view, const serialization::Value& node,
+                                              const CleanContext& context, sch::WalkContext& walk);
 /// @}
 
 /// @brief The song's own params: its master chain's set, each lane at its value (song_param_values); a load takes the
-/// song's baselines again, as from any file (the member is the SongDocument).
-inline constexpr sch::PluginOps kSongParamsOps{.name = "deluge.params/song",
-                                               .version = kParamStateVersion,
-                                               .has_state = &song_params_held,
-                                               .write = &write_song_params,
-                                               .read = &read_song_params};
-/// @brief An output's clipless set (the member is its OutputView).
-inline constexpr sch::PluginOps kOutputParamsOps{.name = "deluge.params/output",
-                                                 .version = kParamStateVersion,
-                                                 .has_state = &output_params_held,
-                                                 .write = &write_output_params,
-                                                 .read = &read_output_params};
-/// @brief An output's baselines (the member is its OutputView).
-inline constexpr sch::PluginOps kOutputBaselinesOps{.name = "deluge.baselines/output",
-                                                    .version = kParamStateVersion,
-                                                    .has_state = &output_baselines_held,
-                                                    .write = &write_output_baselines,
-                                                    .read = &read_output_baselines};
-/// @brief A sound drum's clipless set (the member is its DrumView).
-inline constexpr sch::PluginOps kDrumParamsOps{.name = "deluge.params/drum",
-                                               .version = kParamStateVersion,
-                                               .has_state = &drum_params_held,
-                                               .write = &write_drum_params,
-                                               .read = &read_drum_params};
-/// @brief A sound drum's baselines (the member is its DrumView).
-inline constexpr sch::PluginOps kDrumBaselinesOps{.name = "deluge.baselines/drum",
-                                                  .version = kParamStateVersion,
-                                                  .has_state = &drum_baselines_held,
-                                                  .write = &write_drum_baselines,
-                                                  .read = &read_drum_baselines};
-/// @brief A clip's set: an audio or MIDI clip's own, a synth or kit clip's over its track (the member is its
-/// ClipView).
-inline constexpr sch::PluginOps kClipParamsOps{.name = "deluge.params/clip",
-                                               .version = kParamStateVersion,
-                                               .has_state = &clip_params_held,
-                                               .write = &write_clip_params,
-                                               .read = &read_clip_params};
-/// @brief A kit row's set, its drum's in the row's clip, on the first row of the drum (the member is its RowView).
-inline constexpr sch::PluginOps kRowParamsOps{.name = "deluge.params/row",
-                                              .version = kParamStateVersion,
-                                              .has_state = &row_params_held,
-                                              .write = &write_row_params,
-                                              .read = &read_row_params};
+/// song's baselines again, as from any file.
+inline constexpr sch::PluginOps kSongParamsOps =
+    sch::plugin_ops_of<&song_params_held, &write_song_params, &read_song_params>("deluge.params/song",
+                                                                                 kParamStateVersion);
+/// @brief An output's clipless set.
+inline constexpr sch::PluginOps kOutputParamsOps =
+    sch::plugin_ops_of<&output_params_held, &write_output_params, &read_output_params>("deluge.params/output",
+                                                                                       kParamStateVersion);
+/// @brief An output's baselines.
+inline constexpr sch::PluginOps kOutputBaselinesOps =
+    sch::plugin_ops_of<&output_baselines_held, &write_output_baselines, &read_output_baselines>(
+        "deluge.baselines/output", kParamStateVersion);
+/// @brief A sound drum's clipless set.
+inline constexpr sch::PluginOps kDrumParamsOps =
+    sch::plugin_ops_of<&drum_params_held, &write_drum_params, &read_drum_params>("deluge.params/drum",
+                                                                                 kParamStateVersion);
+/// @brief A sound drum's baselines.
+inline constexpr sch::PluginOps kDrumBaselinesOps =
+    sch::plugin_ops_of<&drum_baselines_held, &write_drum_baselines, &read_drum_baselines>("deluge.baselines/drum",
+                                                                                          kParamStateVersion);
+/// @brief A clip's set: an audio or MIDI clip's own, a synth or kit clip's over its track.
+inline constexpr sch::PluginOps kClipParamsOps =
+    sch::plugin_ops_of<&clip_params_held, &write_clip_params, &read_clip_params>("deluge.params/clip",
+                                                                                 kParamStateVersion);
+/// @brief A kit row's set: its drum's in the row's clip, on the first row of the drum.
+inline constexpr sch::PluginOps kRowParamsOps =
+    sch::plugin_ops_of<&row_params_held, &write_row_params, &read_row_params>("deluge.params/row", kParamStateVersion);
 
 } // namespace deluge::project::schema

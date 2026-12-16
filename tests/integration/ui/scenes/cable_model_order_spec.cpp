@@ -97,7 +97,7 @@ std::vector<uint32_t> added(std::vector<uint32_t> list, size_t before) {
 bool set_mode(spec::SongFixture& f, deluge::instruments::classic::SynthMode mode) {
 	deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 	const std::optional<deluge::serialization::Value> value = deluge::instruments::classic::canonical_setting(
-	    "mode", deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(mode))));
+	    "mode", deluge::serialization::Value::make_text(std::string(deluge::instruments::classic::to_string(mode))));
 	if (!value) {
 		return false;
 	}
@@ -117,7 +117,7 @@ uint32_t depth_of(const CableRecord& record) {
 
 /// The first member named @p name anywhere in @p value, or null.
 const deluge::serialization::Value* find_member(const deluge::serialization::Value& value, std::string_view name) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		if (const deluge::serialization::Value* found = value.find(name)) {
 			return found;
 		}
@@ -127,7 +127,7 @@ const deluge::serialization::Value* find_member(const deluge::serialization::Val
 			}
 		}
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		for (const deluge::serialization::Value& item : value.items()) {
 			if (const deluge::serialization::Value* found = find_member(item, name)) {
 				return found;

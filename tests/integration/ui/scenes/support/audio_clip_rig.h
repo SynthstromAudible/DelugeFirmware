@@ -823,12 +823,12 @@ int32_t end_square_of(const Rig& r) {
 
 /// @brief Name the clip's track @p name through its record, as a rename does.
 void name_track(Rig& r, const char* name) {
-	deluge::edits::trackSettingFor(*r.f.output, "name", deluge::serialization::Value::makeScalar(name));
+	deluge::edits::trackSettingFor(*r.f.output, "name", deluge::serialization::Value::make_text(name));
 }
 
 /// @brief Name the clip @p name through its record, as a rename does.
 void name_clip(Rig& r, const char* name) {
-	deluge::edits::clipSettingFor(*r.f.clip, "name", deluge::serialization::Value::makeScalar(name));
+	deluge::edits::clipSettingFor(*r.f.clip, "name", deluge::serialization::Value::make_text(name));
 }
 
 /// @brief How many steps the undo log holds.

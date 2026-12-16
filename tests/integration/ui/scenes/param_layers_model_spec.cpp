@@ -190,15 +190,15 @@ Loaded load_json(std::string_view json) {
 /// Every map named @p key in @p value, in document order.
 void maps_named(const deluge::storage::Value& value, std::string_view key,
                 std::vector<const deluge::storage::Value*>& out) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		for (const auto& [name, member] : value.entries()) {
-			if (name == key && member.isMap()) {
+			if (name == key && member.is_map()) {
 				out.push_back(&member);
 			}
 			maps_named(member, key, out);
 		}
 	}
-	else if (value.isArray()) {
+	else if (value.is_array()) {
 		for (const deluge::storage::Value& item : value.items()) {
 			maps_named(item, key, out);
 		}
@@ -735,9 +735,9 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const deluge::storage::Value* held = clips[1]->find("lpfFrequency");
 		expect(held).not_().to_be_null();
 		if (held != nullptr) {
-			expect(held->isMap()).to_be_true();
+			expect(held->is_map()).to_be_true();
 		}
-		if (held != nullptr && held->isMap()) {
+		if (held != nullptr && held->is_map()) {
 			const deluge::storage::Value* offset = held->find("clipOffset");
 			expect(offset).not_().to_be_null();
 			if (offset != nullptr) {

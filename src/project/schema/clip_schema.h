@@ -10,6 +10,7 @@
 #include "project/schema/param_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "serialization/schema/typed_ops.h"
 
 #include <array>
 #include <cstddef>
@@ -35,9 +36,6 @@ static_assert(kInterpolationWords.size() == std::to_underlying(plugin::Interpola
 /// An audio clip's voice priority, by VoicePriority.
 inline constexpr std::array<std::string_view, 3> kClipVoicePriorityWords{"low", "medium", "high"};
 static_assert(kClipVoicePriorityWords.size() == std::to_underlying(plugin::VoicePriority::High) + 1);
-
-/// @brief The sets a kit clip's rows were read with, by drum: placed once the clip's id is known.
-using RowSets = std::vector<std::pair<KitRowId, DocParamManager>>;
 
 /// @brief One clip of a song document, as the clip list walks it.
 struct ClipView {
@@ -93,7 +91,7 @@ static_assert(sch::keys_unique(kNoteRowFields));
 } // namespace clip_detail
 
 inline constexpr sch::RecordDesc kNoteRowDesc =
-    sch::open_record<&DocNoteRow::extras>("noteRow", clip_detail::kNoteRowFields);
+    sch::open_record<&DocNoteRow::extras, clip_detail::kNoteRowFields>("noteRow");
 
 namespace clip_detail {
 /// The access of the row field @p I through a row view.
@@ -122,11 +120,11 @@ inline constexpr auto kRowExtras = [](auto& view) -> auto& { return view.row->ex
 
 /// @brief A note row in a clip, with its drum's set there.
 inline constexpr sch::RecordDesc kClipRowDesc =
-    sch::open_record_at<ConstRowView, RowView, clip_detail::kRowExtras>("noteRow", clip_detail::kRowViewFields);
+    sch::open_record_at<ConstRowView, RowView, clip_detail::kRowExtras, clip_detail::kRowViewFields>("noteRow");
 
 namespace clip_detail {
-inline void for_each_row(const void* list, sch::FunctionRef<void(const void*)> visit) {
-	const auto& clip = *static_cast<const ConstClipView*>(list);
+/// Each row of the clip, a kit row's first row of its drum with the drum's set in the clip.
+inline void for_each_row(const ConstClipView& clip, sch::FunctionRef<void(const ConstRowView&)> visit) {
 	std::vector<KitRowId> seen;
 	for (const DocNoteRow& row : clip.clip->note_rows) {
 		const DocParamManager* set = nullptr;
@@ -137,26 +135,23 @@ inline void for_each_row(const void* list, sch::FunctionRef<void(const void*)> v
 				set = clip.sets->find(OwnerId::drum(static_cast<uint32_t>(drum)), clip.entry->id);
 			}
 		}
-		const ConstRowView view{.row = &row, .set = set};
-		visit(&view);
+		visit(ConstRowView{.row = &row, .set = set});
 	}
 }
 
-inline void clear_rows(void* list) {
-	auto& clip = *static_cast<ClipView*>(list);
+inline void clear_rows(ClipView& clip) {
 	clip.clip->note_rows.clear();
 	clip.rows->clear();
 }
 
-inline sch::Appended append_row(void* list, std::size_t /*index*/, std::size_t /*kind*/,
-                                sch::FunctionRef<void(void*)> fill) {
-	auto& clip = *static_cast<ClipView*>(list);
+inline sch::Appended append_row(ClipView& clip, std::size_t /*index*/, std::size_t /*kind*/,
+                                sch::FunctionRef<void(RowView&)> fill) {
 	RowView view{.row = &clip.clip->note_rows.emplace_back(), .rows = clip.rows};
-	fill(&view);
-	return sch::Appended::YES;
+	fill(view);
+	return sch::Appended::Yes;
 }
 
-inline constexpr sch::ListOps kRowListOps{.for_each = &for_each_row, .clear = &clear_rows, .append = &append_row};
+inline constexpr sch::ListOps kRowListOps = sch::list_ops_of<&for_each_row, &clear_rows, &append_row>();
 
 template <auto Project>
 [[nodiscard]] constexpr sch::FieldDesc clip_scalar(std::string_view key, sch::ScalarRule rule = {}) {
@@ -212,10 +207,10 @@ inline constexpr auto kClipExtras = [](auto& view) -> auto& { return view.clip->
 } // namespace clip_detail
 
 inline constexpr sch::RecordDesc kInstrumentClipDesc =
-    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras>("instrumentClip",
-                                                                           clip_detail::kInstrumentClipFields);
+    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras, clip_detail::kInstrumentClipFields>(
+        "instrumentClip");
 inline constexpr sch::RecordDesc kAudioClipDesc =
-    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras>("audioClip", clip_detail::kAudioClipFields);
+    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras, clip_detail::kAudioClipFields>("audioClip");
 
 namespace clip_detail {
 
@@ -224,36 +219,27 @@ inline constexpr std::array kAlternatives{sch::Alternative{"instrument", &kInstr
                                           sch::Alternative{"audio", &kAudioClipDesc}};
 
 /// A clip's kind is its entry's: the view is the object both kinds' fields describe.
-[[nodiscard]] inline std::size_t kind_of(const void* view) {
-	return static_cast<const ConstClipView*>(view)->entry->audio ? kAudio : 0;
-}
-[[nodiscard]] inline const void* view_of(const void* view) {
-	return view;
-}
-[[nodiscard]] inline void* made_view(void* view, std::size_t /*kind*/) {
-	return view; // the list's append made the clip of its kind
+[[nodiscard]] inline std::size_t kind_of(const ConstClipView& view) {
+	return view.entry->audio ? kAudio : 0;
 }
 
-inline void for_each_clip(const void* list, sch::FunctionRef<void(const void*)> visit) {
-	const auto& song = *static_cast<const SongDocument*>(list);
+inline void for_each_clip(const SongDocument& song, sch::FunctionRef<void(const ConstClipView&)> visit) {
 	for (const SongDocument::ClipEntry& entry : song.clip_order) {
 		const ConstClipView view{&entry, &song.clips.at(entry.id),
 		                         entry.audio ? &song.audio_clips.at(entry.id) : nullptr, &song.clip_params,
 		                         &song.backed_params};
-		visit(&view);
+		visit(view);
 	}
 }
 
-inline void clear_clips(void* list) {
-	auto& song = *static_cast<SongDocument*>(list);
+inline void clear_clips(SongDocument& song) {
 	song.clip_order.clear();
 	song.clips.clear();
 	song.audio_clips.clear();
 }
 
-inline sch::Appended append_clip(void* list, std::size_t /*index*/, std::size_t kind,
-                                 sch::FunctionRef<void(void*)> fill) {
-	auto& song = *static_cast<SongDocument*>(list);
+inline sch::Appended append_clip(SongDocument& song, std::size_t /*index*/, std::size_t kind,
+                                 sch::FunctionRef<void(ClipView&)> fill) {
 	SongDocument::ClipEntry entry{.audio = kind == kAudio};
 	DocClip clip;
 	DocAudioClip audio;
@@ -264,29 +250,28 @@ inline sch::Appended append_clip(void* list, std::size_t /*index*/, std::size_t 
 	              .own = &song.clip_params,
 	              .sets = &song.backed_params,
 	              .rows = &rows};
-	fill(&view);
+	fill(view);
 	if (song.clips.contains(entry.id)) {
-		return sch::Appended::DUPLICATE_ID;
+		return sch::Appended::DuplicateId;
 	}
-	for (auto& [drum, set] : rows) {
-		song.backed_params
-		    .by_owner[BackedParamKey{.owner = OwnerId::drum(static_cast<uint32_t>(drum)), .clip_id = entry.id}] =
-		    std::move(set);
+	if (entry.in_kit) { // a row's set is its drum's, so only a kit clip's rows hold one
+		place_row_sets(song.backed_params, entry.id, std::move(rows));
 	}
 	song.clips.emplace(entry.id, std::move(clip));
 	if (entry.audio) {
 		song.audio_clips.emplace(entry.id, std::move(audio));
 	}
 	song.clip_order.push_back(entry);
-	return sch::Appended::YES;
+	return sch::Appended::Yes;
 }
 
 } // namespace clip_detail
 
-inline constexpr sch::VariantDesc kClipKinds{clip_detail::kAlternatives, &clip_detail::kind_of, &clip_detail::view_of,
-                                             &clip_detail::made_view};
-inline constexpr sch::ListOps kClipListOps{&clip_detail::for_each_clip, &clip_detail::clear_clips,
-                                           &clip_detail::append_clip};
+inline constexpr sch::VariantDesc kClipKinds =
+    sch::variant_ops_of<&clip_detail::kind_of, &sch::itself<ConstClipView>, &sch::itself_made<ClipView>>(
+        clip_detail::kAlternatives);
+inline constexpr sch::ListOps kClipListOps =
+    sch::list_ops_of<&clip_detail::for_each_clip, &clip_detail::clear_clips, &clip_detail::append_clip>();
 
 namespace clip_detail {
 inline constexpr sch::FieldDesc kClip = sch::value_variant(kClipKinds);

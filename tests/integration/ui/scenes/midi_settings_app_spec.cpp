@@ -97,7 +97,7 @@ std::optional<MidiFollowSettings> follow_on_card() {
 	if (!text.has_value()) {
 		return std::nullopt;
 	}
-	const auto root = deluge::serialization::parseJson(*text);
+	const auto root = deluge::serialization::parse_json(*text);
 	if (!root.has_value()) {
 		return std::nullopt;
 	}
@@ -147,7 +147,7 @@ std::string map_text(std::vector<MidiBinding> bindings) {
 /// The bindings of the mappings file at @p path on the card; none when it is not there or does not parse.
 std::vector<MidiBinding> bindings_on_card(std::string_view path) {
 	const std::optional<std::string> text = read_file(path);
-	const auto root = deluge::serialization::parseJson(text.value_or(""));
+	const auto root = deluge::serialization::parse_json(text.value_or(""));
 	if (!root.has_value()) {
 		return {};
 	}

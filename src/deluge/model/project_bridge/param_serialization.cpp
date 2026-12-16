@@ -79,15 +79,15 @@ void writeBoxedCable(Serializer& out, const deluge::serialization::Value& item);
 /// they are, a cable list's items each boxed on its line, as every file writes them.
 void writeMembers(Serializer& out, const deluge::serialization::Value& members) {
 	using deluge::serialization::Value;
-	Value run = Value::makeMap();
+	Value run = Value::make_map();
 	const auto flush = [&] {
 		if (!run.entries().empty()) {
 			out.writeValue(run);
-			run = Value::makeMap();
+			run = Value::make_map();
 		}
 	};
 	for (const auto& [name, value] : members.entries()) {
-		if (value.isArray() && (name == "patchCables" || name == "depthControlledBy")) {
+		if (value.is_array() && (name == "patchCables" || name == "depthControlledBy")) {
 			flush();
 			out.writeArrayStart(name.c_str());
 			for (const Value& item : value.items()) {
@@ -297,7 +297,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 		if (mustWriteOpeningTagEndFirst) {
 			out.writeOpeningTagEnd();
 		}
-		deluge::serialization::Value member = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value member = deluge::serialization::Value::make_map();
 		member.set("expressionData", std::move(*element));
 		out.writeValue(member);
 		return true;
@@ -556,14 +556,14 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 		for (const auto& [key, param] : element->entries()) {
 			out.writeOpeningTag(key.c_str());
 			const deluge::serialization::Value* cc = param.find("cc");
-			if (cc->scalarKind() == deluge::serialization::ScalarKind::NUMBER) {
-				out.writeTag("cc", std::stoi(cc->str()));
+			if (const std::optional<int64_t> number = cc->as_integer()) {
+				out.writeTag("cc", static_cast<int32_t>(*number));
 			}
 			else {
 				out.writeTag("cc", cc->str().c_str());
 			}
 			if (const deluge::serialization::Value* value = param.find("value")) {
-				deluge::serialization::Value member = deluge::serialization::Value::makeMap();
+				deluge::serialization::Value member = deluge::serialization::Value::make_map();
 				member.set("value", *value);
 				out.writeValue(member);
 			}

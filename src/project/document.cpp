@@ -17,6 +17,7 @@
 
 #include "project/document.h"
 #include "project/main_keys.h"
+#include "project/param_layers.h"
 
 #include "project/preset_document.h"
 
@@ -153,7 +154,7 @@ void append_entries(Value& to, const Value& from) {
 }
 
 Value boxed(std::string_view name, Value element) {
-	auto box = Value::makeMap();
+	auto box = Value::make_map();
 	box.set(std::string(name), std::move(element));
 	return box;
 }
@@ -163,7 +164,7 @@ void see_output(const Value& output, IdMinter& outputIds, IdMinter& drumIds) {
 	outputIds.see(output);
 	if (const Value* sources = output.find("soundSources")) {
 		for (const NamedChild& drum : children(*sources)) {
-			if (is_drum_element(drum.name) && drum.node->isMap()) {
+			if (is_drum_element(drum.name) && drum.node->is_map()) {
 				drumIds.see(*drum.node);
 			}
 		}
@@ -368,7 +369,7 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 	read_output_params(output, entry.id, document, params);
 	if (const Value* sources = output.node->find("soundSources")) {
 		for (const NamedChild& drum : children(*sources)) {
-			if (!is_drum_element(drum.name) || !drum.node->isMap()) {
+			if (!is_drum_element(drum.name) || !drum.node->is_map()) {
 				continue;
 			}
 			const uint32_t id = drumIds.id_of(*drum.node);
@@ -423,13 +424,13 @@ void see_ids(std::initializer_list<const std::vector<NamedChild>*> clip_lists, c
              SongIds& ids) {
 	for (const std::vector<NamedChild>* list : clip_lists) {
 		for (const NamedChild& clip : *list) {
-			if (is_clip_element(clip.name) && clip.node->isMap()) {
+			if (is_clip_element(clip.name) && clip.node->is_map()) {
 				ids.clips.see(*clip.node);
 			}
 		}
 	}
 	for (const NamedChild& output : outputs) {
-		if (is_output_element(output.name) && output.node->isMap()) {
+		if (is_output_element(output.name) && output.node->is_map()) {
 			see_output(*output.node, ids.outputs, ids.drums);
 		}
 	}
@@ -441,7 +442,7 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
                     const FirmwareVersion& firmware, ParamsRead& params, SongDocument& document) {
 	std::vector<std::pair<uint32_t, int64_t>> recordingFrom; ///< an audio track's id, and its source's index
 	for (const NamedChild& output : outputs) {
-		if (!is_output_element(output.name) || !output.node->isMap()) {
+		if (!is_output_element(output.name) || !output.node->is_map()) {
 			continue;
 		}
 		if (auto index = decode_output(output, document, ids.outputs, ids.drums, magnitude, firmware, params)) {
@@ -631,7 +632,7 @@ void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocCl
 	auto doc_rows = record.note_rows.begin();
 	for (const Value* row : elements_named(rows, "noteRow")) {
 		const DocNoteRow* doc_row = doc_rows != record.note_rows.end() ? &*doc_rows++ : nullptr;
-		if (doc_row == nullptr || !doc_row->kit_row || !row->isMap()) {
+		if (doc_row == nullptr || !doc_row->kit_row || !row->is_map()) {
 			continue;
 		}
 		const uint32_t drum = std::to_underlying(*doc_row->kit_row);
@@ -740,9 +741,6 @@ void take_layers(SongDocument& document, ParamsRead& params, bool lacking_routes
 	}
 }
 
-/// The first firmware #5425 saves for: an XML song naming it as the earliest that reads it is one of #5425's.
-constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
-
 /// How @p song's lanes are saved, as the firmware's load decides: our layers where it names `paramLayers`, #5425's
 /// where it is XML naming c1.4.0 or later as its earliest firmware, else values.
 ParamsRead::LaneForm lane_form_of(const Value& song, SongSource source) {
@@ -786,8 +784,8 @@ void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_i
 			docRow.y = -32768; // a new row's place, before the file or the rows above it move it
 			docRow.sequence_direction = SequenceDirection::OBEY_PARENT;
 			// Only a row that is no map fails to read; it keeps a new row's values
-			const bool isMap = decode(*row, docRow, minY, context).has_value();
-			everyRowHasY = everyRowHasY && isMap && row->find("y") != nullptr;
+			const bool is_map = decode(*row, docRow, minY, context).has_value();
+			everyRowHasY = everyRowHasY && is_map && row->find("y") != nullptr;
 		}
 		entry.in_kit = !record.note_rows.empty() && !everyRowHasY;
 	}
@@ -865,7 +863,7 @@ SetEncode set_encode(std::string_view element, bool with_nodes, const LiveInStat
 /// A param element holding @p set as @p how writes it, after the main keys @p extras keeps for it under @p at.
 Value param_element(const DocParamManager& set, const SetEncode& how,
                     const serialization::schema::Extras* extras = nullptr, std::string_view at = {}) {
-	Value element = Value::makeMap();
+	Value element = Value::make_map();
 	if (extras != nullptr) {
 		write_main_keys_at(*extras, MainKeyHome::Params, at, element, element);
 	}
@@ -1010,24 +1008,24 @@ void encode_link(const SongDocument& song, const SongDocument::ClipEntry& entry,
 	}
 	const std::string& kind = place->element;
 	if (kind == "audioTrack") {
-		element.set("trackName", Value::makeScalar(output->second.identity->name));
+		element.set("trackName", Value::make_text(output->second.identity->name));
 	}
 	else if (is_midi_output(kind)) {
-		element.set("midiChannel", Value::makeNumber(output->second.device->channel));
+		element.set("midiChannel", Value::make_integer(output->second.device->channel));
 		if (output->second.device->channel_suffix != -1) {
-			element.set("midiChannelSuffix", Value::makeNumber(output->second.device->channel_suffix));
+			element.set("midiChannelSuffix", Value::make_integer(output->second.device->channel_suffix));
 		}
 	}
 	else if (kind == "cvChannel") {
-		element.set("cvChannel", Value::makeNumber(output->second.device->channel));
+		element.set("cvChannel", Value::make_integer(output->second.device->channel));
 	}
 	else {
-		element.set("instrumentPresetName", Value::makeScalar(output->second.identity->name));
+		element.set("instrumentPresetName", Value::make_text(output->second.identity->name));
 		if (!output->second.identity->dir_path.empty()) {
-			element.set("instrumentPresetFolder", Value::makeScalar(output->second.identity->dir_path));
+			element.set("instrumentPresetFolder", Value::make_text(output->second.identity->dir_path));
 		}
 		if (kind == "kit") {
-			element.set("kitParams", Value::makeMap());
+			element.set("kitParams", Value::make_map());
 		}
 	}
 }
@@ -1035,42 +1033,42 @@ void encode_link(const SongDocument& song, const SongDocument::ClipEntry& entry,
 /// The element of the drum @p drum of a kit, as the song's `soundSources` holds it.
 Value encode_drum(const SongDocument& song, const SongDocument::DrumEntry& drum, int32_t magnitude,
                   const CodecPlugins& plugins) {
-	auto drumElement = Value::makeMap();
-	drumElement.set("id", Value::makeNumber(drum.id));
-	const DocDrum& drumRecord = song.drums.at(drum.id);
-	append_entries(drumElement, encode_identity(drumRecord));
-	if (drumRecord.drum_type == DrumType::SOUND) {
+	auto drum_element = Value::make_map();
+	drum_element.set("id", Value::make_integer(drum.id));
+	const DocDrum& drum_record = song.drums.at(drum.id);
+	append_entries(drum_element, encode_identity(drum_record));
+	if (drum_record.drum_type == DrumType::SOUND) {
 		if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
-			encode_controls(drumRecord.controls, *naming, drumElement);
+			encode_controls(drum_record.controls, *naming, drum_element);
 			encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::DRUM, .id = drum.id},
-			                drumElement, naming);
+			                drum_element, naming);
 		}
 	}
-	encode_mappings(song.mappings, DrumOwner{drum.id}, drumElement);
-	if (drumRecord.arp && drumRecord.drum_type != DrumType::SOUND) {
-		drumElement.set("arpeggiator", encode(*drumRecord.arp, std::nullopt));
+	encode_mappings(song.mappings, DrumOwner{drum.id}, drum_element);
+	if (drum_record.arp && drum_record.drum_type != DrumType::SOUND) {
+		drum_element.set("arpeggiator", encode(*drum_record.arp, std::nullopt));
 	}
-	if (drumRecord.instrument && plugins.instruments.encode != nullptr) {
-		plugins.instruments.encode(drumRecord.instrument->state, drumElement, magnitude);
-		append_entries(drumElement, encode_routing(drumRecord.instrument->routing));
+	if (drum_record.instrument && plugins.instruments.encode != nullptr) {
+		plugins.instruments.encode(drum_record.instrument->state, drum_element, magnitude);
+		append_entries(drum_element, encode_routing(drum_record.instrument->routing));
 	}
-	if (drumRecord.drum_type == DrumType::SOUND) {
+	if (drum_record.drum_type == DrumType::SOUND) {
 		const LiveInState drum_live{.is_live = plugins.instruments.target_is_live,
-		                            .state = drumRecord.instrument ? &drumRecord.instrument->state : nullptr};
-		append_owner_params(song, OwnerId::drum(drum.id), "sound", drum_live, plugins, drumElement);
+		                            .state = drum_record.instrument ? &drum_record.instrument->state : nullptr};
+		append_owner_params(song, OwnerId::drum(drum.id), "sound", drum_live, plugins, drum_element);
 	}
-	if (drumRecord.arp && drumRecord.drum_type == DrumType::SOUND) {
+	if (drum_record.arp && drum_record.drum_type == DrumType::SOUND) {
 		// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-		drumElement.set("arpeggiator", encode(*drumRecord.arp, magnitude));
+		drum_element.set("arpeggiator", encode(*drum_record.arp, magnitude));
 	}
-	return drumElement;
+	return drum_element;
 }
 
 /// The element of the output @p entry, as the song's `instruments` holds it.
 Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& entry, const CodecPlugins& plugins) {
 	const int32_t magnitude = song.transport.input_tick_magnitude();
-	auto element = Value::makeMap();
-	element.set("id", Value::makeNumber(entry.id));
+	auto element = Value::make_map();
+	element.set("id", Value::make_integer(entry.id));
 	const DocOutput& output = song.outputs.at(entry.id);
 	append_entries(element, encode_identity(output, entry.element));
 	if (entry.element == "audioTrack") {
@@ -1080,7 +1078,7 @@ Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& e
 				index = static_cast<int64_t>(i);
 			}
 		}
-		element.set("outputRecordingIndex", Value::makeNumber(index));
+		element.set("outputRecordingIndex", Value::make_integer(index));
 	}
 	if (const deluge::plugin::ParamNaming* naming = naming_of(entry.element, plugins)) {
 		encode_controls(output.controls.value(), *naming, element);
@@ -1105,7 +1103,7 @@ Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& e
 		element.set("arpeggiator", encode(*output.arp, magnitude));
 	}
 	if (!entry.drums.empty()) {
-		auto sources = Value::makeArray();
+		auto sources = Value::make_array();
 		for (const SongDocument::DrumEntry& drum : entry.drums) {
 			sources.append(boxed(drum.element, encode_drum(song, drum, magnitude, plugins)));
 		}
@@ -1113,7 +1111,7 @@ Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& e
 		if (output.selected_drum) {
 			const auto at = std::ranges::find(entry.drums, *output.selected_drum, &SongDocument::DrumEntry::id);
 			if (at != entry.drums.end()) {
-				element.set("selectedDrumIndex", Value::makeNumber(at - entry.drums.begin()));
+				element.set("selectedDrumIndex", Value::make_integer(at - entry.drums.begin()));
 			}
 		}
 	}
@@ -1123,27 +1121,27 @@ Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& e
 /// The element of the clip @p entry, as the song's clip lists hold it.
 Value encode_clip(const SongDocument& song, const SongDocument::ClipEntry& entry, const CodecPlugins& plugins) {
 	const DocClip& record = song.clips.at(entry.id);
-	auto element = Value::makeMap();
-	element.set("id", Value::makeNumber(entry.id));
+	auto element = Value::make_map();
+	element.set("id", Value::make_integer(entry.id));
 	append_entries(element, encode(record));
 	encode_mappings(song.mappings, ClipOwner{entry.id}, element);
 	encode_link(song, entry, element);
 	if (song.transport.sync_scaling_clip_id == entry.id) {
-		element.set("isSyncScaleClip", Value::makeNumber(1));
+		element.set("isSyncScaleClip", Value::make_integer(1));
 	}
 	if (entry.audio) {
 		append_entries(element, encode(song.audio_clips.at(entry.id)));
 	}
 	append_clip_params(song, entry, record, plugins, element);
 	if (!record.note_rows.empty()) {
-		auto rows = Value::makeArray();
+		auto rows = Value::make_array();
 		std::vector<uint32_t> played;
 		for (const DocNoteRow& row : record.note_rows) {
-			Value rowElement = encode(row, entry.in_kit);
+			Value row_element = encode(row, entry.in_kit);
 			if (entry.in_kit) {
-				append_row_params(song, entry, row, played, plugins, rowElement);
+				append_row_params(song, entry, row, played, plugins, row_element);
 			}
-			rows.append(boxed("noteRow", std::move(rowElement)));
+			rows.append(boxed("noteRow", std::move(row_element)));
 		}
 		element.set("noteRows", std::move(rows));
 	}
@@ -1166,11 +1164,11 @@ std::optional<TrackId> SongDocument::track_of(ClipId clip) const {
 }
 
 std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource source, const CodecPlugins& plugins) {
-	if (!root.isMap()) {
+	if (!root.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	const Value* song = root.find("song");
-	if (song == nullptr || !song->isMap()) {
+	if (song == nullptr || !song->is_map()) {
 		return std::unexpected(LoadError::MISSING_SONG);
 	}
 	SongDocument document;
@@ -1208,7 +1206,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 	decode_outputs(outputs, ids, magnitude, context.firmware, params, document);
 	for (const auto* list : {&sessionClips, &arrangementClips}) {
 		for (const NamedChild& clip : *list) {
-			if (is_clip_element(clip.name) && clip.node->isMap()) {
+			if (is_clip_element(clip.name) && clip.node->is_map()) {
 				decode_clip(clip, list == &arrangementClips, ids.clips, context, params, document);
 			}
 		}
@@ -1222,25 +1220,23 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 	if (params.form != ParamsRead::LaneForm::Absolute) {
 		set_loaded_tempo(document.master_params, song_read, document.transport);
 	}
-	const Value* layers = song->find("paramLayers");
-	const std::string* layers_text = text_of(layers);
 	if (params.out_of_memory) {
 		return std::unexpected(LoadError::OutOfMemory);
 	}
-	take_layers(document, params, layers != nullptr && (layers_text == nullptr || *layers_text != "1"));
+	take_layers(document, params, lacking_routes_follow(song->find("paramLayers")));
 	resolve_session_macros(legacy, document);
 	return document;
 }
 
 Value encode_song(const SongDocument& song, std::string_view firmware_version, const CodecPlugins& plugins) {
-	auto map = Value::makeMap();
-	map.set("firmwareVersion", Value::makeScalar(std::string(firmware_version)));
-	map.set("paramLayers", Value::makeNumber(2)); // each lane an offset from its owner's baseline
+	auto map = Value::make_map();
+	map.set("firmwareVersion", Value::make_text(std::string(firmware_version)));
+	map.set("paramLayers", Value::make_integer(2)); // each lane an offset from its owner's baseline
 	const int32_t magnitude = song.transport.input_tick_magnitude();
 	append_entries(map, encode(song.transport));
 	append_entries(map, encode(song.groove, magnitude));
 	append_entries(map, encode(song.scale, music::built_in_scales()));
-	map.set("activeModFunction", Value::makeNumber(song.mod_knob_mode));
+	map.set("activeModFunction", Value::make_integer(song.mod_knob_mode));
 	map.set("reverb", encode(song.reverb, magnitude));
 	map.set("sections", encode_sections(song.arrangement, song.mappings));
 	encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::SONG, .id = 0}, map,
@@ -1253,14 +1249,14 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 		map.set("sessionMacros", std::move(macros));
 	}
 
-	auto instruments = Value::makeArray();
+	auto instruments = Value::make_array();
 	for (const SongDocument::OutputEntry& entry : song.output_order) {
 		instruments.append(boxed(entry.element, encode_output(song, entry, plugins)));
 	}
 	map.set("instruments", std::move(instruments));
 
-	auto sessionClips = Value::makeArray();
-	auto arrangementClips = Value::makeArray();
+	auto sessionClips = Value::make_array();
+	auto arrangementClips = Value::make_array();
 	for (const SongDocument::ClipEntry& entry : song.clip_order) {
 		(entry.arrangement_only ? arrangementClips : sessionClips)
 		    .append(boxed(entry.audio ? "audioClip" : "instrumentClip", encode_clip(song, entry, plugins)));
@@ -1268,7 +1264,7 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 	map.set("sessionClips", std::move(sessionClips));
 	map.set("arrangementOnlyTracks", std::move(arrangementClips));
 
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", std::move(map));
 	return root;
 }
@@ -1297,7 +1293,7 @@ void read_preset_cc_values(const Value& midi, PresetDocument& document) {
 
 std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const CodecPlugins& plugins,
                                                        int32_t tick_magnitude) {
-	if (!root.isMap()) {
+	if (!root.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	// A synth preset's element is `sound`; files before it was renamed call it `synth`.
@@ -1305,7 +1301,7 @@ std::expected<PresetDocument, LoadError> decode_preset(const Value& root, const 
 	    {{"sound", "sound"}, {"synth", "sound"}, {"kit", "kit"}, {"midi", "midi"}}};
 	for (const auto& [key, element] : kRoots) {
 		const Value* node = root.find(key);
-		if (node == nullptr || !node->isMap()) {
+		if (node == nullptr || !node->is_map()) {
 			continue;
 		}
 		PresetDocument document;

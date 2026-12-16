@@ -233,7 +233,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
 		std::vector<deluge::synth::SourceRange> ranges =
@@ -257,13 +257,13 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		}
 		expect(deluge::bridge::chainAddressOf(*static_cast<Kit*>(f.instrument)->effectsOwner(), *f.song).has_value()).to_be_true();
 		expect(deluge::bridge::chainAddressOf(*f.song->live.master_channel.effectsOwner(), *f.song).has_value()).to_be_true();
-		const Value low = Value::makeNumber(64 << 24);
-		const Value high = Value::makeNumber(96 << 24);
+		const Value low = Value::make_integer(64 << 24);
+		const Value high = Value::make_integer(96 << 24);
 		report("master", 0, "audioCompressor/ratio",
 		       time_effect_gestures(*f.song, &f.song->live.master_channel, "audioCompressor/ratio", low, high));
 		report("kit-chain", kKitDrums, "audioCompressor/ratio",
 		       time_effect_gestures(*f.song, static_cast<Kit*>(f.instrument), "audioCompressor/ratio", low, high));
-		expect(f.song->live.master_channel.binding().effects().compressor.ratio).to_satisfy([](auto ratio) {
+		expect(f.song->live.master_channel.binding().effects().compressor.ratio.raw()).to_satisfy([](auto ratio) {
 			return ratio == (96 << 24) || ratio == (64 << 24);
 		});
 	});

@@ -3052,8 +3052,8 @@ void NoteRow::writeMainKeys(Serializer& writer) {
 	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
 		return;
 	}
-	auto attributes = deluge::serialization::Value::makeMap();
-	auto body = deluge::serialization::Value::makeMap();
+	auto attributes = deluge::serialization::Value::make_map();
+	auto body = deluge::serialization::Value::make_map();
 	deluge::project::write_main_keys(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow, attributes, body);
 	writer.writeValue(attributes);
 }
@@ -3240,7 +3240,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 						// The row's setting: its record, projected onto the set
 						deluge::edits::noteRowSettingFor(
 						    *this, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRange));
+						    deluge::serialization::Value::make_integer(newBendRange));
 					}
 				}
 			}

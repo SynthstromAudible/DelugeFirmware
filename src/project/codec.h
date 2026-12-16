@@ -52,7 +52,7 @@ using deluge::plugin::sync_level_to_file;
 /// @return The context; the default magnitude if @p song is not a map or names none.
 [[nodiscard]] inline DecodeContext decode_context(const serialization::Value& song) {
 	DecodeContext context;
-	if (song.isMap()) {
+	if (song.is_map()) {
 		if (auto magnitude = serialization::int_of(song.find("inputTickMagnitude"))) {
 			context.input_tick_magnitude = *magnitude;
 		}

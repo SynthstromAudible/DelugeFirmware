@@ -215,8 +215,9 @@ again, as from any file), each output's and sound drum's `baselines` and
 `ownParams` (its clipless set), each clip's `params` (an audio or MIDI clip's own set, a synth or kit clip's over its
 track) and each kit row's `params` (its drum's set in the clip, on the drum's first row). A set names its lanes by
 their params' file names and its cables and their depths by route key; a lane is the layered JSON's map, an unheld one
-left out. A baseline table is a closed record of `params`, `routes` and `ccs`, a zero left out and a route's polarity
-written only when unipolar. A clean load refuses a number that is not whole at its path, drops a lane holding a value
+left out, except that every cable depth and CC a set has is written (which ones it has is its structure). A baseline
+table is a closed record of `params`, `routes` and `ccs`: a param or CC at zero is left out, a held route is written
+even at amount 0 (an empty entry), and a route's polarity only when unipolar. A clean load refuses a number that is not whole at its path, drops a lane holding a value
 beyond 2^52 (noted), and keeps a lane name its plugin does not know in the set's extras, to write it back.
 
 ## Recording while playing

@@ -94,7 +94,7 @@ std::optional<Value> writtenElement(Output& output, Song& song) {
 		output.writeToFile(nullptr, &song);
 	}
 	std::optional<Value> items = writer.finish();
-	if (!items || !items->isArray() || items->items().size() != 1 || items->items().front().entries().size() != 1) {
+	if (!items || !items->is_array() || items->items().size() != 1 || items->items().front().entries().size() != 1) {
 		return std::nullopt;
 	}
 	return items->items().front().entries().front().second;
@@ -171,7 +171,7 @@ void collect(Output& output, Song& song, const std::string& label, const Value* 
 
 /// The entries of @p element the instrument writes, in order.
 Value stateKeysOf(const Value& element) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	for (const auto& [key, value] : element.entries()) {
 		if (deluge::instruments::classic::is_state_key(key)) {
 			map.set(key, value);
@@ -202,18 +202,18 @@ std::string valueAt(const Value& tree, std::string_view path) {
 		const size_t slash = path.find('/');
 		const std::string_view part = path.substr(0, slash);
 		path = slash == std::string_view::npos ? std::string_view{} : path.substr(slash + 1);
-		if (node->isArray()) {
+		if (node->is_array()) {
 			const size_t index = static_cast<size_t>(std::atoi(std::string(part).c_str()));
 			node = index < node->items().size() ? &node->items()[index] : nullptr;
 		}
-		else if (node->isMap()) {
+		else if (node->is_map()) {
 			node = node->find(part);
 		}
 		else {
 			node = nullptr;
 		}
 	}
-	return node != nullptr && node->isScalar() ? node->str() : std::string("(none)");
+	return node != nullptr && node->is_scalar() ? node->str() : std::string("(none)");
 }
 
 int decodeDiff(std::vector<SoundEntry>& sounds, int32_t magnitude) {

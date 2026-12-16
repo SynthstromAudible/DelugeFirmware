@@ -153,7 +153,7 @@ describe sink("the controls' sink and facts", ${
 		RecordingKnobSink recording;
 		Sink& sink = recording;
 		const EffectOwner owner = project::ChainAddress{.kind = project::ChainAddress::Kind::SONG};
-		expect(sink.write_effect(owner, "delay/amount", serialization::Value::makeNumber(1))).to_be_true();
+		expect(sink.write_effect(owner, "delay/amount", serialization::Value::make_integer(1))).to_be_true();
 		expect(recording.effect_path).to_equal(std::string{"delay/amount"});
 		expect(recording.effect_owner).to_equal(std::optional<EffectOwner>{owner});
 		expect(sink.chain_view(std::get<project::ChainAddress>(owner), "currentFilterType", "hpf")).to_be_true();

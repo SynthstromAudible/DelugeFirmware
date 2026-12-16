@@ -1,3 +1,4 @@
+#include "controls_test_plugins.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
@@ -17,7 +18,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -25,8 +26,15 @@ namespace sch = deluge::serialization::schema;
 namespace {
 /// A record holding only a song document's clips, so the clips are tested alone.
 inline constexpr std::array kClipsOnlyFields{kClipsField};
-inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record("clipsOnly", kClipsOnlyFields);
+inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record<kClipsOnlyFields>("clipsOnly");
 inline constexpr sch::Schema<SongDocument> kClipsOnly{&kClipsOnlyDesc};
+
+/// The walk's context: the clips' params are a plugin node.
+const CleanContext& clean() {
+	static const CodecPlugins plugins = test::test_plugins();
+	static const CleanContext held{&plugins, 0};
+	return held;
+}
 
 SongDocument song_with_clips() {
 	SongDocument song;
@@ -64,15 +72,15 @@ std::vector<std::string> keys(const Value& map) {
 describe clip_schema("the clips' schema", ${
 	it("round-trips instrument and audio clips in their order", _ {
 		const SongDocument song = song_with_clips();
-		const Value written = sch::encode(kClipsOnly, song);
-		const auto back = sch::decode(kClipsOnly, *parseJson(write_json(written)));
+		const Value written = sch::encode(kClipsOnly, song, clean());
+		const auto back = sch::decode(kClipsOnly, *parse_json(write_json(written)), clean());
 		expect(back).to_have_value();
 		expect(back->value).to_equal(song);
-		expect(write_json(sch::encode(kClipsOnly, back->value))).to_equal(write_json(written));
+		expect(write_json(sch::encode(kClipsOnly, back->value, clean()))).to_equal(write_json(written));
 	});
 
 	it("writes each clip as a record of its kind, its entry's fields first", _ {
-		const Value written = sch::encode(kClipsOnly, song_with_clips());
+		const Value written = sch::encode(kClipsOnly, song_with_clips(), clean());
 		const Value& kit = written.find("clips")->items()[0];
 		const Value& audio = written.find("clips")->items()[1];
 		expect(kit.find("kind")->str()).to_equal(std::string{"instrument"});
@@ -84,20 +92,20 @@ describe clip_schema("the clips' schema", ${
 	});
 
 	it("refuses two clips with one id", _ {
-		const auto back = sch::decode(kClipsOnly, *parseJson(
-		    R"({"clips": [{"kind": "instrument", "id": 3}, {"kind": "audio", "id": 3}]})"));
-		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DUPLICATE_ID, "clips/1"});
+		const auto back = sch::decode(kClipsOnly, *parse_json(
+		    R"({"clips": [{"kind": "instrument", "id": 3}, {"kind": "audio", "id": 3}]})"), clean());
+		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DuplicateId, "clips/1"});
 	});
 
 	it("keeps a clip's unknown key with the clip", _ {
-		const auto back = sch::decode(kClipsOnly, *parseJson(R"({"clips": [{"kind": "instrument", "id": 3, "glow": 1}]})"));
+		const auto back = sch::decode(kClipsOnly, *parse_json(R"({"clips": [{"kind": "instrument", "id": 3, "glow": 1}]})"), clean());
 		expect(back->value.clips.at(3).extras.holds("glow")).to_equal(true);
-		expect(sch::encode(kClipsOnly, back->value).find("clips")->items()[0].find("glow")->str()).to_equal(std::string{"1"});
+		expect(sch::encode(kClipsOnly, back->value, clean()).find("clips")->items()[0].find("glow")->str()).to_equal(std::string{"1"});
 	});
 
 	it("round-trips generated clips", _ {
 		for (uint32_t seed = 1; seed <= 200; ++seed) {
-			const auto checked = sch::test::round_trip(kClipsOnly, sch::test::Generator{seed}.record(kClipsOnlyDesc));
+			const auto checked = sch::test::round_trip(kClipsOnly, sch::test::Generator{seed}.record(kClipsOnlyDesc), clean());
 			expect(checked.error_or(std::string{})).to_equal(std::string{});
 		}
 	});

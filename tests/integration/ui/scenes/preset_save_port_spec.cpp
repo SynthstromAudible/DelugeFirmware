@@ -133,7 +133,7 @@ describe preset_save_port("the host's preset saver", $ {
 		Song* const saved = currentSong;
 		fx::make_current(kit.song);
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(std::string{"KICK"}));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(std::string{"KICK"}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			drum->set_path("SYNTHS/DRUMS");

@@ -390,7 +390,7 @@ int32_t kitRootOnCard() {
 		return -1;
 	}
 	const auto root =
-	    deluge::serialization::parseJson(std::string_view{reinterpret_cast<const char*>(text.data()), text.size()});
+	    deluge::serialization::parse_json(std::string_view{reinterpret_cast<const char*>(text.data()), text.size()});
 	if (!root.has_value()) {
 		return -1;
 	}

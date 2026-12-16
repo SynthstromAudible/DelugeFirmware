@@ -171,9 +171,7 @@ void JsonSerializer::writeAttribute(char const* name, char const* value, bool on
 
 void JsonSerializer::writeEscaped(char const* text) {
 	if (sevenBit_) {
-		std::string escaped;
-		deluge::serialization::append_json_escaped(escaped, text);
-		write(escaped.c_str());
+		write(deluge::serialization::json_escaped(text).c_str());
 		return;
 	}
 	// Characters a JSON string holds as they are go out in chunks; the rest are escaped.
@@ -240,14 +238,13 @@ void JsonSerializer::writeValue(const deluge::serialization::Value& members) {
 }
 
 void JsonSerializer::writeMember(char const* name, const deluge::serialization::Value& value) {
-	using deluge::serialization::ScalarKind;
-	if (value.isMap()) {
+	if (value.is_map()) {
 		writeOpeningTagBeginning(name);
 		writeValue(value);
 		writeClosingTag(name);
 		return;
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		writeArrayStart(name);
 		for (const auto& item : value.items()) {
 			writeMember(nullptr, item);
@@ -263,7 +260,7 @@ void JsonSerializer::writeMember(char const* name, const deluge::serialization::
 		write(name);
 		write("\": ");
 	}
-	if (value.scalarKind() == ScalarKind::TEXT) {
+	if (value.is_text()) {
 		write("\"");
 		writeEscaped(value.str().c_str());
 		write("\"");

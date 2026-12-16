@@ -228,7 +228,7 @@ void setup_new_clip(Clip& clip) {
 	}
 	edits::audioClipSettingFor(
 	    static_cast<AudioClip&>(clip), "overdubsShouldCloneAudioTrack",
-	    serialization::Value::makeNumber(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));
+	    serialization::Value::make_integer(currentSong->defaultAudioClipOverdubOutputCloning ? 1 : 0));
 }
 
 void resync_new_clip(Clip& clip, ModelStackWithTimelineCounter* stack) {
@@ -291,7 +291,7 @@ void copy_clip_name(const Clip& source, Clip& target, Output& output) {
 		name.resize(stem);
 		name += deluge::string::fromInt(counter++);
 	}
-	edits::clipSettingFor(target, "name", serialization::Value::makeScalar(std::string{name}));
+	edits::clipSettingFor(target, "name", serialization::Value::make_text(std::string{name}));
 }
 
 } // namespace

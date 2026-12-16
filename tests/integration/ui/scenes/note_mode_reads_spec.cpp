@@ -355,7 +355,7 @@ bool open_note_mode(SongFixture& fx, Root root) {
 void set_clip_direction(SongFixture& fx, SequenceDirection direction) {
 	deluge::edits::clipSettingFor(
 	    *fx.clip, "sequenceDirection",
-	    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+	    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 }
 
 /// @brief Row @p y's own play direction, set the way `NoteRow::setSequenceDirectionMode` is reached.

@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/song_serialization.h"
 #include "project/lane_write_scope.h"
+#include "project/param_layers.h"
 
 #include "model/baselines.h"
 
@@ -147,10 +148,6 @@ void registerSectionDevices(MappingTable& mappings) {
 	}
 }
 
-/// The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of #5425's, whose
-/// lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
-constexpr FirmwareVersion kUpstreamLayersFirmware = FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
-
 /// Whether @p songNode, read by @p in, is a song #5425's firmware saved: XML whose earliest compatible firmware is
 /// c1.4.0 or later.
 bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value& songNode) {
@@ -159,7 +156,7 @@ bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value&
 		return false;
 	}
 	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
-	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= kUpstreamLayersFirmware;
+	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
 }
 
 } // namespace
@@ -173,7 +170,7 @@ Error loadSong(::Song& song, Deserializer& in) {
 	    deluge::project::LaneWrite::Load}; // a read: no history holds it
 	const deluge::storage::ValueTreeDeserializer& tree = deluge::storage::treeReaderOf(in);
 	const deluge::serialization::Value* songNode = tree.currentValue();
-	if (songNode == nullptr || !songNode->isMap()) {
+	if (songNode == nullptr || !songNode->is_map()) {
 		return Error::FILE_CORRUPTED;
 	}
 	DecodeContext context = decode_context(*songNode);
@@ -210,10 +207,10 @@ Error loadSong(::Song& song, Deserializer& in) {
 	// A song saving param layers holds each track's baselines and each lane as its offset from them
 	std::optional<LayeredRead> layers;
 	// From paramLayers 2 a clip plays the routes it lacks at its owner's baselines; before, it played without them
-	bool lackingRoutesFollow = false;
-	if (const deluge::serialization::Value* stamp = songNode->find("paramLayers")) {
+	const deluge::serialization::Value* stamp = songNode->find("paramLayers");
+	const bool lackingRoutesFollow = deluge::project::lacking_routes_follow(stamp);
+	if (stamp != nullptr) {
 		layers.emplace();
-		lackingRoutesFollow = stamp->isScalar() && stamp->str() != "1";
 	}
 	else if (isUpstreamLayeredSong(in, *songNode)) {
 		layers.emplace(LayeredRead{.form = LayeredRead::LaneForm::Absolute});

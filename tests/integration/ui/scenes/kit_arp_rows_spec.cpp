@@ -90,7 +90,7 @@ void hold(Song& song, Kit& kit, InstrumentClip& clip, Drum* drum) {
 /// A sound drum on @p f's kit that holds note tails, as a saw does, so the kit's arpeggiator takes its notes.
 SoundDrum* add_saw(spec::SongFixture& f) {
 	SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-	deluge::edits::settingFor(*drum, "osc1/type", Value::makeScalar("saw"));
+	deluge::edits::settingFor(*drum, "osc1/type", Value::make_text("saw"));
 	return drum;
 }
 

@@ -15,13 +15,13 @@ struct TestPlugin {
 		        .kind = deluge::plugin::PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& s, const deluge::plugin::CodecContext&) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("value", deluge::serialization::Value::makeNumber(s.value));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("value", deluge::serialization::Value::make_integer(s.value));
 		return map;
 	}
 	static std::expected<void, deluge::plugin::StateError> decode(const deluge::serialization::Value& v, State& s,
 	                                                              const deluge::plugin::CodecContext&) {
-		if (!v.isMap()) {
+		if (!v.is_map()) {
 			return std::unexpected(deluge::plugin::StateError::NotAMap);
 		}
 		s.value = deluge::serialization::int_of(v.find("value")).value_or(s.value);

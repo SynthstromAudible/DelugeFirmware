@@ -11,8 +11,8 @@
 #include <cppspec.hpp>
 
 using namespace deluge::project;
-using deluge::serialization::parseJson;
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_json;
+using deluge::serialization::parse_xml;
 using deluge::serialization::write_json;
 
 namespace {
@@ -38,12 +38,12 @@ constexpr const char* kSong =
 </song>)";
 
 SongDocument decoded(const char* xml) {
-	auto root = parseXml(xml);
+	auto root = parse_xml(xml);
 	return *decode_song(*root, SongSource::MainXml, deluge::project::test::test_plugins());
 }
 
 SongDocument through_json(const SongDocument& document) {
-	auto root = parseJson(write_json(encode_song(document, "c1.0.0", deluge::project::test::test_plugins())));
+	auto root = parse_json(write_json(encode_song(document, "c1.0.0", deluge::project::test::test_plugins())));
 	return *decode_song(*root, SongSource::NextJson, deluge::project::test::test_plugins());
 }
 
@@ -195,7 +195,7 @@ describe document("the model's parts of a whole song", ${
 		    R"(<song firmwareVersion="4.1.0"><instruments><sound id="2" presetName="A"/></instruments>)"
 		    R"(<sessionClips><instrumentClip id="10" instrumentPresetName="A"/></sessionClips></song>)";
 		const SongDocument a = decoded(kLinked);
-		auto back = decode_clean(*parseJson(write_json(encode_clean(a, "c1.0.0", deluge::project::test::test_plugins()))),
+		auto back = decode_clean(*parse_json(write_json(encode_clean(a, "c1.0.0", deluge::project::test::test_plugins()))),
 		                         deluge::project::test::test_plugins());
 		expect(back.has_value()).to_be_true();
 		expect(back->value.clip_entry(10)->track).to_equal(2U);
