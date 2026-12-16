@@ -17,6 +17,7 @@ class Action;
 
 namespace deluge::project {
 struct Baselines;
+struct CapturedVersions;
 struct DocBaselines;
 struct OwnerId;
 struct OwnerKey;
@@ -54,6 +55,8 @@ enum class MergeKey : uint8_t {
 	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 	LANE_SHIFT,        ///< A run of one lane's shifts in the automation editor: one inverse holding each shift's
 	                   ///< record, the newest first (scoped by the lane).
+	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
+	                   ///< take in the next edit's, keeping each record's oldest version.
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -77,6 +80,9 @@ public:
 	/// before the step is undone or redone, so a refused one keeps the step where it was.
 	/// @return The refusal, or Error::NONE where apply() goes ahead.
 	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
+	/// @return Whether apply()'s undo is the versions of the owner records it writes (record_pairs.h), held by the step
+	/// beside its inverse: an empty inverse from such an edit is not a failed record.
+	[[nodiscard]] virtual bool versioned() const noexcept { return false; }
 	/// @return Whether refusal() may refuse: a step none of whose records may is undone with no pre-check.
 	[[nodiscard]] virtual bool may_refuse() const noexcept { return false; }
 	/// @brief Writes into @p into what apply() leaves in its owner's baselines, an owner @p into lacks taken from
@@ -151,6 +157,11 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 ///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,
 ///        breaks the history.
 void record_inverse(Action& step, Inverse inverse);
+
+/// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
+///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
+///        added. No room breaks the history.
+void record_pairs(Action& step, project::CapturedVersions captured);
 
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {

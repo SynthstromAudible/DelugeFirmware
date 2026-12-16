@@ -4,9 +4,14 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/record_pairs.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "project/lane_write_scope.h"
+#include "project/version_capture.h"
+#include "util/exceptions.h"
+
+#include <optional>
 
 namespace deluge::edits {
 
@@ -77,6 +82,26 @@ void add_inverse(Action& step, Inverse inverse) {
 
 } // namespace
 
+void record_pairs(Action& step, project::CapturedVersions captured) {
+	if (captured.empty()) {
+		return;
+	}
+	// The step's newest record, when it is record pairs, takes these in: the step keeps each record's oldest version
+	Consequence* const newest = step.firstConsequence;
+	if (newest != nullptr && newest->type == Consequence::CONSEQUENCE_EDIT) {
+		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(newest)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
+			try {
+				static_cast<RecordPairs*>(inverse)->fold(std::move(captured));
+			} catch (deluge::exception&) {
+				actionLogger.note_record_failed();
+			}
+			return;
+		}
+	}
+	add_inverse(step, make_inverse<RecordPairs>(std::move(captured)));
+}
+
 void record_inverse(Action& step, Inverse inverse) {
 	if (inverse) {
 		if (ReversibleEdit* target = merge_target(step, *inverse)) {
@@ -96,16 +121,32 @@ Error apply_and_record(Context& ctx, ReversibleEdit& edit, Action* step) {
 	Action* const outer_step = ctx.step;
 	ctx.step = step;
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
+	// With a step, the owner records the edit replaces are noted; a versioned edit's step holds them as its undo, and
+	// any other edit's frame keeps its writes from an outer versioned edit's, its own inverse undoing them
+	std::optional<project::VersionCapture> frame;
+	if (step != nullptr) {
+		frame.emplace(ctx.model, edit.versioned() ? project::VersionCapture::Keeps::Versions
+		                                          : project::VersionCapture::Keeps::Nothing);
+	}
 	std::expected<Inverse, Error> inverse = [&] {
 		const project::LaneWriteScope scope{step != nullptr ? project::LaneWrite::Edit
 		                                                    : project::LaneWrite::Unrecorded};
 		return edit.apply(ctx);
 	}();
+	project::CapturedVersions captured = frame ? frame->take() : project::CapturedVersions{};
+	frame.reset();
 	ctx.step = outer_step;
 	if (!inverse) {
 		return inverse.error();
 	}
 	if (step == nullptr) {
+		return Error::NONE;
+	}
+	if (edit.versioned()) {
+		if (*inverse) {
+			add_inverse(*step, std::move(*inverse));
+		}
+		record_pairs(*step, std::move(captured));
 		return Error::NONE;
 	}
 	if (ReversibleEdit* target = merge_target(*step, edit)) {

@@ -52,12 +52,23 @@ void settle(model_vector<VersionPair<Key, T>>& pairs, Now now) {
 	std::erase_if(pairs, [](const auto& pair) { return pair.before == pair.after; });
 }
 
+/// @brief Notes nothing: a shielding frame's hook.
+template <class Key, class T>
+void ignore(const Key& /*key*/, const Shared<T>& /*before*/, void* /*frame*/) {
+}
+void ignore_track(TrackId /*key*/, const Shared<Track>& /*before*/, void* /*frame*/) {
+}
+
 } // namespace
 
-VersionCapture::VersionCapture(Song& model)
-    : model_{model}, outer_outputs_{model.output_structure.by_id.on_noted({.note = &note_output, .context = this})},
-      outer_baselines_{model.baselines.by_owner.on_noted({.note = &note_baselines, .context = this})},
-      outer_tracks_{model.topology.on_track_noted({.note = &note_track, .context = this})} {
+VersionCapture::VersionCapture(Song& model, Keeps keeps)
+    : model_{model},
+      outer_outputs_{model.output_structure.by_id.on_noted(
+          {.note = keeps == Keeps::Versions ? &note_output : &ignore<uint32_t, DocOutput>, .context = this})},
+      outer_baselines_{model.baselines.by_owner.on_noted(
+          {.note = keeps == Keeps::Versions ? &note_baselines : &ignore<OwnerId, DocBaselines>, .context = this})},
+      outer_tracks_{model.topology.on_track_noted(
+          {.note = keeps == Keeps::Versions ? &note_track : &ignore_track, .context = this})} {
 }
 
 VersionCapture::~VersionCapture() {

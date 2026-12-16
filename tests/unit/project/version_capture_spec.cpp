@@ -128,6 +128,17 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		expect(outer.take().empty()).to_be_true();
 	});
 
+	it("a shielding frame notes nothing and keeps its writes from the outer frame", _ {
+		deluge::project::Song song = song_with_output("was");
+		VersionCapture outer{song};
+		{
+			VersionCapture shield{song, VersionCapture::Keeps::Nothing};
+			rename(song, LaneWrite::Edit, "now");
+			expect(shield.take().empty()).to_be_true();
+		}
+		expect(outer.take().empty()).to_be_true();
+	});
+
 	it("a record made in the frame has no before, a record erased has no after", _ {
 		deluge::project::Song song = song_with_output("was");
 		CapturedVersions got;

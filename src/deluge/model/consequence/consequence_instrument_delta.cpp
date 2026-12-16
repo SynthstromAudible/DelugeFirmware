@@ -33,7 +33,8 @@ Error ConsequenceInstrumentDelta::revert(TimeType time, ModelStack* modelStack) 
 }
 
 Error ConsequenceInstrumentDelta::revert_refusal(Song& song, const deluge::project::Baselines* /*step_end*/,
-                                                 deluge::edits::LaneStates* lane_states) const {
+                                                 deluge::edits::LaneStates* lane_states,
+                                                 deluge::edits::RecordStates* /*record_states*/) const {
 	using Op = deluge::instruments::classic::CableDelta::Op;
 	const deluge::instruments::classic::CableDelta& delta = edit_.delta;
 	if (lane_states == nullptr || (delta.op != Op::Add && delta.op != Op::Remove)) {

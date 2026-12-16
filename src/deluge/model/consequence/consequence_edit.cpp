@@ -11,11 +11,16 @@ ConsequenceEdit::ConsequenceEdit(deluge::edits::Inverse inverse) : inverse_(std:
 }
 
 Error ConsequenceEdit::revert_refusal(Song& song, const deluge::project::Baselines* step_end,
-                                      deluge::edits::LaneStates* lane_states) const {
+                                      deluge::edits::LaneStates* lane_states,
+                                      deluge::edits::RecordStates* record_states) const {
 	if (!inverse_) {
 		return Error::NONE;
 	}
-	deluge::edits::Context ctx{.song = song, .model = song.project, .step_end = step_end, .lane_states = lane_states};
+	deluge::edits::Context ctx{.song = song,
+	                           .model = song.project,
+	                           .step_end = step_end,
+	                           .lane_states = lane_states,
+	                           .record_states = record_states};
 	return inverse_->refusal(ctx);
 }
 

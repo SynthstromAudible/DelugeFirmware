@@ -36,7 +36,8 @@ struct Baselines;
 
 namespace deluge::edits {
 class LaneStates;
-}
+class RecordStates;
+} // namespace deluge::edits
 
 class Consequence {
 public:
@@ -59,8 +60,11 @@ public:
 	/// song's.
 	/// @param lane_states The ids the step's records judged before this one leave its lanes holding, into which this
 	///                    one writes what its own revert leaves; null judges each lane as it stands.
+	/// @param record_states The versions the step's records judged before this one leave its owner records holding,
+	///                      as lane_states for lanes; null judges each record as it stands.
 	[[nodiscard]] virtual Error revert_refusal(Song& /*song*/, const deluge::project::Baselines* /*step_end*/ = nullptr,
-	                                           deluge::edits::LaneStates* /*lane_states*/ = nullptr) const {
+	                                           deluge::edits::LaneStates* /*lane_states*/ = nullptr,
+	                                           deluge::edits::RecordStates* /*record_states*/ = nullptr) const {
 		return Error::NONE;
 	}
 	/// @return Whether revert_refusal() may refuse; the default never does.

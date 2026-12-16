@@ -55,7 +55,8 @@ Error ConsequenceParamChange::revert(TimeType /*time*/, ModelStack* modelStackWi
 }
 
 Error ConsequenceParamChange::revert_refusal(Song& /*song*/, const deluge::project::Baselines* /*step_end*/,
-                                             deluge::edits::LaneStates* lane_states) const {
+                                             deluge::edits::LaneStates* lane_states,
+                                             deluge::edits::RecordStates* /*record_states*/) const {
 	if (lane_states != nullptr) {
 		lane_states->set(address, state.version->id);
 	}

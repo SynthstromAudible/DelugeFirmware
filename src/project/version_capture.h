@@ -58,7 +58,10 @@ struct CapturedVersions {
 /// innermost one notes. A copy of the model (a trial) is not noted.
 class VersionCapture {
 public:
-	explicit VersionCapture(Song& model);
+	/// @brief Whether the frame keeps what it notes, or only shields an outer frame from the writes made in it.
+	enum class Keeps : uint8_t { Versions, Nothing };
+
+	explicit VersionCapture(Song& model, Keeps keeps = Keeps::Versions);
 	~VersionCapture();
 	VersionCapture(const VersionCapture&) = delete;
 	VersionCapture& operator=(const VersionCapture&) = delete;
