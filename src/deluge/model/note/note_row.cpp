@@ -2763,10 +2763,13 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 		return Error::FILE_UNSUPPORTED;
 	}
 
-	// length first: it bounds readAutomationUpToPos for the param/note reads below.
+	// length first: a row of its own length bounds the param and note reads below; one of length 0 or less plays the
+	// clip's, and keeps its bound
 	if (const Value* n = node.find("length")) {
 		setLoopLengthIfIndependent(stringToInt(n->str().c_str()));
-		readAutomationUpToPos = loopLengthIfIndependent();
+		if (loopLengthIfIndependent() > 0) {
+			readAutomationUpToPos = loopLengthIfIndependent();
+		}
 	}
 	if (const Value* n = node.find("muted")) {
 		setMuted(stringToInt(n->str().c_str()));

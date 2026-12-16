@@ -282,6 +282,26 @@ std::string midi_song_xml(std::string_view firmware, std::string_view params) {
 )";
 }
 
+/// A song of one kit "K" whose one sound drum (id 5) has a row of length @p row_length in a clip, the row's
+/// `soundParams` attributes @p row_params.
+std::string kit_song_xml(std::string_view row_length, std::string_view row_params) {
+	return std::string{R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" inputTickMagnitude="2">
+	<instruments>
+		<kit presetName="K" presetFolder="KITS"><soundSources>
+			<sound name="S" id="5" mode="subtractive"><osc1 type="saw" /><osc2 type="square" /></sound>
+		</soundSources></kit>
+	</instruments>
+	<sessionClips>
+		<instrumentClip instrumentPresetName="K" instrumentPresetFolder="KITS" length="1536" section="0"><kitParams />
+			<noteRows><noteRow drumId="5" length=")"}
+	       + std::string{row_length} + R"("><soundParams )" + std::string{row_params} + R"( /></noteRow></noteRows>
+		</instrumentClip>
+	</sessionClips>
+</song>
+)";
+}
+
 /// The first clip of @p song's first output of @p type.
 Clip* first_clip_of(Song& song, OutputType type) {
 	for (Clip* clip : song.live.clips.session_clips) {
@@ -883,6 +903,16 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 	});
 
 
+	it("bounds a kit row of length 0 by its clip", _ {
+		Song* song = spec::load_song(kit_song_xml("0", lpf(kRampA)));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::KIT) : nullptr;
+		const project::DocParamManager* row =
+		    clip != nullptr ? song->project.backed_params.find(project::OwnerId::drum(5), clip->id()) : nullptr;
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			expect(row->findEngineParam(ip::kLpfFrequency)->nodes().size()).to_equal(std::size_t{2});
+		}
+	});
 });
 // clang-format on
 

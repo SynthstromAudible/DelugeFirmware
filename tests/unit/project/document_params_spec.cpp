@@ -270,6 +270,14 @@ describe document_params("a decoded song's and preset's param state", ${
 		    .to_equal(std::optional<int64_t>{0});
 	});
 
+	it("bounds a kit row of length 0 by its clip", _ {
+		const SongDocument song = decoded(quirks_song("", "", "0", std::string{"lpfFrequency=\""} + kRamp + "\""));
+		const DocAutoParam* row = lane_of(song, key(OwnerId::drum(5), 11), kLpf);
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			expect(row->nodes().size()).to_equal(std::size_t{2});
+		}
+	});
 });
 // clang-format on
 
