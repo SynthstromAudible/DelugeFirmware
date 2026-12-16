@@ -2214,6 +2214,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class SettledKeys(unittest.TestCase):
+    def test_a_key_shared_in_one_image_falls_back_in_every_image(self):
+        # Image 0 holds overloads a, b and c of one key; image 1 holds a and b and d, the twin of c under another raw
+        # name. d must leave the shared key as c does, or c and d never pair.
+        keys = {"a": "f", "b": "f", "c": "f", "d": "f"}
+        fallbacks = [{"a": "f(A)", "b": "f(B)", "c": "f(C)", "d": "f(C)"}]
+        owns = [["a", "b", "c"], ["a", "b", "d"]]
+        places = [{"a": 1, "b": 2, "c": 3}, {"a": 1, "b": 2, "d": 3}]
+        final = compare_codegen.settle(keys, fallbacks, owns, places)
+        self.assertEqual(final, {"a": "f(A)", "b": "f(B)", "c": "f(C)", "d": "f(C)"})
+
+    def test_a_key_one_symbol_holds_stays(self):
+        keys = {"a": "f", "b": "g"}
+        final = compare_codegen.settle(
+            keys, [{"a": "f(A)", "b": "g(B)"}], [["a", "b"]], [{"a": 1, "b": 2}]
+        )
+        self.assertEqual(final, {"a": "f", "b": "g"})
+
+
 class ModuleAttachments(unittest.TestCase):
     def test_an_attachment_is_dropped_from_a_demangled_name(self):
         self.assertEqual(

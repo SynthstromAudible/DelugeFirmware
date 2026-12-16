@@ -1082,27 +1082,28 @@ def settle(
     owns: list[list[str]],
     places: list[dict[str, int]],
 ) -> dict[str, str]:
-    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for those
-    symbols, by their next key in @p fallbacks, and after the last by their raw names, which are distinct, so every
-    key of an image names one symbol. Names at one address (folded aliases) are one symbol: a reference to either is
+    """@p keys with every key that several symbols of one image (@p owns, at @p places) hold replaced, for every name
+    that holds it in any image, by its next key in @p fallbacks, and after the last by its raw name, which is distinct,
+    so every key of an image names one symbol and twins across images keep one key. Names at one address (folded aliases) are one symbol: a reference to either is
     the same, so they may share a key."""
     final = dict(keys)
     level = dict.fromkeys(keys, 0)
-    settled = False
-    while not settled:
-        settled = True
-        for own, at in zip(owns, places):
-            for group in shared(own, final, at):
-                for raw in group:
-                    if final[raw] != raw:
-                        level[raw] += 1
-                        final[raw] = (
-                            fallbacks[level[raw] - 1][raw]
-                            if level[raw] <= len(fallbacks)
-                            else raw
-                        )
-                        settled = False
-    return final
+    while True:
+        # A key several symbols of any one image hold is left by every name that holds it, in every image: a name
+        # that left it in one image only would key its twin in another by the plain key, and the two never pair.
+        crowded = {
+            final[group[0]]
+            for own, at in zip(owns, places)
+            for group in shared(own, final, at)
+        }
+        movers = [raw for raw, key in final.items() if key in crowded and key != raw]
+        if not movers:
+            return final
+        for raw in movers:
+            level[raw] += 1
+            final[raw] = (
+                fallbacks[level[raw] - 1][raw] if level[raw] <= len(fallbacks) else raw
+            )
 
 
 def shared(names: list[str], key: dict[str, str], at=None) -> list[list[str]]:
