@@ -14,6 +14,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -942,6 +943,58 @@ TEST(AutomationViewTests, AffectEntirePressedOnADrumsRouteOpensTheKitsOverview) 
 		POINTERS_EQUAL(nullptr, found);
 		CHECK(automationView.onAutomationOverview());
 		STRCMP_EQUAL("", overviewMisrendered({}).c_str());
+	}
+}
+
+// A clip whose automation editor was left on a synth's parameter, then changed to another kind of output in the song
+// view, opens on its automation overview: the parameter isn't the new output's. Changed to CV, entering the clip
+// looked the synth's parameter up in the CV clip's, which has no patched parameters, as the song view drew the
+// automation view for its zoom into the clip: E411 on every build (ParamManager::getPatchedParamSetSummary()). Changed
+// to MIDI, it opened a CC numbered as the parameter.
+TEST(AutomationViewTests, AClipChangedToAnotherOutputTypeInTheSongViewOpensItsAutomationOverview) {
+	for (const auto& [type, output_type] :
+	     {std::pair{button::CV, OutputType::CV}, std::pair{button::MIDI, OutputType::MIDI_OUT}}) {
+		Instruments world;
+		struct Leave {
+			~Leave() {
+				view.setActiveModControllableTimelineCounter(nullptr);
+				currentUIMode = UI_MODE_NONE;
+				currentSong->setCurrentClip(nullptr);
+				firmware_host::showNoUI();
+			}
+		} leave;
+		InstrumentClip* clip = world.synth_clip;
+		// The synth's LPF frequency chosen on the clip's automation overview, which drawn gives the clip its expression
+		// parameters, as on the device; then the song view, the clip's automation view the one it opens in.
+		{
+			ParamEditor editor(world, clip, params::Kind::PATCHED, params::LOCAL_HPF_FREQ);
+			automationView.initParameterSelection();
+			const std::string overview = overviewMisrendered({});
+			tap(kLpfPad[0], kLpfPad[1]);
+			STRCMP_EQUAL("", overview.c_str());
+			LONGS_EQUAL(params::LOCAL_LPF_FREQ, clip->lastSelectedParamID);
+		}
+		clip->onAutomationClipView = true;
+		clip->lastSelectedOutputType = OutputType::SYNTH;
+		deluge::gui::setRootUILowLevel(&sessionView);
+		int32_t y = 0;
+		while (y < kDisplayHeight && sessionView.getClipOnScreen(y) != clip) {
+			++y;
+		}
+		CHECK(y < kDisplayHeight);
+		// Its pad held, and the output's button pressed.
+		sessionView.padAction(0, y, 127);
+		press(type);
+		release(type);
+		sessionView.padAction(0, y, 0);
+		const OutputType changed_to = clip->output->type;
+		// Its pad tapped: the song view zooms into the clip.
+		sessionView.padAction(0, y, 127);
+		sessionView.padAction(0, y, 0);
+
+		CHECK(changed_to == output_type);
+		POINTERS_EQUAL(clip, getCurrentClip());
+		CHECK(automationView.onAutomationOverview());
 	}
 }
 
