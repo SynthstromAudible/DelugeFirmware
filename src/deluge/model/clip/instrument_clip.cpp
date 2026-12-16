@@ -20,7 +20,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"

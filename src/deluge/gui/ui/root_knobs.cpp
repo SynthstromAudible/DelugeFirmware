@@ -35,7 +35,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -47,6 +46,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <cstdint>

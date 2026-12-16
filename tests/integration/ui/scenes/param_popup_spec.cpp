@@ -33,7 +33,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -75,9 +74,9 @@ using deluge::ui::shell::SurfaceRole;
 
 namespace {
 
-/// `Action` unqualified is the model's own undo `Action`, reachable transitively through
-/// `gui/views/view.h`'s `model/model_stack.h`; the shell's is a different type with the same name
-/// (`context_menu_scene_spec.cpp`/`rename_scene_spec.cpp` make the same alias for the same reason).
+/// `Action` unqualified is the model's own undo `Action`, which the legacy headers bring in; the shell's is a different
+/// type with the same name (`context_menu_scene_spec.cpp`/`rename_scene_spec.cpp` make the same alias for the same
+/// reason).
 using ShellAction = deluge::ui::shell::Action;
 
 using Kind = deluge::modulation::params::Kind;

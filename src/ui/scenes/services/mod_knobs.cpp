@@ -732,8 +732,8 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 	//          truncates it to `uint8_t` and lights the gold knob's four-segment column from it: undefined behaviour
 	//          with a visible symptom. There is no behaviour to preserve, so nothing is declared here and the knob
 	//          keeps whatever it was last showing -- the shell's own rule for an undeclared indicator (`Shell::flush`)
-	//          and the only defined thing to do. Not annotated in `gui/views/view.cpp` itself; see the sibling @warning
-	//          above.
+	//          and the only defined thing to do. Not annotated in `origin/main:src/deluge/gui/views/view.cpp` itself;
+	//          see the sibling @warning above.
 	return out;
 }
 

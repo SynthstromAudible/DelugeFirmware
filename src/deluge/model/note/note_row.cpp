@@ -16,7 +16,6 @@
  */
 #include "model/note/note_row.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/system.h"

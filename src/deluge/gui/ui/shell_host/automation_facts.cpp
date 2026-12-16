@@ -22,7 +22,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"

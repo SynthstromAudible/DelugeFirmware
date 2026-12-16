@@ -50,9 +50,6 @@ src/deluge/gui/ui/slice_core.cpp	no-param-kind-outside-runtime	6
 src/deluge/gui/ui/sound_target.cpp	interaction-model-stacks	7
 src/deluge/gui/ui/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/sound_target.h	interaction-model-stacks	2
-src/deluge/gui/views/view.cpp	no-param-kind-outside-runtime	17
-src/deluge/gui/views/view.h	interaction-model-stacks	1
-src/deluge/gui/views/view.h	no-param-kind-outside-runtime	5
 src/deluge/io/midi/device_specific/midi_device_lumi_keys.cpp	model-calls-ui	2
 src/deluge/io/midi/midi_engine.cpp	interaction-model-stacks	2
 src/deluge/io/midi/midi_follow.cpp	interaction-model-stacks	21

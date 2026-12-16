@@ -51,9 +51,8 @@ NON_UI = (
 # `src/deluge/gui/context_menu/*.h` whose type is a `UI` subclass -- i.e. from the declarations,
 # not from memory.
 #
-# `view` (`View view`, `gui/views/view.h`) is deliberately NOT here: as a whole-word pattern it
-# would match the English word in prose and any local named `view`, and its false-positive rate
-# would make the row unusable.
+# The legacy `View` global has a row of its own, `no-view-global`, which matches its declaration rather than the
+# whole word `view`, the English word and many locals' name.
 ROOT_UI_GLOBALS = (
     # the root views (`gui/views/`)
     "sessionView",
@@ -63,8 +62,6 @@ ROOT_UI_GLOBALS = (
     "instrumentClipView",
     "audioClipView",
     "keyboardScreen",
-    # the rename UIs `rename::RenameScene` replaces (`gui/ui/rename/`)
-    "renameClipUI",
 )
 # The `StemExport` PROCESS entry points -- the `scenes-no-stem-export-process` row's alternatives,
 # named here for the same reason `LEGACY_WAVEFORM_GLOBALS` is: `--audit-symbols` checks each is a
@@ -114,7 +111,7 @@ LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 # This is `model-calls-ui`'s alternative list minus everything another row already holds the
 # scenes layer to: `display->` is `scenes-no-display`, and `getRootUI(`/`getCurrentUI(`/
 # `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. What was left over was
-# what this row covers for the scenes layer, and it matters because the three services here are the port of `View` (`gui/views/view.cpp`), which is *the* legacy
+# what this row covers for the scenes layer, and it matters because the three services here are the port of main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which was *the* legacy
 # caller of all five -- `indicator_leds::setLedState`/`blinkLed`/`setKnobIndicatorLevel`/
 # `indicateAlertOnLed` for the transport and gold-knob LEDs, `uiTimerManager.setTimer` for the
 # MIDI-learn flash and the two 25 ms automation timers, `uiNeedsRendering`/`renderUIsForOled`
@@ -980,6 +977,16 @@ RULES = [
         "symbol-or-include",
         INSTRUMENT_CLIP_VIEW_NAMES,
         "2026-12-13-instrument-clip-port.md",
+    ),
+    (
+        # `View` and its global are gone: its work lives in the shell's services and the roots. A `view.` call cannot
+        # come back without the class and the global, so the row matches those at file scope, and the header, rather
+        # than `view.`, which the bench and the menus' snapshots name as locals (and the DSP kernels' own `View`s).
+        "no-view-global",
+        "{src,tests}/**",
+        "symbol-or-include",
+        r"^(?:extern\s+)?View\s+view\b|^class View\b|gui/views/view\.h\b",
+        "2026-12-15-view-dissolve-design.md",
     ),
 ]
 # Every row is a symbol row: the include rows live in scripts/layers.toml, which scripts/check_layers.py checks.

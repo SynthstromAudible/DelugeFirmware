@@ -4,7 +4,7 @@
 /// @brief `GlobalControls` -- the transport-and-global half of `View`, plus the tail of
 ///        `Buttons::buttonAction`, as a `shell::Service`.
 ///
-/// The port of `View::buttonAction`'s global arms (`gui/views/view.cpp`) and of the
+/// The port of `View::buttonAction`'s global arms (`origin/main:src/deluge/gui/views/view.cpp`) and of the
 /// button tail `Buttons::buttonAction` runs *after* the current UI has declined an event
 /// (`hid/buttons.cpp`), together with the LEDs those two decide:
 /// `View::setLedStates`, `View::setTimeBaseScaleLedState` and
@@ -82,7 +82,7 @@
 /// jump straight to `dealtWith` and the tail never runs. The one place that matters is `PLAY` and
 /// `RECORD`: under MIDI learn `View` claims them (`View::buttonAction`'s PLAY and RECORD arms) and the transport tail
 /// is skipped; outside learn the arm's `&& currentUIMode == UI_MODE_MIDI_LEARN` fails, the chain
-/// falls to `gui/views/view.cpp`'s `return ActionResult::NOT_DEALT_WITH`, and the tail runs.
+/// falls to `origin/main:src/deluge/gui/views/view.cpp`'s `return ActionResult::NOT_DEALT_WITH`, and the tail runs.
 ///
 /// @par The MIDI-learn boundary
 ///
@@ -250,8 +250,8 @@ public:
 		/// one owner of the mode and not two.
 		UiMode ui_mode = UiMode::None;
 		/// `getCurrentUI()->toClipMinder() != nullptr` (`View::buttonAction` and `View::setTimeBaseScaleLedState` in
-		/// `gui/views/view.cpp`). Decides whether the SYNC_SCALING LED blinks and whether sync scaling may be started
-		/// at all.
+		/// `origin/main:src/deluge/gui/views/view.cpp`). Decides whether the SYNC_SCALING LED blinks and whether sync
+		/// scaling may be started at all.
 		bool current_ui_is_clip_minder = false;
 		/// `getRootUI() == &performanceView` (`View::buttonAction`'s SAVE and LOAD arms) -- the fifth term of the
 		/// SAVE/LOAD guard, which lets KEYBOARD+SAVE through only in performance view.
@@ -269,7 +269,7 @@ public:
 	};
 
 	/// @param stack    The scene stack this service pushes the settings menu onto
-	///                 (`gui/views/view.cpp`).
+	///                 (`origin/main:src/deluge/gui/views/view.cpp`).
 	/// @param lowering The input lowering it reads and writes the used-up bit and the press clock
 	///                 on.
 	/// @param learn    MIDI learn, asked before the `PLAY`/`RECORD`/`TAP_TEMPO` arms. A real
@@ -403,7 +403,7 @@ public:
 	///        (`View::buttonAction`).
 	bool holding_save() const { return holding_save_; }
 	/// @brief Is the LOAD button being held down? `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
-	///        `gui/views/view.cpp`, which also clears it).
+	///        `origin/main:src/deluge/gui/views/view.cpp`, which also clears it).
 	bool holding_load() const { return holding_load_; }
 	/// @brief The three legacy UIs these arms open, which the host opens through `bind::RootViews`.
 	///
@@ -475,7 +475,7 @@ private:
 		LearnOwns,
 	};
 
-	/// @brief `View::buttonAction`'s arms (`gui/views/view.cpp`).
+	/// @brief `View::buttonAction`'s arms (`origin/main:src/deluge/gui/views/view.cpp`).
 	/// @param button The button.
 	/// @param on     Press or release.
 	/// @param ctx    The world around it.
@@ -521,7 +521,7 @@ private:
 	void open_song_ui(SongOpen which);
 
 	/// @brief Is the SYNC_SCALING LED in `View::setTimeBaseScaleLedState`'s blink arm
-	///        (`gui/views/view.cpp`) right now?
+	///        (`origin/main:src/deluge/gui/views/view.cpp`) right now?
 	///
 	/// Asked by `leds()` and by `next_timer()`, which has to request a wake for it -- see the note
 	/// there.

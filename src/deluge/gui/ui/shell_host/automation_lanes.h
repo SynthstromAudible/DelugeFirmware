@@ -10,7 +10,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/output.h"

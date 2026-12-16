@@ -110,8 +110,8 @@ LearnTarget LearnTarget::instrument_input(uint32_t output_id) {
 }
 
 LearnTarget LearnTarget::global_command(project::GlobalCommand command) {
-	// `View::buttonAction`'s three learn arms (`gui/views/view.cpp`): the button's session kind and the device's
-	// global command.
+	// `View::buttonAction`'s three learn arms (`origin/main:src/deluge/gui/views/view.cpp`): the button's session kind
+	// and the device's global command.
 	LearnKind kind = LearnKind::NONE;
 	switch (command) {
 	case project::GlobalCommand::PLAY:
@@ -234,8 +234,8 @@ void MidiLearn::thing_pressed(LearnTarget target, bool on) {
 		return;
 	}
 	if (on) {
-		end_press_session(
-		    target); // `View::endMidiLearnPressSession` in `gui/views/view.cpp` / `View::buttonAction`'s TAP_TEMPO arm
+		end_press_session(target); // `View::endMidiLearnPressSession` in `origin/main:src/deluge/gui/views/view.cpp` /
+		                           // `View::buttonAction`'s TAP_TEMPO arm
 		delete_on_release_ = true; // as the TAP_TEMPO arm and `View::sectionMidiLearnPadPressed` do
 		// `learnedThing = &…` is `end_press_session`'s own assignment of the target.
 		return;
@@ -453,9 +453,9 @@ Result MidiLearn::handle(const UiEvent& event, const UiContext& /*ctx*/) {
 
 void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	if (!active_) {
-		// `View::endMIDILearn`'s two LED calls (`gui/views/view.cpp`), declaratively: stop declaring
-		// PLAY/RECORD/TAP_TEMPO so `GlobalControls`'s `PlaybackHandler::setLedStates` port -- which
-		// composed a moment earlier -- is the last writer again, and put LEARN out.
+		// `View::endMIDILearn`'s two LED calls (`origin/main:src/deluge/gui/views/view.cpp`), declaratively: stop
+		// declaring PLAY/RECORD/TAP_TEMPO so `GlobalControls`'s `PlaybackHandler::setLedStates` port -- which composed
+		// a moment earlier -- is the last writer again, and put LEARN out.
 		//
 		// LEARN is declared rather than left alone because legacy really does write it here, and an
 		// undeclared LED keeps its last sent value (`shell::led_send_needed`). `MenuScene::leds`
@@ -475,9 +475,9 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	(void)frame.set(led(ButtonId::Learn),
 	                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 
-	// `View::midiLearnFlash`'s three writes (`gui/views/view.cpp`). Each is declared only when its
-	// condition holds, so an unlearned, unheld button keeps whatever `GlobalControls` declared --
-	// which is exactly what legacy's `if` does by simply not calling `setLedState`.
+	// `View::midiLearnFlash`'s three writes (`origin/main:src/deluge/gui/views/view.cpp`). Each is declared only when
+	// its condition holds, so an unlearned, unheld button keeps whatever `GlobalControls` declared -- which is exactly
+	// what legacy's `if` does by simply not calling `setLedState`.
 	const deluge::ui::widgets::core::LedState phase = flash_on_ ? kOn : kOff;
 	if (global_command_learned(project::GlobalCommand::PLAY) || pressed_.kind == LearnKind::PLAY_BUTTON) {
 		(void)frame.set(led(ButtonId::Play), phase);
@@ -493,7 +493,7 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 // -- Time ----------------------------------------------------------------------------------------
 
 void MidiLearn::flash_step() {
-	// `View::midiLearnFlash`'s own two lines (`gui/views/view.cpp`): toggle, then re-arm at
+	// `View::midiLearnFlash`'s own two lines (`origin/main:src/deluge/gui/views/view.cpp`): toggle, then re-arm at
 	// `kFastFlashTime`. The `getRootUI()->midiLearnFlash()` is the grid repaint,
 	// which `timer_repaints()` declares once rather than requesting per step.
 	flash_on_ = !flash_on_;

@@ -212,10 +212,6 @@ SONG_STATE_WRITES = (
 #: Song-state writes under the roots that are allowed, by file (relative to src/) and the text the write's line holds,
 #: each with its reason. An empty text allows the whole file.
 SONG_STATE_ALLOWED: dict[str, dict[str, str]] = {
-    "deluge/gui/views/view.cpp": {
-        "setChannel(-1)": "the channel search parks the instrument off every channel while it looks for a free one",
-        "setChannel(oldChannel)": "and puts it back before the in-place re-channel, which is a SetSetting",
-    },
     "deluge/gui/ui/shell_host/edit_sink.cpp": {
         "reverbSidechainSettings.sync_type = type;": "the reverb sidechain's sync type is the "
         "engine's alone, with no row to write; its level is the song's record, written through SetSetting",

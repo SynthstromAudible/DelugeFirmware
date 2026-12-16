@@ -8,7 +8,6 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"

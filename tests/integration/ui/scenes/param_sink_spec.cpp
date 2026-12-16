@@ -14,7 +14,6 @@
 
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"

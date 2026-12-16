@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"

@@ -24,7 +24,6 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"

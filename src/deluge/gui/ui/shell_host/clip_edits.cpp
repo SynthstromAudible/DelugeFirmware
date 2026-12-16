@@ -21,7 +21,6 @@
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"

@@ -7,7 +7,6 @@
 
 #include "base/divide.h"
 #include "extern.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

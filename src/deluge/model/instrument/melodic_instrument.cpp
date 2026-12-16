@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action_logger.h"

@@ -1,7 +1,7 @@
 /// @file
 /// @brief `services::ModKnobs` -- driven on a real `Song` built by `support/song_fixture.h` and asserted against the
-///        values the root views' gold-knob code (`View::modEncoderAction` and friends, `gui/views/view.cpp`) was
-///        recorded producing.
+///        values the root views' gold-knob code (`View::modEncoderAction` and friends,
+///        `origin/main:src/deluge/gui/views/view.cpp`) was recorded producing.
 ///
 /// @par The oracle, and why it is the model and not the port's report of it
 ///
@@ -68,7 +68,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
@@ -156,9 +155,8 @@ using deluge::ui::widgets::core::EncoderRole;
 
 namespace {
 
-/// `Action` unqualified is the model's own undo `Action`, reachable through `gui/views/view.h`'s
-/// `model/model_stack.h`; the shell's is a different type with the same name (every other spec in
-/// this directory makes the same alias for the same reason).
+/// `Action` unqualified is the model's own undo `Action`, which the legacy headers bring in; the shell's is a different
+/// type with the same name (every other spec in this directory makes the same alias for the same reason).
 using ShellAction = deluge::ui::shell::Action;
 
 /// @brief A second (or third) default synth clip in @p song -- `make_synth_song`'s own recipe (`song_fixture.h`,
@@ -446,8 +444,8 @@ inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 
 /// @brief A live `ModKnobs` over a real (empty) scene stack and a real `InputLowering`.
 /// @brief The knobs' focus on @p counter's active mod controllable, resolved as legacy's
-///        `View::setActiveModControllableTimelineCounter` resolves it (main's `views/view.cpp`), over a stack of its
-///        own.
+///        `View::setActiveModControllableTimelineCounter` resolves it (main's
+///        `origin/main:src/deluge/gui/views/view.cpp`), over a stack of its own.
 deluge::ui::scenes::bind::KnobFocus focus_of(Song& song, TimelineCounter* counter) {
 	if (counter != nullptr) {
 		counter = counter->getTimelineCounterToRecordTo();
@@ -1906,7 +1904,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.focus().region.pos).to_equal(deluge::gui::shell_host::mod_pos());
 		expect(rig.knobs.focus().region.length).to_equal(deluge::gui::shell_host::mod_length());
 
-		// And the defaulted call is legacy's defaulted call (`views/view.h`).
+		// And the defaulted call is legacy's defaulted call (`origin/main:src/deluge/gui/views/view.h`).
 		deluge::gui::shell_host::set_mod_region();
 		rig.knobs.set_mod_region();
 		expect(rig.knobs.focus().region.pos).to_equal(deluge::gui::shell_host::mod_pos());
@@ -2785,7 +2783,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			for (int32_t i = 0; i < 8; i++) {
 				expect(port_mod_led(frame, i).value()).to_equal(ModLed{false, false});
 			}
-			// `View::setKnobIndicatorLevels`'s early return (main's `views/view.cpp`): legacy leaves both columns exactly as
+			// `View::setKnobIndicatorLevels`'s early return (main's `origin/main:src/deluge/gui/views/view.cpp`): legacy leaves both columns exactly as
 			// they were, which here is "declares nothing".
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).to_be_null();
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper)).to_be_null();

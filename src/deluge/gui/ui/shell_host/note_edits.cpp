@@ -20,7 +20,6 @@
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"

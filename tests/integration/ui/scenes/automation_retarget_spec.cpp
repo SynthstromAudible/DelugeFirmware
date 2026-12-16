@@ -17,7 +17,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "model/edits/clip_address_for.h"
 #include "model/instrument/kit.h"

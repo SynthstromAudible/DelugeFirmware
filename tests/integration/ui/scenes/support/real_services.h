@@ -18,7 +18,6 @@
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/views/view.h"
 #include "model/song/song.h"
 #include "ui/shell/shell.h"
 

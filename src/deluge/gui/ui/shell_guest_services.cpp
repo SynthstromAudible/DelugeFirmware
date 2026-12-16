@@ -46,7 +46,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model//clip/audio_clip.h"
@@ -152,7 +151,7 @@ void setViewStates(GuestServices& services) {
 
 	deluge::ui::scenes::services::GlobalControls::ViewState controlView;
 	// `currentUIIsClipMinderScreen()` (`gui/ui/ui.cpp`) rather than the bare
-	// `getCurrentUI()->toClipMinder()` the field's doc quotes from `gui/views/view.cpp`: it is
+	// `getCurrentUI()->toClipMinder()` the field's doc quotes from `origin/main:src/deluge/gui/views/view.cpp`: it is
 	// the same question with a null guard on it. While nothing is open (a song swap, or a spec that opens no UI)
 	// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI`, whose `toClipMinder()` is null; main's answers
 	// `lastUIBeforeNullifying`, which can itself be null (`origin/main:src/deluge/gui/ui/ui.cpp`).

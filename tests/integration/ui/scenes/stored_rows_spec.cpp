@@ -3,7 +3,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"

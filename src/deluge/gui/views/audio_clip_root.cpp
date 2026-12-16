@@ -27,7 +27,6 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"

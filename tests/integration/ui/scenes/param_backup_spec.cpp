@@ -6,7 +6,6 @@
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
 
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"

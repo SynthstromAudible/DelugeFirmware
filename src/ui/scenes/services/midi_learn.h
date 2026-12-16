@@ -92,15 +92,16 @@
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
 /// is a pad renderer (in `origin/main:src/deluge/gui/views/session_view.cpp`,
 /// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`, `origin/main:src/deluge/gui/views/arranger_view.cpp`
-/// and `gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional blit at 60 ms forever
-/// (see `Scene::timer_repaints`).
+/// and `origin/main:src/deluge/gui/views/view.cpp`), and arming an OLED surface that never changes is an unconditional
+/// blit at 60 ms forever (see `Scene::timer_repaints`).
 ///
 /// @note The three flashing LEDs are declared from `flash_on()` rather than as `LedState::Kind::Blink`, deliberately.
 ///       `led_is_on` derives a blink's phase from `now_ms` (`ui/shell/leds.h`), which would let the LEDs and the pads
 ///       fall out of step; legacy drives both from the one `midiLearnFlashOn` bit (`View::midiLearnFlash`) and so does
 ///       this. The LEARN LED is the exception and *is* a `Blink`, because legacy drives that one from a separate
 ///       blinker with its own phase -- `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn`
-///       in `gui/views/view.cpp`), whose `blinkingType` 1 period is `kFastFlashTime` (`hid/led/indicator_leds.cpp`).
+///       in `origin/main:src/deluge/gui/views/view.cpp`), whose `blinkingType` 1 period is `kFastFlashTime`
+///       (`hid/led/indicator_leds.cpp`).
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` is the only place a clock arrives
 ///          (`shell-no-clock`), so the flash is a countdown against `dt_ms` rather than a deadline
@@ -161,7 +162,7 @@ enum class LearnKind : uint8_t {
 /// @brief What a press is offering MIDI learn: what the learn binds, and what kind of thing it belongs to.
 ///
 /// **The five overloads are one question asked five times.** `View::sectionMidiLearnPadPressed`
-/// (`gui/views/view.cpp`), `clipStatusMidiLearnPadPressed`,
+/// (`origin/main:src/deluge/gui/views/view.cpp`), `clipStatusMidiLearnPadPressed`,
 /// `noteRowMuteMidiLearnPadPressed`, `drumMidiLearnPadPressed` and
 /// `instrumentMidiLearnPadPressed` have byte-for-byte the same shape -- press:
 /// `endMidiLearnPressSession(K)`, `deleteMidiCommandOnRelease = true`, `learnedThing = &X`;
@@ -170,7 +171,7 @@ enum class LearnKind : uint8_t {
 /// kind of thing (`kind`) and what the learn binds (`mapping`, a target in the song's mapping table).
 ///
 /// The three transport buttons take the same shape from `View::buttonAction`
-/// (`gui/views/view.cpp`) -- the same three statements over the device's global command -- so
+/// (`origin/main:src/deluge/gui/views/view.cpp`) -- the same three statements over the device's global command -- so
 /// they are `LearnTarget`s too, built by `global_command()`, and bind `global`.
 ///
 /// @note A plain aggregate with named factories rather than a `std::variant`: every alternative
@@ -179,7 +180,7 @@ enum class LearnKind : uint8_t {
 ///       to build.
 struct LearnTarget {
 	/// @brief What kind of thing is held: the session kind `endMidiLearnPressSession`'s switch and
-	///        `noteOnReceivedForMidiLearn`'s dispatch tell apart (`gui/views/view.cpp`).
+	///        `noteOnReceivedForMidiLearn`'s dispatch tell apart (`origin/main:src/deluge/gui/views/view.cpp`).
 	LearnKind kind = LearnKind::NONE;
 	/// @brief The device's global command a note-on or CC is learned to. Set only for the three button kinds.
 	std::optional<deluge::project::GlobalCommand> global;
@@ -189,25 +190,30 @@ struct LearnTarget {
 	/// @brief The section index. Set only for `SECTION`.
 	uint8_t section_index = 0;
 
-	/// @brief `View::sectionMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the section's launch command, in
+	/// @brief `View::sectionMidiLearnPadPressed`'s target (`origin/main:src/deluge/gui/views/view.cpp`): the section's
+	/// launch command, in
 	///        the song's mapping table.
 	/// @param section The section index.
 	/// @return The target.
 	static LearnTarget section(uint8_t section);
-	/// @brief `View::clipStatusMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the clip's mute.
+	/// @brief `View::clipStatusMidiLearnPadPressed`'s target (`origin/main:src/deluge/gui/views/view.cpp`): the clip's
+	/// mute.
 	/// @param clip The clip whose status pad was pressed.
 	/// @return The target.
 	static LearnTarget clip(deluge::project::ClipAddress clip);
-	/// @brief `View::noteRowMuteMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the row's drum's mute.
+	/// @brief `View::noteRowMuteMidiLearnPadPressed`'s target (`origin/main:src/deluge/gui/views/view.cpp`): the row's
+	/// drum's mute.
 	/// @param drum_id The row's drum's id, or nullopt for a row with no drum, which every call site has already
 	///                refused (`origin/main:src/deluge/gui/views/instrument_clip_view.cpp`).
 	/// @return The target, or a `NONE` target for a row with no drum.
 	static LearnTarget note_row_mute(std::optional<uint32_t> drum_id);
-	/// @brief `View::drumMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the kit row's input.
+	/// @brief `View::drumMidiLearnPadPressed`'s target (`origin/main:src/deluge/gui/views/view.cpp`): the kit row's
+	/// input.
 	/// @param drum_id The row's drum's id.
 	/// @return The target.
 	static LearnTarget drum_input(uint32_t drum_id);
-	/// @brief `View::instrumentMidiLearnPadPressed`'s target (`gui/views/view.cpp`): the track's input.
+	/// @brief `View::instrumentMidiLearnPadPressed`'s target (`origin/main:src/deluge/gui/views/view.cpp`): the track's
+	/// input.
 	/// @param output_id The track's id.
 	/// @return The target.
 	static LearnTarget instrument_input(uint32_t output_id);
@@ -225,9 +231,9 @@ class MidiLearn final : public deluge::ui::shell::Service, public LearnMode {
 public:
 	/// @brief `kFastFlashTime` (`ui/widgets/core/metrics.h`) -- the MIDI-learn flash's half-period.
 	///
-	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` with it (`gui/views/view.cpp`), and
-	/// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn`) picks the same number by
-	/// asking for `blinkingType` 1, whose period is `kFastFlashTime`
+	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` with it
+	/// (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`
+	/// (`View::startMIDILearn`) picks the same number by asking for `blinkingType` 1, whose period is `kFastFlashTime`
 	/// (`hid/led/indicator_leds.cpp`). Public so a spec can drive the clock by it rather
 	/// than by a literal 60 that would not move if this did.
 	static constexpr uint32_t kFlashMs = 60;
@@ -288,7 +294,7 @@ public:
 	///
 	/// @note The two orderings legacy uses are equivalent and both are reproduced by this one
 	///       body. The pad overloads run `endMidiLearnPressSession` *before* setting the flag
-	///       (`gui/views/view.cpp`) and the button arms run it *after*; the function
+	///       (`origin/main:src/deluge/gui/views/view.cpp`) and the button arms run it *after*; the function
 	///       does not touch `deleteMidiCommandOnRelease`, and it replaces the held target
 	///       (`View::endMidiLearnPressSession`) before either caller assigns it, so the end state is identical.
 	///
@@ -369,7 +375,7 @@ private:
 	void release_pressed_thing();
 	/// @brief A held track input target's held MPE expression is let go, through the learn port.
 	void clear_mono_expression();
-	/// @brief `View::midiLearnFlash`'s toggle-and-re-arm (`gui/views/view.cpp`).
+	/// @brief `View::midiLearnFlash`'s toggle-and-re-arm (`origin/main:src/deluge/gui/views/view.cpp`).
 	void flash_step();
 	/// @brief `View::commitLearnedThing`: make @p command the held mapping target's command, through the learn port
 	///        (`bind::LearnSink::learn`). Nothing for a target with no mapping.

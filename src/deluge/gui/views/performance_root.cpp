@@ -27,7 +27,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 

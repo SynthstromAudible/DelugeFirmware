@@ -280,7 +280,7 @@ describe shell_router("shell::Router", $ {
 		//   1. `View` is the fallback AFTER the current UI in every MIDI learn offer -- `UI`'s base
 		//      answers are `View`'s learn, and `SoundEditor` answers before falling back to them.
 		//   2. The four `View::buttonAction` arms `MidiLearn` owns sit in the SAME `if`/`else if`
-		//      chain as the ones `GlobalControls` owns (`gui/views/view.cpp`),
+		//      chain as the ones `GlobalControls` owns (`origin/main:src/deluge/gui/views/view.cpp`),
 		//      so their relative order is unobservable given that `GlobalControls` abstains from
 		//      exactly those four (`ViewArm::LearnOwns`) and suppresses its own tail for them.
 		//   3. LED composition REQUIRES last: `View::midiLearnFlash` (`origin/main:src/deluge/gui/views/view.cpp`)

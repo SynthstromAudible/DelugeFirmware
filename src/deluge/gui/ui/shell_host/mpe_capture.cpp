@@ -15,7 +15,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"

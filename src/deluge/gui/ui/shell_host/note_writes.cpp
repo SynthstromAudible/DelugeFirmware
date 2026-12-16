@@ -14,7 +14,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"

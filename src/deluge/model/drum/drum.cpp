@@ -23,7 +23,6 @@
 
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"

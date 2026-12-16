@@ -7,7 +7,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"

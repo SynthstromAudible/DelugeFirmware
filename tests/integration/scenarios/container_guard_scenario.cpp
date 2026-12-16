@@ -51,7 +51,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/app.h"
 #include "libdeluge/types.h"

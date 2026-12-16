@@ -17,7 +17,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/view.h"
 #include "instruments/classic/cables.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"

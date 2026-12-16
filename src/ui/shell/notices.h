@@ -533,8 +533,8 @@ private:
 	base::notify::PopupToken shown_token_ = 0;
 };
 
-/// @brief The cancel a drained `Notice::Kind::CancelPopup` also runs, for the popups still drawn outside the shell: the
-///        root knobs' value and text popups on legacy's display, which hold the same one slot.
+/// @brief The cancel a drained `Notice::Kind::CancelPopup` also runs, for the popups still drawn outside the shell:
+///        legacy's display's own (a track swap's messages), which hold the same one slot, and its display timer.
 /// @param cancel Takes those popups down; null runs none.
 void set_legacy_popup_cancel(void (*cancel)());
 

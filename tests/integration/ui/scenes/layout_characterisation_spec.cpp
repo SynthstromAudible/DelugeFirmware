@@ -27,7 +27,6 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "processing/players/playing_value.h"
 
 #include "hid/display/display.h"

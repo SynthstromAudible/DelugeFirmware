@@ -8,7 +8,6 @@
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"

@@ -18,7 +18,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/mod_matrix.h"

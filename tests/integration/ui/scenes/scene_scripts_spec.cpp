@@ -71,7 +71,7 @@
 /// distinct panels**. Three groups are repeats.
 ///
 ///   * **Eleven**, all the same panel -- `AudioClipScene::render_oled`'s output name (the port of
-///     main's `View::displayOutputName` in `views/view.cpp`). It is
+///     main's `View::displayOutputName` in `origin/main:src/deluge/gui/views/view.cpp`). It is
 ///     `audio_clip/{idle, end_marker, after_play, after_record, after_length_edit}`,
 ///     `param_popup/{idle, popup_expired}`, `screensaver/{idle, after_wake}` and `count_in/{idle, after_zero}`. Four of
 ///     the five scripts boot onto `AudioClipScene`, and its OLED half does not move for anything those scripts do: the

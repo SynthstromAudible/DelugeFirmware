@@ -3,7 +3,6 @@
 #include "processing/players/playing_value.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "instruments/classic/engine_params.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"

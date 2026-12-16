@@ -24,7 +24,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
