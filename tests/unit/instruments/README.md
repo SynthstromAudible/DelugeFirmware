@@ -13,7 +13,7 @@ instrument tests, by file:
 | --- | --- |
 | `instrument_input_tests.cpp` | How each instrument passes a message on, and MIDI Follow's way to a parameter through `Output::getModelStackWithParam()` |
 | `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files |
-| `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's |
+| `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's and a gold knob turned on a held note writes the note's |
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
