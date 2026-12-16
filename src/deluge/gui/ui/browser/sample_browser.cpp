@@ -1865,6 +1865,118 @@ struct FolderImportTotals {
 	int32_t numWithResultingLoopEndPoints = 0;
 };
 
+/// If every member of a multi-sample group carries an explicit "velNNN"-style velocity tag,
+/// split the full 1-127 range between them - boundaries at the midpoints between consecutive
+/// parsed values, mirroring how topNote boundaries are derived from adjacent MIDI notes
+/// - and switch this zone to Velocity mode. A group with any untagged member is left at the
+/// Cycle default with every slot's velocity range at its own 1-127 default: a missing tag
+/// means "assume full velocity" for that one slot, which would match every velocity and make
+/// any split meaningless anyway, so there's no useful partial case to handle here.
+void applyVelocityTags(MultisampleRange* range, const SampleGroup& group) {
+	if (group.count <= 1) {
+		return;
+	}
+	for (int32_t m = 0; m < group.count; m++) {
+		if (!group.hasVelocity[m]) {
+			return;
+		}
+	}
+
+	uint8_t rangeMin[SampleGroup::kMaxMembers];
+	uint8_t rangeMax[SampleGroup::kMaxMembers];
+	// Files sharing a tag are takes of one layer and share its band. If they all share one, there
+	// is only the one layer and nothing for velocity to choose between: leave the zone cycling.
+	if (computeVelocityLayerBoundaries(group.velocities, group.count, rangeMin, rangeMax) > 1) {
+		for (int32_t m = 0; m < group.count; m++) {
+			range->setVelocityRange(m, rangeMin[m], rangeMax[m]);
+		}
+		range->rrMode = MultisampleRange::RRMode::Velocity;
+	}
+}
+
+/// Folder import: what the import keeps about a sample beside it, moved along with it whenever the samples are
+/// reordered.
+struct FolderSample {
+	uint32_t takeKey; // getSampleTakeKey() of its file name
+};
+
+/// Folder import: a FolderSample for each of `samples`, in the same order, with its take key worked out. nullptr if
+/// there's no memory for it. Free it with delugeDealloc().
+FolderSample* aboutFolderSamples(Sample** samples, int32_t numSamples) {
+	auto* about =
+	    static_cast<FolderSample*>(GeneralMemoryAllocator::get().allocMaxSpeed(numSamples * sizeof(FolderSample)));
+	if (about == nullptr) {
+		return nullptr;
+	}
+	for (int32_t s = 0; s < numSamples; s++) {
+		if (!(s & 31)) {
+			AudioEngine::routineWithClusterLoading();
+		}
+		new (&about[s]) FolderSample{.takeKey = getSampleTakeKey(getFileNameFromEndOfPath(samples[s]->filePath.get()))};
+	}
+	return about;
+}
+
+/// Folder import: gives up on the samples it read in, when there's no memory to go on.
+void dropFolderSamples(Sample** samples, int32_t numSamples) {
+	for (int32_t s = 0; s < numSamples; s++) {
+		samples[s]->removeReason("E393"); // Remove that temporary reason added as the folder was read in
+	}
+	delugeDealloc(samples);
+	display->displayError(Error::INSUFFICIENT_RAM);
+}
+
+/// Folder import: moves the samples after `first` that are takes of the same sound as it (see
+/// areTakesOfSameSample()) up to sit right behind it, keeping the order of everything, and returns how many
+/// takes that makes - at most one zone's worth. Any further takes stay where they are and are gathered on their own.
+/// `about` is reordered with `samples`.
+int32_t gatherTakes(Sample** samples, FolderSample* about, int32_t first, int32_t numSamples) {
+	char takeName[kMaxSampleTakeNameLength + 1];
+	getSampleTakeName(getFileNameFromEndOfPath(samples[first]->filePath.get()), takeName, sizeof(takeName));
+	int32_t numTakes = 1;
+	for (int32_t s = first + 1; s < numSamples && numTakes < SampleGroup::kMaxMembers; s++) {
+		// Most files are told apart by their keys alone, without working out their names
+		if (about[s].takeKey != about[first].takeKey
+		    || !isTakeOfSample(takeName, getFileNameFromEndOfPath(samples[s]->filePath.get()))) {
+			continue;
+		}
+		int32_t next = first + numTakes;
+		Sample* take = samples[s];
+		FolderSample aboutTake = about[s];
+		memmove(&samples[next + 1], &samples[next], (s - next) * sizeof(Sample*));
+		memmove(&about[next + 1], &about[next], (s - next) * sizeof(FolderSample));
+		samples[next] = take;
+		about[next] = aboutTake;
+		numTakes++;
+	}
+	return numTakes;
+}
+
+/// Kit folder import: loads a drum's other takes (`takes.members[1]` onwards) into its zone's variant slots and,
+/// if they're tagged with velocities, sets them up as velocity layers. Each take's temporary loading reason is
+/// removed, whether or not there was room for it.
+void loadTakesIntoVariants(MultisampleRange* range, SampleGroup& takes, bool reversed) {
+	for (int32_t m = 1; m < takes.count; m++) {
+		SampleHolderForVoice* holder = range->ensureAlternateHolder(range->rrCount);
+		if (holder == nullptr) {
+			// Out of memory: drop this take and the rest, keeping the slots that did load in step with their tags.
+			for (int32_t d = m; d < takes.count; d++) {
+				takes.members[d]->removeReason("E395");
+			}
+			takes.count = m;
+			break;
+		}
+		range->rrCount++;
+
+		Sample* take = takes.members[m];
+		holder->filePath.set(&take->filePath);
+		holder->setAudioFile(take, reversed, true);
+		take->removeReason("E395"); // Remove that temporary reason we added above
+	}
+
+	applyVelocityTags(range, takes);
+}
+
 /// Finalizes the currently-buffered group into one MultisampleRange (+ alternates for any extra
 /// members), now that `finalTopNote` - the true boundary against the *next* distinct group,
 /// exactly like the single-sample-per-note topNote this replaces - is known. No-op if no group is
@@ -1927,32 +2039,7 @@ void flushSampleGroup(SampleGroup& group, int32_t finalTopNote, bool doingSingle
 		memberSample->removeReason("E394"); // Remove that temporary reason we added above
 	}
 
-	// If every member of a multi-sample group carries an explicit "velNNN"-style velocity tag,
-	// split the full 1-127 range between them - boundaries at the midpoints between consecutive
-	// parsed values, mirroring how topNote boundaries above are derived from adjacent MIDI notes
-	// - and switch this zone to Velocity mode. A group with any untagged member is left at the
-	// Cycle default with every slot's velocity range at its own 1-127 default: a missing tag
-	// means "assume full velocity" for that one slot, which would match every velocity and make
-	// any split meaningless anyway, so there's no useful partial case to handle here.
-	if (group.count > 1) {
-		bool allHaveVelocity = true;
-		for (int32_t m = 0; m < group.count; m++) {
-			allHaveVelocity = allHaveVelocity && group.hasVelocity[m];
-		}
-
-		if (allHaveVelocity) {
-			uint8_t rangeMin[SampleGroup::kMaxMembers];
-			uint8_t rangeMax[SampleGroup::kMaxMembers];
-			// Files sharing a tag are takes of one layer and share its band. If they all share one, there
-			// is only the one layer and nothing for velocity to choose between: leave the zone cycling.
-			if (computeVelocityLayerBoundaries(group.velocities, group.count, rangeMin, rangeMax) > 1) {
-				for (int32_t m = 0; m < group.count; m++) {
-					range->setVelocityRange(m, rangeMin[m], rangeMax[m]);
-				}
-				range->rrMode = MultisampleRange::RRMode::Velocity;
-			}
-		}
-	}
+	applyVelocityTags(range, group);
 
 	rangeIndex++;
 	previousGroupTopNote = finalTopNote;
@@ -2200,6 +2287,12 @@ doReturnFalse:
 		return false;
 	}
 
+	FolderSample* about = aboutFolderSamples(sortArea, numSamples);
+	if (about == nullptr) {
+		dropFolderSamples(sortArea, numSamples);
+		goto doReturnFalse;
+	}
+
 	Kit* kit = getCurrentKit();
 	SoundDrum* firstDrum = (SoundDrum*)soundEditor.currentSound;
 
@@ -2207,7 +2300,20 @@ doReturnFalse:
 	{
 		ModelStackWithThreeMainThings* modelStack = soundEditor.getCurrentModelStack(modelStackMemory);
 
-		for (int32_t s = 0; s < numSamples; s++) {
+		// One row per drum. Samples that are takes of the same drum - their names match once take tags ("rr1",
+		// "var1") and velocity tags ("vel40") are taken out - go into that row's variant slots, as a synth's folder
+		// import does for samples on the same note.
+		int32_t numTakes;
+		for (int32_t s = 0; s < numSamples; s += numTakes) {
+
+			numTakes = gatherTakes(sortArea, about, s, numSamples);
+			SampleGroup takes;
+			for (int32_t m = 0; m < numTakes; m++) {
+				takes.members[m] = sortArea[s + m];
+				char const* takeName = getFileNameFromEndOfPath(takes.members[m]->filePath.get());
+				takes.hasVelocity[m] = tryParseVelocityFromFilename(takeName, &takes.velocities[m]);
+			}
+			takes.count = numTakes;
 
 			Sample* thisSample = sortArea[s];
 
@@ -2220,18 +2326,21 @@ doReturnFalse:
 
 				drum = firstDrum;
 				source = &drum->sources[0];
-				range = source->getOrCreateFirstRange();
-				if (!range) {
-getOut:
-					staticDIR.close();
-					display->displayError(Error::INSUFFICIENT_RAM);
-					goto doReturnFalse;
-				}
 
-				// Ensure osc type is "sample". For the later drums, calling setupAsSample() does this same thing
+				// Ensure osc type is "sample". For the later drums, calling setupAsSample() does this same thing.
+				// Done before fetching the range: changing type rebuilds every range at a new address.
 				if (soundEditor.currentSource->oscType != OscType::SAMPLE) {
 					soundEditor.currentSound->killAllVoices();
 					soundEditor.currentSource->setOscType(OscType::SAMPLE);
+				}
+
+				range = source->getOrCreateFirstRange();
+				if (!range) {
+getOut:
+					delugeDealloc(about);
+					staticDIR.close();
+					display->displayError(Error::INSUFFICIENT_RAM);
+					goto doReturnFalse;
 				}
 
 				ParamCollectionSummary* summary = modelStack->paramManager->getPatchedParamSetSummary();
@@ -2297,18 +2406,45 @@ getOut:
 			holder->filePath.set(&thisSample->filePath);
 			holder->setAudioFile(thisSample, source->sampleControls.isCurrentlyReversed(), true);
 
+			if (numTakes > 1 && source->hasMultisampleRanges()) {
+				loadTakesIntoVariants(static_cast<MultisampleRange*>(range), takes,
+				                      source->sampleControls.isCurrentlyReversed());
+			}
+			else {
+				for (int32_t m = 1; m < numTakes; m++) {
+					takes.members[m]->removeReason("E395");
+				}
+			}
+
 			autoDetectSideChainSending(drum, source, thisSample->filePath.get());
 
 			String newName;
-			Error error = newName.set(&thisSample->filePath.get()[prefixAndDirLength]);
-			if (error == Error::NONE) {
-
-				char const* newNameChars = newName.get();
-				char const* dotAddress = strrchr(newNameChars, '.');
-				if (dotAddress) {
-					int32_t dotPos = (uintptr_t)dotAddress - (uintptr_t)newNameChars;
-					newName.shorten(dotPos);
+			Error error;
+			char const* filePathChars = thisSample->filePath.get();
+			char const* fileName = getFileNameFromEndOfPath(filePathChars);
+			// The prefix every file in the folder shares, which the drum names leave out
+			int32_t prefixLength = prefixAndDirLength - (int32_t)(fileName - filePathChars);
+			char takeName[kMaxSampleTakeNameLength + 1];
+			int32_t takeNameLength = getSampleTakeName(fileName, takeName, sizeof(takeName));
+			if (numTakes > 1 && takeNameLength > 0) {
+				// Named after the drum rather than its first take. Leave the shared prefix out too, unless that's
+				// all the name is - as it is when the folder holds just this drum's takes.
+				bool startsWithPrefix =
+				    prefixLength > 0 && prefixLength < takeNameLength && strncmp(takeName, fileName, prefixLength) == 0;
+				error = newName.set(startsWithPrefix ? &takeName[prefixLength] : takeName);
+			}
+			else {
+				error = newName.set(&filePathChars[prefixAndDirLength]);
+				if (error == Error::NONE) {
+					char const* newNameChars = newName.get();
+					char const* dotAddress = strrchr(newNameChars, '.');
+					if (dotAddress) {
+						int32_t dotPos = (uintptr_t)dotAddress - (uintptr_t)newNameChars;
+						newName.shorten(dotPos);
+					}
 				}
+			}
+			if (error == Error::NONE) {
 
 				if (kit->getDrumFromName(newName.get())) {
 					error = kit->makeDrumNameUnique(&newName, 2);
@@ -2332,6 +2468,7 @@ skipNameStuff:
 			thisSample->removeReason("E395");
 		}
 
+		delugeDealloc(about);
 		delugeDealloc(sortArea);
 	}
 

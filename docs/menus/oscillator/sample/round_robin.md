@@ -25,4 +25,8 @@ root note stored in its file, or from pitch detection if there isn't one - not f
 zone has a velocity in its file name - `vel` or `velocity` followed by 1-127, as in `Snare_vel100.wav` - the zone
 is set to <string-for name="STRING_FOR_VELOCITY">VELOCITY</string-for> and 1-127 is split between them.
 
+In a kit, loading a whole folder puts each drum's takes into one row: files whose names match once take tags
+(`rr`, `var`, `vari` or `variation` and a number, as in `Snare_rr1.wav`, `Snare_var2.wav`) and velocity tags are
+taken out go into the row's variant slots.
+
 Playing a note while a slot's sample editor is open always plays that sample.

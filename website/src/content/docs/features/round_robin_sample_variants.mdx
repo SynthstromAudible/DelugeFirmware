@@ -21,6 +21,21 @@ and 1-127 is split between its tags, each boundary falling halfway between neigh
 same tag are takes of the same layer and will round robin. If any sample
 on the note is untagged the zone stays in `CYCLE` with every slot on the full range.
 
+### Kits
+
+In a kit, `LOAD ALL` on a folder makes one row per drum. Files that are takes of the same drum - their names
+match once round-robin and velocity tags are taken out - go into that row's variant slots instead of getting a
+row each:
+
+- A round-robin tag is `rr`, `var`, `vari` or `variation` followed by a take number, such as `Snare_rr1.wav` and
+  `Snare_rr2.wav`, or `Clap_var1.wav` and `Clap_var2.wav`.
+- Velocity tags work as above. `Snare_vel40.wav` and `Snare_vel100.wav` make one row in `VELOCITY` mode, and
+  `Snare_vel40_rr1.wav`, `Snare_vel40_rr2.wav`, `Snare_vel100_rr1.wav` and `Snare_vel100_rr2.wav` make two
+  velocity layers of two alternating takes.
+- The row is named after the drum, `Snare` here.
+- Files without tags load as a row each, as before, so `Tom1.wav` and `Tom2.wav` stay separate drums.
+- A drum with more than 4 takes fills another row with the rest.
+
 ## The Variants menu
 
 With an oscillator in `SAMPLE` mode, a new `VARIANTS` submenu is available under `OSC1`/`OSC2`, alongside the
