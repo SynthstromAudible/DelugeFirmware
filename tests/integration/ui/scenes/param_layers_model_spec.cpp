@@ -816,6 +816,18 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(nodes_of(*is)).to_equal(nodes_of(*was));
 		}
 	});
+	it("reads the automation a track's clipless set holds", _ {
+		const Loaded loaded = load(lpf(kRampA), {lpf("0x00000064")});
+		const project::DocAutoParam* clipless = lpf_lane(loaded, nullptr);
+		expect(clipless).not_().to_be_null();
+		if (clipless != nullptr) {
+			expect(clipless->nodes().size()).to_equal(std::size_t{2});
+		}
+	});
+
+
+
+
 });
 // clang-format on
 

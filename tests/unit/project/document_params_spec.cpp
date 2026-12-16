@@ -17,6 +17,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace deluge::project;
@@ -95,6 +96,29 @@ std::string layered_song(const char* stamp) {
 	         R"(</patchCable></patchCables></defaultParams><presetPatchCables lpfFrequency.envelope2="400"/></sound></instruments>)"
 	         R"(<sessionClips><instrumentClip id="10" length="96" instrumentPresetName="A"><soundParams><volume clipOffset="5"/>)"
 	         R"(</soundParams></instrumentClip></sessionClips></song>)";
+}
+
+/// A ramp in a file's automation text: a base, then two nodes, at 0 and 384.
+constexpr const char* kRamp = "0x"
+                              "20000000"
+                              "10000000"
+                              "80000000"
+                              "60000000"
+                              "80000180";
+
+/// A song of a synth whose clipless set holds @p clipless and whose one clip holds @p clip, and a kit whose sound
+/// drum's row (of length @p row_length) holds @p row; each clip of length 1536.
+std::string quirks_song(std::string_view clipless, std::string_view clip, std::string_view row_length,
+                        std::string_view row) {
+	return std::string{R"(<song firmwareVersion="c1.3.0"><instruments><sound id="1" presetName="A"><defaultParams )"}
+	       + std::string{clipless}
+	       + R"(/></sound><kit id="2" presetName="K"><soundSources><sound name="S" id="5"/></soundSources></kit>)"
+	         R"(</instruments><sessionClips><instrumentClip id="10" length="1536" instrumentPresetName="A"><soundParams )"
+	       + std::string{clip}
+	       + R"(/></instrumentClip><instrumentClip id="11" length="1536" instrumentPresetName="K"><kitParams/>)"
+	         R"(<noteRows><noteRow drumId="5" length=")"
+	       + std::string{row_length} + R"("><soundParams )" + std::string{row}
+	       + R"(/></noteRow></noteRows></instrumentClip></sessionClips></song>)";
 }
 
 } // namespace
@@ -230,6 +254,16 @@ describe document_params("a decoded song's and preset's param state", ${
 		}
 		expect(lanes).to_equal(std::vector<std::pair<int, int64_t>>{{1, -5}, {74, 30}});
 	});
+	it("reads the automation a track's clipless set holds", _ {
+		const SongDocument song = decoded(quirks_song(std::string{"lpfFrequency=\""} + kRamp + "\"", "", "0", ""));
+		const DocAutoParam* clipless = lane_of(song, key(OwnerId::instrument(1), std::nullopt), kLpf);
+		expect(clipless).not_().to_be_null();
+		if (clipless != nullptr) {
+			expect(clipless->nodes().size()).to_equal(std::size_t{2});
+		}
+	});
+
+
 });
 // clang-format on
 

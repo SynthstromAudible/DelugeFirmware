@@ -1972,9 +1972,8 @@ setDirPathFirst:
 						((Instrument*)newOutput)->setDirPath(defaultDirPath);
 
 loadOutput:
-						error = newOutput->readFromFile(
-						    reader, this, nullptr,
-						    0); // If it finds any default params, it'll make a ParamManager and "back it up"
+						// Its clipless set, read as far as a sequence goes; a set it finds is made and backed
+						error = newOutput->readFromFile(reader, this, nullptr, kMaxSequenceLength);
 
 						if (error != Error::NONE) {
 							newOutput->~Output();
