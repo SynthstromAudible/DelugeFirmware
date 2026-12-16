@@ -16,50 +16,52 @@
  */
 
 #include "storage/load/instrument_load.h"
-#include "model/project_bridge/param_held.h"
-#include "storage/load/preset_acquirer.h"
-#include "storage/load/preset_load_session.h"
-
-#include "base/notify/dirty_set.h"
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
-#include "io/midi/mapping_index_stale.h"
-#include "memory/general_memory_allocator.h"
-#include "model/edits/setting_edit.h"
-#include "model/instrument/instrument.h"
-#include "model/instrument/midi_instrument.h"
-#include "model/song/song.h"
-#include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
-#include "storage/directory_open.h"
-#include "util/functions.h"
-#include "util/notify.h"
 
 #include <algorithm>
+#include <expected>
 #include <optional>
 #include <utility>
 
-namespace deluge::gui {
+#include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
+#include "io/midi/mapping_index_stale.h"
+#include "model/edits/setting_edit.h"
+#include "model/instrument/instrument.h"
+#include "model/project_bridge/param_held.h"
+#include "model/song/song.h"
+#include "modulation/automation/auto_param.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_drum.h"
+#include "serialization/value.h"
+#include "storage/browse/walks/walk_listing.h"
+#include "storage/directory_open.h"
+#include "storage/load/preset_acquirer.h"
+#include "storage/load/preset_load_session.h"
+#include "storage/preset_acquisition.h"
+#include "util/outcome.h"
+
+using deluge::gui::PresetAcquirer;
+using deluge::gui::presetAcquirer;
+
+namespace deluge::storage::load {
 
 InstrumentLoad instrumentLoad{};
 
 namespace {
 
+using deluge::base::notify::Document;
+using deluge::base::notify::FollowUp;
+using deluge::base::notify::GateOutcome;
+using deluge::base::notify::GateOwner;
+using deluge::base::notify::OutcomeKind;
 using Kind = InstrumentLoadRequest::Kind;
 
 void closeGate() {
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	deluge::outcome::raise(OutcomeKind::GateChanged, GateOutcome{true, GateOwner::InstrumentLoad});
 }
 
 void openGate() {
-	// Clear-song and song-load close the same mode: only the load's own is released.
-	if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	deluge::outcome::raise(OutcomeKind::GateChanged, GateOutcome{false, GateOwner::InstrumentLoad});
 }
 
 /// Whether @p request creates a new Instrument (a new instrument, new track or clone).
@@ -245,7 +247,7 @@ void InstrumentLoad::armNextRun() {
 	if (walkRunning_) {
 		// Every walk waits only on its lister's directory open, whose answer raises WAKE_STORAGE and wakes the job.
 		// This deadline is a watchdog only: the run that finds the open's stall bound over.
-		const uint64_t deadline = walkLister_.waitDeadlineUs();
+		const uint64_t deadline = lister_->waitDeadlineUs();
 		next = (deadline != deluge::runtime::kNever) ? deadline
 		                                             : deluge::runtime::nowUs() + deluge::storage::kDirectoryStallUs;
 	}
@@ -460,23 +462,23 @@ void InstrumentLoad::beginWalkHere() {
 	if (walkOut_.walk == deluge::storage::AcquireWalk::UnusedSlot) {
 		// Counted for the preset-load gate (AQ-SLOT): a walk begun.
 		slotScans_++;
-		slot_scan_.arm(walkLister_, walkOut_.dirPath, walkOut_.outputType);
+		slot_scan_.arm(*lister_, walkOut_.dirPath, walkOut_.outputType);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Navigate) {
 		// Counted for the preset-load gate (AQ-NAV-TIER): a walk begun.
 		navigationsRun_++;
-		navigation_.arm(walkLister_, walkOut_);
+		navigation_.arm(*lister_, walkOut_);
 		return;
 	}
 	if (walkOut_.walk == deluge::storage::AcquireWalk::Confirm) {
 		// Counted for the preset-load gate (AQ-CHANGE-TIER): a walk begun.
 		confirmsRun_++;
-		confirm_.arm(walkLister_, walkOut_);
+		confirm_.arm(*lister_, walkOut_);
 		return;
 	}
-	walk_machine_.arm(walkLister_, walkOut_.dirPath, walkOut_.includeSong && currentSong != nullptr,
-	                  walkOut_.outputType, walkOut_.availability);
+	walk_machine_.arm(*lister_, walkOut_.dirPath, walkOut_.includeSong && currentSong != nullptr, walkOut_.outputType,
+	                  walkOut_.availability);
 }
 
 namespace {
@@ -527,7 +529,9 @@ void InstrumentLoad::finishWalkHere() {
 
 void InstrumentLoad::echoNavigation() {
 	if (walk_.blink) {
-		deluge::gui::shell_host::blink_output_type(walk_.outputType, nullptr);
+		deluge::outcome::raise(
+		    OutcomeKind::OutputTypeBlink,
+		    deluge::base::notify::BlinkOutcome{static_cast<uint8_t>(walk_.outputType), deluge::base::notify::kNoId});
 	}
 	// Only a clip's screen names the landed preset (walk_candidate); a track's shows its own until the swap.
 	echoed_ = active_.preset.clip != nullptr;
@@ -538,10 +542,8 @@ void InstrumentLoad::echoNavigation() {
 
 void InstrumentLoad::raiseUnderRoot() {
 	// Under a browser the screen is the browser's: the clip's screen draws the candidate as the browser closes, and a
-	// repaint now would restart the browser's scrolling text.
-	if (getCurrentUI() == &shellHostUI) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
-	}
+	// repaint now would restart the browser's scrolling text. The engine host tells the two apart.
+	deluge::outcome::follow_up(FollowUp::OutputChangedUnderRoot);
 }
 
 const AcquireSnapshot* InstrumentLoad::walk_candidate(const InstrumentClip* clip) const {
@@ -604,7 +606,7 @@ bool InstrumentLoad::stepStage() {
 void InstrumentLoad::beginSampleLoad(Instrument& instrument) {
 	// Counted for the preset-load gate (PL-TIER, AQ-TIER): a sample load.
 	sampleLoads_++;
-	deluge::base::notify::notice_working("Loading");
+	deluge::outcome::raise(OutcomeKind::LoadBegan, deluge::outcome::document(Document::Instrument));
 	load_.emplace(deluge::storage::AsyncSampleLoad::forOutput(instrument, nullptr));
 }
 
@@ -638,7 +640,7 @@ bool InstrumentLoad::stepParse() {
 	if (newDrum_ != nullptr) {
 		// Counted for the preset-load gate (PL-TIER): a sample load.
 		sampleLoads_++;
-		deluge::base::notify::notice_working("Loading");
+		deluge::outcome::raise(OutcomeKind::LoadBegan, deluge::outcome::document(Document::Instrument));
 		load_.emplace(deluge::storage::AsyncSampleLoad::forDrum(*newDrum_, nullptr));
 	}
 	else {
@@ -665,15 +667,16 @@ bool InstrumentLoad::stepSamples() {
 	if (progress.state == State::Loading) {
 		return false;
 	}
+	Error error = Error::NONE;
 	if (progress.state == State::Failed) {
 		// The Instrument is kept: swapped in or handed over with the holders that never answered left empty.
 		if (progress.reason == Reason::Stalled) {
 			giveUps_++;
 		}
-		deluge::base::notify::notice(Error::SD_CARD);
+		error = Error::SD_CARD;
 	}
 	load_.reset();
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::raise(OutcomeKind::LoadEnded, deluge::outcome::document(Document::Instrument, error));
 	if (active_.kind == Kind::Acquire) {
 		return finish(Error::NONE);
 	}
@@ -725,7 +728,7 @@ void InstrumentLoad::abandon() {
 	releaseStaging();
 	if (load_.has_value()) {
 		load_.reset();
-		deluge::base::notify::notice_clear_working();
+		deluge::outcome::raise(OutcomeKind::LoadEnded, deluge::outcome::document(Document::Instrument));
 	}
 	// A walk still out ends on its own; what it finds is not read (start() clears walkStarted_).
 	walkStarted_ = false;
@@ -792,4 +795,4 @@ bool InstrumentLoad::finish(Error error, bool deliver) {
 	return false;
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

@@ -3,10 +3,16 @@
 #include <cstdint>
 #include <variant>
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -14,11 +20,14 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
+#include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "storage/deserializer.h"
+#include "storage/load/instrument_load.h"
 #include "storage/load/pattern_io.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
+#include "util/functions.h"
 
 extern void setUIForLoadedSong(Song* song);
 extern void setUIForNewSong(Song* song);
@@ -51,7 +60,6 @@ public:
 			return base::notify::ArmState::NewSongPlaying;
 		}
 	}
-	[[nodiscard]] uint64_t list_wait_deadline_us() const override { return nextSongLister().waitDeadlineUs(); }
 	[[nodiscard]] bool load_held() const override { return Buttons::isButtonPressed(hid::button::LOAD); }
 	[[nodiscard]] bool tempo_held() const override { return Buttons::isButtonPressed(hid::button::TEMPO_ENC); }
 };
@@ -72,10 +80,29 @@ void onArmChanged(base::notify::ArmState state) {
 
 void onGateChanged(const base::notify::GateOutcome& gate) {
 	using base::notify::GateOwner;
-	if (gate.owner != GateOwner::SongLoad && gate.owner != GateOwner::ClearSong) {
+	switch (gate.owner) {
+	case GateOwner::SongLoad:
+	case GateOwner::ClearSong:
+		currentUIMode = gate.closed ? UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES : UI_MODE_NONE;
+		return;
+	case GateOwner::InstrumentLoad:
+		if (gate.closed) {
+			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		}
+		// Clear-song and song-load close the same mode: only the load's own is released.
+		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+			currentUIMode = UI_MODE_NONE;
+		}
+		return;
+	default:
 		return;
 	}
-	currentUIMode = gate.closed ? UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES : UI_MODE_NONE;
+}
+
+/// @return The walks' lister: refused while the browsers' lister has a job out.
+HostLister& walkLister() {
+	static HostLister lister{HostLister::Role::Walk};
+	return lister;
 }
 
 void onFollowUp(const base::notify::FollowUpOutcome& follow) {
@@ -89,6 +116,21 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::UiForNewSong:
 		setUIForNewSong(currentSong);
+		return;
+	case FollowUp::OutputChangedUnderRoot:
+		// Under a browser the screen is the browser's.
+		if (getCurrentUI() == &shellHostUI) {
+			base::notify::raise(base::notify::Dirty::OutputChanged);
+		}
+		return;
+	case FollowUp::PadsIfClipRoot:
+		if (root_shows_audition_pads()) {
+			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+		}
+		return;
+	case FollowUp::KnobsOnClip:
+		focus_knobs_on(follow.id == base::notify::kNoId || currentSong == nullptr ? nullptr
+		                                                                          : currentSong->clipForId(follow.id));
 		return;
 	default:
 		return;
@@ -141,6 +183,13 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 			base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
 		}
 		return;
+	case OutcomeKind::OutputTypeBlink: {
+		const auto& blink = std::get<base::notify::BlinkOutcome>(outcome.payload);
+		blink_output_type(
+		    static_cast<OutputType>(blink.output_type),
+		    blink.clip == base::notify::kNoId || currentSong == nullptr ? nullptr : currentSong->clipForId(blink.clip));
+		return;
+	}
 	case OutcomeKind::ViewFollowUp:
 		onFollowUp(std::get<base::notify::FollowUpOutcome>(outcome.payload));
 		return;
@@ -149,11 +198,16 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	}
 }
 
+bool root_shows_audition_pads() {
+	return getRootUI()->toClipMinder() != nullptr;
+}
+
 void installEngineHost() {
 	base::notify::set_outcome_host(&handleOutcome);
 	static UiModeSwapHost swapHost;
 	storage::load::songLoader.setLister(nextSongLister());
 	storage::load::songLoader.setSwapHost(swapHost);
+	deluge::storage::load::instrumentLoad.setLister(walkLister());
 	// The pattern loader and saver reach the clip the view shows through these.
 	storage::load::set_pattern_io({
 	    .read =

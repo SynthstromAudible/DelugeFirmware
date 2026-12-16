@@ -471,7 +471,7 @@ void deliverEverything() {
 }
 
 void stepLoading() {
-	if (!settled(!currentSong->blankPresetPending && !deluge::gui::instrumentLoad.acquisitionInFlight())) {
+	if (!settled(!currentSong->blankPresetPending && !deluge::storage::load::instrumentLoad.acquisitionInFlight())) {
 		return;
 	}
 	if (frontClip("SETUP") == nullptr) {

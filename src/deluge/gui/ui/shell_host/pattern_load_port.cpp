@@ -22,6 +22,9 @@
 #include <string_view>
 #include <utility>
 
+using deluge::storage::load::patternLoader;
+using deluge::storage::load::PatternPasteMode;
+
 namespace deluge::gui::shell_host {
 
 namespace {

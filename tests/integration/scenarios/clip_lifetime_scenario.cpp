@@ -1090,7 +1090,7 @@ bool songLegOver() {
 	if (isClearLeg(g_leg)) {
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
 		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
-		       && !deluge::gui::instrumentLoad.inFlight();
+		       && !deluge::storage::load::instrumentLoad.inFlight();
 	}
 	return !songLoader.loadInFlight();
 }

@@ -17,11 +17,17 @@
 
 #pragma once
 
+#include <cstdint>
+#include <optional>
+#include <string>
+
+#include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_lister.h"
+#include "io/stall_bound.h"
 #include "playback/render_requests.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
+#include "storage/browse/timed_lister.h"
 #include "storage/browse/walks/confirm_preset.h"
 #include "storage/browse/walks/preset_navigation.h"
 #include "storage/browse/walks/preset_walk.h"
@@ -32,16 +38,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-
-class Instrument;
-class InstrumentClip;
-class MIDIInstrument;
-class SoundDrum;
-
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 /// @brief The file a preset load is for, snapshotted from the browser when it is asked for.
 ///
@@ -175,6 +172,9 @@ struct AcquireSnapshot {
 /// cancel too.
 class InstrumentLoad {
 public:
+	/// @brief Install the lister the walks list with (the engine host's), before any walk runs.
+	void setLister(deluge::storage::TimedLister& lister) { lister_ = &lister; }
+
 	/// @brief Ask for a load, and run one pass.
 	/// @return The ticket naming this load, or a ticket that is not accepted() when the request is refused: a
 	///         creation is queued, and is never replaced.
@@ -348,16 +348,17 @@ private:
 	/// once.
 	bool walkUnticked_{false};
 	/// The Unlaunched search, a folder at a time.
-	PresetWalk walk_machine_{};
-	/// The walks' lister. A walk runs only from a view, when no browser is up, so it never lists while the browsers'
-	/// lister does; `HostLister` counts a walk's request made while it does, and refuses it in alpha and beta builds.
-	deluge::gui::shell_host::HostLister walkLister_{};
+	deluge::gui::PresetWalk walk_machine_{};
+	/// The walks' lister, the engine host's. A walk runs only from a view, when no browser is up, so it never lists
+	/// while the browsers' lister does; the host's lister counts a walk's request made while it does, and refuses it
+	/// in alpha and beta builds.
+	deluge::storage::TimedLister* lister_ = nullptr;
 	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
-	SlotNameScan slot_scan_{};
+	deluge::gui::SlotNameScan slot_scan_{};
 	/// The Navigate walk: the preset turn.
-	PresetNavigation navigation_{};
+	deluge::gui::PresetNavigation navigation_{};
 	/// The Confirm walk: the SYNTH/KIT change-type.
-	ConfirmPreset confirm_{};
+	deluge::gui::ConfirmPreset confirm_{};
 	deluge::storage::AcquireWalkSpec walkOut_{}; ///< What the walk out reads; written only while no walk is out.
 	AcquireSnapshot walked_{};                   ///< What it found; read only once it has ended.
 	bool echoed_ = false;                        ///< A navigation landed on @ref walked_ and the screen names it.
@@ -380,4 +381,4 @@ private:
 
 extern InstrumentLoad instrumentLoad;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

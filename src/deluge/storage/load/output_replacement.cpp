@@ -24,13 +24,18 @@
 #include "storage/load/randomize_drums.h"
 #include "storage/load/song_loader.h"
 
+using deluge::gui::folderImport;
+using deluge::gui::randomizeDrums;
+using deluge::gui::reversion;
+using deluge::gui::sampleClaim;
+
 using deluge::storage::load::songLoader;
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 bool anOutputMayBeReplaced() {
 	return instrumentLoad.inFlight() || patternLoader.inFlight() || reversion.inFlight() || songLoader.loadInFlight()
 	       || randomizeDrums.inFlight() || sampleClaim.inFlight() || folderImport.inFlight();
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

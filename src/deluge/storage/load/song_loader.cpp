@@ -354,7 +354,7 @@ void SongLoader::armNextRun() {
 	case LoadPhase::LIST:
 		// The listing's answer wakes the job. The recheck runs for the whole of LIST: a listing held behind another
 		// lister raises no wake, and the deadline needs a run to be seen.
-		next = std::min({swapHost_->list_wait_deadline_us(), now + kRecheckUs, listDeadlineUs_});
+		next = std::min({lister_->waitDeadlineUs(), now + kRecheckUs, listDeadlineUs_});
 		break;
 	case LoadPhase::STAGE:
 		next = StorageManager::stagingNextRunUs(songStaging_);

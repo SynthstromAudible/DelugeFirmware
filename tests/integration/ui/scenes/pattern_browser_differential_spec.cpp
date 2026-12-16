@@ -456,12 +456,12 @@ private:
 				deluge::storage::save::saveRoutine();
 				busy = true;
 			}
-			if (deluge::gui::instrumentLoad.inFlight()) {
-				deluge::gui::instrumentLoad.routine();
+			if (deluge::storage::load::instrumentLoad.inFlight()) {
+				deluge::storage::load::instrumentLoad.routine();
 				busy = true;
 			}
-			if (deluge::gui::patternLoader.inFlight()) {
-				deluge::gui::patternLoader.routine();
+			if (deluge::storage::load::patternLoader.inFlight()) {
+				deluge::storage::load::patternLoader.routine();
 				busy = true;
 			}
 			if (!busy) {

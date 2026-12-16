@@ -317,8 +317,8 @@ inline void settle_loads() {
 	// At least one run: a request queued behind a load that has finished waits, idle, for the loop's next run.
 	int32_t runs = 0;
 	do {
-		deluge::gui::instrumentLoad.routine();
-	} while (++runs < 20000 && deluge::gui::instrumentLoad.inFlight());
+		deluge::storage::load::instrumentLoad.routine();
+	} while (++runs < 20000 && deluge::storage::load::instrumentLoad.inFlight());
 }
 
 /// @brief Whether the case running lets its loads finish across its waits: a case that reads a preset off the card

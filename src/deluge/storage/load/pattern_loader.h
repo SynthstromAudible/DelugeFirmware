@@ -12,15 +12,16 @@
 /// The read runs on the instrument-load job, staged through the card's byte channel. The newest request replaces one
 /// still out. A preview is dropped when the browser closes; a paste is not.
 
-#include "definitions_cxx.hpp"
-#include "runtime/app_loop.h"
-#include "storage/storage_manager.h"
-
 #include <cstdint>
 #include <optional>
 #include <string>
 
-namespace deluge::gui {
+#include "base/error.h"
+#include "io/stall_bound.h"
+#include "runtime/app_loop.h"
+#include "storage/storage_manager.h"
+
+namespace deluge::storage::load {
 
 /// @brief How a pattern is pasted: chosen as the browser opens, by what is held with LOAD.
 enum class PatternPasteMode : uint8_t {
@@ -105,4 +106,4 @@ private:
 
 extern PatternLoader patternLoader;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

@@ -32,6 +32,11 @@
 #include <variant>
 #include <vector>
 
+using deluge::storage::load::GetOut;
+using deluge::storage::load::Land;
+using deluge::storage::load::NavigationDecision;
+using deluge::storage::load::NavigationItem;
+
 namespace deluge::gui {
 
 using deluge::gui::shell_host::drop_unavailable;

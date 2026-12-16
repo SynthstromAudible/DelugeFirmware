@@ -343,10 +343,10 @@ void requestMidiDefinitionLoad(std::string_view path) {
 		answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = false});
 		return;
 	}
-	const deluge::gui::LoadTicket ticket = deluge::gui::instrumentLoad.request(
+	const deluge::storage::load::LoadTicket ticket = deluge::storage::load::instrumentLoad.request(
 	    {.commit = true,
 	     .completion = midiDefinitionLoaded,
-	     .kind = deluge::gui::InstrumentLoadRequest::Kind::MidiDefinition,
+	     .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
 	     .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
 	if (ticket.generation == 0) {
 		// Refused: no completion will answer.

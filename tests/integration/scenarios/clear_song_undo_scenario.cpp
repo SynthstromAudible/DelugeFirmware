@@ -431,7 +431,7 @@ void runTick() {
 		// The boot song asks InstrumentLoad for its own first preset; acting before that lands would work on an
 		// Instrument about to be replaced, which no user can do.
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
-		const WaitState settled = g_wait.poll(!pending && !deluge::gui::instrumentLoad.inFlight());
+		const WaitState settled = g_wait.poll(!pending && !deluge::storage::load::instrumentLoad.inFlight());
 		if (settled == WaitState::Pending) {
 			break;
 		}
@@ -450,8 +450,8 @@ void runTick() {
 		break;
 	}
 	case Stage::Clear: {
-		g_readsBefore = deluge::gui::instrumentLoad.documentReads();
-		g_loadsBefore = deluge::gui::instrumentLoad.sampleLoads();
+		g_readsBefore = deluge::storage::load::instrumentLoad.documentReads();
+		g_loadsBefore = deluge::storage::load::instrumentLoad.sampleLoads();
 		g_runsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
 
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during a take or a slice leaves
@@ -463,8 +463,8 @@ void runTick() {
 		Instrument* instrument = firstInstrument();
 		g_swappedOnReturn = instrument == nullptr || instrument->name != kOldSongMark;
 		g_modeReleasedOnReturn = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		g_readsOnReturn = deluge::gui::instrumentLoad.documentReads();
-		g_loadsOnReturn = deluge::gui::instrumentLoad.sampleLoads();
+		g_readsOnReturn = deluge::storage::load::instrumentLoad.documentReads();
+		g_loadsOnReturn = deluge::storage::load::instrumentLoad.sampleLoads();
 		printf("CS-PROBE cleared swappedOnReturn=%d modeReleased=%d\n", g_swappedOnReturn ? 1 : 0,
 		       g_modeReleasedOnReturn ? 1 : 0);
 		g_wait = Wait{g_report, "the clear ending", kMaxClearTicks};
@@ -476,7 +476,7 @@ void runTick() {
 		// request has landed.
 		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		const bool acquired = deluge::gui::PresetAcquirer::acquisitionsRun() > g_runsBefore;
-		const bool ended = cleared && acquired && !deluge::gui::instrumentLoad.inFlight();
+		const bool ended = cleared && acquired && !deluge::storage::load::instrumentLoad.inFlight();
 		switch (g_wait.poll(ended)) {
 		case WaitState::Pending:
 			break;

@@ -1,33 +1,45 @@
 #include "storage/load/preset_load_session.h"
+
+#include <cstddef>
+#include <iterator>
+
+#include "base/notify/outcome.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
+#include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/instrument/rendering_drums.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/note/note_row_vector.h"
+#include "model/project_bridge/media_pool.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/song_live.h"
 #include "model/session/output_swaps.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "serialization/value.h"
+#include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 
-namespace deluge::gui {
+namespace deluge::storage::load {
+
+using deluge::base::notify::FollowUp;
+using deluge::base::notify::OutcomeKind;
 
 PLACE_SDRAM_DATA PresetLoadSession presetLoadSession{};
 
@@ -118,7 +130,7 @@ bool PresetLoadSession::canChangeType(OutputType type) const {
 	         && ((clip_ != nullptr && !clip_->isEmpty()) || !instrumentToReplace_->isEmpty()));
 }
 
-bool PresetLoadSession::changeToCv() {
+bool PresetLoadSession::changeToCv(bool clip_screen) {
 	Instrument* newInstrument = nullptr;
 	if (clip_ == nullptr) {
 		newInstrument = currentSong->changeOutputType(instrumentToReplace_, OutputType::CV);
@@ -133,9 +145,12 @@ bool PresetLoadSession::changeToCv() {
 		return false;
 	}
 	// A view that will not show the new instrument at once gets a word of confirmation.
-	if (getRootUI()->toClipMinder() == nullptr) {
-		(void)deluge::base::notify::notice_popup("Instrument switched to CV channel", 0, false);
-	}
+	deluge::outcome::raise(
+	    OutcomeKind::InstrumentReplaced,
+	    deluge::base::notify::InstrumentOutcome{.clip = clip_ != nullptr ? clip_->id() : deluge::base::notify::kNoId,
+	                                            .output = newInstrument->id().value_or(deluge::base::notify::kNoId),
+	                                            .how = deluge::base::notify::Replacement::SwitchedToCv,
+	                                            .clip_screen = clip_screen});
 	return true;
 }
 
@@ -406,19 +421,20 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 	if (clip_ != nullptr) {
 		// The model stack's timeline counter is the clip.
 		deluge::gui::shell_host::instrument_changed(modelStack, newInstrument);
-		if (rootShowsAuditionPads()) {
-			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
-		}
+		deluge::outcome::follow_up(FollowUp::PadsIfClipRoot);
 	}
 	else {
 		currentSong->instrumentSwapped(newInstrument);
-		deluge::gui::shell_host::focus_knobs_on(newInstrument->getActiveClip());
+		Clip* const active = newInstrument->getActiveClip();
+		deluge::outcome::follow_up(FollowUp::KnobsOnClip,
+		                           active != nullptr ? active->id() : deluge::base::notify::kNoId);
 	}
 
 	instrumentToReplace_ = newInstrument;
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::raise(OutcomeKind::LoadEnded,
+	                       deluge::outcome::document(deluge::base::notify::Document::Instrument));
 	return Error::NONE;
 }
 
@@ -494,8 +510,8 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	deluge::model::settleLoadedDelays(*currentSong);
 	// The view may still have the old drum cached as its knobs' owner, and gold knobs turned while the browser is open
 	// go straight to it.
-	deluge::gui::shell_host::focus_knobs_on(clip_);
+	deluge::outcome::follow_up(FollowUp::KnobsOnClip, clip_ != nullptr ? clip_->id() : deluge::base::notify::kNoId);
 	return Error::NONE;
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

@@ -2980,7 +2980,7 @@ void nextLeg() {
 /// that landed would be working on an Instrument about to be replaced, which no user can do.
 WaitState pollBoot() {
 	return g_bootWait.poll(currentSong == nullptr
-	                       || !(currentSong->blankPresetPending || deluge::gui::instrumentLoad.inFlight()));
+	                       || !(currentSong->blankPresetPending || deluge::storage::load::instrumentLoad.inFlight()));
 }
 
 void runTick() {

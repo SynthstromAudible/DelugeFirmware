@@ -28,6 +28,10 @@
 #include <string>
 #include <variant>
 
+using deluge::storage::load::instrumentLoad;
+using deluge::storage::load::InstrumentLoadRequest;
+using deluge::storage::load::isOnOutputList;
+
 namespace deluge::gui {
 
 PLACE_SDRAM_BSS PresetAcquirer presetAcquirer{};

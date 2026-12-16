@@ -153,8 +153,8 @@ int32_t with_an_undo_step(const FourTracks& song) {
 
 /// @brief Run the instrument load's job until nothing is in flight.
 void run_out() {
-	for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
-		deluge::gui::instrumentLoad.routine();
+	for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+		deluge::storage::load::instrumentLoad.routine();
 	}
 }
 

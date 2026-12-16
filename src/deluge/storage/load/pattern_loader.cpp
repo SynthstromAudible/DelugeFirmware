@@ -1,15 +1,18 @@
 #include "storage/load/pattern_loader.h"
-#include "gui/ui/shell_host/note_clipboard.h"
-#include "model/action/action.h"
-#include "model/action/action_logger.h"
-#include "model/song/song.h"
-#include "processing/engines/audio_engine.h"
-#include "runtime/app_loop.h"
-#include "storage/storage_manager.h"
 
 #include <utility>
 
-namespace deluge::gui {
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "modulation/action/action_type.h"
+#include "processing/engines/audio_engine.h"
+#include "runtime/app_loop.h"
+#include "storage/load/pattern_io.h"
+#include "storage/storage_manager.h"
+
+namespace deluge::storage::load {
 
 PLACE_SDRAM_DATA PatternLoader patternLoader{};
 
@@ -82,7 +85,7 @@ void PatternLoader::dropPreview() {
 }
 
 void PatternLoader::clearForNoScaling() {
-	deluge::gui::shell_host::clear_for_pattern(selectedDrumOnly_);
+	deluge::storage::load::pattern_io().clear(selectedDrumOnly_);
 }
 
 void PatternLoader::dropRead() {
@@ -113,11 +116,8 @@ void PatternLoader::routine() {
 	Error error = Error::FILE_NOT_FOUND;
 	if (opened == StorageManager::StagedOpen::Opened) {
 		AudioEngine::logAction("readPatternFile");
-		error = shell_host::read_pattern(*activeDeserializer, shell_host::shown_clip_window(),
-		                                 {.overwrite = read.overwriteExisting,
-		                                  .no_scaling = read.noScaling,
-		                                  .preview_only = read.read.preview_only,
-		                                  .selected_drum_only = read.selectedDrumOnly});
+		error = deluge::storage::load::pattern_io().read(*activeDeserializer, read.overwriteExisting, read.noScaling,
+		                                                 read.read.preview_only, read.selectedDrumOnly);
 		if (!activeDeserializer->closeWriter()) {
 			error = Error::SD_CARD;
 		}
@@ -129,4 +129,4 @@ void PatternLoader::routine() {
 	}
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

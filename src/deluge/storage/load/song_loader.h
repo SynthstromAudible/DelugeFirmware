@@ -37,12 +37,12 @@
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_load_context.h"
+#include "storage/browse/timed_lister.h"
 #include "storage/browse/walks/next_song_listing.h"
 #include "storage/directory_open.h"
 #include "storage/load/cancel_result.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
-#include "ui/scenes/bind/ports/lister.h"
 
 class SongLoadChannelProbe;
 
@@ -61,9 +61,6 @@ public:
 	virtual ~SongSwapHost() = default;
 	/// @return Where the loaded song's swap stands: not armed, armed, or already playing.
 	[[nodiscard]] virtual deluge::base::notify::ArmState arm_state() const = 0;
-	/// @return When the next-song lister's job out gives up on the card, on the app loop's clock; `runtime::kNever`
-	///         with none out.
-	[[nodiscard]] virtual uint64_t list_wait_deadline_us() const = 0;
 	/// @return Whether LOAD is held: a load that finishes under it waits for its release to arm the swap.
 	[[nodiscard]] virtual bool load_held() const = 0;
 	/// @return Whether the tempo encoder is held: the swap then keeps the playing song's tempo.
@@ -179,7 +176,7 @@ public:
 	/// @brief Tell the loader how to ask whether the song browser is up, for @ref isLoadingSong.
 	void setBrowserUp(bool (*browserUp)()) { browserUp_ = browserUp; }
 	/// @brief Install the lister the next-song listing walks with (the engine host's).
-	void setLister(deluge::ui::scenes::bind::Lister& lister) { lister_ = &lister; }
+	void setLister(TimedLister& lister) { lister_ = &lister; }
 	/// @brief Install the UI's side of the swap (the engine host's).
 	void setSwapHost(SongSwapHost& host) { swapHost_ = &host; }
 
@@ -207,7 +204,7 @@ private:
 
 	/// The next song's lister: it gives the channel to the browsers' and the walks' listers.
 	/// The lister the next-song listing walks the song folder with; the engine host installs it.
-	deluge::ui::scenes::bind::Lister* lister_ = nullptr;
+	TimedLister* lister_ = nullptr;
 	/// The UI's side of the swap; the engine host installs it at boot, before any load can start.
 	SongSwapHost* swapHost_ = nullptr;
 	deluge::gui::shell_host::NextSongListing nextSong_{};

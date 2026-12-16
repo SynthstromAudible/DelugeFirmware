@@ -21,7 +21,7 @@
 #include <span>
 #include <variant>
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 /// One entry of a folder's listing, reduced to the two facts a preset turn decides on.
 struct NavigationItem {
@@ -63,4 +63,4 @@ using NavigationDecision = std::variant<Land, GetOut>;
 [[nodiscard]] NavigationDecision movePile(std::span<const NavigationItem> items, int32_t landed, int32_t offset,
                                           bool skipInSong, int32_t wrapped);
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

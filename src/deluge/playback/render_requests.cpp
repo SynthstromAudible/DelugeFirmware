@@ -137,7 +137,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	midiFollow.forgetClipsNotOfCurrentSong();
 	songLoader.deletedPartsOfOldSong = false;
 	// A song just made current may be a blank one asking for its first preset.
-	deluge::gui::instrumentLoad.songMadeCurrent();
+	deluge::storage::load::instrumentLoad.songMadeCurrent();
 	// More loading might need to happen now, or still be happening. The mode is also what moves a load waiting on an
 	// armed swap on to its finish (LoadSongUI's AWAIT_ARM phase).
 	// Shown directly, not queued as a notice: the swap's interaction side is the first interaction-tier entry after

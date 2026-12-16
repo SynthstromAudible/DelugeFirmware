@@ -359,7 +359,7 @@ std::string writeNextSongScript() {
 
 /// The blank song's preset load is over once nothing it asked for is still in flight.
 void stepLoading() {
-	if (!settled(!currentSong->blankPresetPending && !deluge::gui::instrumentLoad.acquisitionInFlight())) {
+	if (!settled(!currentSong->blankPresetPending && !deluge::storage::load::instrumentLoad.acquisitionInFlight())) {
 		return;
 	}
 	deluge_host_test_input(1);
@@ -468,7 +468,7 @@ void stepRefuseStart() {
 	}
 	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
 	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
-	const bool loading = deluge::gui::instrumentLoad.inFlight();
+	const bool loading = deluge::storage::load::instrumentLoad.inFlight();
 	// An undo-log entry the refusal must leave alone: the recorder's other opens wipe the log.
 	if (actionLogger.firstAction[BEFORE] == nullptr) {
 		(void)actionLogger.getNewAction(ActionType::TEMPO_CHANGE);
@@ -503,7 +503,7 @@ void stepRefuseStart() {
 }
 
 void stepRefuseSettle() {
-	if (!settled(!deluge::gui::instrumentLoad.inFlight() && takeOver())) {
+	if (!settled(!deluge::storage::load::instrumentLoad.inFlight() && takeOver())) {
 		return;
 	}
 	g_stage = startTake("RT-CLOSED") ? Stage::ClosedRun : Stage::Report;

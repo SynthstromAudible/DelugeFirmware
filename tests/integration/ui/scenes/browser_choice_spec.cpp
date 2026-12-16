@@ -1030,11 +1030,11 @@ describe browser_choice_claim(
 		        // load's own job, run until it finishes.
 		        deluge::gui::ui::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(0);
-		        for (int32_t pass = 0; pass < 64 && deluge::gui::instrumentLoad.currentTicket().generation != 0;
-		             pass++) {
-			        deluge::gui::instrumentLoad.routine();
+		        for (int32_t pass = 0;
+		             pass < 64 && deluge::storage::load::instrumentLoad.currentTicket().generation != 0; pass++) {
+			        deluge::storage::load::instrumentLoad.routine();
 		        }
-		        expect(deluge::gui::instrumentLoad.currentTicket().generation).to_equal(0U);
+		        expect(deluge::storage::load::instrumentLoad.currentTicket().generation).to_equal(0U);
 		        // The proof the load ran: the instrument's own remembered filename, which the
 		        // definition load writes.
 		        expect(r.instrument()->deviceDefinitionFileName)

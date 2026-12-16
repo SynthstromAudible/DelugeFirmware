@@ -394,7 +394,7 @@ public:
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
-		deluge::gui::instrumentLoad.cancelBrowserLoads();
+		deluge::storage::load::instrumentLoad.cancelBrowserLoads();
 		settle_loads();
 		nullifyUIs();
 	}
@@ -532,21 +532,21 @@ private:
 	/// @brief Run the instrument load's job, ticking the shell between passes, until nothing is out.
 	void settle(uint32_t now) {
 		for (int32_t i = 0; i < 2000; ++i) {
-			const bool loading = deluge::gui::instrumentLoad.inFlight();
+			const bool loading = deluge::storage::load::instrumentLoad.inFlight();
 			if (loading) {
-				deluge::gui::instrumentLoad.routine();
+				deluge::storage::load::instrumentLoad.routine();
 			}
 			shell_.tick(now);
 			drain_notices();
 			lift_popup();
-			if (!loading && !deluge::gui::instrumentLoad.inFlight()) {
+			if (!loading && !deluge::storage::load::instrumentLoad.inFlight()) {
 				return;
 			}
 		}
 	}
 	static void settle_loads() {
-		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
-			deluge::gui::instrumentLoad.routine();
+		for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+			deluge::storage::load::instrumentLoad.routine();
 		}
 	}
 

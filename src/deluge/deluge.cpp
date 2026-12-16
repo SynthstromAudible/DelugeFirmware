@@ -381,7 +381,7 @@ void setupBlankSong() {
 
 	setUIForNewSong(currentSong);
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-	deluge::gui::instrumentLoad.songMadeCurrent();
+	deluge::storage::load::instrumentLoad.songMadeCurrent();
 }
 
 // Which conditional task fires once the SD card is ready. Normally the settings prelude, which
@@ -504,16 +504,16 @@ void registerJobs() {
 	// closed. They share this job: one job per UI surface. It runs when either is asked for a load, when a storage
 	// channel answers, and at the time their waits ask for -- see InstrumentLoad::armNextRun and
 	// PatternLoader::routine.
-	deluge::gui::instrumentLoad.jobId = appLoop.add(
+	deluge::storage::load::instrumentLoad.jobId = appLoop.add(
 	    "instrument load",
 	    [] {
-		    deluge::gui::instrumentLoad.routine();
-		    deluge::gui::patternLoader.routine();
+		    deluge::storage::load::instrumentLoad.routine();
+		    deluge::storage::load::patternLoader.routine();
 	    },
 	    kNever, DELUGE_WAKE_STORAGE);
-	deluge::gui::patternLoader.jobId = deluge::gui::instrumentLoad.jobId;
+	deluge::storage::load::patternLoader.jobId = deluge::storage::load::instrumentLoad.jobId;
 	// The boot song is built before the job exists, and a blank one asks for its first preset from the job's run.
-	deluge::gui::instrumentLoad.songMadeCurrent();
+	deluge::storage::load::instrumentLoad.songMadeCurrent();
 	// Drives whatever a settings read or write handed to the byte channel: a request/collect state machine whose
 	// caller returned long ago, with no UI tick of its own to resume from. It runs when a submission asks for it, when
 	// the channel answers, and at its stall bound's deadline -- see deluge::storage::bytes::serviceJob.

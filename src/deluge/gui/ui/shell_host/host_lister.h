@@ -5,6 +5,7 @@
 ///        merged with the song's instruments, sorted and de-duplicated as main's browser lists.
 
 #include "definitions_cxx.hpp"
+#include "storage/browse/timed_lister.h"
 #include "storage/directory_open.h"
 #include "ui/scenes/bind/ports/lister.h"
 
@@ -24,7 +25,7 @@ namespace deluge::gui::shell_host {
 /// builds, refused with `Error::BUG`. The browsers' lister is never refused: a browser that opens over a walk still
 /// out lists, and the walk's open asks again. A yielding lister (the next song's, which can arrive at any time) never
 /// contends: it waits while any other lister has a job out, and lets its own open go when one starts (`yields`).
-class HostLister final : public deluge::ui::scenes::bind::Lister {
+class HostLister final : public deluge::storage::TimedLister {
 public:
 	/// @brief Who lists through an instance.
 	enum class Role : uint8_t {
@@ -46,7 +47,7 @@ public:
 	void drop() override;
 
 	/// @return When the open out gives up on the card, on the app loop's clock; `runtime::kNever` with no job out.
-	[[nodiscard]] uint64_t waitDeadlineUs() const;
+	[[nodiscard]] uint64_t waitDeadlineUs() const override;
 	/// @return Walk requests made while the browsers' lister had a job out.
 	[[nodiscard]] static int32_t collisions();
 	/// @return Times a yielding lister held or let go its job because another lister had a job out.

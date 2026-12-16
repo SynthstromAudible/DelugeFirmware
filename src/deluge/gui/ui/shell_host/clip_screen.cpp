@@ -51,6 +51,9 @@
 #include <optional>
 #include <string>
 
+using deluge::storage::load::AcquireSnapshot;
+using deluge::storage::load::instrumentLoad;
+
 namespace deluge::gui::shell_host {
 
 namespace {

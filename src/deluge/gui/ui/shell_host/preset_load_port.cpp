@@ -4,6 +4,7 @@
 
 #include "gui/ui/shell_host/preset_load_port.h"
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/lister.h"
 
 #include "definitions_cxx.hpp"
@@ -30,6 +31,13 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+using deluge::storage::load::LoadTicket;
+
+using deluge::storage::load::instrumentLoad;
+using deluge::storage::load::InstrumentLoadTarget;
+using deluge::storage::load::presetLoadSession;
+using deluge::storage::load::PresetOpening;
 
 namespace deluge::gui::shell_host {
 
@@ -108,7 +116,7 @@ public:
 	void show_listing(FolderListing* listing) override { listing_ = listing; }
 	void arrived(bool has_selection) override {
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
-		if (deluge::gui::rootShowsAuditionPads()) {
+		if (deluge::gui::shell_host::root_shows_audition_pads()) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
@@ -118,7 +126,9 @@ public:
 		return presetLoadSession.canChangeType(output_type_of(type));
 	}
 	void set_type(PresetType type) override { presetLoadSession.setOutputType(output_type_of(type)); }
-	bool change_to_cv() override { return presetLoadSession.changeToCv(); }
+	bool change_to_cv() override {
+		return presetLoadSession.changeToCv(deluge::gui::shell_host::root_shows_audition_pads());
+	}
 
 	uint32_t scroll_load(const LoadTarget& target) override {
 		return instrumentLoad.request({.target = snapshot(target), .completion = &scrollLoaded}).generation;
@@ -153,7 +163,9 @@ public:
 	}
 
 	[[nodiscard]] bool ui_mode_set() const override { return currentUIMode != UI_MODE_NONE; }
-	[[nodiscard]] bool root_shows_audition() const override { return deluge::gui::rootShowsAuditionPads(); }
+	[[nodiscard]] bool root_shows_audition() const override {
+		return deluge::gui::shell_host::root_shows_audition_pads();
+	}
 	void audition(uint8_t y, int32_t velocity) override { instrumentClipAuditionPad(y, velocity); }
 	void vertical(int32_t offset) override { instrumentClipVertical(offset); }
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
@@ -232,7 +244,7 @@ void HostPresetLoad::committed(Error error) {
 	if (error != Error::NONE) {
 		deluge::base::notify::notice(error);
 	}
-	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::rootShowsAuditionPads()) {
+	else if (presetLoadSession.outputType() == OutputType::KIT && deluge::gui::shell_host::root_shows_audition_pads()) {
 		// New note rows have probably been made, whose colours have not been taken yet.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 	}

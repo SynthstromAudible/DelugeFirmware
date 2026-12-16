@@ -1,6 +1,7 @@
 #include "gui/ui/notify_drain.h"
 
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
@@ -157,7 +158,9 @@ void drain_notifications() {
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
 	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && getCurrentUI() == root && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0)) {
+	    root != nullptr && getCurrentUI() == root
+	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
+	        || deluge::base::notify::outcomes().size() != 0)) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }
