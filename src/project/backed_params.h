@@ -48,7 +48,7 @@ struct BackedParamKey {
 /// stable serial ids, so it is unaffected by clip reorders and by `stealParamCollectionsFrom` moving the engine
 /// cursor-holder. A component of `deluge::project::Song`.
 struct BackedParams {
-	model_map<BackedParamKey, DocParamManager> by_owner;
+	StampedMap<BackedParamKey, DocParamManager> by_owner;
 
 	/// @brief Find the store for exactly (owner, clipSerial).
 	/// @param owner The owning instrument or drum.

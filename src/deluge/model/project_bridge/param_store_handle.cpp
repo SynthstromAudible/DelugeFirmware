@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/param_store_handle.h"
 
+#include "memory/heaps.h"
 #include "model/project_bridge/param_ids.h"
 #include "project/param_automation.h"
 #include "project/song.h"
@@ -30,7 +31,18 @@ project::DocParamManager* ParamStoreHandle::manager() const {
 	if (std::holds_alternative<SongMaster>(owner)) {
 		return &model->master_params;
 	}
-	return find_tree_slot(*model, std::get<ParamOwnerKey>(owner));
+	const ParamOwnerKey& key = std::get<ParamOwnerKey>(owner);
+	if (memory::onRenderTier()) { // the interaction tier alone keeps what it found, so the render looks it up
+		return find_tree_slot(*model, key);
+	}
+	const uint32_t stamp = std::holds_alternative<project::ClipId>(key) ? model->clip_params.by_id.stamp()
+	                                                                    : model->backed_params.by_owner.stamp();
+	if (found.held && found.stamp == stamp) {
+		return found.slot;
+	}
+	project::DocParamManager* const slot = find_tree_slot(*model, key);
+	found = {.slot = slot, .stamp = stamp, .held = true};
+	return slot;
 }
 
 project::DocParamSet* ParamStoreHandle::set(plugin::ParamKind kind) const {

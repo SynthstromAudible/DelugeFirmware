@@ -55,7 +55,17 @@ struct ParamStoreHandle {
 	/// @brief The manager's CC lanes, or nullptr.
 	[[nodiscard]] std::vector<project::DocMidiParam>* midiParams() const;
 
-	bool operator==(const ParamStoreHandle&) const = default;
+	/// @brief Two handles are equal when they name the same owner in the same model.
+	bool operator==(const ParamStoreHandle& other) const { return model == other.model && owner == other.owner; }
+
+	/// The slot the last lookup on the interaction tier found, kept while the stamp of the map it searched holds: a
+	/// slot made or erased since renews the stamp, and the next use looks again.
+	struct Found {
+		project::DocParamManager* slot{nullptr};
+		uint32_t stamp{0};
+		bool held{false};
+	};
+	mutable Found found{};
 };
 
 } // namespace deluge::bridge
