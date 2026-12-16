@@ -61,7 +61,25 @@ struct DocBaselines {
 	/// An undo restores each param, route and CC on its own (parts.h).
 	auto parts() { return std::tie(params, routes, ccs); }
 	[[nodiscard]] auto parts() const { return std::tie(params, routes, ccs); }
-	bool operator==(const DocBaselines&) const = default;
+
+	/// @brief Whether @p a and @p b hold the same baselines: a param or CC at 0 is the same as none, as each reads 0; a
+	/// route is the same only as itself, as a held route keeps its polarity at amount 0.
+	friend bool operator==(const DocBaselines& a, const DocBaselines& b) {
+		return same_nonzero(a.params, b.params) && a.routes == b.routes && same_nonzero(a.ccs, b.ccs);
+	}
+
+private:
+	/// @brief Whether @p a and @p b hold the same nonzero entries.
+	template <class Map>
+	[[nodiscard]] static bool same_nonzero(const Map& a, const Map& b) {
+		const auto covered = [](const Map& from, const Map& in) {
+			return std::ranges::all_of(from, [&](const auto& entry) {
+				const auto found = in.find(entry.first);
+				return entry.second == 0 || (found != in.end() && found->second == entry.second);
+			});
+		};
+		return covered(a, b) && covered(b, a);
+	}
 };
 
 static_assert(parts_cover<DocBaselines>(), "every member of DocBaselines is in its parts()");
@@ -81,11 +99,16 @@ struct Baselines {
 	[[nodiscard]] bool holds_route(const OwnerId& owner, plugin::ParamId depth) const;
 	[[nodiscard]] int32_t cc(const OwnerId& owner, uint8_t cc) const;
 
-	/// @brief Whether @p a and @p b hold the same owners with the same tables, whichever versions hold them.
+	/// @brief Whether @p a and @p b give every owner the same table, whichever versions hold them: an owner with none
+	/// is the same as one whose table holds nothing but zeros.
 	friend bool operator==(const Baselines& a, const Baselines& b) {
-		return std::ranges::equal(a.by_owner, b.by_owner, [](const auto& x, const auto& y) {
-			return x.first == y.first && x.second == y.second;
-		});
+		const auto covered = [](const Baselines& from, const Baselines& in) {
+			return std::ranges::all_of(from.by_owner, [&](const auto& entry) {
+				const DocBaselines* other = in.of(entry.first);
+				return entry.second == (other != nullptr ? *other : DocBaselines{});
+			});
+		};
+		return covered(a, b) && covered(b, a);
 	}
 };
 

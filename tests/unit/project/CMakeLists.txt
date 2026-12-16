@@ -11,5 +11,6 @@ deluge_specs_driver(project_specs TREES host arm
 if(TARGET project_specs)
   target_compile_definitions(project_specs PRIVATE
     DELUGE_MODEL_RECORDS="${CMAKE_CURRENT_LIST_DIR}/equality/model_records.XML"
-    DELUGE_UPSTREAM_5425_FIXTURES="${CMAKE_CURRENT_LIST_DIR}/../../fixtures/upstream_5425")
+    DELUGE_UPSTREAM_5425_FIXTURES="${CMAKE_CURRENT_LIST_DIR}/../../fixtures/upstream_5425"
+    DELUGE_LAYERED_SAVES="${CMAKE_CURRENT_LIST_DIR}/../../fixtures/layered_saves")
 endif()

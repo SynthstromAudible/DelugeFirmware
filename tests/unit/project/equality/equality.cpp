@@ -19,19 +19,30 @@
 #include "controls_test_plugins.h"
 #include "mock_panic.h"
 
+#include "instruments/classic/cable_codec.h"
+#include "instruments/classic/cables.h"
+#include "project/baseline_names.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "serialization/write_json.h"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <format>
+#include <initializer_list>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 
 namespace {
 
-/// Encoding the round trip writes the sync values relative to the tick magnitude, as every community firmware does.
-constexpr std::string_view kWriter = "c1.0.0";
+/// The round trip writes as the firmware whose saves these are: sync values relative to the tick magnitude, a CC 1
+/// a CC (not the MPE timbre a save before c1.1.0 meant by it).
+constexpr std::string_view kWriter = "c2.0.0";
 
 template <class Map>
 std::string first_differing_id(const Map& a, const Map& b) {
@@ -45,6 +56,117 @@ std::string first_differing_id(const Map& a, const Map& b) {
 		}
 	}
 	return "an extra record after the round trip";
+}
+
+/// What differs between the lanes of @p a and @p b, named by @p part.
+std::string lanes_difference(std::string_view part, const std::optional<DocParamSet>& a,
+                             const std::optional<DocParamSet>& b) {
+	if (a.has_value() != b.has_value()) {
+		return std::format("{} {}", part, a ? "dropped" : "added");
+	}
+	if (!a || *a == *b) {
+		return {};
+	}
+	if (a->first != b->first || a->params.size() != b->params.size()) {
+		return std::format("{} reshaped", part);
+	}
+	for (std::size_t i = 0; i < a->params.size(); ++i) {
+		if (!(a->params[i] == b->params[i])) {
+			return std::format("{} lane {} (offset {} became {}, {} nodes became {})", part, a->first.value + i,
+			                   a->params[i].clip_offset, b->params[i].clip_offset, a->params[i].nodes().size(),
+			                   b->params[i].nodes().size());
+		}
+	}
+	return std::format("{} differs", part);
+}
+
+/// What differs between two sets: the first part, and in a part of lanes the first lane.
+std::string set_difference(const DocParamManager& a, const DocParamManager& b) {
+	if (a.plugin != b.plugin) {
+		return "plugin";
+	}
+	for (std::size_t block = 0; block < a.engine_params.size(); ++block) {
+		if (std::string d =
+		        lanes_difference(std::format("block {}", block), a.engine_params[block], b.engine_params[block]);
+		    !d.empty()) {
+			return d;
+		}
+	}
+	if (std::string d = lanes_difference("expression", a.expression, b.expression); !d.empty()) {
+		return d;
+	}
+	if (std::string d = lanes_difference("arp", a.arp, b.arp); !d.empty()) {
+		return d;
+	}
+	if (!(a.cables == b.cables)) {
+		std::string text = "cables";
+		for (const auto* list : {&a.cables, &b.cables}) {
+			text += list == &a.cables ? " [" : " became [";
+			for (const DocCable& cable : *list) {
+				text += std::format(" {:x}/{}", cable.depth.value, cable.polarity);
+			}
+			text += " ]";
+		}
+		return text;
+	}
+	if (!(a.cable_depths == b.cable_depths)) {
+		return std::format("cable depths ({} became {})", a.cable_depths.size(), b.cable_depths.size());
+	}
+	return std::format("CCs ({} became {})", a.midi_params.size(), b.midi_params.size());
+}
+
+/// The name of @p owner in a difference.
+std::string owner_name(const OwnerId& owner) {
+	return std::format("owner {}:{}", std::to_underlying(owner.kind), owner.id);
+}
+
+/// The first backed set that differs between @p a and @p b (@p song's), named by its owner and clip.
+std::string differing_backed_set(const SongDocument& song, const BackedParams& a, const BackedParams& b) {
+	const auto name = [](const BackedParamKey& key) {
+		return std::format("{} clip {}", owner_name(key.owner),
+		                   key.clip_id ? std::to_string(*key.clip_id) : std::string{"none"});
+	};
+	for (const auto& [key, set] : a.by_owner) {
+		const auto found = b.by_owner.find(key);
+		if (found == b.by_owner.end()) {
+			return name(key) + " missing after the round trip";
+		}
+		if (!(found->second == set)) {
+			return name(key) + ": " + set_difference(set, found->second);
+		}
+	}
+	for (const auto& [key, set] : b.by_owner) {
+		if (!a.by_owner.contains(key)) {
+			const auto output = std::ranges::find(song.output_order, key.owner.id, &SongDocument::OutputEntry::id);
+			const bool audio = key.owner.kind == OwnerId::Kind::INSTRUMENT && !key.clip_id
+			                   && output != song.output_order.end() && output->element == "audioTrack";
+			// The document keeps no arranger instances: an audio track whose clips are all instances reads back as one
+			// with nothing to play, which starts its own set
+			return name(key) + " added in the round trip"
+			       + (audio ? std::string{" (the audio track's clipInstances, which the document does not keep)"}
+			                : std::string{});
+		}
+	}
+	return "a set";
+}
+
+/// The first owner whose baselines differ between @p a and @p b, and what differs.
+std::string differing_baselines(const Baselines& a, const Baselines& b) {
+	for (const auto [owner, table] : a.by_owner) {
+		const DocBaselines none;
+		const DocBaselines* other = b.of(owner) != nullptr ? b.of(owner) : &none;
+		for (const auto& [id, value] : table.params) {
+			const auto found = other->params.find(id);
+			if (value != 0 && (found == other->params.end() || found->second != value)) {
+				return std::format("{} param {}: {} became {}", owner_name(owner), id.value, value,
+				                   found == other->params.end() ? std::string{"none"} : std::to_string(found->second));
+			}
+		}
+		if (!(*other == table)) {
+			return owner_name(owner) + " differs";
+		}
+	}
+	return "an owner after the round trip";
 }
 
 /// The first record that differs between @p a and @p b.
@@ -96,10 +218,191 @@ std::string difference(const SongDocument& a, const SongDocument& b) {
 	if (!(a.outputs == b.outputs)) {
 		return "output " + first_differing_id(a.outputs, b.outputs);
 	}
-	return "drum " + first_differing_id(a.drums, b.drums);
+	if (!(a.drums == b.drums)) {
+		return "drum " + first_differing_id(a.drums, b.drums);
+	}
+	if (!(a.master_params == b.master_params)) {
+		return "song's params";
+	}
+	if (!(a.clip_params == b.clip_params)) {
+		for (const auto& [id, set] : a.clip_params.by_id) {
+			const auto found = b.clip_params.by_id.find(id);
+			if (found != b.clip_params.by_id.end() && !(found->second == set)) {
+				return std::format("params of clip {}: {}", id, set_difference(set, found->second));
+			}
+		}
+		return "params of clip " + first_differing_id(a.clip_params.by_id, b.clip_params.by_id);
+	}
+	if (!(a.backed_params == b.backed_params)) {
+		return "params of " + differing_backed_set(a, a.backed_params, b.backed_params);
+	}
+	if (!(a.baselines == b.baselines)) {
+		return "baselines of " + differing_baselines(a.baselines, b.baselines);
+	}
+	return "extras";
+}
+
+/// Whether @p key is a member a layered save holds param state in.
+bool is_param_member(std::string_view key) {
+	static constexpr std::array<std::string_view, 6> kSets{"defaultParams", "soundParams", "kitParams",
+	                                                       "params",        "midiParams",  "expressionData"};
+	if (std::ranges::contains(kSets, key)) {
+		return true;
+	}
+	for (const BaselineHolder holder :
+	     {BaselineHolder::Sound, BaselineHolder::Kit, BaselineHolder::AudioTrack, BaselineHolder::Midi}) {
+		if (std::ranges::contains(baseline_tags(holder), key)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Add @p element's param members to @p out, each under @p at and its key, but @p skip.
+void collect_members(const serialization::Value& element, const std::string& at, serialization::Value& out,
+                     std::string_view skip = {}) {
+	if (!element.isMap()) {
+		return;
+	}
+	for (const auto& [key, value] : element.entries()) {
+		if (is_param_member(key) && key != skip) {
+			out.set(at + "." + key, value);
+		}
+	}
+}
+
+/// Call @p visit with each boxed item of @p list: its place, its element name and its element.
+void each_item(const serialization::Value* list, const auto& visit) {
+	if (list == nullptr || !list->isArray()) {
+		return;
+	}
+	for (size_t i = 0; i < list->items().size(); ++i) {
+		const serialization::Value& item = list->items()[i];
+		if (item.isMap() && item.entries().size() == 1) {
+			visit(i, item.entries().front().first, item.entries().front().second);
+		}
+	}
+}
+
+/// The first member @p saved and @p written hold differently, or empty when they hold the same.
+std::string first_differing_member(const serialization::Value& saved, const serialization::Value& written) {
+	for (const auto& [key, value] : saved.entries()) {
+		const serialization::Value* other = written.find(key);
+		if (other == nullptr) {
+			return key + " is not written";
+		}
+		if (!(*other == value)) {
+			return key + " is written as " + serialization::write_json(*other) + ", saved as "
+			       + serialization::write_json(value);
+		}
+	}
+	for (const auto& [key, value] : written.entries()) {
+		if (saved.find(key) == nullptr) {
+			return key + " is written but was not saved";
+		}
+	}
+	return {};
+}
+
+/// @p cables in the order a save writes them: each cable, then the cables controlling its depth (classic's
+/// encode_cables); a cable it would not write keeps its place after them.
+void in_save_order(std::vector<DocCable>& cables) {
+	namespace classic = instruments::classic;
+	std::vector<classic::CableState> states;
+	states.reserve(cables.size());
+	for (const DocCable& cable : cables) {
+		const std::optional<classic::CableRoute> route = classic::cable_route(cable.depth);
+		states.push_back({.source = route ? route->source : classic::PatchSource::None,
+		                  .destination = route ? route->destination : plugin::ParamId{},
+		                  .polarity = static_cast<classic::Polarity>(cable.polarity),
+		                  .amount = nullptr});
+	}
+	std::vector<DocCable> ordered;
+	std::vector<bool> taken(cables.size(), false);
+	const auto take = [&](std::size_t record) {
+		if (!taken[record]) {
+			taken[record] = true;
+			ordered.push_back(cables[record]);
+		}
+	};
+	for (const classic::EncodedCable& encoded : classic::encode_cables(states)) {
+		if (!encoded.absent) {
+			take(encoded.record);
+		}
+		for (const classic::EncodedCable::Controller& controller : encoded.depth_controllers) {
+			take(controller.record);
+		}
+	}
+	for (std::size_t record = 0; record < cables.size(); ++record) {
+		take(record);
+	}
+	cables = std::move(ordered);
+}
+
+/// @p set as a save keeps it: its cables and their depth lanes in save order, and an expression set that holds nothing
+/// (a save writes no element for it) as none.
+void as_saved(DocParamManager& set) {
+	in_save_order(set.cables);
+	// The depth lanes follow their cables; a lane no cable names keeps its place after them
+	const auto place = [&](const DocCableDepth& lane) {
+		const auto cable = std::ranges::find(set.cables, lane.depth, &DocCable::depth);
+		return std::ranges::distance(set.cables.begin(), cable);
+	};
+	std::ranges::stable_sort(set.cable_depths, {}, place);
+	if (set.expression
+	    && std::ranges::none_of(set.expression->params, [](const DocAutoParam& lane) { return held(lane); })) {
+		set.expression.reset();
+	}
+}
+
+/// @p song as a save keeps it (as_saved of each set): what the firmware's own save of a file it did not write leaves
+/// out, which no write of the document can keep.
+SongDocument as_saved(SongDocument song) {
+	for (auto& [key, set] : song.backed_params.by_owner) {
+		as_saved(set);
+	}
+	for (auto& [id, set] : song.clip_params.by_id) {
+		as_saved(set);
+	}
+	return song;
 }
 
 } // namespace
+
+serialization::Value param_members(const serialization::Value& root) {
+	serialization::Value out = serialization::Value::makeMap();
+	const serialization::Value* song = root.isMap() ? root.find("song") : nullptr;
+	if (song == nullptr || !song->isMap()) {
+		return out;
+	}
+	for (const std::string_view key : {"paramLayers", "songParams"}) {
+		if (const serialization::Value* member = song->find(key)) {
+			out.set(std::string{key}, *member);
+		}
+	}
+	each_item(song->find("instruments"), [&](size_t i, const std::string& kind, const serialization::Value& output) {
+		const std::string at = std::format("instruments[{}].{}", i, kind);
+		collect_members(output, at, out);
+		each_item(output.find("soundSources"),
+		          [&](size_t d, const std::string& drum_kind, const serialization::Value& drum) {
+			          collect_members(drum, std::format("{}.soundSources[{}].{}", at, d, drum_kind), out);
+		          });
+	});
+	for (const std::string_view list : {"sessionClips", "arrangementOnlyTracks"}) {
+		each_item(song->find(list), [&](size_t i, const std::string& kind, const serialization::Value& clip) {
+			const std::string at = std::format("{}[{}].{}", list, i, kind);
+			collect_members(clip, at, out);
+			each_item(clip.find("noteRows"),
+			          [&](size_t r, const std::string& row_kind, const serialization::Value& row) {
+				          // A melodic row (one with a y) keeps its MPE expression in its own set, which the document
+				          // does not hold
+				          collect_members(row, std::format("{}.noteRows[{}].{}", at, r, row_kind), out,
+				                          row.isMap() && row.find("y") != nullptr ? "expressionData" : "");
+			          });
+		});
+	}
+	return out;
+}
 
 std::expected<void, std::string> check_equality(std::string_view songText, bool isJson, const EqualityFaults& faults) {
 	auto parsed = isJson ? serialization::parseJson(songText) : serialization::parseXml(songText);
@@ -125,6 +428,14 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 	if (!reparsed) {
 		return std::unexpected("its JSON does not parse");
 	}
+	if (const serialization::Value* song = parsed->find("song");
+	    song != nullptr && song->find("paramLayers") != nullptr) {
+		// A layered save is the firmware's: its encode writes the param state as the save holds it
+		if (const std::string differs = first_differing_member(param_members(*parsed), param_members(*reparsed));
+		    !differs.empty()) {
+			return std::unexpected("its param member " + differs);
+		}
+	}
 	auto b = decode_song(*reparsed, SongSource::NextJson, deluge::project::test::test_plugins());
 	if (!b) {
 		return std::unexpected("its JSON has no song");
@@ -132,8 +443,8 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 	if (faults.on_decoded) {
 		faults.on_decoded(*b);
 	}
-	if (!(*b == *a)) {
-		return std::unexpected("the " + difference(*a, *b) + " changed in the JSON round trip");
+	if (const SongDocument kept = as_saved(*a), back = as_saved(*b); !(back == kept)) {
+		return std::unexpected("the " + difference(kept, back) + " changed in the JSON round trip");
 	}
 	if (serialization::write_json(encode_song(*b, kWriter, deluge::project::test::test_plugins()))
 	    != serialization::write_json(encode_song(*a, kWriter, deluge::project::test::test_plugins()))) {

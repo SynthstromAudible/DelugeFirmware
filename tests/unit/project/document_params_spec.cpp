@@ -1,18 +1,23 @@
 // A decoded song's and preset's param state: each set under the key the live song holds it by, and the layers a load
 // takes (each owner's baselines, each lane its offset from them).
 #include "controls_test_plugins.h"
+#include "equality/equality.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "project/document.h"
 #include "project/lane_write_scope.h"
 #include "project/preset_document.h"
+#include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_state_printer.h"
 
 #include <cppspec.hpp>
 
+#include <array>
 #include <cstdint>
+#include <expected>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -23,7 +28,10 @@
 using namespace deluge::project;
 namespace classic = deluge::instruments::classic;
 using deluge::plugin::ParamId;
+using deluge::serialization::parseJson;
 using deluge::serialization::parseXml;
+using deluge::serialization::Value;
+using deluge::serialization::write_json;
 
 namespace {
 
@@ -58,6 +66,22 @@ std::vector<BackedParamKey> backed_keys(const SongDocument& song) {
 std::string upstream_fixture(const char* name) {
 	std::ifstream in{std::string{DELUGE_UPSTREAM_5425_FIXTURES} + "/" + name};
 	return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+/// @brief A song as the firmware saves it with param layers (tests/fixtures/layered_saves).
+std::string layered_save(std::string_view name) {
+	std::ifstream in{std::string{DELUGE_LAYERED_SAVES} + "/" + std::string{name}};
+	return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+constexpr std::array<std::string_view, 5> kLayeredSaves{
+    "SYNTH_LAYERED.json", "CABLES_LAYERED.json", "MIDI_LAYERED.json", "AUDIO_LAYERED.json", "TEMPO_LAYERED.json"};
+
+/// @brief The param members (param_members) the document @p name decodes to writes.
+Value written_members(std::string_view name) {
+	const auto root = parseJson(layered_save(name));
+	const auto song = decode_song(*root, SongSource::NextJson, test::test_plugins());
+	return param_members(*parseJson(write_json(encode_song(*song, "c2.0.0", test::test_plugins()))));
 }
 
 constexpr ParamId kVolume = classic::param::kVolumePostFX;
@@ -268,6 +292,25 @@ describe document_params("a decoded song's and preset's param state", ${
 		expect(song.baselines.param(OwnerId::instrument(1), classic::param::kCompressorShape)).to_equal(-601295438);
 		expect(offset_of(song, key(OwnerId::instrument(1), 10), classic::param::kCompressorShape))
 		    .to_equal(std::optional<int64_t>{0});
+	});
+
+	it("writes paramLayers 2 and each owner's baseline tags, as the firmware saves them", _ {
+		const Value members = written_members("SYNTH_LAYERED.json");
+		const Value saved = param_members(*parseJson(layered_save("SYNTH_LAYERED.json")));
+		const Value* layers = members.find("paramLayers");
+		expect(layers != nullptr && layers->isScalar() ? layers->str() : std::string{"none"}).to_equal(std::string{"2"});
+		for (const char* tag : {"instruments[0].sound.presetPatchedParams", "instruments[0].sound.presetUnpatchedParams"}) {
+			expect(members.find(tag) != nullptr ? write_json(*members.find(tag)) : std::string{"none"})
+			    .to_equal(write_json(*saved.find(tag)));
+		}
+	});
+
+	it("writes each held lane of a layered save, its cables, CCs and song params, as the firmware saved them, and reads back the same song", _ {
+		for (const std::string_view name : kLayeredSaves) {
+			const std::expected<void, std::string> checked = check_equality(layered_save(name), true);
+			expect(checked.has_value() ? std::string{name} : std::string{name} + ": " + checked.error())
+			    .to_equal(std::string{name});
+		}
 	});
 
 	it("bounds a kit row of length 0 by its clip", _ {

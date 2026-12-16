@@ -36,6 +36,7 @@
 #include "project/midi_command.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
+#include "project/param_encode.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
 #include "project/timeline_limits.h"
@@ -355,8 +356,8 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 	}
 	if (const deluge::plugin::ParamNaming* naming = naming_of(output.name, plugins)) {
 		record.controls.write() = decode_controls(*output.node, *naming);
-		decode_mappings(*output.node, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, document.mappings,
-		                naming);
+		decode_mappings(*output.node, ControlsAddress{.kind = ControlsAddress::Kind::OUTPUT, .id = entry.id},
+		                document.mappings, naming);
 	}
 	if (has_input(output.name)) {
 		decode_mappings(*output.node, TrackOwner{entry.id, output.name == "kit"}, document.mappings);
@@ -392,8 +393,8 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 				}
 				if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
 					drumRecord.controls = decode_controls(*drum.node, *naming);
-					decode_mappings(*drum.node, ControlsAddress{ControlsAddress::Kind::DRUM, id}, document.mappings,
-					                naming);
+					decode_mappings(*drum.node, ControlsAddress{.kind = ControlsAddress::Kind::DRUM, .id = id},
+					                document.mappings, naming);
 				}
 				read_drum_params(*drum.node, id, document, params);
 			}
@@ -828,6 +829,189 @@ void resolve_session_macros(const LegacyMacroTargets& legacy, SongDocument& docu
 	}
 }
 
+/// The set @p song holds under (@p owner, @p clip), or nullptr.
+const DocParamManager* backed_set(const SongDocument& song, const OwnerId& owner, std::optional<uint32_t> clip) {
+	const auto found = song.backed_params.by_owner.find(BackedParamKey{.owner = owner, .clip_id = clip});
+	return found != song.backed_params.by_owner.end() ? &found->second : nullptr;
+}
+
+/// Which targets a sound's state plays, as encode_set asks: the instrument codec's answer for the state.
+struct LiveInState {
+	bool (*is_live)(const plugin::StateHandle& state, plugin::ParamId target);
+	const plugin::StateHandle* state;
+
+	[[nodiscard]] plugin::LiveTargets targets() const {
+		if (is_live == nullptr || state == nullptr) {
+			return {};
+		}
+		return {.is_live =
+		            +[](const void* data, plugin::ParamId target) {
+			            const auto* live = static_cast<const LiveInState*>(data);
+			            return live->is_live(*live->state, target);
+		            },
+		        .data = this};
+	}
+};
+
+/// How a set of an element of kind @p element is written; a sound's targets live as @p state says.
+SetEncode set_encode(std::string_view element, bool with_nodes, const LiveInState& live, const CodecPlugins& plugins) {
+	const bool sound = element == "sound";
+	return {.naming = naming_of(element, plugins),
+	        .with_nodes = with_nodes,
+	        .live = sound ? live.targets() : plugin::LiveTargets{},
+	        .instruments = sound ? &plugins.instruments : nullptr};
+}
+
+/// A param element holding @p set as @p how writes it, after the main keys @p extras keeps for it under @p at.
+Value param_element(const DocParamManager& set, const SetEncode& how,
+                    const serialization::schema::Extras* extras = nullptr, std::string_view at = {}) {
+	Value element = Value::makeMap();
+	if (extras != nullptr) {
+		write_main_keys_at(*extras, MainKeyHome::Params, at, element, element);
+	}
+	append_entries(element, encode_set(set, how));
+	return element;
+}
+
+/// The baseline tags of @p owner, an element of kind @p element, appended to @p into.
+void append_baselines(const SongDocument& song, const OwnerId& owner, std::string_view element,
+                      const CodecPlugins& plugins, Value& into) {
+	const DocBaselines* table = song.baselines.of(owner);
+	if (table == nullptr) {
+		return;
+	}
+	BaselineHolder holder = BaselineHolder::Sound;
+	if (element == "kit") {
+		holder = BaselineHolder::Kit;
+	}
+	else if (element == "audioTrack") {
+		holder = BaselineHolder::AudioTrack;
+	}
+	else if (is_midi_output(element)) {
+		holder = BaselineHolder::Midi;
+	}
+	else if (element != "sound") {
+		return; // a CV track has no baselines
+	}
+	append_entries(
+	    into, encode_baselines(*table, holder, naming_of(element, plugins), plugins.instruments.route_key).members);
+}
+
+/// The clipless set (`defaultParams`) and baseline tags of @p owner, an element of kind @p element, appended to
+/// @p into. A sound's clipless set is written without its automation, as the firmware writes it; an audio track's at
+/// its starts is left out, as a read of none makes it.
+void append_owner_params(const SongDocument& song, const OwnerId& owner, std::string_view element,
+                         const LiveInState& live, const CodecPlugins& plugins, Value& into) {
+	const DocParamManager* set = backed_set(song, owner, std::nullopt);
+	const bool starts = set != nullptr && element == "audioTrack"
+	                    && *set
+	                           == new_store(ParamRead{.naming = naming_of(element, plugins),
+	                                                  .arp = std::nullopt,
+	                                                  .up_to = kMaxSequenceLength,
+	                                                  .plugins = &plugins});
+	if (set != nullptr && !starts && (element == "sound" || has_chain(element))) {
+		into.set("defaultParams", param_element(*set, set_encode(element, element != "sound", live, plugins)));
+	}
+	append_baselines(song, owner, element, plugins, into);
+}
+
+/// The song's own params (`songParams`): each lane at its value, the song's baselines added back (a load takes them
+/// again).
+Value song_params(const SongDocument& song, const CodecPlugins& plugins) {
+	const auto add_baselines = [&](DocParamSet& block) {
+		for (std::size_t i = 0; i < block.params.size(); ++i) {
+			const plugin::ParamId id{block.first.value + static_cast<uint32_t>(i)};
+			block.params[i].clip_offset =
+			    add_saturating(block.params[i].clip_offset, int64_t{song.baselines.param(OwnerId::song(), id)});
+		}
+	};
+	DocParamManager values = song.master_params;
+	for (std::optional<DocParamSet>& block : values.engine_params) {
+		if (block) {
+			add_baselines(*block);
+		}
+	}
+	return param_element(values, set_encode("song", true, {}, plugins));
+}
+
+/// The sets @p entry's clip element holds, appended to @p element: a synth's or kit's own set and a kit's rows', an
+/// audio clip's, a MIDI clip's CCs, and the expression of a clip that has it.
+void append_clip_params(const SongDocument& song, const SongDocument::ClipEntry& entry, const DocClip& record,
+                        const CodecPlugins& plugins, Value& element) {
+	if (entry.audio) {
+		if (const auto own = song.clip_params.by_id.find(entry.id); own != song.clip_params.by_id.end()) {
+			element.set("params", param_element(own->second, set_encode("audioTrack", true, {}, plugins),
+			                                    &record.extras, kClipParamsKey));
+		}
+		return;
+	}
+	const auto output = song.outputs.find(entry.track);
+	const auto place = std::ranges::find(song.output_order, entry.track, &SongDocument::OutputEntry::id);
+	if (output == song.outputs.end() || place == song.output_order.end()) {
+		return;
+	}
+	const std::string& kind = place->element;
+	const DocParamManager* own = nullptr;
+	if (kind == "sound" || kind == "kit") {
+		own = backed_set(song, OwnerId::instrument(entry.track), entry.id);
+	}
+	else if (const auto found = song.clip_params.by_id.find(entry.id); found != song.clip_params.by_id.end()) {
+		own = &found->second;
+	}
+	if (own == nullptr) {
+		return;
+	}
+	if (kind == "sound") {
+		const LiveInState live{.is_live = plugins.instruments.target_is_live,
+		                       .state = output->second.instrument ? &output->second.instrument->state : nullptr};
+		element.set("soundParams",
+		            param_element(*own, set_encode("sound", true, live, plugins), &record.extras, kClipParamsKey));
+	}
+	else if (kind == "kit") {
+		element.replace_or_append(
+		    "kitParams", param_element(*own, set_encode("kit", true, {}, plugins), &record.extras, kClipParamsKey));
+		return; // a kit clip's expression is its rows'
+	}
+	else if (is_midi_output(kind)) {
+		if (std::optional<Value> ccs = encode_midi_params(own->midi_params, true)) {
+			element.set("midiParams", std::move(*ccs));
+		}
+	}
+	if (own->expression) {
+		if (std::optional<Value> expression = encode_expression_data(*own->expression, true)) {
+			element.set("expressionData", std::move(*expression));
+		}
+	}
+}
+
+/// The `soundParams` and `expressionData` of a kit clip's row, appended to its element @p row: the set of the drum it
+/// plays, held by the first of the clip's rows to play it.
+void append_row_params(const SongDocument& song, const SongDocument::ClipEntry& entry, const DocNoteRow& record,
+                       std::vector<uint32_t>& played, const CodecPlugins& plugins, Value& row) {
+	if (!record.kit_row) {
+		return;
+	}
+	const uint32_t drum = std::to_underlying(*record.kit_row);
+	const auto found = song.drums.find(drum);
+	if (found == song.drums.end() || found->second.drum_type != DrumType::SOUND
+	    || std::ranges::contains(played, drum)) {
+		return;
+	}
+	played.push_back(drum);
+	const DocParamManager* set = backed_set(song, OwnerId::drum(drum), entry.id);
+	if (set == nullptr) {
+		return;
+	}
+	const LiveInState live{.is_live = plugins.instruments.target_is_live,
+	                       .state = found->second.instrument ? &found->second.instrument->state : nullptr};
+	row.set("soundParams", param_element(*set, set_encode("sound", true, live, plugins)));
+	if (set->expression) {
+		if (std::optional<Value> expression = encode_expression_data(*set->expression, true)) {
+			row.set("expressionData", std::move(*expression));
+		}
+	}
+}
+
 /// Writes what names @p entry's output in its clip @p element, as the engine's clip writer does, so a read finds the
 /// same output again: a synth's or kit's preset name and folder (and a kit clip's `kitParams`, which say its kind), a
 /// MIDI output's channel and suffix, a CV output's channel, an audio track's name.
@@ -859,6 +1043,124 @@ void encode_link(const SongDocument& song, const SongDocument::ClipEntry& entry,
 			element.set("kitParams", Value::makeMap());
 		}
 	}
+}
+
+/// The element of the drum @p drum of a kit, as the song's `soundSources` holds it.
+Value encode_drum(const SongDocument& song, const SongDocument::DrumEntry& drum, int32_t magnitude,
+                  const CodecPlugins& plugins) {
+	auto drumElement = Value::makeMap();
+	drumElement.set("id", Value::makeNumber(drum.id));
+	const DocDrum& drumRecord = song.drums.at(drum.id);
+	append_entries(drumElement, encode_identity(drumRecord));
+	if (drumRecord.drum_type == DrumType::SOUND) {
+		if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
+			encode_controls(drumRecord.controls, *naming, drumElement);
+			encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::DRUM, .id = drum.id},
+			                drumElement, naming);
+		}
+	}
+	encode_mappings(song.mappings, DrumOwner{drum.id}, drumElement);
+	if (drumRecord.arp && drumRecord.drum_type != DrumType::SOUND) {
+		drumElement.set("arpeggiator", encode(*drumRecord.arp, std::nullopt));
+	}
+	if (drumRecord.instrument && plugins.instruments.encode != nullptr) {
+		plugins.instruments.encode(drumRecord.instrument->state, drumElement, magnitude);
+		append_entries(drumElement, encode_routing(drumRecord.instrument->routing));
+	}
+	if (drumRecord.drum_type == DrumType::SOUND) {
+		const LiveInState drum_live{.is_live = plugins.instruments.target_is_live,
+		                            .state = drumRecord.instrument ? &drumRecord.instrument->state : nullptr};
+		append_owner_params(song, OwnerId::drum(drum.id), "sound", drum_live, plugins, drumElement);
+	}
+	if (drumRecord.arp && drumRecord.drum_type == DrumType::SOUND) {
+		// A sound's element holds the arp's sync level relative to the song's tick magnitude.
+		drumElement.set("arpeggiator", encode(*drumRecord.arp, magnitude));
+	}
+	return drumElement;
+}
+
+/// The element of the output @p entry, as the song's `instruments` holds it.
+Value encode_output(const SongDocument& song, const SongDocument::OutputEntry& entry, const CodecPlugins& plugins) {
+	const int32_t magnitude = song.transport.input_tick_magnitude();
+	auto element = Value::makeMap();
+	element.set("id", Value::makeNumber(entry.id));
+	const DocOutput& output = song.outputs.at(entry.id);
+	append_entries(element, encode_identity(output, entry.element));
+	if (entry.element == "audioTrack") {
+		int64_t index = 0; // the engine writes the first output's place when there is no source
+		for (size_t i = 0; i < song.output_order.size(); i++) {
+			if (output.audio->recording_from_output_id == song.output_order[i].id) {
+				index = static_cast<int64_t>(i);
+			}
+		}
+		element.set("outputRecordingIndex", Value::makeNumber(index));
+	}
+	if (const deluge::plugin::ParamNaming* naming = naming_of(entry.element, plugins)) {
+		encode_controls(output.controls.value(), *naming, element);
+		encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::OUTPUT, .id = entry.id}, element,
+		                naming);
+	}
+	if (has_input(entry.element)) {
+		encode_mappings(song.mappings, TrackOwner{.output_id = entry.id, .kit = entry.element == "kit"}, element);
+	}
+	if (output.effects && plugins.chains.encode != nullptr) {
+		plugins.chains.encode(*output.effects, element, magnitude);
+	}
+	if (output.instrument && plugins.instruments.encode != nullptr) {
+		plugins.instruments.encode(output.instrument->state, element, magnitude);
+		append_entries(element, encode_routing(output.instrument->routing));
+	}
+	const LiveInState output_live{.is_live = plugins.instruments.target_is_live,
+	                              .state = output.instrument ? &output.instrument->state : nullptr};
+	append_owner_params(song, OwnerId::instrument(entry.id), entry.element, output_live, plugins, element);
+	if (output.arp) {
+		// A sound's element holds the arp's sync level relative to the song's tick magnitude.
+		element.set("arpeggiator", encode(*output.arp, magnitude));
+	}
+	if (!entry.drums.empty()) {
+		auto sources = Value::makeArray();
+		for (const SongDocument::DrumEntry& drum : entry.drums) {
+			sources.append(boxed(drum.element, encode_drum(song, drum, magnitude, plugins)));
+		}
+		element.set("soundSources", std::move(sources));
+		if (output.selected_drum) {
+			const auto at = std::ranges::find(entry.drums, *output.selected_drum, &SongDocument::DrumEntry::id);
+			if (at != entry.drums.end()) {
+				element.set("selectedDrumIndex", Value::makeNumber(at - entry.drums.begin()));
+			}
+		}
+	}
+	return element;
+}
+
+/// The element of the clip @p entry, as the song's clip lists hold it.
+Value encode_clip(const SongDocument& song, const SongDocument::ClipEntry& entry, const CodecPlugins& plugins) {
+	const DocClip& record = song.clips.at(entry.id);
+	auto element = Value::makeMap();
+	element.set("id", Value::makeNumber(entry.id));
+	append_entries(element, encode(record));
+	encode_mappings(song.mappings, ClipOwner{entry.id}, element);
+	encode_link(song, entry, element);
+	if (song.transport.sync_scaling_clip_id == entry.id) {
+		element.set("isSyncScaleClip", Value::makeNumber(1));
+	}
+	if (entry.audio) {
+		append_entries(element, encode(song.audio_clips.at(entry.id)));
+	}
+	append_clip_params(song, entry, record, plugins, element);
+	if (!record.note_rows.empty()) {
+		auto rows = Value::makeArray();
+		std::vector<uint32_t> played;
+		for (const DocNoteRow& row : record.note_rows) {
+			Value rowElement = encode(row, entry.in_kit);
+			if (entry.in_kit) {
+				append_row_params(song, entry, row, played, plugins, rowElement);
+			}
+			rows.append(boxed("noteRow", std::move(rowElement)));
+		}
+		element.set("noteRows", std::move(rows));
+	}
+	return element;
 }
 
 } // namespace
@@ -902,7 +1204,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 	}
 	LegacyMacroTargets legacy;
 	(void)decode(*song, document.arrangement, document.mappings, &legacy);
-	decode_mappings(*song, ControlsAddress{ControlsAddress::Kind::SONG, 0}, document.mappings,
+	decode_mappings(*song, ControlsAddress{.kind = ControlsAddress::Kind::SONG, .id = 0}, document.mappings,
 	                naming_of("song", plugins));
 	const int32_t magnitude = document.transport.input_tick_magnitude();
 	if (plugins.chains.decode != nullptr) {
@@ -946,6 +1248,7 @@ std::expected<SongDocument, LoadError> decode_song(const Value& root, SongSource
 Value encode_song(const SongDocument& song, std::string_view firmware_version, const CodecPlugins& plugins) {
 	auto map = Value::makeMap();
 	map.set("firmwareVersion", Value::makeScalar(std::string(firmware_version)));
+	map.set("paramLayers", Value::makeNumber(2)); // each lane an offset from its owner's baseline
 	const int32_t magnitude = song.transport.input_tick_magnitude();
 	append_entries(map, encode(song.transport));
 	append_entries(map, encode(song.groove, magnitude));
@@ -953,111 +1256,27 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 	map.set("activeModFunction", Value::makeNumber(song.mod_knob_mode));
 	map.set("reverb", encode(song.reverb, magnitude));
 	map.set("sections", encode_sections(song.arrangement, song.mappings));
-	encode_mappings(song.mappings, ControlsAddress{ControlsAddress::Kind::SONG, 0}, map, naming_of("song", plugins));
+	encode_mappings(song.mappings, ControlsAddress{.kind = ControlsAddress::Kind::SONG, .id = 0}, map,
+	                naming_of("song", plugins));
 	if (plugins.chains.encode != nullptr) {
 		plugins.chains.encode(song.master_effects, map, magnitude);
 	}
+	map.set("songParams", song_params(song, plugins));
 	if (Value macros = encode_macros(song.arrangement); !macros.items().empty()) {
 		map.set("sessionMacros", std::move(macros));
 	}
 
 	auto instruments = Value::makeArray();
 	for (const SongDocument::OutputEntry& entry : song.output_order) {
-		auto element = Value::makeMap();
-		element.set("id", Value::makeNumber(entry.id));
-		const DocOutput& output = song.outputs.at(entry.id);
-		append_entries(element, encode_identity(output, entry.element));
-		if (entry.element == "audioTrack") {
-			int64_t index = 0; // the engine writes the first output's place when there is no source
-			for (size_t i = 0; i < song.output_order.size(); i++) {
-				if (output.audio->recording_from_output_id == song.output_order[i].id) {
-					index = static_cast<int64_t>(i);
-				}
-			}
-			element.set("outputRecordingIndex", Value::makeNumber(index));
-		}
-		if (const deluge::plugin::ParamNaming* naming = naming_of(entry.element, plugins)) {
-			encode_controls(output.controls.value(), *naming, element);
-			encode_mappings(song.mappings, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, element, naming);
-		}
-		if (has_input(entry.element)) {
-			encode_mappings(song.mappings, TrackOwner{entry.id, entry.element == "kit"}, element);
-		}
-		if (output.effects && plugins.chains.encode != nullptr) {
-			plugins.chains.encode(*output.effects, element, magnitude);
-		}
-		if (output.instrument && plugins.instruments.encode != nullptr) {
-			plugins.instruments.encode(output.instrument->state, element, magnitude);
-			append_entries(element, encode_routing(output.instrument->routing));
-		}
-		if (output.arp) {
-			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-			element.set("arpeggiator", encode(*output.arp, magnitude));
-		}
-		if (!entry.drums.empty()) {
-			auto sources = Value::makeArray();
-			for (const SongDocument::DrumEntry& drum : entry.drums) {
-				auto drumElement = Value::makeMap();
-				drumElement.set("id", Value::makeNumber(drum.id));
-				const DocDrum& drumRecord = song.drums.at(drum.id);
-				append_entries(drumElement, encode_identity(drumRecord));
-				if (drumRecord.drum_type == DrumType::SOUND) {
-					if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
-						encode_controls(drumRecord.controls, *naming, drumElement);
-						encode_mappings(song.mappings, ControlsAddress{ControlsAddress::Kind::DRUM, drum.id},
-						                drumElement, naming);
-					}
-				}
-				encode_mappings(song.mappings, DrumOwner{drum.id}, drumElement);
-				if (drumRecord.arp && drumRecord.drum_type != DrumType::SOUND) {
-					drumElement.set("arpeggiator", encode(*drumRecord.arp, std::nullopt));
-				}
-				if (drumRecord.instrument && plugins.instruments.encode != nullptr) {
-					plugins.instruments.encode(drumRecord.instrument->state, drumElement, magnitude);
-					append_entries(drumElement, encode_routing(drumRecord.instrument->routing));
-				}
-				if (drumRecord.arp && drumRecord.drum_type == DrumType::SOUND) {
-					// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-					drumElement.set("arpeggiator", encode(*drumRecord.arp, magnitude));
-				}
-				sources.append(boxed(drum.element, std::move(drumElement)));
-			}
-			element.set("soundSources", std::move(sources));
-			if (output.selected_drum) {
-				const auto at = std::ranges::find(entry.drums, *output.selected_drum, &SongDocument::DrumEntry::id);
-				if (at != entry.drums.end()) {
-					element.set("selectedDrumIndex", Value::makeNumber(at - entry.drums.begin()));
-				}
-			}
-		}
-		instruments.append(boxed(entry.element, std::move(element)));
+		instruments.append(boxed(entry.element, encode_output(song, entry, plugins)));
 	}
 	map.set("instruments", std::move(instruments));
 
 	auto sessionClips = Value::makeArray();
 	auto arrangementClips = Value::makeArray();
 	for (const SongDocument::ClipEntry& entry : song.clip_order) {
-		const DocClip& record = song.clips.at(entry.id);
-		auto element = Value::makeMap();
-		element.set("id", Value::makeNumber(entry.id));
-		append_entries(element, encode(record));
-		encode_mappings(song.mappings, ClipOwner{entry.id}, element);
-		encode_link(song, entry, element);
-		if (song.transport.sync_scaling_clip_id == entry.id) {
-			element.set("isSyncScaleClip", Value::makeNumber(1));
-		}
-		if (entry.audio) {
-			append_entries(element, encode(song.audio_clips.at(entry.id)));
-		}
-		if (!record.note_rows.empty()) {
-			auto rows = Value::makeArray();
-			for (const DocNoteRow& row : record.note_rows) {
-				rows.append(boxed("noteRow", encode(row, entry.in_kit)));
-			}
-			element.set("noteRows", std::move(rows));
-		}
 		(entry.arrangement_only ? arrangementClips : sessionClips)
-		    .append(boxed(entry.audio ? "audioClip" : "instrumentClip", std::move(element)));
+		    .append(boxed(entry.audio ? "audioClip" : "instrumentClip", encode_clip(song, entry, plugins)));
 	}
 	map.set("sessionClips", std::move(sessionClips));
 	map.set("arrangementOnlyTracks", std::move(arrangementClips));
