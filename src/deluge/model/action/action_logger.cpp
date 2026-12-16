@@ -50,12 +50,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
-<<<<<<< HEAD
-=======
 #include <algorithm>
-#include <array>
-#include <memory>
->>>>>>> b92955066 (Fix/ arranger fuzzer findings (#5465))
 #include <new>
 #include <string.h>
 
