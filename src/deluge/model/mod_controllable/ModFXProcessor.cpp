@@ -51,8 +51,7 @@ void ModFXProcessor::processModFX(std::span<StereoSample> buffer, const ModFXTyp
 			setupModFXWFeedback(modFXType, modFXDepth, postFXVolume, param_manager, modFXLFOWaveType, modFXDelayOffset,
 			                    thisModFXDelayDepth, feedback);
 		}
-		else if (modFXType == ModFXType::CHORUS || modFXType == ModFXType::CHORUS_STEREO
-		         || modFXType == ModFXType::DIMENSION) {
+		else if (modFXType == ModFXType::CHORUS || modFXType == ModFXType::DIMENSION) {
 			setupChorus(modFXType, modFXDepth, postFXVolume, param_manager, modFXLFOWaveType, modFXDelayOffset,
 			            thisModFXDelayDepth);
 		}
@@ -82,11 +81,6 @@ void ModFXProcessor::processModFX(std::span<StereoSample> buffer, const ModFXTyp
 		case ModFXType::PHASER:
 			processModFXBuffer<ModFXType::PHASER>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
 			                                      thisModFXDelayDepth, feedback, AudioEngine::renderInStereo);
-			break;
-		case ModFXType::CHORUS_STEREO:
-			processModFXBuffer<ModFXType::CHORUS_STEREO>(buffer, modFXRate, modFXDepth, modFXLFOWaveType,
-			                                             modFXDelayOffset, thisModFXDelayDepth, feedback,
-			                                             AudioEngine::renderInStereo);
 			break;
 		case ModFXType::WARBLE:
 			processModFXBuffer<ModFXType::WARBLE>(buffer, modFXRate, modFXDepth, modFXLFOWaveType, modFXDelayOffset,
