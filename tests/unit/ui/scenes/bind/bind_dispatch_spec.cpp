@@ -1,20 +1,32 @@
 #include "gui/l10n/setting_names.h"
+#include "gui/l10n/strings.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "project/device_settings.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
 #include "support/model_fixture.h"
 #include "support/record_state.h"
 #include "ui/scenes/bind/dispatch.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
+#include "ui/scenes/bind/target.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;
 using deluge::instruments::classic::OscType;
@@ -139,7 +151,6 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		fixture.set_state(kSynth, state);
 		expect(view(sound("maxVoices"), &fixture.song, at(kSynth), fixture.ports())->applies).to_be_true();
 	});
-
 
 	it("resolves every row the table holds, a row whose mapping clamps (no partner) included", _ {
 		ModelFixture fixture;

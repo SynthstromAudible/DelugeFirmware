@@ -5,6 +5,9 @@
 ///        `tests/fixtures/card-pattern.card`, with real reads, which land inline: a spec never finishes booting, so a
 ///        read still out is the scene spec's, over the fake loader.
 
+#include "definitions_cxx.hpp"
+#include "model/drum/gate_drum.h"
+#include "modulation/action/action_type.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -19,13 +22,12 @@
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

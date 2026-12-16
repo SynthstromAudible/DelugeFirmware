@@ -1,9 +1,21 @@
+#include "argparse.hpp"
 #include "controls_test_plugins.h"
 #include "project/clean_codec.h"
+#include "project/clean_header.h"
+#include "project/controller_mapping.h"
+#include "project/doc_note.h"
 #include "project/document.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/note_probability.h"
+#include "project/preset_document.h"
+#include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -14,12 +26,14 @@
 #include "project/iterance.h"
 #include "support/printers/doc_note_printer.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::parseJson;

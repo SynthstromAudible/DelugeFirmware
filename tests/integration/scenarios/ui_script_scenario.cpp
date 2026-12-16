@@ -24,6 +24,7 @@
 
 #include "harness/level3/host_script.h"
 
+#include <cstdint>
 #include <cstdio>
 
 DELUGE_SCENARIO_DECLARE(ui_script);

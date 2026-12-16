@@ -22,13 +22,32 @@
 ///
 /// The last group asks that every row of the table was asked (`OracleTable::unasked`).
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/ui.h"
+#include "instruments/classic/cable_records.h"
+#include "instruments/classic/params.h"
+#include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
+#include "project/device_settings.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
 #include "ui/scenes/menu/shortcuts.h"
@@ -36,7 +55,10 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/views/instrument_clip_root.h"
@@ -60,20 +82,23 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/pad_flash_printer.h"
 #include "support/printers/shortcut_blink_printer.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <map>
 #include <set>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -433,7 +458,6 @@ describe shortcuts_transcription("scenes::menu shortcut tables: transcription", 
 			expect(menu::shortcut_pos(root, ShortcutsVersion::V3, nodes::note_probability_midi).valid).to_be_false();
 		}
 	});
-
 
 	it("pins every sound cell by the tree path of its item, not by name", _ {
 		install_sound_context();

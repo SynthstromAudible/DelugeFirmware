@@ -8,6 +8,7 @@
 /// note log: what the instrument sounds, what the clip records, what it keeps as an early note. The recording state is
 /// set on the playback handler as a running song with RECORD on would have it.
 
+#include "definitions_cxx.hpp"
 #include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
@@ -25,14 +26,15 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

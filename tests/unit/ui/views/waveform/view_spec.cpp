@@ -1,5 +1,6 @@
 // view.h against the legacy navigator's transcription: every open, clamp, scroll and zoom agrees with the oracle
 // outside the Fixed-quirks rows, and each row's cases pin the correct value.
+#include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 
 #include "fixed_quirks.h"
@@ -7,12 +8,14 @@
 #include "nav_cases.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
 #include <optional>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::views::waveform;

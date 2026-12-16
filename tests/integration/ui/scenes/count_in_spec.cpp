@@ -48,28 +48,34 @@
 /// `recorder_scene_spec.cpp`'s own quiet-tick examples advance by `kRecorderPollMs`.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "hid/display/display.h"
+#include "libdeluge/board.h"
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "hid/display/oled.h"
 #include "playback/playback_handler.h"
+#include "ui/widgets/core/style.h"
 #include "util/c_string.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::count_in_scene;

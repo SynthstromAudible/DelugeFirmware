@@ -14,11 +14,22 @@
 ///       spec in this binary -- `shortcuts_spec.cpp`'s own `LegacyVersion1` guard exists for the
 ///       same reason -- so each example saves and puts back the setting it drives.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/ui.h"
+#include "modulation/params/param.h"
+#include "project/device_settings.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/global_controls.h"
@@ -26,6 +37,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
@@ -60,13 +72,14 @@
 
 #include "support/plugin_param.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <variant>
 
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::project::ShortcutsVersion;

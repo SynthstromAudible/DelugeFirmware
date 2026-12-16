@@ -1,15 +1,19 @@
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/cong.h"
 
-#include <cppspec.hpp>
+#include <concepts>
+#include <cstdint>
 #include <span>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using deluge::dsp::fixed::Cong;

@@ -32,14 +32,15 @@
 #include "raw_words.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <type_traits>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

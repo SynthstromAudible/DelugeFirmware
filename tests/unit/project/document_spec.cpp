@@ -1,11 +1,22 @@
 #include "controls_test_plugins.h"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
 #include "project/document.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
 #include "project/song.h"
+#include "project/song_codec.h"
+#include "project/topology/ids.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/write_json.h"
 #include "support/printers/song_document_printer.h"
 #include "support/printers/sound_routing_printer.h"
+
+#include <cstdint>
+#include <string>
+#include <utility>
 
 #include <cppspec.hpp>
 

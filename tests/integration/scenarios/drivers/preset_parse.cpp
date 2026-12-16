@@ -25,19 +25,24 @@
 //     start, not from an interior base; a synth preset or kit row whose build runs out of memory fails with
 //     INSUFFICIENT_RAM, no throw escaping, as does a kit preset whose read does (main #4996)
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_drum.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "util/exceptions.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <new>
 #include <span>

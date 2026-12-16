@@ -35,26 +35,49 @@
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
 #include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
@@ -84,6 +107,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/widgets/oled/columns.h"
 #include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
 
@@ -97,7 +121,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
 #include <cstdint>
@@ -108,8 +131,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.

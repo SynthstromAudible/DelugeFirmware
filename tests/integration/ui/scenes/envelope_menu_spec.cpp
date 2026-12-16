@@ -20,25 +20,36 @@
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/param_names.h"
+#include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
+#include "plugin/types/param_kind.h"
 #include "processing/sound/sound.h"
+#include "support/menu_context.h"
+#include "support/menu_engine.h"
+#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
 #include "ui/scenes/menu/present.h"
 
-#include "support/descriptor_fixtures.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "support/descriptor_cases.h"
+#include "support/descriptor_fixtures.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace menu = deluge::ui::scenes::menu;

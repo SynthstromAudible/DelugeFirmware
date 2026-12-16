@@ -1,16 +1,23 @@
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 
+#include "ui/widgets/core/style.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;

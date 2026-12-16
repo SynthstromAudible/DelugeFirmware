@@ -25,6 +25,8 @@
 #include "dsp/core/linked.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
@@ -37,13 +39,15 @@
 
 #include "loop_state_kernels.h"
 
+#include <algorithm>
 #include <argon.hpp>
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -51,7 +55,9 @@
 #include "dsp/core/poly.h"
 #include "dsp/float/filter/smoother.h"
 #include "run_kernels.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

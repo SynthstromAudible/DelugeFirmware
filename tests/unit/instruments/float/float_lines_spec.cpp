@@ -2,15 +2,18 @@
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
+#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
+#include "plugin/instrument.h"
 #include "synth/pool/owned_pool.h"
 
+#include "synth/pool/stage.h"
+#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -22,10 +25,13 @@
 #include "instruments/float/rows/warp_row.h"
 #include "test_host.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
+#include <tuple>
+
+#include <cppspec.hpp>
 
 namespace {
 

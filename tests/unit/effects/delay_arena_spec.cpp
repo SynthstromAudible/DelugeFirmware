@@ -19,13 +19,13 @@
 // counts of the lends, returns and maintenance requests. The arena lends when its margin is short, takes tapes from
 // its regions, returns the regions it no longer needs, and counts a take that finds no room.
 
+#include "dsp/core/stereo_sample.h"
 #include "effects/delay_arena.h"
 
 #include "mock_panic.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -34,6 +34,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using deluge::dsp::StereoSample;
 using deluge::effects::ArenaChange;

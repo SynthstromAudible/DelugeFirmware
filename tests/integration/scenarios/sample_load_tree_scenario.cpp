@@ -30,6 +30,9 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "extern.h"
+#include "libdeluge/channel.h"
+#include "memory/heaps.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/param_held.h"
@@ -40,6 +43,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "storage/audio/audio_load_context.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -83,9 +87,11 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include "synth/sources/source_state.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

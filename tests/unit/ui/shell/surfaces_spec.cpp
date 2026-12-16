@@ -1,8 +1,15 @@
+#include "libdeluge/board.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/column_pair_printer.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
+#include <cstddef>
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 

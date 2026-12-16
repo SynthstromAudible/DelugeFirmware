@@ -7,14 +7,23 @@
 #include "instruments/float/notes.h"
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/evaluator.h"
 
+#include "synth/matrix_float/program.h"
 #include "test_host.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
+
+#include <cppspec.hpp>
 
 namespace {
 

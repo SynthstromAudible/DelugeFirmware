@@ -24,19 +24,21 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/global_guest_menu.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

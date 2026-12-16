@@ -18,6 +18,8 @@
 
 #include "processing/engines/voice_budget.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 
 using deluge::audio::CullPlan;

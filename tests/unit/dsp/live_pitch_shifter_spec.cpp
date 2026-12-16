@@ -20,19 +20,22 @@
 // classes' (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit`
 // re-records them.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/noise/cong.h"
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
 
 #include "support/golden_update.h"
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -45,6 +48,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

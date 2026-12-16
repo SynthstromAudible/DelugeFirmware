@@ -17,12 +17,15 @@
 
 #include "midi/message.h"
 #include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
 #include "midi/protocol/group_protocol.h"
+#include "midi/protocol/mpe_zones.h"
 #include "midi/protocol/rpn.h"
+#include "midi/protocol/sysex_router.h"
 #include "midi/ump.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -30,6 +33,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

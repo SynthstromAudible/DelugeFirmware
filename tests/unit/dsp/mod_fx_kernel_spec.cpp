@@ -21,18 +21,20 @@
 // must equal the reference mod FX (reference_mod_fx.h) bit for bit on every workload (mod_fx_workloads.h): each block's
 // output, post-FX volume and ring, and at the end the ring's write index, both LFO phases and the phaser's memories.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/mod_fx/mod_fx_kernel.h"
 #include "dsp/fixed/noise/cong.h"
 #include "mod_fx_workloads.h"
+#include "raw_frame.h"
 #include "reference_mod_fx.h"
 #include "util/synth_noise.h"
 
 #include <array>
 #include <climits>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -43,6 +45,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Mono;
 using deluge::dsp::StereoSample;

@@ -26,12 +26,24 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "effects/words.h"
+#include "gui/ui/shell_runtime.h"
+#include "libdeluge/file_io.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
+#include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
+#include "storage/preset_acquisition.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -79,6 +91,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
@@ -87,6 +100,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <optional>

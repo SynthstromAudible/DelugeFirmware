@@ -18,11 +18,13 @@
 // The granular reference (reference_granular.h) over every workload (granular_workloads.h): that each runs clean under
 // the signed-overflow sanitizer, that the workloads reach what they are for, and the reference's own rules.
 
+#include "granular_ring.h"
 #include "granular_workloads.h"
+#include "raw_frame.h"
+#include "raw_words.h"
 #include "reference_granular.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -31,7 +33,10 @@
 #include <tuple>
 #include <vector>
 
+#include "util/synth_noise.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

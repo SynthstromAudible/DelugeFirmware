@@ -3,16 +3,17 @@
 ///        an FX column's, from literal structs, on both panels.
 
 #include "ui/views/oled/performance.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <array>
 #include <string>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

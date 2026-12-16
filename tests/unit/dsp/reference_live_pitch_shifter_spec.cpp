@@ -23,12 +23,13 @@
 #include "reference_live_pitch_shifter.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <tuple>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

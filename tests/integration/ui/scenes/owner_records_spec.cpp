@@ -1,10 +1,13 @@
 /// @file
 /// @brief The engine finds its owner records by id, in its own song, and reads what each write leaves.
 
+#include "definitions_cxx.hpp"
 #include "effects/plugin.h"
 #include "effects/settings.h"
 #include "effects/state.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -17,9 +20,12 @@
 #include "plugin/state_handle.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/shared.h"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 

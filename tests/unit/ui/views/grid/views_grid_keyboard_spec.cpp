@@ -1,13 +1,17 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/views/grid/keyboard.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/keyboard.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <cstdint>
+#include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::KeyboardLayoutKind;

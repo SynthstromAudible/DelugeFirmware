@@ -17,9 +17,11 @@
 
 #include "serialization/json_escape.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <string>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 namespace {
 std::string escaped(std::string_view text) {

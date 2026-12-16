@@ -1,9 +1,11 @@
 // tests/unit/deluge/io/stall_bound_spec.cpp
 #include "io/stall_bound.h"
 
-#include "cppspec.hpp"
+#include "runtime/app_loop.h"
 
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 using deluge::io::kChannelStallUs;
 using deluge::io::StallBound;

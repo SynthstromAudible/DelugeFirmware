@@ -6,14 +6,15 @@
 
 #include "mock_panic.h"
 
-#include <cppspec.hpp>
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 

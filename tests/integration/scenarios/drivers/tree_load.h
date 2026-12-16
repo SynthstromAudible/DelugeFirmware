@@ -1,9 +1,11 @@
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "storage/deserializer.h" // Deserializer, Error
 #include "storage/document_format.h"
 #include "storage/parse_json.h"
 #include "storage/parse_xml.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 #include <cstring>

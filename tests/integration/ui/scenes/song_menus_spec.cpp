@@ -3,6 +3,10 @@
 ///        open guest in place of a context menu already up, and DONE opens from the UI's drain however the export
 ///        ends.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
+#include "music/pitch_class_set.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
@@ -22,10 +26,11 @@
 #include "music/scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/oled/popup.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -33,6 +38,7 @@
 #include <optional>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

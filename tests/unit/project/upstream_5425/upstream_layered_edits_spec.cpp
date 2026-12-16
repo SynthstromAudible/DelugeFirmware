@@ -11,7 +11,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -19,6 +18,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

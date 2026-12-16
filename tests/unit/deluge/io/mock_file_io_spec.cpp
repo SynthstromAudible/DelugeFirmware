@@ -1,13 +1,15 @@
 // tests/unit/deluge/io/mock_file_io_spec.cpp
+#include "libdeluge/types.h"
 #include "mock_file_io.h"
+#include <cstdint>
 
 extern "C" {
 #include "libdeluge/file_io.h"
 }
 
-#include "cppspec.hpp"
-
 #include <cstring>
+
+#include "cppspec.hpp"
 
 // clang-format off
 describe mock_file_io("the file_io.h mock backing", $ {

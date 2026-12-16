@@ -2,6 +2,8 @@
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 
+#include <cstdint>
+
 #include <cppspec.hpp>
 
 using namespace deluge::project;

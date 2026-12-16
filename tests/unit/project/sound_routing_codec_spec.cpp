@@ -1,14 +1,21 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "project/instrument_slot.h"
 #include "project/sound_routing_codec.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/sound_routing_printer.h"
 #include "support/record_state.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;

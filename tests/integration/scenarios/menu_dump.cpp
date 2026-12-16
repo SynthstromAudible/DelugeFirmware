@@ -110,7 +110,10 @@
 /// `website/src/data/generated/menu-tree.json`.
 #include "scenarios/menu_dump.h"
 
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
@@ -120,11 +123,14 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -133,16 +139,20 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <span>
 #include <string>
 
 #include "instruments/classic/settings.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
+#include "ui/shell/profile.h"
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace menu = deluge::ui::scenes::menu;

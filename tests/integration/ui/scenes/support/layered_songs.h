@@ -4,6 +4,8 @@
 /// @brief Songs with a track's values layered over several clips, read as song files are: a synth of several clips
 /// and #5425's kit fixture split in two, for the specs that edit a track's baselines (a preset save, Track Link).
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/save/document_jobs.h"
 #include "model/clip/clip.h"
 #include "model/edits/cable_model.h"
@@ -13,6 +15,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/song/song.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -20,12 +23,15 @@
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "synth/modulation/cable.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <ios>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>

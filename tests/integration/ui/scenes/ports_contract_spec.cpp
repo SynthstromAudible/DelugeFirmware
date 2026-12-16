@@ -1,16 +1,40 @@
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "playback/mode/playback_mode.h"
+#include "plugin/types/setting.h"
 #include "port_contracts.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/features.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
 #include "support/cv_gate_out_tap.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
 #include "support/scale_presets.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
 #include "ui/views/grid/waveform.h"
 
+#include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 
 #include "gui/colour/pad_colour.h"
@@ -62,6 +86,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <new>
 #include <optional>
@@ -73,6 +98,7 @@
 #include "support/record_state.h"
 #include "support/song_fixture.h"
 #include "support/torn_down_take.h"
+#include "ui/widgets/grid/waveform.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"

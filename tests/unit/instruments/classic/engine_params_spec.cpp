@@ -1,10 +1,15 @@
+#include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;

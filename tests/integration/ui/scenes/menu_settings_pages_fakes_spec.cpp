@@ -3,8 +3,12 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
+#include "definitions_cxx.hpp"
+#include "fakes.h"
+#include "gui/l10n/strings.h"
 #include "music/pitch_class_set.h"
 #include "project/song.h"
+#include "serialization/value.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -17,6 +21,7 @@
 #include "ui/scenes/menu/nodes/midi_command.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/walk.h"
@@ -47,10 +52,8 @@
 #include "support/popup_capture.h"
 #include "support/printers/learned_binding_printer.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -59,6 +62,11 @@
 #include <utility>
 #include <vector>
 
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

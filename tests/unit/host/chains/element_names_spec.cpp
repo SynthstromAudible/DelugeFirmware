@@ -1,17 +1,23 @@
+#include "argparse.hpp"
 #include "arp/element_names.h"
 #include "host/chains/element_names.h"
 #include "host/chains/naming.h"
+#include "host/chains/params.h"
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/naming.h"
-
-#include <cppspec.hpp>
+#include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <set>
 #include <span>
 #include <string_view>
 #include <utility>
+
+#include <cppspec.hpp>
 
 namespace plugin = deluge::plugin;
 namespace classic = deluge::instruments::classic;

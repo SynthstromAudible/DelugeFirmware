@@ -33,12 +33,31 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
+#include "base/divide.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "model/lane_owner.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -46,14 +65,28 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 
+#include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
@@ -103,14 +136,13 @@
 #include "support/printers/ranges_cause_printer.h"
 #include "support/printers/rgb_printer.h"
 #include "support/printers/sound_record_printer.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/record_state.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -120,7 +152,11 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
 namespace Buttons {

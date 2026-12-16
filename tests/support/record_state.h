@@ -19,6 +19,7 @@
 
 // CppSpec spells `context` as a macro; a spec or scenario that includes this after cppspec.hpp must still see the
 // instrument's headers as written.
+#include "instruments/classic/words.h"
 #pragma push_macro("context")
 #undef context
 

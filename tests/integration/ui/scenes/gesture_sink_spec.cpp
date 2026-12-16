@@ -2,9 +2,18 @@
 // row of its record; a clear is one undo step; a recolour writes the clip's record; an audio clip's marker moves in
 // its record; a source's ranges are its slot's; and a request on an address that does not resolve is refused.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/source_constants.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "project/sample_marker.h"
+#include "serialization/value.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
@@ -29,15 +38,18 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::synth::SourceRange;

@@ -17,17 +17,27 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "processing/sound/sound.h"
 
+#include "project/device_settings.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "storage/flash_storage.h"
@@ -39,6 +49,7 @@
 #include "support/ui_mode_guard.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 
 #include "cppspec.hpp"

@@ -2,12 +2,16 @@
 // The engine's side of USB audio (io/usb/usb_audio.cpp) over a render block's USB port.
 #include "io/usb/usb_audio.h"
 #include "libdeluge/audio_ports.h"
+#include "libdeluge/types.h"
 #include "libdeluge/usb.h"
 
-#include "cppspec.hpp"
+#include "util/functions.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 // What usb_audio.cpp reaches outside itself, as these specs need it.
 namespace FlashStorage {

@@ -26,10 +26,13 @@
 /// because the firmware defines them in storage_manager.cpp alongside the whole instrument model.
 
 #include "gui/ui_timer_manager.h"
+#include "libdeluge/types.h"
+#include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 

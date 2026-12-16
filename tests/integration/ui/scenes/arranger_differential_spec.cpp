@@ -10,14 +10,28 @@
 /// transition's state, the transport's flags tick by tick, a stem export's screen) is in the frozen facts beside them
 /// (`support/arranger_facts.h`).
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "gui/views/arranger_view.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/session_root.h"
+#include "hid/matrix/matrix_driver.h"
+#include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "processing/audio_output.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
+#include "support/note_edit_rig.h"
 #include "support/preset_card.h"
 
 #include "gui/views/arranger_root.h"
@@ -28,15 +42,21 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/state.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <filesystem>
@@ -46,9 +66,12 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 /// @brief The global MIDI command waiting for the playback's slow routine (`playback/playback_handler.cpp`, no header).

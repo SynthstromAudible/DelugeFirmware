@@ -17,8 +17,9 @@
 
 #include "midi/protocol/member_channel_allocator.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

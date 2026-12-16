@@ -14,13 +14,15 @@
 
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param_mapping.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
 #include "support/oracle_tree.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <span>
@@ -28,6 +30,7 @@
 #include <string_view>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;

@@ -19,6 +19,7 @@
 /// @brief A MIDI clip's CC lanes as model edits by address (P5-4a2c3b3): a write makes its CC in the model's sorted
 /// list, recorded in the write's undo step; a look-up makes nothing; the collection follows the list.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -43,14 +44,20 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/automation_codec.h"
+#include "project/doc_output.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/setting_group.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/cable_invariant.h"
@@ -60,15 +67,20 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
 #include "support/lane_values.h"
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::edits::SetParamValue;

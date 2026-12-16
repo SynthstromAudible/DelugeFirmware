@@ -21,8 +21,12 @@
 // stages each as a scalar copy stepped at their split.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 #include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/envelope.h"
 
@@ -30,7 +34,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
@@ -45,6 +49,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

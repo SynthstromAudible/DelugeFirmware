@@ -2,18 +2,25 @@
 // relevance lets a user reach it, in each synth mode, finds no param of an engine the sound is not playing.
 
 #include "instruments/classic/engine_params.h"
-#include "support/descriptor_cases.h"
+#include "instruments/classic/params.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include "cppspec.hpp"
+#include "ui/scenes/menu/nodes/sound_root.h"
 
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "support/descriptor_cases.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;
 

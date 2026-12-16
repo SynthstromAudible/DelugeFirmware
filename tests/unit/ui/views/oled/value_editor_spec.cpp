@@ -16,16 +16,17 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/views/oled/value_editor.h"
 #include "ui/widgets/oled/popup.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

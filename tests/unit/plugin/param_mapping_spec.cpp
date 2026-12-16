@@ -18,9 +18,10 @@
 #include "param_mapping_reference.h"
 #include "plugin/types/param_mapping.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
+
+#include <cppspec.hpp>
 
 using namespace deluge::plugin;
 namespace ref = deluge::plugin::test::reference;

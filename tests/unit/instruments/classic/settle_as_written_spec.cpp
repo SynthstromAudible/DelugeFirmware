@@ -1,10 +1,14 @@
+#include "argparse.hpp"
+#include "effects/words.h"
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
 
-#include <cppspec.hpp>
-
 #include <cstdlib>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;

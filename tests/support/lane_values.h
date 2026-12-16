@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "project/param_node.h"
 
 #include <cstdint>

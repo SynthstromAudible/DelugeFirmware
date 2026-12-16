@@ -8,12 +8,16 @@
 
 #include "model_hooks_for_tests.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <new>
 #include <string>
 #include <tuple>
 #include <utility>
 
+#include "project/param_layers.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::DocAutoParam;

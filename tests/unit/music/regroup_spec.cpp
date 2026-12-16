@@ -1,4 +1,5 @@
 #include "music/accidentals.h"
+#include "music/anchor_marker.h"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/regroup.h"
@@ -7,11 +8,13 @@
 
 #include "mock_panic.h"
 
-#include <cppspec.hpp>
-
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 using namespace deluge::music::western;

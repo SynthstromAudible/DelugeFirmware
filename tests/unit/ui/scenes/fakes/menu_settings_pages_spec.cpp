@@ -3,7 +3,10 @@
 ///        edit_name,sound_osc,scales}.cpp`): each presents what its page shows, from its state and context alone.
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
+#include "project/setting_group.h"
 #include "support/scale_presets.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -23,14 +26,20 @@
 #include "ui/gfx/oled/icons.h"
 
 #include "fakes.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_output_source.h"
+#include "ui/views/oled/menu_readout.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::menu::MenuContext;

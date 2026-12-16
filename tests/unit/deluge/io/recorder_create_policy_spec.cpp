@@ -1,4 +1,5 @@
 // tests/unit/deluge/io/recorder_create_policy_spec.cpp
+#include "libdeluge/channel.h"
 #include "model/sample/recorder_create_policy.h"
 #include "model/sample/recorder_write_policy.h"
 

@@ -22,18 +22,30 @@
 ///       `nullifyUIs()` is the teardown for the UI hierarchy: it is legacy's own "no UI is open"
 ///       and, unlike `closeUI`, it is well defined when the guest is the only thing on the stack.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/display/display.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/words.h"
+#include "io/midi/midi_device_manager.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/topology/ids.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
@@ -42,14 +54,29 @@
 #include "support/received_midi.h"
 #include "support/root_input.h"
 #include "support/sound_fixtures.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/dx.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
@@ -57,6 +84,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
@@ -67,7 +95,9 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
+#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
+#include "util/misc.h"
 #include "util/played_automation.h"
 #include "util/sound_menu_open.h"
 
@@ -113,8 +143,6 @@
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/record_state.h"
 
 #include <algorithm>
@@ -123,11 +151,16 @@
 #include <cstring>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
+#include <utility>
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 #include "unit/ui/widgets/support/frames.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 
 /// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads
 ///       these (`hid/buttons.cpp`) and the header does not export them.

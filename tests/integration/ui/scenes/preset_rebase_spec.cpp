@@ -22,6 +22,7 @@
 /// APresetRecordsADepthRouteOfARouteWithoutStrengthAtZero): the saved clip keeps its values, every other clip keeps its
 /// offsets and moves, through the save job's own write and after-write.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -43,12 +44,20 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
+#include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "storage/document_format.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
@@ -57,9 +66,9 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -69,6 +78,9 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

@@ -1,9 +1,12 @@
 // A patch cable set's model list: the clip's cables in edit order, which the set compiles from every time and never
 // rewrites with the compile's order (P5-4a2c3b2, decisions 2 and 3).
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/words.h"
+#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
@@ -17,6 +20,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
@@ -24,16 +28,20 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
 #include <algorithm>
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

@@ -24,7 +24,10 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/arpeggiator.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -48,6 +51,7 @@
 #include "storage/storage_manager.h"
 #include <algorithm>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>

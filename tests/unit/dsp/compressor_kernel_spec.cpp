@@ -25,14 +25,17 @@
 
 #include "compressor_workload_records.h"
 #include "compressor_workloads.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
+#include "raw_frame.h"
+#include "raw_words.h"
 #include "reference_compressor.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -46,7 +49,9 @@
 #include <vector>
 
 #include "support/printers/fixed_point_printer.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Mono;
 using deluge::dsp::Q;

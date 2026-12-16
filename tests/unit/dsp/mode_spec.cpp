@@ -1,9 +1,9 @@
 #include "dsp/core/mode.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

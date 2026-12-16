@@ -17,14 +17,21 @@
 
 #include "scenarios/audio_header_dump.h"
 
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_byte_source.h"
 #include "storage/audio/audio_file_format.h"
 #include "util/misc.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
+#include <optional>
+#include <span>
 #include <sstream>
+#include <string>
 
 namespace {
 

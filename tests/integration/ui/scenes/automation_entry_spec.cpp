@@ -6,9 +6,13 @@
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`). The kit song's three drums are on
 /// pad rows 0 to 2.
 
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/ui.h"
+#include "modulation/patch/patch_cable.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
@@ -39,14 +43,16 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "ui/shell/profile.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

@@ -16,12 +16,12 @@
  */
 #include "dsp/core/fixed_point.h"
 #include "raw_words.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

@@ -21,9 +21,10 @@
 #include "midi/protocol/group_protocol.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

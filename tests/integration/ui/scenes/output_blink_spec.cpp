@@ -1,5 +1,6 @@
 // The type LEDs a clip's track swap leaves (shell_host::blink_output_type): the type blinking, the other types out,
 // and the clip's own view LEDs as the clip shows them.
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/output_blink.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
@@ -7,11 +8,11 @@
 
 #include "support/song_fixture.h"
 
-#include "support/spec_main.h"
+#include <cstdint>
+#include <string>
 
 #include "cppspec.hpp"
-
-#include <string>
+#include "support/spec_main.h"
 
 namespace {
 

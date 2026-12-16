@@ -19,20 +19,32 @@
 // operator, publishes its params, saves and reads, takes a cable onto a grid depth, and gives a warp layer back as it
 // was.
 
+#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "serialization/tree.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_topology.h"
+#include "synth/pool/wfm_voice.h"
 #include "test_host.h"
 
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "float_wavetable_tables.h"
+
+#include <cppspec.hpp>
 
 namespace {
 

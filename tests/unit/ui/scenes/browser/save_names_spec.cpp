@@ -3,10 +3,12 @@
 
 #include "ui/scenes/browser/naming.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"

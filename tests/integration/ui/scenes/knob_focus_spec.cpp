@@ -4,6 +4,9 @@
 // as it was.
 
 #include "board_controls.hpp"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
@@ -14,11 +17,23 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/knob_target.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
 #include "project/edit_keep_alive.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -76,15 +91,19 @@
 #include "support/take_instance.h"
 
 #include "base/notify/dirty_set.h"
-#include "cppspec.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
-#include "support/spec_main.h"
-
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
+#include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge;
 

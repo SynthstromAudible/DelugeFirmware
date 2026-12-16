@@ -29,6 +29,7 @@
 
 #include "scenarios/audio_header_dump.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
 #include <string>

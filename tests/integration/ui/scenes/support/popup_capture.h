@@ -12,6 +12,7 @@
 /// popped is not recorded again. One capture is active at a time; a nested one takes over and gives the outer one back
 /// when it goes.
 
+#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
@@ -22,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

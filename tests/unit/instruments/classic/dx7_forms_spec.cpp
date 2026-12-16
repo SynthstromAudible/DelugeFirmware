@@ -1,13 +1,16 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/plugin.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "support/printers/plugin_result_printer.h"
 
-#include <cppspec.hpp>
 #include <expected>
 #include <optional>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

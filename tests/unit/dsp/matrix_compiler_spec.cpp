@@ -8,19 +8,25 @@
 // The matrix compiler against today's routing: every destination keeps its cables, in today's chain order, with the
 // conversion, depth, range link and depth shape today's patching gives each.
 
+#include "definitions_cxx.hpp"
+#include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"
 
 #include "synth/matrix/compiler.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "synth/matrix/descriptors.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/patch_routing.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::matrix;

@@ -21,7 +21,9 @@
 ///        reach (audio_load_ab, load_policy), so a change to what "half-built" means lands in all of
 ///        them at once.
 
+#include "definitions_cxx.hpp"
 #include "model/sample/sample.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 
 #include <cstdint>

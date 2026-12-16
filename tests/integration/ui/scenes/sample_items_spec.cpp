@@ -21,9 +21,15 @@
 /// configurations rather than the single fixture `tables_1_spec.cpp` uses, the port asked through a
 /// `MenuContext` built from the model state the rows were taken in.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
+#include "model/lane_owner.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/sample_marker.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/bindings.h"
@@ -32,7 +38,9 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/validate.h"
@@ -40,7 +48,10 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -72,9 +83,9 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -82,9 +93,12 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::SampleMarker;

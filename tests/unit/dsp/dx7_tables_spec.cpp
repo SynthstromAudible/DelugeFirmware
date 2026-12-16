@@ -1,14 +1,15 @@
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dx7_workload_records.h"
+#include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include <algorithm>
 #include <climits>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 

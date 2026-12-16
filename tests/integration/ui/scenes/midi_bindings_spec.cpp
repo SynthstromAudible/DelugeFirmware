@@ -1,26 +1,34 @@
 /// @file
 /// @brief MidiBindings: the resolver's answers over today's command slots and follow tables, through the stage-2
 ///        adapter, equal to what the slots and tables answer themselves.
+#include "arp/params.h"
 #include "control/midi_dispatch.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
+#include "io/midi/midi_settings_app.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
 #include "project/device_settings.h"
+#include "project/midi_settings.h"
+#include "project/param_address.h"
 #include "support/midi_settings_held.h"
 #include "support/spec_device.h"
+#include "ui/controls/follow.h"
 #include "util/functions.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 
-#include "cppspec.hpp"
+#include "util/misc.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace project = deluge::project;

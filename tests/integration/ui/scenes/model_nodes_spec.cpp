@@ -3,6 +3,7 @@
 // names. A bend range no clip holds shows the device's default, the reverb sidechain's top shape step is the
 // descriptor's, and a voice priority or pitch/speed menu edits an audio clip's own row there.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
@@ -27,15 +28,20 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::SettingAddress;

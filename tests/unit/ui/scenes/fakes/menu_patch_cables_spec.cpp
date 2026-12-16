@@ -3,12 +3,14 @@
 ///        list, a select press goes up a level, as legacy's "there were no items" arm.
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 
 #include "fakes.h"
+#include "ui/widgets/core/response.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"

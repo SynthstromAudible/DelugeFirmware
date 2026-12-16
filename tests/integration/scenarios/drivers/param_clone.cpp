@@ -36,6 +36,7 @@
 
 #include "scenarios/drivers/driver.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
 
 namespace {
 

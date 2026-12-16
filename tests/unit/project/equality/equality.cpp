@@ -19,12 +19,18 @@
 #include "controls_test_plugins.h"
 #include "mock_panic.h"
 
+#include "project/document.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
+#include <expected>
 #include <format>
+#include <string>
+#include <string_view>
 
 namespace deluge::project {
 

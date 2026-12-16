@@ -3,6 +3,7 @@
 // the snap being counted twice, a knob turn during the stutter moves the note length by as much as it moves the param,
 // and the param is back where it was when the stutter ends.
 
+#include "effects/state.h"
 #include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/song_stutter.h"
@@ -20,8 +21,9 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

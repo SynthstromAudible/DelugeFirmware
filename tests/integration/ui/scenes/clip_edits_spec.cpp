@@ -1,32 +1,42 @@
 // The clip Edits: each applied and then undone by its inverse leaves the lists, each clip's track and the clips
 // themselves as they were; their inverses hold ids and places only, and a removed clip comes back as the same object.
 
+#include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "project/arrangement.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "modulation/params/lane_publication.h"
 #include "processing/players/playing_value.h"
-#include "support/spec_main.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::edits::AddClip;

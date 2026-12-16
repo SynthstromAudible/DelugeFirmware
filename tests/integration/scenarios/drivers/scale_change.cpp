@@ -36,6 +36,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/scale_change_request.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -44,21 +45,29 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "music/accidentals.h"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/document_format.h"
 #include "storage/value_tree_deserializer.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {

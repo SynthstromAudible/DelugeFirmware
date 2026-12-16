@@ -18,23 +18,28 @@
 // (read_kernels_oracle.h), word for word: every byte depth, layout, start byte, chunk size, direction, rate and width,
 // through the same control plane over generated chunks.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
+#include <variant>
 #include <vector>
 
+#include "dsp/fixed/sample_read/stage.h"
 #include "read_head_chunks.h"
 #include "read_kernels_oracle.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;

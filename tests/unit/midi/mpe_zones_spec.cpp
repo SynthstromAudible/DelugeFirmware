@@ -17,9 +17,10 @@
 
 #include "midi/protocol/mpe_zones.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

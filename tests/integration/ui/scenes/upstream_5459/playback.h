@@ -4,9 +4,13 @@
 /// @brief Playback on the scene rig for #5459's playback rows: the transport's ticks and each block's automation
 ///        interpolated as the render interpolates it, the rig's clock kept with it.
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/shell_host.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "model/song/song.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
@@ -14,9 +18,10 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "support/transport_ticks.h"
-#include "upstream_5459/main_editor.h"
 #include <algorithm>
 #include <cstdint>
+
+#include "upstream_5459/main_editor.h"
 
 namespace deluge::ui::test::upstream_5459 {
 

@@ -4,9 +4,11 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/players/playing_value.h"
+#include "serialization/value.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_fx.h"
 
@@ -25,12 +27,13 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

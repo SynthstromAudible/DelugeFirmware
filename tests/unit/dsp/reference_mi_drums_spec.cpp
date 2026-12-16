@@ -22,13 +22,13 @@
 #include "reference_mi_drums.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp::test::mi_drums_ref;
 

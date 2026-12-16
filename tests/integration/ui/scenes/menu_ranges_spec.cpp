@@ -7,8 +7,12 @@
 /// start, edge and turn. `RangeStorageGuard` restores whatever the process had before, so no example leaks into the
 /// next.
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -23,7 +27,10 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -36,12 +43,13 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <set>
@@ -49,10 +57,14 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

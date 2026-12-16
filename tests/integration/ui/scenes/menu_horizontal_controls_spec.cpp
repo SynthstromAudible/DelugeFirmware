@@ -13,23 +13,56 @@
 /// (`tests/ui-scripts/shell/menu_submenu_horizontal.txt`) opens; this file's local tree is the
 /// toolkit-level counterpart `unit/ui/widgets/columns_spec.cpp` already established the pattern for.
 
+#include "base/notify/dirty_set.h"
+#include "dsp/core/fixed_point.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/types/param.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h" // with_slots
-#include "ui/scenes/menu/nodes/nodes.h"  // the real `nodes::randomizer`/`randomizer_lock`
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/nodes.h" // the real `nodes::randomizer`/`randomizer_lock`
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_compressor.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_lfo.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "base/string_format.h"
@@ -53,6 +86,11 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/oled/column_drawings.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/meters.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "util/functions.h"
 
 #include "fakes.h"
@@ -65,19 +103,25 @@
 #include "support/mocks/fake_surfaces.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 #include "support/record_state.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <iterator>
+#include <limits>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

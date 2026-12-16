@@ -26,9 +26,15 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
+#include "midi/device_settings.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/project_bridge/midi_command.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
+#include "project/param_address.h"
 
 #include <algorithm>
 #include <cstdint>

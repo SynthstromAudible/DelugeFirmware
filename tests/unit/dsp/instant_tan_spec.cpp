@@ -19,13 +19,14 @@
 // instantTan.
 
 #include "curves_reference.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/instant_tan.h"
 #include "raw_curves.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::kTanTable;

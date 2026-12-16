@@ -2,18 +2,22 @@
 /// @brief A sound's patch cables as a load reads them (`bridge::loadCables`): a file holding more than a param manager
 ///        can keeps the first 32 and says so with too many patch cables, and the load goes on (main #5403).
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "serialization/tree.h"
 
+#include "serialization/value.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

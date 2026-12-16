@@ -16,16 +16,20 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `menu_scene_spec.cpp` and
 ///       `rename_scene_spec.cpp` run under.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "hid/display/screensaver.h"
 #include "instruments/classic/params.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "model/baselines.h"
 #include "music/scales.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
+#include "project/param_automation.h"
 #include "project/song.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
@@ -37,7 +41,10 @@
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -53,31 +60,39 @@
 #include "support/oracle_table.h"
 #include "support/reset_witness.h"
 #include "support/song_fixture.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "fakes.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/context_menu_printer.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

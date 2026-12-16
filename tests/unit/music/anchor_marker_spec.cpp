@@ -1,8 +1,8 @@
 #include "music/anchor_marker.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 

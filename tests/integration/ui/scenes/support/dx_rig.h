@@ -6,17 +6,29 @@
 ///
 /// For the spec files only: it names `gui/` objects, which the scenes library may not.
 
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/menu_view_of.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/control_surface.h"
+#include "model/lane_owner.h"
+#include "model/song/song.h"
+#include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "base/notify/notice_queue.h"
@@ -31,6 +43,7 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <sstream>

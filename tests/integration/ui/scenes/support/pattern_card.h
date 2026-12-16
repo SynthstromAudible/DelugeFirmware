@@ -7,6 +7,8 @@
 /// The melodic folder lists PAT000, PAT001, ZBROKEN, ZGROOVES (PAT002 inside); a kit's and a drum's folder one pattern
 /// each; the definitions folder DEV000, DEV001, ZBROKEN.
 
+#include "base/error.h"
+#include "libdeluge/file_io.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_host/note_clipboard.h"

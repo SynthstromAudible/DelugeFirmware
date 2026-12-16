@@ -1,10 +1,11 @@
 // tests/unit/deluge/storage/audio/stream/convert_spec.cpp
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/convert.h"
-
-#include "cppspec.hpp"
 
 #include <bit>
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 using namespace deluge::audio::stream;
 

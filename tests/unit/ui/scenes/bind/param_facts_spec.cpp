@@ -5,8 +5,15 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/param_facts.h"
+
+#include <cstdint>
+#include <optional>
 
 #include <cppspec.hpp>
 

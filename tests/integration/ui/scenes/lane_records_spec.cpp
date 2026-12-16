@@ -16,6 +16,7 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/nudge_note.h"
@@ -31,34 +32,47 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
+#include "project/baselines.h"
+#include "project/iterance.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <ostream>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;

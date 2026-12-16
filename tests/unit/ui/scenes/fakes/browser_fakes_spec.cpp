@@ -3,7 +3,12 @@
 ///        walks a lister fake's entries, each context-menu reset lands on the device actions' recorder, and the
 ///        rename keyboard types by the text keyboard's DEVICE row.
 
+#include "gui/l10n/language.h"
+#include "plugin/types/setting.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/core/favourites_row.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
@@ -13,9 +18,16 @@
 #include "gui/l10n/l10n.h"
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
+#include "ui/scenes/services/waveform_paint.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/grid/favourites.h"
+#include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/keyboard.h"
@@ -36,6 +48,7 @@
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::browser::browser_scene;

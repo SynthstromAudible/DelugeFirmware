@@ -12,6 +12,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 

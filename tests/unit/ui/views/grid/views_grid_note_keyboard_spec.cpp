@@ -1,11 +1,12 @@
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/note_keyboard.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::views::grid;
 namespace uitest = deluge::ui::test;

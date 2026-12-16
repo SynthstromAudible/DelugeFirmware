@@ -1,7 +1,13 @@
 // clang-format off
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "ui/controls/takeover.h"
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 using namespace deluge::ui::controls;

@@ -3,7 +3,13 @@
 // reverb button on the compressor setting the knobs' compressor view edits, each a page the chain publishes.
 
 #include "board_controls.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/param.h"
+#include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 #include "ui/scenes/bind/page_sources.h"
 
 #include "effects/plugin.h"
@@ -13,14 +19,15 @@
 #include "project/song.h"
 #include "ui/controls/pages.h"
 
-#include "cppspec.hpp"
 #include "support/printers/param_id_printer.h"
-
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

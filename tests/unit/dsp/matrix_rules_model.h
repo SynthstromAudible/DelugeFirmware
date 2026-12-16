@@ -15,10 +15,14 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "patch_cases.h"
+#include "reference_patcher.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
+#include "synth/modulation/patch_source.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 

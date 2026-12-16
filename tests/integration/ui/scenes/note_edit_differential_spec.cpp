@@ -10,14 +10,20 @@
 /// with no file yet is recorded from the live views when `NOTE_EDIT_ORACLE_OUT` names a directory; with it unset the
 /// spec only compares.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "hid/led/pad_leds.h"
+#include "model/clip/clip.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -29,6 +35,11 @@
 #include <utility>
 #include <vector>
 
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

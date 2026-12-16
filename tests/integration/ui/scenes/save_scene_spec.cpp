@@ -3,24 +3,32 @@
 ///        FOLDER, the delete reaching the card, and a save refused while another runs. On
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
+#include "definitions_cxx.hpp"
 #include "support/fake_song_ports.h"
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "base/notify/notice_queue.h"
-#include "cppspec.hpp"
 #include "fakes.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

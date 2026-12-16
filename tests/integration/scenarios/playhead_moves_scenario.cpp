@@ -29,9 +29,20 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "definitions.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "model/edits/edit.h"
+#include "model/lane_change.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/params/param.h"
+#include "playback/mode/launch_command.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -78,8 +89,11 @@
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <iterator>
+#include <optional>
 
 DELUGE_SCENARIO_DECLARE(playhead_moves);
 

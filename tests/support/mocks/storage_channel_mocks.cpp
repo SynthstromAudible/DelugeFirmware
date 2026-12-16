@@ -24,9 +24,12 @@
 /// that no read holds a buffer. A request is refused so the caller takes its synchronous arm; a collect answers
 /// UNKNOWN, never PENDING, which would keep a caller waiting for an answer that can never come.
 
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_directory.h"
 #include "libdeluge/file_stream.h"
+#include "libdeluge/types.h"
+#include <cstdint>
 
 extern "C" {
 

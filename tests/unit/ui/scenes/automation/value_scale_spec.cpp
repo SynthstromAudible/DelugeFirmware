@@ -3,14 +3,13 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::automation;

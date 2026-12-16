@@ -1,7 +1,13 @@
 // clang-format off
 #include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
 #include "support/printers/remote_controls_printer.h"
+#include <array>
+#include <cstddef>
+
 #include <cppspec.hpp>
 
 using namespace deluge::plugin;

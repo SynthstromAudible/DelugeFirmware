@@ -18,8 +18,10 @@
 #pragma once
 
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
+#include "project/param_automation.h"
 
 #include <cstdint>
 

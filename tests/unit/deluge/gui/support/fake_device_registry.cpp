@@ -3,6 +3,8 @@
 // the next handle the first time it is named, so a spec can turn an event's device back into the cable it came on.
 
 #include "io/midi/device_registry.h"
+#include "midi/device.h"
+#include "midi/device_id.h"
 
 #include <algorithm>
 #include <cstddef>

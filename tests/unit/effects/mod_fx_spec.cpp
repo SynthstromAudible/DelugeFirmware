@@ -19,21 +19,25 @@
 // as an owner plays them, with a counting allocator over two static blocks: each block's frames and post-FX volume,
 // the ring following the type, a pass-through without a ring, and recovery from a failed allocation.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/mod_fx.h"
 
 #include "dsp/core/stereo_sample.h"
 #include "mod_fx_workloads.h"
+#include "raw_frame.h"
 #include "reference_mod_fx.h"
 #include "util/synth_noise.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

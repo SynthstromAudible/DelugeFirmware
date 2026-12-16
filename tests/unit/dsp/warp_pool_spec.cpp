@@ -19,16 +19,20 @@
 // packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
+#include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
+#include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 
 #include "pool_harness.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -37,6 +41,7 @@
 #include "float_wavetable_tables.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

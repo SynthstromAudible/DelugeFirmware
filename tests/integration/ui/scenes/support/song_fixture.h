@@ -32,6 +32,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -54,6 +55,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <new>
 #include <string>
 #include <string_view>

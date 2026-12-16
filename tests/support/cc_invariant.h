@@ -7,6 +7,8 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "project/param_automation.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace deluge::test {

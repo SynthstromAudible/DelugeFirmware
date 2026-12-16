@@ -6,7 +6,8 @@
 /// pin what the frames cannot show: the sidebar's facts as the host answers them, and SCALE's arms beyond the plain
 /// press. Each reads `main`'s `InstrumentClipView::handleScaleButtonAction` and `drawAuditionSquare`.
 
-#include "support/automation_ledger.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
 
 #include "hid/led/indicator_leds.h"
 #include "support/automation_rig.h"
@@ -20,16 +21,22 @@
 #include "processing/sound/sound_instrument.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "ui/scenes/registry.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

@@ -31,13 +31,14 @@
 #include "harness/level3/host_snapshot.h"
 #include "harness/snapshot.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
 
+#include "harness/ui_script.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -1,8 +1,10 @@
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/triangle.h"
 
-#include "cppspec.hpp"
 #include <cstdint>
 #include <cstdlib>
+
+#include "cppspec.hpp"
 
 namespace {
 using deluge::dsp::Q;

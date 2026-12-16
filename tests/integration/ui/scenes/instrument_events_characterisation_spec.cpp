@@ -6,6 +6,7 @@
 /// Everything is observed from outside the dispatch: an instrument's or drum's own expression state (a drum's arp
 /// note), and the DIN bytes the app sent (`support/midi_out_tap.h`).
 
+#include "definitions_cxx.hpp"
 #include "extern.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -13,6 +14,7 @@
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
@@ -26,9 +28,11 @@
 #include "project/owner_plugin.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
+#include "project/param_address.h"
 #include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
 

@@ -12,7 +12,10 @@
 /// bitset is asserted unchanged -- rather than by reading the two `ScaleSet` values back out of the items that carry
 /// them.
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/context.h"
@@ -20,12 +23,17 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/scales.h"
+#include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -39,14 +47,13 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <algorithm>
+#include <bit>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <set>
@@ -55,7 +62,11 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

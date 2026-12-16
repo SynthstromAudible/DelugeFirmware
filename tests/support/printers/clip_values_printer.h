@@ -20,6 +20,7 @@
 #include "project/clip_values.h"
 #include "support/printers/arp_record_printer.h"
 
+#include <cstdint>
 #include <optional>
 #include <ostream>
 #include <string_view>

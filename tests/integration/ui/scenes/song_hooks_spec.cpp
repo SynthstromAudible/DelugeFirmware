@@ -17,12 +17,14 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <string>
+#include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

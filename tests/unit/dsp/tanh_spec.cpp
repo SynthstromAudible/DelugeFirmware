@@ -21,10 +21,10 @@
 // saturation width and on random inputs, and on a recorded digest of those outputs.
 
 #include "dsp/fixed/shaping/tanh.h"
+#include "dsp/fixed/shaping/tanh_small_table.h"
 #include "raw_shaping.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::fixed::kTanhCentre;
 using deluge::dsp::fixed::kTanhSmallTable;

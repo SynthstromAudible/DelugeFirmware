@@ -24,13 +24,14 @@
 // these assertions an exact regression guard — notably for the argon-gather index
 // scaling that the FM/pulse OOB bugs came from.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/osc/sine.h"
 #include <arm_neon.h> // int32x4_t, vld1q_u32, vgetq_lane_s32 (SIMDe shim on host)
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::sine;

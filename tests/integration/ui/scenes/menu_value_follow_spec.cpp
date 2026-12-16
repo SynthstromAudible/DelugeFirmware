@@ -7,7 +7,9 @@
 /// `HostEditSink::write_param` applies), then runs the show itself.
 
 #include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -19,11 +21,13 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 
+#include "project/param_address.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
@@ -32,8 +36,9 @@
 #include "support/played_automation.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

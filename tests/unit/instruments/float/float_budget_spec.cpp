@@ -1,17 +1,29 @@
 // The float instrument in the host's budget: it books each note at its marginal cost, rates its voices as the
 // legacy voice rates itself, fades the voice a cull takes, and is culled by another instrument's admission.
 
+#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/ext/budget.h"
 
+#include "plugin/events.h"
+#include "plugin/types/cull_kind.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_topology.h"
+#include "synth/pool/wfm_voice.h"
+#include "test_clap_host.h"
 #include "test_host.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <optional>
+#include <tuple>
+#include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

@@ -40,6 +40,8 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "deluge_storage_sample_peaks.h"
+#include "libdeluge/types.h"
+#include "processing/engines/audio_engine.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -65,9 +67,12 @@
 #include "scenarios/guest_drive.h"           // the shell guest: its tick, its browser
 #include "scenarios/load_invariants.h"       // checkLoadInvariants -- shared with load_policy
 #include "storage/audio/async_sample_load.h" // AsyncSampleLoad::kMaxStalledUs
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_load_context.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/views/waveform/peaks.h"
 #include "util/menu_entry.h"
 
 #include <algorithm>
@@ -79,6 +84,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which this harness does not provide, so

@@ -16,10 +16,13 @@
  */
 
 #include "midi/protocol/expression_input.h"
+#include "midi/protocol/mpe_zones.h"
 #include "midi/protocol/rpn.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

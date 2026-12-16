@@ -4,11 +4,18 @@
 ///        blink for a param the sound fake patches, and the SHIFT overlay following the device fake's
 ///        `features/shortcutOverlay` row.
 
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "support/fake_host_rig.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
 
@@ -18,18 +25,21 @@
 #include "project/features.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
 #include "support/fake_menu_shell.h"
 #include "support/record_state.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <utility>
 
+#include "ui/widgets/grid/shortcut_blink.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

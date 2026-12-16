@@ -13,6 +13,8 @@
 //     ValueTreeDeserializer's XML replay must read exactly as XMLDeserializer does: each fragment's readFromFile-shaped
 //     script, run against both, must return the same transcript token for token
 
+#include "serialization/parse_xml.h"
+#include "storage/deserializer.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"

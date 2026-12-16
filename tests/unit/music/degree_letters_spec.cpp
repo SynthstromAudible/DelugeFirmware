@@ -1,16 +1,20 @@
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "music/western/degree_letters.h"
+#include "music/western/letter_mapping.h"
+#include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
 #include "mock_panic.h"
 
-#include <cppspec.hpp>
+#include <array>
 
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
+
+#include <cppspec.hpp>
 
 using deluge::music::PitchClassSet;
 using deluge::music::western::DegreeLetters;

@@ -1,3 +1,4 @@
+#include "definitions_cxx.hpp"
 #include "model/song/clip_iterators.h"
 
 #include "mock_clip.h"

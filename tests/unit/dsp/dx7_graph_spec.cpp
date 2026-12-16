@@ -6,19 +6,23 @@
 // the same references and to the reference core taking that kernel, block by block and voice by voice.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/graph.h"
+#include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dx7_asm_pin_workloads.h"
 #include "dx7_workload_records.h"
+#include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Q;

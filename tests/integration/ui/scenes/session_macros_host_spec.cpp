@@ -6,12 +6,11 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 
-#include "support/spec_main.h"
-
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

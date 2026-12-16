@@ -19,18 +19,21 @@
 // per-sample form (to rounding, or exactly where only integers move); each does what it says.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/physical/exciters.h"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace ex = deluge::dsp::fp::exciter;

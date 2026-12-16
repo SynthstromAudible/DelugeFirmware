@@ -38,8 +38,11 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -83,18 +86,23 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/document_format.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
 #include <algorithm>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <initializer_list>
 #include <new>
+#include <optional>
+#include <string>
 #include <unistd.h>
 #include <vector>
 

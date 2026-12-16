@@ -8,9 +8,11 @@
 
 #include "support/differential/frozen.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>

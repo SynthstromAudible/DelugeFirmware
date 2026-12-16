@@ -6,10 +6,11 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

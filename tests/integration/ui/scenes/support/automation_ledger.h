@@ -18,10 +18,12 @@
 /// (the written cases' two halves, `ledger_cases_half`) and `automation_differential_walks_spec` (the seeded walks);
 /// `automation_differential_spec` holds the examples.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
+#include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -33,27 +35,34 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
+#include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_node.h"
 #include "project/song.h"
 #include "storage/storage_manager.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/note_edit_rig.h"
+#include "support/popup_capture.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <array>
@@ -63,6 +72,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -70,6 +80,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace deluge::ui::test::automation_ledger {
 

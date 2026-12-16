@@ -42,6 +42,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
@@ -50,12 +51,12 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 // `gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which

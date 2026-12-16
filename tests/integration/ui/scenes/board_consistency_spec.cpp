@@ -1,13 +1,18 @@
 // clang-format off
 #include "board_controls.hpp"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/pages.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
-#include <cppspec.hpp>
+#include "ui/widgets/core/input.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <span>
+
+#include <cppspec.hpp>
 
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;

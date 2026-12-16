@@ -29,17 +29,25 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "midi/device_settings.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/device_settings.h"
 #include "project/midi_command_codec.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
+#include "project/param_address.h"
 #include "serialization/value.h"
+#include "ui/controls/follow.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 

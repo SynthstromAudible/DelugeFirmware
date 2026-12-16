@@ -27,6 +27,7 @@
 /// the legacy lookup tables and waves header by eye (they were, entry for entry).
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/sine_table.h"
 #include <algorithm>
 #include <cstdint>

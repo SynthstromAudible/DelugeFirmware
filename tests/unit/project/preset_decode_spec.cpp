@@ -1,19 +1,27 @@
+#include "argparse.hpp"
 #include "controls_test_plugins.h"
+#include "effects/words.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
 #include "project/arp_codec.h"
+#include "project/codec.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
+#include "project/mapping_table.h"
 #include "project/preset_document.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/song_document_printer.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
 #include <cstdlib>
+#include <expected>
 #include <string>
 #include <variant>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::parseJson;

@@ -22,7 +22,6 @@
 #include "plugin/types/setting.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -30,6 +29,8 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include <cppspec.hpp>
 
 namespace {
 using deluge::plugin::DisplayMappingKind;

@@ -32,6 +32,7 @@
 #include "audio_ports.h"
 #include "board.h"
 #include "types.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

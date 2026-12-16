@@ -6,6 +6,8 @@
 /// what the automation view leaves with its interpolation toggle on: a learned knob's region write steps, and the
 /// param editor's own range ramps.
 
+#include "definitions_cxx.hpp"
+#include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
@@ -25,9 +27,8 @@
 #include "project/song.h"
 #include "ui/scenes/automation/value_scale.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -35,6 +36,10 @@
 #include <type_traits>
 #include <vector>
 
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/shell/profile.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

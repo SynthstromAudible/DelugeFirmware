@@ -4,10 +4,11 @@
 #include "ui/shell/profiles/test_board.h"
 #include "ui/widgets/core/input.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 using namespace deluge::ui;

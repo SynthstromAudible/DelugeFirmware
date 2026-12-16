@@ -24,10 +24,22 @@
 ///
 /// @note Each spec file is its own process, so the helpers stay in an anonymous namespace here.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/playback_mode.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
+#include "support/oracle_table.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
@@ -38,8 +50,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/metrics.h"
 
 #include "board_config.h"
@@ -77,10 +93,7 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "ui/widgets/core/style.h"
 
 #include <algorithm>
 #include <array>
@@ -89,11 +102,19 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <system_error>
+#include <utility>
 
 #include "support/menu_context.h"
+#include "util/functions.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "unit/ui/gfx/support/golden.h"
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at

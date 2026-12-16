@@ -6,10 +6,13 @@
 
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
+#include "plugin/state_handle.h"
+#include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/view_state.h"

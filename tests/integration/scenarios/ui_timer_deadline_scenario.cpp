@@ -28,6 +28,7 @@
 ///     own 2 ms plus two blocks -- not at the job's pending run (UT-EARLIER, ui_timer_earlier_deadline): setTimer
 ///     brings the job's pending run forward to the new timer's time.
 
+#include "definitions_cxx.hpp"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 

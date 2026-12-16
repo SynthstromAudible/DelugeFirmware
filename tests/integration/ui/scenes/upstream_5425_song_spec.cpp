@@ -22,6 +22,7 @@
 /// param as it was, and a curve memory cannot hold fails the load.
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
@@ -42,25 +43,29 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "project/param_node.h"
 #include "serialization/parse_xml.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
+#include "storage/value_tree_deserializer.h"
 #include "support/song_load.h"
-
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -72,6 +77,9 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

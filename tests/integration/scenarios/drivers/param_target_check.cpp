@@ -27,6 +27,7 @@
 
 #include "arp/params.h"
 #include "board_controls.hpp"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
 #include "host/chains/params.h"
@@ -44,19 +45,28 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable.h"
+#include "plugin/types/remote_controls.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_target_tables_reference.h"
 #include "storage/storage_manager.h"
 #include "support/main_numbering.h"
+#include "synth/modulation/cable.h"
+#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "util/misc.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <optional>

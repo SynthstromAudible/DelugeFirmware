@@ -3,9 +3,11 @@
 // reset that changes nothing opens no step, keeping what there is to redo. It resets that set alone: a kit's selected
 // row, not its other rows.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -13,35 +15,44 @@
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/set_swing.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "modulation/params/param.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_layers.h"
+#include "storage/document_format.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "util/structural_edit_probe.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

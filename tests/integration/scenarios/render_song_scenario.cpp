@@ -117,6 +117,17 @@
 ///     (`RENDER_RECORD_OUTPUTS`, read by the check).
 ///   - `RS-RESULT failures=<n>`.
 
+#include "definitions.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/launch_command.h"
+#include "processing/players/param_reads.h"
+#include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/reverb_settings.h"
+#include "project/topology/ids.h"
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -175,17 +186,21 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/value.h"
 #include "support/lane_values.h"
+#include "ui/scenes/services/follow.h"
 #include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 

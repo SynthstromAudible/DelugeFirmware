@@ -19,20 +19,28 @@
 // voices render bit for bit as WarpVoiceChain and WfmVoiceChain did, every block, as parts arrive mid-block, grow
 // the banks from Mono to Poly4, and release.
 
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
+#include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_voice.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using namespace deluge::instruments::fp;

@@ -5,15 +5,29 @@
 ///        rows it holds and how it is set up on top of `enter`'s. The applicability example and the menu oracle
 ///        freezer share them, so the state a reference row was taken in is the state the port is asked in.
 
-#include "support/descriptor_cases.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/words.h"
+#include "model/edits/arp_setting_for.h"
+#include "model/edits/setting_edit.h"
+#include "model/instrument/cv_instrument.h"
+#include "model/song/song.h"
+#include "plugin/types/setting.h"
+#include "processing/audio_output.h"
+#include "processing/sound/sound.h"
+#include "processing/sound/source_resources.h"
+#include "storage/audio/audio_file.h"
 
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
+#include "support/menu_engine.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <new>
 #include <string_view>
 #include <vector>
+
+#include "support/descriptor_cases.h"
 
 namespace descriptor_cases {
 

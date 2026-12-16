@@ -22,15 +22,17 @@
 // the rate moved block by block, up and down, so a grab lands while the rate rises and the up-conversion's position
 // passes one frame; the volume shift against the frozen bitcrush's lowering of the volume.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/bit_depth.h"
 #include "dsp/fixed/shaping/sample_rate_reducer.h"
 
 #include "effects/bitcrush.h"
 #include "effects_workloads.h"
+#include "raw_frame.h"
 #include "reference_effects.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -39,6 +41,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

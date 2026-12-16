@@ -4,6 +4,10 @@
 // failing comparison uses.
 
 #include "effects/codec.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/sync.h"
 #include "support/printers/effect_states_printer.h"
 
 #include <ostream>

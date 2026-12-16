@@ -4,29 +4,34 @@
 ///        channels held at their ends.
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/dynamic.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/output_items.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 
 #include "midi/device_id.h"
 
 #include "fakes.h"
+#include "ui/widgets/core/response.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::test::FakeHost;

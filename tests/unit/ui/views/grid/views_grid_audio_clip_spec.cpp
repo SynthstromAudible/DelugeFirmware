@@ -1,20 +1,23 @@
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/audio_clip.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/scroll_slide.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/scroll_transition.h"
 #include "ui/widgets/grid/sidebar.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::AuditionPad;

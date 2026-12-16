@@ -1,9 +1,11 @@
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "etl/string.h"
 #include "util/c_string.h"
 
 #include "mock_clip.h"
+#include <cstdint>
 
 class Song {
 public:

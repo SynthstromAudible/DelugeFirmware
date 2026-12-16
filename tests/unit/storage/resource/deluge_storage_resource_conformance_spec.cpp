@@ -1,5 +1,8 @@
 #include "mock_source.h"
 
+#include <cstddef>
+#include <cstdint>
+
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 

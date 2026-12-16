@@ -20,8 +20,9 @@
 #include "support/printers/midi_message_printer.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

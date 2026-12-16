@@ -3,7 +3,9 @@
 ///        counted once its walk is queued, and asks for nothing for an instrument that is no longer one of the song's
 ///        live outputs. On `tests/fixtures/card-preset-load.card`.
 
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
+#include "storage/preset_acquisition.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -14,11 +16,10 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

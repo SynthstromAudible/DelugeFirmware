@@ -19,6 +19,11 @@
 /// @brief The app on the MIDI settings store, on an empty card: a learn lands in a map and fires, survives a save and a
 ///        reload, the flash import runs once, a re-read replaces the store, a reset stays reset across a reboot.
 
+#include "control/midi_dispatch.h"
+#include "libdeluge/file_io.h"
+#include "midi/protocol/expression_config.h"
+#include "project/device_settings.h"
+#include "project/midi_settings.h"
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/midi_live_group.h"
 
@@ -43,6 +48,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -50,8 +56,9 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
+#include "ui/scenes/bind/ports/midi_devices.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace settings = deluge::midi::settings;

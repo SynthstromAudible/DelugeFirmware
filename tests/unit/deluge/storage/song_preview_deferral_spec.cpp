@@ -17,6 +17,7 @@
 
 #include "storage/deferred_load.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>

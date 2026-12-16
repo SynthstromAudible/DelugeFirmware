@@ -2,8 +2,18 @@
 /// @brief What of the keyboard scene the differential driver cannot compare: the recording tick square, which legacy
 ///        hands to the PIC rather than the pad image, and the requests whose effect only the root host carries out.
 
+#include "music/scales.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/differential/differential.h"
 #include "support/popup_capture.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -11,14 +21,22 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/columns.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

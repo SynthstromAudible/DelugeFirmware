@@ -43,6 +43,7 @@
 ///     song, an orphaned param manager or a held sample lease.
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/load/cancel_result.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
@@ -71,6 +72,7 @@
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/preset_acquisition.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 

@@ -7,10 +7,18 @@
 /// The widgets' inputs are built from the song here, square by square, so the legacy images are the goldens: frozen
 /// under `tests/golden/ui/instrument_clip_oracle/clip_widgets_legacy_spec.tsv` (`support/legacy_answers.h`).
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/model_stack.h"
+#include "music/western/accidental_display.h"
+#include "project/clip_address.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
 #include "support/scale_presets.h"
+#include "ui/gfx/grid/rgb.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -24,12 +32,11 @@
 #include "ui/widgets/grid/row_blink.h"
 #include "ui/widgets/grid/rows.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
 
 #include <array>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -39,6 +46,7 @@
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ne = deluge::ui::test::note_edit;

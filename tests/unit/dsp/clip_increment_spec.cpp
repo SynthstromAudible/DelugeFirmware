@@ -1,10 +1,12 @@
 #include "model/sample/clip_increment.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 
+#include "util/lookuptables/lookuptables.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();

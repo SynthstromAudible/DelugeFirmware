@@ -17,16 +17,36 @@
 /// `skipped_nodes`.
 
 #include "arp/params.h"
+#include "effects/settings.h"
+#include "effects/words.h"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/param_names.h"
+#include "gui/l10n/setting_names.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/setting.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/sound/sound.h"
 #include "project/lane_write_scope.h"
-#include "support/descriptor_cases.h"
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
+#include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/profile.h"
 
@@ -34,14 +54,26 @@
 #include "support/record_state.h"
 #include "support/tables_2_fixtures.h"
 #include "support/tables_3_fixtures.h"
+#include "ui/shell/profile.h"
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <set>
+#include <span>
+#include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
+
+#include "support/descriptor_cases.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

@@ -10,11 +10,14 @@
 
 #pragma once
 
+#include "modulation/params/param.h"
 #include "param_regions.h"
 #include "reference_patcher.h"
 
 #include "dsp/fixed/noise/cong.h"
+#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
+#include "synth/modulation/patch_source.h"
 
 #include <algorithm>
 #include <array>

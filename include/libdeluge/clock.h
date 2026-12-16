@@ -24,6 +24,7 @@
 
 #include "abi.h"
 #include "types.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

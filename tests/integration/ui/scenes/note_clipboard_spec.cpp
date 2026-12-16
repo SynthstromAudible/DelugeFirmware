@@ -12,6 +12,11 @@
 /// The synth song's rows r1, r2 and r3 are pitches 62, 65 and 69 on pad rows 1, 3 and 5, a square 24 ticks and the
 /// clip 384 long: r1 has notes at 48, 72 and 336, r2 at 120 and 288, r3 at 216, each a square long.
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
+#include "model/project_bridge/lane_target.h"
+#include "modulation/action/action_type.h"
+#include "project/param_address.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
 
@@ -31,8 +36,11 @@
 #include "model/song/song.h"
 #include "project/clip_address.h"
 #include "storage/storage_manager.h"
+#include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "support/clip_note_rig.h"
@@ -40,8 +48,6 @@
 #include "support/lane_values.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -52,6 +58,9 @@
 #include <tuple>
 #include <vector>
 
+#include "ui/shell/profile.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

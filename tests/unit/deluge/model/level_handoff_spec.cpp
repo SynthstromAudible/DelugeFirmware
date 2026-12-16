@@ -3,8 +3,9 @@
 
 #include "model/sample/level_handoff.h"
 
-#include "cppspec.hpp"
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 // clang-format off
 describe level_handoff("LevelHandoff", ${

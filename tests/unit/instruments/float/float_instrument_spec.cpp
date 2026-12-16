@@ -2,22 +2,46 @@
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
+#include "dsp/float/warp/warp_osc.h"
+#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/generation.h"
+#include "instruments/float/matrix.h"
 #include "instruments/float/rows/warp_row.h"
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "serialization/tree.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/envelope.h"
+#include "synth/matrix_float/lfo.h"
+#include "synth/matrix_float/math.h"
+#include "synth/matrix_float/program.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/owned_pool.h"
 
+#include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

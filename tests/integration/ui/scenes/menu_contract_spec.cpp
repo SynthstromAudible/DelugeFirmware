@@ -3,22 +3,38 @@
 ///        its mailboxes in, that `owned_input` predicts exactly what the render claims, and that a new visit starts
 ///        from defaults.
 
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "midi/device_id.h"
+#include "model/song/song.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/learn.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -36,17 +52,23 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_id_printer.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

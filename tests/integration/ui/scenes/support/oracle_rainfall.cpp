@@ -29,6 +29,9 @@
 #include "oracle_rainfall.h"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <limits>
 
 namespace screensaver_oracle {

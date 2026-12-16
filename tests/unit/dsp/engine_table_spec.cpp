@@ -15,18 +15,25 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/classic/words.h"
+#include "synth/engines/engine.h"
 #include "synth/engines/engine_set.h"
+#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
 
+#include "synth/sources/source_state.h"
+#include "synth/table_rows.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using deluge::instruments::classic::parse_synth_mode;

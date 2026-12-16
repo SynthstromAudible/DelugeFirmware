@@ -48,6 +48,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <string>

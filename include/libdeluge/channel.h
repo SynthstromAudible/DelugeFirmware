@@ -23,6 +23,7 @@
 
 #include "abi.h"
 #include "types.h"
+#include <stdint.h>
 
 /// What a poll found: one of the `DELUGE_CHANNEL_*` values. A byte, and the values are macros rather than enum
 /// constants, so that bindgen evaluates them.

@@ -36,6 +36,7 @@
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/high_pass_ladder.h"
 #include "dsp/fixed/filter/low_pass_ladder.h"
+#include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/filter/svf.h"
 #include "dsp/fixed/noise/cong.h"
 #include "filter_workloads.h"
@@ -43,6 +44,7 @@
 #include "util/synth_noise.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <span>

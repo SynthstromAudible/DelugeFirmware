@@ -3,17 +3,24 @@
 ///        2516a216c): the clip view's shift, clear and nudge move or clear the notes and, by default, not the
 ///        automation the editor drew.
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
+#include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
-#include "upstream_5459/main_editor.h"
-
-#include "cppspec.hpp"
+#include "model/song/song.h"
+#include "project/edit_guard.h"
+#include "project/param_address.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <vector>
 
+#include "support/automation_ledger.h"
+#include "upstream_5459/main_editor.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

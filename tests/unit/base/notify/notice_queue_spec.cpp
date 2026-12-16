@@ -1,11 +1,12 @@
 #include "base/notify/notice_queue.h"
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 

@@ -2,8 +2,11 @@
 // the engine's own param collections give, for every param of the Deluge's and the global effectable's tables, a
 // patch cable, the three expression dimensions and a MIDI CC.
 
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_behaviour.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "ui/controls/knob_math.h"
 
@@ -27,15 +30,16 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

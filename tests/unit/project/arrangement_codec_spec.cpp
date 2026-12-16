@@ -1,10 +1,20 @@
 #include "codec_support.h"
+#include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
+
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include <cppspec.hpp>
 
@@ -138,6 +148,5 @@ describe arrangement_codec("the arrangement", ${
 		expect(keys).to_equal(std::vector<std::string>{"id", "numRepeats"});
 	});
 });
-
 
 CPPSPEC_SPEC(arrangement_codec)

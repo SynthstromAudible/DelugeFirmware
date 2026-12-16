@@ -1,13 +1,23 @@
 // clang-format off
+#include "effects/state.h"
+#include "effects/words.h"
 #include "host/chains/pages.h"
 #include "host/chains/params.h"
 #include "effects/plugin.h"
 #include "effects/setting_params.h"
+#include "plugin/remote_controls_publisher.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/remote_controls_printer.h"
-#include <cppspec.hpp>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 namespace hc = deluge::host::chains::param;

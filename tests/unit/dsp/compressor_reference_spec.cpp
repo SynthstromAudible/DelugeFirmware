@@ -31,11 +31,12 @@
 #include "compressor_workloads.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
+#include "raw_frame.h"
+#include "raw_words.h"
 #include "reference_compressor.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -44,6 +45,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

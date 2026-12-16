@@ -36,9 +36,21 @@
 /// The identity pinning is kept alongside -- it is what says the right *item* files the right *action*, which no effect
 /// assertion can say on its own.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
@@ -48,13 +60,22 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/actions.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/walk.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
 #include "model/edits/clip_address_for.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 // `card_access.h` before CppSpec, for the reason its own `@warning` gives.
@@ -103,8 +124,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -117,6 +136,10 @@
 #include <vector>
 
 #include "support/menu_context.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -1124,7 +1147,6 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 			    .to_equal(path + " " + table().value(path, "mode"));
 		}
 	});
-
 
 	it("seeds its cursor from the performance view's mode, as beginSession does", _ {
 		select_language();

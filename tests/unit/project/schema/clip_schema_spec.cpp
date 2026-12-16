@@ -1,19 +1,32 @@
+#include "argparse.hpp"
+#include "plugin/types/voice_priority.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_note_row.h"
+#include "project/document.h"
+#include "project/launch_style.h"
 #include "project/schema/clip_schema.h"
+#include "project/sequence_direction.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_document_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <array>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

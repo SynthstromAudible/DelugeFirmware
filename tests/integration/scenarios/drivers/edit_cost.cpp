@@ -34,6 +34,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/instrument_slot.h"
 #include "scenarios/drivers/driver.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
@@ -42,7 +43,10 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <optional>
+#include <ratio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {

@@ -36,6 +36,9 @@
 ///     the open's own status: NOT_FOUND for a read of a missing document, and not a bare IO error for a write to a name
 ///     the card refuses.
 
+#include "libdeluge/channel.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -44,6 +47,8 @@
 #include "memory/heaps.h"
 #include "storage/storage_manager.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <span>

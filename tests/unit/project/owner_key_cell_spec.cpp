@@ -1,8 +1,12 @@
 // project::OwnerKeyCell: the owner key the interaction tier writes and the render reads, whole or not at all.
+#include "project/owner_key.h"
 #include "project/owner_key_cell.h"
 
 #include <optional>
 
+#include "project/param_address.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::OwnerId;

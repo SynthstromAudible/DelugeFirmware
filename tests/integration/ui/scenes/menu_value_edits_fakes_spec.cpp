@@ -3,6 +3,8 @@
 ///        the menu: an int, a choice, a range, a toggle and a cable leaf each reach the recorder their port names, with
 ///        the target and value the menu meant, and a refused write leaves the shown value as it was.
 
+#include "fakes.h"
+#include "support/fake_host_rig.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -15,12 +17,17 @@
 
 #include "support/fake_menu_shell.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/registry.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

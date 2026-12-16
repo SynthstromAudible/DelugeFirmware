@@ -1,14 +1,20 @@
 // Records of shared parts: a record's copy shares every part and a write copies only the part it changes, and an undo
 // puts back, part by part, what a step changed, refusing where a part it changed has changed since.
+#include "project/containers.h"
 #include "project/parts.h"
 
 #include "model_hooks_for_tests.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <new>
 #include <string>
+#include <tuple>
 #include <utility>
+#include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::changed_bytes;

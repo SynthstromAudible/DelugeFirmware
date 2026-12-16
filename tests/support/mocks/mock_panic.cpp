@@ -3,6 +3,8 @@
 #include "mock_panic.h"
 
 #include "base/panic.h"
+#include <cstdint>
+#include <string>
 
 namespace {
 std::string last;

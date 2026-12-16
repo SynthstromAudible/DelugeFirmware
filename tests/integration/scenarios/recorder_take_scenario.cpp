@@ -26,6 +26,9 @@
 /// recorder screen. The open ticks the guest until the screen is pushed, so each leg checks its take on the step that
 /// started it; after that the guest runs on its own wake, the UI timer the app loop fires.
 
+#include "libdeluge/file_io.h"
+#include "modulation/action/action_type.h"
+#include "project/device_settings.h"
 #include "scenarios/follow_channel.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
@@ -79,6 +82,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unistd.h>
 #include <utility>
 #include <vector>

@@ -8,6 +8,8 @@
 /// plays the same steps over the same card, with ports that answer what the frozen case's legacy machines answered,
 /// and must show and do the same.
 
+#include "gui/l10n/language.h"
+#include "libdeluge/control_surface.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -24,26 +26,40 @@
 #include "gui/ui/load/song_browser_seams.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/song/song.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

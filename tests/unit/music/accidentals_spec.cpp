@@ -11,13 +11,15 @@
 #include "mock_panic.h"
 #include "support/printers/pitch_class_set_printer.h"
 
-#include <cppspec.hpp>
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 using namespace deluge::music::western;

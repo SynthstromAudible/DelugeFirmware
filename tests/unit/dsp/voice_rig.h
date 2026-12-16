@@ -11,12 +11,21 @@
 #pragma once
 
 #include "fake_voice_ports.h"
+#include "synth/matrix/matrix_block.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h"
 #include "synth/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
 #include "modulation/params/param.h"
+#include "synth/voice/voice_clock.h"
+#include "synth/voice/voice_inputs.h"
 
 #include <algorithm>
 #include <array>

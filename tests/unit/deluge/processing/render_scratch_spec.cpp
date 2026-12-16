@@ -4,10 +4,10 @@
 
 #include "board_config.h" // CACHE_LINE_SIZE
 
-#include "cppspec.hpp"
-
 #include <cstddef>
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 namespace {
 

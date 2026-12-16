@@ -1,17 +1,27 @@
+#include "argparse.hpp"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/lookup.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 #include "test_schemas.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
+#include <array>
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::serialization;
 using namespace deluge::serialization::schema;

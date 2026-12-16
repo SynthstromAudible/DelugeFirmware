@@ -1,11 +1,15 @@
 // tests/unit/deluge/storage/wave_table/audio_file_vector_spec.cpp
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_vector.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <utility>
+
+#include "cppspec.hpp"
 
 namespace {
 

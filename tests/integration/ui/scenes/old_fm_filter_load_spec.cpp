@@ -2,17 +2,20 @@
 /// @brief An FM sound saved before community 1.2.0 can carry filter modes that never rendered then: a load turns them
 /// off, in the record and in what the sound plays; a later save's filter modes are kept.
 
+#include "effects/state.h"
+#include "effects/words.h"
 #include "instruments/classic/state_access.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 
-#include "cppspec.hpp"
 #include "support/song_load.h"
-#include "support/spec_main.h"
 
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 using deluge::effects::HpfMode;

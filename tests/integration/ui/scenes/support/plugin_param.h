@@ -6,6 +6,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
 
 #include <cstdint>

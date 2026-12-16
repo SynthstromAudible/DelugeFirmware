@@ -20,23 +20,31 @@
 // within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
+#include "dsp/float/filter/svf.h"
+#include "dsp/float/osc/blep_oscillator.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/owned_pool.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
 
+#include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

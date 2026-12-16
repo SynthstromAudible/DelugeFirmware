@@ -2,10 +2,16 @@
 // effects by its slot, else the whole kit's, an audio track's or the master's chain; and a sidechain timing write
 // recomputes the reverb's, wherever it lands.
 
+#include "effects/words.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/fx/master_channel.h"
+#include "model/lane_owner.h"
+#include "project/fx_chain.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
@@ -23,13 +29,16 @@
 #include "support/printers/project_address_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::effects::HpfMode;

@@ -18,13 +18,20 @@
 // An MPE configuration message (RPN 6) received through the engine: it switches a zone on from off (fix 1), and a
 // zone change releases exactly the notes held on the channels whose owner changed, leaving or joining (fix 2).
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/midi_io.h"
+#include "midi/device.h"
+#include "midi/device_id.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/group_protocol.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
@@ -34,14 +41,16 @@
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "util/output_trace.h"
 
 #include "support/song_fixture.h"
 
+#include <cstdint>
+#include <utility>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-
-#include <cstdint>
 
 using namespace CppSpec;
 using deluge::midi::Message;

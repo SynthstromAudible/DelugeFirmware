@@ -1,25 +1,37 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/values.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/frame_context_printer.h"
 #include "support/printers/geometry_printer.h"
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <algorithm>
 #include <array>
 
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui;
 using deluge::ui::gfx::oled::FontId;

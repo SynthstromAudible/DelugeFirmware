@@ -17,7 +17,9 @@
 
 // The warp kernels against references in double, and each lane of a pack against the scalar kernel, bit for bit.
 
+#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/phase_warps.h"
@@ -25,10 +27,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

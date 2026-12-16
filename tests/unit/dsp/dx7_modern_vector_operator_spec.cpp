@@ -4,6 +4,7 @@
 // polynomial's constants.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/dx7/modern_vector_operator.h"
 #include "dsp/fixed/dx7/operator.h"
@@ -14,13 +15,13 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 namespace dp = dx7_asm_pin;

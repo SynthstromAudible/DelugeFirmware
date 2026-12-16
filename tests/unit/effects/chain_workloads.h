@@ -22,12 +22,18 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
+#include "effects/bitcrush.h"
 #include "effects/chain_core.h"
+#include "effects/delay.h"
 #include "effects/delay_arena.h"
 #include "effects/filter.h"
+#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
+#include "effects/words.h"
+#include "plugin/types/sync.h"
 #include "util/synth_noise.h"
 
 #include <array>

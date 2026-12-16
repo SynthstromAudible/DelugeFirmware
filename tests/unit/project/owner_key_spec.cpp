@@ -1,5 +1,6 @@
 // project::OwnerKey: an owner of params, with the clip whose override it is, as an address names it without its
 // param. The key the players' address index files each owner under.
+#include "plugin/types/param.h"
 #include "project/owner_key.h"
 
 #include <cstdint>
@@ -7,6 +8,9 @@
 #include <set>
 #include <vector>
 
+#include "project/param_address.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::OwnerId;

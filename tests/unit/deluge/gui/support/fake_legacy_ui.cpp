@@ -1,4 +1,6 @@
 #include "fake_legacy_ui.h"
+#include "board_layout.hpp"
+#include "hid/button.h"
 #include "midi/device.h"
 
 #include "definitions_cxx.hpp"
@@ -10,9 +12,20 @@
 #include "hid/buttons.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "util/misc.h"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <new>
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace AudioEngine {
 uint32_t audioSampleTimer = 0;

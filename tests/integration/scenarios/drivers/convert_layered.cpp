@@ -8,18 +8,22 @@
 //
 // Exit: 0 = converted; the load's Error otherwise; 255 = usage or IO.
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <optional>
 #include <string>

@@ -1,14 +1,18 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"
+#include "project/instrument_slot.h"
 #include "support/model_fixture.h"
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
 
 #include "instruments/classic/words.h"
 #include "support/record_state.h"
-#include <cppspec.hpp>
+#include <cstdint>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;
 using deluge::plugin::SettingContext;

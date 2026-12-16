@@ -1,8 +1,9 @@
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 
-#include <cppspec.hpp>
-
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::serialization;
 

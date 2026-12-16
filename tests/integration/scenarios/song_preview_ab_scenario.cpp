@@ -55,11 +55,18 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "board_layout.hpp"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/file_io.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "storage/preset_acquisition.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -94,11 +101,15 @@
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/arranger/arranger_scene.h" // the arranger's held track, which the audition pad's landing holds
-#include "ui/scenes/menu/menu_scene.h"         // the cartridge page the read lands on
-#include "ui/scenes/menu/nodes/nodes.h"        // nodes::dx_cartridge
-#include "ui/scenes/registry.h"                // menu_scene()
-#include "util/functions.h"                    // getInstrumentFolder, to pin kAcqDir against drift
-#include "util/menu_entry.h"                   // openMenu, the DX stage's door to the menu
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/menu_scene.h" // the cartridge page the read lands on
+#include "ui/scenes/menu/nodes/dx.h"
+#include "ui/scenes/menu/nodes/nodes.h" // nodes::dx_cartridge
+#include "ui/scenes/registry.h"         // menu_scene()
+#include "util/functions.h"             // getInstrumentFolder, to pin kAcqDir against drift
+#include "util/menu_entry.h"            // openMenu, the DX stage's door to the menu
 #include "util/string.h"
 
 #include <algorithm>
@@ -108,9 +119,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded

@@ -4,6 +4,16 @@
 ///        give them (a velocity set outright, a blurred square scaled so its highest takes the pad's velocity, a ramp
 ///        scaling each square to its step), each hold one undo step.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "model/model_stack.h"
+#include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "support/automation_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
@@ -15,10 +25,9 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
@@ -32,6 +41,9 @@
 #include <variant>
 #include <vector>
 
+#include "ui/scenes/services/auditions.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;

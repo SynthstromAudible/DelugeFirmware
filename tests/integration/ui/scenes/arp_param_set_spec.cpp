@@ -3,12 +3,15 @@
 // main collection; cloning and stealing carry the set; the bridge names it by ParamSpace::ARP on any owner.
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "project/owner_plugin.h"
 #include "project/param_address.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>

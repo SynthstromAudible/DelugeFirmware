@@ -3,47 +3,57 @@
 // curves wait dormant in the clip (saved as a1's absent route), duplicating, doubling and shifting the clip keep them,
 // and restoring the route plays them. A copy of a clip (an arrangement take's spare is one) holds its whole clip value.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/shift_clip.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/sink.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

@@ -21,14 +21,15 @@
 // on both x86 (SIMDe) and ARM/QEMU. (The raw-NEON reference here is the verbatim apply from the
 // legacy WaveTable::doRenderingLoop.)
 
+#include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
 #include <arm_neon.h>
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <random>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q16Vec;

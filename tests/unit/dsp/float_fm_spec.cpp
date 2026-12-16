@@ -20,18 +20,20 @@
 // nothing is a sine; every Poly lane equals its Mono; NaN settings clamp; digests pin the outputs.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/fm_pair.h"
 #include "dsp/float/osc/sine_pm.h"
 
 #include "float_kernel_records.h"
-#include "macro_spec_helpers.h"
 #include "reference_mi_macro.h"
 #include "spectrum.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -39,8 +41,10 @@
 #include <numbers>
 #include <vector>
 
+#include "macro_spec_helpers.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace ref = deluge::dsp::test::mi_macro_ref;

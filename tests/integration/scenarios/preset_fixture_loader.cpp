@@ -16,6 +16,8 @@
  */
 
 #include "scenarios/preset_fixture_loader.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
 #include "session_clips.h"
 #include "support/sound_fixtures.h"
@@ -32,6 +34,9 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "util/functions.h"
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
 namespace deluge::harness {
 

@@ -8,38 +8,47 @@
 /// param's address, and a feedback CC leaves the sample time it was sent at in `MidiFollow::timeLastCCSent`.
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/tree_load.h"
+#include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/plugin_id.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/mapping_table.h"
+#include "project/midi_settings.h"
+#include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -49,8 +58,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -58,9 +70,9 @@
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
-#include "cppspec.hpp"
-
 #include "processing/players/playing_value.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge;

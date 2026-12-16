@@ -1,12 +1,15 @@
 #include "dsp/core/concepts.h"
 #include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/noise/congruential_step.h"
 #include "dsp/fixed/noise/noise.h"
 #include "util/synth_noise.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

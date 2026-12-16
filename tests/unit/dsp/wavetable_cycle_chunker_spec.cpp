@@ -21,12 +21,13 @@
 // Dual-arch (x86 SIMDe + ARM/QEMU) via CTest — pure index logic, kept dual-arch for parity.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
 #include "raw_words.h"
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -35,6 +36,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;

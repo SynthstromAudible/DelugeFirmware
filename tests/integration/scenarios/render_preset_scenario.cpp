@@ -54,6 +54,12 @@
 ///   - `RP-SETTING block=<n> path=<p> value=<v>`: the setting changed (`RENDER_SETTING` only); a failure if refused.
 ///   - `RP-RESULT failures=<n>`.
 
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "model/edits/set_engine_setting.h"
+#include "model/project_bridge/slot_bridge.h"
+#include "project/instrument_slot.h"
 #include "scenarios/follow_channel.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -75,15 +81,20 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/slot_coherence.h"
+#include "synth/sources/source_state.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // The app's printf.h aliases printf to an implementation that writes through putchar_, which the Rust BSP builds do not
 // define; this harness links the Rust BSP, so the alias would leave every line below an undefined symbol.

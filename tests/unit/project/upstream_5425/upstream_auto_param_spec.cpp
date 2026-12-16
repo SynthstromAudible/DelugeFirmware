@@ -8,11 +8,12 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <cstdlib>
 #include <initializer_list>
 #include <limits>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

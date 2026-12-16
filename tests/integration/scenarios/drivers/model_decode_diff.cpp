@@ -27,6 +27,7 @@
 //
 // Exit: 0 = equal; 1 = load error; 2 = usage/IO; 3 = a record differs (printed).
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/deluge_synth.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -37,11 +38,24 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "plugin/plugin.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
+#include "project/codec.h"
+#include "project/doc_clip.h"
+#include "project/doc_output.h"
 #include "project/document.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
 #include "project/preset_document.h"
+#include "project/record_store.h"
+#include "project/song_codec.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "scenarios/drivers/tree_load.h"
 #include "serialization/tree.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_tree_deserializer.h"
@@ -53,6 +67,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <optional>
 #include <span>
@@ -60,6 +75,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 

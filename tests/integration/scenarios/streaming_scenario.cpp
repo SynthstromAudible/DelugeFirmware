@@ -22,12 +22,14 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/storage_manager.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -36,6 +38,7 @@
 #include <string>
 #include <strings.h> // strcasecmp
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <vector>
 

@@ -20,10 +20,10 @@
 
 #include "dsp/fixed/curves/quick_log.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::fixed::quick_log;
 

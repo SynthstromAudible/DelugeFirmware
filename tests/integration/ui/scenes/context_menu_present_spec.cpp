@@ -1,6 +1,7 @@
 /// @file
 /// @brief `context_menu::present_window`: a descriptor and its selection, as the window the view draws.
 
+#include "gui/l10n/language.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/context_menu/present_window.h"
 #include "ui/scenes/menu/context.h"
@@ -8,14 +9,16 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "ui/widgets/oled/popup.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

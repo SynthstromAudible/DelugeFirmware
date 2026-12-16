@@ -1,5 +1,7 @@
 #include "serialization/value.h"
 #include "support/printers/value_printer.h"
+#include <cstddef>
+
 #include <cppspec.hpp>
 
 // clang-format off

@@ -1,14 +1,20 @@
 #include "ui/views/oled/detail/layout.h"
 #include "ui/views/oled/editing.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/peaks.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/meters.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

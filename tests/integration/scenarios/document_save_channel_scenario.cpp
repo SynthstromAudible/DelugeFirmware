@@ -38,6 +38,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -58,12 +60,18 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "util/functions.h"
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded

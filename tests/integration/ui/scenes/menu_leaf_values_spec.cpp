@@ -19,21 +19,50 @@
 /// @brief A value leaf opened full-screen: where its cursor starts, how a turn moves it, and what it draws -- each
 ///        of main's value rules, pinned against `main`'s own numbers.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "plugin/types/display_mapping.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_dx7.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/surface_present.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 #include "base/notify/dirty_set.h"
@@ -57,16 +86,19 @@
 #include "support/mocks/fake_surfaces.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

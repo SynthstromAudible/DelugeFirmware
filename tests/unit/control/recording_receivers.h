@@ -17,7 +17,11 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "control/midi_dispatch.h"
+#include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_settings.h"
 
 #include <algorithm>
 #include <array>

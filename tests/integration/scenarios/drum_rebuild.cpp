@@ -17,7 +17,10 @@
 
 #include "scenarios/drum_rebuild.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/drum_build.h"
@@ -29,8 +32,11 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
+#include "project/topology/ids.h"
 #include "util/synth_noise.h"
 
+#include <cstdint>
+#include <expected>
 #include <utility>
 #include <vector>
 

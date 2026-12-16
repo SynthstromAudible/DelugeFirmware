@@ -3,20 +3,34 @@
 // over one block, and the chain rings on while any slot does.
 
 #include "effects/slot_chain.h"
+#include "effects/slot_state.h"
 #include "plugin/clap/effect_host.h"
+#include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 
 #include "../plugin/effect_fixtures.h"
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <clap/host.h>
+#include <clap/plugin.h>
+#include <clap/version.h>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
+#include <span>
 #include <string_view>
+#include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

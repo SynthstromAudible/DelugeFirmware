@@ -28,8 +28,10 @@
 //
 // Exit: 0 agree; 1 load failure; 2 usage/IO; 3 a sound differs (its name and the first differing path are printed).
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/composed_state.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "memory/general_memory_allocator.h"
 #include "model/drum/drum.h"
@@ -39,6 +41,7 @@
 #include "model/output.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
+#include "plugin/plugin.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -47,11 +50,13 @@
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "serialization/write_json.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>

@@ -19,15 +19,20 @@
 ///   * the shape: each root and custom root has the child count main's note editors have (4, 4, 9, 9);
 ///   * `validate_tree` over `kAllRoots` reports nothing about any node this file declares.
 ///
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/validate.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -43,11 +48,11 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
-#include "support/matchers/value_matchers.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -58,6 +63,9 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::project::Iterance;

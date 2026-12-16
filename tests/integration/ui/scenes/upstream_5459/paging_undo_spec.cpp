@@ -3,17 +3,24 @@
 ///        2516a216c): each page drawn and shown apart, zooming out, pad selection's cursor through a scroll, a page
 ///        copied onto another, and each edit and length change undone and redone.
 
-#include "upstream_5459/main_editor.h"
-
-#include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "model/song/song.h"
+#include "support/automation_view_check.h"
+#include "support/popup_capture.h"
+#include "ui/scenes/automation/automation_scene.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "support/automation_ledger.h"
+#include "upstream_5459/main_editor.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

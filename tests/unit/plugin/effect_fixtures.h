@@ -18,6 +18,12 @@
 #pragma once
 
 #include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
@@ -33,6 +39,7 @@
 #include <numbers>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 /// @file

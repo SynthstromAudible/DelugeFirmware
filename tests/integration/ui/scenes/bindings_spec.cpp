@@ -1,7 +1,14 @@
 /// @file
 /// @brief Spec for `menu::bindings`: read/write/range/names/learn against a REAL model.
 
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "instruments/classic/params.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
 #include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"
 
@@ -23,12 +30,17 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+#include "ui/shell/profile.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

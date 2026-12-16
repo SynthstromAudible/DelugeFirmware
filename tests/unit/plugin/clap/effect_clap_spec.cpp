@@ -2,21 +2,35 @@
 // extension, and no note port; Hosted drives it in place; its memory reaches the host through an EffectHost.
 
 #include "plugin/clap/effect_host.h"
+#include "plugin/clap/ext/budget.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 
 #include "../effect_fixtures.h"
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
 
+#include <algorithm>
+#include <clap/audio-buffer.h>
+#include <clap/events.h>
 #include <clap/ext/audio-ports.h>
 #include <clap/ext/note-ports.h>
 #include <clap/ext/tail.h>
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <clap/plugin.h>
+#include <clap/process.h>
+#include <clap/version.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

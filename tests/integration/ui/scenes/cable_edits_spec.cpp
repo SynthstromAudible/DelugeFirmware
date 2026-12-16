@@ -3,6 +3,7 @@
 // record and is not an undo step, as legacy's polarity switch is not; a full cable set refuses a new cable; and the
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -30,6 +31,7 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -37,19 +39,26 @@
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/param_automation.h"
+#include "storage/document_format.h"
 #include "support/cable_invariant.h"
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
+#include "synth/modulation/cable.h"
 
-#include "support/spec_main.h"
-
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

@@ -19,6 +19,7 @@
 #pragma once
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/types.h"

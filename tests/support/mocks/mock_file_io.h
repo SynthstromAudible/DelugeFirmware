@@ -1,6 +1,8 @@
 // tests/support/mocks/mock_file_io.h
 #pragma once
 
+#include "libdeluge/types.h"
+#include <cstdint>
 extern "C" {
 #include "libdeluge/file_io.h"
 }

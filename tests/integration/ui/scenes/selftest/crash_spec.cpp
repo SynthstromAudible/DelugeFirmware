@@ -16,6 +16,7 @@
  */
 
 /// The scenes_spec runner's own check: a file that crashes the process cannot be reported as passing.
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 describe selftest_crash(

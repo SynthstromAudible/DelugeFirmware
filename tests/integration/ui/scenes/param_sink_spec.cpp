@@ -3,12 +3,24 @@
 // drum with a row; it sends MIDI-follow feedback as legacy's param items do; and the fact gives the value the param
 // plays where automation moves it.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "model/project_bridge/owner_plugin.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
+#include "project/clip_address.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
@@ -43,14 +55,15 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using bind::Addresses;

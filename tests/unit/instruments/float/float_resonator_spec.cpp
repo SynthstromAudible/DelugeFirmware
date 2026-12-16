@@ -22,21 +22,34 @@
 #include "instruments/float/rows/resonator_row.h"
 #include "instruments/float/rows/warp_row.h"
 
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "serialization/tree.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/resonator_stage.h"
+#include "synth/pool/resonator_voice.h"
+#include "synth/pool/tone.h"
 #include "test_host.h"
 
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
+#include <cppspec.hpp>
 
 namespace {
 

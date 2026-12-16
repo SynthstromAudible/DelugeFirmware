@@ -1,13 +1,17 @@
 #include "effect_test_states.h"
 #include "effects/chain.h"
+#include "effects/codec.h"
+#include "effects/state.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "support/printers/chain_view_printer.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using namespace deluge::effects::testing;

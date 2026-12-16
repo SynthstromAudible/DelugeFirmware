@@ -1,10 +1,20 @@
 #include "codec_support.h"
+#include "music/scales.h"
+#include "plugin/types/sync.h"
+#include "project/codec.h"
+#include "project/groove.h"
+#include "project/reverb_settings.h"
+#include "project/scale_settings.h"
 #include "project/song_codec.h"
+#include "project/transport.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/groove_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
+
+#include <cstdint>
 
 #include <cppspec.hpp>
 

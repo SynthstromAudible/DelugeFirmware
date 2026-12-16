@@ -4,6 +4,8 @@
 // record, a turn while recording records automation, and an address naming nothing is refused. Their undo steps are
 // edit-substrate's (an Action opens only with a UI on the hierarchy).
 
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -14,10 +16,13 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -38,15 +43,18 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 
+#include "project/param_automation.h"
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include "synth/modulation/cable.h"
 
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

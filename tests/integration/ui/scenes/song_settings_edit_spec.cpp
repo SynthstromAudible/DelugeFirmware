@@ -2,17 +2,23 @@
 /// @brief `SetSetting` over a booted song: each setting group's Edit writes its record, then projects it onto the
 ///        engine object, and the `*SettingFor` helpers reach an owner outside the song through its setter alone.
 
+#include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "extern.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/arp_setting_for.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/cv_instrument.h"
@@ -21,14 +27,22 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/song.h"
+#include "modulation/arpeggiator.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/sync.h"
+#include "plugin/types/setting.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/groove.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/reverb_settings.h"
 #include "project/setting_group.h"
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
+#include "storage/storage_manager.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -45,12 +59,18 @@
 #include "support/printers/groove_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

@@ -4,6 +4,16 @@
 // setting the knob edits instead.
 
 #include "board_controls.hpp"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/lane_owner.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
 #include "model/clip/audio_clip.h"
@@ -22,6 +32,8 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/target.h"
 #include "util/functions.h"
 
 #include "support/main_numbering.h"
@@ -31,15 +43,16 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/row_stack.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

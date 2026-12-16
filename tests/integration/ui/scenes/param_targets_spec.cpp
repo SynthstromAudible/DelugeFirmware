@@ -3,6 +3,8 @@
 // kit row), and an oscillator's pulse width only for a type that has one.
 
 #include "gui/ui/menu_view_of.h"
+#include "processing/sound/sound.h"
+#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
@@ -16,9 +18,9 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

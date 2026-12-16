@@ -19,12 +19,12 @@
 // the scalar loop does, reads a dirty line as silence, glides, clamps its pitch and its settings, and stays bounded.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/physical/bowed_string.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -33,6 +33,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

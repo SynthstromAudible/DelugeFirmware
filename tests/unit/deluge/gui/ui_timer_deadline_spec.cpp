@@ -1,6 +1,8 @@
 // tests/unit/deluge/gui/ui_timer_deadline_spec.cpp
 #include "gui/ui_timer_manager.h"
 
+#include "runtime/app_loop.h"
+
 #include "cppspec.hpp"
 
 using deluge::runtime::Micros;

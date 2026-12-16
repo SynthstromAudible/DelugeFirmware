@@ -4,6 +4,7 @@
 /// @brief Where a button sits on the board's matrix, for specs that press it as the hardware would.
 
 #include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 
 #include <cstddef>

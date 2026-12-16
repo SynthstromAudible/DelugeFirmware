@@ -1,15 +1,38 @@
 #include "codec_support.h"
 #include "instrument_test_plugins.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
+#include "project/codec.h"
+#include "project/cv_mode.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
+#include "project/launch_style.h"
+#include "project/midi_channels.h"
+#include "project/parts.h"
+#include "project/sequence_direction.h"
 #include "project/structure_codec.h"
+#include "project/topology/ids.h"
+#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/doc_output_printer.h"
 #include "support/printers/project_result_printer.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::project::test::both_shapes;

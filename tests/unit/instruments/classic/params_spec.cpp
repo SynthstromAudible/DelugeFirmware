@@ -1,10 +1,15 @@
+#include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "support/printers/runtime_slot_printer.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <optional>
@@ -14,6 +19,8 @@
 #include <utility>
 
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;

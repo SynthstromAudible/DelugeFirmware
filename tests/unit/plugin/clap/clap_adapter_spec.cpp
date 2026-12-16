@@ -1,25 +1,40 @@
 // The CLAP adapter: an instrument made a clap_plugin_t gets CLAP's events as ours, blocks split to its piece, its
 // note ends back as CLAP's, its params, memory and budget served; Hosted drives it with our events.
 
+#include "plugin/clap/clap_host.h"
+#include "plugin/clap/convert.h"
+#include "plugin/clap/ext/budget.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
 #include "plugin/resource_service.h"
 
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
 #include "test_clap_host.h"
 
+#include <clap/audio-buffer.h>
 #include <clap/events.h>
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <clap/plugin.h>
+#include <clap/process.h>
+#include <clap/stream.h>
+#include <clap/version.h>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

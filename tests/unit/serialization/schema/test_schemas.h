@@ -4,10 +4,14 @@
 /// @brief Records covering every shape a schema has, for the generic walk's specs.
 
 #include "serialization/schema/containers.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/extras.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/plugin_node.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <array>
 #include <cstdint>
@@ -15,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 

@@ -24,11 +24,11 @@
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::kLinearTableInterpolator;

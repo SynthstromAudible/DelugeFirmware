@@ -1,11 +1,13 @@
 // tests/unit/deluge/io/stream_spec.cpp
+#include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/channel.h"
+#include "libdeluge/stream_io.h"
 #include "mock_stream_io.h"
 
-#include "cppspec.hpp"
-
 #include <string>
+
+#include "cppspec.hpp"
 
 // clang-format off
 describe stream("deluge::io::Stream", $ {

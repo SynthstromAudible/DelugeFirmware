@@ -15,8 +15,12 @@
 #include "processing/players/player_commands.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
+#include "project/node_state.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
 #include "support/lane_values.h"

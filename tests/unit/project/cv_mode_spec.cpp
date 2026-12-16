@@ -1,10 +1,10 @@
 #include "project/cv_mode.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::project::CVMode;
 

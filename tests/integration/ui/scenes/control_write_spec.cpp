@@ -2,6 +2,7 @@
 // edits (control_layer) and applies that layer's edit — the track's baseline under Track Link, the region a held pad
 // or a mod region covers, a take while the clip records, the lane's value otherwise.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -12,9 +13,12 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/param.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
@@ -27,9 +31,7 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +39,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

@@ -1,8 +1,13 @@
-#include "cppspec.hpp"
+#include "argparse.hpp"
 #include "harness/snapshot.h"
 #include "harness/ui_script.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <string>
+
+#include "cppspec.hpp"
 using namespace deluge::harness;
 // clang-format off
 describe ui_script("harness::ui_script", $ {

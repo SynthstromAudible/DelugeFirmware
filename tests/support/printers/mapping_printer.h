@@ -18,12 +18,15 @@
 #pragma once
 
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/param_target_printer.h"
 
 #include <format>
 #include <ostream>
+#include <string>
 #include <utility>
 #include <variant>
 

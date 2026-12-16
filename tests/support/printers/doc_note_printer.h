@@ -19,6 +19,7 @@
 
 #include "project/doc_note.h"
 
+#include <ios>
 #include <ostream>
 
 /// @file

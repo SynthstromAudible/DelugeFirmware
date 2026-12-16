@@ -2,8 +2,12 @@
 #include "hid/encoders.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <vector>
+
+#include "ui/widgets/core/encoder_acceleration.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

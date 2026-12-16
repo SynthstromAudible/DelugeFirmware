@@ -3,6 +3,8 @@
 ///        tempo grab, the clear, the trim arm, the scroll lock, the bars-and-beats popup, the navigation it opens on,
 ///        what it does with no ports installed, and the waveform it reads and paints.
 
+#include "project/clip_address.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -10,11 +12,24 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/song.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
+#include "ui/views/grid/audio_clip.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/clip_name.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/waveform.h"
 
 #include "fakes.h"
@@ -22,16 +37,16 @@
 #include "support/printers/transport_action_printer.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::ClipAddress;

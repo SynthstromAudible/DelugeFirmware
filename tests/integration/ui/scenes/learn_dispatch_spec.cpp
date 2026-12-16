@@ -9,6 +9,7 @@
 ///   nothing (the message plays); in learn mode, MIDI learn for a note-on, a program change and a CC, and the
 ///   message is used up; a pitch bend is never used.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -16,8 +17,10 @@
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
+#include "midi/protocol/expression_config.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/device_settings.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
@@ -25,10 +28,13 @@
 
 #include "support/song_fixture.h"
 
+#include "util/misc.h"
+
+#include <cstdint>
+#include <optional>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-
-#include <optional>
 
 using namespace CppSpec;
 

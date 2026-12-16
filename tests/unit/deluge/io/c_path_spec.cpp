@@ -2,6 +2,9 @@
 
 #include <cstring>
 #include <string>
+#include <string_view>
+
+#include "libdeluge/channel.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

@@ -1,12 +1,16 @@
 #include "model_hooks_for_tests.h"
 #include "project/lane_play.h"
 #include "project/lane_view.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
+
+#include <cppspec.hpp>
 
 using deluge::project::base_value;
 using deluge::project::DocAutoParam;

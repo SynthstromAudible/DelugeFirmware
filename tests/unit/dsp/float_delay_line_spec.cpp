@@ -19,19 +19,23 @@
 // layouts, against stmlib's DelayLine reimplemented here, and every pack lane equal to the scalar line bit for bit.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

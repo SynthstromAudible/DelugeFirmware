@@ -22,6 +22,7 @@
 // preset that does not settle. PRESET_JSON_OUT=<path> also writes the preset, loaded, as a JSON preset stamped with
 // this firmware's version.
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/instrument.h"
@@ -31,6 +32,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

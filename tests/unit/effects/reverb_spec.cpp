@@ -18,9 +18,15 @@
 // The reverb component (effects/reverb.h) against the reverb reference: every workload, the model hand-over,
 // settings publication, and which model renders.
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/reverb.h"
 
 #include "dsp/core/stereo_sample.h"
+#include "effects/sidechain.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "raw_frame.h"
 #include "reference_reverb.h"
 #include "reverb_kernel_views.h"
 #include "reverb_workload_records.h"
@@ -30,14 +36,16 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 namespace rw = reverb_workloads;

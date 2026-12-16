@@ -1,12 +1,17 @@
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
 #include "serialization/schema/extras.h"
+#include "serialization/value.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <initializer_list>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;
@@ -325,9 +330,5 @@ describe main_keys("main's keys next does not read", ${
 		});
 	});
 });
-
-
-
-
 
 CPPSPEC_SPEC(main_keys)

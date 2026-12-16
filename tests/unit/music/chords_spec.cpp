@@ -1,5 +1,8 @@
 #include "music/western/chords.h"
 
+#include <cstdint>
+#include <optional>
+
 #include <cppspec.hpp>
 
 using namespace deluge::music;

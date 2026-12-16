@@ -6,14 +6,18 @@
 ///        breakpoint pad is asked over. The spec and the menu oracle freezer share them.
 
 #include "gui/ui/root_ui.h"
+#include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
+#include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "project/keyboard_state.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
 
 #include "model/song/song.h"
 #include "processing/dx7/dx_patch.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 

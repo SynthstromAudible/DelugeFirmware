@@ -7,7 +7,13 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/display/display.h"
+#include "libdeluge/control_surface.h"
+#include "project/keyboard_state.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -17,10 +23,14 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
 #include "gui/ui/shell_host/shell_host.h"
@@ -46,6 +56,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>

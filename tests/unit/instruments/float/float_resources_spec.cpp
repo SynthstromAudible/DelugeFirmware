@@ -1,20 +1,38 @@
 // The float instrument's wavetables: leased by path, silent until the host's view is ready, held as long as the
 // generation that leased them, and released when it is freed.
 
+#include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
+#include "instruments/float/codec.h"
+#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/generation.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
 #include "synth/pool/owned_pool.h"
 
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_voice.h"
 #include "test_host.h"
 
-#include <cppspec.hpp>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "float_wavetable_tables.h"
+
+#include <cppspec.hpp>
 
 namespace {
 

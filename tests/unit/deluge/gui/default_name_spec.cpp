@@ -1,9 +1,11 @@
 #include "gui/ui/browser/default_name.h"
 #include "util/name_compare.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"

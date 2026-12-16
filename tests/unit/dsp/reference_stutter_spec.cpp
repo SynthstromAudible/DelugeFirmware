@@ -18,17 +18,20 @@
 // The stutter reference (reference_stutter.h) over every workload (stutter_workloads.h): its records, that the
 // workloads reach every mode, and that it reads no storage it has not written.
 
+#include "raw_frame.h"
 #include "reference_stutter.h"
 #include "stutter_workload_records.h"
 #include "stutter_workloads.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

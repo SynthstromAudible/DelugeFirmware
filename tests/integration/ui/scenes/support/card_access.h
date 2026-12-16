@@ -15,6 +15,7 @@
 ///          at the top, not with `tests/support/spec_main.h` at the bottom.
 
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "processing/engines/audio_engine.h"
 
 #include <algorithm>
@@ -24,6 +25,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace deluge::ui::scenes::spec {

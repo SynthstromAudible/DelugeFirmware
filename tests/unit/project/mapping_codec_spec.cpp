@@ -24,14 +24,21 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_codec.h"
 #include "project/mapping_table.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "support/printers/mapping_printer.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::instruments::classic::PatchSource;

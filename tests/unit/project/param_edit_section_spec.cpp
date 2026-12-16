@@ -1,14 +1,20 @@
 #include "model_hooks_for_tests.h"
 #include "project/backed_params.h"
 #include "project/clip_params.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 namespace test = deluge::project::test;

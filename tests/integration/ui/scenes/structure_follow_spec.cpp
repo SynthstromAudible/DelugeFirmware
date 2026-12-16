@@ -19,6 +19,7 @@
 /// @brief The one structure-follow step (P5-4a2c3b3): a structural model edit marks its owner in its own song, and the
 /// publish has the marked set rebuild from the model's list.
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/song/song.h"
@@ -26,12 +27,15 @@
 #include "modulation/params/param.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "support/cable_invariant.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include "synth/modulation/cable.h"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

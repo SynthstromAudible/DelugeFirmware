@@ -26,8 +26,10 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/app.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -37,8 +39,11 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
+#include "modulation/arpeggiator.h"
 #include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/voice_budget.h"
+#include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/voice_pins_records.h"
@@ -51,10 +56,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <span>
 #include <string>

@@ -1,11 +1,13 @@
 /// @file
 /// @brief A step holds the owner records its edits replace, as pairs of versions, and undoes them part by part.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
@@ -17,15 +19,26 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/cv_mode.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/parts.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>

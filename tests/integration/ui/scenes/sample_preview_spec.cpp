@@ -6,6 +6,8 @@
 // supersede legs.
 
 #include "gui/ui/browser/sample_preview.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
 #include "processing/players/playing_value.h"
 #include "support/param_values.h"
 
@@ -22,13 +24,14 @@
 #include "support/card_access.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "model/model_stack.h"
 #include "processing/players/player_commands.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::gui::ui::PreviewSound;
 using deluge::gui::ui::SamplePreviewer;

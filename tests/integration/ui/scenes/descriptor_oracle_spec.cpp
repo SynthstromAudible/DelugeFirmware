@@ -21,11 +21,32 @@
 /// clip and the song), a row applies exactly where one of its items was shown, an item being shown when it and every
 /// submenu over it in the root the editor opens there was relevant.
 
-#include "support/descriptor_fixtures.h"
+#include "effects/settings.h"
+#include "instruments/classic/settings.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/setting.h"
+#include "processing/engines/audio_engine.h"
+#include "project/setting_group.h"
 #include "support/menu_engine.h"
+#include "support/oracle_table.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "support/descriptor_cases.h"
+#include "support/descriptor_fixtures.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

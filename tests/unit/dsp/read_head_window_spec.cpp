@@ -19,17 +19,21 @@
 // records (R1 to R6), and by hand: a frame straddling two chunks, a level copy at its chunk's end, R1's and R2's
 // quirks and the walk's bound.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <variant>
 #include <vector>
 
 #include "read_head_chunks.h"
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;

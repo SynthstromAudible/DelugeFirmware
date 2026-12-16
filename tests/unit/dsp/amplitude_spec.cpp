@@ -23,12 +23,14 @@
 // function (which rounds the block up to whole vectors) at -m32 and -m64.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/fixed_point_neon.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "raw_words.h"
 #include <arm_neon.h>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -36,6 +38,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace reference {
 // A raw-Argon reference of Amplitude (q31 spelt int32_t): the typed VCA must match it bit for bit.

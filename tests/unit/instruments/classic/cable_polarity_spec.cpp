@@ -1,8 +1,8 @@
 #include "instruments/classic/cables.h"
 
-#include <cppspec.hpp>
-
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

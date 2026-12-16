@@ -20,6 +20,7 @@
 // loops on real presets is the golden harness's job; here we pin the per-sample kernels.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/waves.h" // square, triangle_half_scale
 #include "dsp/fixed/osc/crude_oscillators.h"
@@ -27,12 +28,12 @@
 #include "dsp/fixed/vca/crude_amplitude.h"
 #include "raw_words.h"
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Phasor;

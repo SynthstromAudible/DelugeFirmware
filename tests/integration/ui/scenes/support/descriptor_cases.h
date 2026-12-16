@@ -7,11 +7,19 @@
 ///
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
+#include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "effects/settings.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/words.h"
+#include "model/lane_owner.h"
+#include "modulation/sync.h"
 #include "plugin/types/arp.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
 
 #include "gui/l10n/l10n.h"
@@ -37,6 +45,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
+#include "serialization/value.h"
 #include "ui/scenes/menu/context.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -44,10 +53,10 @@
 #include "support/oracle_table.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -57,10 +66,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

@@ -7,20 +7,33 @@
 #include "plugin/clap/ext/resources.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
+#include <algorithm>
 #include <clap/ext/params.h>
 #include <clap/host.h>
+#include <clap/id.h>
+#include <clap/plugin.h>
 #include <clap/version.h>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <map>
 #include <new>
 #include <optional>
+#include <span>
 #include <string>
+#include <tuple>
+#include <variant>
 #include <vector>
 
 namespace spec_clap {

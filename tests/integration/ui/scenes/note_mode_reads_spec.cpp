@@ -18,13 +18,25 @@
 /// (its arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a playback-state
 /// edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/playback_mode.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "util/note_editor_open.h"
 
 #include "base/notify/notice_queue.h"
@@ -68,14 +80,15 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::Iterance;

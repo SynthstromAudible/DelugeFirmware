@@ -28,11 +28,26 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "dsp/core/fixed_point.h"
+#include "effects/chain_core.h"
+#include "extern.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/reversible_edit.h"
+#include "model/fx/chain_conversions.h"
+#include "model/fx/effects_binding.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_change.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "project/param_layers.h"
+#include "project/topology/ids.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -108,19 +123,25 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
+#include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <new>
+#include <optional>
+#include <string>
 #include <tuple>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 extern void setUIForLoadedSong(Song* song);

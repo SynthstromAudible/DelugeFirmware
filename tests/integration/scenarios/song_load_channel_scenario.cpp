@@ -45,6 +45,9 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
+#include "runtime/app_loop.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -77,11 +80,13 @@
 #include "scenarios/guest_drive.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/directory_open.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include <cstdint>
 #include <cstdio>
 #include <string>
 

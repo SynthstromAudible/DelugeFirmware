@@ -44,6 +44,9 @@
 ///     `{Lower = 0, Upper = 1}` to match, so both levels name the same physical knob the same way.
 ///   - no `lock` / `notice` lines: neither fact reaches the BSP.
 
+#include "harness/level3/host_script_tables.h"
+#include "libdeluge/control_surface.h"
+#include <stdint.h>
 #define _POSIX_C_SOURCE 200809L // mkdir, strdup-free POSIX subset
 
 #include "host_script.h"

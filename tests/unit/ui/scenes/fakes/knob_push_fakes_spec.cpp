@@ -3,6 +3,13 @@
 ///        effects and the alternative delay knobs come through the ports the gesture names, and with none the push
 ///        reads a new chain's effects and the normal delay knobs.
 
+#include "effects/words.h"
+#include "gui/l10n/language.h"
+#include "plugin/state_handle.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "board_controls.hpp"
@@ -20,11 +27,10 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::KnobFocus;

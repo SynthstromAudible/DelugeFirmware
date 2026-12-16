@@ -12,6 +12,9 @@
 /// legacy's UI stack while the scene is up. UI timers never fire in this harness, so the side drives what they would:
 /// the instrument load's job after every step, and the long-press deadline where a case holds a button.
 
+#include "board_layout.hpp"
+#include "gui/l10n/language.h"
+#include "libdeluge/control_surface.h"
 #include "model/project_bridge/param_held.h"
 #include "project/lane_write_scope.h"
 #include "support/board_buttons.h"
@@ -49,28 +52,40 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/effects.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

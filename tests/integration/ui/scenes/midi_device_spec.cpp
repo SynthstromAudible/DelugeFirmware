@@ -24,12 +24,29 @@
 ///     state string with the frozen one: the port is compared with main's answer, not with a restatement of its own
 ///     rule.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
+#include "io/midi/learned_midi.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "midi/device_id.h"
+#include "midi/endpoint.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "support/spec_device.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -43,7 +60,10 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/l10n/l10n.h"
@@ -58,6 +78,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "ui/widgets/core/style.h"
 #include "util/sound_menu_open.h"
 
 #include "support/global_guest_menu.h"
@@ -68,12 +89,10 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
 #include <algorithm>
@@ -88,7 +107,10 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

@@ -1,10 +1,17 @@
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/services/auditions.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <optional>
 #include <string>
 
+#include "ui/scenes/services/note_edit_session.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::services;

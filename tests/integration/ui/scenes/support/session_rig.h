@@ -9,8 +9,13 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/arranger_root.h"
+#include "hid/display/display.h"
+#include "libdeluge/control_surface.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -24,10 +29,14 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
 #include "gui/ui/shell_host/session_model.h"
@@ -60,6 +69,8 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -67,7 +78,9 @@
 #include <cstring>
 #include <format>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 

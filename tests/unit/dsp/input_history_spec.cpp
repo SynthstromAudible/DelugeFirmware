@@ -20,14 +20,18 @@
 // and the count after every block, the moving averages and the written test, for each channel and block length, and
 // LiveInput's once-per-block ingest and its restart when blocks are missed.
 
+#include "board_config.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 
-#include <cppspec.hpp>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -35,7 +39,10 @@
 #include <type_traits>
 #include <utility>
 
+#include "synth/sources/input/live/live_inputs.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace pw = pitch_shift_workloads;

@@ -5,6 +5,7 @@
 ///        audio clip recording from a specific track in a song of four outputs, a MIDI clip, and the walks and cases
 ///        both the spec and the menu oracle freezer run.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"

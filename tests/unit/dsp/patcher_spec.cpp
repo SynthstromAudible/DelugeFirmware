@@ -9,18 +9,21 @@
 // draw from; and the frozen reference patcher (tests/unit/dsp/reference_patcher.*) the matrix is compared
 // against.
 
+#include "definitions_cxx.hpp"
+#include "modulation/params/param.h"
 #include "patch_cases.h"
 
 #include "raw_matrix.h"
 #include "raw_words.h"
+#include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <memory>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

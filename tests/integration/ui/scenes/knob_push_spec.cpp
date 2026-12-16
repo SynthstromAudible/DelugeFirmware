@@ -5,9 +5,25 @@
 // engine showed it.
 
 #include "arp/params.h"
+#include "board_config.h"
 #include "board_controls.hpp"
+#include "board_layout.hpp"
+#include "effects/state.h"
 #include "gui/l10n/param_names.h"
+#include "instruments/classic/sound_state.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/song.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "gui/ui/shell_host/host_ports.h"
@@ -38,20 +54,25 @@
 #include "support/recorded_knob_pushes.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "instruments/classic/state_access.h"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];

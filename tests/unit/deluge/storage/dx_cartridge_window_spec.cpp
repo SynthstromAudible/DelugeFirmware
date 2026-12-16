@@ -24,6 +24,7 @@
 /// This drives the REAL parser, not a restatement of it, because the interesting question is what
 /// `DX7Cartridge::load` does with the truncation rather than what arithmetic says about 4104 > 4096.
 
+#include "gui/l10n/strings.h"
 #include "storage/DX7Cartridge.h"
 
 #include <algorithm>

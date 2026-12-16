@@ -12,9 +12,19 @@
 /// the views, so the legacy images are the goldens: frozen under
 /// `tests/golden/ui/instrument_clip_oracle/note_grid_legacy_spec.tsv` (`support/legacy_answers.h`).
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "music/key.h"
+#include "project/clip_address.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "storage/flash_storage.h"
 #include "support/clip_note_rig.h"
 #include "support/legacy_answers.h"
 #include "support/note_edit_rig.h"
+#include "support/session_rig.h"
+#include "ui/gfx/grid/rgb.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/colour/pad_colour.h"
@@ -49,12 +59,11 @@
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -64,6 +73,7 @@
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live

@@ -12,17 +12,23 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound_drum.h"
 
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "util/misc.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

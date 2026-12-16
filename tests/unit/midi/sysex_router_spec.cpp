@@ -17,11 +17,15 @@
 
 #include "midi/protocol/sysex_router.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <utility>
 #include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

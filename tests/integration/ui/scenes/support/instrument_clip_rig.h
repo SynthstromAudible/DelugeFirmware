@@ -7,12 +7,21 @@
 /// repaint digest, the LEDs), then the clip view's state (`view_digest`: scroll, scale mode, root and scale, each row's
 /// colour offset and kit row), then the notes the case has added to the clip so far (`note_log`), exact to the tick.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/session_rig.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/root_knobs.h"
@@ -40,6 +49,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>

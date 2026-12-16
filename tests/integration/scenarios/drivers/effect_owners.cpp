@@ -14,28 +14,38 @@
 //     would read freed memory, and that is fatal here
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/chain.h"
 #include "effects/state.h"
+#include "effects/words.h"
 #include "memory/general_memory_allocator.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/sync.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/fx_chain.h"
+#include "project/setting_group.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/gold_knob_gestures.h"
 #include "scenarios/slot_coherence.h"
 #include "storage/storage_manager.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/target.h"
 #include "util/functions.h"
 
 #include "model/mod_controllable/filters/filter_config.h"
+#include <cstdint>
 #include <cstdio>
 #include <new>
+#include <optional>
 #include <span>
 #include <string>
 

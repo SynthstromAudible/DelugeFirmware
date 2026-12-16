@@ -1,8 +1,8 @@
 #include "project/keyboard_state.h"
 
-#include <cppspec.hpp>
-
 #include <type_traits>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

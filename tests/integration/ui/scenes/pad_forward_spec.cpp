@@ -28,6 +28,8 @@
 /// `Scene::grid_pad_claim()`: that question is asked by this function's caller, before `forwardGridPad` is ever
 /// reached.
 
+#include "board_layout.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -35,10 +37,12 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/views/arranger_view.h"
+#include "hid/button.h"
 #include "hid/led/indicator_leds.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_drum.h"
 
 #include "definitions_cxx.hpp" // kDisplayWidth
@@ -54,6 +58,10 @@
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -67,8 +75,18 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -87,14 +105,20 @@
 #include "util/menu_entry.h"        // openMenuAtShortcut
 #include "util/sound_menu_open.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "ui/scenes/session/session_scene.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

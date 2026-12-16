@@ -4,6 +4,7 @@
 /// @brief The song-building and transport helpers the learned-dispatch specs share: outputs with clips, a kit's rows,
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -20,6 +21,7 @@
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
+#include <cstdint>
 
 namespace deluge::ui::scenes::spec::learned {
 

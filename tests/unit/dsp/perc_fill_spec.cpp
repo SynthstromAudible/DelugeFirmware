@@ -21,13 +21,14 @@
 
 #include "synth/sources/sample/perc_fill.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;

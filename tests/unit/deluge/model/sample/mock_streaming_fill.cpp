@@ -1,4 +1,7 @@
 #include "mock_streaming_fill.h"
+#include "libdeluge/types.h"
+#include "storage/audio/stream/chunk_residency.h"
+#include <cstdint>
 
 // Trivial, never-actually-exercised bodies -- see mock_streaming_fill.h's own doc for why the link
 // needs them at all even though this spec's one scenario (an asset with no registered

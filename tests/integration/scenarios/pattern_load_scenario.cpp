@@ -54,8 +54,10 @@
 #include "playback/playback_handler.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "util/string.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>

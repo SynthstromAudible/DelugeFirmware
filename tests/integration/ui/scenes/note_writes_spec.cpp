@@ -7,11 +7,17 @@
 /// The synth song's rows with notes are on pad rows 1 (squares 2, 3 and 14), 3 (squares 5 and 12) and 5 (square 9),
 /// each note a square long at the clip's zoom; pad row 2 shows a pitch with no row.
 
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/model_stack.h"
+#include "modulation/action/action_type.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -35,9 +41,9 @@
 #include "support/note_edit_rig.h"
 #include "support/note_expression.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -45,6 +51,10 @@
 #include <utility>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace bind = deluge::ui::scenes::bind;

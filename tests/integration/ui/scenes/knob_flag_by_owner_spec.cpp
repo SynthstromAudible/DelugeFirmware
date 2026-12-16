@@ -8,6 +8,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
 #include "util/played_automation.h"
 
 #include "ui/scenes/menu/context.h"

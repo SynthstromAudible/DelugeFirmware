@@ -1,8 +1,17 @@
 #include "support/model_fixture.h"
 
+#include "effects/state.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/state_handle.h"
+#include "project/clip_address.h"
 #include "project/doc_note_row.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 
 #include <utility>

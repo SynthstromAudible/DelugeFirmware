@@ -5,10 +5,18 @@
 ///        0 has one range for a take to land in, with a `Shell` over it, and the guards every example holds the
 ///        process's globals with.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "model/edits/setting_edit.h"
+#include "model/lane_owner.h"
+#include "model/song/song.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
@@ -17,7 +25,10 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "base/notify/dirty_set.h"

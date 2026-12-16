@@ -1,9 +1,13 @@
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "effects/bitcrush.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

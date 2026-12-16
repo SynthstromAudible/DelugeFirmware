@@ -2,6 +2,7 @@
 // every output, read from #5425's songs, carried over an instrument replace and never written into a preset; a kit's
 // rows share their kit's flag.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/shell_host/drum_selection.h"
@@ -14,26 +15,28 @@
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/track_link.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -41,6 +44,9 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

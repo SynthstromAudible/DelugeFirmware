@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "cppspec.hpp"
+#include "expectations/expectation.hpp"
+#include "matchers/matcher_base.hpp"
 
 #include <algorithm>
 #include <concepts>
@@ -28,6 +29,8 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 /// @file
 /// @brief Value-printing matchers CppSpec does not have: an inclusive bound on either side and byte-buffer equality.

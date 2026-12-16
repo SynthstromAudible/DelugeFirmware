@@ -1,15 +1,16 @@
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 
 #include "base/error.h"
 #include "gui/l10n/error_messages.h"
 #include "gui/l10n/l10n.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge;

@@ -18,10 +18,11 @@
 #include "effects/chain.h"
 #include "effects/words.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <string_view>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 

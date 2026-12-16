@@ -20,15 +20,20 @@
 // with the synth-wide noise generator seeded the same.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/filter/fade_in.h"
+#include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "util/synth_noise.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using deluge::dsp::typed_view;

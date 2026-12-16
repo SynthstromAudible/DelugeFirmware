@@ -21,15 +21,18 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/poly.h"
 #include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <vector>
+
+#include <cppspec.hpp>
 
 /// @file
 /// @brief What the Macro slice's kernel specs share: an output digest, rendering through Mono in blocks, and the

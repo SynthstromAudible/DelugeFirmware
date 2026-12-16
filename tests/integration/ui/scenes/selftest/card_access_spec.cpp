@@ -20,11 +20,12 @@
 
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 
-#include "support/spec_main.h"
-
 #include <filesystem>
 #include <fstream>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::ui::scenes::spec::no_sd_root_matches;
 using deluge::ui::scenes::spec::sd_root_matches;

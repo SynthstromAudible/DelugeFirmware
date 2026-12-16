@@ -1,8 +1,9 @@
 #include "util/segmented_vector.h"
 
-#include "cppspec.hpp"
 #include <cstddef>
 #include <new>
+
+#include "cppspec.hpp"
 
 using deluge::SegmentedVector;
 

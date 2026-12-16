@@ -3,25 +3,36 @@
 
 #pragma once
 
+#include "dsp/float/envelope/envelope.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 
+#include "synth/matrix_float/envelope.h"
 #include "test_clap_host.h"
 
 #include <algorithm>
+#include <clap/plugin.h>
+#include <clap/process.h>
+#include <clap/version.h>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <memory>
 #include <new>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace spec_float {

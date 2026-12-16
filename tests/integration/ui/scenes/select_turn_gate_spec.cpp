@@ -16,14 +16,16 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 
 #include "support/global_guest_menu.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -4,7 +4,9 @@
 // match; then the audibility gate and the skipped block's bookkeeping.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
@@ -12,12 +14,12 @@
 #include "reference_dx7.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Mono;

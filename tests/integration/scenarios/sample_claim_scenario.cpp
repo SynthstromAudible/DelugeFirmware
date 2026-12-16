@@ -25,12 +25,21 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "board_layout.hpp"
+#include "gui/ui/sound_target.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "io/midi/midi_settings_app.h"
+#include "memory/heaps.h"
 #include "model/project_bridge/param_held.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "session_clips.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -96,6 +105,9 @@
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 
+#include "synth/modulation/cable.h"
+#include "synth/voice/sound_config.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/notice_queue.h"
@@ -114,11 +126,16 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/misc.h"
+#include "util/shell_slice_out.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this

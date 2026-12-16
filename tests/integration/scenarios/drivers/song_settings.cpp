@@ -7,6 +7,7 @@
 /// when a value is refused or leaves a record and its engine copy apart. Prints `SONG-SETTINGS <group> <path> n=<k>`
 /// per path, k counting the values applied across the song's owners.
 
+#include "definitions_cxx.hpp"
 #include "extern.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/clip.h"
@@ -24,10 +25,18 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/arpeggiator.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
 #include "plugin/types/setting.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
@@ -36,13 +45,18 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "synth/modulation/cable.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 namespace {

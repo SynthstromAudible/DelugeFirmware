@@ -1,5 +1,6 @@
 // tests/unit/deluge/io/existence_conflation_spec.cpp
 #include "io/file.hpp"
+#include "libdeluge/types.h"
 #include "mock_file_io.h"
 #include "storage/existence_policy.h"
 

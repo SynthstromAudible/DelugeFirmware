@@ -5,17 +5,22 @@
 /// the song it plays on, and runs with the song stopped and again playing. A case whose row is still open plays into
 /// legacy alone, which proves its steps reach the view; the task that ports the row runs it against the scene.
 
+#include "definitions_cxx.hpp"
+#include "gui/views/session_root.h"
+#include "model/clip/clip.h"
+#include "model/song/song.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
+#include "support/popup_capture.h"
 #include "support/preset_card.h"
 #include "support/session_rig.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -24,8 +29,15 @@
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "support/session_song.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
@@ -848,7 +860,6 @@ describe session_differential("scenes/session SessionScene against SessionView's
 		}
 		g_rig = nullptr;
 	});
-
 
 	it("claims the rows layout's status and section pads for the same-moment path, and no main pad", _ {
 		ss::g_settle_loads = false;

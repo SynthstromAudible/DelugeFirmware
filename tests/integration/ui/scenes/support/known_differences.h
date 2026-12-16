@@ -12,6 +12,7 @@
 
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 
 #include <cstddef>
 

@@ -19,6 +19,8 @@
 /// @brief A kit's gate drum row ramps its arp rate by ticks alone: the row steps by ticks (a drum that is not a sound
 /// does not interpolate by samples), so the kit's tick of its rows' samples leaves the ramp where the ticks put it.
 
+#include "arp/params.h"
+#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -34,13 +36,12 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

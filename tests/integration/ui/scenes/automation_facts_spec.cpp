@@ -7,10 +7,17 @@
 /// against the frozen frames of the automation differential (`tests/golden/ui/automation_oracle/cases/`), never
 /// against the facts themselves or the scene that draws them.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/automation_root.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "support/automation_fakes.h"
-#include "support/automation_ledger.h"
 #include "support/automation_rig.h"
 
 #include "arp/params.h"
@@ -37,10 +44,10 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/owner_plugin.h"
 #include "project/param_node.h"
+#include "support/differential/differential.h"
 #include "ui/scenes/bind/param_facts.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <etl/string.h>
 
 #include <algorithm>
@@ -54,6 +61,16 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;

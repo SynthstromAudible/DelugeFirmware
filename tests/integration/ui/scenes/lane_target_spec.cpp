@@ -1,17 +1,21 @@
 /// @file
 /// @brief A lane's resolution as one flat value: its owner typed, and the engine stack it stands for.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/midi_drum.h"
+#include "model/drum/non_audio_drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/fx/master_channel.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
@@ -26,18 +30,23 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
+#include <cstdint>
+#include <optional>
 #include <variant>
 
+#include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include "synth/modulation/cable.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

@@ -1,11 +1,19 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
 #include "support/printers/sound_record_printer.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

@@ -2,6 +2,7 @@
 // lane over it). A linked edit gives each clip lacking the CC its entry at offset 0, so it sends it; its undo restores
 // the baseline and keeps the entries.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -9,28 +10,33 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

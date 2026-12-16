@@ -15,6 +15,7 @@
 // suite's sibling `mock_source.h`/`mock_read_source.h` mocks.
 #include "libdeluge/file_io.h"
 #include "libdeluge/streaming_loader.h"
+#include "libdeluge/types.h"
 #include "storage/audio/stream/chunk_residency.h"
 
 /// @brief Test control: set the process-wide "active manager" that `deluge_streaming_resource_manager()`

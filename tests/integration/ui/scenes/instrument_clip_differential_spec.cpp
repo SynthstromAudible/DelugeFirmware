@@ -5,22 +5,23 @@
 /// and runs with the song stopped and again playing against the legacy view's frames, frozen in
 /// `tests/golden/ui/instrument_clip_oracle/` from upstream `main`'s view.
 
+#include "matchers/numeric/be_between.hpp"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::instrument_clip_ledger;

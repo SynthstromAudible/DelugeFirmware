@@ -31,6 +31,7 @@
 /// way its I/O runs. This gate's evidence is `OI-CHANNEL served=` going non-zero, plus the truncation
 /// neutering failing.
 
+#include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/usb_midi_capture.h"
@@ -45,9 +46,12 @@
 #include "support/midi_live_group.h"
 #include "util/pack.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string>
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.

@@ -23,6 +23,8 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/blep_oscillator.h"
@@ -35,13 +37,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <tuple>
 #include <vector>
 
+#include "synth/pool/stage.h"
+#include "synth/pool/voice_pool.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 namespace dsp = deluge::dsp;

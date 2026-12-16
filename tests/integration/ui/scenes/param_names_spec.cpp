@@ -18,17 +18,25 @@
 // The param display names, keyed by the neutral kinds and ids: the words the knob popups, the patch-cable menu and the
 // knob-push labels show.
 
+#include "effects/words.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/param_names.h"
+#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 
-#include "cppspec.hpp"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/owner_plugin.h"
+#include "synth/modulation/envelope_state.h"
 
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge;
 using plugin::ParamKind;

@@ -9,9 +9,21 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/performance_root.h"
+#include "hid/button.h"
+#include "hid/display/display.h"
+#include "model/clip/clip_writes.h"
+#include "model/edits/reversible_edit.h"
+#include "model/project_bridge/topology_bridge.h"
+#include "playback/mode/playback_mode.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -20,7 +32,10 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/registry.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
@@ -69,6 +84,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -80,6 +96,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>

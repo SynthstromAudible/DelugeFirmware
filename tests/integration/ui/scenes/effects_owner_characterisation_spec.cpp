@@ -7,6 +7,8 @@
 /// `edits::changeEffect`, the owner's own lifecycle call) and observes from outside the owner: the song's stutter, the
 /// UI mode, the param values, the delay's reserve and the settings an owner plays.
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "effects/words.h"
 #include "gui/ui/ui.h"
 #include "model/clip/audio_clip.h"
@@ -16,6 +18,7 @@
 #include "model/edits/set_effect_setting.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -30,18 +33,22 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/fx_chain.h"
 #include "project/mapping_table.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/effect_sections_printer.h"
+#include "util/functions.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

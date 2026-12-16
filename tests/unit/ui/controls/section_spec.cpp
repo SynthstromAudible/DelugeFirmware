@@ -1,4 +1,7 @@
 // clang-format off
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/section.h"
 #include "support/printers/controls_printer.h"
 #include <cppspec.hpp>

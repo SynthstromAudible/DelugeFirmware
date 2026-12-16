@@ -1,11 +1,11 @@
 // The built-in wavetables: their paths, each frame's spectrum, Vowels' formants placed per band, and every built-in
 // built into a table the reader reads.
 
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/builtin/builtin.h"
 #include "dsp/float/wavetable/table.h"
-
-#include <cppspec.hpp>
 
 #include <algorithm>
 #include <array>
@@ -13,9 +13,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "dsp/float/wavetable/table_builder.h"
 #include "float_wavetable_tables.h"
+
+#include <cppspec.hpp>
 
 namespace {
 

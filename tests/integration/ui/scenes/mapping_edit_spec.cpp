@@ -3,10 +3,13 @@
 ///        the target's entry onto the engine field that plays it (a learned knob plays from the table, through the
 ///        mapping index); a target whose owner the song does not hold is refused with the table as it was.
 
+#include "control/midi_dispatch.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip.h"
 #include "model/drum/midi_drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -14,17 +17,24 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/arrangement.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 
+#include <cstdint>
 #include <optional>
 #include <utility>
+#include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "support/indexed_knobs.h"
 #include "support/midi_live_group.h"
 #include "support/printers/mapping_printer.h"

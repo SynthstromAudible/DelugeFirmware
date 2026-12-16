@@ -15,19 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "effects/delay.h"
 
 #include "chain_workloads.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "effects/delay_arena.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/sync.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::Q;

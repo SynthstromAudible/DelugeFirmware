@@ -3,6 +3,7 @@
 ///        allows, what each load decides before it reads the card, a clone's name, and a revert that does nothing.
 ///        On `tests/fixtures/card-preset-load.card`.
 
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_held.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
@@ -15,13 +16,13 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

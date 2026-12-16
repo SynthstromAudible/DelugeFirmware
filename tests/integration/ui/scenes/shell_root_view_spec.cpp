@@ -7,16 +7,51 @@
 /// (`gui/views/audio_clip_root.h`).
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/button.h"
+#include "hid/matrix/matrix_driver.h"
+#include "memory/heaps.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "playback/mode/arrangement.h"
+#include "plugin/types/param.h"
+#include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "support/differential/differential.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
-#include "support/audio_clip_rig.h"
 #include "support/automation_rig.h"
 #include "support/session_rig.h"
+#include "support/session_song.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/registry.h"
+#include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/mode_column.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/dirty_set.h"
@@ -65,8 +100,21 @@
 
 #include "support/menu_context.h"
 #include "support/slicer_host_open.h"
-#include "support/spec_main.h"
 #include "ui/scenes/profile.h"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "support/audio_clip_rig.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;

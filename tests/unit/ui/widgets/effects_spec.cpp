@@ -1,14 +1,19 @@
 #include "support/frames.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
+#include "ui/widgets/grid/frame.h"
 
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;

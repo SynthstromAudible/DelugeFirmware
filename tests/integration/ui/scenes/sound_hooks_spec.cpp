@@ -5,6 +5,12 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "model/drum/midi_drum.h"
+#include "plugin/types/interpolation_mode.h"
+#include "serialization/value.h"
+#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -25,16 +31,20 @@
 #include "fakes.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/record_state.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+#include "ui/shell/profile.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

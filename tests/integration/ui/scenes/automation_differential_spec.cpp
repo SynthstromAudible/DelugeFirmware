@@ -11,16 +11,35 @@
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
 /// the digests they read there.
 
+#include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "hid/led/indicator_leds.h"
+#include "model/action/action_logger.h"
+#include "model/song/song.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
-#include "support/automation_ledger.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/midi_live_group.h"
+#include "support/note_edit_rig.h"
 #include "support/received_midi.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -62,10 +81,9 @@
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -75,9 +93,13 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

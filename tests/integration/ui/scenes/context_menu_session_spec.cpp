@@ -4,6 +4,12 @@
 ///        them, Clip Mode opening inside the window and BACK returning to Clip Settings, the launch style following
 ///        the cursor, Convert to Audio, and Clip Name opening the rename scene on the clip.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "libdeluge/control_surface.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/launch_style.h"
 #include "support/session_rig.h"
 
 #include "gui/l10n/strings.h"
@@ -14,23 +20,30 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "support/session_song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/session_root.h"
 #include "ui/scenes/session/session_scene.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;

@@ -5,6 +5,9 @@
 ///        oscillator configurations the relevance predicates are asked under. The spec and the menu oracle freezer
 ///        share them.
 
+#include "definitions_cxx.hpp"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "memory/heaps.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -22,6 +25,7 @@
 #include <cstdint>
 #include <new>
 #include <string>
+#include <utility>
 
 namespace deluge::ui::scenes::spec::sampleitems {
 

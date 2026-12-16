@@ -3,6 +3,7 @@
 ///        entered, and the performance editor's page opens on the mode the UI port answers.
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
@@ -10,12 +11,12 @@
 #include "ui/scenes/menu/nodes/actions.h"
 
 #include "fakes.h"
+#include "ui/widgets/core/response.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::PerformanceEditing;

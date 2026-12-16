@@ -8,18 +8,27 @@
 
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/menu_view_of.h"
+#include "modulation/action/action_type.h"
 #include "project/device_settings.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "gui/ui/ui.h"
+#include "ui/widgets/grid/effects.h"
 #include "util/menu_entry.h"
 
 #include "definitions_cxx.hpp"
@@ -36,14 +45,16 @@
 
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

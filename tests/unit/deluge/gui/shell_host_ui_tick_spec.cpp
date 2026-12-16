@@ -1,8 +1,22 @@
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "gui/support/fake_legacy_hid.h"
+#include "gui/support/fake_legacy_ui.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui_timer_manager.h"
+#include "hid/led/indicator_leds.h"
 #include "support/shell_host_ui_rig.h"
+
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
-
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

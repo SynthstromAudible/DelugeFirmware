@@ -17,6 +17,7 @@
 #include "processing/sound/sound_instrument.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <variant>
 
 #include "support/song_fixture.h"

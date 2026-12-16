@@ -10,12 +10,17 @@
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "peak_seed.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "hid/buttons.h"
@@ -38,6 +43,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace deluge::ui::scenes::spec::slicer_fx {

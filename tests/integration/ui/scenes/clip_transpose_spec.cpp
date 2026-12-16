@@ -9,8 +9,11 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
+#include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
@@ -33,8 +36,6 @@
 #include "support/note_edit_rig.h"
 #include "support/note_expression.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -42,6 +43,10 @@
 #include <utility>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

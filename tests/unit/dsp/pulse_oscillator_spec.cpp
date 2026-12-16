@@ -21,12 +21,13 @@
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/constexpr_for.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
+#include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -34,6 +35,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace reference {
 using deluge::dsp::Phasor;

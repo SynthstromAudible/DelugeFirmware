@@ -1,16 +1,23 @@
 #include "arp/params.h"
 #include "controls_test_plugins.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "project/controller_mapping.h"
 #include "project/controls_codec.h"
+#include "project/param_address.h"
 #include "serialization/parse_xml.h"
 
-#include <cppspec.hpp>
-
+#include <cstddef>
 #include <optional>
+#include <string_view>
 #include <vector>
 
+#include "serialization/value.h"
 #include "support/printers/param_target_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::plugin::ParamId;

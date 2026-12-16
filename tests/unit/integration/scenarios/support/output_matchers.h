@@ -17,13 +17,18 @@
 
 #pragma once
 
-#include "cppspec.hpp"
+#include "expectations/expectation.hpp"
+#include "matchers/matcher_base.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 /// @file
 /// @brief CppSpec matchers over captured text output, one line per `\n`.

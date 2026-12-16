@@ -3,6 +3,8 @@
 ///        sidebar column and both scroll encoders as it is (`GridPadClaim::AuditionOnly`,
 ///        `Scene::passes_scroll_to_root`), and the audition column is the window's.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "support/song_fixture.h"
 
 #include "gui/l10n/l10n.h"
@@ -14,12 +16,12 @@
 #include "model/song/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <format>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

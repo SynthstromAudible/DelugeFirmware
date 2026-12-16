@@ -3,6 +3,9 @@
 ///        fakes: what it learns, from which device, and what it refuses.
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -16,13 +19,16 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
 #include "support/printers/learned_binding_printer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 
+#include "ui/views/oled/menu_midi.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::GlobalCommand;

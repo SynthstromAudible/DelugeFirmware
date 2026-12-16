@@ -1,7 +1,11 @@
+#include "argparse.hpp"
+#include "project/arp_record.h"
 #include "project/schema/arp_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
 #include "serialization/schema/lookup.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -9,12 +13,13 @@
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

@@ -1,6 +1,7 @@
 // The changes the render makes to a recording take, on the channel: noted in a fixed table, then recorded by id into
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -12,25 +13,28 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
-
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::channel::RecordingChange;

@@ -1,13 +1,21 @@
 #include "instruments/classic/cable_codec.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/cable_route_printer.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;

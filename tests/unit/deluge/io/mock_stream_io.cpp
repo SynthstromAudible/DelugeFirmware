@@ -4,6 +4,8 @@
 #include "mock_stream_io.h"
 
 #include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
+#include <cstdint>
 
 namespace {
 uint32_t g_opens = 0;
