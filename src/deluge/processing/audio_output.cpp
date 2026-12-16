@@ -485,7 +485,7 @@ bool AudioOutput::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputO
 	deluge::model::writeEffectTags(writer, *effectsOwner(), paramManager, true, song, ownControlsAddress());
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::GLOBAL);
+		                               deluge::bridge::BaselineHolder::AudioTrack);
 	}
 
 	return true;
@@ -527,7 +527,7 @@ Error AudioOutput::readFromFile(Deserializer& reader, Song* song, Clip* clip, in
 		}
 
 		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
+		                                         deluge::bridge::BaselineHolder::AudioTrack)) {}
 		else if (Output::readTagFromFile(reader, tagName)) {}
 
 		else {

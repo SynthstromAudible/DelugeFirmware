@@ -167,7 +167,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	if (savingSong) {
 		Drum::writeMIDICommandsToFile(writer, song);
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::SOUND);
+		                               deluge::bridge::BaselineHolder::Sound);
 	}
 
 	writer.writeClosingTag("sound", true, true);

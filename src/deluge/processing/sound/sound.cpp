@@ -548,7 +548,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		return Error::NONE;
 	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Sound*>(this),
-	                                    deluge::bridge::BaselineHolder::SOUND)) {
+	                                    deluge::bridge::BaselineHolder::Sound)) {
 		return Error::NONE;
 	}
 

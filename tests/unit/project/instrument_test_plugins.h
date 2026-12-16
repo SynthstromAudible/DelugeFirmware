@@ -5,6 +5,7 @@
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/route_key.h"
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "serialization/tree.h"
@@ -53,7 +54,9 @@ inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value
 inline InstrumentCodec test_instrument_codec() {
 	return InstrumentCodec{.decode = &detail::decode_instrument,
 	                       .encode = &detail::encode_instrument,
-	                       .decode_cable_depths = &detail::decode_cable_depths};
+	                       .decode_cable_depths = &detail::decode_cable_depths,
+	                       .route_key = &instruments::classic::route_key,
+	                       .route_of_key = &instruments::classic::route_of_key};
 }
 
 } // namespace deluge::project::test

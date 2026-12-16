@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deluge::project {
@@ -74,6 +75,11 @@ struct InstrumentCodec {
 	/// The lanes of the cable depths a `patchCables` node (its first argument) holds, their automation read up to the
 	/// bound in ticks (its second); a cable whose depth has no id has none.
 	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
+	/// A route's key in a baseline table: its destination, then its sources from the destination outward, joined by
+	/// `.`; empty for a depth that is no route.
+	std::string (*route_key)(plugin::ParamId depth) = nullptr;
+	/// The depth the route key (its argument) names, or nullopt.
+	std::optional<plugin::ParamId> (*route_of_key)(std::string_view key) = nullptr;
 };
 
 /// @brief Which slot a setting names: a synth track's, by its output's id, or a sound kit row's, by its drum's id.

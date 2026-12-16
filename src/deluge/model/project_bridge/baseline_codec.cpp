@@ -23,22 +23,21 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/route_key.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
-#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/baseline_names.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/modulation/cable.h"
-#include "util/functions.h" // sourceToString, stringToSource
 
 #include <algorithm>
 #include <charconv>
@@ -53,15 +52,16 @@ using serialization::Value;
 namespace params = deluge::modulation::params;
 namespace classic = deluge::instruments::classic;
 
-constexpr std::string_view kPatchedTag = "presetPatchedParams";
-constexpr std::string_view kUnpatchedTag = "presetUnpatchedParams";
-constexpr std::string_view kCablesTag = "presetPatchCables";
-constexpr std::string_view kPolaritiesTag = "presetPatchCablePolarities";
-constexpr std::string_view kMidiTag = "presetMidiValues";
+using project::BaselineHolder;
+using project::kCcValuesTag;
+using project::kPatchedParamsTag;
+using project::kRouteAmountsTag;
+using project::kRoutePolaritiesTag;
+using project::kUnpatchedParamsTag;
 
 /// @brief The table naming the params of a @p holder element.
 std::span<const plugin::ParamInfo> tableOf(BaselineHolder holder) {
-	if (holder == BaselineHolder::SOUND) {
+	if (holder == BaselineHolder::Sound) {
 		return classic::kParams;
 	}
 	return host::chains::kParams;
@@ -73,63 +73,6 @@ void skippedBaseline() {
 	if constexpr (ALPHA_OR_BETA_VERSION) {
 		FREEZE_WITH_ERROR("E484");
 	}
-}
-
-/// @brief A route's key, as #5425's patchRouteKey: its destination's file name, then its sources from the
-/// destination outward, joined by dots; empty for a route that names none. A cable to no param ("none") keeps its
-/// amount, so it is named too: routeOf() reads it back.
-std::string routeKey(plugin::ParamId depth) {
-	const synth::CableTarget route{cableWordOf(depth)};
-	std::string key = params::paramNameForFile(params::Kind::UnpatchedSound, route.param_index());
-	if (key.empty() || route.is_param()) {
-		return {};
-	}
-	key += '.';
-	key += sourceToString(route.top_source());
-	if (route.has_second_source()) {
-		key += '.';
-		key += sourceToString(route.second_source_from_top());
-	}
-	return key;
-}
-
-/// @brief The route @p key names (routeKey's inverse), or nullopt.
-std::optional<plugin::ParamId> routeOf(std::string_view key) {
-	std::string parts[3];
-	std::size_t count = 0;
-	for (std::size_t start = 0; count < 3;) {
-		const std::size_t dot = key.find('.', start);
-		parts[count++] =
-		    std::string{key.substr(start, dot == std::string_view::npos ? key.size() - start : dot - start)};
-		if (dot == std::string_view::npos) {
-			break;
-		}
-		start = dot + 1;
-	}
-	// A destination and one or two sources: a key with more parts names no route
-	if (count < 2 || std::ranges::count(key, '.') > 2) {
-		return std::nullopt;
-	}
-	// "none" names several slots: a cable to no param is the cable reader's, the unknown destination. A name no param
-	// has (GLOBAL_NONE, or the pre-3.2 "range") names no route.
-	const params::ParamType param =
-	    parts[0] == "none" ? static_cast<params::ParamType>(classic::flat_index(classic::kUnknownDestination))
-	                       : params::fileStringToParam(params::Kind::UnpatchedSound, parts[0].c_str(), true);
-	if (param >= params::UNPATCHED_START
-	    || (parts[0] != "none"
-	        && (param == util::to_underlying(params::GLOBAL_NONE)
-	            || param == util::to_underlying(params::PLACEHOLDER_RANGE)))) {
-		return std::nullopt; // a cable goes to a patched param
-	}
-	synth::CableTarget route = synth::CableTarget::param(static_cast<uint8_t>(param));
-	for (std::size_t i = 1; i < count; i++) {
-		const PatchSource source = stringToSource(parts[i].c_str());
-		if (source == PatchSource::None) {
-			return std::nullopt;
-		}
-		route = route.add_source(source);
-	}
-	return cableDepthIdOf(route.word);
 }
 
 /// @brief A scalar's whole decimal int32, or nullopt.
@@ -174,7 +117,7 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 	Value cables = Value::makeMap();
 	Value polarities = Value::makeMap();
 	for (const auto& [depth, route] : baselines.routes) {
-		const std::string key = routeKey(depth);
+		const std::string key = classic::route_key(depth);
 		if (key.empty()) {
 			if (route.amount != 0 || static_cast<classic::Polarity>(route.polarity) != classic::Polarity::Bipolar) {
 				skippedBaseline();
@@ -189,10 +132,10 @@ void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines
 			polarities.set(key, Value::makeScalar(std::string{classic::to_string(polarity)}));
 		}
 	}
-	writeMember(out, kPatchedTag, std::move(patched));
-	writeMember(out, kUnpatchedTag, std::move(unpatched));
-	writeMember(out, kCablesTag, std::move(cables));
-	writeMember(out, kPolaritiesTag, std::move(polarities));
+	writeMember(out, kPatchedParamsTag, std::move(patched));
+	writeMember(out, kUnpatchedParamsTag, std::move(unpatched));
+	writeMember(out, kRouteAmountsTag, std::move(cables));
+	writeMember(out, kRoutePolaritiesTag, std::move(polarities));
 }
 
 void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baselines) {
@@ -208,27 +151,27 @@ void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baseline
 		}
 		unpatched.set(std::string{info->file_name}, Value::makeNumber(value));
 	}
-	writeMember(out, kUnpatchedTag, std::move(unpatched));
+	writeMember(out, kUnpatchedParamsTag, std::move(unpatched));
 }
 
 void writeMidiBaselines(Serializer& out, const project::DocBaselines& baselines) {
 	Value ccs = Value::makeMap();
 	for (const auto& [cc, value] : baselines.ccs) {
 		if (value != 0) {
-			ccs.set("p" + std::to_string(cc), Value::makeNumber(value));
+			ccs.set(project::cc_key(cc), Value::makeNumber(value));
 		}
 	}
-	writeMember(out, kMidiTag, std::move(ccs));
+	writeMember(out, kCcValuesTag, std::move(ccs));
 }
 
 /// @brief Read one baseline tag's map into @p into, recording in @p named what it names.
 void readTag(std::string_view tag, const Value& map, BaselineHolder holder, project::DocBaselines& into,
              project::NamedBaselines& named) {
-	named.routes = named.routes || tag == kCablesTag;
-	named.ccs = named.ccs || tag == kMidiTag;
+	named.routes = named.routes || tag == kRouteAmountsTag;
+	named.ccs = named.ccs || tag == kCcValuesTag;
 	for (const auto& [name, value] : map.entries()) {
-		if (tag == kPolaritiesTag) {
-			if (const std::optional<plugin::ParamId> route = routeOf(name)) {
+		if (tag == kRoutePolaritiesTag) {
+			if (const std::optional<plugin::ParamId> route = classic::route_of_key(name)) {
 				const std::string* text = serialization::text_of(&value);
 				into.routes[*route].polarity =
 				    static_cast<uint8_t>(classic::parse_polarity(text != nullptr ? *text : std::string_view{}));
@@ -240,34 +183,20 @@ void readTag(std::string_view tag, const Value& map, BaselineHolder holder, proj
 		if (!number) {
 			continue;
 		}
-		if (tag == kCablesTag) {
-			if (const std::optional<plugin::ParamId> route = routeOf(name)) {
+		if (tag == kRouteAmountsTag) {
+			if (const std::optional<plugin::ParamId> route = classic::route_of_key(name)) {
 				into.routes[*route].amount = *number;
 			}
 		}
-		else if (tag == kMidiTag) {
-			uint32_t cc = 0;
-			const auto [end, error] = std::from_chars(name.data() + 1, name.data() + name.size(), cc, 10);
-			if (name.starts_with('p') && error == std::errc{} && end == name.data() + name.size() && cc < 128) {
-				into.ccs[static_cast<uint8_t>(cc)] = *number;
+		else if (tag == kCcValuesTag) {
+			if (const std::optional<uint8_t> cc = project::cc_of_key(name)) {
+				into.ccs[*cc] = *number;
 			}
 		}
 		else if (const plugin::ParamInfo* info = plugin::find_param(tableOf(holder), name)) {
 			into.params[info->id] = *number;
 		}
 	}
-}
-
-bool isTagOf(std::string_view tag, BaselineHolder holder) {
-	switch (holder) {
-	case BaselineHolder::SOUND:
-		return tag == kPatchedTag || tag == kUnpatchedTag || tag == kCablesTag || tag == kPolaritiesTag;
-	case BaselineHolder::GLOBAL:
-		return tag == kUnpatchedTag;
-	case BaselineHolder::MIDI:
-		return tag == kMidiTag;
-	}
-	return false;
 }
 
 using NamedByOwner = project::model_map<project::OwnerId, project::NamedBaselines>;
@@ -327,20 +256,21 @@ void writeBaselines(Serializer& out, const ::Song& song, std::optional<project::
 		return;
 	}
 	switch (holder) {
-	case BaselineHolder::SOUND:
+	case BaselineHolder::Sound:
 		writeSoundBaselines(out, *table);
 		break;
-	case BaselineHolder::GLOBAL:
+	case BaselineHolder::Kit:
+	case BaselineHolder::AudioTrack:
 		writeGlobalBaselines(out, *table);
 		break;
-	case BaselineHolder::MIDI:
+	case BaselineHolder::Midi:
 		writeMidiBaselines(out, *table);
 		break;
 	}
 }
 
 bool readBaselineTag(Deserializer& in, char const* tagName, const void* key, BaselineHolder holder) {
-	if (!isTagOf(tagName, holder)) {
+	if (!project::is_baseline_tag(tagName, holder)) {
 		return false;
 	}
 	if (LayeredRead* read = in.layeredRead(); read != nullptr) {
