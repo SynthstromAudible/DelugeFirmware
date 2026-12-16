@@ -54,6 +54,13 @@
 #include <new>
 #include <string.h>
 
+namespace {
+// Whether the arranger's automation view, on the song's parameters, is the root view, rather than a clip's.
+bool arrangersAutomationViewIsRoot() {
+	return getRootUI() == &automationView && automationView.onArrangerView;
+}
+} // namespace
+
 ActionLogger actionLogger{};
 
 ActionLogger::ActionLogger() {
@@ -197,6 +204,7 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		newAction->affectEntireSongView = currentSong->affectEntire;
 
 		newAction->view = getRootUI();
+		newAction->viewIsArrangersAutomation = arrangersAutomationViewIsRoot();
 		newAction->currentClip = getCurrentClip();
 	}
 
@@ -383,6 +391,8 @@ enum class Animation {
 	ARRANGEMENT_TO_SESSION,
 	ENTER_AUTOMATION_VIEW,
 	EXIT_AUTOMATION_VIEW,
+	ENTER_ARRANGERS_AUTOMATION_VIEW,
+	EXIT_ARRANGERS_AUTOMATION_VIEW,
 };
 
 // doNavigation and updateVisually are only false when doing one of those undo-Clip-resize things as part of another
@@ -402,6 +412,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			// If user is in song view or arranger view, just stay in that UI.
 			if (getCurrentUI() == &arrangerView || getCurrentUI() == &sessionView) {
 				action->view = getRootUI();
+				action->viewIsArrangersAutomation = arrangersAutomationViewIsRoot();
 
 				// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
 				if (getCurrentUI() == &arrangerView) {
@@ -415,9 +426,30 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 		// A browser can undo its preview while still open. Restore the data underneath it without navigating
 		// away or treating the overlay as a TimelineView for scroll/zoom animations.
 		if (updateVisually && getCurrentUI() == getRootUI()) {
+			const bool inArrangersAutomation = arrangersAutomationViewIsRoot();
+
+			// The arranger's automation view belongs to the arranger, not to a clip. An action of another view undone
+			// or redone there goes where it would from the arranger, and an action of its own goes back to it.
+			if (action->viewIsArrangersAutomation && !inArrangersAutomation) {
+				whichAnimation = Animation::ENTER_ARRANGERS_AUTOMATION_VIEW;
+			}
+			else if (inArrangersAutomation && !action->viewIsArrangersAutomation) {
+				if (action->view == &arrangerView) {
+					whichAnimation = Animation::EXIT_ARRANGERS_AUTOMATION_VIEW;
+				}
+				else if (action->view == &sessionView) {
+					whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
+				}
+				else {
+					whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
+				}
+			}
+			else if (inArrangersAutomation) {
+				// Its own action: stay, with no scroll or zoom of the clip's navigation
+			}
 
 			// Switching between session / arranger
-			if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
+			else if (action->view == &sessionView && getCurrentUI() == &arrangerView) {
 				whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
 			}
 			else if (action->view == &arrangerView && getCurrentUI() == &sessionView) {
@@ -633,6 +665,17 @@ currentClipSwitchedOver:
 		changeRootUI(&automationView);
 	}
 
+	else if (whichAnimation == Animation::ENTER_ARRANGERS_AUTOMATION_VIEW) {
+		// As the arranger's clip button opens it
+		automationView.onArrangerView = true;
+		changeRootUI(&automationView);
+	}
+
+	else if (whichAnimation == Animation::EXIT_ARRANGERS_AUTOMATION_VIEW) {
+		automationView.resetShortcutBlinking();
+		changeRootUI(&arrangerView);
+	}
+
 	else if (whichAnimation == Animation::EXIT_AUTOMATION_VIEW) {
 		automationView.resetShortcutBlinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
@@ -663,6 +706,11 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_CLIP_MINDER) {
+		// From the arranger's automation view too: a clip's view is never the arranger's
+		if (arrangersAutomationViewIsRoot()) {
+			automationView.resetShortcutBlinking();
+			automationView.onArrangerView = false;
+		}
 		if (getCurrentClip()->type == ClipType::AUDIO) {
 			changeRootUI(&audioClipView);
 		}
@@ -682,6 +730,9 @@ currentClipSwitchedOver:
 	}
 
 	else if (whichAnimation == Animation::ARRANGEMENT_TO_SESSION) {
+		if (arrangersAutomationViewIsRoot()) {
+			automationView.resetShortcutBlinking();
+		}
 		changeRootUI(&sessionView);
 	}
 
@@ -702,7 +753,8 @@ currentClipSwitchedOver:
 			// If we're not animating away from this view (but something like scrolling sideways would be allowed)
 			if (whichAnimation != Animation::CLIP_MINDER_TO_SESSION
 			    && whichAnimation != Animation::CLIP_MINDER_TO_ARRANGEMENT) {
-				if (getCurrentClip()->type == ClipType::INSTRUMENT) {
+				// the arranger's shows the song's parameters, with no clip's colours, and maybe no current clip
+				if (!automationView.onArrangerView && getCurrentClip()->type == ClipType::INSTRUMENT) {
 					instrumentClipView.recalculateColours();
 				}
 				if (whichAnimation == Animation::NONE) {

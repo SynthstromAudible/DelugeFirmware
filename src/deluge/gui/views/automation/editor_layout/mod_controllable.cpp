@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/automation/editor_layout/mod_controllable.h"
+#include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -1065,8 +1066,8 @@ void AutomationEditorLayoutModControllable::handleAutomationSinglePadPress(Model
                                                                            int32_t yDisplay, int32_t effectiveLength,
                                                                            int32_t xScroll, int32_t xZoom) {
 
-	Output* output = clip->output;
-	OutputType outputType = output->type;
+	// the arranger's view edits the song's parameters, with no clip
+	OutputType outputType = AutomationView::getEditedOutputType(AutomationView::getEditedOutput(clip));
 
 	// this means you are editing a parameter's value
 	handleAutomationParameterChange(modelStackWithParam, clip, outputType, xDisplay, yDisplay, effectiveLength, xScroll,
@@ -1222,7 +1223,7 @@ void AutomationEditorLayoutModControllable::handleAutomationMultiPadPress(
 		// otherwise if it's a regular long press, calculate values from the y position of the pads
 		// pressed
 		else {
-			OutputType outputType = clip->output->type;
+			OutputType outputType = AutomationView::getEditedOutputType(AutomationView::getEditedOutput(clip));
 			firstPadValue =
 			    calculateAutomationKnobPosForPadPress(modelStackWithParam, outputType, firstPadY) + kKnobPosOffset;
 			secondPadValue =
