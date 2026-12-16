@@ -174,6 +174,7 @@ at each step:
 | `StoppingPlaybackInTheClipViewShowsTheClipValueAgain` | Playback stopped in the clip view: the gold knobs' indicators show the clip value again, not the value last played, for a synth's delay a held note automated over the whole clip |
 | `StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain` | The same for a MIDI clip's CC |
 | `StartingPlaybackInTheClipViewShowsTheValuePlaying` | Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value playing, though it never changes as it plays |
+| `AClipTheArrangementIsntPlayingRecordsNoAutomation` | A clip the arrangement isn't playing, its instance taken from under the playhead (its making undone or the instance deleted) or made on a track muted in the arrangement, records no automation from a gold knob turned on it while recording (`iiii` or E428 on the device) |
 | `UndoInPadSelectionModeShowsTheSelectedPadsValue` | In pad selection mode, an undo or redo of a selected pad's gold knob turn shows the pad's value as it then is, and two selected pads' values, on the display and the gold knobs' indicators |
 
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
