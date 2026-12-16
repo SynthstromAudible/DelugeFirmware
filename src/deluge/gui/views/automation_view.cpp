@@ -3296,12 +3296,7 @@ void AutomationView::initParameterSelection(bool updateDisplay) {
 	}
 	else {
 		Clip* clip = getCurrentClip();
-		clip->lastSelectedParamID = params::kNoParamID;
-		clip->lastSelectedParamKind = params::Kind::NONE;
-		clip->lastSelectedParamShortcutX = kNoSelection;
-		clip->lastSelectedParamShortcutY = kNoSelection;
-		clip->lastSelectedPatchSource = PatchSource::NONE;
-		clip->lastSelectedParamArrayPosition = 0;
+		clip->clearAutomationSelection();
 
 		// if you're on automation overview, turn led off if it's on
 		if (clip->type == ClipType::INSTRUMENT && ((InstrumentClip*)clip)->wrapEditing) {
