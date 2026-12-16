@@ -50,10 +50,6 @@ inline constexpr uint32_t kParamStateVersion = 1;
 void write_song_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
 [[nodiscard]] sch::PluginRead read_song_params(void* member, const serialization::Value& node,
                                                sch::WalkContext& context);
-[[nodiscard]] bool song_baselines_held(const void* member);
-void write_song_baselines(const void* member, sch::Writer& out, const sch::WalkContext& context);
-[[nodiscard]] sch::PluginRead read_song_baselines(void* member, const serialization::Value& node,
-                                                  sch::WalkContext& context);
 [[nodiscard]] bool output_params_held(const void* member);
 void write_output_params(const void* member, sch::Writer& out, const sch::WalkContext& context);
 [[nodiscard]] sch::PluginRead read_output_params(void* member, const serialization::Value& node,
@@ -80,18 +76,13 @@ void write_row_params(const void* member, sch::Writer& out, const sch::WalkConte
                                               sch::WalkContext& context);
 /// @}
 
-/// @brief The song's own params: its master chain's set (the member is the SongDocument).
+/// @brief The song's own params: its master chain's set, each lane at its value (song_param_values); a load takes the
+/// song's baselines again, as from any file (the member is the SongDocument).
 inline constexpr sch::PluginOps kSongParamsOps{.name = "deluge.params/song",
                                                .version = kParamStateVersion,
                                                .has_state = &song_params_held,
                                                .write = &write_song_params,
                                                .read = &read_song_params};
-/// @brief The song's baselines (the member is the SongDocument).
-inline constexpr sch::PluginOps kSongBaselinesOps{.name = "deluge.baselines/song",
-                                                  .version = kParamStateVersion,
-                                                  .has_state = &song_baselines_held,
-                                                  .write = &write_song_baselines,
-                                                  .read = &read_song_baselines};
 /// @brief An output's clipless set (the member is its OutputView).
 inline constexpr sch::PluginOps kOutputParamsOps{.name = "deluge.params/output",
                                                  .version = kParamStateVersion,

@@ -81,13 +81,13 @@ constexpr std::size_t kExpressionLanes = 3;
 	return id.name.empty() ? nullptr : plugin::naming_for(plugins.namings, id);
 }
 
-/// The naming of the params an owner's baselines hold: a sound's the instrument's, a kit's, an audio track's and the
-/// song's the host chain's; none for a MIDI track's (its CCs only).
+/// The naming of the params an owner's baselines hold: a sound's the instrument's, a kit's and an audio track's the
+/// host chain's; none for a MIDI track's (its CCs only).
 [[nodiscard]] const plugin::ParamNaming* baseline_naming(const CodecPlugins& plugins, std::string_view element) {
 	if (element == "sound") {
 		return plugin::naming_for(plugins.namings, plugin::kDelugeInstrument);
 	}
-	if (element == "kit" || element == "audioTrack" || element == "song") {
+	if (element == "kit" || element == "audioTrack") {
 		return plugin::naming_for(plugins.namings, plugin::kGlobalEffectable);
 	}
 	return nullptr;
@@ -959,27 +959,17 @@ bool song_params_held(const void* member) {
 
 void write_song_params(const void* member, sch::Writer& out, const sch::WalkContext& context) {
 	const auto& song = *static_cast<const SongDocument*>(member);
-	write_set(song_params_held(member) ? &song.master_params : nullptr, out, context);
+	if (!song_params_held(member)) {
+		out.null();
+		return;
+	}
+	const DocParamManager values = song_param_values(song);
+	write_set(&values, out, context);
 }
 
 sch::PluginRead read_song_params(void* member, const Value& node, sch::WalkContext& context) {
 	auto& song = *static_cast<SongDocument*>(member);
 	return read_set_node(node, context, [&](DocParamManager set) { song.master_params = std::move(set); });
-}
-
-bool song_baselines_held(const void* member) {
-	return static_cast<const SongDocument*>(member)->baselines.of(OwnerId::song()) != nullptr;
-}
-
-void write_song_baselines(const void* member, sch::Writer& out, const sch::WalkContext& context) {
-	const auto& song = *static_cast<const SongDocument*>(member);
-	write_table(song.baselines.of(OwnerId::song()), baseline_naming(*clean(context).plugins, "song"), out, context);
-}
-
-sch::PluginRead read_song_baselines(void* member, const Value& node, sch::WalkContext& context) {
-	auto& song = *static_cast<SongDocument*>(member);
-	return read_baselines_node(node, context, baseline_naming(*clean(context).plugins, "song"), song.baselines,
-	                           OwnerId::song());
 }
 
 // An output.

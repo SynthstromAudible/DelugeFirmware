@@ -918,20 +918,7 @@ void append_owner_params(const SongDocument& song, const OwnerId& owner, std::st
 /// The song's own params (`songParams`): each lane at its value, the song's baselines added back (a load takes them
 /// again).
 Value song_params(const SongDocument& song, const CodecPlugins& plugins) {
-	const auto add_baselines = [&](DocParamSet& block) {
-		for (std::size_t i = 0; i < block.params.size(); ++i) {
-			const plugin::ParamId id{block.first.value + static_cast<uint32_t>(i)};
-			block.params[i].clip_offset =
-			    add_saturating(block.params[i].clip_offset, int64_t{song.baselines.param(OwnerId::song(), id)});
-		}
-	};
-	DocParamManager values = song.master_params;
-	for (std::optional<DocParamSet>& block : values.engine_params) {
-		if (block) {
-			add_baselines(*block);
-		}
-	}
-	return param_element(values, set_encode("song", true, {}, plugins));
+	return param_element(song_param_values(song), set_encode("song", true, {}, plugins));
 }
 
 /// The sets @p entry's clip element holds, appended to @p element: a synth's or kit's own set and a kit's rows', an

@@ -2297,12 +2297,6 @@
      "version": 1
     },
     {
-     "key": "baselines",
-     "kind": "plugin",
-     "plugin": "deluge.baselines/song",
-     "version": 1
-    },
-    {
      "key": "params",
      "kind": "plugin",
      "plugin": "deluge.params/song",

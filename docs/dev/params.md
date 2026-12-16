@@ -210,7 +210,8 @@ walks a set's layout (`plugin::SetMember`) for both, and the equality check comp
 with what the document writes back.
 
 The clean format (`src/project/schema/param_schema.h`, schema revision 13) carries the same state on the records that
-own it: the song's `baselines` and `params` (its master chain's set), each output's and sound drum's `baselines` and
+own it: the song's `params` (its master chain's set, at its values: a clean load takes the song's baselines
+again, as from any file), each output's and sound drum's `baselines` and
 `ownParams` (its clipless set), each clip's `params` (an audio or MIDI clip's own set, a synth or kit clip's over its
 track) and each kit row's `params` (its drum's set in the clip, on the drum's first row). A set names its lanes by
 their params' file names and its cables and their depths by route key; a lane is the layered JSON's map, an unheld one

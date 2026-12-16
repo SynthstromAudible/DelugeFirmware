@@ -459,6 +459,21 @@ void take_song_baselines(SongDocument& song) {
 	take_song_baselines_in(song);
 }
 
+DocParamManager song_param_values(const SongDocument& song) {
+	DocParamManager values = song.master_params;
+	for (std::optional<DocParamSet>& block : values.engine_params) {
+		if (block.has_value()) {
+			DocParamSet& params = *block;
+			for (std::size_t i = 0; i < params.params.size(); ++i) {
+				const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
+				DocAutoParam& lane = params.params[i];
+				lane.clip_offset = add_saturating(lane.clip_offset, int64_t{song.baselines.param(OwnerId::song(), id)});
+			}
+		}
+	}
+	return values;
+}
+
 bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::optional<OwnerId>& owner,
                    CableDepthOf depth_of) {
 	bool changed = false;

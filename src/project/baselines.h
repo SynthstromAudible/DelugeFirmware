@@ -217,6 +217,11 @@ void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf w
 void take_song_baselines(Song& song);
 /// @brief As take_song_baselines(Song&), on a decoded document.
 void take_song_baselines(SongDocument& song);
+/// @brief The song's own params as a save writes them: each lane at its value, its baseline added back (a load takes
+/// the baselines again).
+/// @param song The song.
+/// @return Its `master_params`, each lane's offset over baseline 0.
+[[nodiscard]] DocParamManager song_param_values(const SongDocument& song);
 
 /// @brief Return @p set's values to @p owner's baselines (#5425's Reset Param Values): every param, cable depth and CC
 /// lane gets clip offset 0, its automation kept (an absolute tempo lane's nodes stay the tempos they are). A cable or

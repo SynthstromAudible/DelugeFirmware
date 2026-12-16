@@ -25,7 +25,6 @@ inline constexpr std::array kSongFields{
     sch::record<&SongDocument::reverb>("reverb", kReverbDesc),
     sch::record<&SongDocument::arrangement>("arrangement", kArrangementDesc),
     sch::plugin<&SongDocument::master_effects>("masterEffects", kMasterChainOps),
-    sch::plugin_with("baselines", sch::kSelf, kSongBaselinesOps),
     sch::plugin_with("params", sch::kSelf, kSongParamsOps),
     kOutputsField,
     kClipsField,

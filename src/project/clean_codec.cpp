@@ -2,6 +2,7 @@
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/lane_write_scope.h"
 #include "project/note_codec.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -58,6 +59,9 @@ Value encode_clean(const SongDocument& song, std::string_view firmware, const Co
 std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Value& root, const CodecPlugins& plugins) {
 	auto loaded = read_document(root, kSongKind, schema::kSongSchema, plugins);
 	if (loaded) {
+		// The song's params are saved at their values; a load takes its baselines from them, as from any file
+		const DefaultWriteScope scope{LaneWrite::Load};
+		take_song_baselines(loaded->value);
 		// Each note's fields are read alone; a row holds them as the firmware's reader would make it.
 		for (auto& [id, clip] : loaded->value.clips) {
 			for (DocNoteRow& row : clip.note_rows) {
