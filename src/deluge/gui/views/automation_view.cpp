@@ -895,8 +895,8 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 							pixel = colours::black; // erase pad
 							continue;
 						}
-						modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
-						                                                    paramID, params::Kind::NONE, false);
+						modelStackWithParam = getModelStackWithParamForClip(
+						    modelStackWithTimelineCounter, clip, paramID, params::Kind::UNPATCHED_GLOBAL, false);
 					}
 				}
 			}

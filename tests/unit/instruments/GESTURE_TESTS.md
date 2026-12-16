@@ -237,7 +237,7 @@ upstream in (on this branch already).
 | 3 | `iiii`: automation pasted on a page past the clip's end | Development builds | Fixed in #5425: the paste is refused with "Can't paste automation" (`AutomationViewTests.PastingOnAPagePastTheClipsEndPastesNothing`) |
 | 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Fixed on branch `Fix-automation-divisions-by-zero` (not yet in a pull request): `AutomationViewTests.ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart`. The trim reads the value at the clip's start in the length the automation played in, which the length changes pass it. Seed 249 passes too |
 | 5 | E369: undoing a drum's stutter rate turned in the clip view | Every build | Fixed in #5425 (`InstrumentInputTests.ADrumsStutterRateTurnIsUndoneAndRedone`) |
-| 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's route shown in the automation editor (any route, a depth route or not). Turning Affect Entire on, the gold knobs' indicators look the route up in the kit's own parameters (`Kit::getModelStackWithParam()` ignores the kind), and read them at the route's id, a negative index far before their start | Froze a Debug build on the device with no code, with an FM drum's route from velocity to its second envelope's decay | Open: `AutomationViewTests.AffectEntirePressedOnADrumsRouteOpensTheKitsOverview`. The `affectEntire` gesture is replay-only until it's fixed |
+| 6 | Out-of-bounds read: AFFECT ENTIRE pressed with a drum's route shown in the automation editor (any route, a depth route or not). Turning Affect Entire on, the gold knobs' indicators look the route up in the kit's own parameters (`Kit::getModelStackWithParam()` ignores the kind), and read them at the route's id, a negative index far before their start | Froze a Debug build on the device with no code, with an FM drum's route from velocity to its second envelope's decay | Fixed on this branch, not yet in a pull request: `AutomationViewTests.AffectEntirePressedOnADrumsRouteOpensTheKitsOverview`. With Affect Entire, `Kit::getModelStackWithParam()` finds only the kit's own parameters. The `affectEntire` gesture is still replay-only |
 | 7 | Segfault in `NoteRow::generateRepeats()` doubling a clip after an audition pad was released while recording. `InstrumentClip::recordNoteOff()` gave the row the clip's live position, not the row's own, so in a clip playing in reverse with a row shorter than it, the note landed past the row's end; doubling then read notes it had dropped | Not known; on the device the misplaced note never plays and doubling reads out of bounds | Fixed (confirmed on the device): `NoteRecordingTests.ANoteRecordedInAReversedClipGoesWhereItsShorterRowPlays`, `...ANoteRecordedInAReversedClipsLastColumnIsRepeatedByDoubling` and `...DoublingDropsANotePastItsRowsEnd`. On `main` since #5478, with the other recording fixes found on the device while testing it (`docs/dev/sequencing.md`) |
 | 8 | A kit's drum menu edits the kit: a pad pressed in the clip view with AFFECT ENTIRE on leaves the sound editor set for the kit (`SoundEditor::potentialShortcutPadAction()` sets `setupKitGlobalFXMenu`), and turning AFFECT ENTIRE off doesn't clear it, so SELECT, in the clip view or the automation editor, opens the drum's menu on the kit's parameters and no sound; its master menu then calls a null sound | Every build: E411 entering MASTER, with horizontal menus on (confirmed on the device) | Fixed in #5464: SELECT sets it from AFFECT ENTIRE (`SoundEditor::potentiallySetupKitAffectEntire()`; `InstrumentInputTests.ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` and `...InTheAutomationEditor...`) |
 | 9 | E411, or E339 on the device: undo or redo from the arranger's automation view. `ActionLogger::revertAction()` took that view for a clip's automation view: an arranger edit went to the current clip's view with the automation view still set for the arranger, and with no current clip it read the clip through null | Every build (E339 confirmed on the device) | Fixed in #5470: `AutomationViewTests.AnArrangerEditUndoneAndRedoneInTheArrangementsEditorGoesBackToTheArranger` and `...AnEditInTheArrangementsEditorUndoneFromTheArrangerGoesBackToIt` |
@@ -301,14 +301,14 @@ them, and the bugs `docs/dev/sequencing.md` describes), with, in this order:
 8. the gestures made on the panel's inputs, with time passing, and the check of the song's automation nodes;
 9. finding 16's test and fix, in #5484 for `main`: the song's automation pasted at its start;
 10. finding 1's test and fix, not yet a pull request: a knob turned on a note of a row longer than its clip.
+11. finding 6's test and fix, not yet a pull request: AFFECT ENTIRE pressed with a drum's route shown.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
 
 ### Open, most important first
 
-1. **Finding 6.** AFFECT ENTIRE pressed with a drum's route shown froze the device.
-2. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
+1. **Finding 2 (`iiii`).** Needs a knob turned within a tick of shortening the clip: out of a person's reach.
 
 Not bugs, but worth knowing:
 
@@ -344,7 +344,7 @@ corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
 
 ### Next
 
-- Make finding 1's fix a pull request.
+- Make finding 1's and finding 6's fixes pull requests.
 - Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
   replays as the same gestures, but they're now made on the panel, so what it finds has changed.
 - For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
