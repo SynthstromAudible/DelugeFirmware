@@ -5,8 +5,8 @@
 // a superseded load that never lands are pinned through the browser by audio-load-ab and the sample-claim scenario's
 // supersede legs.
 
-#include "gui/ui/browser/sample_preview.h"
 #include "processing/players/playing_value.h"
+#include "storage/browse/sample_preview.h"
 #include "support/param_values.h"
 
 #include "model/clip/instrument_clip.h"

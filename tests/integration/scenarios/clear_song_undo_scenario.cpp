@@ -34,8 +34,6 @@
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -56,6 +54,8 @@
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/preset_acquirer.h"
 #include "storage/storage_manager.h"
 #include <cstdio>
 #include <string>

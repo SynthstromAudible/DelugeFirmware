@@ -7,11 +7,11 @@
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/views/randomize_drums.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include "definitions_cxx.hpp"

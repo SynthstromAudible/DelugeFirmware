@@ -19,11 +19,11 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
+#include "storage/load/instrument_load.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"

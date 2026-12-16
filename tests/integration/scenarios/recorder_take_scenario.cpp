@@ -35,8 +35,6 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -64,6 +62,8 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"

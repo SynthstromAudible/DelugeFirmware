@@ -9,6 +9,7 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/note_params.h"
 #include "project/note_params.h"
+#include "storage/load/song_actions.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
@@ -112,12 +113,6 @@ namespace deluge::gui::shell_host {
 /// @brief The host's DeviceActions: the device's own actions, each the legacy call it names.
 [[nodiscard]] deluge::ui::scenes::bind::DeviceActions& device_actions();
 
-/// @brief The host's SongActions: the song's own actions, each the legacy song menu's call.
-[[nodiscard]] deluge::ui::scenes::bind::SongActions& song_actions();
-/// @brief A stem export of the song's tracks begun, or its mixdown when the export settings ask for one: RECORD with
-///        SAVE held, from the arranger.
-void start_stem_export();
-
 /// @brief The host's SongLoad: the song browser's loads, through `songLoader`.
 [[nodiscard]] deluge::ui::scenes::bind::SongLoad& song_load();
 /// @brief The host's SongSave: the save browser's saves, through `songSaver`.
@@ -149,19 +144,6 @@ void bind_pattern_load(deluge::ui::scenes::bind::PatternRow row, deluge::ui::sce
 /// @brief How long a song preview's read may go unanswered before it gives up with `Error::SD_CARD`: the channel stall
 ///        bound scaled to a reader re-asked about every 15 ms.
 inline constexpr uint64_t kSongPreviewStallUs = 9'000'000;
-
-/// @brief Replace the song with a new default one now, tearing every UI down: CLEAR SONG's OK, which the song actions
-///        queue for `runPendingSongActions`. Must not run inside a shell's tick.
-void clearSong();
-
-/// @brief Run what the song actions queued for outside any tick: the clear-song menu's OK. The app's drain calls it.
-void runPendingSongActions();
-
-/// @return Whether a song action is queued for `runPendingSongActions`.
-[[nodiscard]] bool songActionsPending();
-
-/// @brief Drop what the song actions queued, unrun: a spec that queued a clear over a song it owns.
-void forgetPendingSongActions();
 
 /// @brief The host's MidiFeedback: MIDI follow's feedback, read and sent through the `midiFollow` engine.
 [[nodiscard]] deluge::ui::scenes::bind::MidiFeedback& midi_feedback();

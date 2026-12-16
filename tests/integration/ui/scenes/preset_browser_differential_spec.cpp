@@ -5,7 +5,7 @@
 /// the instrument the case saves, opened the legacy save browser as its opener did, played the case's steps, and
 /// recorded the OLED page, the pads as they are sent, the popups and the browser's digest
 /// (`support/song_browser_answers.h`) after each, its write answered by the document save's seam
-/// (`gui/ui/save/document_save_seam.h`) after its real pre-write check.
+/// (`storage/save/document_save_seam.h`) after its real pre-write check.
 ///
 /// The scene's side is the save browser on a shell over the fake surfaces, saving through the host's own preset saver
 /// with the same seam answering: so SAME NAME, the popups and the recorded saves come from the same code legacy's side
@@ -24,13 +24,13 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_save_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_save_seam.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"

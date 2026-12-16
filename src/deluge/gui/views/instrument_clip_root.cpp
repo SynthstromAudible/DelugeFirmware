@@ -35,7 +35,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -49,6 +48,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
 
 #include <optional>

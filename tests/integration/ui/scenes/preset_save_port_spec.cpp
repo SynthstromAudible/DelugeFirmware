@@ -6,15 +6,15 @@
 #include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_save_seam.h"
-#include "gui/ui/save/document_saver.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_save_seam.h"
+#include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 
 #include "cppspec.hpp"

@@ -82,7 +82,7 @@ add_library(deluge_ui_scenes STATIC
     browser/core/file_browse.cpp
     # a browser's favourites over its keyboard.
     browser/core/favourites_row.cpp
-    # the one scene that replaces the two `gui/ui/browser/` subclasses the menu tree
+    # the one scene that replaces the two `storage/browse/` subclasses the menu tree
     # reaches -- `SampleBrowser` and `LoadMidiDeviceDefinitionUI` -- over the seam above.
     browser/browser_scene.cpp
     browser/present.cpp

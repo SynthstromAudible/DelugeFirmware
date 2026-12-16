@@ -61,7 +61,7 @@ after it:
                     AudioEngine::retire() would destroy the song on the spot. Run by the golden runner's boot hook, not
                     the step machine.
     CL-SONGCLEAR    stopped clock, a synth sounding: CLEAR SONG?'s OK (shell_host::clearSong() ->
-                    deleteOldSongBeforeLoadingNew(), gui/ui/shell_host/song_actions.cpp). CL-CLEARED once it is
+                    deleteOldSongBeforeLoadingNew(), storage/load/song_actions.cpp). CL-CLEARED once it is
                     over.
     CL-SONGLOAD     stopped clock, a synth sounding: a song the scenario wrote through Song::writeToFile() is loaded
                     through the song loader (SongLoader -> deleteOldSongBeforeLoadingNew()). CL-LOADED loaded=1 when

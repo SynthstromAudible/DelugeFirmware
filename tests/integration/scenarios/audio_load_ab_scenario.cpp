@@ -44,8 +44,7 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/sample_preview.h" // the loader the scenes browser previews through
-#include "gui/ui/browser_host.h"           // shellPreviewer
+#include "gui/ui/browser_host.h" // shellPreviewer
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -66,7 +65,8 @@
 #include "scenarios/load_invariants.h"       // checkLoadInvariants -- shared with load_policy
 #include "storage/audio/async_sample_load.h" // AsyncSampleLoad::kMaxStalledUs
 #include "storage/audio/audio_file_manager.h"
-#include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/browse/sample_preview.h" // the loader the scenes browser previews through
+#include "storage/byte_channel.h"          // bytes::interactionTierIo
 #include "ui/scenes/browser/browser_scene.h"
 #include "util/menu_entry.h"
 

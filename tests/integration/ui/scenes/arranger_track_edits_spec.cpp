@@ -6,7 +6,6 @@
 ///        `tests/fixtures/card-preset-load.card`.
 
 #include "board_config.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
@@ -21,6 +20,7 @@
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"

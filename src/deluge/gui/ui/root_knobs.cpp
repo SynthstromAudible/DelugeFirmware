@@ -24,7 +24,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -42,6 +41,7 @@
 #include "hid/led/pad_leds.h"
 #include "model/project_bridge/param_ids.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/widgets/grid/columns.h"

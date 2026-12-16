@@ -2932,8 +2932,8 @@ paths = ["src/dsp/**", "tests/unit/dsp/**"]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
 [area.ui-browser]
-paths = ["src/deluge/gui/ui/browser/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/gui/ui/load/**",
-         "src/deluge/gui/ui/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
+paths = ["src/deluge/storage/browse/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/storage/load/**",
+         "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
 paths = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/integration/ui/**",
          "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",

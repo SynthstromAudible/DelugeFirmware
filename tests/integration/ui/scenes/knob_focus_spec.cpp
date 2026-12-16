@@ -4,7 +4,6 @@
 // as it was.
 
 #include "board_controls.hpp"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -19,6 +18,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 

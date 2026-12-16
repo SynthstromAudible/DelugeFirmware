@@ -6,9 +6,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/preset_load_queries.h"
-#include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -16,6 +13,9 @@
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/preset_load_queries.h"
+#include "storage/load/preset_load_session.h"
 #include "util/functions.h"
 #include "util/notify.h"
 

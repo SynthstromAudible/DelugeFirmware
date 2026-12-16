@@ -20,7 +20,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "harness/streaming_underrun.h"
 #include "io/debug/log.h"
@@ -30,6 +29,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 
 #include <algorithm>

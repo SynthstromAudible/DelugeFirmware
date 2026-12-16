@@ -473,7 +473,12 @@ RULES = [
         # (row_stack, lane_target) and the type itself (model_stack) are left out; the render trees (processing/**) are outside it. What is left at
         # P5-4a2c3b1's exit is clip-wide edits, patching and the render's binding (a2c3c), and Consequence::revert.
         "interaction-model-stacks",
-        ("src/deluge/gui/**",),
+        (
+            "src/deluge/gui/**",
+            "src/deluge/storage/load/**",
+            "src/deluge/storage/save/**",
+            "src/deluge/storage/browse/**",
+        ),
         "symbol",
         INTERACTION_STACKS_RX,
         "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
@@ -511,7 +516,12 @@ RULES = [
         # cables": default patching and the load (sound.cpp, cable_bridge.cpp), the build and bind code, the publish's
         # follow and the reads that run only after a publish.
         "interaction-cable-set-writes",
-        ("src/deluge/gui/**",),
+        (
+            "src/deluge/gui/**",
+            "src/deluge/storage/load/**",
+            "src/deluge/storage/save/**",
+            "src/deluge/storage/browse/**",
+        ),
         "symbol",
         CABLE_SET_WRITES_RX,
         "2026-12-09-p5-4a2c3b2-cable-work-design.md",
@@ -542,7 +552,12 @@ RULES = [
         # address and the collection follows at the publish; a bend range is a model setting. Counted per file, the
         # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
         "interaction-cc-set-writes",
-        ("src/deluge/gui/**",),
+        (
+            "src/deluge/gui/**",
+            "src/deluge/storage/load/**",
+            "src/deluge/storage/save/**",
+            "src/deluge/storage/browse/**",
+        ),
         "symbol",
         CC_SET_WRITES_RX,
         "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
@@ -964,7 +979,11 @@ RULES = [
         # call into the clip root (its scroll, zoom, note editors' entries, the drum creator's preview) is counted per
         # file and may only fall, to none once the scene drives the screen.
         "host-drives-clip-root",
-        ("src/deluge/gui/ui/shell_host/**",),
+        (
+            "src/deluge/gui/ui/shell_host/**",
+            "src/deluge/storage/load/song_actions.cpp",
+            "src/deluge/storage/browse/walks/**",
+        ),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",

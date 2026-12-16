@@ -25,7 +25,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -62,6 +61,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"

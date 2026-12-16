@@ -47,8 +47,6 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -84,6 +82,8 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
@@ -885,7 +885,7 @@ void deleteLeg() {
 	case Leg::BurstSong:
 	case Leg::ClearPlaying:
 		// The clear-song menu's accept: `shell_host::clearSong`
-		// (`gui/ui/shell_host/song_actions.cpp`), which with the clock stopped goes through
+		// (`storage/load/song_actions.cpp`), which with the clock stopped goes through
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
 		g_step = "clearSong";

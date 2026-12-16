@@ -1,7 +1,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h"
 #include "hid/display/display.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/device_registry.h"
@@ -22,6 +21,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
+#include "storage/browse/dx_cartridge_bank.h"
 #include "util/notify.h"
 
 #include <span>

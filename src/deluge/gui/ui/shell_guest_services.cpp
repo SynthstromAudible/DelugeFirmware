@@ -31,7 +31,6 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -57,6 +56,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"

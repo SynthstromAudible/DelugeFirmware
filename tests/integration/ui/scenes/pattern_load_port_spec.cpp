@@ -9,7 +9,6 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -17,6 +16,7 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "storage/load/pattern_loader.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 
 #include "cppspec.hpp"

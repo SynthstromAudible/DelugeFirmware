@@ -41,9 +41,6 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/song_saver.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -58,6 +55,9 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_saver.h"
+#include "storage/save/song_saver.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include <cstdio>

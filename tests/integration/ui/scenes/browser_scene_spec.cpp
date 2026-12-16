@@ -1,5 +1,5 @@
 /// @file
-/// @brief `BrowserScene` -- the one scene that stands in for main's `gui/ui/browser/` subclasses the
+/// @brief `BrowserScene` -- the one scene that stands in for main's `storage/browse/` subclasses the
 ///        menu reaches -- driven through a real `Shell` over `uitest::FakeSurfaceSet`,
 ///        against a real card.
 ///

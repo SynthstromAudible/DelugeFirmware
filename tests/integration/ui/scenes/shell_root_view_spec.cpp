@@ -7,9 +7,9 @@
 /// (`gui/views/audio_clip_root.h`).
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
+#include "storage/load/instrument_load.h"
 #include "support/keyboard_rig.h"
 
 #include "support/arranger_facts.h"

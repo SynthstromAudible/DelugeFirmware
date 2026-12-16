@@ -1,5 +1,4 @@
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -14,6 +13,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/DX7Cartridge.h"
+#include "storage/browse/dx_cartridge_bank.h"
 #include "storage/multi_range/multisample_range.h"
 
 #include <algorithm>
