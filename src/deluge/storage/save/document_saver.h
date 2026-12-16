@@ -13,16 +13,20 @@
 /// One save at a time, across the song save too: a document save started while the song saves would build itself in
 /// the serialiser the song's document uses.
 
-#include "definitions_cxx.hpp"
+#include <cstdint>
+#include <string>
+
+#include "base/error.h"
 #include "io/stall_bound.h"
+#include "model/preset_rebase.h"
 #include "storage/readback_check.h"
+#include "storage/readback_policy.h"
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_save_seam.h"
 #include "storage/save_dispatch.h"
 #include "storage/temp_swap.h"
 
-#include <cstdint>
-#include <string>
+namespace deluge::storage::save {
 
 /// @brief How a document save ended.
 enum class DocumentSaveEvent : uint8_t {
@@ -40,8 +44,8 @@ public:
 	/// @brief Start a save.
 	/// @return False when any save (a document or the song) is in flight: nothing started, and the listener is not
 	///         called. True otherwise; the listener is called once the save ends, possibly before this returns.
-	[[nodiscard]] bool beginSave(const deluge::storage::SaveRequest& request, const deluge::gui::save::DocumentJob& job,
-	                             Listener listener);
+	[[nodiscard]] bool beginSave(const deluge::storage::SaveRequest& request,
+	                             const deluge::storage::save::DocumentJob& job, Listener listener);
 	/// @return Whether a document save is in flight.
 	[[nodiscard]] bool inFlight() const { return phase_ != Phase::NONE; }
 	/// @brief Run the save one step. The save job runs it.
@@ -103,16 +107,18 @@ private:
 	/// @brief Defer one more tick, or give up once the byte channel has finished nothing for the stall bound.
 	bool deferStep();
 	/// @brief End a save the test seam answered, as a real one with that outcome ends.
-	void answerFromSeam(deluge::gui::save::seams::DocumentSaveAnswer answer);
+	void answerFromSeam(deluge::storage::save::seams::DocumentSaveAnswer answer);
 
 	/// The prolog runSerializePhase() writes, and so the head every document must start with.
 	static constexpr const char* kDocumentHead = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
 	Phase phase_ = Phase::NONE;
 	deluge::storage::SaveRequest request_{};
-	deluge::gui::save::DocumentJob job_{};
+	deluge::storage::save::DocumentJob job_{};
 	Listener listener_ = nullptr;
 	DocumentSaveEvent ending_ = DocumentSaveEvent::Failed;
+	/// The error that ends this save, shown with its end (`endSave`); NONE until one does.
+	Error error_ = Error::NONE;
 	bool writeIssued_ = false;
 	/// Whether this save writes a temp file and swaps it into place: set from `mayOverwrite` at the start.
 	bool toTemp_ = false;
@@ -134,3 +140,5 @@ private:
 
 /// @brief The one document saver.
 extern DocumentSaver documentSaver;
+
+} // namespace deluge::storage::save

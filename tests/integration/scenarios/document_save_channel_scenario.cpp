@@ -74,6 +74,10 @@
 #include <string_view>
 #include <vector>
 
+using deluge::storage::save::DocumentSaveEvent;
+using deluge::storage::save::documentSaver;
+using deluge::storage::save::songSaver;
+
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which the Rust BSP builds do not define -- this
 // harness links the Rust BSP and has no provider, so the alias turns every line this file writes into
@@ -100,7 +104,7 @@ public:
 		if (instrument == nullptr) {
 			return false;
 		}
-		job_ = {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+		job_ = {.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 		        .output_type = instrument->type,
 		        .instrument = instrument,
 		        .clip = getCurrentClip()};
@@ -110,7 +114,7 @@ public:
 	}
 	/// Aim the next saves at @p drum's sound, saved as a synth preset in the folder the save browser opens on.
 	static void openKitRow(SoundDrum& drum, ParamManagerForTimeline& params) {
-		job_ = {.kind = deluge::gui::save::DocumentKind::KitRow,
+		job_ = {.kind = deluge::storage::save::DocumentKind::KitRow,
 		        .output_type = OutputType::SYNTH,
 		        .drum = &drum,
 		        .params = &params};
@@ -153,7 +157,7 @@ public:
 		        .enteredText = name,
 		        .dirPath = "SYNTHS",
 		    },
-		    {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+		    {.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 		     .output_type = instrument->type,
 		     .instrument = instrument,
 		     .clip = getCurrentClip()},
@@ -181,7 +185,7 @@ private:
 	}
 	static void heard(DocumentSaveEvent event, const deluge::storage::SaveRequest& /*request*/) { g_lastEvent = event; }
 
-	static inline deluge::gui::save::DocumentJob job_{};
+	static inline deluge::storage::save::DocumentJob job_{};
 	static inline std::string dir_;
 	static inline std::string name_;
 };

@@ -13,6 +13,7 @@
 #include "support/differential/frozen.h"
 #include "support/fake_song_ports.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
@@ -219,6 +220,8 @@ private:
 	/// @brief Take the notices before the shell shows them: popups are compared on their own (`PopupCapture`), and a
 	///        frame's panel leaves them out.
 	static void drain_notices() {
+		// The engines' outcomes first, as the shell's tick presents them before it drains the notices.
+		uitest::present_outcomes();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	}
@@ -400,6 +403,8 @@ private:
 	}
 
 	static void drain_notices() {
+		// The engines' outcomes first, as the shell's tick presents them before it drains the notices.
+		uitest::present_outcomes();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	}

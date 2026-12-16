@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace deluge::gui::save {
+namespace deluge::storage::save {
 
 /// @brief The job that runs @ref saveRoutine, set when the jobs are registered. It has no gap and listens for
 ///        `DELUGE_WAKE_STORAGE`.
@@ -25,4 +25,4 @@ void waitUntil(uint64_t deadlineUs);
 /// @return Whether any save, a staged document or the song save, is still running.
 [[nodiscard]] bool anySaveInFlight();
 
-} // namespace deluge::gui::save
+} // namespace deluge::storage::save

@@ -479,9 +479,9 @@ void registerJobs() {
 	// song load above, it parks between steps and needs something to bring it back -- and returning to
 	// the run loop is the only reason the storage driver can make progress at all.
 	// It runs when a save starts, when the channel answers, and at the stall bound's deadline of the wait it is on --
-	// see deluge::gui::save::saveJob.
-	deluge::gui::save::saveJob =
-	    appLoop.add("document save", [] { deluge::gui::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
+	// see deluge::storage::save::saveJob.
+	deluge::storage::save::saveJob =
+	    appLoop.add("document save", [] { deluge::storage::save::saveRoutine(); }, kNever, DELUGE_WAKE_STORAGE);
 	// The sample browser's claim is a phase machine on this tier, and like the save above it waits between steps and
 	// needs something to bring it back, whichever UI is on top. It runs when a claim is asked for, when a storage
 	// channel answers, and at the time its wait asks for -- see SampleClaim::armNextRun.

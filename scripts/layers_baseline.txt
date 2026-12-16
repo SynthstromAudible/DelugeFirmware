@@ -103,12 +103,6 @@ src/deluge/storage/load/song_loader.cpp	engines-no-ui	7
 src/deluge/storage/load/song_loader.cpp	model-includes-ui	8
 src/deluge/storage/load/song_loader.h	engines-no-ui	1
 src/deluge/storage/load/song_loader.h	model-includes-ui	2
-src/deluge/storage/save/document_jobs.cpp	engines-no-ui	3
-src/deluge/storage/save/document_jobs.cpp	model-includes-ui	2
-src/deluge/storage/save/document_saver.cpp	engines-no-ui	1
-src/deluge/storage/save/document_saver.cpp	model-includes-ui	1
-src/deluge/storage/save/song_saver.cpp	engines-no-ui	3
-src/deluge/storage/save/song_saver.cpp	model-includes-ui	2
 src/deluge/storage/smsysex.cpp	model-includes-ui	4
 src/deluge/storage/startup_song.cpp	model-includes-ui	3
 src/deluge/storage/storage_manager.cpp	model-includes-ui	1

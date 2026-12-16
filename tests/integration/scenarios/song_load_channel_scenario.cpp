@@ -91,6 +91,9 @@
 #include <optional>
 #include <string>
 
+using deluge::storage::save::documentSaver;
+using deluge::storage::save::songSaver;
+
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which the Rust BSP builds do not define --
 // this harness links the Rust BSP and has no provider, so the alias turns every line this file

@@ -104,6 +104,7 @@ enum class Where : uint8_t {
 	SongLoad,
 	InstrumentLoad,
 	PresetSave,
+	DocumentSave, ///< a pattern, preset or device definition the save seam failed
 	OutputSwap,
 	SessionEdit,
 	Preview,

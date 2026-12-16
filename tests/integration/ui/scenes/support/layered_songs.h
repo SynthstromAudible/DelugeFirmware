@@ -204,10 +204,10 @@ inline std::vector<Clip*> clips_of(Song& song, const Output* output) {
 }
 
 /// @brief @p job's document, as the save writes it into the shared serialiser.
-inline std::string write(deluge::gui::save::DocumentJob& job) {
+inline std::string write(deluge::storage::save::DocumentJob& job) {
 	smSerializer.reset();
 	smSerializer.setMemoryBased();
-	const bool written = deluge::gui::save::serialize(job);
+	const bool written = deluge::storage::save::serialize(job);
 	const int32_t length = smSerializer.bytesWritten();
 	std::string text = written ? std::string{smSerializer.getBufferPtr(), static_cast<std::size_t>(std::max(length, 0))}
 	                           : std::string{};
@@ -216,20 +216,20 @@ inline std::string write(deluge::gui::save::DocumentJob& job) {
 }
 
 /// @brief What the save does once @p job's document is on the card, the preset named "SAVED".
-inline void written(const deluge::gui::save::DocumentJob& job) {
-	deluge::gui::save::after_write(job, {.mayOverwrite = false,
-	                                     .collectingSamples = false,
-	                                     .filePath = "SYNTHS/SAVED.XML",
-	                                     .enteredText = "SAVED",
-	                                     .dirPath = "SYNTHS"});
+inline void written(const deluge::storage::save::DocumentJob& job) {
+	deluge::storage::save::after_write(job, {.mayOverwrite = false,
+	                                         .collectingSamples = false,
+	                                         .filePath = "SYNTHS/SAVED.XML",
+	                                         .enteredText = "SAVED",
+	                                         .dirPath = "SYNTHS"});
 }
 
 /// @brief Save @p instrument's preset from @p clip, as the save browser does; its document.
 inline std::string save_preset(Instrument& instrument, Clip& clip, OutputType type) {
-	deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
-	                                   .output_type = type,
-	                                   .instrument = &instrument,
-	                                   .clip = &clip};
+	deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
+	                                       .output_type = type,
+	                                       .instrument = &instrument,
+	                                       .clip = &clip};
 	std::string text = write(job);
 	written(job);
 	return text;

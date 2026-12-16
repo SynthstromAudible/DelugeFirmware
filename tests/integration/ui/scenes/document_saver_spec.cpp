@@ -3,7 +3,9 @@
 ///        through its temp file, and the counters gates read; then what each job kind does once its document lands.
 ///        On `tests/fixtures/card-preset-browsers.card`, with the card written for real.
 
+#include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -19,9 +21,13 @@
 
 #include <cstdint>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "support/spec_main.h"
+
+using deluge::storage::save::DocumentSaveEvent;
+using deluge::storage::save::documentSaver;
 
 namespace {
 
@@ -49,11 +55,13 @@ bool on_card(const char* path) {
 	return StorageManager::fileExists(path).value_or(false);
 }
 
-/// @brief Run the save until it ends, as the save job would.
+/// @brief Run the save until it ends, as the save job would, then present what it reported, as the shell's next tick
+///        would.
 void run_out() {
 	for (int32_t i = 0; i < 10000 && documentSaver.inFlight(); ++i) {
 		documentSaver.routine();
 	}
+	uitest::present_outcomes();
 }
 
 /// @brief A synth song, current for the example; the synth is BASS in SYNTHS.
@@ -69,8 +77,8 @@ struct Scope {
 	~Scope() { fx::make_current(saved); }
 
 	/// @return The current synth's preset job.
-	[[nodiscard]] deluge::gui::save::DocumentJob synth_job() const {
-		return {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+	[[nodiscard]] deluge::storage::save::DocumentJob synth_job() const {
+		return {.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 		        .output_type = OutputType::SYNTH,
 		        .instrument = song.instrument,
 		        .clip = song.clip};
@@ -188,7 +196,7 @@ describe document_saver("the document saver", $ {
 		g_events.clear();
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
-		const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::KitRow,
+		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
 		                                         .params = row != nullptr ? &row->paramManager : nullptr};
@@ -212,6 +220,75 @@ describe document_saver("the document saver", $ {
 		expect(shown).to_be_true();
 		expect(taken_down).to_be_true();
 		expect(capture.count(PopupEvent::Kind::CONSOLE)).to_equal(size_t{1});
+	});
+
+	it("pins what a preset save shows, in order: Saving, cleared, PRESET SAVED", _ {
+		Scope scope;
+		PopupCapture capture;
+		expect(documentSaver.beginSave(request_for("PINNED", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		(void)deluge::io::unlink("SYNTHS/PINNED.XML"); // the card stays as the other spec files expect it
+		expect(capture.seen_text())
+		    .to_equal("working: Saving\ncleared: \nconsole: "
+		              + std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED)} + "\n");
+	});
+
+	it("pins what a refused write shows, in order: Saving, the error, cleared", _ {
+		Scope scope;
+		const deluge::storage::SaveRequest nowhere{.mayOverwrite = false,
+		                                           .collectingSamples = false,
+		                                           .filePath = "SYNTHS/BASS.XML/Y.XML",
+		                                           .enteredText = "Y",
+		                                           .dirPath = "SYNTHS/BASS.XML"};
+		PopupCapture capture;
+		expect(documentSaver.beginSave(nowhere, scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(capture.seen_text())
+		    .to_equal("working: Saving\nerror: " + std::to_string(static_cast<int>(Error::WRITE_FAIL)) + "\ncleared: \n");
+	});
+
+	it("pins what a taken slot shows: SAME NAME, and nothing else", _ {
+		Scope scope;
+		scope.add_synth("TAKEN");
+		PopupCapture capture;
+		expect(documentSaver.beginSave(request_for("TAKEN", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		expect(capture.seen_text())
+		    .to_equal("popup: " + std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME)} + "\n");
+	});
+
+	it("reports a refused write as outcomes, which show nothing until the shell presents them", _ {
+		Scope scope;
+		const deluge::storage::SaveRequest nowhere{.mayOverwrite = false,
+		                                           .collectingSamples = false,
+		                                           .filePath = "SYNTHS/BASS.XML/Z.XML",
+		                                           .enteredText = "Z",
+		                                           .dirPath = "SYNTHS/BASS.XML"};
+		uitest::OutcomeCapture outcomes;
+		PopupCapture capture;
+		expect(documentSaver.beginSave(nowhere, scope.synth_job(), &heard)).to_be_true();
+		for (int32_t i = 0; i < 10000 && documentSaver.inFlight(); ++i) {
+			documentSaver.routine();
+		}
+		using deluge::base::notify::OutcomeKind;
+		expect(outcomes.kinds()).to_equal(std::vector{OutcomeKind::SaveBegan, OutcomeKind::SaveEnded});
+		const auto& ended = std::get<deluge::base::notify::DocumentOutcome>(outcomes.seen().back().payload);
+		expect(static_cast<int>(ended.what)).to_equal(static_cast<int>(deluge::base::notify::Document::Instrument));
+		expect(static_cast<int>(ended.error_code)).to_equal(static_cast<int>(Error::WRITE_FAIL));
+		expect(capture.count(PopupEvent::Kind::WORKING)).to_equal(size_t{0});
+		uitest::present_outcomes();
+		expect(capture.count(PopupEvent::Kind::WORKING)).to_equal(size_t{1});
+	});
+
+	it("reports a good preset save as SaveBegan, SaveEnded and Saved", _ {
+		Scope scope;
+		uitest::OutcomeCapture outcomes;
+		expect(documentSaver.beginSave(request_for("OUTCOMES", false), scope.synth_job(), &heard)).to_be_true();
+		run_out();
+		(void)deluge::io::unlink("SYNTHS/OUTCOMES.XML"); // the card stays as the other spec files expect it
+		using deluge::base::notify::OutcomeKind;
+		expect(outcomes.kinds())
+		    .to_equal(std::vector{OutcomeKind::SaveBegan, OutcomeKind::SaveEnded, OutcomeKind::Saved});
 	});
 
 	it("hands the shared serialiser back to the card after every ending", _ {
@@ -253,7 +330,7 @@ describe document_saver("the document saver", $ {
 		const int32_t completed = documentSaver.savesCompleted();
 		const int32_t verified = documentSaver.savesVerified();
 		expect(documentSaver.beginSave(request_for("WRONGTAIL", false),
-		                               {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+		                               {.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 		                                .output_type = OutputType::KIT,
 		                                .instrument = scope.song.instrument,
 		                                .clip = scope.song.clip},
@@ -273,7 +350,7 @@ describe document_saver("the document saver", $ {
 		const int32_t verified = documentSaver.savesVerified();
 		PopupCapture popups;
 		expect(documentSaver.beginSave(request_for("PATTERN1", false),
-		                               {.kind = deluge::gui::save::DocumentKind::Pattern,
+		                               {.kind = deluge::storage::save::DocumentKind::Pattern,
 		                                .output_type = OutputType::SYNTH,
 		                                .instrument = scope.song.instrument,
 		                                .clip = scope.song.clip},
@@ -300,7 +377,7 @@ describe document_saver("the document saver", $ {
 		g_events.clear();
 		auto* const instrument = static_cast<MIDIInstrument*>(midi.instrument);
 		expect(documentSaver.beginSave(request_for("DEVICE", false),
-		                               {.kind = deluge::gui::save::DocumentKind::MidiDevice,
+		                               {.kind = deluge::storage::save::DocumentKind::MidiDevice,
 		                                .output_type = OutputType::MIDI_OUT,
 		                                .instrument = instrument},
 		                               &heard))
@@ -320,7 +397,7 @@ describe document_saver("the document saver", $ {
 		(void)fx::add_session_synth(kit, "TAKEN");
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
 		NoteRow* const row = kit.clip->getNoteRowForDrum(drum);
-		const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::KitRow,
+		const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::KitRow,
 		                                         .output_type = OutputType::SYNTH,
 		                                         .drum = drum,
 		                                         .params = row != nullptr ? &row->paramManager : nullptr};
@@ -332,8 +409,8 @@ describe document_saver("the document saver", $ {
 
 	it("reads back a synth, kit or MIDI preset against its own closing tag, and nothing else", _ {
 		const auto tail = [](OutputType type) {
-			const char* const t = deluge::gui::save::verify_tail(
-			    {.kind = deluge::gui::save::DocumentKind::InstrumentPreset, .output_type = type});
+			const char* const t = deluge::storage::save::verify_tail(
+			    {.kind = deluge::storage::save::DocumentKind::InstrumentPreset, .output_type = type});
 			return t != nullptr ? std::string{t} : std::string{"none"};
 		};
 		expect(tail(OutputType::SYNTH)).to_equal(std::string{"\n</sound>\n"});

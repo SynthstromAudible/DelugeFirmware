@@ -321,9 +321,6 @@ src/deluge/storage/load/song_actions.cpp	model-calls-ui	3
 src/deluge/storage/load/song_loader.cpp	engines-no-ui	27
 src/deluge/storage/load/song_loader.cpp	engines-raise-outcomes	15
 src/deluge/storage/load/song_loader.cpp	model-calls-ui	19
-src/deluge/storage/save/document_jobs.cpp	engines-raise-outcomes	5
-src/deluge/storage/save/document_saver.cpp	engines-raise-outcomes	9
-src/deluge/storage/save/song_saver.cpp	engines-raise-outcomes	15
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
 src/deluge/storage/storage_manager.cpp	notices-outside-ui	4
 src/deluge/util/functions.h	model-calls-ui	1

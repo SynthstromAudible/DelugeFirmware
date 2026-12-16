@@ -47,7 +47,7 @@ namespace sv = deluge::ui::scenes::save;
 
 /// @brief Bind the preset saver to @p job and open the save browser on @p row: over the open guest, or in a new guest
 ///        over the view.
-bool open_row(sv::SaveTarget row, const deluge::gui::save::DocumentJob& job) {
+bool open_row(sv::SaveTarget row, const deluge::storage::save::DocumentJob& job) {
 	deluge::gui::shell_host::bind_preset_save(job);
 	deluge::ui::scenes::menu::MenuContext ctx{};
 	ctx.ports = deluge::gui::shell_host::host_ports();
@@ -71,7 +71,7 @@ bool openPresetSaveBrowser() {
 	if (!row.has_value()) {
 		return false;
 	}
-	return open_row(*row, {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+	return open_row(*row, {.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 	                       .output_type = instrument->type,
 	                       .instrument = instrument,
 	                       .clip = getCurrentClip()});
@@ -89,7 +89,7 @@ bool openPatternSaveBrowser() {
 	const sv::SaveTarget row = !kit        ? sv::SaveTarget::MelodicPattern
 	                           : drum_only ? sv::SaveTarget::DrumPattern
 	                                       : sv::SaveTarget::KitPattern;
-	return open_row(row, {.kind = deluge::gui::save::DocumentKind::Pattern,
+	return open_row(row, {.kind = deluge::storage::save::DocumentKind::Pattern,
 	                      .output_type = instrument->type,
 	                      .instrument = instrument,
 	                      .clip = clip,
@@ -101,13 +101,13 @@ bool openMidiDeviceSaveBrowser() {
 	if (instrument == nullptr || instrument->type != OutputType::MIDI_OUT) {
 		return false;
 	}
-	return open_row(sv::SaveTarget::MidiDevice, {.kind = deluge::gui::save::DocumentKind::MidiDevice,
+	return open_row(sv::SaveTarget::MidiDevice, {.kind = deluge::storage::save::DocumentKind::MidiDevice,
 	                                             .output_type = OutputType::MIDI_OUT,
 	                                             .instrument = instrument});
 }
 
 bool openKitRowSaveBrowser(SoundDrum& drum, ParamManagerForTimeline& params) {
-	return open_row(sv::SaveTarget::KitRow, {.kind = deluge::gui::save::DocumentKind::KitRow,
+	return open_row(sv::SaveTarget::KitRow, {.kind = deluge::storage::save::DocumentKind::KitRow,
 	                                         .output_type = OutputType::SYNTH,
 	                                         .drum = &drum,
 	                                         .params = &params});

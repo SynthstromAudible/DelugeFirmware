@@ -48,7 +48,7 @@ using deluge::ui::scenes::menu::MenuContext;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace bindings = deluge::ui::scenes::menu::bindings;
 namespace ip = deluge::instruments::classic::param;
-namespace save = deluge::gui::save;
+namespace save = deluge::storage::save;
 
 namespace {
 

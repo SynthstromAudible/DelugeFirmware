@@ -24,6 +24,9 @@
 #include <string_view>
 #include <utility>
 
+using deluge::storage::save::DocumentSaveEvent;
+using deluge::storage::save::documentSaver;
+
 namespace deluge::gui::shell_host {
 
 namespace {
@@ -35,39 +38,39 @@ using deluge::ui::scenes::bind::SaveResult;
 
 class HostPresetSave final : public deluge::ui::scenes::bind::PresetSave {
 public:
-	void bind(const deluge::gui::save::DocumentJob& job) {
+	void bind(const deluge::storage::save::DocumentJob& job) {
 		job_ = job;
 		outcome_.reset();
 		switch (job.kind) {
-		case deluge::gui::save::DocumentKind::InstrumentPreset:
+		case deluge::storage::save::DocumentKind::InstrumentPreset:
 			name_ = job.instrument != nullptr ? std::string{job.instrument->name} : std::string{};
 			dir_ = job.instrument != nullptr ? std::string{job.instrument->dirPath} : std::string{};
 			return;
-		case deluge::gui::save::DocumentKind::KitRow:
+		case deluge::storage::save::DocumentKind::KitRow:
 			name_ = job.drum != nullptr ? std::string{job.drum->name()} : std::string{};
 			dir_ = job.drum != nullptr ? job.drum->path() : std::string{};
 			return;
-		case deluge::gui::save::DocumentKind::Pattern:
+		case deluge::storage::save::DocumentKind::Pattern:
 			// A pattern has no name of its own: the browser offers the folder's next free slot.
 			name_.clear();
 			dir_.clear();
 			return;
-		case deluge::gui::save::DocumentKind::MidiDevice:
+		case deluge::storage::save::DocumentKind::MidiDevice:
 			bind_definition(job.instrument);
 			return;
 		}
 	}
 
 	[[nodiscard]] std::expected<void, SaveRefusal> save(const SaveRequest& request) override {
-		if (deluge::gui::save::anySaveInFlight()) {
+		if (deluge::storage::save::anySaveInFlight()) {
 			return std::unexpected(SaveRefusal::InFlight);
 		}
-		if (job_.kind == deluge::gui::save::DocumentKind::InstrumentPreset) {
+		if (job_.kind == deluge::storage::save::DocumentKind::InstrumentPreset) {
 			// What `SaveInstrumentPresetUI::performSave` saved: the instrument and clip current when SAVE is pressed.
 			job_.instrument = getCurrentInstrument();
 			job_.clip = getCurrentClip();
 		}
-		else if (job_.kind == deluge::gui::save::DocumentKind::MidiDevice) {
+		else if (job_.kind == deluge::storage::save::DocumentKind::MidiDevice) {
 			// `SaveMidiDeviceDefinitionUI::serializeForSave`: the instrument current when SAVE is pressed.
 			job_.instrument = getCurrentInstrument();
 		}
@@ -122,7 +125,7 @@ private:
 	/// @brief The saver's events, as the save browser reads them.
 	static void heard(DocumentSaveEvent event, const deluge::storage::SaveRequest& request);
 
-	deluge::gui::save::DocumentJob job_{};
+	deluge::storage::save::DocumentJob job_{};
 	std::string name_;
 	std::string dir_;
 	std::optional<SaveOutcome> outcome_;
@@ -157,7 +160,7 @@ deluge::ui::scenes::bind::PresetSave& preset_save() {
 	return host_preset_save();
 }
 
-void bind_preset_save(const deluge::gui::save::DocumentJob& job) {
+void bind_preset_save(const deluge::storage::save::DocumentJob& job) {
 	host_preset_save().bind(job);
 }
 

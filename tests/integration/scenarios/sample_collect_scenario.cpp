@@ -51,6 +51,10 @@
 #include <string>
 #include <vector>
 
+using deluge::storage::save::documentSaver;
+using deluge::storage::save::SongSaver;
+using deluge::storage::save::songSaver;
+
 // The GUI headers reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
 #ifdef printf
