@@ -43,28 +43,28 @@ describe value_backend("the Value writer and reader", ${
 			out.end_record();
 		});
 		ValueReader in{tree};
-		expect(in.peek()).to_equal(Token::RECORD);
+		expect(in.peek()).to_equal(Token::Record);
 		in.enter_record();
 		expect(in.next_key()).to_equal(std::optional<std::string>{"n"});
-		expect(in.peek()).to_equal(Token::INTEGER);
+		expect(in.peek()).to_equal(Token::Integer);
 		expect(in.integer()).to_equal(std::optional<int64_t>{-12});
 		expect(in.next_key()).to_equal(std::optional<std::string>{"big"});
 		expect(in.integer()).to_equal(std::optional<int64_t>{std::numeric_limits<int64_t>::max()});
 		expect(in.next_key()).to_equal(std::optional<std::string>{"on"});
-		expect(in.peek()).to_equal(Token::BOOLEAN);
+		expect(in.peek()).to_equal(Token::Boolean);
 		expect(in.boolean()).to_equal(std::optional<bool>{true});
 		expect(in.next_key()).to_equal(std::optional<std::string>{"name"});
 		expect(in.text()).to_equal(std::optional<std::string>{"Kick \"1\""});
 		expect(in.next_key()).to_equal(std::optional<std::string>{"gain"});
-		expect(in.peek()).to_equal(Token::REAL);
+		expect(in.peek()).to_equal(Token::Real);
 		expect(in.real()).to_equal(std::optional<double>{0.1});
 		expect(in.next_key()).to_equal(std::optional<std::string>{"narrow"});
 		expect(static_cast<float>(*in.real())).to_equal(0.3F);
 		expect(in.next_key()).to_equal(std::optional<std::string>{"none"});
-		expect(in.peek()).to_equal(Token::NONE);
+		expect(in.peek()).to_equal(Token::None);
 		expect(in.value()).to_equal(Value::make_null());
 		expect(in.next_key()).to_equal(std::optional<std::string>{});
-		expect(in.peek()).to_equal(Token::END);
+		expect(in.peek()).to_equal(Token::End);
 	});
 
 	it("writes a float in its fewest exact digits, and a real that is not finite as null", _ {
@@ -89,7 +89,7 @@ describe value_backend("the Value writer and reader", ${
 		ValueReader in{tree};
 		in.enter_record();
 		expect(in.next_key()).to_equal(std::optional<std::string>{"list"});
-		expect(in.peek()).to_equal(Token::LIST);
+		expect(in.peek()).to_equal(Token::List);
 		in.enter_list();
 		expect(in.next_item()).to_equal(true);
 		expect(in.integer()).to_equal(std::optional<int64_t>{1});

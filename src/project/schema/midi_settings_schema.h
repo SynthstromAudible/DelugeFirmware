@@ -56,7 +56,7 @@ inline void write_channel(const void* member, const sch::ScalarRule& /*rule*/, s
 inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, const sch::ScalarRule& rule,
                                                               sch::Reader& in, sch::WalkContext& context) {
 	auto& channel = *static_cast<uint8_t*>(member);
-	if (in.peek() == sch::Token::TEXT) {
+	if (in.peek() == sch::Token::Text) {
 		const std::optional<std::string> word = in.text();
 		const auto* const named = std::ranges::find(kChannelWords, word.value_or(std::string{}));
 		const int64_t value = int64_t{kLowerZoneChannel} + (named - kChannelWords.begin());
@@ -69,7 +69,7 @@ inline std::expected<void, sch::LoadError::Kind> read_channel(void* member, cons
 	}
 	const std::optional<int64_t> number = in.integer();
 	if (!number) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	const int64_t held = std::clamp<int64_t>(*number, 1, 16);
 	if (held != *number) {

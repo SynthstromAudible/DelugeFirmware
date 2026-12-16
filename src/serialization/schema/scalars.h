@@ -59,7 +59,7 @@ std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule
 	if (!rule.words.empty()) {
 		const std::optional<std::string> word = in.text();
 		if (!word) {
-			return std::unexpected(LoadError::Kind::WRONG_TYPE);
+			return std::unexpected(LoadError::Kind::WrongType);
 		}
 		const auto named = std::ranges::find(rule.words, *word);
 		if (named == rule.words.end()) {
@@ -71,7 +71,7 @@ std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule
 	else {
 		const std::optional<int64_t> number = in.integer();
 		if (!number) {
-			return std::unexpected(LoadError::Kind::WRONG_TYPE);
+			return std::unexpected(LoadError::Kind::WrongType);
 		}
 		stored = std::clamp(*number, rule.min, rule.max);
 		if (stored != *number) {
@@ -89,7 +89,7 @@ inline std::expected<void, LoadError::Kind> read_bool(void* member, const Scalar
                                                       WalkContext& /*context*/) {
 	const std::optional<bool> value = in.boolean();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
 	*static_cast<bool*>(member) = *value;
 	return {};
@@ -102,7 +102,7 @@ inline std::expected<void, LoadError::Kind> read_text(void* member, const Scalar
                                                       WalkContext& /*context*/) {
 	std::optional<std::string> value = in.text();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
 	*static_cast<std::string*>(member) = std::move(*value);
 	return {};
@@ -117,7 +117,7 @@ std::expected<void, LoadError::Kind> read_real(void* member, const ScalarRule& /
                                                WalkContext& /*context*/) {
 	const std::optional<double> value = in.real();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
 	*static_cast<T*>(member) = static_cast<T>(*value);
 	return {};

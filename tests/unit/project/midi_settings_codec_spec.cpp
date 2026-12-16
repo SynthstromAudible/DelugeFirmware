@@ -78,11 +78,11 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	it("refuses a document of another kind, and one with no header", _ {
 		const auto other = decode_midi_device(encode_midi_mappings(MidiMappings{}, "x"));
 		expect(other).not_().to_have_value();
-		expect(other.has_value() ? sch::LoadError::Kind::WRONG_TYPE : other.error().kind)
-		    .to_equal(sch::LoadError::Kind::WRONG_KIND);
+		expect(other.has_value() ? sch::LoadError::Kind::WrongType : other.error().kind)
+		    .to_equal(sch::LoadError::Kind::WrongKind);
 		const auto bare = decode_midi_follow(*parse_json(R"({"midiFollow": {}})"));
-		expect(bare.has_value() ? sch::LoadError::Kind::WRONG_TYPE : bare.error().kind)
-		    .to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+		expect(bare.has_value() ? sch::LoadError::Kind::WrongType : bare.error().kind)
+		    .to_equal(sch::LoadError::Kind::NotADocument);
 	});
 
 	it("drops a stack entry that is no file name", _ {

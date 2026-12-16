@@ -97,14 +97,14 @@ describe walk("the generic walk", ${
 	it("refuses a value of the wrong type, naming its path", _ {
 		const auto back = decode(kPanelSchema, json(R"({"knobs": [{"number": 1}, {"number": "two"}]})"));
 		expect(back).not_().to_have_value();
-		expect(back.error()).to_equal(LoadError{LoadError::Kind::WRONG_TYPE, "knobs/1/number"});
+		expect(back.error()).to_equal(LoadError{LoadError::Kind::WrongType, "knobs/1/number"});
 	});
 
 	it("refuses a record of several kinds whose first key is not its kind", _ {
 		const auto late = decode(kPanelSchema, json(R"({"figure": {"side": 1, "kind": "square"}})"));
-		expect(late.error()).to_equal(LoadError{LoadError::Kind::NO_KIND, "figure"});
+		expect(late.error()).to_equal(LoadError{LoadError::Kind::NoKind, "figure"});
 		const auto unknown = decode(kPanelSchema, json(R"({"figures": [{"kind": "hexagon"}]})"));
-		expect(unknown.error()).to_equal(LoadError{LoadError::Kind::UNKNOWN_KIND, "figures/0/kind"});
+		expect(unknown.error()).to_equal(LoadError{LoadError::Kind::UnknownKind, "figures/0/kind"});
 	});
 
 	it("drops the items past a fixed list's end and notes where", _ {
@@ -115,7 +115,7 @@ describe walk("the generic walk", ${
 
 	it("refuses two items of an id-keyed list with one id", _ {
 		const auto back = decode(kPanelSchema, json(R"({"labels": [{"cc": 1, "label": "a"}, {"cc": 1, "label": "b"}]})"));
-		expect(back.error()).to_equal(LoadError{LoadError::Kind::DUPLICATE_ID, "labels/1"});
+		expect(back.error()).to_equal(LoadError{LoadError::Kind::DuplicateId, "labels/1"});
 	});
 
 	it("keeps a plugin node its plugin cannot read, and writes it back once", _ {
@@ -152,7 +152,7 @@ describe walk("the generic walk", ${
 
 	it("refuses a plugin node that is not one", _ {
 		const auto back = decode(kPanelSchema, json(R"({"plugin": [1]})"));
-		expect(back.error()).to_equal(LoadError{LoadError::Kind::BAD_PLUGIN_STATE, "plugin"});
+		expect(back.error()).to_equal(LoadError{LoadError::Kind::BadPluginState, "plugin"});
 	});
 
 	it("finds a member by key and type, and nothing for another type", _ {

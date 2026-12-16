@@ -122,7 +122,7 @@ describe output_schema("the outputs' schema", ${
 		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [
 		    {"kind": "kit", "id": 1, "drums": [{"kind": "gateOutput", "id": 5}]},
 		    {"kind": "kit", "id": 2, "drums": [{"kind": "gateOutput", "id": 5}]}]})"), &clean);
-		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DUPLICATE_ID, "outputs/1/drums/0"});
+		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DuplicateId, "outputs/1/drums/0"});
 	});
 
 	it("round-trips generated outputs", _ {

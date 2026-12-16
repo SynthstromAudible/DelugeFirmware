@@ -44,13 +44,13 @@ struct SemVer {
 		/// Common parsing errors
 		enum class Error {
 			/// Could not parse the numeric
-			INVALID_NUMBER,
+			InvalidNumber,
 
 			/// Did not find the expected char
-			WRONG_CHAR,
+			WrongChar,
 
 			/// Reached end of stream while parsing
-			END_OF_STREAM,
+			EndOfStream,
 		};
 
 		/// Create a new parser with the given string
@@ -69,8 +69,8 @@ struct SemVer {
 		 * @param[in] expected The character to read
 		 *
 		 * @return std::expected<void, Error> If no error, the character was successfully found
-		 * @retval Error::WRONG_CHAR The character was not found
-		 * @retval Error::END_OF_STREAM The input string ran out of characters to read
+		 * @retval Error::WrongChar The character was not found
+		 * @retval Error::EndOfStream The input string ran out of characters to read
 		 */
 		std::expected<void, Error> expect(char expected);
 
@@ -88,7 +88,7 @@ struct SemVer {
 		 *          this internally uses std::from_chars to parse the string to an int.
 		 *
 		 * @return std::expected<uint8_t, Error> The parsed number or Error
-		 * @retval Error::INVALID_NUMBER If the number cannot be parsed
+		 * @retval Error::InvalidNumber If the number cannot be parsed
 		 */
 		std::expected<uint8_t, Error> parse_numeric_identifier();
 

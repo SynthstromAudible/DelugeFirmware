@@ -46,13 +46,13 @@ inline std::expected<void, sch::LoadError::Kind> read_usb_id(void* member, const
 	const std::optional<std::string> text = in.text();
 	if (!text || text->size() < 3 || text->size() > 6 || (*text)[0] != '0'
 	    || ((*text)[1] != 'x' && (*text)[1] != 'X')) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	uint16_t id = 0;
 	const char* const end = text->data() + text->size();
 	const auto [stop, error] = std::from_chars(text->data() + 2, end, id, 16);
 	if (error != std::errc{} || stop != end) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	*static_cast<uint16_t*>(member) = id;
 	return {};
@@ -171,7 +171,7 @@ inline sch::Appended append_mapping(void* list, std::size_t /*index*/, std::size
 	Mapping mapping;
 	fill(&mapping);
 	static_cast<MappingTable*>(list)->restore(std::move(mapping));
-	return sch::Appended::YES;
+	return sch::Appended::Yes;
 }
 
 } // namespace mapping_detail

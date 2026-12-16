@@ -80,18 +80,18 @@ inline PluginRead read_test_plugin(void* member, const Value& node, WalkContext&
 	auto& state = *static_cast<int32_t*>(member);
 	if (is_null(node)) {
 		state = 0;
-		return PluginRead::DECODED;
+		return PluginRead::Decoded;
 	}
 	const std::optional<PluginNode> parsed = read_plugin_node(node);
 	if (!parsed) {
-		return PluginRead::BAD;
+		return PluginRead::Bad;
 	}
 	const std::optional<int32_t> v = int_of(parsed->entries->find("v"));
 	if (!v) {
-		return PluginRead::KEEP;
+		return PluginRead::Keep;
 	}
 	state = *v;
-	return PluginRead::DECODED;
+	return PluginRead::Decoded;
 }
 /// The test plugin holds a state of its own when its number is not 0.
 inline bool test_plugin_has_state(const void* member) {

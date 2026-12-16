@@ -97,6 +97,9 @@ public:
 	// Duplicate keys are permitted (later components decide how to handle them);
 	// find() returns the first match.
 	void set(std::string key, Value value) { std::get<MapType>(data_).emplace_back(std::move(key), std::move(value)); }
+	/// @brief The first entry at @p key: a pointer into this tree, null when there is none (the non-owning "absent").
+	/// @param key The entry's key.
+	/// @return The entry's value, or nullptr.
 	[[nodiscard]] const Value* find(std::string_view key) const {
 		const auto& entries = std::get<MapType>(data_);
 		for (const auto& entry : entries) {
@@ -107,7 +110,8 @@ public:
 		return nullptr;
 	}
 	[[nodiscard]] const std::vector<std::pair<std::string, Value>>& entries() const { return std::get<MapType>(data_); }
-	/// @brief The first entry at @p key, mutable, or nullptr (also for a value that is not a map).
+	/// @brief The first entry at @p key, mutable, or nullptr (also for a value that is not a map): a pointer into this
+	/// tree, null as the non-owning "absent".
 	/// @param key The entry's key.
 	/// @return The entry's value, or nullptr.
 	[[nodiscard]] Value* find_mut(std::string_view key) {

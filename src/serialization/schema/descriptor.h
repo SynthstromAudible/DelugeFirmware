@@ -65,9 +65,9 @@ struct OptionalOps {
 
 /// @brief Whether an append made its item.
 enum class Appended : uint8_t {
-	YES,          ///< the item was made and filled
-	FULL,         ///< the list holds no more; fill was not called
-	DUPLICATE_ID, ///< the item was filled, and its id is already in the list
+	Yes,         ///< the item was made and filled
+	Full,        ///< the list holds no more; fill was not called
+	DuplicateId, ///< the item was filled, and its id is already in the list
 };
 
 /// @brief How a list member is walked and built.
@@ -98,10 +98,10 @@ struct VariantDesc {
 
 /// @brief What a plugin made of its node.
 enum class PluginRead : uint8_t {
-	DECODED, ///< the member holds the node's state
-	KEEP,    ///< no registered plugin reads it: the walk keeps the node in the owning record's extras, and writes it
+	Decoded, ///< the member holds the node's state
+	Keep,    ///< no registered plugin reads it: the walk keeps the node in the owning record's extras, and writes it
 	         ///< back while the member holds no state of its own
-	BAD,     ///< the node is not a plugin node
+	Bad,     ///< the node is not a plugin node
 };
 
 /// @brief How a plugin's state member is written and read, as a node (plugin_node.h).

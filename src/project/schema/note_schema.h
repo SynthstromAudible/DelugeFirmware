@@ -32,7 +32,7 @@ namespace note_detail {
 read_clamped(const sch::ScalarRule& rule, sch::Reader& in, sch::WalkContext& context) {
 	const std::optional<int64_t> value = in.integer();
 	if (!value) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	const int64_t held = std::clamp(*value, rule.min, rule.max);
 	if (held != *value) {
@@ -61,7 +61,7 @@ inline std::expected<void, sch::LoadError::Kind> read_follows_previous(void* mem
                                                                        sch::Reader& in, sch::WalkContext& /*context*/) {
 	const std::optional<bool> follows = in.boolean();
 	if (!follows) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	auto& byte = *static_cast<uint8_t*>(member);
 	byte = static_cast<uint8_t>(*follows ? byte | kFollowPreviousProbability : byte & ~kFollowPreviousProbability);

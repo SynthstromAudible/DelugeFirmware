@@ -51,7 +51,7 @@ std::expected<SemVer, SemVer::Parser::Error> SemVer::Parser::parse() {
 	// 	semver.build = parse_build();
 	// }
 
-	// return std::unexpected(Error::END_OF_STREAM);
+	// return std::unexpected(Error::EndOfStream);
 }
 
 // Version Core
@@ -103,7 +103,7 @@ std::expected<uint8_t, SemVer::Parser::Error> SemVer::Parser::parse_numeric_iden
 	uint8_t number;
 	auto [ptr, ec] = std::from_chars(input_.data() + index_, input_.data() + input_.size(), number);
 	if (ec != std::errc{}) {
-		return std::unexpected(Error::INVALID_NUMBER);
+		return std::unexpected(Error::InvalidNumber);
 	}
 	index_ = ptr - input_.data();
 	return number;
@@ -111,11 +111,11 @@ std::expected<uint8_t, SemVer::Parser::Error> SemVer::Parser::parse_numeric_iden
 
 std::expected<void, SemVer::Parser::Error> SemVer::Parser::expect(char expected) {
 	if (index_ >= input_.size()) {
-		return std::unexpected(Error::END_OF_STREAM);
+		return std::unexpected(Error::EndOfStream);
 	}
 
 	if (input_[index_] != expected) {
-		return std::unexpected(Error::WRONG_CHAR);
+		return std::unexpected(Error::WrongChar);
 	}
 
 	++index_;

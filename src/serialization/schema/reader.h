@@ -13,14 +13,14 @@ namespace deluge::serialization::schema {
 
 /// @brief What the next value of a document is.
 enum class Token : uint8_t {
-	RECORD,  ///< a record: enter_record(), then next_key() for each value
-	LIST,    ///< a list: enter_list(), then next_item() for each value
-	INTEGER, ///< a whole number
-	REAL,    ///< a number with a fraction or an exponent
-	BOOLEAN, ///< `true` or `false`
-	TEXT,    ///< text
-	NONE,    ///< `null`
-	END,     ///< nothing: the reader is between a record's or a list's values, or past the document
+	Record,  ///< a record: enter_record(), then next_key() for each value
+	List,    ///< a list: enter_list(), then next_item() for each value
+	Integer, ///< a whole number
+	Real,    ///< a number with a fraction or an exponent
+	Boolean, ///< `true` or `false`
+	Text,    ///< text
+	None,    ///< `null`
+	End,     ///< nothing: the reader is between a record's or a list's values, or past the document
 };
 
 /// @brief Where a decode reads a document from, one value at a time.

@@ -13,6 +13,9 @@
 
 namespace deluge::serialization {
 
+// Transitional: the legacy readers' helpers over a parsed tree (main's XML and next's JSON); removed by B. Their
+// pointer returns point into the tree they read, null as the non-owning "absent".
+
 /// @brief The children named @p name of @p container, in order, from either array encoding: XML gives a Map with one
 /// entry per child (`<sections><section/><section/></sections>`), JSON an Array of single-key boxes
 /// (`"sections": [{"section": {…}}, …]`).

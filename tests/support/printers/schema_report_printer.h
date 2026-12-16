@@ -36,22 +36,22 @@ namespace deluge::serialization::schema {
 /// @return Its enumerator's name.
 inline std::string_view name_of(Token token) {
 	switch (token) {
-	case Token::RECORD:
-		return "RECORD";
-	case Token::LIST:
-		return "LIST";
-	case Token::INTEGER:
-		return "INTEGER";
-	case Token::REAL:
-		return "REAL";
-	case Token::BOOLEAN:
-		return "BOOLEAN";
-	case Token::TEXT:
-		return "TEXT";
-	case Token::NONE:
-		return "NONE";
-	case Token::END:
-		return "END";
+	case Token::Record:
+		return "Record";
+	case Token::List:
+		return "List";
+	case Token::Integer:
+		return "Integer";
+	case Token::Real:
+		return "Real";
+	case Token::Boolean:
+		return "Boolean";
+	case Token::Text:
+		return "Text";
+	case Token::None:
+		return "None";
+	case Token::End:
+		return "End";
 	}
 	return "?";
 }
@@ -88,20 +88,20 @@ inline std::string_view name_of(LoadNote::Kind kind) {
 /// @return Its enumerator's name.
 inline std::string_view name_of(LoadError::Kind kind) {
 	switch (kind) {
-	case LoadError::Kind::NOT_A_DOCUMENT:
-		return "NOT_A_DOCUMENT";
-	case LoadError::Kind::WRONG_KIND:
-		return "WRONG_KIND";
-	case LoadError::Kind::WRONG_TYPE:
-		return "WRONG_TYPE";
-	case LoadError::Kind::NO_KIND:
-		return "NO_KIND";
-	case LoadError::Kind::UNKNOWN_KIND:
-		return "UNKNOWN_KIND";
-	case LoadError::Kind::DUPLICATE_ID:
-		return "DUPLICATE_ID";
-	case LoadError::Kind::BAD_PLUGIN_STATE:
-		return "BAD_PLUGIN_STATE";
+	case LoadError::Kind::NotADocument:
+		return "NotADocument";
+	case LoadError::Kind::WrongKind:
+		return "WrongKind";
+	case LoadError::Kind::WrongType:
+		return "WrongType";
+	case LoadError::Kind::NoKind:
+		return "NoKind";
+	case LoadError::Kind::UnknownKind:
+		return "UnknownKind";
+	case LoadError::Kind::DuplicateId:
+		return "DuplicateId";
+	case LoadError::Kind::BadPluginState:
+		return "BadPluginState";
 	}
 	return "?";
 }

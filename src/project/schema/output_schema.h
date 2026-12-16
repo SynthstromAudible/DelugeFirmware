@@ -41,7 +41,7 @@ struct ListTraits<project::PartArray<V>> {
 		auto& array = *static_cast<C*>(list);
 		array.push_back(V{});
 		fill(&array.write(array.size() - 1));
-		return Appended::YES;
+		return Appended::Yes;
 	}
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
 };
@@ -210,11 +210,11 @@ inline sch::Appended append_drum(void* list, std::size_t /*index*/, std::size_t 
 	DrumView view{&entry, &drum};
 	fill(&view);
 	if (kit.drums->contains(entry.id)) {
-		return sch::Appended::DUPLICATE_ID;
+		return sch::Appended::DuplicateId;
 	}
 	kit.drums->emplace(entry.id, std::move(drum));
 	kit.entry->drums.push_back(std::move(entry));
-	return sch::Appended::YES;
+	return sch::Appended::Yes;
 }
 
 } // namespace output_detail
@@ -383,7 +383,7 @@ struct OutputList {
 	}
 	static sch::Appended append(void* list, std::size_t index, std::size_t kind, sch::FunctionRef<void(void*)> fill) {
 		if (index >= Capacity) {
-			return sch::Appended::FULL;
+			return sch::Appended::Full;
 		}
 		auto& document = *static_cast<Document*>(list);
 		SongDocument::OutputEntry entry{.element = std::string{output_detail::kOutputAlternatives[kind].word}};
@@ -391,11 +391,11 @@ struct OutputList {
 		OutputView view{&entry, &output, &document.drums};
 		fill(&view);
 		if (document.outputs.contains(entry.id)) {
-			return sch::Appended::DUPLICATE_ID;
+			return sch::Appended::DuplicateId;
 		}
 		document.outputs.emplace(entry.id, std::move(output));
 		document.output_order.push_back(std::move(entry));
-		return sch::Appended::YES;
+		return sch::Appended::Yes;
 	}
 	static constexpr sch::ListOps kOps{&for_each, &clear, &append, Capacity};
 };

@@ -42,11 +42,11 @@ std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::s
                                                        sch::WalkContext& walk) {
 	const Value* head = root.is_map() ? root.find(kCleanHeaderKey) : nullptr;
 	if (head == nullptr || !head->is_map()) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NOT_A_DOCUMENT, .path = {}});
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = {}});
 	}
 	const std::string* named = serialization::text_of(head->find("kind"));
 	if (named == nullptr || *named != kind) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::WRONG_KIND, .path = "deluge/kind"});
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::WrongKind, .path = "deluge/kind"});
 	}
 	if (serialization::int_of(head->find("schema")) != std::optional<int32_t>{static_cast<int32_t>(kSchemaRevision)}) {
 		walk.enter(kCleanHeaderKey);
@@ -57,7 +57,7 @@ std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::s
 	}
 	const Value* body = root.find(kind);
 	if (body == nullptr) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NOT_A_DOCUMENT, .path = std::string{kind}});
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = std::string{kind}});
 	}
 	return body;
 }

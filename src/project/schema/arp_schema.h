@@ -62,7 +62,7 @@ inline std::expected<void, sch::LoadError::Kind> read_sync_type(void* member, co
                                                                 sch::Reader& in, sch::WalkContext& context) {
 	const std::optional<std::string> word = in.text();
 	if (!word) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	if (!std::ranges::contains(rule.words, std::string_view{*word})) {
 		context.note(sch::LoadNote::Kind::UnknownWord);
@@ -108,7 +108,7 @@ inline std::expected<void, sch::LoadError::Kind> read_hex_bytes(void* member, co
                                                                 sch::Reader& in, sch::WalkContext& /*context*/) {
 	const std::optional<std::string> text = in.text();
 	if (!text || text->size() != 2 * N || !read_hex(*text, *static_cast<std::array<int8_t, N>*>(member))) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	return {};
 }

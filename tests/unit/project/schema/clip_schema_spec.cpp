@@ -86,7 +86,7 @@ describe clip_schema("the clips' schema", ${
 	it("refuses two clips with one id", _ {
 		const auto back = sch::decode(kClipsOnly, *parse_json(
 		    R"({"clips": [{"kind": "instrument", "id": 3}, {"kind": "audio", "id": 3}]})"));
-		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DUPLICATE_ID, "clips/1"});
+		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DuplicateId, "clips/1"});
 	});
 
 	it("keeps a clip's unknown key with the clip", _ {

@@ -15,21 +15,21 @@ namespace {
 
 Token ValueReader::peek() const {
 	if (current_ == nullptr) {
-		return Token::END;
+		return Token::End;
 	}
 	if (current_->is_map()) {
-		return Token::RECORD;
+		return Token::Record;
 	}
 	if (current_->is_array()) {
-		return Token::LIST;
+		return Token::List;
 	}
 	if (current_->is_number()) {
-		return is_whole(current_->str()) ? Token::INTEGER : Token::REAL;
+		return is_whole(current_->str()) ? Token::Integer : Token::Real;
 	}
 	if (current_->is_null()) {
-		return Token::NONE;
+		return Token::None;
 	}
-	return current_->is_bool() ? Token::BOOLEAN : Token::TEXT;
+	return current_->is_bool() ? Token::Boolean : Token::Text;
 }
 
 void ValueReader::enter_record() {

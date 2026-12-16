@@ -60,9 +60,9 @@ inline void write_key(const void* member, const sch::ScalarRule& /*rule*/, sch::
 }
 inline std::expected<void, sch::LoadError::Kind> read_key(void* member, const sch::ScalarRule& /*rule*/,
                                                           sch::Reader& in, sch::WalkContext& /*context*/) {
-	if (in.peek() != sch::Token::RECORD) {
+	if (in.peek() != sch::Token::Record) {
 		(void)in.value();
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	*static_cast<music::Key*>(member) = decode_key(in.value());
 	return {};
@@ -73,9 +73,9 @@ inline void write_pitch_classes(const void* member, const sch::ScalarRule& /*rul
 }
 inline std::expected<void, sch::LoadError::Kind> read_pitch_classes(void* member, const sch::ScalarRule& /*rule*/,
                                                                     sch::Reader& in, sch::WalkContext& /*context*/) {
-	if (in.peek() != sch::Token::LIST) {
+	if (in.peek() != sch::Token::List) {
 		(void)in.value();
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	*static_cast<music::PitchClassSet*>(member) = decode_pitch_classes(in.value());
 	return {};
@@ -86,9 +86,9 @@ inline void write_scale_ids(const void* member, const sch::ScalarRule& /*rule*/,
 }
 inline std::expected<void, sch::LoadError::Kind> read_scale_ids(void* member, const sch::ScalarRule& /*rule*/,
                                                                 sch::Reader& in, sch::WalkContext& /*context*/) {
-	if (in.peek() != sch::Token::LIST) {
+	if (in.peek() != sch::Token::List) {
 		(void)in.value();
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	*static_cast<music::ScaleSet*>(member) = decode_scale_ids(in.value(), music::built_in_scales());
 	return {};

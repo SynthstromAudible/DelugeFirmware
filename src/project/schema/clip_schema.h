@@ -178,14 +178,14 @@ inline sch::Appended append_clip(void* list, std::size_t /*index*/, std::size_t 
 	ClipView view{&entry, &clip, &audio};
 	fill(&view);
 	if (song.clips.contains(entry.id)) {
-		return sch::Appended::DUPLICATE_ID;
+		return sch::Appended::DuplicateId;
 	}
 	song.clips.emplace(entry.id, std::move(clip));
 	if (entry.audio) {
 		song.audio_clips.emplace(entry.id, std::move(audio));
 	}
 	song.clip_order.push_back(entry);
-	return sch::Appended::YES;
+	return sch::Appended::Yes;
 }
 
 } // namespace clip_detail

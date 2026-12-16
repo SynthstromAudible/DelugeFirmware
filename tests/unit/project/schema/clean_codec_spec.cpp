@@ -90,12 +90,12 @@ describe clean_codec("the clean format's envelope", ${
 	it("tells a legacy document from a clean one, and refuses it", _ {
 		const Value old = *deluge::serialization::parse_xml(R"(<song/>)");
 		expect(is_clean_document(old)).to_equal(false);
-		expect(decode_clean(old, plugins()).error().kind).to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+		expect(decode_clean(old, plugins()).error().kind).to_equal(sch::LoadError::Kind::NotADocument);
 	});
 
 	it("refuses a preset as a song", _ {
 		const Value preset = encode_preset_clean(extract_preset(legacy_song(), 1), 2, kFirmware, plugins());
-		expect(decode_clean(preset, plugins()).error()).to_equal(sch::LoadError{sch::LoadError::Kind::WRONG_KIND, "deluge/kind"});
+		expect(decode_clean(preset, plugins()).error()).to_equal(sch::LoadError{sch::LoadError::Kind::WrongKind, "deluge/kind"});
 	});
 
 	it("reads a document of another revision, noting it", _ {

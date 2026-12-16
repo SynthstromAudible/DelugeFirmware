@@ -153,26 +153,21 @@ private:
 		return Value::make_text(std::move(*s));
 	}
 
-	// Appends the UTF-8 encoding of `codepoint` to `out`.
-	static void append_utf8(std::string& out, uint32_t codepoint) {
+	/// @brief The UTF-8 encoding of @p codepoint.
+	[[nodiscard]] static std::string utf8_of(uint32_t codepoint) {
+		const auto byte = [](uint32_t bits) { return static_cast<char>(bits); };
 		if (codepoint <= 0x7F) {
-			out.push_back(static_cast<char>(codepoint));
+			return {byte(codepoint)};
 		}
-		else if (codepoint <= 0x7FF) {
-			out.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
-			out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+		if (codepoint <= 0x7FF) {
+			return {byte(0xC0 | (codepoint >> 6)), byte(0x80 | (codepoint & 0x3F))};
 		}
-		else if (codepoint <= 0xFFFF) {
-			out.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
-			out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+		if (codepoint <= 0xFFFF) {
+			return {byte(0xE0 | (codepoint >> 12)), byte(0x80 | ((codepoint >> 6) & 0x3F)),
+			        byte(0x80 | (codepoint & 0x3F))};
 		}
-		else {
-			out.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
-			out.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
-			out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
-		}
+		return {byte(0xF0 | (codepoint >> 18)), byte(0x80 | ((codepoint >> 12) & 0x3F)),
+		        byte(0x80 | ((codepoint >> 6) & 0x3F)), byte(0x80 | (codepoint & 0x3F))};
 	}
 
 	// Parses exactly 4 hex digits starting at pos_, advancing past them.
@@ -215,9 +210,11 @@ private:
 			}
 			// Escape sequence.
 			++pos_;
-			if (!append_escape(out)) {
+			const auto escaped = parse_escape();
+			if (!escaped) {
 				return std::nullopt;
 			}
+			out += *escaped;
 		}
 	}
 
@@ -269,28 +266,25 @@ private:
 		return 0x10000 + ((*hi - 0xD800) << 10) + (*lo - 0xDC00);
 	}
 
-	/// @brief Read the escape after a backslash and append what it stands for to @p out.
-	/// @param out The string being read.
-	/// @return Whether the escape was valid.
-	bool append_escape(std::string& out) {
+	/// @brief Read the escape after a backslash.
+	/// @return The text it stands for, or nullopt for an invalid escape.
+	[[nodiscard]] std::optional<std::string> parse_escape() {
 		if (at_end()) {
-			return false;
+			return std::nullopt;
 		}
 		const char letter = peek();
 		++pos_;
 		if (const auto simple = simple_escape(letter)) {
-			out.push_back(*simple);
-			return true;
+			return std::string{*simple};
 		}
 		if (letter != 'u') {
-			return false; // invalid escape
+			return std::nullopt; // invalid escape
 		}
 		const auto code_point = parse_unicode_escape();
 		if (!code_point) {
-			return false;
+			return std::nullopt;
 		}
-		append_utf8(out, *code_point);
-		return true;
+		return utf8_of(*code_point);
 	}
 
 	// Parses `true`/`false`/`null`, or a JSON number, storing the raw token

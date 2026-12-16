@@ -28,21 +28,21 @@ void write_chain(const FxChain& chain, sch::Writer& out, const sch::WalkContext&
 sch::PluginRead read_chain(FxChain& chain, ChainHome home, const Value& node, sch::WalkContext& context) {
 	if (sch::is_null(node)) {
 		chain = FxChain{};
-		return sch::PluginRead::DECODED;
+		return sch::PluginRead::Decoded;
 	}
 	const std::optional<sch::PluginNode> parsed = sch::read_plugin_node(node);
 	if (!parsed) {
-		return sch::PluginRead::BAD;
+		return sch::PluginRead::Bad;
 	}
 	const CleanContext& held = clean(context);
 	if (held.plugins->chains.decode == nullptr) {
-		return sch::PluginRead::KEEP;
+		return sch::PluginRead::Keep;
 	}
 	if (parsed->version != kChainStateVersion) {
 		context.note(sch::LoadNote::Kind::PluginVersionDiffers);
 	}
 	chain = held.plugins->chains.decode(*parsed->entries, home, parsed->tick_magnitude);
-	return sch::PluginRead::DECODED;
+	return sch::PluginRead::Decoded;
 }
 
 } // namespace
@@ -71,22 +71,22 @@ sch::PluginRead read_instrument_state(void* member, const Value& node, sch::Walk
 	auto& slot = *static_cast<InstrumentSlot*>(member);
 	if (sch::is_null(node)) {
 		slot.state = {};
-		return sch::PluginRead::DECODED;
+		return sch::PluginRead::Decoded;
 	}
 	const std::optional<sch::PluginNode> parsed = sch::read_plugin_node(node);
 	if (!parsed) {
-		return sch::PluginRead::BAD;
+		return sch::PluginRead::Bad;
 	}
 	const CleanContext& held = clean(context);
 	if (slot.plugin != plugin::kDelugeInstrument.name || held.plugins->instruments.decode == nullptr) {
-		return sch::PluginRead::KEEP;
+		return sch::PluginRead::Keep;
 	}
 	if (parsed->version != kInstrumentStateVersion) {
 		context.note(sch::LoadNote::Kind::PluginVersionDiffers);
 	}
 	slot.tick_magnitude = parsed->tick_magnitude;
 	slot.state = held.plugins->instruments.decode(*parsed->entries, slot.tick_magnitude, kInstrumentStateFirmware);
-	return sch::PluginRead::DECODED;
+	return sch::PluginRead::Decoded;
 }
 
 void write_track_chain(const void* member, sch::Writer& out, const sch::WalkContext& context) {
