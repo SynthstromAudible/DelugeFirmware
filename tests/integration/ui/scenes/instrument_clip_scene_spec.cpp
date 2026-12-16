@@ -355,7 +355,7 @@ describe instrument_clip_open("scenes/instrument_clip InstrumentClipScene opened
 		ui.root_is_current = false;
 		bind::test::FakeDeviceSettings device;
 		device.values.insert_or_assign(std::string{deluge::project::device_path::kPlayCursor},
-		                               deluge::serialization::Value::makeNumber(
+		                               deluge::serialization::Value::make_integer(
 		                                   static_cast<int32_t>(deluge::project::FlashCursor::SLOW)));
 		const deluge::project::Song song{};
 		bind::Ports ports{};
@@ -527,7 +527,7 @@ describe instrument_clip_rows("scenes/instrument_clip InstrumentClipScene mute a
 		const auto fill_setting = [](bind::test::FakeDeviceSettings& device, deluge::project::SyncScalingAction action) {
 			device.values.insert_or_assign(
 			    std::string{deluge::project::device_path::feature(deluge::project::Feature::SYNC_SCALING_ACTION)},
-			    deluge::serialization::Value::makeNumber(static_cast<int32_t>(action)));
+			    deluge::serialization::Value::make_integer(static_cast<int32_t>(action)));
 		};
 		const auto fill_steps = [](const EditFixture& f) {
 			return std::ranges::count_if(f.edits.calls, [](const std::string& c) {
@@ -787,7 +787,7 @@ describe instrument_clip_navigation("scenes/instrument_clip InstrumentClipScene 
 		explicit NavFixture(bool quantize = true) {
 			device.values.insert_or_assign(
 			    std::string{deluge::project::device_path::feature(deluge::project::Feature::QUANTIZE)},
-			    deluge::serialization::Value::makeNumber(quantize ? 1 : 0));
+			    deluge::serialization::Value::make_integer(quantize ? 1 : 0));
 			ports.clip_commands = &commands;
 			ports.clip_writes = &clip_writes;
 			ports.note_clipboard = &clipboard;

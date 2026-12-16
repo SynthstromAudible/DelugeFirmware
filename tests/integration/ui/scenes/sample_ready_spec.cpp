@@ -72,7 +72,7 @@ describe sample_ready_redraws("a source's file finishing loading, or being taken
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
 		PageRig r;
 		r.open(menu::nodes::source0, ctx);
 		r.shell.tick(20);

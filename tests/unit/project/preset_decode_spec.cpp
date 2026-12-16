@@ -16,15 +16,15 @@
 #include <variant>
 
 using namespace deluge::project;
-using deluge::serialization::parseJson;
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_json;
+using deluge::serialization::parse_xml;
 
 namespace {
 
 constexpr int32_t kMagnitude = 1;
 
 std::expected<PresetDocument, LoadError> preset_of_xml(const char* xml) {
-	return decode_preset(*parseXml(xml), test::test_plugins(), kMagnitude);
+	return decode_preset(*parse_xml(xml), test::test_plugins(), kMagnitude);
 }
 
 constexpr const char* kSynth = R"(<sound presetName="LEAD"><osc1 type="square"/><arpeggiator arpMode="arp"/>
@@ -98,7 +98,7 @@ describe preset_decode("a legacy preset read into the model", ${
 	});
 
 	it("gives a kit row without an arp a new row's, synced to the song it loads into", _ {
-		const auto preset = decode_preset(*parseXml(R"(<kit><soundSources><sound name="K"/></soundSources></kit>)"),
+		const auto preset = decode_preset(*parse_xml(R"(<kit><soundSources><sound name="K"/></soundSources></kit>)"),
 		                                  test::test_plugins(), 2);
 		expect(int{preset->drums.at(1).arp->sync_level}).to_equal(6);
 		expect(new_arp_record(2)).to_equal(*preset->drums.at(1).arp);
@@ -111,7 +111,7 @@ describe preset_decode("a legacy preset read into the model", ${
 	});
 
 	it("reads a JSON synth as the XML one", _ {
-		const auto json = decode_preset(*parseJson(R"({"sound": {"presetName": "LEAD", "osc1": {"type": "square"},
+		const auto json = decode_preset(*parse_json(R"({"sound": {"presetName": "LEAD", "osc1": {"type": "square"},
 		    "arpeggiator": {"arpMode": "arp"}, "midiKnobs": [{"midiKnob": {"channel": 1, "ccNumber": 74, "relative": 0,
 		    "controlsParam": "lpfFrequency"}}]}})"), test::test_plugins(), kMagnitude);
 		expect(json).to_have_value();

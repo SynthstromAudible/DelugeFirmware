@@ -236,10 +236,10 @@ struct NoState {
 };
 /// @brief NoState's codec: an empty map, any map read.
 [[nodiscard]] inline serialization::Value encode_nothing() {
-	return serialization::Value::makeMap();
+	return serialization::Value::make_map();
 }
 [[nodiscard]] inline std::expected<void, plugin::StateError> decode_nothing(const serialization::Value& value) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	return {};

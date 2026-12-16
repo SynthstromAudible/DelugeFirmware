@@ -106,9 +106,9 @@ void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 	Kit* kit = getCurrentKit();
 	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 	MultisampleRange* range = (MultisampleRange*)drum->getOrCreateFirstRange(0);
-	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar("1"));
+	deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_scalar("1"));
 	deluge::edits::settingFor(*drum, "osc1/loopMode",
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(SampleRepeatMode::Once)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(SampleRepeatMode::Once)));
 
 	// The path is what says "a different sample is being sliced now"; the null audioFile is what says "its load hasn't
 	// landed yet". Both have to ask: a held load leaves the holder naming a file it does not hold yet.
@@ -352,7 +352,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		SoundDrum* firstDrum = (SoundDrum*)target_.sound;
 
 		if (firstDrum->nameIsDiscardable) {
-			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::makeScalar("1"));
+			deluge::edits::laneSettingFor(*firstDrum, "name", deluge::serialization::Value::make_scalar("1"));
 		}
 
 		MultisampleRange* firstRange = (MultisampleRange*)firstDrum->getOrCreateFirstRange(0);
@@ -372,9 +372,9 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		const SampleRepeatMode sliceMode =
 		    (lengthMSPerSlice < 2002) ? SampleRepeatMode::Once : FlashStorage::defaultSliceMode;
 		deluge::edits::settingFor(*firstDrum, "osc1/loopMode",
-		                          deluge::serialization::Value::makeNumber(std::to_underlying(sliceMode)));
+		                          deluge::serialization::Value::make_integer(std::to_underlying(sliceMode)));
 
-		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::makeNumber(0));
+		deluge::edits::settingFor(*firstDrum, "osc1/reversed", deluge::serialization::Value::make_integer(0));
 		firstDrum->sourceResources[0].invertReversed = false;
 
 		if (!firstRange->sampleHolder.audioFile) {
@@ -430,14 +430,14 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 			// Name after addDrum binds the DocDrum (setName writes the model, which requires binding).
 			deluge::edits::laneSettingFor(
 			    *newDrum, "name",
-			    deluge::serialization::Value::makeScalar(std::string{deluge::string::fromInt(i + 1)}));
+			    deluge::serialization::Value::make_scalar(std::string{deluge::string::fromInt(i + 1)}));
 
 			range->sampleHolder.startPos = nextDrumStart;
 			nextDrumStart = (uint64_t)lengthInSamples * (i + 1) / sliceCount;
 			range->sampleHolder.endPos = nextDrumStart;
 
 			deluge::edits::settingFor(*newDrum, "osc1/loopMode",
-			                          deluge::serialization::Value::makeNumber(std::to_underlying(sliceMode)));
+			                          deluge::serialization::Value::make_integer(std::to_underlying(sliceMode)));
 
 			range->sampleHolder.filePath = sample->filePath;
 			// The first drum's load bound this sample already: every other slice binds the same one, from memory.

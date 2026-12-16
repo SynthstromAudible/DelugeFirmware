@@ -21,16 +21,16 @@ namespace deluge::serialization {
 /// @return The children, or none if @p container is a scalar.
 [[nodiscard]] inline std::vector<const Value*> elements_named(const Value& container, std::string_view name) {
 	std::vector<const Value*> found;
-	if (container.isMap()) {
+	if (container.is_map()) {
 		for (const auto& [key, child] : container.entries()) {
 			if (key == name) {
 				found.push_back(&child);
 			}
 		}
 	}
-	else if (container.isArray()) {
+	else if (container.is_array()) {
 		for (const Value& item : container.items()) {
-			if (item.isMap()) {
+			if (item.is_map()) {
 				if (const Value* child = item.find(name)) {
 					found.push_back(child);
 				}
@@ -52,14 +52,14 @@ struct NamedChild {
 /// @return The named children; empty if @p container is a scalar.
 [[nodiscard]] inline std::vector<NamedChild> children(const Value& container) {
 	std::vector<NamedChild> found;
-	if (container.isMap()) {
+	if (container.is_map()) {
 		for (const auto& [key, child] : container.entries()) {
 			found.push_back({key, &child});
 		}
 	}
-	else if (container.isArray()) {
+	else if (container.is_array()) {
 		for (const Value& item : container.items()) {
-			if (item.isMap() && !item.entries().empty()) {
+			if (item.is_map() && !item.entries().empty()) {
 				found.push_back({item.entries().front().first, &item.entries().front().second});
 			}
 		}
@@ -71,7 +71,7 @@ struct NamedChild {
 /// @param node The node to read; may be null.
 /// @return The scalar's text, or nullptr.
 [[nodiscard]] inline const std::string* text_of(const Value* node) {
-	return (node != nullptr && node->isScalar()) ? &node->str() : nullptr;
+	return (node != nullptr && node->is_scalar()) ? &node->str() : nullptr;
 }
 
 /// @brief A scalar as a decimal int32, read as the song reader reads it: text it cannot parse reads as 0.
@@ -114,10 +114,10 @@ struct NamedChild {
 	if (a.type() != b.type()) {
 		return prefix.empty() ? "/" : prefix;
 	}
-	if (a.isScalar()) {
+	if (a.is_scalar()) {
 		return a.str() == b.str() ? std::string{} : (prefix.empty() ? "/" : prefix);
 	}
-	if (a.isArray()) {
+	if (a.is_array()) {
 		const size_t n = std::max(a.items().size(), b.items().size());
 		for (size_t i = 0; i < n; i++) {
 			const std::string path = prefix + "/" + std::to_string(i);
@@ -151,7 +151,7 @@ struct NamedChild {
 /// @param otherwise The firmware of the document it is part of.
 /// @return The firmware its stamp names, or @p otherwise when it holds none.
 [[nodiscard]] inline FirmwareVersion firmware_of(const Value& element, const FirmwareVersion& otherwise) {
-	if (element.isMap()) {
+	if (element.is_map()) {
 		if (const std::string* version = text_of(element.find("firmwareVersion"))) {
 			return FirmwareVersion::parse(*version);
 		}

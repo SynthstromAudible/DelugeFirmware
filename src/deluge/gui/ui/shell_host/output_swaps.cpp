@@ -126,9 +126,9 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		memcpy(memory, stack, sizeof(ModelStack));
 		clip.output->stopAnyAuditioning(reinterpret_cast<ModelStack*>(memory));
-		edits::trackSettingFor(old, "channel", serialization::Value::makeNumber(channel));
+		edits::trackSettingFor(old, "channel", serialization::Value::make_integer(channel));
 		if (type == OutputType::MIDI_OUT) {
-			edits::trackSettingFor(old, "channelSuffix", serialization::Value::makeNumber(suffix));
+			edits::trackSettingFor(old, "channelSuffix", serialization::Value::make_integer(suffix));
 		}
 		instrument = &old;
 	}

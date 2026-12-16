@@ -112,7 +112,7 @@ static_assert(static_cast<std::size_t>(Modulator::Sine) + 1 == kModulatorWords.s
 
 template <class E, std::size_t N>
 [[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
-	return serialization::Value::makeScalar(std::string{words[static_cast<std::size_t>(value)]});
+	return serialization::Value::make_scalar(std::string{words[static_cast<std::size_t>(value)]});
 }
 /// The enum value @p node names, or nullopt.
 template <class E, std::size_t N>
@@ -181,23 +181,23 @@ WarpRow::Settings WarpRow::settings_for(const Sound& /*sound*/, const dsp::fp::P
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::makeMap();
+	auto out = serialization::Value::make_map();
 	for (std::size_t k = 0; k < 2; ++k) {
 		const synth::fp::WarpOscSound& osc = sound.osc[k];
-		auto o = serialization::Value::makeMap();
+		auto o = serialization::Value::make_map();
 		o.set("shape", word(kShapeWords, osc.shape));
-		auto slots = serialization::Value::makeArray();
+		auto slots = serialization::Value::make_array();
 		for (const synth::fp::WarpSlotSound& slot : osc.slots) {
-			auto sl = serialization::Value::makeMap();
+			auto sl = serialization::Value::make_map();
 			sl.set("mode", word(kModeWords, slot.mode));
 			sl.set("modulator", word(kModulatorWords, slot.modulator));
 			slots.append(std::move(sl));
 		}
 		o.set("slots", std::move(slots));
-		o.set("superCount", serialization::Value::makeNumber(osc.super_count));
+		o.set("superCount", serialization::Value::make_integer(osc.super_count));
 		out.set(k == 0 ? "osc1" : "osc2", std::move(o));
 	}
-	out.set("noise", serialization::Value::makeNumber(sound.noise ? 1 : 0));
+	out.set("noise", serialization::Value::make_integer(sound.noise ? 1 : 0));
 	encode_tone(sound.tone, out);
 	return out;
 }
@@ -208,7 +208,7 @@ void decode_osc(const serialization::Value& o, synth::fp::WarpOscSound& osc) {
 	if (const auto shape = read_word<warp::Shape>(kShapeWords, o.find("shape"))) {
 		osc.shape = *shape;
 	}
-	if (const serialization::Value* slots = o.find("slots"); slots != nullptr && slots->isArray()) {
+	if (const serialization::Value* slots = o.find("slots"); slots != nullptr && slots->is_array()) {
 		for (std::size_t s = 0; s < std::min<std::size_t>(2, slots->items().size()); ++s) {
 			const serialization::Value& sl = slots->items()[s];
 			if (const auto mode = read_word<warp::Mode>(kModeWords, sl.find("mode"))) {
@@ -227,11 +227,11 @@ void decode_osc(const serialization::Value& o, synth::fp::WarpOscSound& osc) {
 } // namespace
 
 bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return false;
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
-		if (const serialization::Value* o = value.find(k == 0 ? "osc1" : "osc2"); o != nullptr && o->isMap()) {
+		if (const serialization::Value* o = value.find(k == 0 ? "osc1" : "osc2"); o != nullptr && o->is_map()) {
 			decode_osc(*o, sound.osc[k]);
 		}
 	}

@@ -28,11 +28,11 @@ namespace sch = serialization::schema;
 using serialization::Value;
 
 Value make_clean_document(std::string_view kind, std::string_view firmware, Value body) {
-	Value header = Value::makeMap();
-	header.set("kind", Value::makeScalar(std::string{kind}));
-	header.set("schema", Value::makeNumber(kSchemaRevision));
-	header.set("firmware", Value::makeScalar(std::string{firmware}));
-	Value root = Value::makeMap();
+	Value header = Value::make_map();
+	header.set("kind", Value::make_scalar(std::string{kind}));
+	header.set("schema", Value::make_integer(kSchemaRevision));
+	header.set("firmware", Value::make_scalar(std::string{firmware}));
+	Value root = Value::make_map();
 	root.set(std::string{kCleanHeaderKey}, std::move(header));
 	root.set(std::string{kind}, std::move(body));
 	return root;
@@ -40,8 +40,8 @@ Value make_clean_document(std::string_view kind, std::string_view firmware, Valu
 
 std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::string_view kind,
                                                        sch::WalkContext& walk) {
-	const Value* head = root.isMap() ? root.find(kCleanHeaderKey) : nullptr;
-	if (head == nullptr || !head->isMap()) {
+	const Value* head = root.is_map() ? root.find(kCleanHeaderKey) : nullptr;
+	if (head == nullptr || !head->is_map()) {
 		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NOT_A_DOCUMENT, .path = {}});
 	}
 	const std::string* named = serialization::text_of(head->find("kind"));

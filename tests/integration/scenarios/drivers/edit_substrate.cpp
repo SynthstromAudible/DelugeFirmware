@@ -625,7 +625,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	}
 	check(deluge::bridge::soundAt(ctx.song, *slot) == &sound, "setting: the slot address names the synth");
 
-	deluge::edits::SetEngineSetting edit{*slot, "voicePriority", Value::makeNumber(2)};
+	deluge::edits::SetEngineSetting edit{*slot, "voicePriority", Value::make_integer(2)};
 	check(deluge::edits::apply(ctx, edit) == Error::NONE, "setting: a mapped path is applied");
 	check(sound.config().voicing.priority == VoicePriority::High, "setting: the sound takes the value");
 	const Value slotNow = *deluge::harness::encodedSlot(ctx.song, *slot);
@@ -634,20 +634,20 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 
 	// A value main added (project/main_keys.h) is the user's to change: setting the mode, even to the subtractive it
 	// was read as, forgets main's "va" for good
-	auto kept = Value::makeMap();
-	kept.set("main", Value::makeScalar("va"));
-	kept.set("as", Value::makeScalar("subtractive"));
+	auto kept = Value::make_map();
+	kept.set("main", Value::make_scalar("va"));
+	kept.set("as", Value::make_scalar("subtractive"));
 	sound.writeRecord().routing().extras.keep("mode", std::move(kept));
-	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::makeScalar("subtractive")};
+	deluge::edits::SetEngineSetting mode{*slot, "mode", Value::make_scalar("subtractive")};
 	check(deluge::edits::apply(ctx, mode) == Error::NONE, "setting: the mode is set");
 	check(!sound.writeRecord().routing().extras.holds("mode"), "setting: setting the mode forgets main's kept mode");
 
 	const Value before = (*deluge::harness::encodedSlot(ctx.song, *slot));
-	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::makeNumber(3)};
+	deluge::edits::SetEngineSetting unknown{*slot, "noSuchSetting", Value::make_integer(3)};
 	check(deluge::edits::apply(ctx, unknown) != Error::NONE, "setting: a path the schema does not hold is refused");
-	deluge::edits::SetEngineSetting structured{*slot, "osc1/fileName", Value::makeScalar("SAMPLES/A.WAV")};
+	deluge::edits::SetEngineSetting structured{*slot, "osc1/fileName", Value::make_scalar("SAMPLES/A.WAV")};
 	check(deluge::edits::apply(ctx, structured) != Error::NONE, "setting: a structured path is refused");
-	deluge::edits::SetEngineSetting outOfRange{*slot, "voicePriority", Value::makeNumber(9)};
+	deluge::edits::SetEngineSetting outOfRange{*slot, "voicePriority", Value::make_integer(9)};
 	check(deluge::edits::apply(ctx, outOfRange) != Error::NONE, "setting: a value out of range is refused");
 	check(deluge::serialization::first_difference((*deluge::harness::encodedSlot(ctx.song, *slot)), before).empty(),
 	      "setting: a refused Edit leaves the slot");
@@ -662,7 +662,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	for (int32_t magnitude = 0; magnitude <= 3; magnitude++) {
 		transport.inside_world_tick_magnitude = magnitude;
 		for (int32_t level = 0; level <= 9; level++) {
-			deluge::edits::SetEngineSetting sync{*slot, "lfo1/syncLevel", Value::makeNumber(level)};
+			deluge::edits::SetEngineSetting sync{*slot, "lfo1/syncLevel", Value::make_integer(level)};
 			const bool taken = deluge::edits::apply(ctx, sync) == Error::NONE;
 			const bool landed = static_cast<int32_t>(sound.config().lfos[0].sync_level) == level;
 			if (!taken || !landed) {
@@ -676,7 +676,7 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	// a whole write re-encodes, are relative to it too.
 	const int32_t stamped = ctx.model.resolveSlot(*slot)->tick_magnitude;
 	transport.inside_world_tick_magnitude = stamped + 1;
-	deluge::edits::SetEngineSetting partial{*slot, "voicePriority", Value::makeNumber(1)};
+	deluge::edits::SetEngineSetting partial{*slot, "voicePriority", Value::make_integer(1)};
 	check(deluge::edits::apply(ctx, partial) == Error::NONE && ctx.model.resolveSlot(*slot)->tick_magnitude == stamped
 	          && deluge::harness::soundIncoherence(sound, ctx.song).empty(),
 	      "setting: a slot written in part keeps its magnitude");
@@ -684,9 +684,9 @@ void testSetEngineSetting(deluge::edits::Context& ctx) {
 	transport.inside_world_tick_magnitude_offset_from_bpm = oldOffset;
 
 	// A live-input oscillator interpolates too: the interpolation menu offers it there.
-	deluge::edits::SetEngineSetting input{*slot, "osc1/type", Value::makeScalar("inStereo")};
+	deluge::edits::SetEngineSetting input{*slot, "osc1/type", Value::make_scalar("inStereo")};
 	check(deluge::edits::apply(ctx, input) == Error::NONE, "setting: an oscillator becomes live input");
-	deluge::edits::SetEngineSetting linear{*slot, "osc1/linearInterpolation", Value::makeNumber(1)};
+	deluge::edits::SetEngineSetting linear{*slot, "osc1/linearInterpolation", Value::make_integer(1)};
 	check(deluge::edits::apply(ctx, linear) == Error::NONE
 	          && sound.config().sources[0].interpolation_mode == InterpolationMode::Linear,
 	      "setting: a live-input oscillator takes linear interpolation");
@@ -709,7 +709,7 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	if (!slot) {
 		return;
 	}
-	deluge::edits::SetEngineSetting sample{*slot, "osc1/type", Value::makeScalar("sample")};
+	deluge::edits::SetEngineSetting sample{*slot, "osc1/type", Value::make_scalar("sample")};
 	check(deluge::edits::apply(ctx, sample) == Error::NONE, "ranges: osc1 plays samples");
 	sound.getOrCreateFirstRange(0);
 	std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(sound.sourceResources[0]);
@@ -781,7 +781,7 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	check(deluge::edits::apply(ctx, outOfOrder) != Error::NONE, "ranges: a changed top note out of order is refused");
 
 	// A source that plays no samples still holds its sample ranges, which a change of their zone reaches.
-	deluge::edits::SetEngineSetting saw{*slot, "osc1/type", Value::makeScalar("saw")};
+	deluge::edits::SetEngineSetting saw{*slot, "osc1/type", Value::make_scalar("saw")};
 	check(deluge::edits::apply(ctx, saw) == Error::NONE, "ranges: osc1 becomes a saw");
 	ranges = deluge::bridge::rangesOf(sound.sourceResources[0]);
 	ranges[2].zone.start = 123;
@@ -888,14 +888,14 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	check(slot.state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state(),
 	      "ownership: a synth plays its record's state");
 	deluge::edits::SetEngineSetting toFive{*deluge::bridge::slotAddressOf(sound), "transpose",
-	                                       serialization::Value::makeNumber(5)};
+	                                       serialization::Value::make_integer(5)};
 	check(deluge::edits::apply(ctx, toFive) == Error::NONE, "ownership: a setting Edit reaches the synth");
 	const deluge::instruments::classic::SoundState* record = slot.state.as<deluge::instruments::classic::DelugeSynth>();
 	// Deleted as a track is: its record goes now, the sound when the render lets go of it.
 	ctx.song.deleteOutputThatIsInMainList(synth, false); // a bare synth: nothing auditions it
 	check(&sound.state() != record && deluge::instruments::classic::voicing(sound.state()).master.transpose == 5,
 	      "ownership: a synth whose record goes keeps its state");
-	check(deluge::edits::setUnslottedSetting(sound, "transpose", serialization::Value::makeNumber(6), ctx.song)
+	check(deluge::edits::setUnslottedSetting(sound, "transpose", serialization::Value::make_integer(6), ctx.song)
 	              == Error::NONE
 	          && deluge::instruments::classic::voicing(sound.state()).master.transpose == 6
 	          && sound.getTranspose() == 6,
@@ -913,7 +913,7 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	          && removed->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>() == &removed->state(),
 	      "ownership: a kit row plays its record's state");
 	deluge::edits::SetEngineSetting rowTranspose{*deluge::bridge::slotAddressOf(*removed), "transpose",
-	                                             serialization::Value::makeNumber(-3)};
+	                                             serialization::Value::make_integer(-3)};
 	check(deluge::edits::apply(ctx, rowTranspose) == Error::NONE, "ownership: a setting Edit reaches the kit row");
 	kit.removeDrum(removed);
 	check(deluge::instruments::classic::voicing(removed->state()).master.transpose == -3,
@@ -1306,7 +1306,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 			deluge::edits::SetEffectSetting edit{o.address, path, std::move(value)};
 			return deluge::edits::apply(ctx, edit);
 		};
-		check(applied("lpfMode", Value::makeScalar("SVF_Notch")) == Error::NONE, (name + ": lpfMode applied").c_str());
+		check(applied("lpfMode", Value::make_scalar("SVF_Notch")) == Error::NONE, (name + ": lpfMode applied").c_str());
 		check(deluge::model::effects_owner_of(o.owner)->effects().filter.lpf_mode == LpfMode::SvfNotch,
 		      (name + ": the owner's filter").c_str());
 		check(deluge::model::effects_owner_of(o.owner)->binding->renderEffects()
@@ -1320,7 +1320,7 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		check(deluge::harness::chainIncoherence(ctx.song).empty(), (name + ": the chain is coherent").c_str());
 
 		const deluge::effects::EffectStates before = deluge::model::effects_owner_of(o.owner)->effects();
-		check(applied("lpfMode", Value::makeScalar("sideways")) != Error::NONE, (name + ": a refused value").c_str());
+		check(applied("lpfMode", Value::make_scalar("sideways")) != Error::NONE, (name + ": a refused value").c_str());
 		check(deluge::model::effects_owner_of(o.owner)->effects() == before,
 		      (name + ": a refused value changes nothing").c_str());
 
@@ -1328,12 +1328,13 @@ void testSetEffectSetting(deluge::edits::Context& ctx) {
 		    chain != nullptr ? std::optional{*chain} : std::nullopt;
 		const int32_t level =
 		    static_cast<int32_t>(deluge::model::effects_owner_of(o.owner)->effects().delay.sync_level);
-		check(applied("delay/syncLevel", serialization::Value::makeNumber(level)) == Error::NONE,
+		check(applied("delay/syncLevel", serialization::Value::make_integer(level)) == Error::NONE,
 		      (name + ": the delay's sync level applied").c_str());
 		check(chain != nullptr && chainBefore && *chain == *chainBefore,
 		      (name + ": the same sync level leaves the chain as it was").c_str());
 
-		check(applied("modFXType", Value::makeScalar("chorus")) == Error::NONE, (name + ": modFXType applied").c_str());
+		check(applied("modFXType", Value::make_scalar("chorus")) == Error::NONE,
+		      (name + ": modFXType applied").c_str());
 		check(deluge::model::effects_owner_of(o.owner)->effects().mod_fx.type == ModFxType::Chorus,
 		      (name + ": the owner renders chorus").c_str());
 		check(deluge::harness::chainIncoherence(ctx.song).empty(), (name + ": coherent after mod FX").c_str());
@@ -1352,7 +1353,7 @@ Song* readFixtureSong(const char* path) {
 		}
 		std::fclose(f);
 	}
-	std::optional<deluge::serialization::Value> tree = deluge::storage::parseXml(text);
+	std::optional<deluge::serialization::Value> tree = deluge::storage::parse_xml(text);
 	check(tree.has_value(), "read ids: the document parses");
 	if (!tree) {
 		return nullptr;
@@ -1483,9 +1484,9 @@ void testTwoOutputsOneIdInFile() {
 	}
 	deluge::edits::Context readCtx{*song, song->project};
 	deluge::edits::SetEngineSetting first{*deluge::bridge::slotAddressOf(*synths[0]), "transpose",
-	                                      serialization::Value::makeNumber(5)};
+	                                      serialization::Value::make_integer(5)};
 	deluge::edits::SetEngineSetting second{*deluge::bridge::slotAddressOf(*synths[1]), "transpose",
-	                                       serialization::Value::makeNumber(-3)};
+	                                       serialization::Value::make_integer(-3)};
 	check(deluge::edits::apply(readCtx, first) == Error::NONE && deluge::edits::apply(readCtx, second) == Error::NONE,
 	      "read ids: a setting Edit on each synth applies");
 	check(deluge::instruments::classic::voicing(synths[0]->state()).master.transpose == 5
@@ -1524,7 +1525,7 @@ void testChainRecordOwnsState(deluge::edits::Context& ctx) {
 	check(recordEffects(ctx, {.kind = ChainAddress::Kind::SONG}) == &ctx.song.live.master_channel.binding().effects(),
 	      "chain ownership: the master plays its record's effects");
 
-	deluge::edits::SetChainView view{kitChain, "currentFilterType", deluge::serialization::Value::makeScalar("hpf")};
+	deluge::edits::SetChainView view{kitChain, "currentFilterType", deluge::serialization::Value::make_scalar("hpf")};
 	check(deluge::edits::apply(ctx, view) == Error::NONE && kit.effectsOwner()->view->filterType() == FilterType::Hpf
 	          && ctx.model.resolveChain(kitChain)->filter_type == util::to_underlying(FilterType::Hpf),
 	      "chain ownership: the knobs' view is the record's");
@@ -1570,7 +1571,7 @@ void testGestureOnUndoHeldOwner(deluge::edits::Context& ctx) {
 	auto& kit = *static_cast<Kit*>(kitOutput);
 	ctx.song.addOutput(kitOutput);
 	ctx.song.removeOutputFromMainList(kitOutput); // as an undo of its creation removes it
-	deluge::edits::changeEffect(ctx.song, &kit, "lpfMode", deluge::serialization::Value::makeScalar("SVF_Notch"));
+	deluge::edits::changeEffect(ctx.song, &kit, "lpfMode", deluge::serialization::Value::make_scalar("SVF_Notch"));
 	check(kit.effectsOwner()->effects().filter.lpf_mode == LpfMode::SvfNotch,
 	      "undo-held owner: a gesture still reaches it");
 	ctx.song.addOutput(kitOutput, true); // as its redo puts it back
@@ -1670,7 +1671,7 @@ void testReshapingWrites(deluge::edits::Context& ctx) {
 			const auto word = row.kind == deluge::plugin::SettingKind::Choice
 			                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 			                      : std::nullopt;
-			found.push_back(word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first));
+			found.push_back(word ? Value::make_scalar(std::string(*word)) : Value::make_integer(stored->first));
 		}
 		return found;
 	};
@@ -1694,7 +1695,7 @@ void testReshapingWrites(deluge::edits::Context& ctx) {
 					}
 				}
 			}
-			write(type, Value::makeScalar("saw"));
+			write(type, Value::make_scalar("saw"));
 		}
 	}
 	const deluge::bridge::TypedWriteAudit& after = deluge::bridge::typedWriteAudit();

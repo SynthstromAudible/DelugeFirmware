@@ -130,7 +130,7 @@ void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
 		char name[11];
 		cartridge.getProgramName(program, name);
 		if (name[0] != 0) {
-			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::makeScalar(name));
+			deluge::edits::trackSettingFor(*instrument, "name", deluge::serialization::Value::make_scalar(name));
 		}
 	}
 }

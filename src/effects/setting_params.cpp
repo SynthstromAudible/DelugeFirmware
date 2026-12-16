@@ -25,11 +25,11 @@ namespace deluge::effects {
 namespace {
 
 [[nodiscard]] Stepped numbered(const EffectStates& after, int64_t value) {
-	return {.after = after, .value = serialization::Value::makeNumber(value)};
+	return {.after = after, .value = serialization::Value::make_integer(value)};
 }
 
 [[nodiscard]] Stepped worded(const EffectStates& after, std::string_view word) {
-	return {.after = after, .value = serialization::Value::makeScalar(std::string{word})};
+	return {.after = after, .value = serialization::Value::make_scalar(std::string{word})};
 }
 
 } // namespace

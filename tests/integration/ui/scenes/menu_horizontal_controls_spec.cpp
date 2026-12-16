@@ -1008,7 +1008,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		MenuContext ctx = r.open(horiz_page);
 		::Sound& sound = *spec::menu_engine(ctx, *r.song.song).sound;
-		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		sound.sourceResources[0].ranges.getElement(0)->topNote = 40;
 		sound.sourceResources[0].ranges.insertMultiRange(1)->topNote = 60;
@@ -1899,7 +1899,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		Rig r;
 		const MenuContext ctx = r.open_real(menu::nodes::source_group);
 		deluge::edits::settingFor(*spec::menu_engine(ctx, *r.song.song).sound, "mode",
-		                          deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(SynthMode::Fm))));
+		                          deluge::serialization::Value::make_scalar(std::string(deluge::instruments::classic::to_string(SynthMode::Fm))));
 		expect(spec::menu_engine(ctx, *r.song.song).sound->getSynthMode()).to_equal(SynthMode::Fm);
 		const Node* listed[menu::kMaxDynamicChildren];
 		const size_t columns = menu::bindings::listed_children(menu::nodes::source_group, menu_scene().menu_context(),

@@ -2093,7 +2093,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 						// The clip's setting: its record, projected onto the set
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRangeMPE",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
@@ -2116,7 +2116,7 @@ probablyApplyBendRangeMain:
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}
@@ -3086,19 +3086,19 @@ loadInstrument:
 		}
 
 		else if (!strcmp(tagName, "noteRows")) {
-			// Drive NoteRow::readFromTree per row over the tree node. parseXml gives a Map with
-			// repeated "noteRow" keys; parseJson gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
+			// Drive NoteRow::readFromTree per row over the tree node. parse_xml gives a Map with
+			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
 			// reader.exitTag() below skips the streaming noteRows element.
 			int32_t minY = -32768;
 			const deluge::storage::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
 			if (rowsNode != nullptr) {
-				const bool asArray = rowsNode->isArray();
+				const bool asArray = rowsNode->is_array();
 				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
 				for (size_t idx = 0; idx < count; idx++) {
 					const deluge::storage::Value* rowNode;
 					if (asArray) {
 						const deluge::storage::Value& item = rowsNode->items()[idx];
-						rowNode = item.isMap() ? item.find("noteRow") : nullptr;
+						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
 					}
 					else {
 						const auto& [key, value] = rowsNode->entries()[idx];

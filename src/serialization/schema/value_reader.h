@@ -11,7 +11,7 @@
 
 namespace deluge::serialization::schema {
 
-/// @brief A Reader over a Value tree, as parseJson() builds one. A NUMBER scalar is an INTEGER when its text has no
+/// @brief A Reader over a Value tree, as parse_json() builds one. A NUMBER scalar is an INTEGER when its text has no
 /// fraction or exponent, else a REAL; LITERAL scalars are `true`, `false` and `null`.
 class ValueReader final : public Reader {
 public:

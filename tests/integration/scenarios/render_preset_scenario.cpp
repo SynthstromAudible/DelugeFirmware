@@ -278,7 +278,7 @@ void applySettingNow() {
 	const std::optional<deluge::project::SlotAddress> slot = deluge::bridge::slotAddressOf(sound);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetEngineSetting edit{slot.value_or(deluge::project::SlotAddress{}), g_settingPath,
-	                                     deluge::serialization::Value::makeScalar(g_settingValue)};
+	                                     deluge::serialization::Value::make_scalar(g_settingValue)};
 	const Error error = slot ? deluge::edits::apply(ctx, edit) : Error::UNSPECIFIED;
 	if (error != Error::NONE) {
 		g_report.fail("SETTING the setting was refused");

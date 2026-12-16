@@ -9,9 +9,9 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 	using deluge::storage::Value;
 	using deluge::storage::ValueTreeDeserializer;
 	it("replays scalar members in order", _{
-		Value clip = Value::makeMap();
-		clip.set("id", Value::makeScalar("7"));
-		clip.set("section", Value::makeScalar("2"));
+		Value clip = Value::make_map();
+		clip.set("id", Value::make_scalar("7"));
+		clip.set("section", Value::make_scalar("2"));
 		ValueTreeDeserializer d{clip};
 		d.match('{');
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("id"));
@@ -21,9 +21,9 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string(""));
 	});
 	it("descends into a nested object and pops back", _{
-		Value root = Value::makeMap();
-		Value inner = Value::makeMap();
-		inner.set("y", Value::makeScalar("5"));
+		Value root = Value::make_map();
+		Value inner = Value::make_map();
+		inner.set("y", Value::make_scalar("5"));
 		root.set("noteRow", std::move(inner));
 		ValueTreeDeserializer d{root};
 		d.match('{');
@@ -35,8 +35,8 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string(""));
 	});
 	it("match('{') returns false (no consume) on a scalar", _{
-		Value m = Value::makeMap();
-		m.set("id", Value::makeScalar("7"));
+		Value m = Value::make_map();
+		m.set("id", Value::make_scalar("7"));
 		ValueTreeDeserializer d{m};
 		d.match('{');
 		d.readNextTagOrAttributeName();
@@ -49,11 +49,11 @@ describe value_tree_deserializer("ValueTreeDeserializer", ${
 	// and a final `match(']')`. This FAILS if match('}')/match(']') no-op (only the first element
 	// would be visited).
 	it("iterates every box in an array like readClipsFromFile", _{
-		Value arr = Value::makeArray();
+		Value arr = Value::make_array();
 		for (const char* v : {"10", "20"}) {
-			Value box = Value::makeMap();
-			Value clip = Value::makeMap();
-			clip.set("x", Value::makeScalar(v));
+			Value box = Value::make_map();
+			Value clip = Value::make_map();
+			clip.set("x", Value::make_scalar(v));
 			box.set("clip", std::move(clip));
 			arr.append(std::move(box));
 		}

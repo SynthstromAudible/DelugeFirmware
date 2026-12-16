@@ -46,7 +46,7 @@ Error create_drum(Song& song, InstrumentClip& clip, NoteRow& row, bool for_recor
 	drum->nameIsDiscardable = true;
 	kit.addDrum(drum);
 	// Named once addDrum binds its record: the name is the record's
-	edits::laneSettingFor(*drum, "name", serialization::Value::makeScalar(std::move(name)));
+	edits::laneSettingFor(*drum, "name", serialization::Value::make_scalar(std::move(name)));
 	bridge::set_row_drum(song, clip, row, drum);
 	kit.beenEdited();
 	return Error::NONE;

@@ -53,7 +53,7 @@ template <typename R>
 		return clean;
 	}
 	const std::string written = write_json(encode(schema, first->value, user));
-	auto second = decode(schema, *parseJson(written), user, onto);
+	auto second = decode(schema, *parse_json(written), user, onto);
 	if (!second) {
 		return std::unexpected("its encode does not decode at " + second.error().path + ": " + written);
 	}

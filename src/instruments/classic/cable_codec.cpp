@@ -56,7 +56,7 @@ std::string_view text(const Value* node) {
 [[nodiscard]] bool decode_depth_controllers(const Value& depth_controlled_by, size_t first, size_t limit,
                                             std::vector<CableState>& cables, const AmountTest& contains_something) {
 	for (const serialization::NamedChild& nested : serialization::children(depth_controlled_by)) {
-		if (nested.name != "patchCable" || !nested.node->isMap()) {
+		if (nested.name != "patchCable" || !nested.node->is_map()) {
 			continue;
 		}
 		if (cables.size() >= limit) {
@@ -180,7 +180,7 @@ bool decode_cable_entry(const Value& node, std::vector<CableState>& cables, cons
 DecodedCables decode_cable_set(const Value& patch_cables, const AmountTest& contains_something) {
 	DecodedCables decoded;
 	for (const serialization::NamedChild& entry : serialization::children(patch_cables)) {
-		const bool cable = entry.name == "patchCable" && entry.node->isMap();
+		const bool cable = entry.name == "patchCable" && entry.node->is_map();
 		if (decoded.cables.size() >= kMaxCables) {
 			// Full: a further cable is left out, and the load says so
 			decoded.over_limit = decoded.over_limit || cable;

@@ -37,7 +37,7 @@ public:
 	/// @param s    The scalar's text.
 	/// @param kind How a writer should emit it.
 	/// @return The value.
-	[[nodiscard]] static Value makeScalar(std::string s, ScalarKind kind = ScalarKind::TEXT) {
+	[[nodiscard]] static Value make_scalar(std::string s, ScalarKind kind = ScalarKind::TEXT) {
 		Value v{std::move(s)};
 		v.kind_ = kind;
 		return v;
@@ -45,31 +45,31 @@ public:
 	/// @brief A NUMBER scalar holding @p n in decimal.
 	/// @param n The number.
 	/// @return The value.
-	[[nodiscard]] static Value makeNumber(int64_t n) { return makeScalar(std::to_string(n), ScalarKind::NUMBER); }
+	[[nodiscard]] static Value make_integer(int64_t n) { return make_scalar(std::to_string(n), ScalarKind::NUMBER); }
 	/// @brief An empty Map.
 	/// @return The value.
-	[[nodiscard]] static Value makeMap() { return Value{std::vector<std::pair<std::string, Value>>{}}; }
+	[[nodiscard]] static Value make_map() { return Value{std::vector<std::pair<std::string, Value>>{}}; }
 	/// @brief An empty Array.
 	/// @return The value.
-	[[nodiscard]] static Value makeArray() { return Value{std::vector<Value>{}}; }
+	[[nodiscard]] static Value make_array() { return Value{std::vector<Value>{}}; }
 
 	// Relies on Type's enumerator order matching data_'s alternative order (Scalar=string,
 	// Map=MapType, Array=vector<Value>) -- keep the two declarations in lockstep.
 	[[nodiscard]] Type type() const { return static_cast<Type>(data_.index()); }
-	[[nodiscard]] bool isScalar() const { return type() == Type::Scalar; }
-	[[nodiscard]] bool isMap() const { return type() == Type::Map; }
-	[[nodiscard]] bool isArray() const { return type() == Type::Array; }
+	[[nodiscard]] bool is_scalar() const { return type() == Type::Scalar; }
+	[[nodiscard]] bool is_map() const { return type() == Type::Map; }
+	[[nodiscard]] bool is_array() const { return type() == Type::Array; }
 
 	// Scalar accessors.
 	[[nodiscard]] const std::string& str() const { return std::get<std::string>(data_); }
-	[[nodiscard]] ScalarKind scalarKind() const { return kind_; }
+	[[nodiscard]] ScalarKind scalar_kind() const { return kind_; }
 
 	/// Equal when the structure, the order of entries, every key and scalar text, and every scalar's kind match.
 	friend bool operator==(const Value& a, const Value& b) {
 		if (a.data_.index() != b.data_.index()) {
 			return false;
 		}
-		if (a.isScalar() && a.kind_ != b.kind_) {
+		if (a.is_scalar() && a.kind_ != b.kind_) {
 			return false;
 		}
 		return a.data_ == b.data_;
@@ -93,7 +93,7 @@ public:
 	/// @param key The entry's key.
 	/// @return The entry's value, or nullptr.
 	[[nodiscard]] Value* find_mut(std::string_view key) {
-		if (!isMap()) {
+		if (!is_map()) {
 			return nullptr;
 		}
 		for (auto& entry : std::get<MapType>(data_)) {
@@ -117,7 +117,7 @@ public:
 	/// @param key The entry's key.
 	/// @return Whether there was one (never, for a value that is not a map).
 	bool erase(std::string_view key) {
-		if (!isMap()) {
+		if (!is_map()) {
 			return false;
 		}
 		auto& entries = std::get<MapType>(data_);

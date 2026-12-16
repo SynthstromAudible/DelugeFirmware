@@ -199,7 +199,7 @@ bool names_unknown_kind(const FieldDesc& field, const Value& node);
 
 /// Whether a record @p node, read as @p desc, names a kind no alternative has.
 bool record_names_unknown_kind(const RecordDesc& desc, const Value& node) {
-	if (!node.isMap()) {
+	if (!node.is_map()) {
 		return false;
 	}
 	return std::ranges::any_of(desc.fields, [&](const FieldDesc& field) {
@@ -218,12 +218,12 @@ bool names_unknown_kind(const FieldDesc& field, const Value& node) {
 	        [&](const RecordShape& shape) -> bool { return record_names_unknown_kind(*shape.record, node); },
 	        [&](const OptionalShape& shape) -> bool { return names_unknown_kind(*shape.value, node); },
 	        [&](const ListShape& shape) -> bool {
-		        return node.isArray() && std::ranges::any_of(node.items(), [&](const Value& item) {
+		        return node.is_array() && std::ranges::any_of(node.items(), [&](const Value& item) {
 			               return names_unknown_kind(*shape.element, item);
 		               });
 	        },
 	        [&](const VariantShape& shape) -> bool {
-		        const std::string* word = node.isMap() ? text_of(node.find(kKindKey)) : nullptr;
+		        const std::string* word = node.is_map() ? text_of(node.find(kKindKey)) : nullptr;
 		        if (word == nullptr) {
 			        return false;
 		        }

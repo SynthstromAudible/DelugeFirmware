@@ -71,7 +71,7 @@ namespace {
 /// Set the import target's source's repeat mode through its setting Edit.
 void setImportRepeatMode(const SoundTarget& target, SampleRepeatMode mode) {
 	deluge::edits::settingFor(*target.sound, deluge::edits::oscSettingPath(target.sourceIndex, "loopMode"),
-	                          deluge::serialization::Value::makeNumber(std::to_underlying(mode)));
+	                          deluge::serialization::Value::make_integer(std::to_underlying(mode)));
 }
 
 /// Make range @p index of the import's source the one it works on, and tell an opener that asked.
@@ -926,7 +926,7 @@ getOut:
 					request_.target.sound->killAllVoices();
 					deluge::edits::settingFor(*request_.target.sound,
 					                          deluge::edits::oscSettingPath(request_.target.sourceIndex, "type"),
-					                          deluge::serialization::Value::makeScalar("sample"));
+					                          deluge::serialization::Value::make_scalar("sample"));
 				}
 
 				// Reset osc volume, if it's not automated
@@ -1011,13 +1011,13 @@ getOut:
 				}
 
 				deluge::edits::laneSettingFor(*drum, "name",
-				                              deluge::serialization::Value::makeScalar(std::string{newName.c_str()}));
+				                              deluge::serialization::Value::make_scalar(std::string{newName.c_str()}));
 			}
 skipNameStuff:
 
 			deluge::edits::settingFor(
 			    *drum, "osc1/loopMode",
-			    deluge::serialization::Value::makeNumber(std::to_underlying(
+			    deluge::serialization::Value::make_integer(std::to_underlying(
 			        (thisSample->getLengthInMSec() < 2002) ? SampleRepeatMode::Once : SampleRepeatMode::Cut)));
 
 #if ALPHA_OR_BETA_VERSION

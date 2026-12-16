@@ -525,7 +525,7 @@ public:
 		}
 		// The label's Edit marks the track edited, so the label is saved with the song or preset.
 		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
-		                       serialization::Value::makeScalar(std::string{name}));
+		                       serialization::Value::make_scalar(std::string{name}));
 		return true;
 	}
 

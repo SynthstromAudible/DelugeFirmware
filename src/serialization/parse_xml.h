@@ -33,6 +33,6 @@ namespace deluge::serialization {
 /// @param xml The XML text.
 /// @return The tree, or std::nullopt on any malformed input (unterminated tags, mismatched
 ///         open/close names, non-element text between or after the top-level elements, etc).
-[[nodiscard]] std::optional<Value> parseXml(std::string_view xml);
+[[nodiscard]] std::optional<Value> parse_xml(std::string_view xml);
 
 } // namespace deluge::serialization

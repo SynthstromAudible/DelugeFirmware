@@ -229,7 +229,7 @@ inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t u
 	for (const deluge::plugin::SettingInfo& row : deluge::project::table_of(deluge::project::SettingGroupId::SONG)) {
 		if (row.path == path) {
 			if (const std::optional<int32_t> stored = deluge::plugin::to_stored(row, user)) {
-				const deluge::serialization::Value value = deluge::serialization::Value::makeNumber(*stored);
+				const deluge::serialization::Value value = deluge::serialization::Value::make_integer(*stored);
 				deluge::edits::Context ctx{song, song.project};
 				deluge::edits::SetSetting edit{
 				    {deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, std::string(path), value};

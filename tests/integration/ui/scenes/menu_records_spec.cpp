@@ -47,7 +47,7 @@ namespace {
 
 /// @brief Give source @p s of @p sound three sample ranges, recorded as a gesture records them.
 void give_three_ranges(::Sound& sound, int32_t s) {
-	deluge::edits::settingFor(sound, s == 0 ? "osc1/type" : "osc2/type", Value::makeScalar("sample"));
+	deluge::edits::settingFor(sound, s == 0 ? "osc1/type" : "osc2/type", Value::make_scalar("sample"));
 	(void)sound.getOrCreateFirstRange(s);
 	sound.sourceResources[s].ranges.getElement(0)->topNote = 40;
 	sound.sourceResources[s].ranges.insertMultiRange(1)->topNote = 60;
@@ -210,7 +210,7 @@ describe menu_range_writes("the range picker's writes", ${
 	it("labels row 63 by its own top note on a source with more ranges than the picker lists", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", Value::make_scalar("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		sound.sourceResources[0].ranges.getElement(0)->topNote = 20;
 		for (int32_t i = 1; i < 66; i++) {
@@ -323,7 +323,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 	it("opens the sample browser on the range's recorded file", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", Value::make_scalar("sample"));
 		auto* range = sound.getOrCreateFirstRange(0);
 		range->getAudioFileHolder()->filePath = "SAMPLES/KICKS/K1.WAV";
 		deluge::edits::recordRanges(sound, 0);
@@ -355,7 +355,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 		expect(menu::relevance::is_midi_out(subtractive)).to_be_false();
 		expect(menu::relevance::stutter_quantize_allowed(subtractive)).to_equal(
 		    !sound.effects().stutter.use_song_stutter);
-		deluge::edits::settingFor(sound, "mode", Value::makeScalar("fm"));
+		deluge::edits::settingFor(sound, "mode", Value::make_scalar("fm"));
 		const MenuContext fm = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		expect(menu::relevance::is_fm(fm)).to_be_true();
 		expect(menu::relevance::is_subtractive(fm)).to_be_false();

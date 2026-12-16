@@ -30,7 +30,7 @@ namespace {
 ///        on it.
 class ForgetfulDeviceSettings final : public DeviceSettings {
 	[[nodiscard]] deluge::serialization::Value load(const deluge::plugin::SettingInfo& row) const override {
-		return deluge::serialization::Value::makeNumber(row.default_value);
+		return deluge::serialization::Value::make_integer(row.default_value);
 	}
 	[[nodiscard]] DeviceWrite store(const deluge::plugin::SettingInfo&, const deluge::serialization::Value&) override {
 		return DeviceWrite::STORED;
@@ -789,14 +789,14 @@ describe ports_contract("the scenes' ports, as their fakes answer them", ${
 
 		// A value the row cannot name reads as the row's default, and is still a value the port holds.
 		host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                    deluge::serialization::Value::makeScalar("tripolar"));
+		                                    deluge::serialization::Value::make_scalar("tripolar"));
 		expect(p.device->read(device_path::kPatchCablePolarity).value_or(-1)).to_equal(1);
 		// An index past the row's choices is clamped into them, as a choice item's widget shows it.
 		host.device.values.insert_or_assign(std::string{device_path::kPlayCursor},
-		                                    deluge::serialization::Value::makeNumber(5));
+		                                    deluge::serialization::Value::make_integer(5));
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(2);
 		host.device.values.insert_or_assign(std::string{device_path::kPlayCursor},
-		                                    deluge::serialization::Value::makeNumber(-3));
+		                                    deluge::serialization::Value::make_integer(-3));
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(0);
 		expect(contract::device_reader_reads_the_rows(*p.device)).to_be_true();
 	});

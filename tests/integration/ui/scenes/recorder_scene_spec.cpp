@@ -671,7 +671,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	it("renames a kit row already called REC1, as legacy's unique-name search counts the row's own name", _ {
 		Guards g;
 		KitRig k;
-		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::make_scalar("REC1"));
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);
@@ -696,7 +696,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		}
 		KitRig k;
 		SoundDrum* other = spec::add_drum<SoundDrum>(k.song);
-		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::make_scalar("REC1"));
 		static_cast<Kit*>(k.song.instrument)->select_drum(k.drum); // the recorder opens on the first row
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});

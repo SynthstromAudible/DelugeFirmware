@@ -29,7 +29,7 @@ namespace settings_detail {
 
 /// Writes @p value, a tree of maps, lists and scalars, through @p out.
 inline void write_tree(const serialization::Value& value, sch::Writer& out) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		out.begin_record();
 		for (const auto& [name, member] : value.entries()) {
 			out.key(name);
@@ -37,7 +37,7 @@ inline void write_tree(const serialization::Value& value, sch::Writer& out) {
 		}
 		out.end_record();
 	}
-	else if (value.isArray()) {
+	else if (value.is_array()) {
 		out.begin_list();
 		for (const serialization::Value& item : value.items()) {
 			write_tree(item, out);
@@ -45,7 +45,7 @@ inline void write_tree(const serialization::Value& value, sch::Writer& out) {
 		out.end_list();
 	}
 	else if (int64_t number = 0;
-	         value.scalarKind() == serialization::ScalarKind::NUMBER
+	         value.scalar_kind() == serialization::ScalarKind::NUMBER
 	         && std::from_chars(value.str().data(), value.str().data() + value.str().size(), number).ec
 	                == std::errc{}) {
 		out.integer(number);

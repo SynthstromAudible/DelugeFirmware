@@ -137,7 +137,7 @@ std::vector<std::string> engine_layout(const Sound& sound) {
 
 /// @brief The first `modKnobs` in @p value, searched depth first.
 const Value* find_mod_knobs(const Value& value) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		if (const Value* found = value.find("modKnobs")) {
 			return found;
 		}
@@ -147,7 +147,7 @@ const Value* find_mod_knobs(const Value& value) {
 			}
 		}
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		for (const Value& item : value.items()) {
 			if (const Value* found = find_mod_knobs(item)) {
 				return found;
@@ -160,13 +160,13 @@ const Value* find_mod_knobs(const Value& value) {
 /// @brief The scalar text at @p key of @p element, or empty.
 std::string text_at(const Value& element, std::string_view key) {
 	const Value* value = element.find(key);
-	return value != nullptr && value->isScalar() ? value->str() : std::string{};
+	return value != nullptr && value->is_scalar() ? value->str() : std::string{};
 }
 
 /// @brief A file's `modKnobs` list, as names; a missing list reads as no knobs.
 std::vector<std::string> file_layout(const Value* modKnobs) {
 	std::vector<std::string> out;
-	if (modKnobs == nullptr || !modKnobs->isArray()) {
+	if (modKnobs == nullptr || !modKnobs->is_array()) {
 		return out;
 	}
 	for (const Value& boxed : modKnobs->items()) {
@@ -202,7 +202,7 @@ std::vector<std::string> preset_layout(const std::function<void()>& write) {
 
 /// @brief The song form: `<modKnobs>` as `encode_controls` writes @p record.
 std::vector<std::string> song_layout(const std::vector<project::ControllerMapping>& record) {
-	Value element = Value::makeMap();
+	Value element = Value::make_map();
 	project::encode_controls(record, deluge::instruments::classic::kNaming, element);
 	return file_layout(element.find("modKnobs"));
 }
@@ -249,7 +249,7 @@ void expect_row_layout(auto& self, spec::SongFixture& f, SoundDrum& drum, const 
 
 /// @brief The menu's write of the synth mode on @p sound: `edits::settingFor`, an Edit on its slot when it has one.
 void set_mode(Sound& sound, const char* mode) {
-	deluge::edits::settingFor(sound, "mode", Value::makeScalar(mode));
+	deluge::edits::settingFor(sound, "mode", Value::make_scalar(mode));
 }
 
 /// @brief A plain param's knob target.
@@ -554,21 +554,21 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			SoundDrum* synth = spec::add_drum<SoundDrum>(f);
 			// The menu's fan-out for the mode (`fan_out::kRingable`) takes a drum whose oscillators are both
 			// ringable: the second row's are made saws, the first keeps its samples.
-			deluge::edits::settingFor(*synth, "osc1/type", Value::makeScalar("saw"));
-			deluge::edits::settingFor(*synth, "osc2/type", Value::makeScalar("saw"));
+			deluge::edits::settingFor(*synth, "osc1/type", Value::make_scalar("saw"));
+			deluge::edits::settingFor(*synth, "osc2/type", Value::make_scalar("saw"));
 			// A sample row's knobs (`Sound::setupAsSample`): mod button 6's lower knob is the pitch adjust.
 			constexpr Layout kRow = with_knob(kDefaultSynth, 6, 0, "pitch");
 			constexpr Layout kRowFm = with_knob(kDefaultFm, 6, 0, "pitch");
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRow);
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::makeScalar("fm"),
+			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::make_scalar("fm"),
 			                                deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, fm))).to_equal(int(Error::NONE), "the kit's FM mode edit");
 			expect(fm.drums_written()).to_equal(1u);
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRowFm);
-			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::makeScalar("subtractive"),
+			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::make_scalar("subtractive"),
 			                                  deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, back))).to_equal(int(Error::NONE), "the kit's subtractive mode edit");
 			expect(back.drums_written()).to_equal(1u);

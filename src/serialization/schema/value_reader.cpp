@@ -27,14 +27,14 @@ Token ValueReader::peek() const {
 	if (current_ == nullptr) {
 		return Token::END;
 	}
-	if (current_->isMap()) {
+	if (current_->is_map()) {
 		return Token::RECORD;
 	}
-	if (current_->isArray()) {
+	if (current_->is_array()) {
 		return Token::LIST;
 	}
 	const std::string& text = current_->str();
-	switch (current_->scalarKind()) {
+	switch (current_->scalar_kind()) {
 	case ScalarKind::TEXT:
 		return Token::TEXT;
 	case ScalarKind::NUMBER:
@@ -78,7 +78,7 @@ bool ValueReader::next_item() {
 
 std::optional<int64_t> ValueReader::integer() {
 	const Value* node = take();
-	if (node == nullptr || !node->isScalar() || node->scalarKind() != ScalarKind::NUMBER || !is_whole(node->str())) {
+	if (node == nullptr || !node->is_scalar() || node->scalar_kind() != ScalarKind::NUMBER || !is_whole(node->str())) {
 		return std::nullopt;
 	}
 	return parse<int64_t>(node->str());
@@ -86,7 +86,7 @@ std::optional<int64_t> ValueReader::integer() {
 
 std::optional<double> ValueReader::real() {
 	const Value* node = take();
-	if (node == nullptr || !node->isScalar() || node->scalarKind() != ScalarKind::NUMBER) {
+	if (node == nullptr || !node->is_scalar() || node->scalar_kind() != ScalarKind::NUMBER) {
 		return std::nullopt;
 	}
 	return parse<double>(node->str());
@@ -94,7 +94,7 @@ std::optional<double> ValueReader::real() {
 
 std::optional<bool> ValueReader::boolean() {
 	const Value* node = take();
-	if (node == nullptr || !node->isScalar() || node->scalarKind() != ScalarKind::LITERAL || node->str() == "null") {
+	if (node == nullptr || !node->is_scalar() || node->scalar_kind() != ScalarKind::LITERAL || node->str() == "null") {
 		return std::nullopt;
 	}
 	return node->str() == "true";
@@ -102,7 +102,7 @@ std::optional<bool> ValueReader::boolean() {
 
 std::optional<std::string> ValueReader::text() {
 	const Value* node = take();
-	if (node == nullptr || !node->isScalar() || node->scalarKind() != ScalarKind::TEXT) {
+	if (node == nullptr || !node->is_scalar() || node->scalar_kind() != ScalarKind::TEXT) {
 		return std::nullopt;
 	}
 	return node->str();
@@ -110,7 +110,7 @@ std::optional<std::string> ValueReader::text() {
 
 Value ValueReader::value() {
 	const Value* node = take();
-	return node != nullptr ? *node : Value::makeScalar("null", ScalarKind::LITERAL);
+	return node != nullptr ? *node : Value::make_scalar("null", ScalarKind::LITERAL);
 }
 
 const Value* ValueReader::take() {

@@ -24,7 +24,7 @@ template <typename Writes>
 Value through_json(Writes writes) {
 	ValueWriter out;
 	writes(out);
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(std::move(out).take()));
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(std::move(out).take()));
 }
 } // namespace
 
@@ -62,7 +62,7 @@ describe value_backend("the Value writer and reader", ${
 		expect(static_cast<float>(*in.real())).to_equal(0.3F);
 		expect(in.next_key()).to_equal(std::optional<std::string>{"none"});
 		expect(in.peek()).to_equal(Token::NONE);
-		expect(in.value()).to_equal(Value::makeScalar("null", deluge::serialization::ScalarKind::LITERAL));
+		expect(in.value()).to_equal(Value::make_scalar("null", deluge::serialization::ScalarKind::LITERAL));
 		expect(in.next_key()).to_equal(std::optional<std::string>{});
 		expect(in.peek()).to_equal(Token::END);
 	});
@@ -104,7 +104,7 @@ describe value_backend("the Value writer and reader", ${
 	});
 
 	it("consumes a value of the wrong type and reads it as nothing", _ {
-		const Value tree = *deluge::serialization::parseJson(R"({"a": 1.5, "b": "x", "c": 2})");
+		const Value tree = *deluge::serialization::parse_json(R"({"a": 1.5, "b": "x", "c": 2})");
 		ValueReader in{tree};
 		in.enter_record();
 		(void)in.next_key();
@@ -116,7 +116,7 @@ describe value_backend("the Value writer and reader", ${
 	});
 
 	it("hands a subtree over whole", _ {
-		const Value tree = *deluge::serialization::parseJson(R"({"keep": {"x": [1, {"y": null}]}})");
+		const Value tree = *deluge::serialization::parse_json(R"({"keep": {"x": [1, {"y": null}]}})");
 		ValueReader in{tree};
 		in.enter_record();
 		(void)in.next_key();

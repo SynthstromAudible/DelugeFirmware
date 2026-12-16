@@ -138,7 +138,7 @@ struct SongScope {
 			break;
 		}
 		if (spec.opens == Opens::SynthToRow) {
-			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
+			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_scalar(spec.name));
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				drum->set_path(spec.dir);

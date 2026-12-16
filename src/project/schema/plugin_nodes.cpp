@@ -20,7 +20,7 @@ void write_chain(const FxChain& chain, sch::Writer& out, const sch::WalkContext&
 		out.null();
 		return;
 	}
-	Value entries = Value::makeMap();
+	Value entries = Value::make_map();
 	held.plugins->chains.encode(chain, entries, held.tick_magnitude);
 	sch::write_plugin_node(out, kChainStateVersion, held.tick_magnitude, entries);
 }
@@ -62,7 +62,7 @@ void write_instrument_state(const void* member, sch::Writer& out, const sch::Wal
 		out.null();
 		return;
 	}
-	Value entries = Value::makeMap();
+	Value entries = Value::make_map();
 	held.plugins->instruments.encode(slot.state, entries, slot.tick_magnitude);
 	sch::write_plugin_node(out, kInstrumentStateVersion, slot.tick_magnitude, entries);
 }

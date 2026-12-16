@@ -42,7 +42,7 @@ std::expected<sch::Loaded<R>, sch::LoadError> read_document(const Value& root, s
 } // namespace
 
 bool is_clean_document(const Value& root) {
-	return root.isMap() && root.find(kCleanHeaderKey) != nullptr;
+	return root.is_map() && root.find(kCleanHeaderKey) != nullptr;
 }
 
 Value encode_clean(const SongDocument& song, std::string_view firmware, const CodecPlugins& plugins) {

@@ -20,7 +20,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -37,13 +37,13 @@ const CodecPlugins& plugins() {
 
 /// A song read from @p xml by the legacy decoder: outputs whose instrument and chain states are real.
 SongDocument legacy(std::string_view xml) {
-	return *decode_song(*deluge::serialization::parseXml(xml), SongSource::MainXml, plugins());
+	return *decode_song(*deluge::serialization::parse_xml(xml), SongSource::MainXml, plugins());
 }
 
 SongDocument through_clean(const SongDocument& song) {
 	const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
 	const Value written = sch::encode(kOutputsOnly, song, &clean);
-	return sch::decode(kOutputsOnly, *parseJson(write_json(written)), &clean)->value;
+	return sch::decode(kOutputsOnly, *parse_json(write_json(written)), &clean)->value;
 }
 } // namespace
 
@@ -77,7 +77,7 @@ describe output_schema("the outputs' schema", ${
 		expect(sound.find("instrument")->find("plugin")->str()).to_equal(std::string{"deluge.instrument"});
 		const Value& state = *sound.find("instrument")->find("state");
 		expect(state.find("version")->str()).to_equal(std::to_string(kInstrumentStateVersion));
-		expect(state.find("entries")->isMap()).to_equal(true);
+		expect(state.find("entries")->is_map()).to_equal(true);
 	});
 
 	it("decodes an instrument whose state comes before its plugin id", _ {
@@ -85,7 +85,7 @@ describe output_schema("the outputs' schema", ${
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
 		const Value written = sch::encode(kOutputsOnly, song, &clean);
 		const Value& slot = *written.find("outputs")->items()[0].find("instrument");
-		Value reordered = Value::makeMap();
+		Value reordered = Value::make_map();
 		for (const auto& [key, value] : slot.entries()) {
 			if (key != "plugin") {
 				reordered.set(key, value);
@@ -94,11 +94,11 @@ describe output_schema("the outputs' schema", ${
 		reordered.set("plugin", *slot.find("plugin"));
 		Value sound = written.find("outputs")->items()[0];
 		sound.replace_or_append("instrument", reordered);
-		Value outputs = Value::makeArray();
+		Value outputs = Value::make_array();
 		outputs.append(sound);
-		Value root = Value::makeMap();
+		Value root = Value::make_map();
 		root.set("outputs", outputs);
-		const auto back = sch::decode(kOutputsOnly, *parseJson(write_json(root)), &clean);
+		const auto back = sch::decode(kOutputsOnly, *parse_json(write_json(root)), &clean);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 		expect(back->value.outputs.at(1).instrument->state.has_value()).to_be_true();
 		expect(back->value.outputs.at(1).instrument).to_equal(song.outputs.at(1).instrument);
@@ -106,7 +106,7 @@ describe output_schema("the outputs' schema", ${
 
 	it("keeps an instrument no plugin reads, and writes it back", _ {
 		const CleanContext clean{&plugins(), 1};
-		const auto back = sch::decode(kOutputsOnly, *parseJson(R"({"outputs": [{"kind": "sound", "id": 1,
+		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [{"kind": "sound", "id": 1,
 		    "instrument": {"plugin": "acme.synth", "routing": {"sideChainSend": 0, "midiChannel": null, "midiNote": null},
 		                   "state": {"version": 3, "tickMagnitude": 1, "entries": {"wobble": 9}}}}]})"), &clean);
 		expect(back).to_have_value();
@@ -119,7 +119,7 @@ describe output_schema("the outputs' schema", ${
 
 	it("refuses two drums with one id across kits", _ {
 		const CleanContext clean{&plugins(), 1};
-		const auto back = sch::decode(kOutputsOnly, *parseJson(R"({"outputs": [
+		const auto back = sch::decode(kOutputsOnly, *parse_json(R"({"outputs": [
 		    {"kind": "kit", "id": 1, "drums": [{"kind": "gateOutput", "id": 5}]},
 		    {"kind": "kit", "id": 2, "drums": [{"kind": "gateOutput", "id": 5}]}]})"), &clean);
 		expect(back.error()).to_equal(sch::LoadError{sch::LoadError::Kind::DUPLICATE_ID, "outputs/1/drums/0"});

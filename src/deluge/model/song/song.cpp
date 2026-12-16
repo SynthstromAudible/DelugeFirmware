@@ -1267,7 +1267,7 @@ weAreInArrangementEditorOrInClipInstance:
 	// Attributes end
 
 	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
-	auto members = deluge::serialization::Value::makeMap();
+	auto members = deluge::serialization::Value::make_map();
 	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
 	writer.writeValue(members);
 
@@ -1310,7 +1310,7 @@ weAreInArrangementEditorOrInClipInstance:
 	}
 	writer.writeArrayEnding("instruments");
 	{
-		auto members = deluge::serialization::Value::makeMap();
+		auto members = deluge::serialization::Value::make_map();
 		members.set("sections", deluge::project::encode_sections(project.arrangement, project.mappings));
 		writer.writeValue(members);
 	}
@@ -1362,7 +1362,7 @@ weAreInArrangementEditorOrInClipInstance:
 	{
 		deluge::serialization::Value macros = deluge::project::encode_macros(project.arrangement);
 		if (!macros.items().empty()) {
-			auto members = deluge::serialization::Value::makeMap();
+			auto members = deluge::serialization::Value::make_map();
 			members.set("sessionMacros", std::move(macros));
 			writer.writeValue(members);
 		}
@@ -1617,7 +1617,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "soundSources") {
 				for (const deluge::serialization::NamedChild& drum : deluge::serialization::children(value)) {
@@ -1630,7 +1630,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			take(highestDrumId(value));
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestDrumId(item));
 		}
@@ -1646,7 +1646,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "instruments") {
 				for (const deluge::serialization::NamedChild& output : deluge::serialization::children(value)) {
@@ -1661,7 +1661,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			}
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestOutputId(item));
 		}
@@ -5133,10 +5133,10 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 		// Because these are just MIDI / CV instruments and we're changing them for all Clips, we can just change
 		// the existing Instrument object!
 		deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channel",
-		                               deluge::serialization::Value::makeNumber(newChannel));
+		                               deluge::serialization::Value::make_integer(newChannel));
 		if (outputType == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
-			                               deluge::serialization::Value::makeNumber(newChannelSuffix));
+			                               deluge::serialization::Value::make_integer(newChannelSuffix));
 		}
 	}
 

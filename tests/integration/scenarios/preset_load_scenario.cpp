@@ -820,7 +820,7 @@ bool openLeg() {
 		currentUIMode = UI_MODE_NONE;
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{legPreset()}));
+		                               deluge::serialization::Value::make_scalar(std::string{legPreset()}));
 		const bool opened = deluge::gui::ui::openMidiDeviceLoadBrowser();
 		printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0,
 		       deluge::harness::browserOnTop() ? 1 : 0, countOutputs());

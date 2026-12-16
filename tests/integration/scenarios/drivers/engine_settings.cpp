@@ -271,7 +271,7 @@ const Value* leafAt(const Value& tree, std::string_view path) {
 	const Value* at = &tree;
 	while (at != nullptr && !path.empty()) {
 		const size_t slash = path.find('/');
-		at = at->isMap() ? at->find(path.substr(0, slash)) : nullptr;
+		at = at->is_map() ? at->find(path.substr(0, slash)) : nullptr;
 		path = slash == std::string_view::npos ? std::string_view{} : path.substr(slash + 1);
 	}
 	return at;
@@ -284,13 +284,13 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	std::vector<Value> values;
 	switch (row.kind) {
 	case Kind::Integer: {
-		values.push_back(Value::makeNumber(row.min));
-		values.push_back(Value::makeNumber(row.max));
+		values.push_back(Value::make_integer(row.min));
+		values.push_back(Value::make_integer(row.max));
 		int64_t now = 0;
 		if (current != nullptr
 		    && std::from_chars(current->data(), current->data() + current->size(), now).ec == std::errc{}
 		    && now + 1 >= row.min && now + 1 <= row.max) {
-			values.push_back(Value::makeNumber(now + 1));
+			values.push_back(Value::make_integer(now + 1));
 		}
 		break;
 	}
@@ -300,12 +300,12 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 			if (std::string_view{row.path}.ends_with("/type") && name == "dx7") {
 				continue;
 			}
-			values.push_back(Value::makeScalar(std::string(name)));
+			values.push_back(Value::make_scalar(std::string(name)));
 		}
 		break;
 	case Kind::Bool:
-		values.push_back(Value::makeNumber(0));
-		values.push_back(Value::makeNumber(1));
+		values.push_back(Value::make_integer(0));
+		values.push_back(Value::make_integer(1));
 		break;
 	case Kind::Structured:
 	case Kind::Text:
@@ -321,7 +321,7 @@ Value slotForm(std::string_view path, const Value& value, Song& song) {
 		return value;
 	}
 	const int32_t level = deluge::serialization::int_of(&value).value_or(0);
-	return Value::makeNumber(deluge::plugin::sync_level_to_file(level, song.getInputTickMagnitude()));
+	return Value::make_integer(deluge::plugin::sync_level_to_file(level, song.getInputTickMagnitude()));
 }
 
 /// The slot's @p held value as an Edit takes it: the inverse of slotForm.
@@ -330,7 +330,7 @@ Value editForm(std::string_view path, const Value& held, Song& song) {
 		return held;
 	}
 	const int32_t file = deluge::serialization::int_of(&held).value_or(0);
-	return Value::makeNumber(deluge::plugin::sync_level_from_file(file, song.getInputTickMagnitude()));
+	return Value::make_integer(deluge::plugin::sync_level_from_file(file, song.getInputTickMagnitude()));
 }
 
 /// Empty when @p sound's slot agrees with its state after setting @p path to @p value, else which check fails.
@@ -394,7 +394,7 @@ int settingLegs(Sound& sound, Song& song, const char* name) {
 		const deluge::plugin::SettingInfo* row =
 		    deluge::plugin::find_setting(deluge::instruments::classic::kSettings, path);
 		if (!takes(sound, path)) {
-			deluge::edits::SetEngineSetting refused{*address, std::string(path), Value::makeNumber(row->min)};
+			deluge::edits::SetEngineSetting refused{*address, std::string(path), Value::make_integer(row->min)};
 			if (applyAsJob(ctx, refused) == Error::NONE) {
 				std::fprintf(io.err, "%s %.*s: taken by a sound or source that does not use it\n", name,
 				             static_cast<int>(path.size()), path.data());
@@ -482,7 +482,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 	deluge::edits::Context ctx{song, song.project};
 	const Value old = *leafAt((*deluge::harness::encodedSlot(song, *address)), "mode");
 	for (std::string_view mode : {"subtractive", "fm", "subtractive"}) {
-		const Value value = Value::makeScalar(std::string(mode));
+		const Value value = Value::make_scalar(std::string(mode));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
 		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(sound, song, "mode", value);
@@ -513,7 +513,7 @@ int modePairLeg(Sound& sound, Song& song, const char* name) {
 			const int32_t was = static_cast<int32_t>(
 			    deluge::instruments::classic::source_tuning(sound.state(), kSourceIds[path[3] - '1']).transpose);
 			for (int32_t to : {was < 96 ? was + 1 : was - 1, was}) {
-				deluge::edits::SetEngineSetting tune{*address, path, Value::makeNumber(to)};
+				deluge::edits::SetEngineSetting tune{*address, path, Value::make_integer(to)};
 				if (applyAsJob(ctx, tune) != Error::NONE) {
 					std::fprintf(io.err, "%s mode pair: %s=%d refused while FM\n", name, path.c_str(), to);
 					return 3;
@@ -543,7 +543,7 @@ int ringModLeg(Sound& sound, Song& song, const char* name) {
 	    deluge::instruments::classic::source_ranges(sound.state(), deluge::instruments::classic::SourceId::A);
 	const Value slotBefore = (*deluge::harness::encodedSlot(song, *address));
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetEngineSetting ringMod{*address, "mode", Value::makeScalar("ringmod")};
+	deluge::edits::SetEngineSetting ringMod{*address, "mode", Value::make_scalar("ringmod")};
 	std::string_view failed;
 	if (applyAsJob(ctx, ringMod) == Error::NONE) {
 		failed = "taken";
@@ -713,19 +713,19 @@ int settingsOf(Output& output, Song& song) {
 			}
 			if (const auto address = deluge::bridge::slotAddressOf(*static_cast<SoundDrum*>(drum))) {
 				deluge::edits::Context ctx{song, song.project};
-				deluge::edits::SetEngineSetting saw{*address, "osc1/type", Value::makeScalar("saw")};
+				deluge::edits::SetEngineSetting saw{*address, "osc1/type", Value::make_scalar("saw")};
 				(void)applyAsJob(ctx, saw);
 			}
 			break;
 		}
 		// Plain, with side effects (voices re-tuned, the FM switch), and refused by the drums that do not use it.
 		const std::array<std::pair<std::string_view, Value>, 6> legs{{
-		    {"polyphonic", Value::makeScalar("mono")},
-		    {"osc1/reversed", Value::makeNumber(1)},
-		    {"unison/num", Value::makeNumber(4)},
-		    {"osc1/transpose", Value::makeNumber(7)},
-		    {"mode", Value::makeScalar("fm")},
-		    {"modulator1/transpose", Value::makeNumber(5)},
+		    {"polyphonic", Value::make_scalar("mono")},
+		    {"osc1/reversed", Value::make_integer(1)},
+		    {"unison/num", Value::make_integer(4)},
+		    {"osc1/transpose", Value::make_integer(7)},
+		    {"mode", Value::make_scalar("fm")},
+		    {"modulator1/transpose", Value::make_integer(5)},
 		}};
 		for (const auto& [path, value] : legs) {
 			if (code == 0) {
@@ -760,7 +760,7 @@ int liveUnisonLeg(Song& song) {
 		}
 		deluge::edits::Context ctx{song, song.project};
 		for (int32_t num : {4, 1, 8}) {
-			const Value value = Value::makeNumber(num);
+			const Value value = Value::make_integer(num);
 			deluge::edits::SetEngineSetting edit{*address, "unison/num", value};
 			std::string_view failed =
 			    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "unison/num", value);
@@ -803,7 +803,7 @@ int liveModeLeg(Song& song) {
 		}
 		deluge::edits::Context ctx{song, song.project};
 		const std::string_view to = synth->getSynthMode() == SynthMode::Fm ? "subtractive" : "fm";
-		const Value value = Value::makeScalar(std::string(to));
+		const Value value = Value::make_scalar(std::string(to));
 		deluge::edits::SetEngineSetting edit{*address, "mode", value};
 		std::string_view failed =
 		    applyAsJob(ctx, edit) != Error::NONE ? "refused" : coherence(*synth, song, "mode", value);
@@ -923,7 +923,7 @@ int magnitudeLeg(Song& song) {
 		std::string failed = applyAsJob(ctx, edit) != Error::NONE ? "refused" : "";
 		// The delay's own sync level, set to what it is: an Edit that changes nothing.
 		deluge::edits::SetEngineSetting delay{*address, "delay/syncLevel",
-		                                      Value::makeNumber(deluge::plugin::index_of(effects.delay.sync_level))};
+		                                      Value::make_integer(deluge::plugin::index_of(effects.delay.sync_level))};
 		if (failed.empty() && applyAsJob(ctx, delay) != Error::NONE) {
 			failed = "delay/syncLevel refused";
 		}
@@ -1083,7 +1083,7 @@ int presetArpLeg(std::string_view bytes, deluge::storage::DocumentFormat format,
 		synth.writeToFile(nullptr, &song); // a song's save of the track
 	}
 	std::optional<deluge::serialization::Value> items = writer.finish();
-	const bool saved = items && items->isArray() && items->items().size() == 1
+	const bool saved = items && items->is_array() && items->items().size() == 1
 	                   && items->items().front().entries().size() == 1
 	                   && items->items().front().entries().front().second.find("arpeggiator") != nullptr;
 	if (recorded != held || saved != held) {

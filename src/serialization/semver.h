@@ -80,7 +80,7 @@ struct SemVer {
 		 *
 		 * @returns std::expected<SemVer, Error> The well-formed Semantic Version from the core
 		 */
-		std::expected<SemVer, Error> parseVersionCore();
+		std::expected<SemVer, Error> parse_version_core();
 
 		/**
 		 * @brief Parse a number from the input stream
@@ -90,16 +90,16 @@ struct SemVer {
 		 * @return std::expected<uint8_t, Error> The parsed number or Error
 		 * @retval Error::INVALID_NUMBER If the number cannot be parsed
 		 */
-		std::expected<uint8_t, Error> parseNumericIdentifier();
+		std::expected<uint8_t, Error> parse_numeric_identifier();
 
 		/**
 		 * @brief Consumes all characters up to the build-tag identifier '+' and returns them
 		 *
 		 * @return std::string_view The characters found
 		 */
-		std::string_view parsePreRelease();
+		std::string_view parse_pre_release();
 
-		// std::string_view parseBuild();
+		// std::string_view parse_build();
 	};
 
 	/**

@@ -156,7 +156,7 @@ void SoundDrum::writeToFile(Serializer& writer, bool savingSong, ParamManager* p
 	writeDrumTagsToFile(writer, savingSong);
 	// Main's keys of a drum (its choke group) belong to it in a kit, never to the row saved on its own as a synth
 	if (doc() != nullptr) {
-		auto attributes = deluge::serialization::Value::makeMap();
+		auto attributes = deluge::serialization::Value::make_map();
 		deluge::project::write_main_keys(doc()->extras, deluge::project::MainKeyHome::Drum, attributes, attributes);
 		writer.writeValue(attributes);
 	}

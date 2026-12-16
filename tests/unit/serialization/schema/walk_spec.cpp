@@ -19,7 +19,7 @@ using namespace deluge::serialization::schema::test;
 
 namespace {
 Value json(std::string_view text) {
-	return *parseJson(text);
+	return *parse_json(text);
 }
 /// The keys of @p map, in order.
 std::vector<std::string> keys(const Value& map) {
@@ -46,7 +46,7 @@ describe walk("the generic walk", ${
 		expect(keys(written)).to_equal(std::vector<std::string>{"level", "colour", "lit", "name", "gain", "length",
 		    "origin", "offset", "spare", "knobs", "pair", "labels", "figure", "figures", "plugin", "sparePlugin"});
 		expect(keys(*written.find("figure"))).to_equal(std::vector<std::string>{"kind", "side"});
-		expect(*written.find("colour")).to_equal(Value::makeScalar("blue"));
+		expect(*written.find("colour")).to_equal(Value::make_scalar("blue"));
 	});
 
 	it("writes an absent optional as null and reads null back as absent", _ {

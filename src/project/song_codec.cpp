@@ -32,16 +32,16 @@ using serialization::int_of;
 using serialization::Value;
 
 Value encode(const Transport& transport) {
-	auto map = Value::makeMap();
-	map.set("timePerTimerTick", Value::makeNumber(static_cast<int32_t>(transport.samples_per_timer_tick_big >> 32)));
+	auto map = Value::make_map();
+	map.set("timePerTimerTick", Value::make_integer(static_cast<int32_t>(transport.samples_per_timer_tick_big >> 32)));
 	map.set("timerTickFraction",
-	        Value::makeNumber(static_cast<int32_t>(static_cast<uint32_t>(transport.samples_per_timer_tick_big))));
-	map.set("inputTickMagnitude", Value::makeNumber(transport.input_tick_magnitude()));
+	        Value::make_integer(static_cast<int32_t>(static_cast<uint32_t>(transport.samples_per_timer_tick_big))));
+	map.set("inputTickMagnitude", Value::make_integer(transport.input_tick_magnitude()));
 	return map;
 }
 
 std::expected<void, LoadError> decode(const Value& song, Transport& transport) {
-	if (!song.isMap()) {
+	if (!song.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto high = int_of(song.find("timePerTimerTick"))) {
@@ -59,15 +59,15 @@ std::expected<void, LoadError> decode(const Value& song, Transport& transport) {
 }
 
 Value encode(const Groove& groove, int32_t input_tick_magnitude) {
-	auto map = Value::makeMap();
-	map.set("swingAmount", Value::makeNumber(groove.swing_amount));
+	auto map = Value::make_map();
+	map.set("swingAmount", Value::make_integer(groove.swing_amount));
 	map.set("swingInterval",
-	        Value::makeNumber(sync_level_to_file(plugin::index_of(groove.swing_interval), input_tick_magnitude)));
+	        Value::make_integer(sync_level_to_file(plugin::index_of(groove.swing_interval), input_tick_magnitude)));
 	return map;
 }
 
 std::expected<void, LoadError> decode(const Value& song, Groove& groove, const DecodeContext& context) {
-	if (!song.isMap()) {
+	if (!song.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto amount = int_of(song.find("swingAmount"))) {
@@ -95,7 +95,7 @@ void decode_main(const Value& song, const music::ScaleRegistry& registry, ScaleS
 			scale.key.mode.add_ascending(static_cast<uint8_t>(int_of(note).value_or(0)));
 		}
 	}
-	if (const Value* scales = song.find("scales"); scales != nullptr && scales->isMap()) {
+	if (const Value* scales = song.find("scales"); scales != nullptr && scales->is_map()) {
 		if (auto bits = int_of(scales->find("userScale"))) {
 			scale.user_scale_notes = music::PitchClassSet::from_bits(static_cast<uint16_t>(*bits));
 		}
@@ -110,7 +110,7 @@ void decode_next(const Value& song, const music::ScaleRegistry& registry, ScaleS
 	if (const Value* key = song.find("key")) {
 		scale.key = decode_key(*key);
 	}
-	if (const Value* scales = song.find("scales"); scales != nullptr && scales->isMap()) {
+	if (const Value* scales = song.find("scales"); scales != nullptr && scales->is_map()) {
 		if (const Value* user = scales->find("user")) {
 			scale.user_scale_notes = decode_pitch_classes(*user);
 		}
@@ -123,16 +123,16 @@ void decode_next(const Value& song, const music::ScaleRegistry& registry, ScaleS
 } // namespace
 
 Value encode_key(const music::Key& key) {
-	auto map = Value::makeMap();
-	map.set("tuning", Value::makeScalar(std::string{music::kTwelveEdo}));
-	map.set("root", Value::makeNumber(key.root));
+	auto map = Value::make_map();
+	map.set("tuning", Value::make_scalar(std::string{music::kTwelveEdo}));
+	map.set("root", Value::make_integer(key.root));
 	map.set("mode", encode_pitch_classes(key.mode));
 	return map;
 }
 
 music::Key decode_key(const Value& key) {
 	music::Key read = new_song_key();
-	if (!key.isMap()) {
+	if (!key.is_map()) {
 		return read;
 	}
 	if (const std::string* tuning = serialization::text_of(key.find("tuning"));
@@ -149,16 +149,16 @@ music::Key decode_key(const Value& key) {
 }
 
 Value encode_pitch_classes(music::PitchClassSet classes) {
-	auto list = Value::makeArray();
+	auto list = Value::make_array();
 	for (const uint8_t pc : classes) {
-		list.append(Value::makeNumber(pc));
+		list.append(Value::make_integer(pc));
 	}
 	return list;
 }
 
 music::PitchClassSet decode_pitch_classes(const Value& list) {
 	music::PitchClassSet classes;
-	if (!list.isArray()) {
+	if (!list.is_array()) {
 		return classes;
 	}
 	for (const Value& item : list.items()) {
@@ -168,10 +168,10 @@ music::PitchClassSet decode_pitch_classes(const Value& list) {
 }
 
 Value encode_scale_ids(music::ScaleSet scales, const music::ScaleRegistry& registry) {
-	auto list = Value::makeArray();
+	auto list = Value::make_array();
 	for (const music::ScaleId id : registry.ids()) {
 		if (scales.contains(id)) {
-			list.append(Value::makeScalar(std::string{registry.get(id).id}));
+			list.append(Value::make_scalar(std::string{registry.get(id).id}));
 		}
 	}
 	return list;
@@ -179,7 +179,7 @@ Value encode_scale_ids(music::ScaleSet scales, const music::ScaleRegistry& regis
 
 music::ScaleSet decode_scale_ids(const Value& list, const music::ScaleRegistry& registry) {
 	music::ScaleSet scales;
-	if (!list.isArray()) {
+	if (!list.is_array()) {
 		return scales;
 	}
 	for (const Value& item : list.items()) {
@@ -193,9 +193,9 @@ music::ScaleSet decode_scale_ids(const Value& list, const music::ScaleRegistry& 
 }
 
 Value encode(const ScaleSettings& scale, const music::ScaleRegistry& registry) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("key", encode_key(scale.key));
-	auto scales = Value::makeMap();
+	auto scales = Value::make_map();
 	scales.set("user", encode_pitch_classes(scale.user_scale_notes));
 	scales.set("disabled", encode_scale_ids(scale.disabled_scales, registry));
 	map.set("scales", std::move(scales));
@@ -204,7 +204,7 @@ Value encode(const ScaleSettings& scale, const music::ScaleRegistry& registry) {
 
 std::expected<void, LoadError> decode(const Value& song, SongSource source, const music::ScaleRegistry& registry,
                                       ScaleSettings& scale) {
-	if (!song.isMap()) {
+	if (!song.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (source == SongSource::MainXml) {
@@ -217,27 +217,27 @@ std::expected<void, LoadError> decode(const Value& song, SongSource source, cons
 }
 
 Value encode(const ReverbSettings& reverb, int32_t input_tick_magnitude) {
-	auto map = Value::makeMap();
-	map.set("roomSize", Value::makeNumber(q31_of(reverb.room_size)));
-	map.set("dampening", Value::makeNumber(q31_of(reverb.damping)));
-	map.set("width", Value::makeNumber(q31_of(reverb.width)));
-	map.set("hpf", Value::makeNumber(q31_of(reverb.hpf)));
-	map.set("lpf", Value::makeNumber(q31_of(reverb.lpf)));
-	map.set("pan", Value::makeNumber(reverb.pan));
-	map.set("model", Value::makeNumber(std::to_underlying(reverb.model)));
-	auto compressor = Value::makeMap();
-	compressor.set("attack", Value::makeNumber(reverb.sidechain_attack));
-	compressor.set("release", Value::makeNumber(reverb.sidechain_release));
-	compressor.set("volume", Value::makeNumber(reverb.sidechain_volume));
-	compressor.set("shape", Value::makeNumber(reverb.sidechain_shape));
-	compressor.set("syncLevel", Value::makeNumber(
+	auto map = Value::make_map();
+	map.set("roomSize", Value::make_integer(q31_of(reverb.room_size)));
+	map.set("dampening", Value::make_integer(q31_of(reverb.damping)));
+	map.set("width", Value::make_integer(q31_of(reverb.width)));
+	map.set("hpf", Value::make_integer(q31_of(reverb.hpf)));
+	map.set("lpf", Value::make_integer(q31_of(reverb.lpf)));
+	map.set("pan", Value::make_integer(reverb.pan));
+	map.set("model", Value::make_integer(std::to_underlying(reverb.model)));
+	auto compressor = Value::make_map();
+	compressor.set("attack", Value::make_integer(reverb.sidechain_attack));
+	compressor.set("release", Value::make_integer(reverb.sidechain_release));
+	compressor.set("volume", Value::make_integer(reverb.sidechain_volume));
+	compressor.set("shape", Value::make_integer(reverb.sidechain_shape));
+	compressor.set("syncLevel", Value::make_integer(
 	                                sync_level_to_file(plugin::index_of(reverb.sidechain_sync), input_tick_magnitude)));
 	map.set("compressor", std::move(compressor));
 	return map;
 }
 
 std::expected<void, LoadError> decode(const Value& reverb, ReverbSettings& settings, const DecodeContext& context) {
-	if (!reverb.isMap()) {
+	if (!reverb.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto q = int_of(reverb.find("roomSize"))) {
@@ -265,7 +265,7 @@ std::expected<void, LoadError> decode(const Value& reverb, ReverbSettings& setti
 	    model && *model >= 0 && *model <= std::to_underlying(ReverbModel::DIGITAL)) {
 		settings.model = static_cast<ReverbModel>(*model);
 	}
-	if (const Value* compressor = reverb.find("compressor"); compressor != nullptr && compressor->isMap()) {
+	if (const Value* compressor = reverb.find("compressor"); compressor != nullptr && compressor->is_map()) {
 		if (auto v = int_of(compressor->find("attack"))) {
 			settings.sidechain_attack = *v;
 		}

@@ -35,7 +35,7 @@ void set_leaf(Value& tree, std::string_view path, Value leaf) {
 		return;
 	}
 	if (tree.find_mut(key) == nullptr) {
-		tree.replace_or_append(key, Value::makeMap());
+		tree.replace_or_append(key, Value::make_map());
 	}
 	set_leaf(*tree.find_mut(key), path.substr(slash + 1), std::move(leaf));
 }
@@ -67,14 +67,15 @@ std::vector<std::string> with_setting_disagreements() {
 					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
-					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
+					const Value given =
+					    word ? Value::make_scalar(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;
 					}
 					Value leaf = *value;
 					if (row.path.ends_with("/syncLevel")) {
-						leaf = Value::makeNumber(deluge::plugin::sync_level_to_file(
+						leaf = Value::make_integer(deluge::plugin::sync_level_to_file(
 						    deluge::serialization::int_of(&*value).value_or(0), magnitude));
 					}
 					Value element = whole;
@@ -151,7 +152,8 @@ std::vector<std::string> write_setting_disagreements() {
 					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
-					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
+					const Value given =
+					    word ? Value::make_scalar(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;

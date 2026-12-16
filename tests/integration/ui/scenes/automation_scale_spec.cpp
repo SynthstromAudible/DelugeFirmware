@@ -64,7 +64,7 @@ std::string flash_rows(const bind::ClipSidebarFact& fact) {
 void three_ranges() {
 	auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 	auto* sound = static_cast<SoundInstrument*>(clip->output);
-	deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+	deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_scalar("sample"));
 	for (int32_t i = 0; i < 3; i++) {
 		(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 	}

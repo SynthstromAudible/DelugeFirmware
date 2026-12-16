@@ -171,8 +171,8 @@ public:
 				return applied(edit);
 			}
 			const std::string osc = "osc" + std::to_string(source + 1) + "/";
-			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::makeNumber(transpose)};
-			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::makeNumber(cents)};
+			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::make_integer(transpose)};
+			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::make_integer(cents)};
 			const bool took = applied(semis);
 			return applied(fine) && took;
 		};

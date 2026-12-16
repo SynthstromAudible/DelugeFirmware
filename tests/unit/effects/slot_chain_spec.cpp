@@ -185,8 +185,8 @@ describe slot_chain("a slot chain", ${
 
 	it("holds an unknown kind as an empty slot whose state round-trips", _ {
 		Rig rig;
-		auto state = serialization::Value::makeMap();
-		state.set("knob", serialization::Value::makeNumber(7));
+		auto state = serialization::Value::make_map();
+		state.set("knob", serialization::Value::make_integer(7));
 		const ChainState s = chain_of({SlotState{.id = 1, .kind = "nope.x", .state = state}, gain_slot(2, 1.f)});
 		std::optional<SlotChain> chain = rig.build(s);
 		expect(chain.has_value()).to_be_true();
@@ -218,15 +218,15 @@ describe slot_chain("a slot chain", ${
 
 	it("round-trips a nested state", _ {
 		Rig rig;
-		auto inner = serialization::Value::makeMap();
-		auto inner_slots = serialization::Value::makeArray();
-		auto inner_slot = serialization::Value::makeMap();
-		inner_slot.set("id", serialization::Value::makeNumber(1));
-		inner_slot.set("kind", serialization::Value::makeScalar("spec.gain"));
+		auto inner = serialization::Value::make_map();
+		auto inner_slots = serialization::Value::make_array();
+		auto inner_slot = serialization::Value::make_map();
+		inner_slot.set("id", serialization::Value::make_integer(1));
+		inner_slot.set("kind", serialization::Value::make_scalar("spec.gain"));
 		inner_slot.set("state", DirectGain::encode({.gain = 0.7f, .mix = 1.f}, {}));
 		inner_slots.append(inner_slot);
 		inner.set("slots", inner_slots);
-		auto chains = serialization::Value::makeArray();
+		auto chains = serialization::Value::make_array();
 		chains.append(inner);
 		chains.append(inner);
 		SlotState rack = gain_slot(1, 1.f);

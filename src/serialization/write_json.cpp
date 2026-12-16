@@ -42,7 +42,7 @@ void write_value(std::string& out, const Value& value, int depth) {
 	const auto indent = [&](int d) { out.append(static_cast<size_t>(d), '\t'); };
 	switch (value.type()) {
 	case Value::Type::Scalar:
-		if (value.scalarKind() == ScalarKind::TEXT) {
+		if (value.scalar_kind() == ScalarKind::TEXT) {
 			write_text(out, value.str());
 		}
 		else {

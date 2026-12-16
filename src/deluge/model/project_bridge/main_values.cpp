@@ -49,8 +49,8 @@ std::string_view fallback_of(std::string_view key, std::string_view text) {
 
 /// Keep @p element's value of @p key when it is the value main added (project::is_main_value).
 void keep_word(project::MainKeyHome home, std::string_view key, const Value& element, Extras& into) {
-	const Value* held = element.isMap() ? element.find(key) : nullptr;
-	if (held == nullptr || !held->isScalar() || !project::is_main_value(home, key, held->str())) {
+	const Value* held = element.is_map() ? element.find(key) : nullptr;
+	if (held == nullptr || !held->is_scalar() || !project::is_main_value(home, key, held->str())) {
 		return;
 	}
 	project::keep_main_value(key, element, fallback_of(key, held->str()), into);
@@ -64,20 +64,20 @@ std::string loop_mode_key(std::string_view osc) {
 /// Replace @p map's @p key with the text to write for it (keeping its scalar kind), forgetting the kept value under
 /// @p kept_key once next no longer writes the fallback.
 void write_value(Extras& kept, std::string_view kept_key, Value& map, std::string_view key) {
-	const Value* written = map.isMap() ? map.find(key) : nullptr;
-	if (written == nullptr || !written->isScalar()) {
+	const Value* written = map.is_map() ? map.find(key) : nullptr;
+	if (written == nullptr || !written->is_scalar()) {
 		return;
 	}
 	const std::string text = project::write_main_value(kept, kept_key, written->str());
 	if (text != written->str()) {
-		map.replace_or_append(std::string{key}, Value::makeScalar(text, written->scalarKind()));
+		map.replace_or_append(std::string{key}, Value::make_scalar(text, written->scalar_kind()));
 	}
 }
 
 } // namespace
 
 void keepSoundMainValues(const Value& sound, Extras& into) {
-	if (!sound.isMap()) {
+	if (!sound.is_map()) {
 		return;
 	}
 	keep_word(project::MainKeyHome::Sound, "mode", sound, into);
@@ -86,16 +86,16 @@ void keepSoundMainValues(const Value& sound, Extras& into) {
 	constexpr auto kStretch = std::to_underlying(instruments::classic::SampleRepeatMode::Stretch);
 	for (const std::string_view osc : kOscillators) {
 		const Value* element = sound.find(osc);
-		const Value* mode = element != nullptr && element->isMap() ? element->find(kLoopMode) : nullptr;
-		if (mode == nullptr || !mode->isScalar()) {
+		const Value* mode = element != nullptr && element->is_map() ? element->find(kLoopMode) : nullptr;
+		if (mode == nullptr || !mode->is_scalar()) {
 			continue;
 		}
 		if (!project::is_main_value(project::MainKeyHome::Oscillator, kLoopMode, mode->str())) {
 			continue;
 		}
-		auto kept = Value::makeMap();
+		auto kept = Value::make_map();
 		kept.set("main", *mode);
-		kept.set("as", Value::makeScalar(std::to_string(kStretch)));
+		kept.set("as", Value::make_scalar(std::to_string(kStretch)));
 		into.keep(loop_mode_key(osc), std::move(kept));
 	}
 }
@@ -108,7 +108,7 @@ void writeSoundMainValues(Extras& kept, instruments::classic::SoundPieces& piece
 	write_value(kept, "lpfMode", pieces.effect_attributes, "lpfMode");
 	write_value(kept, "modFXType", pieces.effect_attributes, "modFXType");
 	for (const std::string_view osc : kOscillators) {
-		if (Value* element = pieces.body.isMap() ? pieces.body.find_mut(osc) : nullptr) {
+		if (Value* element = pieces.body.is_map() ? pieces.body.find_mut(osc) : nullptr) {
 			write_value(kept, loop_mode_key(osc), *element, kLoopMode);
 		}
 	}

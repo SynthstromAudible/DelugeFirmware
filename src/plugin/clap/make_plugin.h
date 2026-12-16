@@ -401,12 +401,12 @@ private:
 	/// (deluge.state-tree). Each value is written as its float's bits, a whole number, so a load restores it bit for
 	/// bit without the float formatting and parsing code, which is large on the device.
 	bool save(const clap_ostream_t* stream) const {
-		auto document = serialization::Value::makeMap();
+		auto document = serialization::Value::make_map();
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
-		auto values = serialization::Value::makeMap();
+		auto values = serialization::Value::make_map();
 		for (const FloatParam& p : inst_.params()) {
 			values.set(std::to_string(p.id.value),
-			           serialization::Value::makeNumber(std::bit_cast<uint32_t>(inst_.value(p.id))));
+			           serialization::Value::make_integer(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
 		document.set("params", std::move(values));
 		const std::string text = serialization::write_json(document);
@@ -435,13 +435,13 @@ private:
 			}
 			text.append(chunk.data(), static_cast<std::size_t>(read));
 		}
-		const std::optional<serialization::Value> document = serialization::parseJson(text);
+		const std::optional<serialization::Value> document = serialization::parse_json(text);
 		const serialization::Value* state = document ? document->find("state") : nullptr;
 		if (state == nullptr || !decode(*state, CodecContext{})) {
 			return false;
 		}
 		const serialization::Value* values = document->find("params");
-		if (values == nullptr || !values->isMap()) {
+		if (values == nullptr || !values->is_map()) {
 			return true;
 		}
 		flushed_.clear();

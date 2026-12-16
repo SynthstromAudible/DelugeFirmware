@@ -102,7 +102,7 @@ std::string difference(const SongDocument& a, const SongDocument& b) {
 } // namespace
 
 std::expected<void, std::string> check_equality(std::string_view songText, bool isJson, const EqualityFaults& faults) {
-	auto parsed = isJson ? serialization::parseJson(songText) : serialization::parseXml(songText);
+	auto parsed = isJson ? serialization::parse_json(songText) : serialization::parse_xml(songText);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -121,7 +121,7 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 		faults.on_encoded(encoded);
 	}
 	const std::string written = serialization::write_json(encoded);
-	auto reparsed = serialization::parseJson(written);
+	auto reparsed = serialization::parse_json(written);
 	if (!reparsed) {
 		return std::unexpected("its JSON does not parse");
 	}
@@ -143,8 +143,8 @@ std::expected<void, std::string> check_equality(std::string_view songText, bool 
 }
 
 std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto parsedA = aIsJson ? serialization::parseJson(a) : serialization::parseXml(a);
-	auto parsedB = bIsJson ? serialization::parseJson(b) : serialization::parseXml(b);
+	auto parsedA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
+	auto parsedB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
 	if (!parsedA || !parsedB) {
 		return std::unexpected(!parsedA ? "the first does not parse" : "the second does not parse");
 	}
@@ -162,8 +162,8 @@ std::expected<void, std::string> compare_songs(std::string_view a, bool aIsJson,
 }
 
 std::expected<void, std::string> compare_trees(std::string_view a, bool aIsJson, std::string_view b, bool bIsJson) {
-	auto treeA = aIsJson ? serialization::parseJson(a) : serialization::parseXml(a);
-	auto treeB = bIsJson ? serialization::parseJson(b) : serialization::parseXml(b);
+	auto treeA = aIsJson ? serialization::parse_json(a) : serialization::parse_xml(a);
+	auto treeB = bIsJson ? serialization::parse_json(b) : serialization::parse_xml(b);
 	if (!treeA || !treeB) {
 		return std::unexpected(!treeA ? "the first does not parse" : "the second does not parse");
 	}

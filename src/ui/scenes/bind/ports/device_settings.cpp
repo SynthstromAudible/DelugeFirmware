@@ -19,11 +19,11 @@ std::optional<serialization::Value> file_value(const plugin::SettingInfo& row, i
 	case plugin::SettingKind::Choice: {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
-		return word ? std::optional{serialization::Value::makeScalar(std::string{*word})} : std::nullopt;
+		return word ? std::optional{serialization::Value::make_scalar(std::string{*word})} : std::nullopt;
 	}
 	case plugin::SettingKind::Bool:
 	case plugin::SettingKind::Integer:
-		return serialization::Value::makeNumber(stored);
+		return serialization::Value::make_integer(stored);
 	case plugin::SettingKind::Text:
 	case plugin::SettingKind::Structured:
 		break;

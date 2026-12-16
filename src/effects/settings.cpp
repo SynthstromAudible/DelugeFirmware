@@ -31,7 +31,7 @@ namespace {
 using Answer = std::optional<serialization::Value>;
 
 Answer number(int64_t n) {
-	return serialization::Value::makeNumber(n);
+	return serialization::Value::make_integer(n);
 }
 
 Answer flag(bool on) {
@@ -39,7 +39,7 @@ Answer flag(bool on) {
 }
 
 Answer word(std::string_view text) {
-	return serialization::Value::makeScalar(std::string(text));
+	return serialization::Value::make_scalar(std::string(text));
 }
 
 Answer sync_answer(std::string_view rest, plugin::SyncType type, plugin::SyncLevel level) {

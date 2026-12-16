@@ -444,7 +444,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	// The name lives in the DocDrum addDrum just bound: the real on-card name, from the snapshot, so it cannot pick up
 	// whatever the user has since scrolled onto.
 	deluge::edits::laneSettingFor(*newDrum, "name",
-	                              deluge::serialization::Value::makeScalar(std::string{request.target.name}));
+	                              deluge::serialization::Value::make_scalar(std::string{request.target.name}));
 
 	// The row's stack, built now the drum is in the kit
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

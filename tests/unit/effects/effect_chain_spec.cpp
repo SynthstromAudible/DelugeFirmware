@@ -34,8 +34,8 @@ describe effect_chain("each home's chain of effect slots", ${
 		const auto slots = encode_chain(s, Home::Track, kAtOne);
 		expect(slots[1].entries.find("lpfMode")).not_().to_be_null();
 		expect(slots[5].entries.find("delay")).not_().to_be_null();
-		auto element = serialization::Value::makeMap();
-		write_chain(slots, serialization::Value::makeMap(), element);
+		auto element = serialization::Value::make_map();
+		write_chain(slots, serialization::Value::make_map(), element);
 		expect(serialization::first_difference(element, encode(s, kAtOne))).to_equal(std::string{});
 	});
 	it("reads each slot back onto its effect alone", _ {
@@ -54,7 +54,7 @@ describe effect_chain("each home's chain of effect slots", ${
 		expect(effect_of_setting("no/such")).not_().to_have_value();
 	});
 	it("keeps a host owner's view entries apart from its effects", _ {
-		auto element = serialization::parseXml(R"(<kit modFXCurrentParam="depth" currentFilterType="hpf"/>)");
+		auto element = serialization::parse_xml(R"(<kit modFXCurrentParam="depth" currentFilterType="hpf"/>)");
 		const ChainView view = read_view(*element->find("kit"));
 		expect(static_cast<int>(view.mod_fx_param)).to_equal(0);
 		expect(static_cast<int>(view.filter_type)).to_equal(1);
@@ -71,9 +71,9 @@ describe effect_chain("each home's chain of effect slots", ${
 		}
 	});
 	it("reads an owner without view entries as the default view, and an unknown word as the app's parse does", _ {
-		auto bare = serialization::parseXml(R"(<kit/>)");
+		auto bare = serialization::parse_xml(R"(<kit/>)");
 		expect(read_view(*bare->find("kit"))).to_equal(ChainView{});
-		auto odd = serialization::parseXml(R"(<kit modFXCurrentParam="wobble" currentFilterType="notch"/>)");
+		auto odd = serialization::parse_xml(R"(<kit modFXCurrentParam="wobble" currentFilterType="notch"/>)");
 		const ChainView view = read_view(*odd->find("kit"));
 		expect(static_cast<int>(view.mod_fx_param)).to_equal(2); // offset
 		expect(static_cast<int>(view.filter_type)).to_equal(0);  // lpf

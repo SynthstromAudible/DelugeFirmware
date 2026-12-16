@@ -4,7 +4,7 @@
 #include <string>
 
 // Coarse mechanics guard for ValueTreeDeserializer's XML replay mode (SourceFormat::Xml) over a
-// hand-built, all-ordered-maps tree of the kind parseXml() produces. Ground-truth fidelity against
+// hand-built, all-ordered-maps tree of the kind parse_xml() produces. Ground-truth fidelity against
 // the real XMLDeserializer lives in the xml-replay-diff driver
 // (tests/integration/scenarios/drivers/xml_replay_diff.cpp, which cannot link into CppSpec); this just pins the
 // tree-walk mechanics in the fast suite.
@@ -18,9 +18,9 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// XML mode reads a frame's entries directly from the first call (no leading match('{') needed),
 	// because the document root is itself a Map, and returns "" at frame end.
 	it("walks a frame's entries and returns empty at the end", _{
-		Value doc = Value::makeMap();
-		doc.set("id", Value::makeScalar("7"));
-		doc.set("section", Value::makeScalar("2"));
+		Value doc = Value::make_map();
+		doc.set("id", Value::make_scalar("7"));
+		doc.set("section", Value::make_scalar("2"));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("id"));
 		expect(d.readTagOrAttributeValueInt()).to_equal(7);
@@ -32,8 +32,8 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// match(*) is an unconditional no-op in XML mode, mirroring XMLDeserializer::match: it never
 	// descends, pops, or consumes, so the entry read afterwards is unchanged.
 	it("match(*) is permissive and never consumes", _{
-		Value doc = Value::makeMap();
-		doc.set("id", Value::makeScalar("7"));
+		Value doc = Value::make_map();
+		doc.set("id", Value::make_scalar("7"));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(d.match('{')).to_be_true();
 		expect(d.match('}')).to_be_true();
@@ -48,10 +48,10 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// readNextTagOrAttributeName() descends into it (no match('{') required), exactly as XML "enters"
 	// a child element by continuing to read.
 	it("implicitly descends into a child Map and unwinds via exitTag", _{
-		Value doc = Value::makeMap();
-		Value clip = Value::makeMap();
-		clip.set("section", Value::makeScalar("2"));
-		clip.set("length", Value::makeScalar("384"));
+		Value doc = Value::make_map();
+		Value clip = Value::make_map();
+		clip.set("section", Value::make_scalar("2"));
+		clip.set("length", Value::make_scalar("384"));
 		doc.set("clip", std::move(clip));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("clip"));
@@ -68,11 +68,11 @@ describe value_tree_deserializer_xml("ValueTreeDeserializer (XML mode)", ${
 	// Repeated child names produce repeated ordered entries (there is no Array type); the array-of-
 	// boxes idiom used across readFromFile visits every one.
 	it("iterates every repeated child entry", _{
-		Value doc = Value::makeMap();
-		Value rows = Value::makeMap();
-		rows.set("noteRow", Value::makeScalar("0"));
-		rows.set("noteRow", Value::makeScalar("1"));
-		rows.set("noteRow", Value::makeScalar("2"));
+		Value doc = Value::make_map();
+		Value rows = Value::make_map();
+		rows.set("noteRow", Value::make_scalar("0"));
+		rows.set("noteRow", Value::make_scalar("1"));
+		rows.set("noteRow", Value::make_scalar("2"));
 		doc.set("noteRows", std::move(rows));
 		ValueTreeDeserializer d{doc, SourceFormat::Xml};
 		expect(std::string(d.readNextTagOrAttributeName())).to_equal(std::string("noteRows"));

@@ -46,7 +46,7 @@ describe effect_settings("the effects' settings in an Edit's form", ${
 	it("writes a clipping amount past the saturation's range as its highest, and a negative one as off", _ {
 		for (const auto& [n, expected] : {std::pair{15, 15}, std::pair{16, 15}, std::pair{300, 15}, std::pair{-1, 0}}) {
 			EffectStates states;
-			expect(write_effect_setting(states, "clippingAmount", deluge::serialization::Value::makeNumber(n)))
+			expect(write_effect_setting(states, "clippingAmount", deluge::serialization::Value::make_integer(n)))
 			    .to_be_true();
 			expect(static_cast<int>(states.saturation.clipping_amount)).to_equal(expected);
 		}

@@ -72,8 +72,8 @@ struct Panel {
 /// The test plugin: its state is one number, `{"v": n}` in the node's entries; a node without `v` is one it cannot
 /// read.
 inline void write_test_plugin(const void* member, Writer& out, const WalkContext& /*context*/) {
-	Value entries = Value::makeMap();
-	entries.set("v", Value::makeNumber(*static_cast<const int32_t*>(member)));
+	Value entries = Value::make_map();
+	entries.set("v", Value::make_integer(*static_cast<const int32_t*>(member)));
 	write_plugin_node(out, 1, 0, entries);
 }
 inline PluginRead read_test_plugin(void* member, const Value& node, WalkContext& /*context*/) {

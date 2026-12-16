@@ -75,7 +75,7 @@ template <class State>
 	for (std::size_t k = 0; k < std::min<std::size_t>(chain.count, effects::kMaxSlots); ++k) {
 		if (chain.slots[k].id == id) {
 			chain.slots[k].kind = std::move(kind);
-			chain.slots[k].state = serialization::Value::makeMap();
+			chain.slots[k].state = serialization::Value::make_map();
 			drop_slot_cables(state.layers[layer], id);
 			break; // ids are unique
 		}
