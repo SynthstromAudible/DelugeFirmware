@@ -1,7 +1,8 @@
 # Gesture tests: finding freezes, crashes and broken state by random user gestures
 
 The gesture tests drive the firmware, built on the host (`../firmware`), through its pads, buttons and encoders as a
-user does: seeded random sequences of gestures, with checks after every gesture. They find gestures which freeze the
+user does, given where the device's drivers give them and with time passing between them: seeded random sequences of
+gestures, with checks after every gesture. They find gestures which freeze the
 firmware (`FREEZE_WITH_ERROR()`), crash it, or leave its state broken in a way that would freeze or misbehave later. A
 failing sequence is shrunk to the fewest gestures which fail the same way, which is usually a reproduction to try on a
 device.
@@ -22,9 +23,10 @@ All under `tests/unit/instruments/`:
 | --- | --- |
 | `gestures.h` | The engine: `Gesture`, `ViewGestures`, `Check`, `Sequence`, and the options |
 | `gesture_tests.cpp` | Each view's gestures, the gestures of any view, the scenarios, and `GestureTests.RandomGesturesKeepEveryCheck` |
+| `panel.h`, `panel.cpp` | The panel the gestures are made on: pads, buttons and encoders given to the firmware as the device gives them, the time between them, and the log of them as a UI script ("Physical inputs") |
 | `freeze_tests.cpp` | `FreezeTests`: one test per open finding, of what should happen instead, ignored until fixed |
-| `controls.h` | Gestures the two share: the automation editor's long press, length, shift and copy, the clip view's pads |
-| `automation_view.h` | The buttons, pads and encoders, `ParamEditor` (the editor on one parameter) and `Playback` |
+| `controls.h` | The freeze tests' gestures: the automation editor's long press, length, shift and copy, the clip view's pads |
+| `automation_view.h` | The buttons, pads and encoders as the unit tests press them, `ParamEditor` (the editor on one parameter) and `Playback` |
 | `gestures.py` | Searches seeds, summarizes failures, replays and shrinks a sequence |
 | `gesture_fuzzer.cpp` | The same sequences, with libFuzzer making the choices: coverage-guided ([FUZZING.md](FUZZING.md)) |
 
@@ -37,7 +39,7 @@ sudo apt-get install -y gcc-14 g++-14 gcc-14-multilib g++-14-multilib ninja-buil
 CC=gcc-14 CXX=g++-14 cmake -B build -S tests -G Ninja
 cmake --build build --target InstrumentTests
 
-build/unit/instruments/InstrumentTests -g GestureTests        # the default seeds, as CI runs them (~4 s)
+build/unit/instruments/InstrumentTests -g GestureTests        # the default seeds, as CI runs them (~8 s)
 tests/unit/instruments/gestures.py search 1 50000 -j 8        # a search: failures to gestures-search/
 tests/unit/instruments/gestures.py summary gestures-search     # the failures again, grouped
 tests/unit/instruments/gestures.py shrink gestures-search/gestures-240.txt > repro.txt
@@ -71,7 +73,7 @@ still passes.
 ### The engine (`gestures.h`)
 
 - **`Gesture`**: a name, how many arguments, a weight (how often it's chosen; 0 makes it only when replayed), `choose`
-  (picks its arguments, or says it can't be made now), and `make` (the presses and turns).
+  (picks its arguments, or says it can't be made now), and `make` (the presses, turns and waits, on the panel).
 - **`ViewGestures`**: a view's gestures, and `showing()`, whether the view shows. A gesture of a view is generated, and
   made, only while that view shows, so a sequence, shrunk or not, keeps to what a user could do. The view is read
   before every gesture, as gestures can change it: an undo goes back to the view its edit was made in.
@@ -89,23 +91,54 @@ A scenario builds the world a sequence starts from and adds the gestures and che
   clip view, during playback and recording. Lanes: 0 synth LPF, 1 synth route (LFO1 to pan), 2 kit row LPF, 3 kit LPF
   (affect entire), 4 MIDI CC 74, 5 the arrangement's LPF, 6 audio clip LPF, 7 synth depth route, 8 kit row route
   (velocity to volume), 9 synth expression X, 10 CV clip expression Y, 11 kit row depth route. `LENGTH` is the clip's
-  length in ticks; `SHIFT`, `NUDGE` and `CLEAR` are the clip view's automation settings. It checks that the parameter's
-  automation nodes run strictly up its loop from 0 to before its length.
+  length in ticks; `SHIFT`, `NUDGE` and `CLEAR` are the clip view's automation settings. The song's other clips are
+  muted, so play plays the clip alone (or, for lane 5, the arrangement when the view shown asks for it). It checks that
+  the parameter's automation nodes run strictly up its loop from 0 to before its length.
 - **`arranger ZOOM SYNTH KIT AUDIO`**: the arranger, `ZOOM` ticks a column, with an instance of each output's clip
   starting at the column `SYNTH`, `KIT` or `AUDIO`, or none for -1. Its pads make, delete, resize, drag and clone
   instances, insert and delete time, scroll, zoom, mute and audition; the song button moves between the arranger, the
   session and the clip view; the clip button opens the arranger's automation view (`arAutomation`), whose editor
-  gestures then act on the song's parameters, with or without a current clip; playback plays the arrangement. In the session view, in either layout, its pads launch,
+  gestures then act on the song's parameters, with or without a current clip; play plays the arrangement from the
+  arranger and the session's clips from the session view. In the session view, in either layout, its pads launch,
   select, copy and make clips, alone or with another held, a held clip is deleted with save, and its encoders scroll
   and change the layout. It checks each output's instances run in order up the arrangement without overlapping, each
   at least a tick long and of a clip of the song's on that output, and that each of the song's clips is in its lists
   once, on one of its outputs, the current clip among them.
 
+### Physical inputs (`panel.h`)
+
+A gesture is made of the panel's inputs, given to the firmware where the device's drivers give them:
+
+- **Pads** go to `MatrixDriver::padAction()` at the velocity the device sends (`USE_DEFAULT_VELOCITY`), so the
+  firmware's record of which pads are held (`isPadPressed()`) is kept, as `deluge.cpp`'s `sendPadOrButton()` does.
+- **Buttons** go to `Buttons::buttonAction()`; a gold knob's press is its button (`MOD_ENCODER_0`, `_1`), and a knob
+  mode is chosen with its mod button (`cvKnobMode`).
+- **Encoders** are turned by adding to their counts, as their interrupt does, and the firmware reads the turn in
+  `interpretEncoders()`, which sends it where the device does (e.g. the select encoder with the clip button held changes
+  the pads' refresh rate). A detented encoder turns a click at a time; a gold knob by edges, at once, so a knob left
+  at a parameter's middle spends its first edge there (`ContinuousEncoder::take()`).
+- **Time** passes between inputs, a millisecond at a time: the UI timers run as they fall due
+  (`UITimerManager::routine()`: the grid's animations, the automation editor's refresh, blinking, the graphics
+  routine), and while playback is on, its ticks are actioned and the playing clips' parameters interpolated, as the
+  audio engine does. A gesture waits for the grid's animations to end, as a person does (`panel::settle()`); a held
+  pad is held for 100 ms where it must count as held (`kEditPadHoldTime`), and 550 ms where it must be past a short
+  press.
+
+Every input is written as a line of a UI script, in the format the `next` branch's UI scripts use (`tools/ui_flows.py`
+there): the milliseconds since the sequence began, then `pad X Y down|up`, `button NAME down|up` or
+`encoder NAME +N|-N`, with that branch's names (`Shift`, `Clip`, `Session`, `XEnc`, `ModEnc0`, `Mod3`, `Horizontal`,
+`GoldLower`, and so on). `DELUGE_GESTURES_SCRIPT=FILE`, or `gestures.py replay FILE --script OUT`, writes a sequence's
+script, its setup line as a `#` comment first; a trace prints each gesture's inputs under it. A script is what to try
+on a device, press for press, and the start of porting a sequence to another firmware.
+
 ### Time between gestures
 
-During playback, `DELUGE_GESTURES_GAP_TICKS` of playback (default 2) pass after every gesture, as a person's gestures
-come tens of milliseconds apart: what a search finds is then within a person's reach. With 0, gestures come back to
-back, which finds races within a tick that no person could hit (e.g. finding 2 below). `advance N` plays N samples more.
+`DELUGE_GESTURES_GAP_TICKS` ticks' time (default 2, 100 ms at the tests' tempo) pass after every gesture, and
+`DELUGE_GESTURES_INPUT_MS` (default 20) after each of a gesture's inputs, as a person's presses come tens of
+milliseconds apart: what a search finds is then within a person's reach. Playback, if it's on, goes on meanwhile. With
+0 for both, gestures and their inputs come back to back, which finds races within a tick that no person could hit
+(e.g. finding 2 below). `advance N` waits N milliseconds more. Inputs the firmware is given while it waits for input
+(`inOrder()`) take no time.
 
 ## Options
 
@@ -115,13 +148,15 @@ The test reads these from the environment; `gestures.py` sets them from its flag
 | --- | --- | --- | --- |
 | `DELUGE_GESTURES_SEED`, `_COUNT` | `search FIRST LAST` | 1, 200 | The seeds. The default seeds all pass, as CI runs them |
 | `DELUGE_GESTURES_STEPS` | `--steps` | 150 (`gestures.py`: 300) | Gestures a sequence has |
-| `DELUGE_GESTURES_GAP_TICKS` | `--gap-ticks` | 2 | Playback between gestures, in ticks; 0 for back to back |
+| `DELUGE_GESTURES_GAP_TICKS` | `--gap-ticks` | 2 | Time between gestures, in ticks; 0 for back to back |
+| `DELUGE_GESTURES_INPUT_MS` | `--input-ms` | 20 | Time after each of a gesture's inputs, in milliseconds |
 | `DELUGE_GESTURES_CHECK` | `--no-checks` | 1 | 0 skips the checks: only freezes and crashes fail |
-| `DELUGE_GESTURES_TRACE` | `replay --trace` | 0 | 1 prints each gesture; 2 also the state before it |
+| `DELUGE_GESTURES_TRACE` | `replay --trace` | 0 | 1 prints each gesture and its inputs; 2 also the state before it |
 | `DELUGE_GESTURES_DUMP` | (search) | | A file each sequence is written to as it's made |
 | `DELUGE_GESTURES_REPLAY` | `replay`, `shrink` | | A file to replay instead of generating sequences |
+| `DELUGE_GESTURES_SCRIPT` | `replay --script` | | A file each sequence's inputs are written to, as a UI script |
 
-Replay and shrink a sequence with the options it was found with: the gap changes what it does.
+Replay and shrink a sequence with the options it was found with: the gaps change what it does.
 
 ## From a failure to a fix
 
@@ -133,10 +168,11 @@ Replay and shrink a sequence with the options it was found with: the gap changes
 3. **Shrink.** `gestures.py shrink FILE` keeps removing gestures while the sequence fails the same way (the same freeze
    code, check or signal), usually to a handful.
 4. **Replay with a trace.** `gestures.py replay FILE` prints the state before each gesture: the view, playback, the
-   clip's length, the parameter shown and its nodes.
+   clip's length, the parameter shown and its nodes, then the gesture's inputs. `--script OUT` writes the inputs alone,
+   with their times, to try on a device.
 5. **Decide whether a device can reach it.**
-   - **Harness or device?** A gesture must be one a user can make in the view showing. Read `make` for the gestures
-     in the shrunk sequence, and the trace's view.
+   - **Harness or device?** A gesture must be one a user can make in the view showing. Read its inputs in the trace
+     (or the script), and the trace's view.
    - **Timing.** If it needs `--gap-ticks 0`, no person can hit it. Say so in the issue.
    - **Which builds stop.** `iiii` and other `ALPHA_OR_BETA_VERSION` checks stop development builds. Sequentiality
      checks (E378, E433 and others) stop builds without `NDEBUG` only, so not release builds, where the broken state
@@ -160,9 +196,9 @@ The engine stays as it is; new coverage is new gestures, views, scenarios and ch
 file of gestures alongside it).
 
 - **A gesture** of a view already covered: add it to the view's list with a unique name, arity, weight, `choose` and
-  `make`. Make it as the user does, through `Buttons::buttonAction` and the view's `padAction`,
-  `horizontalEncoderAction` and so on, and let animations end (`finishAnimations()`). Return false from `choose` when a
-  user couldn't make it now.
+  `make`. Make it on the panel, as the user does (`panel::pad()`, `panel::button()`, `panel::turn()`, `holding()` a
+  button or `holdingPad()` while others are worked, and `panel::wait()` where a press must be held), never by calling
+  a view, and let animations end (`panel::settle()`). Return false from `choose` when a user couldn't make it now.
 - **A view**: a function returning its `ViewGestures`, whose `showing()` says the view is the root UI and nothing is
   opened over it (`showing()` in `gesture_tests.cpp`), and gestures in `anywhere()` for the buttons which reach it and
   leave it. Then a scenario offers it. What's opened over a view (`getCurrentUI()` isn't the root) is the `menus()`
@@ -181,7 +217,7 @@ Gestures and checks change what every seed does: after changing them, run a sear
 | --- | --- | --- | --- |
 | Sequencing notes, note parameter locks | The clip view's note pads, held notes with gold knobs (locks), the note editor, row nudge and length; the keyboard view; audition pads, MIDI input and the keyboard while recording, forward, reversed and pingpong, with rows of their own length | A row's notes in order, within its length, not overlapping; a lock's value where it's set; undo then redo restores the notes; a recorded note as long as it was held, starting once a loop | Nothing new: the clip view already shows. A scenario on a synth or kit clip with notes. `note_recording_tests.cpp` has the recording cases to start from |
 | Arranger sequencing, further | The arranger scenario's gestures, with notes in the clips and recording into the arrangement | As the arranger scenario checks, and the notes played where the instances are | Notes in the scenario's clips |
-| Session grid and rows | Launching and stopping clips, making, copying and deleting clips and sections | Each clip in the song's lists once; the active clips and the playing ones agree | `Playback` plays one clip alone now: it needs to play the session's active clips |
+| Session grid and rows | Launching and stopping clips, making, copying and deleting clips and sections | Each clip in the song's lists once; the active clips and the playing ones agree | Nothing new: play plays the session's active clips, and their launches fall due as time passes |
 | Performance view | Its pads, held and latched, and its gold knobs | Values back where they were when a held pad is released | The view's layout set up in the scenario |
 
 Undo and redo are gestures of any view, so every scenario exercises them. A check comparing the state before an
@@ -216,8 +252,9 @@ CI's default seeds stop at 200: seed 448 is finding 1.
 ## Harness pitfalls
 
 - **One process, many seeds.** Sequences share the process, so anything a sequence leaves set (a device setting, the
-  clip view's or the automation view's copied automation, a UI open) reaches the next. A scenario's destructor puts back what it changed; the
-  leak check at each test's end counts memory left allocated.
+  clip view's or the automation view's copied automation, a UI open) reaches the next. A scenario's destructor puts
+  back what it changed; `panel::begin()` and `panel::end()` let go of what's held and leave no UI timer due. The leak
+  check at each test's end counts memory left allocated.
 - **Undo changes the view.** Read the root UI, never remember it.
 - **The firmware waits for input** in a few places (`yield()`), e.g. the grid for a new clip's type: a gesture makes
   its presses through `inOrder()`, which gives those after a wait while it waits, and back if the wait goes on, as
@@ -231,8 +268,10 @@ CI's default seeds stop at 200: seed 448 is finding 1.
 - **Names.** `ClipView` and other firmware class names are taken: a helper of that name is ambiguous.
 - **Gold knob modes.** The synth's default mode is LPF, a per-voice parameter: with a note held, a turn locks it on the
   note rather than automating the note's region. Mode 3 (delay) automates the region.
-- **Animations.** `finishAnimations()` moves the sample clock on without actioning ticks; during playback it inflates
-  the live position.
+- **Time.** Every input takes time, during which the UI timers run and playback goes on: an input given at once
+  where the firmware is mid-way through another (`inOrder()`) takes none (`panel::NoGaps`). Once a sequence has ended
+  (`panel::end()`), no time passes: a scenario's destructor backs out of menus and stops playback at once, and
+  `finishAnimations()` ends an animation there.
 - **Audio recording** reaches the sample recorder, which isn't built: the tests don't record on audio clips.
 - **The clip button** from an editor opened directly (`ParamEditor`) goes to the clip view and back to the automation
   overview, not the editor; the automation scenario taps the parameter's pad to open it again.
@@ -296,7 +335,10 @@ corpus) saved 598 gesture inputs; `ModelStackFuzzer` found nothing.
 
 ### Next
 
-- Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer.
+- Run a search (`gestures.py search 1 50000`), and both fuzzers from the last run's corpus for longer. The corpus
+  replays as the same gestures, but they're now made on the panel, so what it finds has changed.
+- For the `next` branch: a sequence's UI script (`--script`) is in the format of that branch's UI scripts, so a
+  search there can start by playing them through its host build (`golden_vt_render`), comparing what each freezes.
 - Fix the harness problems above, so that a fuzzer run's failures are all worth reading.
 - Add a recording scenario: a synth or kit clip with notes, playing forward, reversed or pingpong, with rows of their
   own length, and audition pads, MIDI input and the keyboard view pressed and held while recording, checked as

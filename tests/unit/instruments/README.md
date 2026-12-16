@@ -186,8 +186,10 @@ share.
 
 `GestureTests.RandomGesturesKeepEveryCheck` drives the views with seeded random sequences of a user's gestures, checking
 after each gesture that nothing is broken, and `FreezeTests` has a test for each scenario found to freeze or crash the
-firmware, ignored until it's fixed. `gestures.py` searches seeds, shrinks a failing sequence to the fewest gestures
-failing the same way, and replays one with a trace. How they work, how to search, read and reproduce a failure, how to
+firmware, ignored until it's fixed. The gestures are made on the panel (`panel.h`): pads, buttons and encoders given to
+the firmware where the device's drivers give them, with time passing between them, each written as a line of a UI
+script to try on a device. `gestures.py` searches seeds, shrinks a failing sequence to the fewest gestures failing the
+same way, and replays one with a trace or as a script. How they work, how to search, read and reproduce a failure, how to
 cover other views and edits, and what's been found: `GESTURE_TESTS.md`.
 
 ## The arranger

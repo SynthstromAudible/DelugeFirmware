@@ -5,6 +5,7 @@
 #include "drivers/usb/usb_audio.h"
 #include "firmware_host.h"
 #include "hid/encoders.h"
+#include "storage/flash_storage.h"
 #include "unbuilt.h"
 
 extern "C" {
@@ -200,14 +201,25 @@ OutputSource outputSource = OutputSource::MAIN_MIX;
 bool routingToTrackBuses = false;
 } // namespace deluge::usb_audio
 
-// The encoders the firmware built here uses, whose file sets up their interrupts (hid/encoders.cpp).
+// The encoders, whose file sets up their interrupts (hid/encoders.cpp). A test turns one by adding to its count, as the
+// interrupt does, and the firmware reads the turn as on the device (interpretEncoders()). Their pins aren't polled.
 namespace deluge::hid::encoders {
+DetentedEncoder scrollY;
+DetentedEncoder scrollX;
+DetentedEncoder tempo;
 DetentedEncoder select;
 ContinuousEncoder mod0;
 ContinuousEncoder mod1;
 ContinuousEncoder& modEncoderAt(size_t i) {
 	static ContinuousEncoder* const table[] = {&mod0, &mod1};
 	return *table[i];
+}
+// As on the device. The scheduler's clock stands still (unbuilt_scheduler.cpp), so no turn is accelerated.
+int32_t ContinuousEncoder::scaledOffset(int8_t offset) {
+	return acceleration_.scaledOffset(offset, getSystemTime(), kGoldEncoderAcceleration,
+	                                  FlashStorage::gold_encoder_multiplier);
+}
+void poll_encoder_pins() {
 }
 } // namespace deluge::hid::encoders
 // NOLINTEND(cppcoreguidelines-avoid-c-arrays,cppcoreguidelines-avoid-non-const-global-variables)
