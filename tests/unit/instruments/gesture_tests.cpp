@@ -174,7 +174,7 @@ std::vector<Gesture> anywhere(Stage& stage) {
 		         panel::settle();
 	         }},
 	    // Only replayed: generated, its out-of-bounds read with a drum's depth route showing ends searches
-	    // (FreezeTests.AffectEntirePressedOnADrumsDepthRouteReadsOnlyTheKitsParameters).
+	    // (AutomationViewTests.AffectEntirePressedOnADrumsRouteOpensTheKitsOverview).
 	    {.name = "affectEntire", .weight = 0, .make = [](const Args&) { panel::pressButton(button::AFFECT_ENTIRE); }},
 	};
 }

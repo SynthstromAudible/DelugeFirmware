@@ -720,6 +720,34 @@ TEST(AutomationViewTests, AKitsEditorEditsItsRowOrTheKit) {
 	STRCMP_EQUAL("", kit_shown[1].c_str());
 }
 
+// AFFECT ENTIRE pressed with a drum's route shown opens the kit's overview. On the way, the gold knobs' indicators show
+// the selection with the kit's parameters, where a drum's route must find nothing rather than read the kit's own
+// parameters at the route's id, a negative index far before their start: on the device, with an FM drum's route from
+// velocity to its second envelope's decay, that froze the firmware (View::setKnobIndicatorLevels(),
+// Kit::getModelStackWithParam()). Here the read can go unnoticed, so the lookup is checked too. An ordinary route and a
+// depth route.
+TEST(AutomationViewTests, AffectEntirePressedOnADrumsRouteOpensTheKitsOverview) {
+	for (const int32_t route : {velocityToVolume(), lfoToVelocityToVolume()}) {
+		Instruments world;
+		world.kit->selectedDrum = world.drum;
+		world.kit_clip->affectEntire = false;
+		ParamEditor editor(world, world.kit_clip, params::Kind::PATCH_CABLE, route);
+		const std::string shown = misrendered({}, {});
+		press(button::AFFECT_ENTIRE);
+		release(button::AFFECT_ENTIRE);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		ModelStackWithAutoParam* found =
+		    automationView.getModelStackWithParamForClip(currentSong->setupModelStackWithCurrentClip(memory.data()),
+		                                                 world.kit_clip, route, params::Kind::PATCH_CABLE);
+
+		STRCMP_EQUAL("", shown.c_str());
+		CHECK(world.kit_clip->affectEntire);
+		POINTERS_EQUAL(nullptr, found);
+		CHECK(automationView.onAutomationOverview());
+		STRCMP_EQUAL("", overviewMisrendered({}).c_str());
+	}
+}
+
 // A MIDI clip's CC runs from 0 to 127, which its display shows as is.
 TEST(AutomationViewTests, AMidiClipsCCRunsToOneHundredAndTwentySeven) {
 	Instruments world;
