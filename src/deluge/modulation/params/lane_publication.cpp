@@ -643,6 +643,10 @@ int32_t checkPublished(Song& song) {
 	return LanePublication::check(song);
 }
 
+bool laneOperationOpen() noexcept {
+	return g_operations != 0;
+}
+
 LaneOperation::LaneOperation() {
 	if (!deluge::memory::onRenderTier()) {
 		g_operations++;

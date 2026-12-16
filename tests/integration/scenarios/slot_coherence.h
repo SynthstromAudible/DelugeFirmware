@@ -82,11 +82,8 @@ std::string chainIncoherence(::Song& song);
 /// @return The first difference, or empty.
 std::string topology_incoherence(::Song& song);
 
-/// The most stale blocks in a row a render may see: a noted change is published at the app's next job end.
-inline constexpr uint32_t kLongestStaleRun = 8;
-
-/// @brief The topology shadow check's verdict over a render: it compared blocks, saw no mismatch, and was never stale
-///        for longer than kLongestStaleRun blocks (a publish that never comes shows as staleness).
+/// @brief The topology shadow check's verdict over a render: it compared blocks and saw no mismatch (the render reads
+///        the snapshot, so any block behind the lists is a change it missed; the sites are printed).
 /// @param prefix The scenario's report prefix, for the printed line (`<prefix>-TOPOLOGY-SHADOW ...`).
 /// @return The failure, or empty.
 std::string topology_shadow_failure(const char* prefix);

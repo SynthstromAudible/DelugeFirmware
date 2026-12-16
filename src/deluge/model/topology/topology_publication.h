@@ -20,6 +20,9 @@
 #include "model/topology/topology_snapshot.h"
 
 #include <cstdint>
+#ifdef DELUGE_HOST
+#include <string>
+#endif
 
 class Output;
 class Song;
@@ -28,7 +31,7 @@ namespace deluge::model {
 
 /// @brief [interaction] Builds @p song's snapshot from its records and publishes it for the render as reflecting
 ///        @p generation; the snapshot it replaces is retired through the engine's retire list. Records that name a
-///        missing runtime object publish nothing: they are stale.
+///        missing runtime object, or name one twice, publish nothing: the render keeps the snapshot it has.
 /// @param song       The current song.
 /// @param generation The generation of noted changes the records were refreshed from.
 /// @return Whether a snapshot was published.
@@ -51,30 +54,31 @@ void clear_published_topology();
 /// @return Its first output, or nullptr.
 [[nodiscard]] Output* first_output(const ::Song& song) noexcept;
 
-/// @brief [audio] [interaction] The published snapshot when the render may walk it in place of @p song's lists: it is
-///        @p song's, it reflects every noted change, and it holds every runtime output and drum.
-/// @param song The song the caller would otherwise walk.
-/// @return The snapshot, or nullptr: walk the lists.
+/// @brief [audio] [interaction] The published snapshot of @p song: every change to its lists is published before the
+///        render runs again (at the end of the operation that made it), so it is the render's lists.
+/// @param song The song the caller walks.
+/// @return The snapshot, or nullptr when none of @p song is published.
 [[nodiscard]] const TopologySnapshot* render_topology(const ::Song& song) noexcept;
 
 #ifdef DELUGE_HOST
 /// What the shadow check has seen, block by block.
 struct TopologyShadowCounts {
-	uint32_t agreed;            ///< Blocks whose snapshot matched the render's lists.
-	uint32_t mismatches;        ///< Blocks whose snapshot differed with every noted change published.
-	uint32_t stale;             ///< Blocks with no snapshot, or one older than a noted change.
-	uint32_t longest_stale_run; ///< The most stale blocks in a row.
+	uint32_t agreed;     ///< Blocks whose snapshot matched the render's lists.
+	uint32_t mismatches; ///< Blocks whose snapshot differed from them: a change the render did not see.
+	uint32_t missing;    ///< Blocks with no snapshot of the song.
 };
 
-/// @brief [audio] Compares the published snapshot's pointer sequences with the render's own lists: the output list,
-///        each kit's drums, each output's instances, both clip arrays. A snapshot's pointer is compared, never
-///        dereferenced. A difference counts as a mismatch, or as a stale block while a noted change is not yet
-///        published.
+/// @brief [audio] Compares the published snapshot's pointer sequences with the render's own lists: the output list
+///        and both clip arrays. A snapshot's pointer is compared, never dereferenced. Any difference is a mismatch,
+///        whatever was noted: the render reads the snapshot. A mismatch keeps the site of the newest noted change.
 /// @param song The current song.
 void check_topology_shadow(const ::Song& song) noexcept;
-
 /// @brief The shadow check's counts so far.
 [[nodiscard]] TopologyShadowCounts topology_shadow_counts() noexcept;
+/// @brief Snapshots built while the records named an output or drum twice, or missed one: never published.
+[[nodiscard]] uint32_t incomplete_publishes() noexcept;
+/// @brief The sites of the newest noted change at each mismatch seen, each once ("file:line ..."), or empty.
+[[nodiscard]] std::string topology_mismatch_sites();
 
 /// @brief [interaction] Counts a retire of @p object while the published snapshot still names it: an object must not
 ///        be freed before every snapshot that names it.

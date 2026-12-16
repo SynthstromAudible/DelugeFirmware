@@ -16,15 +16,19 @@
  */
 #include "model/topology/track_table.h"
 
+#include "libdeluge/tier.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
+#include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -197,8 +201,18 @@ RecordOperation::~RecordOperation() {
 		// The runtime follows the records before anyone reads them
 		reconcile(*song_);
 	}
-	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
+	// What the render reads is the current song's: a write to a song not yet current (a load) publishes nothing. A
+	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
+	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
+		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !memory::onRenderTier()
+		    && !modulation::laneOperationOpen()) {
+			try {
+				bridge::publish_topology_at_operation_end(*song_);
+			} catch (...) {
+				// No room to refresh: the change stays noted for the next publish point
+			}
+		}
 		publish_tracks(*song_);
 	}
 }

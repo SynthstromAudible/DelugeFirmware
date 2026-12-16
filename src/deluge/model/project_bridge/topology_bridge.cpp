@@ -51,6 +51,8 @@ using project::TrackId;
 /// The generation of noted changes the current song's records were last refreshed from; empty before the first
 /// refresh and after a publish found the records stale, so the next publish point reads the runtime again.
 std::optional<uint32_t> refreshed_generation;
+/// Whether an operation's end refreshed the records with the lanes' rebase left to the next publish point.
+bool rebase_owed = false;
 
 [[nodiscard]] DeviceKind device_kind(OutputType type) {
 	switch (type) {
@@ -114,6 +116,14 @@ Topology read_topology(::Song& song, Topology& ids) {
 }
 
 void refresh_topology(::Song& song) {
+	refresh_topology_records(song);
+	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
+	if (!memory::onRenderTier()) {
+		rebase_all_to_owner(song);
+	}
+}
+
+void refresh_topology_records(::Song& song) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the records re-read from the runtime: no history holds the read
 	Topology& records = song.project.topology;
@@ -131,10 +141,6 @@ void refresh_topology(::Song& song) {
 	// The render reads an output's instance records when the table does not hold it: they are replaced with it held off
 	AudioExcludedSection section;
 	records.assign_lists(std::move(read));
-	// A clip bound before its track had an id, or moved to another track, takes its track's baselines now
-	if (!memory::onRenderTier()) {
-		rebase_all_to_owner(song);
-	}
 }
 
 void refresh_topology_if_dirty(::Song& song) {
@@ -146,6 +152,7 @@ void refresh_topology_if_dirty(::Song& song) {
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
+		rebase_owed = false;
 		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
 		// refresh minted
 		model::publish_tracks(song);
@@ -153,10 +160,30 @@ void refresh_topology_if_dirty(::Song& song) {
 	else if (model::tracks_table_of(song) == nullptr) {
 		model::publish_tracks(song); // a song with no table yet (a load, a new song)
 	}
+	if (rebase_owed) {
+		rebase_all_to_owner(song);
+		rebase_owed = false;
+	}
 	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
 		if (!model::publish_topology(song, *refreshed_generation)) {
 			refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 		}
+	}
+}
+
+void publish_topology_at_operation_end(::Song& song) {
+	const uint32_t generation = model::topology_generation();
+	if (refreshed_generation == generation && model::published_topology() != nullptr
+	    && model::published_generation() == generation) {
+		return;
+	}
+	if (refreshed_generation != generation) {
+		refresh_topology_records(song); // on a failure nothing below runs: the next publish point tries again
+		refreshed_generation = generation;
+		rebase_owed = true;
+	}
+	if (!model::publish_topology(song, generation)) {
+		refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 	}
 }
 

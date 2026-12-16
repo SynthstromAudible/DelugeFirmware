@@ -144,6 +144,9 @@ bool publishSongLanes(Song& song);
 ///        outermost operation still publishes whatever changes after.
 void publishOperationNow();
 
+/// @brief [interaction] Whether a LaneOperation is open: its end publishes the lanes and the topology.
+[[nodiscard]] bool laneOperationOpen() noexcept;
+
 /// @brief [interaction] A whole operation on the model -- an Edit applied, an undo or redo -- whose lanes the outermost
 ///        one publishes when it ends: between its steps a collection's storage may be mid-change.
 class LaneOperation {

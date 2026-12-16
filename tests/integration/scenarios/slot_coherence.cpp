@@ -601,17 +601,14 @@ std::string render_walk_failure(const char* prefix) {
 
 std::string topology_shadow_failure(const char* prefix) {
 	const model::TopologyShadowCounts counts = model::topology_shadow_counts();
-	std::printf("%s-TOPOLOGY-SHADOW agreed=%u mismatches=%u stale=%u longest_stale_run=%u\n", prefix,
+	std::printf("%s-TOPOLOGY-SHADOW agreed=%u mismatches=%u missing=%u sites=%s\n", prefix,
 	            static_cast<unsigned>(counts.agreed), static_cast<unsigned>(counts.mismatches),
-	            static_cast<unsigned>(counts.stale), static_cast<unsigned>(counts.longest_stale_run));
+	            static_cast<unsigned>(counts.missing), model::topology_mismatch_sites().c_str());
 	if (counts.mismatches != 0) {
 		return "the published snapshot differed from the render's lists";
 	}
 	if (counts.agreed == 0) {
 		return "no block found a published snapshot that matched, so nothing was compared";
-	}
-	if (counts.longest_stale_run > kLongestStaleRun) {
-		return "the published snapshot stayed behind a noted change for too many blocks";
 	}
 	return {};
 }

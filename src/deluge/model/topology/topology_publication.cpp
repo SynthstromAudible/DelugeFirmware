@@ -36,6 +36,9 @@
 #include "model/output.h"
 
 #include <algorithm>
+#include <array>
+#include <charconv>
+#include <string>
 #endif
 
 namespace deluge::model {
@@ -44,6 +47,9 @@ namespace {
 /// The slot owns its snapshot: mutable here so it can be destroyed, handed out const.
 std::atomic<TopologySnapshot*> published{nullptr};
 std::atomic<uint32_t> published_gen{0};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_incomplete_publishes{0};
+#endif
 
 void destroy_snapshot(void* snapshot) {
 	delete static_cast<TopologySnapshot*>(snapshot);
@@ -65,6 +71,13 @@ bool publish_topology(::Song& song, uint32_t generation) {
 #endif
 	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
 	if (!built) {
+		return false;
+	}
+	if (!built->complete) {
+		// The records name an object twice or miss one: the render keeps the snapshot it has
+#ifdef DELUGE_HOST
+		g_incomplete_publishes.fetch_add(1, std::memory_order_relaxed);
+#endif
 		return false;
 	}
 	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
@@ -90,14 +103,9 @@ Output* first_output(const ::Song& song) noexcept {
 }
 
 const TopologySnapshot* render_topology(const ::Song& song) noexcept {
-	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
-	const uint32_t noted = topology_generation();
-	const uint32_t published = published_generation();
-	if (published != noted) {
-		return nullptr; // a noted change is not published yet: the lists hold it
-	}
+	// Every change to the lists is published before the render runs again: its song's newest snapshot is the lists
 	const TopologySnapshot* snapshot = published_topology();
-	return snapshot != nullptr && snapshot->song == &song && snapshot->complete ? snapshot : nullptr;
+	return snapshot != nullptr && snapshot->song == &song ? snapshot : nullptr;
 }
 
 #ifdef DELUGE_HOST
@@ -105,9 +113,28 @@ namespace {
 
 std::atomic<uint32_t> agreed{0};
 std::atomic<uint32_t> mismatches{0};
-std::atomic<uint32_t> stale_blocks{0};
-std::atomic<uint32_t> stale_run{0};
-std::atomic<uint32_t> longest_stale_run{0};
+std::atomic<uint32_t> missing{0};
+
+/// The sites whose change a snapshot fell behind, each once: the newest noted change when a mismatch was seen.
+constexpr std::size_t kSites = 8;
+std::array<std::atomic<const char*>, kSites> site_files{};
+std::array<std::atomic<uint32_t>, kSites> site_lines{};
+
+void note_mismatch_site() noexcept {
+	const char* file = detail::last_change_file.load(std::memory_order_relaxed);
+	const uint32_t line = detail::last_change_line.load(std::memory_order_relaxed);
+	for (std::size_t i = 0; i < kSites; ++i) {
+		const char* held = site_files[i].load(std::memory_order_relaxed);
+		if (held == nullptr) {
+			site_files[i].store(file, std::memory_order_relaxed);
+			site_lines[i].store(line, std::memory_order_relaxed);
+			return;
+		}
+		if (held == file && site_lines[i].load(std::memory_order_relaxed) == line) {
+			return;
+		}
+	}
+}
 
 [[nodiscard]] bool clips_agree(const ClipArray& clips, const std::vector<Clip*>& snapshot) {
 	return std::ranges::equal(clips, snapshot);
@@ -135,32 +162,47 @@ std::atomic<uint32_t> longest_stale_run{0};
 } // namespace
 
 void check_topology_shadow(const ::Song& song) noexcept {
-	// The generations before the snapshot: a snapshot loaded after them is the one they describe, or newer
-	const bool current = published_generation() == topology_generation();
 	const TopologySnapshot* snapshot = published_topology();
-	if (snapshot != nullptr && snapshot_agrees(song, *snapshot)) {
+	if (snapshot == nullptr || snapshot->song != &song) {
+		missing.fetch_add(1, std::memory_order_relaxed);
+		return;
+	}
+	if (snapshot_agrees(song, *snapshot)) {
 		agreed.fetch_add(1, std::memory_order_relaxed);
-		stale_run.store(0, std::memory_order_relaxed);
 		return;
 	}
-	if (snapshot != nullptr && current) {
-		mismatches.fetch_add(1, std::memory_order_relaxed);
-		stale_run.store(0, std::memory_order_relaxed);
-		return;
-	}
-	stale_blocks.fetch_add(1, std::memory_order_relaxed);
-	const uint32_t run = stale_run.fetch_add(1, std::memory_order_relaxed) + 1;
-	longest_stale_run.store(std::max(run, longest_stale_run.load(std::memory_order_relaxed)),
-	                        std::memory_order_relaxed);
+	mismatches.fetch_add(1, std::memory_order_relaxed);
+	note_mismatch_site();
 }
 
 TopologyShadowCounts topology_shadow_counts() noexcept {
 	return {
 	    .agreed = agreed.load(std::memory_order_relaxed),
 	    .mismatches = mismatches.load(std::memory_order_relaxed),
-	    .stale = stale_blocks.load(std::memory_order_relaxed),
-	    .longest_stale_run = longest_stale_run.load(std::memory_order_relaxed),
+	    .missing = missing.load(std::memory_order_relaxed),
 	};
+}
+
+uint32_t incomplete_publishes() noexcept {
+	return g_incomplete_publishes.load(std::memory_order_relaxed);
+}
+
+std::string topology_mismatch_sites() {
+	std::string sites;
+	for (std::size_t i = 0; i < kSites; ++i) {
+		const char* file = site_files[i].load(std::memory_order_relaxed);
+		if (file == nullptr) {
+			break;
+		}
+		std::array<char, 16> line{};
+		const auto [end, error] =
+		    std::to_chars(line.data(), line.data() + line.size(), site_lines[i].load(std::memory_order_relaxed));
+		sites += sites.empty() ? "" : " ";
+		sites += file;
+		sites += ':';
+		sites.append(line.data(), error == std::errc{} ? end : line.data());
+	}
+	return sites;
 }
 
 namespace {
@@ -248,6 +290,14 @@ extern "C" uint32_t deluge_render_walks_changed(void) {
 ///        golden harness's exit check.
 extern "C" uint32_t deluge_topology_mismatches(void) {
 	return deluge::model::topology_shadow_counts().mismatches;
+}
+
+/// @brief [task] The sites of the newest noted change at each topology mismatch ("file:line ..."), for the golden
+///        harness's exit check. Valid until the next call.
+extern "C" const char* deluge_topology_mismatch_sites(void) {
+	static std::string sites;
+	sites = deluge::model::topology_mismatch_sites();
+	return sites.c_str();
 }
 #else
 } // namespace deluge::model

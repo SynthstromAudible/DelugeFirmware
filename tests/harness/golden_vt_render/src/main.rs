@@ -262,6 +262,7 @@ fn table_row(name: &str) -> Option<&'static Scenario> {
 unsafe extern "C" {
     fn deluge_unguarded_structural_edits_total() -> u32;
     fn deluge_topology_mismatches() -> u32;
+    fn deluge_topology_mismatch_sites() -> *const c_char;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -857,7 +858,10 @@ fn hard_exit(mut code: i32) -> ! {
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
     let topology_mismatches = unsafe { deluge_topology_mismatches() };
     if topology_mismatches != 0 {
-        println!("TOPOLOGY-MISMATCH n={topology_mismatches}");
+        // SAFETY: a host C-ABI getter returning a NUL-terminated string valid until its next call, read at once.
+        let sites =
+            unsafe { std::ffi::CStr::from_ptr(deluge_topology_mismatch_sites()) }.to_string_lossy();
+        println!("TOPOLOGY-MISMATCH n={topology_mismatches} sites={sites}");
         if code == 0 {
             code = 3;
         }
