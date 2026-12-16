@@ -3,12 +3,11 @@ RS-OVERDUB armed clip=0 type=0 pending=1 recording=0 active=0 len=384 notes=0
 RS-OVERDUB armed clip=1 type=0 pending=0 recording=0 active=1 len=384 notes=1
 RS-OVERDUB armed clip=2 type=0 pending=0 recording=0 active=1 len=384 notes=3
 RS-OVERDUB armed clip=3 type=1 pending=0 recording=0 active=1 len=384 notes=0
-RS-OVERDUB began n=5
-RS-OVERDUB began clip=0 type=0 pending=1 recording=0 active=0 len=384 notes=0
-RS-OVERDUB began clip=1 type=0 pending=0 recording=1 active=1 len=384 notes=0
-RS-OVERDUB began clip=2 type=0 pending=0 recording=0 active=0 len=384 notes=11
-RS-OVERDUB began clip=3 type=0 pending=0 recording=0 active=1 len=384 notes=3
-RS-OVERDUB began clip=4 type=1 pending=0 recording=0 active=1 len=384 notes=0
+RS-OVERDUB began n=4
+RS-OVERDUB began clip=0 type=0 pending=0 recording=1 active=1 len=384 notes=0
+RS-OVERDUB began clip=1 type=0 pending=0 recording=0 active=0 len=384 notes=11
+RS-OVERDUB began clip=2 type=0 pending=0 recording=0 active=1 len=384 notes=3
+RS-OVERDUB began clip=3 type=1 pending=0 recording=0 active=1 len=384 notes=0
 RS-OVERDUB undone n=4
 RS-OVERDUB undone clip=0 type=0 pending=0 recording=0 active=1 len=384 notes=14
 RS-OVERDUB undone clip=1 type=0 pending=0 recording=0 active=0 len=384 notes=11
