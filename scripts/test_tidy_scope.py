@@ -406,6 +406,43 @@ class Flags(unittest.TestCase):
             _, flags = ts.flags_for(db, self.config, "src/lib/m.cppm")
         self.assertEqual(flags, ["-DDebug", "@Debug/m.cppm.o.modmap"])
 
+    def test_a_borrowed_entry_takes_every_module_its_configuration_built(self):
+        with tempfile.TemporaryDirectory() as build:
+            maps = Path(build) / "lib" / "Debug"
+            maps.mkdir(parents=True)
+            (maps / "a.cpp.o.modmap").write_text('-fmodule-file="m=lib/Debug/m.pcm"\n')
+            (maps / "b.cpp.o.modmap").write_text(
+                '-fmodule-file="m=lib/Debug/m.pcm"\n-fmodule-file="m:p=lib/Debug/m-p.pcm"\n'
+            )
+            other = Path(build) / "lib" / "Release"
+            other.mkdir(parents=True)
+            (other / "a.cpp.o.modmap").write_text(
+                '-fmodule-file="m=lib/Release/m.pcm"\n'
+            )
+            db = [
+                {
+                    "directory": build,
+                    "file": "/r/src/lib/x.cpp",
+                    "arguments": [
+                        "cc",
+                        "-DLIB",
+                        "-o",
+                        "lib/Debug/x.cpp.o",
+                        "-c",
+                        "/r/src/lib/x.cpp",
+                    ],
+                }
+            ]
+            _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
+        self.assertEqual(
+            flags,
+            [
+                "-DLIB",
+                "-fmodule-file=m=lib/Debug/m.pcm",
+                "-fmodule-file=m:p=lib/Debug/m-p.pcm",
+            ],
+        )
+
     def test_a_borrowed_entry_leaves_its_module_map_behind(self):
         db = [self.module_entry("/b/lib", "Debug", "m.cpp")]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")

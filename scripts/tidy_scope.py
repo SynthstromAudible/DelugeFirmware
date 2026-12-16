@@ -68,6 +68,8 @@ DROPPED_FLAGS = frozenset(
     {"-mthumb-interwork", "-fdevirtualize-at-ltrans", "-fuse-linker-plugin"}
 )
 # Flags whose value follows them, dropped with it.
+# The configurations a multi-config build tree builds, as they name its object directories.
+CONFIGURATIONS = frozenset({"Debug", "Release", "RelWithDebInfo"})
 DROPPED_WITH_VALUE = frozenset({"-o", "-MF", "-MT", "-MQ"})
 
 DIAGNOSTIC = re.compile(
@@ -147,7 +149,8 @@ def flags_for(
     else its first. Any other file borrows: the libraries are unity-built, so their own files are not database
     entries, and a file takes an entry naming its library's root in the same language (a C file a C entry, anything
     else a C++ one), else the app's (an entry under the legacy tree), whose include path sees every library. A
-    borrowed entry's module map is left behind: it names that entry's imports, which need not be built.
+    borrowed entry's module map is left behind (it names that entry's imports); a borrowed C++ entry takes every module
+    its configuration built instead (built_modules), so a header may import any of them.
     """
     own = [
         e
@@ -186,7 +189,35 @@ def flags_for(
         entry = next((e for e in database if legacy in e["file"]), None)
     if entry is None:
         entry = database[0]
-    return entry["directory"], compile_flags(entry, keep_module_map=False)
+    flags = compile_flags(entry, keep_module_map=False)
+    configuration = configuration_of(entry)
+    if not is_c and configuration is not None:
+        flags += built_modules(entry["directory"], configuration)
+    return entry["directory"], flags
+
+
+def configuration_of(entry: dict) -> str | None:
+    """The build configuration @p entry's object is built for (a component of its -o path), or None."""
+    args = arguments(entry)
+    if "-o" not in args[:-1]:
+        return None
+    output = Path(args[args.index("-o") + 1])
+    return next((part for part in output.parts if part in CONFIGURATIONS), None)
+
+
+@functools.cache
+def built_modules(directory: str, configuration: str) -> list[str]:
+    """Every module interface built under @p directory for @p configuration, as the `-fmodule-file=NAME=PATH`
+    arguments of the module maps there, in first-seen order: a file that borrows an entry may import any of them."""
+    found: dict[str, None] = {}
+    for modmap in sorted(Path(directory).rglob("*.modmap")):
+        if configuration not in modmap.parts:
+            continue
+        for line in modmap.read_text().splitlines():
+            for arg in shlex.split(line):
+                if arg.startswith("-fmodule-file="):
+                    found.setdefault(arg)
+    return list(found)
 
 
 def arguments(entry: dict) -> list[str]:
