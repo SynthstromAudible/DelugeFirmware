@@ -264,13 +264,24 @@ public:
 	/// @param now_ms The wall clock.
 	/// @return True when the main panel was redrawn, its canvas then to be sent.
 	bool tick_notices(uint32_t now_ms);
-	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`);
-	///        they stay stacked, timed and replaced either way. True unless the host says otherwise.
+	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`)
+	///        and an application's popup-slot scene (the knob value popup); they stay stacked, timed and replaced
+	///        either way. True unless the host says otherwise.
 	void set_draws_notice_popups(bool draws) {
 		if (draws != draws_notice_popups_) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 		draws_notice_popups_ = draws;
+	}
+	/// @brief Send @p leds on the next tick, changed or not, over whatever wrote them outside the shell: the knobs' new
+	///        focus rewrites theirs, as main's `View::setModLedStates` did on each focus.
+	/// @param leds The LEDs to send again.
+	void resend_leds(std::span<const widgets::core::LedId> leds) {
+		for (const widgets::core::LedId led : leds) {
+			if (const auto i = static_cast<size_t>(led); i < surfaces_.leds().sent_once.size()) {
+				surfaces_.leds().sent_once[i] = false;
+			}
+		}
 	}
 	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
 	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
@@ -504,6 +515,18 @@ public:
 	uint32_t leds_dropped() const { return leds_dropped_; }
 	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
 	///        on and off on the board in turn, so its state alone does not say so).
+	/// @brief Restart @p rate's shared blink from @p at_ms, as a `blinkLed` from outside the scenes does
+	///        (`indicator_leds::blinkLed`: every LED blinking on that rate starts its phase again); the next tick
+	///        applies it.
+	/// @param rate  The phase to restart.
+	/// @param at_ms When it was asked for, on the shell's clock.
+	void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
+		pending_blink_restarts_[std::to_underlying(rate)] = at_ms;
+	}
+	/// @brief Where @p rate's shared blink last (re)started (`Shell::derive_leds`).
+	[[nodiscard]] const widgets::core::BlinkPhase& blink_phase(widgets::core::BlinkRate rate) const {
+		return blink_phases_[std::to_underlying(rate)];
+	}
 	[[nodiscard]] bool led_blinking(widgets::core::LedId led) const {
 		const auto i = static_cast<size_t>(led);
 		return i < shared_rate_.size() && shared_rate_[i] >= 0;
@@ -720,6 +743,8 @@ private:
 	/// The shared blink phases, indexed by `ui::BlinkRate`, and the rate each board LED blinked on at the last
 	/// `derive_leds` (-1 for none), so an LED that starts blinking restarts its rate.
 	ui::widgets::core::BlinkPhase blink_phases_[2]{};
+	/// `restart_blink` asked for, and when, for the next `derive_leds`.
+	std::array<std::optional<uint32_t>, 2> pending_blink_restarts_{};
 	std::array<int8_t, widgets::core::LedFrame::kMaxEntries> shared_rate_ = [] {
 		std::array<int8_t, widgets::core::LedFrame::kMaxEntries> a{};
 		a.fill(-1);

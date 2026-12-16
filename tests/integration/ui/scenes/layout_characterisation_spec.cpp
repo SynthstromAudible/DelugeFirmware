@@ -386,7 +386,7 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
 	deluge::gui::ui::root_knobs::mod_button(2, false);
-	view.setKnobIndicatorLevels();
+	deluge::gui::ui::root_knobs::refresh_indicators();
 
 	expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
 	expect(param_snapshot(&f.song->paramManager)).to_equal(song_before, "the song's params");

@@ -43,6 +43,10 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 	}
+	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact).
+	if (d.has(Dirty::ViewLeds)) {
+		deluge::gui::shell_host::resend_view_leds();
+	}
 }
 
 void drain_notifications() {

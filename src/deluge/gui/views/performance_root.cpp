@@ -34,9 +34,9 @@
 namespace {
 
 /// @brief `PerformanceView::focusRegained`'s statements on the shared legacy state: the song's params affect the
-///        whole song, the shared `View` takes its focus with the knobs on the song, and the LEDs the view does not own
-///        (`setCentralLEDStates`' first six, `View::setLedStates`, `View::setModLedStates`). The layout's first read
-///        and its undo-log clear are the scene's.
+///        whole song, the knobs focus on the song (their LEDs follow: `ModKnobs::leds`), and the LEDs the view does
+///        not own (`setCentralLEDStates`' first six, `View::setLedStates`). The layout's first read and its undo-log
+///        clear are the scene's.
 void performanceFocusRegained() {
 	if (currentSong != nullptr) {
 		currentSong->persistentView.affectEntire = true;
@@ -46,7 +46,7 @@ void performanceFocusRegained() {
 	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
 		indicator_leds::setLedState(led, false);
 	}
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 }
 
 } // namespace

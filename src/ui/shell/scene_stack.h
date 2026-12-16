@@ -30,7 +30,7 @@ public:
 ///   it moved.
 /// - `remove(kind)`: `save_state()` then `on_exit()` on that scene alone, wherever it sits;
 ///   `on_resume()` on the new input top, if it moved.
-/// - `replace_root(id)`: per scene but the notices', top first: `save_state()` then `on_exit()`;
+/// - `replace_root(id)`: per scene but the popup layer's, top first: `save_state()` then `on_exit()`;
 ///   `push(id)`; `restore_state()`; the notices' scenes back on top.
 /// - `replace_top(id)`: `on_exit()` on the top, `on_enter(id)` on the replacement; no state save; a
 ///   refusal restores and unconditionally resumes the scene it exited.
@@ -101,9 +101,10 @@ public:
 	/// @return False, touching nothing, if no scene of \p kind is on the stack.
 	bool remove(SceneKind kind);
 
-	/// @brief Save every scene's state, empty the stack, and make \p id the new root. The notices' scenes (`Popup`,
-	///        `Notification`, `Console`, `Working`) are neither saved nor exited: they go back over the new root as
-	///        they were, as main's one display keeps a popup across a change of view.
+	/// @brief Save every scene's state, empty the stack, and make \p id the new root. The popup layer -- the notices'
+	///        scenes (`Popup`, `Notification`, `Console`, `Working`) and any scene in the popup slot -- is neither
+	///        saved nor exited: it goes back over the new root as it was, as main's one display keeps a popup across a
+	///        change of view.
 	///
 	/// The state save is what makes leaving and coming back to a root scene cheap: each scene's
 	/// `save_state` is written to its `SceneKind`'s slot on the way out, and a later

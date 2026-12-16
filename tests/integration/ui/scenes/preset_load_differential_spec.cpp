@@ -500,6 +500,7 @@ public:
 		f.model = top == "none" ? fx::browser_digest(top, song_digest(song_), legacy_leds(), "", "", -1)
 		                        : fx::browser_digest(top, song_digest(song_), scene_leds(top != "load"),
 		                                             scene.current_dir(), scene.entered_text(), scene.file_index());
+		f.model = fx::without_view_leds(std::move(f.model));
 		f.popups = popups_and_errors(popups_.events());
 		popups_.clear();
 		return f;
@@ -776,8 +777,12 @@ describe preset_load_differential_body("the preset load browser against legacy's
 			if (!frames.has_value()) {
 				continue;
 			}
+			std::vector<diff::Frame> legacy_frames = *frames;
+			for (diff::Frame& frame : legacy_frames) {
+				frame.model = fx::without_view_leds(std::move(frame.model));
+			}
 			SongScope song{spec};
-			diff::FrozenSide frozen{*frames};
+			diff::FrozenSide frozen{legacy_frames};
 			SceneSide scene{spec, song};
 			const std::optional<diff::Divergence> d = diff::run(spec.c, frozen, scene);
 			expect(diff::report(spec.c, d)).to_equal(std::string{});

@@ -826,8 +826,7 @@ currentClipSwitchedOver:
 		// *to* arranger here, but it just doesn't get used during reversion.
 		if (!isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)
 		    && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-			view.setKnobIndicatorLevels();
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 
 		// So long as we're not gonna animate to different UI...
@@ -969,7 +968,7 @@ void ActionLogger::undo() {
 		// The take's instances into the store and its undo into its step, so the revert below undoes the whole take
 		deluge::channel::finish_take(*currentSong);
 
-		view.setModLedStates(); // Set song LED back
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 		playbackHandler.setLedStates();
 	}
 

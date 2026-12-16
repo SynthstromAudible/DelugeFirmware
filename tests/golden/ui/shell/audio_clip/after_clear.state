@@ -1,5 +1,6 @@
 scene Popup/General
 scene app25
+led Clip on
 led Mod0 on
 led Play on
 led Record on

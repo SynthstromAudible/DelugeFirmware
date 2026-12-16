@@ -839,7 +839,8 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
   `SessionScene::transition_pads`): the row expands, or the grid explodes, from what the scene draws.
 * **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
   learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
-* **SESSION's LED is the knobs'** (`View::setModLedStates`): the scene declares the type LEDs of a held clip, not it.
+* **SESSION's LED is the knobs'** (`ModKnobs::leds`, main's `View::setModLedStates`): the scene declares the type
+  LEDs of a held clip, not it.
 * **The code outside the view** calls `session_root.h`'s functions (rendering, the playback's layout reads, the MIDI
   learn and macros modes, the transitions).
 * **Legacy's side is frozen** (`tests/golden/ui/session_oracle/`); `session_differential_spec.cpp` compares the scene

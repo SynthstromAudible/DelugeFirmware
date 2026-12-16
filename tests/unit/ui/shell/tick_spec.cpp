@@ -416,6 +416,15 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.base.grid_renders).to_equal(3);
 		expect(r.fake.columns_sent.size()).to_equal(columns_before_untargeted_fact);
 		expect(r.fake.blits.size()).to_be_greater_than(blits_before_untargeted_fact);
+
+		// The view LEDs' fact is about the LEDs alone, which derive every tick: it reaches on_model_changed and
+		// repaints nothing.
+		r.consume_pending();
+		deluge::base::notify::dirty().raise(Dirty::ViewLeds);
+		r.shell.tick(60);
+		expect(r.base.model_changed).to_equal(4);
+		expect(r.base.oled_renders).to_equal(6);
+		expect(r.base.grid_renders).to_equal(3);
 	});
 
 	it("input requests a frame and routes to the top scene", _ {

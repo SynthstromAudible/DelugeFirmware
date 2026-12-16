@@ -9,6 +9,7 @@
 #include <array>
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::shell {
 
@@ -43,11 +44,11 @@ bool names_a_surface(Dirty f) {
 /// @brief Does \p dirty carry a fact that names no particular surface?
 ///
 /// Such a fact is a model change whose consequences the shell cannot attribute, so it invalidates
-/// both sides.
+/// both sides. `ViewLeds` is not one: it is about the LEDs alone, which derive every tick.
 bool has_untargeted_fact(const base::notify::DirtySet& dirty) {
 	for (uint8_t i = 0; i < static_cast<uint8_t>(Dirty::Count); i++) {
 		const Dirty f = static_cast<Dirty>(i);
-		if (!names_a_surface(f) && dirty.has(f)) {
+		if (!names_a_surface(f) && f != Dirty::ViewLeds && dirty.has(f)) {
 			return true;
 		}
 	}
@@ -944,6 +945,9 @@ bool Shell::render_oled(OledSurface& s) {
 				continue;
 			}
 		}
+		else if (!draws_notice_popups_ && scenes[k]->in_popup_slot()) {
+			continue; // an application's popup-slot scene (the knob value popup), drawn as the notices are
+		}
 		if (k == lowest && k != first) {
 			s.canvas.clear();
 		}
@@ -1220,6 +1224,14 @@ void Shell::derive_leds(uint32_t now_ms) {
 	leds.frame.begin(now_ms);
 	LedCompose::compose(leds.frame, std::span<Service* const>{service_list_.begin(), service_list_.size()},
 	                    stack_.scenes());
+	for (const ui::widgets::core::BlinkRate rate :
+	     {ui::widgets::core::BlinkRate::Normal, ui::widgets::core::BlinkRate::Fast}) {
+		const std::optional<uint32_t> at =
+		    std::exchange(pending_blink_restarts_[std::to_underlying(rate)], std::nullopt);
+		if (at.has_value() && !leds.frame.restart_requested(rate)) {
+			leds.frame.restart(rate, true, at);
+		}
+	}
 	// One phase per rate, as `indicator_leds::ledBlinkState[blinkingType]`: restarted where a declarer
 	// asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
 	// begins with a `blinkLed`. A rate nothing declares stops, as legacy's timer does.
@@ -1242,8 +1254,8 @@ void Shell::derive_leds(uint32_t now_ms) {
 	     {ui::widgets::core::BlinkRate::Normal, ui::widgets::core::BlinkRate::Fast}) {
 		const size_t r = std::to_underlying(rate);
 		if (const std::optional<bool> initially_on = leds.frame.restart_requested(rate)) {
-			blink_phases_[r] =
-			    ui::widgets::core::BlinkPhase{.origin_ms = now_ms, .initially_on = *initially_on, .running = true};
+			blink_phases_[r] = ui::widgets::core::BlinkPhase{
+			    .origin_ms = leds.frame.restart_at(rate), .initially_on = *initially_on, .running = true};
 		}
 		else if (started[r]) {
 			blink_phases_[r] =

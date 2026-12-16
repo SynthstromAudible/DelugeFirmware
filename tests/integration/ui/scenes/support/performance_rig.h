@@ -391,12 +391,16 @@ public:
 		// sends its frame.
 		(void)getRootUI()->timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
-		// read: legacy's side draws none.
+		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
+		// unrecorded.
 		bool took = false;
 		deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
-		while (stack.depth() > 1 && stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
-			popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
-			stack.pop(deluge::ui::shell::SceneKind::Popup);
+		while (stack.depth() > 1
+		       && (stack.top().kind() == deluge::ui::shell::SceneKind::Popup || stack.top().in_popup_slot())) {
+			if (stack.top().kind() == deluge::ui::shell::SceneKind::Popup) {
+				popups_.shown(static_cast<const deluge::ui::shell::PopupScene&>(stack.top()).text());
+			}
+			stack.pop(stack.top().kind());
 			took = true;
 		}
 		if (took) {

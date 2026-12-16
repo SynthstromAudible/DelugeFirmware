@@ -2,6 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -553,7 +554,7 @@ void HostEditSink::apply(const WriteRequest& request) {
 		});
 		if (track_link) {
 			// The knobs and the controllers show the layer a turn now edits
-			view.setKnobIndicatorLevels();
+			deluge::gui::ui::root_knobs::refresh_indicators();
 			view.sendMidiFollowFeedback();
 		}
 		return;

@@ -285,11 +285,32 @@ describe boot_services("the three services, installed into the guest's own Shell
 		currentSong = saved_song;
 		deluge::gui::ui::wireShellGuestServices();
 	});
-	it("hands a showing knob popup to legacy's display when the guest closes, with its remaining lifetime", _ {
+	it("leaves a showing knob popup on the stack when the guest closes onto the shell's root", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
 		popup.tick(100'000);
-		uiTimerManager.unsetTimer(TimerName::DISPLAY);
+		(void)popup.show(deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal,
+		                                                        deluge::modulation::params::UNPATCHED_VOLUME),
+		                 0, PatchSource::None, PatchSource::None, 5'000'000, {});
+		popup.tick(600);
+		const uint32_t left = popup.remaining_ms();
+		expect(left).to_be_greater_than(uint32_t(0));
+
+		deluge::gui::ui::wireShellGuestServices();
+		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
+		expect(hook).not_().to_be_null();
+		if (hook != nullptr) {
+			hook(5'000'800, true);
+		}
+		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{0});
+		expect(popup.remaining_ms()).to_equal(left);
+		popup.tick(100'000);
+	});
+
+	it("hands a showing knob popup to a banner when the guest's close empties the stack", _ {
+		deluge::ui::scenes::spec::PopupCapture popups;
+		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
+		popup.tick(100'000);
 		(void)popup.show(deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal, deluge::modulation::params::UNPATCHED_VOLUME), 0, PatchSource::None, PatchSource::None,
 		                 5'000'000, {});
 		const std::string name{popup.shown_name()};
@@ -301,48 +322,17 @@ describe boot_services("the three services, installed into the guest's own Shell
 		const deluge::gui::ui::ShellHostUI::CloseHook hook = deluge::gui::ui::ShellHostUI::closeHook();
 		expect(hook).not_().to_be_null();
 		if (hook != nullptr) {
-			hook(5'000'800); // 800 ms after the show: 1200 ms left
+			hook(5'000'800, false); // 800 ms after the show; the stack is emptied
 		}
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(std::optional<std::string>{name + "\n" + value});
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY)).to_be_true();
-		expect(uiTimerManager.getTimer(TimerName::DISPLAY).triggerTime - AudioEngine::audioSampleTimer)
-		    .to_equal(uint32_t(1200 * 44));
 		expect(popup.remaining_ms()).to_equal(uint32_t(0));
 
 		// Nothing showing: nothing handed.
 		popups.clear();
 		if (hook != nullptr) {
-			hook(5'000'900);
+			hook(5'000'900, false);
 		}
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{0});
-		uiTimerManager.unsetTimer(TimerName::DISPLAY);
-	});
-
-	it("tells legacy's knob popup what the hand-off drew, so its next draw is not taken for a repeat", _ {
-		deluge::ui::scenes::spec::PopupCapture popups;
-		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
-		namespace params = deluge::modulation::params;
-
-		AudioEngine::audioSampleTimer = 50'000'000;
-		view.displayModEncoderValuePopup(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME, 10);
-		const std::optional<std::string> legacy_banner = popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION);
-		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
-
-		// The guest's popup moves the knob on, and its close hands that popup to legacy's display.
-		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
-		popup.tick(100'000);
-		(void)popup.show(deluge::ui::scenes::spec::plugin_param(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME), 30, PatchSource::None,
-		                 PatchSource::None, 6'000'000, {});
-		deluge::gui::ui::handOffGuestOverlays(6'000'000);
-		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).not_().to_equal(legacy_banner);
-
-		// Legacy turns back to where it last drew: a change from what is showing, so it draws.
-		AudioEngine::audioSampleTimer += 10 * 44'100;
-		view.displayModEncoderValuePopup(params::Kind::UnpatchedGlobal, params::UNPATCHED_VOLUME, 10);
-		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(legacy_banner);
-
-		uiTimerManager.unsetTimer(TimerName::DISPLAY);
-		AudioEngine::audioSampleTimer = saved_timer;
 	});
 
 	it("tells the guest's knobs whether the UI mode lets a mod button act, as View answers it", _ {

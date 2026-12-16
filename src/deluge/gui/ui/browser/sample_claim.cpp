@@ -17,6 +17,8 @@
 
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/browser/folder_import.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -512,8 +514,8 @@ bool SampleClaim::stepDecideWavetable() {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 7);
 	}
-	view.setKnobIndicatorLevels(); // Visually update.
-	view.setModLedStates();
+	deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
+	deluge::gui::shell_host::rewrite_view_leds();
 
 	phase_ = Phase::Finish;
 	return true;
@@ -606,8 +608,8 @@ void SampleClaim::removeWaveTableKnobs() {
 	if (anyChange) {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 1);
-		view.setKnobIndicatorLevels(); // Visually update.
-		view.setModLedStates();
+		deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 }
 

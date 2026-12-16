@@ -2253,8 +2253,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(root().getAffectEntire())
 			    .to_equal(e.kind == K::ARRANGEMENT || (instrument != nullptr && instrument->affectEntire), name);
 			if (e.kind == K::AUDIO) {
-				view.setModLedStates();
-				expect(indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)])
+				expect(deluge::gui::shell_host::view_leds().facts().clip_affect_entire)
 				    .to_be_true(name + ": the AFFECT ENTIRE LED");
 			}
 		}

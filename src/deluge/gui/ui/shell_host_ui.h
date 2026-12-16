@@ -233,14 +233,18 @@ public:
 	deluge::ui::shell::SceneId getInitialScene() const { return initial_; }
 	/// @}
 
-	/// @brief What the guest runs as it closes, before it empties its stack, given its clock: the hand-off of the knob
-	///        popup still showing to legacy's display (installed by `wireShellGuestServices()`, which may name the
-	///        scenes). The other passive overlays go with the stack.
-	using CloseHook = void (*)(uint32_t now_ms);
+	/// @brief What the guest runs as it closes, before it empties its stack (installed by `wireShellGuestServices()`,
+	///        which may name the scenes), given its clock and whether the popups stay: true when the root the guest
+	///        closes onto is the shell's and keeps the popup-slot scenes over it, as main's one display keeps a
+	///        popup; false when the stack is emptied and a knob popup still showing must be handed off.
+	using CloseHook = void (*)(uint32_t now_ms, bool popups_stay);
 	/// @brief Install @p hook, or none.
 	static void setCloseHook(CloseHook hook) { closeHook_ = hook; }
 	/// @brief The hook installed; none when none is.
 	static CloseHook closeHook() { return closeHook_; }
+
+	/// @brief Whether the root the guest closes onto keeps the popup-slot scenes over it: the shell's own root.
+	[[nodiscard]] bool rootKeepsPopups();
 
 	/// @brief The shell this guest runs; the input lowering, the services and the tick are reached
 	///        through here.

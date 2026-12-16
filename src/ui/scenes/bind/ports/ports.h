@@ -66,6 +66,7 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
@@ -111,6 +112,7 @@ struct Ports {
 	Indicators* indicators{nullptr};              ///< the indicators a scene changes outside its frames
 	KnobHolds* knob_holds{nullptr};               ///< the gold knobs' encoders, as a centre holds them
 	ViewActions* view_actions{nullptr};           ///< the root view's actions
+	const ViewLeds* view_leds{nullptr};           ///< the root view's answers for its LEDs
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them

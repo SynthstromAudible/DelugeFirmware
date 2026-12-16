@@ -1000,7 +1000,11 @@ describe automation_facts("scenes/automation the host's AutomationFacts against 
 			    project::ParamAddress::of(owner.owner, param.target, owner.clip_id);
 			const deluge::bridge::RuntimeParam runtime = *deluge::bridge::runtimeParamOf(param.plugin, param.target);
 			const auto shown = [&](int32_t knob) {
-				return view.calculateKnobPosForDisplay(runtime.kind, runtime.index, knob + kKnobPosOffset);
+				// The number a menu shows for the position (`plugin::knob_display_number`, main's
+				// `View::calculateKnobPosForDisplay` for a param that is not a MIDI CC).
+				const deluge::plugin::ParamInfo* info = params::paramInfoFor(runtime.kind, runtime.index);
+				return deluge::plugin::knob_display_number(info != nullptr ? info->flags : deluge::plugin::ParamFlags{},
+				                                           knob + kKnobPosOffset);
 			};
 			// `renderAutomationEditorDisplay`: the number centred, or `L: ` at the left edge and `R: ` at the right.
 			expect(text(facts().value_text(*address, -64, 64)))

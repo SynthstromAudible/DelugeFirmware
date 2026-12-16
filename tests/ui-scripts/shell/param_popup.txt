@@ -22,7 +22,7 @@
 # FAST turn repaints itself. `ParamPopupScene::show` reports whether it committed, and
 # `GuestKnobPresentation::show_value_popup` (which `ModKnobs::show_popup` calls) files `Action::Kind::Repaint` on
 # `SurfaceRole::Main` when it did -- the `display->displayNotification(...)` in `View::displayModEncoderValuePopup`
-# (`gui/views/view.cpp`) being a write AND a blit. Deleting that action turns this frame back into a copy of
+# (`origin/main:src/deluge/gui/views/view.cpp`) being a write AND a blit. Deleting that action turns this frame back into a copy of
 # `popup_shown`.
 0     snapshot idle              # the audio clip view, no popup -- `.state` has one `scene` line
 150   encoder GoldUpper +1

@@ -1,3 +1,4 @@
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -5,6 +6,8 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
+#include "ui/scenes/services/macro_cell.h"
+#include "ui/widgets/grid/columns.h"
 
 #include <optional>
 #include <utility>
@@ -139,6 +142,12 @@ deluge::ui::scenes::bind::SessionMacros& session_macros() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostSessionMacros host;
 	return host;
+}
+
+RGB session_macro_pad(uint8_t y, bool held) {
+	return deluge::ui::widgets::grid::macro_colour(
+	    deluge::ui::scenes::services::macro_cell(session_macros().macro(y), deluge::gui::ui::armFlashOn(), held), false,
+	    false);
 }
 
 } // namespace deluge::gui::shell_host

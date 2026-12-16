@@ -568,7 +568,6 @@ bool record_arrangement() {
 	playbackHandler.setupPlaybackUsingInternalClock();
 	arrangement.playbackStartedAtPos = follow.start_scroll(); // after playback is set up
 	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
 	return true;
 }
 
@@ -580,7 +579,7 @@ bool end_arrangement_record() {
 	// Before getArrangementRecordPos(), which detaches the cloned clip.
 	currentSong->resumeClipsClonedForArrangementRecording();
 	playbackHandler.recording = RecordingMode::OFF;
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 	playbackHandler.setLedStates();
 	return true;
 }

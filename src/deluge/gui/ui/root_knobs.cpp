@@ -40,11 +40,15 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
 #include "model/project_bridge/param_ids.h"
+#include "processing/engines/audio_engine.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <variant>
@@ -56,15 +60,9 @@ using deluge::ui::scenes::services::KnobPresentation;
 using deluge::ui::scenes::services::ModKnobs;
 using deluge::ui::scenes::services::ModTurn;
 
-/// @brief The gold knobs as the root views show them: the legacy display, `indicator_leds` and `View`, each method
+/// @brief The gold knobs as the root views show them: the shell's notices, `indicator_leds` and `View`, each method
 ///        the `View` code it stands for.
 class RootKnobPresentation final : public KnobPresentation {
-	/// @brief The turned param as `View`'s popup numbers it.
-	static deluge::bridge::RuntimeParam runtime_of(const ModTurn& turn) {
-		return deluge::bridge::runtimeParamOf(turn.param.plugin, turn.param.target)
-		    .value_or(deluge::bridge::RuntimeParam{});
-	}
-
 public:
 	/// @brief Performance view showing this param itself (which draws its display here), or a song load in flight
 	///        (main's `View::modEncoderAction_existentParam`, `origin/main:src/deluge/gui/views/view.cpp`).
@@ -74,24 +72,21 @@ public:
 		                                  && performanceViewShowsParam(turn.param.target.id, turn.new_knob_pos);
 		return performance_shows_it || songLoader.isLoadingSong();
 	}
+	/// @brief The popup on the shared shell's stack, over the root scene, as a menu's turn shows it.
 	void show_value_popup(const ModTurn& turn, PatchSource source1, PatchSource source2,
-	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {
-		const deluge::bridge::RuntimeParam runtime = runtime_of(turn);
-		view.displayModEncoderValuePopup(runtime.kind, runtime.index, turn.new_knob_pos, source1, source2);
-		// Legacy's display shows it, in the one popup slot: a popup raised before it is no longer up for its owner.
-		deluge::base::notify::popup_slot_taken();
+	                      const deluge::ui::scenes::overlay::PopupContext& context, uint32_t now_ms) override {
+		if (sharedModKnobs().show_value_popup_on_shell(turn, source1, source2, context, now_ms)) {
+			ShellRuntime::armTickSoon();
+		}
 	}
 	void value_written() override { deluge::gui::shell_host::refresh_knob_owner(); }
 	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
 	void stop_blink_indicator(int32_t knob) override { indicator_leds::stopBlinkingKnobIndicator(knob); }
-	void indicators_changed() override { view.setKnobIndicatorLevels(); }
-	void mode_changed() override {
-		view.setKnobIndicatorLevels();
-		view.setModLedStates();
-	}
+	void indicators_changed() override { refresh_indicators(); }
+	void mode_changed() override { refresh_indicators(); }
 	/// @brief Only the sidebar, and only while the VU meter is drawn there (`View::modButtonAction`).
 	void vu_sidebar_changed() override {
-		if (view.vuMeterRendered()) {
+		if (vu_rendered()) {
 			uiNeedsRendering(getRootUI(), 0);
 		}
 	}
@@ -109,16 +104,12 @@ public:
 	/// @brief A mod button's popup, or a push's with its button held (main's
 	/// `ModControllableAudio::displayFilterSettings`
 	///        and its siblings): up until the release cancels it.
-	void popup_text(std::string_view text) override {
-		display->popupText(std::string{text}.c_str());
-		deluge::base::notify::popup_slot_taken();
-	}
+	void popup_text(std::string_view text) override { (void)deluge::base::notify::notice_popup(text, 0, true); }
 	/// @brief A push's setting change (`Sound::modEncoderButtonAction`'s `deluge::base::notify::notice`).
 	void notice_text(std::string_view text) override { deluge::base::notify::notice_text(text); }
 	/// @brief The song compressor's setting (main's `GlobalEffectable::modEncoderActionForNonExistentParam`).
 	void notification(std::string_view title, std::string_view value) override {
-		display->displayNotification(title, value);
-		deluge::base::notify::popup_slot_taken();
+		deluge::base::notify::notice_notification(title, value);
 	}
 	/// @brief The song compressor knob's new position (main's `GlobalEffectable::modEncoderActionForNonExistentParam`'s
 	///        `indicator_leds::setKnobIndicatorLevel`).
@@ -128,19 +119,10 @@ public:
 		                                      static_cast<uint8_t>(knob_pos + kKnobPosOffset));
 	}
 	void popup(deluge::l10n::String string) override {
-		display->displayPopup(deluge::l10n::get(string));
-		deluge::base::notify::popup_slot_taken();
+		deluge::base::notify::notice_string(static_cast<uint16_t>(string));
 	}
-	/// @brief The release's cancel: whatever the one slot holds, the knob popup on legacy's display or, when that is
-	///        empty, a push's notice.
-	void cancel_popup() override {
-		if (display->hasPopup()) {
-			display->cancelPopup();
-		}
-		else {
-			deluge::base::notify::notice_cancel_popup();
-		}
-	}
+	/// @brief The release's cancel: whatever the one slot holds.
+	void cancel_popup() override { deluge::base::notify::notice_cancel_popup(); }
 };
 
 /// The one presentation the root views show through.
@@ -204,6 +186,18 @@ void mod_button(uint8_t button, bool on) {
 }
 
 void refresh_indicators() {
+	if (getRootUI() == nullptr) {
+		return;
+	}
+	// The automation editor's rings are its own: it redraws them with its screen.
+	if (automation_is(getRootUI()) && automation_in_automation_editor()) {
+		automation_redraw_screen();
+		return;
+	}
+	// Re-published only while kept: publishing a focus a song swap forgot would keep it alive again.
+	if (deluge::gui::shell_host::knobs_on_current_song()) {
+		deluge::gui::shell_host::refresh_knob_owner();
+	}
 	ModKnobs* knobs = knobs_now();
 	if (knobs == nullptr || std::holds_alternative<std::monostate>(knobs->focus().owner)) {
 		indicator_leds::clearKnobIndicatorLevels();
@@ -246,6 +240,64 @@ void reset_vu_cache() {
 	cache.rendered = false;
 	cache.max_y_left = 255;
 	cache.max_y_right = 255;
+}
+
+bool vu_meter_shows() {
+	return deluge::gui::shell_host::knob_focus().vu_meter
+	       && (deluge::gui::shell_host::knob_mode() == 0
+	           || (deluge::gui::shell_host::knobs_on_clip_context() && vu_cache().rendered));
+}
+
+bool vu_rendered() {
+	return vu_cache().rendered;
+}
+
+bool update_vu_meter_shown() {
+	VuCache& cache = vu_cache();
+	cache.rendered = vu_meter_shows();
+	if (cache.rendered) {
+		// Not drawn into the image a legacy render sends: that render draws it afresh.
+		cache.max_y_left = -1;
+		cache.max_y_right = -1;
+	}
+	return cache.rendered;
+}
+
+bool render_vu_meter(RGB image[][kDisplayWidth + kSideBarWidth]) {
+	VuCache& cache = vu_cache();
+	if (!vu_meter_shows()) {
+		cache.rendered = false;
+		return false;
+	}
+	PadLEDs::renderingLock = true;
+	const int32_t left = deluge::ui::widgets::grid::vu_max_row(AudioEngine::approxRMSLevel.l);
+	const int32_t right = deluge::ui::widgets::grid::vu_max_row(AudioEngine::approxRMSLevel.r);
+	if (!cache.rendered || left != cache.max_y_left || right != cache.max_y_right) {
+		cache.max_y_left = left;
+		cache.max_y_right = right;
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			RGB* const row = &image[y][kDisplayWidth];
+			std::fill(row, row + kSideBarWidth, deluge::gui::colours::black);
+			// The left meter in the first sidebar column, the right in the second; a silent one lights nothing.
+			if (left != deluge::ui::widgets::grid::kVuSilent && y <= left) {
+				row[0] = deluge::ui::widgets::grid::vu_row_colour(y);
+			}
+			if (right != deluge::ui::widgets::grid::kVuSilent && y <= right) {
+				row[1] = deluge::ui::widgets::grid::vu_row_colour(y);
+			}
+		}
+		cache.rendered = true;
+		cache.image_changed = true;
+	}
+	PadLEDs::renderingLock = false;
+	return true;
+}
+
+void send_vu_meter_if_changed() {
+	if (render_vu_meter(PadLEDs::image) && vu_cache().image_changed) {
+		vu_cache().image_changed = false;
+		PadLEDs::sendOutSidebarColours();
+	}
 }
 
 } // namespace deluge::gui::ui::root_knobs

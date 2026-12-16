@@ -704,9 +704,6 @@ inline void run_timer(TimerName name) {
 			deluge::gui::shell_host::scale_commands::toggle_root_flash();
 		}
 		break;
-	case TimerName::MOD_ENCODER_POPUP_FLUSH:
-		view.flushPendingModEncoderValuePopup();
-		break;
 	case TimerName::DISPLAY_AUTOMATION:
 		if ((automation_is(getCurrentUI()) || automation_is(getRootUI())) && automation_in_automation_editor()) {
 			automation_redraw_screen();
@@ -726,8 +723,7 @@ inline void run_timer(TimerName name) {
 
 /// @brief The timers `run_timer` runs.
 inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE,
-                                       TimerName::MOD_ENCODER_POPUP_FLUSH, TimerName::DISPLAY_AUTOMATION,
-                                       TimerName::MATRIX_DRIVER};
+                                       TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.

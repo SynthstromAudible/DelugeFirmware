@@ -56,6 +56,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .indicators = &gui::shell_host::indicators(),
 	    .knob_holds = &gui::shell_host::knob_holds(),
 	    .view_actions = &gui::shell_host::view_actions(),
+	    .view_leds = &gui::shell_host::view_leds(),
 	    .root_views = &gui::shell_host::root_views(),
 	    .macros = &gui::shell_host::session_macros(),
 	    .performance = &gui::shell_host::performance_params(),

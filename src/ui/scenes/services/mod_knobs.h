@@ -49,10 +49,11 @@
 /// knob as legacy keeps one per `ContinuousEncoder` (`hid/encoders.h`). Legacy's clock is sub-millisecond; the
 /// port's is whole milliseconds.
 ///
-/// @par Not this service's
+/// @par The view LEDs
 ///
-/// The three LED groups above `setModLedStates`' "Sort out actual mod LEDs" block (affect-entire, clip view,
-/// session view) and the VU-meter sidebar are the root views' questions, not the knobs'.
+/// AFFECT ENTIRE, CLIP and SESSION are chosen first by where the knobs point (the song or a clip), so `leds()` declares
+/// them too, from the root view's answers (`bind::ViewLeds`); a root scene that shows them its own way declares over
+/// them. The VU-meter sidebar is the root views' question, not the knobs'.
 ///
 /// @note **Not inert before it is bound.** `leds()` drives the eight mod LEDs every frame and, with no bound
 ///       owner, clears both gold knobs' indicator levels to 0 (`declare_indicators`). Installing the service takes
@@ -65,6 +66,7 @@
 #include "base/panic.h"
 #include "effects/state.h"
 #include "project/owner_key.h"
+#include "project/param_notices.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -144,6 +146,16 @@ public:
 	/// @param focus              What the knobs point at.
 	/// @param send_midi_feedback Re-send the learned params' CCs, whose values may have changed.
 	void set_focus(const bind::KnobFocus& focus, bool send_midi_feedback = true);
+	/// @brief A call to main's `View::setModLedStates`: the next declaration restarts the blinks it declares (the VU's
+	///        mod LED, CLIP, SESSION), as each `blinkLed` there restarted the phase every LED on its rate shares. A new
+	///        focus and a mode change make one; the host makes the others. (A blink that begins restarts its phase on
+	///        the shell anyway: this is for the calls that found the LED already blinking.)
+	/// @param at_ms When the call was, on the shell's clock, if between ticks; none for the next tick's clock. The
+	///              last call's time is the phase's, as the last `blinkLed`'s is.
+	void rewrite_leds(std::optional<uint32_t> at_ms = std::nullopt) {
+		leds_rewritten_ = true;
+		leds_rewritten_at_ = at_ms;
+	}
 
 	/// @brief Set the region automation is read and written at -- `View::setModRegion`. A held
 	///        region on a stopped clip grabs its params' values from @p pos.
@@ -171,6 +183,17 @@ public:
 
 	/// @brief Show the song's VU meter on the sidebar, or not.
 	void set_vu_meter(bool on) { focus_.vu_meter = on; }
+
+	/// @brief Show @p param at @p knob_pos in the value popup on the shell's stack, as a turn of it would: what MIDI
+	///        follow's write shows.
+	void show_followed(const deluge::project::PluginParam& param, int32_t knob_pos, uint32_t now_ms);
+
+	/// @brief Show @p turn's value popup on the shell's stack: the root views' turns, which reach the knobs outside
+	///        the shell's routing, show it here.
+	/// @return Whether it redrew: the popup then asks for its own frame, and the caller wakes the shell.
+	bool show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
+	                               deluge::synth::PatchSource source2, const overlay::PopupContext& context,
+	                               uint32_t now_ms);
 
 	/// @brief Put back a focus kept earlier, whole: its owner, region, compressor view and VU meter.
 	void restore(const bind::KnobFocus& focus) {
@@ -333,8 +356,9 @@ public:
 	/// @{
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
-	/// @brief On `Dirty::ModTarget`: take the model's focus request, then let go when the model retired what the knobs
-	///        are on.
+	/// @brief Takes the model's facts: a focus request and a forgotten focus (`Dirty::ModTarget`), and a param MIDI
+	///        follow wrote (`Dirty::ParamAutomation`), whose popup the next `tick` shows. Only the knobs the firmware
+	///        shows take them.
 	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief Declare the eight mod LEDs and the two gold-knob indicator columns, from the focus every tick.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
@@ -375,7 +399,8 @@ private:
 	void turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms, KnobPresentation& out);
 	/// @brief The value popup's patch sources and owner context for @p turn, handed to @p out.
 	void show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out);
-	/// @brief `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param that
+	/// @brief main's `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param
+	/// that
 	///        shows its middle; stop the blink otherwise.
 	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn, KnobPresentation& out);
 	/// @brief Let both knobs go from any centre they are held at, here and on the board's encoders
@@ -417,6 +442,8 @@ private:
 	/// What the knobs point at.
 	bind::KnobFocus focus_{};
 	FocusRequestHandler focus_request_handler_;
+	/// A param MIDI follow wrote, which the next `tick` shows.
+	std::optional<project::FollowedWrite> followed_;
 	OwnerResolver owner_resolver_;
 	/// What @ref publish last published: the owner, the clip and the drum.
 	std::optional<project::OwnerKey> published_owner_;
@@ -424,6 +451,9 @@ private:
 	std::optional<uint32_t> published_drum_;
 	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
 	bool publishing_ = false;
+	/// `rewrite_leds` was asked for since the last declaration, and when.
+	bool leds_rewritten_ = false;
+	std::optional<uint32_t> leds_rewritten_at_;
 	/// A MIDI track's knob (@ref selecting_knob_) is choosing its CC, which the next mod button ends.
 	bool selecting_cc_ = false;
 	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a

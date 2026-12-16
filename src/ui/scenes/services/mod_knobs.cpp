@@ -52,6 +52,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace deluge::ui::scenes::services {
 
@@ -134,6 +135,7 @@ void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) 
 	// `View::setActiveModControllable*`: the knobs point somewhere else, so no centre holds them.
 	release_centres();
 	focus_.owner = focus.owner;
+	rewrite_leds();
 	publish();
 	selecting_cc_ = false;
 	if (send_midi_feedback) {
@@ -242,6 +244,15 @@ bool ModKnobs::step_edit_region_holds(uint32_t clip_id, const project::NoteRowAd
 }
 
 void ModKnobs::on_model_changed(const deluge::base::notify::DirtySet& dirty) {
+	// Only the knobs the firmware shows take a followed write: the cell holds one, for one taker.
+	if (publishing_ && dirty.has(deluge::base::notify::Dirty::ParamAutomation)) {
+		if (std::optional<project::FollowedWrite> write = project::take_followed_write()) {
+			followed_ = write;
+		}
+	}
+	if (dirty.has(deluge::base::notify::Dirty::ViewLeds)) {
+		rewrite_leds(); // from this tick's clock: the fact is drained a tick after it is raised at most
+	}
 	if (!dirty.has(deluge::base::notify::Dirty::ModTarget)) {
 		return;
 	}
@@ -409,7 +420,7 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	ModTurn turn;
 	turn.param = param;
 	turn.old_knob_pos = ui::controls::knob_pos_of(*address, info, value.value_or(0));
-	// `View::calculateKnobPosForModEncoderTurn`: a param that shows its middle stops a turn across it there.
+	// main's `View::calculateKnobPosForModEncoderTurn`: a param that shows its middle stops a turn across it there.
 	turn.should_indicate_middle_value = ui::controls::indicates_middle(*address, info, owner_stutter_quantized(),
 	                                                                   facts != nullptr && facts->stutter_active());
 	turn.new_knob_pos = ui::controls::turn(ui::controls::knob_kind(*address), turn.old_knob_pos, offset,
@@ -484,9 +495,29 @@ void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation
 	out.show_value_popup(turn, source1, source2, context, now_ms);
 }
 
+void ModKnobs::show_followed(const deluge::project::PluginParam& param, int32_t knob_pos, uint32_t now_ms) {
+	ModTurn turn;
+	turn.param = param;
+	turn.old_knob_pos = knob_pos;
+	turn.new_knob_pos = knob_pos;
+	show_popup(turn, now_ms, guest_);
+	(void)guest_.take_result(); // the caller's frame repaints
+}
+
+bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
+                                         deluge::synth::PatchSource source2, const overlay::PopupContext& context,
+                                         uint32_t now_ms) {
+	guest_.show_value_popup(turn, source1, source2, context, now_ms);
+	const bool committed = !guest_.take_result().actions.empty();
+	if (committed) {
+		guest_.owe_frame();
+	}
+	return committed;
+}
+
 void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn,
                                                        KnobPresentation& out) {
-	// `View::potentiallyMakeItHarderToTurnKnob`.
+	// main's `View::potentiallyMakeItHarderToTurnKnob`.
 	if (which_encoder < 0 || which_encoder >= board_.slots) {
 		return;
 	}
@@ -575,6 +606,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	if (const std::string text = mod_button_popup(*model_, focus_, which_button, push_inputs(false)); !text.empty()) {
 		out.popup_text(text);
 	}
+	rewrite_leds();
 	out.mode_changed();
 }
 
@@ -813,9 +845,7 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 }
 
 void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
-	// `View::setModLedStates`' final block, "Sort out actual mod LEDs". The
-	// three LED groups above it (AFFECT_ENTIRE, CLIP_VIEW, SESSION_VIEW) are root-view questions
-	// and are not this service's -- see the class doc.
+	// main's `View::setModLedStates` (`origin/main:src/deluge/gui/views/view.cpp`).
 	const bool its_the_song = !is_clip_context(focus_); // `itsTheSong`
 	const int32_t mod_knob_mode = mode();
 
@@ -825,12 +855,15 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
 	constexpr deluge::ui::widgets::core::LedState kBlink =
 	    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
+	bool normal_blinks = false; // a `blinkLed(led)` main's call makes
+	bool fast_blinks = false;   // a `blinkLed(led, 255, 1)`
 
 	for (int32_t i = 0; i < board_.sections; i++) {
 		const bool on = (i == mod_knob_mode);
 		deluge::ui::widgets::core::LedState state = kOff;
 		if (its_the_song && on && mod_knob_mode == 0 && focus_.vu_meter) {
 			state = kBlink; // the volume mod LED blinks while the VU meter is up
+			normal_blinks = true;
 		}
 		else if (view_.in_automation_editor) {
 			state = kOff; // every mod LED off in the automation editor
@@ -839,6 +872,41 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			state = on ? kOn : kOff;
 		}
 		(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(static_cast<uint8_t>(ButtonId::Mod0) + i), state);
+	}
+
+	// AFFECT ENTIRE, CLIP and SESSION: by where the knobs point, from the root view's answers.
+	if (const bind::ViewLeds* const view_leds = port_of(ports_, &Ports::view_leds)) {
+		using deluge::ui::widgets::core::LedId;
+		const bind::ViewLedFacts f = view_leds->facts();
+		const bool affect_entire = its_the_song ? f.song_affect_entire : f.clip_affect_entire;
+		(void)frame.set(static_cast<LedId>(ButtonId::AffectEntire), affect_entire ? kOn : kOff);
+		// On the song CLIP is out but for automation; on a clip it is lit, blinking while the clip shows automation.
+		const bool clip_blinks = its_the_song ? f.clip_blinks_on_song : f.clip_shows_automation;
+		normal_blinks = normal_blinks || clip_blinks;
+		const deluge::ui::widgets::core::LedState lit = its_the_song ? kOff : kOn;
+		(void)frame.set(static_cast<LedId>(ButtonId::Clip), clip_blinks ? kBlink : lit);
+		if (!its_the_song) {
+			(void)frame.set(static_cast<LedId>(ButtonId::Session), kOff);
+		}
+		else if (f.session != bind::SessionLed::Untouched) {
+			normal_blinks = normal_blinks || f.session == bind::SessionLed::Blink;
+			fast_blinks = f.session == bind::SessionLed::FastBlink;
+			// `blinkLed(SESSION_VIEW, 255, 1)` while the arrangement records is the fast blink.
+			constexpr deluge::ui::widgets::core::LedState kFastBlink =
+			    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast);
+			const deluge::ui::widgets::core::LedState blinking =
+			    f.session == bind::SessionLed::Blink ? kBlink : kFastBlink;
+			(void)frame.set(static_cast<LedId>(ButtonId::Session), f.session == bind::SessionLed::On ? kOn : blinking);
+		}
+	}
+
+	if (std::exchange(leds_rewritten_, false)) {
+		if (normal_blinks) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Normal, true, leds_rewritten_at_);
+		}
+		if (fast_blinks) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast, true, leds_rewritten_at_);
+		}
 	}
 
 	declare_indicators(frame);
@@ -873,6 +941,11 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 
 void ModKnobs::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
+
+	// The fact that brought the write repaints this frame, which draws the popup.
+	if (const std::optional<project::FollowedWrite> write = std::exchange(followed_, std::nullopt)) {
+		show_followed(write->param, write->knob_pos, now_ms);
+	}
 
 	if (automation_display_ms_.has_value() && static_cast<int32_t>(now_ms - *automation_display_ms_) >= 0) {
 		// `TimerName::DISPLAY_AUTOMATION`'s callback (`UITimerManager::routine`) is

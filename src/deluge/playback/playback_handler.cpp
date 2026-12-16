@@ -381,7 +381,7 @@ void PlaybackHandler::recordButtonPressed() {
 			currentSong->setParamsInAutomationMode(false);
 			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
 			currentSong->resumeClipsClonedForArrangementRecording();
-			view.setModLedStates(); // Set song LED back
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 		}
 	}
 }
@@ -724,12 +724,12 @@ void PlaybackHandler::endPlayback() {
 		// we don't want to stop active clip instances because we want to let tails ring out
 		if (stemExport.processStarted) {
 			recording = RecordingMode::OFF;
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 		else if (wasRecordingArrangement) {
 			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos(), true);
 			recording = RecordingMode::OFF;
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 		// PlaybackState was already raised unconditionally above; no need to raise it again here.
 	}
@@ -2922,7 +2922,7 @@ void PlaybackHandler::stopAnyRecording() {
 
 		setLedStates();
 		if (wasRecordingArrangement) {
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 	}
 }

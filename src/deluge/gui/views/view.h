@@ -19,7 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
-#include "gui/ui/root_knobs.h"
 #include "hid/button.h"
 #include "io/midi/learned_midi.h"
 #include "model/model_stack.h"
@@ -61,9 +60,6 @@ struct LaneTarget;
 class View {
 public:
 	View();
-	void setModLedStates();
-	void setKnobIndicatorLevels();
-	int32_t convertPatchCableKnobPosToIndicatorLevel(int32_t knobPos);
 	/// @brief [audio] An automated value of @p owner's changed during playback. Only records it, for the UI routine to
 	///        arm the display and MIDI feedback timers (handleParamAutomationNotice()): no UI state is read or written
 	///        on the render tier (main #5362). Counts for the knobs when they move @p owner, for the sound menu when it
@@ -133,43 +129,13 @@ public:
 	                               bool isNameEmpty, bool editedByUser, bool doBlink, Clip* clip = nullptr);
 	void activateMacro(uint32_t y);
 	Clip* findNextClipForOutput(Output* output);
-	bool renderMacros(int32_t column, uint32_t y, int32_t selectedMacro, RGB image[][kDisplayWidth + kSideBarWidth],
-	                  uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]);
 
 	bool pendingParamAutomationUpdatesModLevels{};
 
-	int32_t calculateKnobPosForDisplay(deluge::modulation::params::Kind kind, int32_t paramID, int32_t knobPos);
-	void displayModEncoderValuePopup(deluge::modulation::params::Kind kind, int32_t paramID, int32_t newKnobPos,
-	                                 PatchSource source1 = PatchSource::None, PatchSource source2 = PatchSource::None);
-	void flushPendingModEncoderValuePopup();
-	/// @brief Take a param popup another display path drew as this view's own, so the next
-	///        `displayModEncoderValuePopup` compares against it and holds the display for it.
-	/// @param kind         The param's kind.
-	/// @param paramID      The param id within @p kind.
-	/// @param displayValue The value shown, as `displayModEncoderValuePopup` compares it.
-	/// @param source1      The first patch source, for `Kind::PATCH_CABLE`.
-	/// @param source2      The second patch source, or `PatchSource::None`.
-	void adoptModEncoderValuePopup(deluge::modulation::params::Kind kind, int32_t paramID, int32_t displayValue,
-	                               PatchSource source1, PatchSource source2);
-	void potentiallyMakeItHarderToTurnKnob(int32_t whichModEncoder, ModelStackWithAutoParam* modelStackWithParam,
-	                                       int32_t newKnobPos);
 	/// @brief MIDI follow's feedback for @p lane's param at @p knobPos.
 	void sendMidiFollowFeedback(const deluge::bridge::LaneTarget& lane, int32_t knobPos);
 	void sendMidiFollowFeedback(ModelStackWithAutoParam* modelStackWithParam = nullptr, int32_t knobPos = kNoSelection,
 	                            bool isAutomation = false);
-
-	// vu meter rendering
-	bool potentiallyRenderVUMeter(RGB image[][kDisplayWidth + kSideBarWidth]);
-	/// @brief Whether the VU meter shows: on, and the knobs on level/pan, or a clip's knobs while it already shows.
-	[[nodiscard]] bool vuMeterShows() const;
-	/// @brief Whether the VU meter shows, decided and kept as `potentiallyRenderVUMeter` decides it, for a view that
-	///        draws the meter itself: nothing is drawn or marked to send, and the next legacy render draws it afresh.
-	bool updateVUMeterShown();
-	void potentiallyRenderAndSendVUMeter();
-	/// @brief Did the last render draw the VU meter in the sidebar?
-	[[nodiscard]] bool vuMeterRendered() const { return deluge::gui::ui::root_knobs::vu_cache().rendered; }
-
-	int32_t calculateKnobPosForModEncoderTurn(deluge::modulation::params::Kind kind, int32_t knobPos, int32_t offset);
 
 #if defined(DELUGE_HOST)
 	/// @brief Host only: start or stop counting the render blocks that change the knobs' render-visible words, and
@@ -204,20 +170,6 @@ private:
 	std::atomic<uint8_t> paramAutomationNotice_{};
 
 	// vu meter rendering
-	int32_t getMaxYDisplayForVUMeter(float level);
-	void renderVUMeter(int32_t maxYDisplay, int32_t xDisplay, RGB thisImage[][kDisplayWidth + kSideBarWidth]);
-
-	// Timing constants for display arbitration in displayModEncoderValuePopup (in AudioEngine sample units)
-	static constexpr uint32_t MIN_DISPLAY_OWNERSHIP_TIME = kSampleRate; // 1 second (minimum juggling time)
-	static constexpr uint32_t DISPLAY_TIMEOUT = kSampleRate / 4;        // 0.25 seconds (ball drop timeout)
-	static constexpr uint32_t MIN_UPDATE_INTERVAL = kSampleRate / 22;   // ~45ms (minimum perceptible update frequency)
-
-	bool hasPendingModEncoderValuePopup = false;
-	deluge::modulation::params::Kind pendingPopupKind = deluge::modulation::params::Kind::None;
-	int32_t pendingPopupParamID = -1;
-	int32_t pendingPopupKnobPos = 0;
-	PatchSource pendingPopupSource1 = PatchSource::None;
-	PatchSource pendingPopupSource2 = PatchSource::None;
 };
 
 extern View view;

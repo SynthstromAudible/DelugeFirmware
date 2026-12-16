@@ -1087,8 +1087,8 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	}
 	visit_.learn.leds(st_, f, shared_blink);
 
-	// `blinkLed(IndicatorLED::AFFECT_ENTIRE, 255, 1)` while the hold is on an item that uses it; off it, legacy's
-	// `view.setModLedStates()` shows the clip's own state, which an undeclared LED hands back.
+	// `blinkLed(IndicatorLED::AFFECT_ENTIRE, 255, 1)` while the hold is on an item that uses it; off it, the knobs'
+	// declaration (`ModKnobs::leds`) shows the clip's own state.
 	if (holding_affect_entire_ && takes_affect_entire()) {
 		if (std::exchange(affect_entire_blink_restart_, false)) {
 			f.restart(deluge::ui::widgets::core::BlinkRate::Fast);

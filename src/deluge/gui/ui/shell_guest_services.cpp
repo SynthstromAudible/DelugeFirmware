@@ -176,21 +176,18 @@ void setViewStates(GuestServices& services) {
 
 } // namespace
 
-void handOffGuestOverlays(uint32_t now_ms) {
+void handOffGuestOverlays(uint32_t now_ms, bool popups_stay) {
 	// The kit-global-FX latch goes with the menu, as `exitCompletely` clears it.
 	clearMenuKitGlobalFx();
 	// The automation view's follow of the closing menu's last move goes with the menu (`closeGuest` has applied the
 	// flush's settings already). On the tick's close path the drain after `Shell::tick` has emptied it.
 	(void)deluge::ui::scenes::menu_scene().take_transition();
+	if (popups_stay) {
+		return; // the knob popup stays over the root with the notices
+	}
 	if (const std::optional<deluge::ui::scenes::overlay::ShownPopup> shown =
 	        deluge::ui::scenes::overlay::param_popup_scene().hand_off(now_ms)) {
 		deluge::base::notify::notice_notification(shown->name, shown->value);
-		uiTimerManager.setTimer(TimerName::DISPLAY, static_cast<int32_t>(shown->remaining_ms));
-		const deluge::bridge::RuntimeParam runtime =
-		    deluge::bridge::runtimeParamOf(shown->param.plugin, shown->param.target)
-		        .value_or(deluge::bridge::RuntimeParam{});
-		view.adoptModEncoderValuePopup(runtime.kind, runtime.index, shown->display_value, shown->source1,
-		                               shown->source2);
 	}
 }
 
@@ -567,7 +564,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 			}
 		}
 		else if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR) {
-			view.setModLedStates();
+			deluge::gui::shell_host::rewrite_view_leds();
 			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}

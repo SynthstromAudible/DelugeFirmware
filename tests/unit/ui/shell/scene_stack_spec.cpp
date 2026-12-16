@@ -180,11 +180,25 @@ public:
 	mutable int saves = 0;
 };
 
-/// @brief The `Rig`'s scenes `kA` and `kB` with a popup registered at `SceneKind::Popup`.
+/// @brief An application's scene in the popup slot (a knob value popup): on the popup layer without being a notice.
+class SceneSlot final : public Scene {
+public:
+	SceneKind kind() const override { return static_cast<SceneKind>(18); }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	bool input_transparent() const override { return true; }
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
+	void on_exit() override { exits++; }
+
+	int exits = 0;
+};
+
+/// @brief The `Rig`'s scenes `kA` and `kB` with a popup registered at `SceneKind::Popup`, and an application's
+///        popup-slot scene at kind 18.
 struct PopupRig {
 	SceneA a;
 	SceneB b;
 	SceneP p;
+	SceneSlot slot;
 	std::array<Scene*, 20> table{};
 	SceneRegistry reg{};
 	SceneStack st{reg};
@@ -193,6 +207,7 @@ struct PopupRig {
 		table[static_cast<size_t>(SceneKind::Popup)] = &p;
 		table[16] = &a;
 		table[17] = &b;
+		table[18] = &slot;
 		reg.by_kind = std::span<Scene* const>{table};
 	}
 
@@ -238,6 +253,17 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(r.a.exits).to_equal(1);
 		expect(r.p.exits).to_equal(0);
 		expect(r.p.saves).to_equal(0);
+	});
+
+	it("replace_root keeps an application's popup-slot scene over the new root too, unexited", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({static_cast<SceneKind>(18)})).to_be_true();
+		expect(r.st.replace_root({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.id_at(0)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(static_cast<SceneKind>(18));
+		expect(r.slot.exits).to_equal(0);
 	});
 
 	it("push, pop, on_resume, refusal rollback", _ {

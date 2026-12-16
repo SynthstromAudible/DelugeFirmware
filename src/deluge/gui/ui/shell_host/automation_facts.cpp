@@ -8,8 +8,10 @@
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -53,6 +55,7 @@
 #include "project/owner_plugin.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
+#include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "util/functions.h"
@@ -166,7 +169,8 @@ int32_t knob_of(const bridge::LaneTarget& lane, int32_t pos) {
 }
 
 /// Whether @p lane's param shows its middle, so a gold turn across it stops there: the stutter rate's as its owner's
-/// stutter has it, every other param's as its table row says (as `View::potentiallyMakeItHarderToTurnKnob` asks).
+/// stutter has it, every other param's as its table row says (as main's `View::potentiallyMakeItHarderToTurnKnob`
+/// asks).
 bool shows_middle(const bridge::LaneTarget& lane) {
 	if (params::detent_follows_stutter(lane.kind, lane.param_id)) {
 		const std::optional<model::EffectsOwner> fx = model::effects_owner_of(lane.owner);
@@ -712,22 +716,24 @@ public:
 		// them (its automation view's `handleParameterSelection`); the knobs' frame reads the editor the selection
 		// leads to.
 		deluge::gui::ui::refreshKnobsForRoot();
-		view.setModLedStates();
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 
 	void cc_rename_asked() override {
 		// `QwertyUI::opened`'s `blinkLed(BACK)` restarts the normal-rate blink for every LED blinking at that rate (the
-		// CLIP LED among them); BACK itself is the editor's own. A refused rename restarts it the same way, as the
-		// view's focus coming back sets its LEDs.
+		// CLIP LED among them, which the knobs blink on the shell); BACK itself is the editor's own. A refused rename
+		// restarts it the same way, as the view's focus coming back sets its LEDs.
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		indicator_leds::ledBlinkState[0] = true;
 		(void)indicator_leds::updateBlinkingLedStates(0);
 		uiTimerManager.setTimer(TimerName::LED_BLINK, kInitialFlashTime);
+		deluge::gui::ui::shellRuntime().shell().restart_blink(deluge::ui::widgets::core::BlinkRate::Normal,
+		                                                      deluge::gui::ui::shellRuntime().nowMs());
 	}
 
 	void view_resumed() override {
 		deluge::gui::ui::refreshKnobsForRoot();
-		view.setModLedStates();
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 
 	void clear_param(const LaneOwner& owner) override {
@@ -748,8 +754,8 @@ public:
 			clip->lastSelectedParamArrayPosition = 0;
 		}
 		deluge::gui::ui::refreshKnobsForRoot();
-		view.setKnobIndicatorLevels();
-		view.setModLedStates();
+		deluge::gui::ui::root_knobs::refresh_indicators();
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 
 	void select_note_velocity(const LaneOwner& owner, bind::ShortcutPad pad) override {
@@ -763,8 +769,8 @@ public:
 		clip->lastSelectedPatchSource = PatchSource::None;
 		clip->lastSelectedParamArrayPosition = 0;
 		deluge::gui::ui::refreshKnobsForRoot();
-		view.setKnobIndicatorLevels();
-		view.setModLedStates();
+		deluge::gui::ui::root_knobs::refresh_indicators();
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 
 	void point_knobs(const ParamAddress& address, int32_t pos) override {
@@ -803,7 +809,7 @@ public:
 		const bool cable = is_cable_lane(at);
 		const auto level = [cable](int32_t knob) {
 			const int32_t pos = knob + kKnobPosOffset;
-			return static_cast<uint8_t>(cable ? view.convertPatchCableKnobPosToIndicatorLevel(pos) : pos);
+			return static_cast<uint8_t>(cable ? ::deluge::ui::controls::fold_cable(pos) : pos);
 		};
 		const bool bipolar = lane ? deluge::modulation::params::isParamBipolar(lane->kind, lane->param_id)
 		                          : bind::is_bipolar({.plugin = plugin_of(at), .target = at.target()});

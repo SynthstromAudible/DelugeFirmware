@@ -1,16 +1,13 @@
 /// @file
-/// @brief `ParamPopupScene` -- driven directly (its first real caller is `services::ModKnobs`) and
-///        compared against the real legacy it ports:
-///        `View::displayModEncoderValuePopup` / `flushPendingModEncoderValuePopup`
-///        (`gui/views/view.cpp`) for the arbitration and text, and the real
-///        `OLED::displayNotification` (`hid/display/oled.cpp`) for the pixels the new
-///        `ui::widgets::oled::popup::notification` widget draws -- reached end to end through a real
-///        `Shell`, so the comparison is the assembled scene's own pixels, not the widget in
-///        isolation.
+/// @brief `ParamPopupScene` -- driven directly (its first real caller is `services::ModKnobs`): its arbitration
+///        against main's (`View::displayModEncoderValuePopup` / `flushPendingModEncoderValuePopup`,
+///        `origin/main:src/deluge/gui/views/view.cpp`) as literal expectations, and its pixels against the real
+///        `OLED::displayNotification` (`hid/display/oled.cpp`) drawing the same title and value -- reached end to end
+///        through a real `Shell`, so the comparison is the assembled scene's own pixels, not the widget in isolation.
 ///
 /// @par What this spec counts as uncovered (oracle discipline)
 ///
-/// Three of legacy's arms need model context, and this spec drives none of them: it calls `show()`
+/// Three of main's arms need model context, and this spec drives none of them: it calls `show()`
 /// with a default `PopupContext`, which is the "no context" case those arms fall back from --
 ///
 ///   * the owner-aware (`EffectsOwner`) LPF/HPF-morph name and the stutter-quantization bucket
@@ -22,17 +19,12 @@
 /// context -- `services::ModKnobs`, the popup's first real caller -- can fire them. The arm that is
 /// covered is covered where that context lives, in `tests/integration/ui/scenes/mod_knobs_spec.cpp`'s
 /// "gives the popup the model context legacy reads off View" example, which drives the LPF-morph
-/// rename against the real `View::displayModEncoderValuePopup` on a real `Sound`. What stays
-/// uncovered is `PopupContext::stuttering` (nothing in the port owns the stutter gesture, so no
-/// caller can set it true) and the MIDI-clip naming arm (reachable, but not yet driven: a MIDI
+/// rename on a ladder filter. What stays uncovered is `PopupContext::stuttering` (nothing in the port owns the
+/// stutter gesture, so no caller can set it true) and the MIDI-clip naming arm (reachable, but not yet driven: a MIDI
 /// clip's mod knobs resolve through the controls library's page resolution, whose default CC
 /// assignment on a bare fixture takes the non-existent-param arm before any popup is shown).
 ///
-/// No `SongFixture` (unlike every other file in this directory): every code path this spec
-/// reaches is one `View`'s knobs never resolve an owner for -- its focus is none by construction
-/// (`View::knobFocus()`), which is exactly what makes
-/// `knobsOnClipContext()` false and every `EffectsOwner`-taking call fall back -- so nothing
-/// here reads `currentSong`.
+/// No `SongFixture` (unlike every other file in this directory): no code path here reads `currentSong`.
 
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
@@ -117,14 +109,8 @@ const BoardProfile& profile_64() {
 	return p;
 }
 
-/// @brief The minimum `Display` `View::displayModEncoderValuePopup` needs to run its arbitration
-///        without touching pixels -- `display` is null in a spec process
-///        (`hid/display/display.cpp`).
-///
-/// Captures exactly what `displayNotification`/`hasPopupOfType` are for: what legacy decided to
-/// show, and whether it currently considers a notification up. This is the oracle for the
-/// *arbitration narrative* below; the *pixel* comparison further down drives a real
-/// `deluge::hid::display::OLED` instead, so the rendered strip is compared too.
+/// @brief The minimum `Display` the shell's drain needs -- `display` is null in a spec process
+///        (`hid/display/display.cpp`) -- recording what it was asked to show.
 struct SpyDisplay final : deluge::hid::Display {
 	std::string last_title;
 	std::string last_value;
@@ -188,8 +174,8 @@ struct Rig {
 /// @brief The 128x48 canvas `OLED::displayNotification` would have shown, as a PBM.
 ///
 /// Not a transcription: `deluge::hid::display::OLED::displayNotification` is the shipped
-/// override, called here exactly as `View::displayModEncoderValuePopup` calls it (through
-/// `display->displayNotification`), reading the shipped popup canvas back afterward.
+/// override, called here with the scene's own title and value as main's knob popup calls it,
+/// reading the shipped popup canvas back afterward.
 ///
 /// Always 48 rows, never 64: `deluge::hid::display::OLED::popup` is a
 /// `gfx::oled::OwnedCanvas<kDelugeOled>`, and `kDelugeOled` (`ui/gfx/oled/geometry.h`) is a fixed
@@ -198,17 +184,6 @@ struct Rig {
 /// @return The popup canvas as a PBM, 48 rows tall.
 std::string legacy_popup_pbm() {
 	return page_major_to_pbm(deluge::hid::display::OLED::popup.bytes().data(), 128, 48);
-}
-
-/// @brief Set the *real* legacy clock `View::displayModEncoderValuePopup` reads.
-///
-/// Legacy takes no `now_ms` parameter at all -- it reads `AudioEngine::audioSampleTimer` directly
-/// (`View::displayModEncoderValuePopup`), so this is the only way to drive its arbitration deterministically in a spec
-/// process where nothing else advances that clock. `kSampleRate` (44100) converts the same
-/// millisecond timeline `ParamPopupScene::show()` takes explicitly.
-/// @param ms The port-side millisecond timeline this spec is otherwise using.
-void set_legacy_time_ms(uint64_t ms) {
-	AudioEngine::audioSampleTimer = static_cast<uint32_t>(ms * static_cast<uint64_t>(kSampleRate) / 1000);
 }
 
 /// @brief @p count rows of @p pbm starting at row @p first, as a PBM of its own.
@@ -254,19 +229,11 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 
 
 	it("draws exactly what the real legacy OLED::displayNotification draws, at both panel geometries", _ {
-		// Fresh legacy state: the first-ever call to `displayModEncoderValuePopup` in this process,
-		// so its function-local arbitration statics start from their initial values and every
-		// timing threshold is trivially satisfied (`!hasPopupOfType(NOTIFICATION)` alone grants
-		// ownership).
+		// The legacy display draws the scene's own title and value: what is compared is the strip's pixels.
+		std::string legacy_pbm;
 		deluge::hid::display::OLED oled_display;
 		deluge::hid::display::OLED::popup.clear();
 		display = &oled_display;
-		set_legacy_time_ms(0);
-
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_VOLUME, 0, PatchSource::None,
-		                                 PatchSource::None);
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
-		const std::string legacy_pbm = legacy_popup_pbm();
 
 		{
 			Rig r;
@@ -274,6 +241,11 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 			param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0, PatchSource::None,
 			                         PatchSource::None, 0);
 			r.tick(0);
+			expect(std::string{param_popup_scene().shown_name()}).to_equal("Master level");
+			expect(std::string{param_popup_scene().shown_value()}).to_equal("25");
+			display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
+			expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
+			legacy_pbm = legacy_popup_pbm();
 			// Both at `visible_top == 5` (the default profile matches legacy's own), so the raw
 			// canvases already agree row for row.
 			expect(r.fake.pbm(0)).to_equal(legacy_pbm);
@@ -383,116 +355,94 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		deluge::hid::display::OLED oled_display;
 		deluge::hid::display::OLED::popup.clear();
 		display = &oled_display;
-		set_legacy_time_ms(2'000'000); // Far past both prior tests' thresholds either way.
-
-		view.displayModEncoderValuePopup(Kind::PatchCable, LOCAL_VOLUME, 64, PatchSource::LfoGlobal1,
-		                                 PatchSource::Envelope0);
-		const std::string legacy_pbm = legacy_popup_pbm();
 
 		Rig r;
 		r.open();
 		param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PatchCable, LOCAL_VOLUME), 64, PatchSource::LfoGlobal1,
 		                         PatchSource::Envelope0, 2'000'000);
 		r.tick(2'000'000);
-		expect(r.fake.pbm(0)).to_equal(legacy_pbm);
+		expect(std::string{param_popup_scene().shown_name()}).to_equal("lfo1->env1->Level");
+		expect(std::string{param_popup_scene().shown_value()}).to_equal("50");
+		display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
+		expect(r.fake.pbm(0)).to_equal(legacy_popup_pbm());
 	});
 
 	it("names a cable by the low byte of its packed id, as legacy does", _ {
 		deluge::hid::display::OLED oled_display;
 		deluge::hid::display::OLED::popup.clear();
 		display = &oled_display;
-		set_legacy_time_ms(2'500'000);
 
 		constexpr int32_t packed = GLOBAL_VOLUME_POST_REVERB_SEND | 0x2300;
-		view.displayModEncoderValuePopup(Kind::PatchCable, packed, 64, PatchSource::Sidechain, PatchSource::None);
-		const std::string legacy_pbm = legacy_popup_pbm();
-
 		Rig r;
 		r.open();
 		param_popup_scene().show(deluge::ui::scenes::spec::plugin_param(Kind::PatchCable, packed), 64, PatchSource::Sidechain, PatchSource::None, 2'500'000);
 		r.tick(2'500'000);
-		expect(r.fake.pbm(0)).to_equal(legacy_pbm);
+		expect(std::string{param_popup_scene().shown_name()}).to_equal("side->Side level");
+		display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
+		expect(r.fake.pbm(0)).to_equal(legacy_popup_pbm());
 	});
 
-	it("ports the arbitration in View::displayModEncoderValuePopup: immediate display, refresh, "
-	   "ownership hold-off, and throttled/pending flush", _ {
-		// A base far past every prior example's own legacy clock reading, so the ownership-timeout
-		// arithmetic below is never accidentally satisfied by leftover state.
-		constexpr uint64_t kBase = 4'000'000;
-
-		SpyDisplay spy;
-		display = &spy;
+	it("arbitrates as main's knob popup does: immediate display, refresh, ownership hold-off, and throttled/pending "
+	   "flush", _ {
+		// main's `View::displayModEncoderValuePopup` (`origin/main:src/deluge/gui/views/view.cpp`): each step below is
+		// the arm it takes there.
 		ParamPopupScene& scene = param_popup_scene();
+		scene.tick(0); // the tick after a show takes nothing off its lifetime
+		scene.tick(100'000); // whatever an earlier example left has run out
 
 		// --- t=0: nothing owns the display yet -- immediate arm. ---------------------------------
-		set_legacy_time_ms(kBase + 0);
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_VOLUME, 0, PatchSource::None,
-		                                 PatchSource::None);
-		scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0, PatchSource::None, PatchSource::None, 0);
-		expect(spy.calls).to_equal(1);
-		expect(std::string{scene.shown_name()}).to_equal(spy.last_title);
-		expect(std::string{scene.shown_value()}).to_equal(spy.last_value);
+		expect(scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0,
+		                  PatchSource::None, PatchSource::None, 0))
+		    .to_be_true();
+		expect(std::string{scene.shown_name()}).to_equal("Master level");
+		expect(std::string{scene.shown_value()}).to_equal("25");
 		expect(scene.remaining_ms()).to_equal(2000u);
 
 		// --- t=+20: same param, same value -- refresh only, no redraw. --------------------------
 		scene.tick(20);
-		set_legacy_time_ms(kBase + 20);
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_VOLUME, 0, PatchSource::None,
-		                                 PatchSource::None);
-		scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0, PatchSource::None, PatchSource::None, 20);
-		expect(spy.calls).to_equal(1); // unchanged: legacy did not redraw either.
+		expect(scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_VOLUME), 0,
+		                  PatchSource::None, PatchSource::None, 20))
+		    .to_be_false();
 		expect(scene.remaining_ms()).to_equal(2000u); // re-armed, not merely "still counting down".
 		scene.tick(0); // the shell's tick the refresh landed in, which takes nothing off the new lifetime
 
 		// --- t=+120: a different param, too soon (well under both ownership thresholds -- 1000ms
 		//     since ownership began, 250ms since the last update) -- rejected. --------------------
 		scene.tick(100);
-		set_legacy_time_ms(kBase + 120);
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_PAN, 64, PatchSource::None,
-		                                 PatchSource::None);
-		scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), 64, PatchSource::None, PatchSource::None, 120);
-		expect(spy.calls).to_equal(1); // legacy's arbitration refused the switch too.
+		expect(scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), 64,
+		                  PatchSource::None, PatchSource::None, 120))
+		    .to_be_false();
+		expect(std::string{scene.shown_name()}).to_equal("Master level");
 		expect(scene.remaining_ms()).to_equal(1900u); // only ticked down, never refreshed.
 
 		// --- t=+1100: past kMinDisplayOwnershipMs (1000ms since the first param took ownership at
 		//     t=0) -- the switch now succeeds. ----------------------------------------------------
 		scene.tick(980);
-		set_legacy_time_ms(kBase + 1100);
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_PAN, 64, PatchSource::None,
-		                                 PatchSource::None);
-		scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), 64, PatchSource::None, PatchSource::None, 1100);
-		expect(spy.calls).to_equal(2);
-		expect(std::string{scene.shown_name()}).to_equal(spy.last_title);
-		expect(std::string{scene.shown_value()}).to_equal(spy.last_value);
+		expect(scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), 64,
+		                  PatchSource::None, PatchSource::None, 1100))
+		    .to_be_true();
+		expect(std::string{scene.shown_name()}).to_equal("Pan");
+		expect(std::string{scene.shown_value()}).to_equal("25");
 		expect(scene.remaining_ms()).to_equal(2000u);
-		const std::string pan_first_value = std::string{scene.shown_value()};
 
-		// --- t=+1120: same (new) owner, a genuinely different value, comfortably inside the ~45ms
-		//     throttle window (legacy's own `kSampleRate/22` is ~45.44ms; the port's is a flat
-		//     45ms -- 20ms elapsed clears neither) -- deferred, not drawn yet. --------------------
+		// --- t=+1120: same (new) owner, a genuinely different value, inside the ~45ms throttle
+		//     window -- deferred, not drawn yet. ---------------------------------------------------
 		scene.tick(20);
-		set_legacy_time_ms(kBase + 1120);
-		view.displayModEncoderValuePopup(Kind::UnpatchedGlobal, UNPATCHED_PAN, -64, PatchSource::None,
-		                                 PatchSource::None);
-		scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), -64, PatchSource::None, PatchSource::None, 1120);
-		expect(spy.calls).to_equal(2); // legacy queued it (`hasPendingModEncoderValuePopup`), not drawn.
+		expect(scene.show(deluge::ui::scenes::spec::plugin_param(Kind::UnpatchedGlobal, UNPATCHED_PAN), -64,
+		                  PatchSource::None, PatchSource::None, 1120))
+		    .to_be_false();
 		expect(scene.has_pending()).to_be_true();
-		expect(std::string{scene.shown_value()}).to_equal(pan_first_value); // unchanged so far.
+		expect(std::string{scene.shown_value()}).to_equal("25"); // unchanged so far.
 
-		// --- t=+1200: comfortably past the throttle window (80ms since the last actual display at
-		//     +1100, past both 45ms and 45.44ms) -- the flush fires (port: inside `tick()`; legacy:
-		//     `flushPendingModEncoderValuePopup`, replayed here explicitly since nothing drives
-		//     legacy's `TimerName::MOD_ENCODER_POPUP_FLUSH` in this harness). -----------------------
-		set_legacy_time_ms(kBase + 1200);
-		view.flushPendingModEncoderValuePopup();
+		// --- t=+1200: past the throttle window (80ms since the last actual display at +1100) --
+		//     the flush fires inside `tick()`. ------------------------------------------------------
 		scene.tick(80);
-		expect(spy.calls).to_equal(3);
 		expect(scene.has_pending()).to_be_false();
-		expect(std::string{scene.shown_name()}).to_equal(spy.last_title);
-		expect(std::string{scene.shown_value()}).to_equal(spy.last_value);
-		expect(std::string{scene.shown_value()}).not_().to_equal(pan_first_value);
+		expect(std::string{scene.shown_name()}).to_equal("Pan");
+		expect(std::string{scene.shown_value()}).to_equal("-25");
 		expect(scene.remaining_ms()).to_equal(2000u);
 	});
+
 
 	it("expires on its own after a quiet tick and removes itself with Action::Kind::Remove, never Pop", _ {
 		ParamPopupScene& scene = param_popup_scene();

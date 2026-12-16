@@ -23,6 +23,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
@@ -193,9 +194,14 @@ inline std::string legacy_leds() {
 	std::string out;
 	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
 		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
-		// the indicator on and off.
+		// the indicator on and off. AFFECT ENTIRE, SESSION and CLIP blink on the shell under every root view the knobs
+		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the frozen frames
+		// do not hold.
+		const bool view_led =
+		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
+		    && getCurrentUI() != &shellHostUI;
 		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255
-		                      || (g_digest_shell_blinks && button
+		                      || ((g_digest_shell_blinks || view_led) && button
 		                          && deluge::gui::ui::shellRuntime().shell().led_blinking(
 		                              static_cast<deluge::ui::widgets::core::LedId>(*button)));
 		if (indicator_leds::ledStates[static_cast<int32_t>(led)] || blinking) {
@@ -211,7 +217,8 @@ inline std::string legacy_leds() {
 		}
 	}
 	for (int32_t m = 0; m < 8; ++m) {
-		add(indicator_leds::modLed[m], std::format("m{}", m));
+		add(indicator_leds::modLed[m], std::format("m{}", m),
+		    static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + m));
 	}
 	return out;
 }

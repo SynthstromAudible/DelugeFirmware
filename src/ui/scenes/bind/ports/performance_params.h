@@ -32,7 +32,7 @@ public:
 	[[nodiscard]] virtual std::string_view name(deluge::plugin::ParamId param) const = 0;
 	/// @brief Whether @p param is the song's stutter rate, quantized, with the knobs on the song.
 	[[nodiscard]] virtual bool quantized_stutter(deluge::plugin::ParamId param) const = 0;
-	/// @brief The number the FX display shows for @p param at @p knob_pos (`View::calculateKnobPosForDisplay`).
+	/// @brief The number the FX display shows for @p param at @p knob_pos (main's `View::calculateKnobPosForDisplay`).
 	[[nodiscard]] virtual int32_t display_value(deluge::plugin::ParamId param, int32_t knob_pos) const = 0;
 	/// @brief How many undos and redos the song has had: a change tells the view's columns to follow the song again.
 	[[nodiscard]] virtual uint32_t undo_generation() const = 0;

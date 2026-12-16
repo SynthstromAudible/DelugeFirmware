@@ -13,6 +13,8 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/view.h"
 #include "model/edits/param_address_for.h"
@@ -20,6 +22,8 @@
 #include "model/project_bridge/param_stack.h"
 #include "project/owner_key.h"
 #include "ui/scenes/services/mod_knobs.h"
+
+#include <array>
 
 namespace deluge::gui::shell_host {
 
@@ -179,8 +183,8 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 	knobs.set_focus(currentSong != nullptr ? knob_focus_from(*currentSong, timeline, owner)
 	                                       : deluge::ui::controls::KnobFocus{},
 	                false);
-	view.setModLedStates();
-	view.setKnobIndicatorLevels();
+	deluge::gui::ui::root_knobs::refresh_indicators();
+	deluge::gui::shell_host::rewrite_view_leds();
 	// A VU meter still showing in a session, arranger or performance sidebar redraws: affect-entire turned off, or a
 	// clip selected.
 	if (deluge::gui::ui::root_knobs::vu_cache().rendered && !rootUIIsClipMinderScreen()) {
@@ -193,6 +197,24 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 }
 
 } // namespace
+
+void rewrite_view_leds() {
+	deluge::gui::ui::sharedModKnobs().rewrite_leds(deluge::gui::ui::shellRuntime().nowMs());
+	resend_view_leds();
+}
+
+void resend_view_leds() {
+	using deluge::ui::shell::ButtonId;
+	using deluge::ui::widgets::core::LedId;
+	// The LEDs `setModLedStates` writes: AFFECT ENTIRE, CLIP, SESSION and the mod LEDs.
+	std::array<LedId, 3 + kNumModButtons> leds{static_cast<LedId>(ButtonId::AffectEntire),
+	                                           static_cast<LedId>(ButtonId::Clip),
+	                                           static_cast<LedId>(ButtonId::Session)};
+	for (int32_t i = 0; i < kNumModButtons; ++i) {
+		leds[3 + i] = static_cast<LedId>(static_cast<uint8_t>(ButtonId::Mod0) + i);
+	}
+	deluge::gui::ui::shellRuntime().shell().resend_leds(leds);
+}
 
 void focus_knobs_on(TimelineCounter* counter, bool send_midi_feedback) {
 	// A take the arrangement records is named by its session clip.
@@ -210,7 +232,7 @@ void release_knobs() {
 
 void set_mod_region(uint32_t pos, uint32_t length, std::optional<deluge::project::NoteRowAddress> row) {
 	deluge::gui::ui::sharedModKnobs().set_mod_region(pos, length, row);
-	view.setKnobIndicatorLevels();
+	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
 const deluge::ui::controls::KnobFocus& knob_focus() {

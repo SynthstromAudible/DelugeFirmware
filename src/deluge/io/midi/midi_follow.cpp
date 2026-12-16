@@ -16,13 +16,13 @@
  */
 
 #include "io/midi/midi_follow.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -41,6 +41,7 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
@@ -48,6 +49,7 @@
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
+#include "project/param_notices.h"
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
 #include "storage/flash_storage.h"
@@ -957,7 +959,10 @@ void MidiFollow::showWrittenParam(Clip* clip, const deluge::project::ParamAddres
 
 	// don't display popup if you're currently editing the same param
 	if (midiEngine.midiFollowDisplayParam && !editingParamInAutomationOrPerformanceView) {
-		view.displayModEncoderValuePopup(kind, id, newKnobPos);
+		if (const std::optional<deluge::project::PluginParam> param = deluge::bridge::pluginParamOf(kind, id)) {
+			deluge::project::post_followed_write({.param = *param, .knob_pos = newKnobPos});
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ParamAutomation);
+		}
 	}
 }
 

@@ -20,6 +20,7 @@
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/edit_keep_alive.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "effects/reverb_presets.h"
@@ -812,6 +813,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::project::edit_keep_alive().forget_all();
 		expect(deluge::gui::shell_host::knobs_on_current_song()).to_be_false();
 
+		setRootUILowLevel(&sessionView); // the rings are a root view's
 		deluge::gui::ui::root_knobs::refresh_indicators();
 		for (const uint8_t knob : {0, 1}) {
 			for (int32_t segment = 0; segment < 4; segment++) {
@@ -822,6 +824,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(panOn(elsewhere, elsewhere.clip->id())).to_equal(other_before);
 		deluge::ui::scenes::spec::make_current(f.song);
 		expect(panOn(f, f.clip->id())).to_equal(pan_before);
+		nullifyUIs();
 		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -1005,19 +1008,23 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 	it("shows no value popup for a root turn while a song loads, and still writes the turn", _ {
-		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
 		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		setRootUILowLevel(&sessionView);
+		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
+		popup.tick(0); // the tick after a show takes nothing off its lifetime
+		popup.tick(100'000); // whatever an earlier example left has run out
 		deluge::gui::ui::root_knobs::turn(0, 5);
-		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
+		expect(popup.remaining_ms()).not_().to_equal(uint32_t(0));
+		popup.tick(0);
+		popup.tick(100'000);
 
 		songLoader.setBrowserUp([] { return true; }); // the song load browser is up: `isLoadingSong`
 		const std::optional<int32_t> before = panOn(f, f.clip->id());
 		deluge::gui::ui::root_knobs::turn(0, 5);
-		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
+		expect(popup.remaining_ms()).to_equal(uint32_t(0));
 		expect(panOn(f, f.clip->id())).not_().to_equal(before);
 		songLoader.setBrowserUp(nullptr);
 		nullifyUIs();
@@ -1067,8 +1074,8 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		expect(view.potentiallyRenderVUMeter(image)).to_be_true();
-		expect(view.vuMeterRendered()).to_be_true();
+		expect(deluge::gui::ui::root_knobs::render_vu_meter(image)).to_be_true();
+		expect(deluge::gui::ui::root_knobs::vu_rendered()).to_be_true();
 		clearPendingUIRendering();
 		deluge::gui::ui::root_knobs::mod_button(1, true);
 		deluge::gui::ui::root_knobs::mod_button(1, false);

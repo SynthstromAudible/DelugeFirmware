@@ -3,6 +3,7 @@
 ///        `InstrumentClipMinder::buttonAction` and `selectEncoderAction`, which call them too, so the keyboard scene
 ///        and the legacy clip screens run one copy.
 
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
@@ -176,7 +177,7 @@ public:
 		int32_t new_cc = 0;
 		if (!select_held) {
 			new_cc = instrument->changeControlNumberForModKnob(offset, knob, instrument->modKnobMode);
-			view.setKnobIndicatorLevels();
+			deluge::gui::ui::root_knobs::refresh_indicators();
 		}
 		else {
 			const std::optional<int32_t> moved = deluge::edits::moveModKnobCCFor(

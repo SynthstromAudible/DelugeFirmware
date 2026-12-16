@@ -16,6 +16,7 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_view.h"
 
@@ -147,7 +148,7 @@ void graphics_routine_following(bool follow) {
 		shown_tempo = tempo;
 	}
 	deluge::gui::shell_host::updateCompressorLeds();
-	view.potentiallyRenderAndSendVUMeter();
+	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
 	send_tick_squares(follow);
 	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {

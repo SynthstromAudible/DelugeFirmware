@@ -174,8 +174,8 @@ bool SceneStack::replace_root(SceneId id) {
 	}
 	changed_ = true;
 
-	// Top first, so a scene saves before anything beneath it does -- the order `reset()` exits in. The notices' scenes
-	// stay, in order, to go back over the new root.
+	// Top first, so a scene saves before anything beneath it does -- the order `reset()` exits in. The popup layer --
+	// the notices' scenes and the slot's knob popup -- stays, in order, to go back over the new root.
 	std::array<Scene*, kStackDepth> kept{};
 	std::array<SceneId, kStackDepth> kept_ids{};
 	size_t n_kept = 0;
@@ -184,7 +184,7 @@ bool SceneStack::replace_root(SceneId id) {
 		const SceneId scene_id = ids_[i - 1];
 		stack_[i - 1] = nullptr;
 		ids_[i - 1] = SceneId{};
-		if (is_notice_scene(scene->kind())) {
+		if (on_popup_layer(*scene)) {
 			kept[n_kept] = scene;
 			kept_ids[n_kept] = scene_id;
 			++n_kept;

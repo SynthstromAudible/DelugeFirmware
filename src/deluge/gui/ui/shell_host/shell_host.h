@@ -188,6 +188,13 @@ void forgetPendingSongActions();
 [[nodiscard]] deluge::ui::scenes::bind::Indicators& indicators();
 /// @brief The gold knobs' centre holds, on the board's encoders.
 [[nodiscard]] deluge::ui::scenes::bind::KnobHolds& knob_holds();
+/// @brief The root view's answers for the AFFECT ENTIRE, CLIP and SESSION LEDs.
+[[nodiscard]] deluge::ui::scenes::bind::ViewLeds& view_leds();
+/// @brief Set the knobs' LEDs again, as main's `View::setModLedStates` call there did: the blinks they declare start
+///        their phase over (`ModKnobs::rewrite_leds`).
+void rewrite_view_leds();
+/// @brief Send the knobs' LEDs again on the next frame, whatever the shell last sent: legacy may have set them since.
+void resend_view_leds();
 
 /// @brief The host's ViewActions: each the call the legacy opener it names makes on the root view.
 [[nodiscard]] deluge::ui::scenes::bind::ViewActions& view_actions();
@@ -266,6 +273,11 @@ void forgetRootViewOpens();
 
 /// @brief The host's SessionMacros: the current song's eight macros, run as `View::activateMacro` runs them.
 [[nodiscard]] deluge::ui::scenes::bind::SessionMacros& session_macros();
+/// @brief Session macro @p y's pad as a macros column draws it with no slot selected (main's `View::renderMacros`).
+/// @param y    The macro's slot, one per row.
+/// @param held Whether its pad is down.
+/// @return The pad's colour.
+[[nodiscard]] RGB session_macro_pad(uint8_t y, bool held);
 /// @brief The keyboard's note-play port (`shell_host/clip_notes.cpp`).
 [[nodiscard]] deluge::ui::scenes::bind::ClipNotes& clip_notes();
 /// @brief The clip-screen edits (`shell_host/clip_edits.cpp`).

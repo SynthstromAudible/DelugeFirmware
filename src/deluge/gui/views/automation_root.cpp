@@ -19,6 +19,7 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/param_facts.h"
@@ -537,8 +538,8 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 	// The scene opens on the entry itself, as the root the switch opens.
 	scene().open_on(entry, [] { changeRootUI(&automationView); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
-		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
-		view.setModLedStates();
+		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` sets the LEDs on the entry.
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 }
 
@@ -615,7 +616,7 @@ void automation_leave_menu_view() {
 		swapOutRootUILowLevel(previous);
 	}
 	uiNeedsRendering(previous);
-	view.setKnobIndicatorLevels();
+	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
 void automation_menu_view_to_keyboard(::Clip& clip) {

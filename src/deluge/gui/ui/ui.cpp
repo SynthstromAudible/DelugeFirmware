@@ -220,6 +220,10 @@ RootUI* getRootUI() {
 	return (RootUI*)uiNavigationHierarchy[0];
 }
 
+RootUI* getRootViewIfAny() {
+	return numUIsOpen == 0 ? nullptr : uiNavigationHierarchy[0]->toRootUI();
+}
+
 bool currentUIIsClipMinderScreen() {
 	UI* currentUI = getCurrentUI();
 	return (currentUI != nullptr && (currentUI->toClipMinder() != nullptr));

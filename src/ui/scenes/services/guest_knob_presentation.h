@@ -57,6 +57,8 @@ public:
 	///        it is a timeline view.
 	void note_tails_changed() override;
 	/// @brief A popup that stays until a mod button's release cancels it (`display->popupText`).
+	/// @brief Ask the popup for its next frame (`ParamPopupScene::owe_frame`), for a show no `Result` carries.
+	void owe_frame() { popup_.owe_frame(); }
 	void popup_text(std::string_view text) override;
 	void notice_text(std::string_view text) override;
 	/// @brief A `Notification` notice, which the shell shows as its title-and-value popup.

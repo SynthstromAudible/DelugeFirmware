@@ -20,6 +20,7 @@
 ///        outside callers' members the scene cannot take.
 
 #include "gui/views/session_root.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/session/session_scene.h"
 
@@ -70,7 +71,7 @@ float shownTempo = 0;
 
 void SessionRootHooks::graphics_routine() {
 	deluge::gui::shell_host::updateCompressorLeds();
-	view.potentiallyRenderAndSendVUMeter();
+	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
 	// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
 	if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
 	    tempo != shownTempo) {

@@ -1260,16 +1260,21 @@ ActionResult ShellHostUI::exitUI() {
 	return ActionResult::ACTIONED_AND_CAUSED_CHANGE;
 }
 
+bool ShellHostUI::rootKeepsPopups() {
+	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
+	return runtime_.rootHost() != nullptr && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()
+	       && !scenes.empty() && scenes[0]->is_root();
+}
+
 void ShellHostUI::clearToRoot() {
 	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	if (runtime_.rootHost() != nullptr && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()
-	    && !scenes.empty() && scenes[0]->is_root()) {
-		// The notices' scenes stay over the root, which shows them now: a popup outlives the UI that raised it, as
-		// main's one display keeps it.
+	if (rootKeepsPopups()) {
+		// The notices' scenes and the knob popup stay over the root, which shows them now: a popup outlives the UI
+		// that raised it, as main's one display keeps it.
 		std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> guest{};
 		size_t count = 0;
 		for (size_t i = 1; i < scenes.size(); ++i) {
-			if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind())) {
+			if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind()) && !scenes[i]->in_popup_slot()) {
 				guest[count++] = scenes[i]->kind();
 			}
 		}
@@ -1340,9 +1345,10 @@ void ShellHostUI::closeGuest() {
 	discardShellDrumCreatorBeforeClose();
 	releaseShellSlicerBeforeClose();
 
-	// The knob popup still showing goes to legacy's display, then the guest's scenes go so the next open starts clean.
+	// The guest's own state goes, and a knob popup the root does not keep is handed off; then the guest's scenes go so
+	// the next open starts clean.
 	if (closeHook_ != nullptr) {
-		closeHook_(nowMs());
+		closeHook_(nowMs(), rootKeepsPopups());
 	}
 	// `closeUI` asks the closing UI whether it drew the pads (`closeUI` in `gui/ui/ui.cpp`), and the
 	// guest's emptied stack answers no, so the regions it answered for are handed back here, while

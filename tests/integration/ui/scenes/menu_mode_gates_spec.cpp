@@ -307,9 +307,9 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		static int closes = 0;
 		closes = 0;
 		const deluge::gui::ui::ShellHostUI::CloseHook saved = deluge::gui::ui::ShellHostUI::closeHook();
-		deluge::gui::ui::ShellHostUI::setCloseHook([](uint32_t now_ms) {
+		deluge::gui::ui::ShellHostUI::setCloseHook([](uint32_t now_ms, bool popups_stay) {
 			closes++;
-			deluge::gui::ui::handOffGuestOverlays(now_ms);
+			deluge::gui::ui::handOffGuestOverlays(now_ms, popups_stay);
 		});
 		// The BACK at the root closes the menu when it is routed; the long press then has nothing left to close.
 		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);

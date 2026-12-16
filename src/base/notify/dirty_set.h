@@ -26,6 +26,8 @@ enum class Dirty : uint8_t {
 	FillMode,           ///< fill was held or let go: a root that peeks fill notes draws its rows again
 	ClipNavigation,     ///< the song's clip scroll or zoom was put back (an undo's): a clip view takes it, sliding
 	ClipArming,         ///< a clip's arming changed: the arm flash starts or stops
+	ViewLeds,           ///< an undo or the transport changed what the view LEDs stand on: they are set again, their
+	                    ///< blink starting over; nothing is redrawn
 	Count
 };
 static_assert(std::to_underlying(Dirty::Count) <= 32);
