@@ -49,12 +49,12 @@ struct ClipRender : GlobalEffectableForClip {
 	using GlobalEffectableForClip::RenderAdjustments;
 };
 
-// An unpatched arp parameter as the arpeggiator reads it (ArpeggiatorSettings::updateParamsFromUnpatchedParamSet()),
+// An unpatched arp parameter as the arpeggiator reads it (ArpeggiatorSettings::updateParamsFromParamManager()),
 // for each the arpeggiator converts there.
 inline std::optional<int64_t> arp(ParamManager& params, int32_t p) {
 	namespace params_ = deluge::modulation::params;
 	ArpeggiatorSettings settings;
-	settings.updateParamsFromUnpatchedParamSet(params.getUnpatchedParamSet());
+	settings.updateParamsFromParamManager(&params);
 	switch (p) {
 	case params_::UNPATCHED_ARP_RHYTHM:
 		return settings.rhythm;
@@ -131,7 +131,8 @@ inline std::optional<int64_t> filter(GlobalEffectable& effectable, ParamManager&
 // - the filters' frequencies, resonances and morphs of a kit, an audio output or the song, as its filters are
 //   configured with them (GlobalEffectable::setupFilterSetConfig(), then FilterSet::lastConfig());
 // - anything's stutter rate, as a stutter plays at it (Stutterer::getStutterRate()), at the song's tempo.
-// The rest are converted inline in rendering, where a test can't reach, and are read as they're stored.
+// The rest are converted inline in rendering, where a test can't reach, and are read as rendering reads them: the
+// clip's value layered on its baseline (ParamManager::getUnpatchedValueForRender()).
 inline int64_t unpatched(Owner owner, ModControllable& controls, ParamManager& params, int32_t p) {
 	namespace params_ = deluge::modulation::params;
 	if (owner == Owner::SOUND || owner == Owner::KIT) {
@@ -164,7 +165,7 @@ inline int64_t unpatched(Owner owner, ModControllable& controls, ParamManager& p
 		return stutterer.getStutterRate(&params, currentSong->getInputTickMagnitude(),
 		                                playbackHandler.getTimePerInternalTickInverse());
 	}
-	return params.getUnpatchedParamSet()->getValue(p);
+	return params.getUnpatchedValueForRender(p);
 }
 
 // Which owns the unpatched parameter a model stack names: a sound's set is its own kind, the song's mod controls are

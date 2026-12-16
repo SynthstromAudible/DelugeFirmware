@@ -138,8 +138,6 @@ extern const std::array<const Chord, 10> otherChords;
 /// @brief A collection of chords
 class ChordList {
 public:
-	ChordList();
-
 	/**
 	 * @brief Get a voicing for a chord with a given index. If the voicingOffset for that Chord is out of bounds,
 	 * return the max or min voicing depending on the direction.
@@ -152,7 +150,8 @@ public:
 	void adjustChordRowOffset(int8_t offset);
 	void adjustVoicingOffset(int8_t chordNo, int8_t offset);
 
-	Chord chords[kUniqueChords];
+	/// The chord library is the same for every clip so it's one shared table
+	static const Chord chords[kUniqueChords];
 	int8_t voicingOffset[kUniqueChords] = {0};
 	uint8_t chordRowOffset = 0;
 

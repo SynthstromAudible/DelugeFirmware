@@ -44,8 +44,8 @@
 #define USB_PAUDIO_SUBFRAME_BYTES 4
 #define USB_PAUDIO_BIT_RESOLUTION 24
 #define USB_PAUDIO_BYTES_PER_FRAME (USB_PAUDIO_NUM_CHANNELS * USB_PAUDIO_SUBFRAME_BYTES)
-// 44.1 frames per 1ms frame on average. We never send more than 46 (see framesForNextPacket()), and allow the host up
-// to 48
+// 44.1 frames per 1ms frame on average. We only ever send 44 or 45 (see PacketPacer in usb_audio_dma.h), and allow
+// the host up to 48
 #define USB_PAUDIO_MAX_FRAMES_PER_PACKET 48
 #define USB_PAUDIO_MAX_PACKET_BYTES (USB_PAUDIO_MAX_FRAMES_PER_PACKET * USB_PAUDIO_BYTES_PER_FRAME)
 // The out stream's adaptive alternate setting (for hosts without implicit feedback, like Windows) gets a slightly
@@ -65,7 +65,8 @@
  * isochronous packet be over 1023 bytes. 8 channels of 45 frames in 4-byte subframes, like the stereo configuration's,
  * would be 1440 bytes, and packed 24-bit 1080 - neither's possible. So samples are 16-bit:
  * - To the host, 8 channels x 2 bytes x at most 45 frames: 720 bytes, 570us. 44.1kHz needs packets of 44 or 45, so
- *   framesForNextPacket() never sends more than 45, only speeding up on what would have been 44-frame packets
+ *   PacketPacer (usb_audio_dma.h) only ever sends 44 or 45. A 45-frame packet fills the endpoint's max packet size
+ *   exactly, so the controller commits it as soon as it's written, without the DMA's transfer end
  * - From the host, 4 channels x 2 bytes x 46 frames: 368 bytes, 294us (360 bytes, 288us, for the adaptive setting).
  *   A host following our clock through implicit feedback sends what we sent it, so 45 at most, and one sending at its
  *   own rate 44 or 45 - the 46th frame is only slack

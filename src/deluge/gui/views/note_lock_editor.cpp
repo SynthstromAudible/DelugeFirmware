@@ -300,7 +300,7 @@ HeldNoteLock NoteLockEditor::getHeldValue(ModelStackWithAutoParam* modelStack, i
 			return HeldNoteLock::LOCK;
 		}
 	}
-	*value = modelStack->autoParam->getValuePossiblyAtPos(view.modPos, modelStack);
+	*value = modelStack->paramCollection->getValueToShow(modelStack, static_cast<int32_t>(view.modPos));
 	return primary >= 0 ? HeldNoteLock::LOCK : HeldNoteLock::NO_NOTE;
 }
 

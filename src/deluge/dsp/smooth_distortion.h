@@ -84,22 +84,33 @@ template <typename T>
 	return z * (T{kC1} + z2 * (T{kC3} + z2 * kC5));
 }
 
+/// The output trim, in octaves down, for a drive d: kTrim1 d + kTrim2 d² + kTrim3 d³. It holds a normal level's
+/// loudness as the drive goes up, so the knob changes how dense the sound is, not how loud: fitted (within 0.4 dB) to
+/// the RMS of a sawtooth peaking at the unit, which without it came out up to 7.7 dB louder. Signals with more crest
+/// (chords) still come out a few dB louder at high drive and sines a few dB quieter, and anything quieter than normal
+/// is brought up, which is the compression saturation is
+constexpr float kTrim1 = 5.61f;
+constexpr float kTrim2 = -7.58f;
+constexpr float kTrim3 = 2.89f;
+
 /// What the knob sets: the gain into the curve and the scale out of it, both in q31 sample units
 struct Coefficients {
-	/// A sample times this is the curve's z (before clamping). The drive's gain over the ceiling, over kC1 so that
-	/// small signals come out with exactly the drive's gain
+	/// A sample times this is the curve's z (before clamping): the drive's gain over the ceiling, over kC1 so that
+	/// small signals come out with the drive's gain, before the trim
 	float inGain;
-	/// The ceiling: what the curve's ±1 comes out as, in q31 units
+	/// What the curve's ±1 comes out as, in q31 units: the ceiling, trimmed
 	float outScale;
 	bool operator==(const Coefficients&) const = default;
 };
 
-/// For a drive 0 to 1, and the q31 level normal signals peak at for this sound or clip. Small signals get the drive's
-/// gain; the ceiling goes from 2 units (so normal levels come out nearly clean at the bottom of the knob) to 1.
+/// For a drive 0 to 1, and the q31 level normal signals peak at for this sound or clip. The ceiling, where the curve
+/// flattens, goes from 2 units (so normal levels are nearly clean at the bottom of the knob) to 1, and the trim brings
+/// the result back down to a normal level's loudness.
 [[nodiscard]] inline Coefficients coefficients(float drive, float unit) {
 	const float gain = fast_exp2(kDriveOctaves * drive);
 	const float ceiling = unit * fast_exp2(1.f - drive);
-	return {gain / (kC1 * ceiling), ceiling};
+	const float trim = fast_exp2(-drive * (kTrim1 + drive * (kTrim2 + drive * kTrim3)));
+	return {gain / (kC1 * ceiling), ceiling * trim};
 }
 
 /// One sample, with the coefficients (and a voice's amplitude, multiplied into inGain) as they are at it

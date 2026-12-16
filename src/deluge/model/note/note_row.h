@@ -145,6 +145,9 @@ public:
 	bool muted;
 	bool mutedBeforeStemExport; // Used by stem export to restore previous state
 	bool exportStem;            // Used by stem export to flag if this note row should be exported
+	// values for whole row. Split from iterance to optimize padding
+	uint8_t probabilityValue;
+	uint8_t fillValue;
 
 	int32_t loopLengthIfIndependent; // 0 means obeying parent
 	int32_t lastProcessedPosIfIndependent;
@@ -161,10 +164,7 @@ public:
 	Drum* drum;
 	DrumName* firstOldDrumName;
 	NoteVector notes;
-	// values for whole row
-	uint8_t probabilityValue;
-	Iterance iteranceValue;
-	uint8_t fillValue;
+	Iterance iteranceValue; // value for whole row
 	// These are deprecated, and only used during loading for compatibility with old song files
 	LearnedMIDI muteMIDICommand;
 	LearnedMIDI midiInput;
@@ -182,6 +182,16 @@ public:
 	/// This is always stored in "forward time", so even when playback is reversed this can only be meaningfully be
 	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
 	uint32_t ignoreNoteOnsBefore_;
+
+	/// The note being recorded on this row, from its note on until its note off (InstrumentClip::recordNoteOn() and
+	/// recordNoteOff()): where it was added, a tick long, or -1, and how many ticks after the pad was pressed the row
+	/// reaches its note on, in the direction the row plays (negative if quantizing placed it before the press), the
+	/// song's swung tick count as the pad was pressed, and whether it was added playing in reverse. Its note off ends
+	/// it, overwriting the notes it was held across.
+	int32_t recordingNotePos_;
+	int32_t recordingNoteDelay_;
+	int64_t recordingNotePressedTick_;
+	bool recordingNoteReversed_;
 
 	int32_t getDefaultProbability();
 	Iterance getDefaultIterance();
@@ -208,6 +218,8 @@ public:
 	void trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack, Action* action);
 	void trimNoteDataToNewClipLength(uint32_t newLength, InstrumentClip* clip, Action* action, int32_t noteRowId);
 	void recordNoteOff(uint32_t pos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	bool endRecordingNote(int32_t noteOffPos, ModelStackWithNoteRow* modelStack, Action* action, int32_t velocity);
+	void makeRoomToRecordAt(int32_t pos, int32_t effectiveLength, bool startsAtItsEnd);
 	int8_t getColourOffset(InstrumentClip* clip);
 	void rememberDrumName();
 	void shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStack, bool shiftAutomation,
@@ -275,6 +287,14 @@ private:
 	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,
 	              uint8_t image[][3], uint8_t occupancyMask[]);
+	int32_t ticksTilIndependentEnd(int32_t effectiveCurrentPos, bool playingReversedNow) const;
+	int32_t processNotes(ModelStackWithNoteRow* modelStack, int32_t effectiveCurrentPos, int32_t effectiveForwardPos,
+	                     int32_t effectiveLength, bool playingReversedNow, PendingNoteOnList* pendingNoteOnList);
+	int32_t ticksTilPlayingNoteEnds(int32_t effectiveCurrentPos, int32_t effectiveLength, bool playingReversedNow,
+	                                Note** playingNote);
+	bool droneMustRetrigger(InstrumentClip* clip);
+	void endPingpongRecordingNote(int32_t i, int32_t noteOffPos, int64_t heldTicks, ModelStackWithNoteRow* modelStack,
+	                              int32_t velocity);
 	int32_t ignoreUntil{0};
 	int32_t ignoredTicks{0};
 };

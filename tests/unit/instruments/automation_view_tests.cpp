@@ -168,7 +168,7 @@ public:
 		automationView.interpolation = FlashStorage::automationInterpolate;
 		automationView.onArrangerView = false;
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	ParamEditor(const ParamEditor&) = delete;
 	ParamEditor& operator=(const ParamEditor&) = delete;
@@ -536,7 +536,7 @@ TEST(AutomationViewTests, ShiftingMovesOnlyTheShownParametersAutomation) {
 	AutoParam* hpf = editor.other(params::Kind::PATCHED, params::LOCAL_HPF_FREQ);
 	CHECK(hpf->setNodeAtPos(0, 0, false) >= 0);
 	CHECK(hpf->setNodeAtPos(96, 1 << 30, false) >= 0);
-	const int32_t hpf_before = hpf->getValueAtPos(100, nullptr);
+	const int32_t hpf_before = hpf->getValueAtPos(100, world.synth_clip->loopLength);
 	const std::array<int32_t, kDisplayWidth> before = editor.steps();
 	press(button::Y_ENC);
 	automationView.horizontalEncoderAction(1);
@@ -546,7 +546,7 @@ TEST(AutomationViewTests, ShiftingMovesOnlyTheShownParametersAutomation) {
 	for (int32_t x = 0; x < kDisplayWidth; ++x) {
 		LONGS_EQUAL(before.at((x + kDisplayWidth - 1) % kDisplayWidth), after.at(x));
 	}
-	LONGS_EQUAL(hpf_before, hpf->getValueAtPos(100, nullptr));
+	LONGS_EQUAL(hpf_before, hpf->getValueAtPos(100, world.synth_clip->loopLength));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
@@ -642,10 +642,11 @@ TEST(AutomationViewTests, LearnAndTheHorizontalEncodersPressCopyAndPasteAutomati
 
 // Deleting ------------------------------------------------------------------------------------------------------------
 
-// Shift and a gold knob's press delete the shown parameter's automation, leaving it at the last pad's value.
+// Shift and a gold knob's press delete the shown parameter's automation, leaving it at the clip value under it.
 TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 	Instruments world;
 	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.at(0);
 	tap(1, 2);
 	tap(6, 5);
 	const bool was_automated = editor.automated();
@@ -656,7 +657,7 @@ TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 
 	CHECK(was_automated);
 	CHECK_FALSE(editor.automated());
-	LONGS_EQUAL(kRowValues[5], editor.at(0));
+	LONGS_EQUAL(clip_value, editor.at(0));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
@@ -664,6 +665,7 @@ TEST(AutomationViewTests, ShiftAndAGoldKnobsPressDeleteAutomation) {
 TEST(AutomationViewTests, TheHorizontalEncoderAndBackDeleteAutomation) {
 	Instruments world;
 	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.at(0);
 	tap(1, 2);
 	tap(6, 5);
 	press(button::X_ENC);
@@ -672,7 +674,7 @@ TEST(AutomationViewTests, TheHorizontalEncoderAndBackDeleteAutomation) {
 	release(button::X_ENC);
 
 	CHECK_FALSE(editor.automated());
-	LONGS_EQUAL(kRowValues[5], editor.at(0));
+	LONGS_EQUAL(clip_value, editor.at(0));
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
 }
 
@@ -891,7 +893,7 @@ public:
 	~ClipViewWithAutomation() {
 		view.setActiveModControllableTimelineCounter(nullptr);
 		world_.song->setCurrentClip(nullptr);
-		showNoUI();
+		firmware_host::showNoUI();
 	}
 	ClipViewWithAutomation(const ClipViewWithAutomation&) = delete;
 	ClipViewWithAutomation& operator=(const ClipViewWithAutomation&) = delete;
@@ -1065,7 +1067,7 @@ TEST(AutomationViewTests, AutomationDrawnInTheViewSurvivesTheClipViewAndASave) {
 	loaded->~Song();
 	delugeDealloc(loaded);
 	world.song->setCurrentClip(nullptr);
-	showNoUI();
+	firmware_host::showNoUI();
 
 	CHECK(opened_overview);
 	CHECK(drawn.at(0) < drawn.at(15));
@@ -1182,6 +1184,119 @@ TEST(AutomationViewTests, APageCopiedPastesOntoAnother) {
 	CHECK(first_page == editor.steps(192));
 	CHECK(first_page == editor.steps());
 	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// A row made longer than its clip lets the editor scroll to a page past the clip's end, which it greys. Automation
+// pasted there has nowhere in the clip to go, so the editor says it can't paste and pastes nothing, leaving no node
+// past the clip's end for the next pad pressed to find ("iiii", AutoParam::homogenizeRegion()). The clip is 15 steps
+// long, so that page starts a step past its end. The nodes are checked before that pad is pressed, so a failure leaves
+// no pad held for the next test.
+TEST(AutomationViewTests, PastingOnAPagePastTheClipsEndPastesNothing) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, 180);
+	for (int32_t x = 0; x < 15; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	// To the clip view, where an audition pad held and the horizontal encoder turned make its row two steps longer
+	// than the clip (InstrumentClipView::editNoteRowLength()), and back to the automation view's overview.
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	const bool in_clip_view = deluge::gui::getRootUI() == &instrumentClipView;
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 127);
+	instrumentClipView.horizontalEncoderAction(2);
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 0);
+	finishAnimations();
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	tap(kLpfPad[0], kLpfPad[1]);
+	const bool in_editor = automationView.inAutomationEditor();
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	scroll(1);
+	const int32_t page_start = world.song->xScroll[NAVIGATION_CLIP];
+	firmware_host::popupTextShown().clear();
+	press(button::SHIFT);
+	press(button::LEARN);
+	automationView.modEncoderButtonAction(0, true);
+	automationView.modEncoderButtonAction(0, false);
+	release(button::LEARN);
+	release(button::SHIFT);
+	const AutoParam* lpf = editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	int32_t last_node = -1;
+	for (int32_t i = 0; i < lpf->nodeCount(); ++i) {
+		last_node = std::max(last_node, lpf->nodeAt(i)->pos);
+	}
+	CHECK(in_clip_view);
+	CHECK(in_editor);
+	LONGS_EQUAL(192, page_start);
+	CHECK(last_node < 180);
+	CHECK(before == editor.steps());
+	STRCMP_EQUAL("Can't paste automation", firmware_host::popupTextShown().c_str());
+	scroll(-1);
+	tap(2, 5);
+
+	LONGS_EQUAL(kRowValues[5], editor.at(24));
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+}
+
+// The clip view scrolls past the clip's end too, to a longer row's. Learn and a gold knob's press, with shift, paste
+// there the automation the gold knob's parameter had copied, and as in the editor, nothing lands in the clip: the
+// clip view says it can't paste and pastes nothing. The gold knobs are on LPF resonance and frequency (mode 1).
+TEST(AutomationViewTests, PastingInTheClipViewOnAPagePastTheClipsEndPastesNothing) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, 180);
+	for (int32_t x = 0; x < 15; ++x) {
+		tap(x, x % kDisplayHeight);
+	}
+	press(button::CLIP_VIEW);
+	release(button::CLIP_VIEW);
+	finishAnimations();
+	const bool in_clip_view = deluge::gui::getRootUI() == &instrumentClipView;
+	*world.synth->getModKnobMode() = 1;
+	press(button::LEARN);
+	instrumentClipView.modEncoderButtonAction(1, true);
+	instrumentClipView.modEncoderButtonAction(1, false);
+	release(button::LEARN);
+	const bool copied = instrumentClipView.copiedParamAutomation.nodes != nullptr;
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 127);
+	instrumentClipView.horizontalEncoderAction(2);
+	instrumentClipView.padAction(kDisplayWidth + 1, 3, 0);
+	finishAnimations();
+	const std::array<int32_t, kDisplayWidth> before = editor.steps();
+	instrumentClipView.horizontalEncoderAction(1);
+	finishAnimations();
+	const int32_t page_start = world.song->xScroll[NAVIGATION_CLIP];
+	firmware_host::popupTextShown().clear();
+	press(button::SHIFT);
+	press(button::LEARN);
+	instrumentClipView.modEncoderButtonAction(1, true);
+	instrumentClipView.modEncoderButtonAction(1, false);
+	release(button::LEARN);
+	release(button::SHIFT);
+	const AutoParam* lpf = editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	int32_t last_node = -1;
+	for (int32_t i = 0; i < lpf->nodeCount(); ++i) {
+		last_node = std::max(last_node, lpf->nodeAt(i)->pos);
+	}
+	const std::array<int32_t, kDisplayWidth> after = editor.steps();
+	const std::string popup = firmware_host::popupTextShown();
+	// The clip view's copy outlives the clip it came from, until the next copy.
+	if (instrumentClipView.copiedParamAutomation.nodes != nullptr) {
+		delugeDealloc(instrumentClipView.copiedParamAutomation.nodes);
+		instrumentClipView.copiedParamAutomation = {};
+	}
+
+	CHECK(in_clip_view);
+	CHECK(copied);
+	LONGS_EQUAL(192, page_start);
+	CHECK(last_node < 180);
+	CHECK(before == after);
+	STRCMP_EQUAL("Can't paste automation", popup.c_str());
 }
 
 // Back undoes each of the editor's edits in turn, a pad, a long press, a pad's gold knob turn and a deletion, each
@@ -1303,7 +1418,7 @@ public:
 		playbackHandler.setupPlaybackUsingInternalClock();
 	}
 	~Playback() {
-		playbackHandler.endPlayback();
+		stop();
 		playbackHandler.midiOutClockEnabled = midi_clock_;
 		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 	}
@@ -1343,6 +1458,24 @@ public:
 			tickSamples(static_cast<int32_t>(window));
 			AudioEngine::audioSampleTimer += window;
 		}
+	}
+	// The play button pressed again: playback ends (PlaybackHandler::endPlayback()).
+	void stop() {
+		if (!stopped_) {
+			playbackHandler.endPlayback();
+			stopped_ = true;
+		}
+	}
+	// What the UI timer does if it's due, as it is once a parameter of the knobs' has changed: it shows the value in
+	// the automation editor, and is done (UITimerManager::routine(), TimerName::DISPLAY_AUTOMATION). Whether it was.
+	static bool runAutomationTimer() {
+		view.handleParamAutomationNotice();
+		if (!uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
+			return false;
+		}
+		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		automationView.displayAutomation();
+		return true;
 	}
 	// What the UI timer does once the automation playing has changed a parameter of the knobs': it shows the value
 	// in the automation editor (UITimerManager::routine(), TimerName::DISPLAY_AUTOMATION).
@@ -1389,6 +1522,7 @@ private:
 	Instruments& world_;
 	Clip* clip_;
 	bool midi_clock_;
+	bool stopped_ = false;
 };
 // The samples a tick takes at the Instruments' tempo, and a step's.
 constexpr uint32_t kSamplesPerTick = 2205;
@@ -1424,6 +1558,72 @@ TEST(AutomationViewTests, PlaybackPlaysEachDrawnStep) {
 	}
 	// Each step after the first changes the parameter, which the UI timer then shows.
 	CHECK(shown_due[1]);
+}
+
+// Playback stopped on a step whose value hasn't changed since the UI timer last showed it: the editor shows the clip
+// value again, on the display and the gold knobs' indicators, as when playback hasn't begun, not the value last played
+// (issue #5460). Nothing playing changes a parameter there, so the UI timer isn't due to show it.
+TEST(AutomationViewTests, StoppingPlaybackShowsTheClipValueAgain) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.now();
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, 0);
+	}
+	int32_t played = -1;
+	bool shown_while_playing = false;
+	bool due_after_stopping = true;
+	std::string stopped;
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play((5 * kSamplesPerStep) + (kSamplesPerStep / 2));
+		played = editor.now();
+		shown_while_playing = Playback::runAutomationTimer();
+		playback.stop();
+		due_after_stopping = Playback::runAutomationTimer();
+		stopped = misrendered({}, {});
+	}
+
+	CHECK(clip_value != 0);
+	LONGS_EQUAL(0, played);
+	CHECK(shown_while_playing);
+	CHECK(!due_after_stopping);
+	STRCMP_EQUAL("", stopped.c_str());
+}
+
+// Playback started on a step whose value the sound already has, e.g. as the last stop left it: the editor shows the
+// value playing, as anywhere else, though nothing playing changes a parameter there to make the UI timer due.
+TEST(AutomationViewTests, StartingPlaybackShowsTheValuePlaying) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
+	const int32_t clip_value = editor.now();
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		tap(x, 0);
+	}
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play(kSamplesPerStep / 2);
+		Playback::runAutomationTimer();
+	}
+	Playback::runAutomationTimer();
+	const std::string stopped = misrendered({}, {});
+	int32_t played = -1;
+	std::string playing;
+	{
+		Playback playback(world);
+		playback.play(1);
+		playback.play(kSamplesPerStep / 2);
+		played = editor.now();
+		Playback::runAutomationTimer();
+		playing = misrendered({}, {});
+	}
+
+	CHECK(clip_value != 0);
+	STRCMP_EQUAL("", stopped.c_str());
+	LONGS_EQUAL(0, played);
+	STRCMP_EQUAL("", playing.c_str());
 }
 
 // Played back, a long press's ramp, drawn with interpolation on, rises smoothly through each step, at each step's start

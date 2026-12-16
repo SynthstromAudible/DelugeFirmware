@@ -2427,6 +2427,8 @@ AudioFileHolder* SoundEditor::getCurrentAudioFileHolder() {
 }
 
 ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
+	// Song-level menus need no clip, and the song may have none selected, e.g. after deleting it, so look one up only
+	// in a clip's view.
 	if (!rootUIIsClipMinderScreen()) {
 		return currentSong->setupModelStackWithSongAsTimelineCounter(memory);
 	}
@@ -2445,7 +2447,14 @@ ModelStackWithThreeMainThings* SoundEditor::getCurrentModelStack(void* memory) {
 			}
 		}
 	}
-	return modelStack->addOtherTwoThingsButNoNoteRow(currentModControllable, currentParamManager);
+	// currentModControllable is audio-only and stays null for MIDI/CV menus.
+	// Their parameter model stack still needs the actual output owner.
+	ModControllable* owner = currentModControllable;
+	if (owner == nullptr && clip != nullptr && clip->type == ClipType::INSTRUMENT
+	    && currentParamManager == &clip->paramManager) {
+		owner = clip->output->toModControllable();
+	}
+	return modelStack->addOtherTwoThingsButNoNoteRow(owner, currentParamManager);
 }
 
 void SoundEditor::mpeZonesPotentiallyUpdated() {
