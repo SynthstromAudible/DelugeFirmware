@@ -44,6 +44,7 @@ namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
 using deluge::model::EffectsOwner;
 using deluge::serialization::Value;
+using Q31 = deluge::dsp::Q<31>;
 
 namespace {
 
@@ -78,12 +79,18 @@ std::vector<SettingCase> settingCases() {
 	    {"sidechain/syncType", Value::make_integer(19), [](E& e) { e.sidechain.sync_type = SyncType::Dotted; }},
 	    {"sidechain/syncLevel", Value::make_integer(3),
 	     [](E& e) { e.sidechain.sync_level = deluge::plugin::sync_level_from_index(3); }},
-	    {"audioCompressor/attack", Value::make_integer(9 << 24), [](E& e) { e.compressor.attack = 9 << 24; }},
-	    {"audioCompressor/release", Value::make_integer(10 << 24), [](E& e) { e.compressor.release = 10 << 24; }},
-	    {"audioCompressor/thresh", Value::make_integer(11 << 24), [](E& e) { e.compressor.threshold = 11 << 24; }},
-	    {"audioCompressor/ratio", Value::make_integer(12 << 24), [](E& e) { e.compressor.ratio = 12 << 24; }},
-	    {"audioCompressor/compHPF", Value::make_integer(13 << 24), [](E& e) { e.compressor.sidechain_hpf = 13 << 24; }},
-	    {"audioCompressor/compBlend", Value::make_integer(14 << 24), [](E& e) { e.compressor.blend = 14 << 24; }},
+	    {"audioCompressor/attack", Value::make_integer(9 << 24),
+	     [](E& e) { e.compressor.attack = Q31::from_raw(9 << 24); }},
+	    {"audioCompressor/release", Value::make_integer(10 << 24),
+	     [](E& e) { e.compressor.release = Q31::from_raw(10 << 24); }},
+	    {"audioCompressor/thresh", Value::make_integer(11 << 24),
+	     [](E& e) { e.compressor.threshold = Q31::from_raw(11 << 24); }},
+	    {"audioCompressor/ratio", Value::make_integer(12 << 24),
+	     [](E& e) { e.compressor.ratio = Q31::from_raw(12 << 24); }},
+	    {"audioCompressor/compHPF", Value::make_integer(13 << 24),
+	     [](E& e) { e.compressor.sidechain_hpf = Q31::from_raw(13 << 24); }},
+	    {"audioCompressor/compBlend", Value::make_integer(14 << 24),
+	     [](E& e) { e.compressor.blend = Q31::from_raw(14 << 24); }},
 	    {"stutter/quantized", Value::make_integer(0), [](E& e) { e.stutter.quantized = false; }},
 	    {"stutter/reverse", Value::make_integer(1), [](E& e) { e.stutter.reversed = true; }},
 	    {"stutter/pingPong", Value::make_integer(1), [](E& e) { e.stutter.ping_pong = true; }},

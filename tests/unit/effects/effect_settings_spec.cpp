@@ -1,3 +1,4 @@
+#include "dsp/core/fixed_point.h"
 #include "effects/settings.h"
 #include "support/printers/value_printer.h"
 
@@ -21,7 +22,7 @@ EffectStates busy() {
 	           .type = DelayType::Analog,
 	           .sync_type = deluge::plugin::SyncType::Triplet,
 	           .sync_level = deluge::plugin::SyncLevel::Eighth};
-	s.compressor.threshold = 3 << 24;
+	s.compressor.threshold = deluge::dsp::Q<31>::from_raw(3 << 24);
 	return s;
 }
 
@@ -39,6 +40,17 @@ std::string firstUncheckedAnswer(const EffectStates& states) {
 
 // clang-format off
 describe effect_settings("the effects' settings in an Edit's form", ${
+	it("starts the compressor at its Q31 defaults", _ {
+		using Q31 = deluge::dsp::Q<31>;
+		const CompressorState c{};
+		expect(c.attack).to_equal(Q31::from_raw(5 << 24));
+		expect(c.release).to_equal(Q31::from_raw(5 << 24));
+		expect(c.threshold).to_equal(Q31::from_raw(0));
+		expect(c.ratio).to_equal(Q31::from_raw(64 << 24));
+		expect(c.sidechain_hpf).to_equal(Q31::from_raw(0));
+		expect(c.blend).to_equal(Q31::max());
+	});
+
 	it("answers every row with a value the schema allows", _ {
 		expect(firstUncheckedAnswer(EffectStates{})).to_equal(std::string{});
 		expect(firstUncheckedAnswer(busy())).to_equal(std::string{});

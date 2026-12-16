@@ -125,22 +125,22 @@ void read_compressor(const Value& compressor, CompressorState& state) {
 	}
 	for (const auto& [key, value] : compressor.entries()) {
 		if (key == "attack") {
-			state.attack = int_or_zero(value);
+			state.attack = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "release") {
-			state.release = int_or_zero(value);
+			state.release = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "thresh") {
-			state.threshold = int_or_zero(value);
+			state.threshold = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "ratio") {
-			state.ratio = int_or_zero(value);
+			state.ratio = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "compHPF") {
-			state.sidechain_hpf = int_or_zero(value);
+			state.sidechain_hpf = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "compBlend") {
-			state.blend = int_or_zero(value);
+			state.blend = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 	}
 }
@@ -204,12 +204,13 @@ std::optional<Value> encode_entry(const EffectStates& states, std::string_view k
 	}
 	if (key == "audioCompressor") {
 		auto compressor = Value::make_map();
-		compressor.set("attack", number(states.compressor.attack));
-		compressor.set("release", number(states.compressor.release));
-		compressor.set("thresh", number(compressor_threshold.value_or(states.compressor.threshold)));
-		compressor.set("ratio", number(states.compressor.ratio));
-		compressor.set("compHPF", number(states.compressor.sidechain_hpf));
-		compressor.set("compBlend", number(states.compressor.blend));
+		compressor.set("attack", number(states.compressor.attack.raw()));   // a stored word
+		compressor.set("release", number(states.compressor.release.raw())); // a stored word
+		// a stored word
+		compressor.set("thresh", number(compressor_threshold.value_or(states.compressor.threshold.raw())));
+		compressor.set("ratio", number(states.compressor.ratio.raw()));           // a stored word
+		compressor.set("compHPF", number(states.compressor.sidechain_hpf.raw())); // a stored word
+		compressor.set("compBlend", number(states.compressor.blend.raw()));       // a stored word
 		return compressor;
 	}
 	if (key == "stutter") {

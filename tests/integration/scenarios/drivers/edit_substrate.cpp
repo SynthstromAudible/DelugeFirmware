@@ -842,7 +842,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	(void)sound.getOrCreateFirstRange(0); // a range the runtime holds and the record has recorded
 	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
-	    12345; // the sound's effects come with it
+	    deluge::dsp::Q<31>::from_raw(12345); // the sound's effects come with it
 	// A square oscillator keeps its range for a switch back: the recall holds it
 	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
 	ctx.song.addOutput(synth);
@@ -850,7 +850,8 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	    synth->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
 	check(record == &sound.state() && record->recall.slots[0].ranges.data() == buffer,
 	      "handover: adoption moves the sound's own state into its record");
-	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold == 12345,
+	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold
+	          == deluge::dsp::Q<31>::from_raw(12345),
 	      "handover: the record holds the sound's effects");
 	const deluge::synth::SourceRange* held = record->recall.slots[0].ranges.data();
 	ctx.song.deleteOutputThatIsInMainList(synth, false); // a bare synth: nothing auditions it
@@ -863,16 +864,20 @@ void testHeldStateStaysWhole(deluge::edits::Context& ctx) {
 	ParamManagerForTimeline params;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &params);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
-	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold = 23456;
+	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
+	    deluge::dsp::Q<31>::from_raw(23456);
 	ctx.song.addOutput(synth);
 	const deluge::project::Shared<deluge::project::DocOutput> held =
 	    ctx.song.project.output_structure.version(*synth->id()); // what an undo step holds
 	ctx.song.deleteOutputThatIsInMainList(synth, false);
 	const deluge::instruments::classic::SoundState* kept =
 	    held && held->instrument ? held->instrument->state.as<deluge::instruments::classic::DelugeSynth>() : nullptr;
-	check(kept != nullptr && deluge::instruments::classic::sound_effects(*kept).compressor.threshold == 23456,
+	check(kept != nullptr
+	          && deluge::instruments::classic::sound_effects(*kept).compressor.threshold
+	                 == deluge::dsp::Q<31>::from_raw(23456),
 	      "handover: a held record keeps its state as its track goes");
-	check(deluge::instruments::classic::sound_effects(sound.state()).compressor.threshold == 23456,
+	check(deluge::instruments::classic::sound_effects(sound.state()).compressor.threshold
+	          == deluge::dsp::Q<31>::from_raw(23456),
 	      "handover: the sound gets its state back from a held record");
 }
 
@@ -1718,7 +1723,7 @@ void testSaveLeavesRecordsCoherent(deluge::edits::Context& ctx) {
 	ctx.song.addOutput(synth);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
 	sound.core().compressor().dsp().set_threshold(
-	    deluge::dsp::Q<31>::from_raw(sound.effects().compressor.threshold + (123 << 16)));
+	    deluge::dsp::Q<31>::from_raw(sound.effects().compressor.threshold.raw() + (123 << 16)));
 	const deluge::instruments::classic::SoundState before = sound.state();
 	ValueSerializer writer(ValueSerializer::Writes::ITEMS);
 	{

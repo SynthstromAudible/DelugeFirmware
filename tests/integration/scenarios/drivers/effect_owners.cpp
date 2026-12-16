@@ -69,7 +69,7 @@ void checkOwner(deluge::model::LaneOwner owner, const char* name) {
 	deluge::edits::changeEffect(owner, "lpfMode", Value::make_text("SVF_Band"));
 	const deluge::effects::EffectStates& record = deluge::model::effects_owner_of(owner)->effects();
 	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::Eighth && record.sidechain.release == 4242
-	          && record.compressor.ratio == (7 << 24) && record.stutter.reversed
+	          && record.compressor.ratio == deluge::dsp::Q<31>::from_raw(7 << 24) && record.stutter.reversed
 	          && record.filter.lpf_mode == LpfMode::SvfBand,
 	      name);
 	check(deluge::model::effects_owner_of(owner)->binding->renderEffects() == record, name);
@@ -106,8 +106,8 @@ struct Expected {
 /// @p owner's effects and view now.
 Expected stateOf(deluge::model::LaneOwner owner) {
 	const deluge::effects::EffectStates& state = deluge::model::effects_owner_of(owner)->effects();
-	return {state.compressor.threshold,
-	        state.compressor.attack,
+	return {state.compressor.threshold.raw(),
+	        state.compressor.attack.raw(),
 	        static_cast<int32_t>(state.sidechain.sync_level),
 	        static_cast<int32_t>(state.mod_fx.type),
 	        static_cast<int32_t>(deluge::model::effects_owner_of(owner)->view->modFXParam()),

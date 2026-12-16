@@ -263,7 +263,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		       time_effect_gestures(*f.song, &f.song->live.master_channel, "audioCompressor/ratio", low, high));
 		report("kit-chain", kKitDrums, "audioCompressor/ratio",
 		       time_effect_gestures(*f.song, static_cast<Kit*>(f.instrument), "audioCompressor/ratio", low, high));
-		expect(f.song->live.master_channel.binding().effects().compressor.ratio).to_satisfy([](auto ratio) {
+		expect(f.song->live.master_channel.binding().effects().compressor.ratio.raw()).to_satisfy([](auto ratio) {
 			return ratio == (96 << 24) || ratio == (64 << 24);
 		});
 	});

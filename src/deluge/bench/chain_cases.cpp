@@ -57,12 +57,13 @@ effects::EffectStates chain_settings() {
 	           .type = effects::DelayType::Digital,
 	           .sync_type = plugin::SyncType::Even,
 	           .sync_level = plugin::SyncLevel::None};
-	s.compressor = {.attack = 10 << 24,
-	                .release = 20 << 24,
-	                .threshold = 0x30000000,
-	                .ratio = 64 << 24,
-	                .sidechain_hpf = 0,
-	                .blend = 0x7FFFFFFF};
+	// the bench case's compressor, as stored words
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(10 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(20 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(0x30000000),
+	                .ratio = deluge::dsp::Q<31>::from_raw(64 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(0),
+	                .blend = deluge::dsp::Q<31>::from_raw(0x7FFFFFFF)};
 	return s;
 }
 

@@ -648,13 +648,9 @@ namespace {
 
 /// The compressor setting's stored value, by its path.
 int32_t comp_value(std::string_view path, const effects::EffectStates& fx) {
-	const effects::CompressorState& c = fx.compressor;
-	return path == "audioCompressor/thresh"    ? c.threshold
-	       : path == "audioCompressor/ratio"   ? c.ratio
-	       : path == "audioCompressor/attack"  ? c.attack
-	       : path == "audioCompressor/release" ? c.release
-	       : path == "audioCompressor/compHPF" ? c.sidechain_hpf
-	                                           : c.blend;
+	const std::string_view word = path.substr(path.find('/') + 1);
+	return effects::compressor_knob(fx.compressor, word)
+	    .raw(); // a setting's word: the knob's position is its high byte
 }
 
 } // namespace

@@ -190,7 +190,7 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	fx.stutter.use_song_stutter = false;
 	fx.filter.lpf_mode = effects::LpfMode::Off;
 	fx.mod_fx.type = effects::ModFxType::Chorus;
-	fx.compressor.ratio = 7 << 24;
+	fx.compressor.ratio = deluge::dsp::Q<31>::from_raw(7 << 24);
 	states.emplace_back("non-zero", nonzero);
 	return states;
 }

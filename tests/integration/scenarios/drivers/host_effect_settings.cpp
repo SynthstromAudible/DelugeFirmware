@@ -268,7 +268,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	for (const HostOwner& owner : edited) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, song);
 		if (owner.address.kind == ChainAddress::Kind::OUTPUT && runtime.has_value()) {
-			const int32_t setting = runtime->effects().compressor.threshold;
+			const int32_t setting = runtime->effects().compressor.threshold.raw();
 			runtime->core->compressor().dsp().set_threshold(
 			    deluge::dsp::Q<31>::from_raw(setting == 0x40000000 ? 0x20000000 : 0x40000000));
 			thresholds.emplace_back(owner, setting);
@@ -284,7 +284,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 			fail(owner, "round trip", Value::make_text("-"), "gone after the reload");
 		}
 		else if (runtime->effects().filter.lpf_mode != LpfMode::SvfNotch
-		         || runtime->effects().compressor.attack != kAttack) {
+		         || runtime->effects().compressor.attack.raw() != kAttack) {
 			fail(owner, "round trip", Value::make_text("-"), "a change did not survive the reload");
 		}
 		else {
@@ -293,7 +293,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	}
 	for (const auto& [owner, setting] : thresholds) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, *reloaded);
-		if (!runtime || runtime->effects().compressor.threshold != setting) {
+		if (!runtime || runtime->effects().compressor.threshold.raw() != setting) {
 			fail(owner, "round trip", Value::make_integer(setting),
 			     "the compressor threshold saved is not its setting");
 		}
