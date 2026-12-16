@@ -2212,3 +2212,43 @@ class MangledRenames(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModuleAttachments(unittest.TestCase):
+    def test_an_attachment_is_dropped_from_a_demangled_name(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "deluge::music::Key@deluge.music::scale_in() const"
+            ),
+            "deluge::music::Key::scale_in() const",
+        )
+        self.assertEqual(
+            compare_codegen.strip_attachments(
+                "deluge::music::western::spell@deluge.music:western.spelling(int)"
+            ),
+            "deluge::music::western::spell(int)",
+        )
+
+    def test_a_demangled_name_without_one_is_unchanged(self):
+        self.assertEqual(
+            compare_codegen.strip_attachments("deluge::dsp::f(int)"),
+            "deluge::dsp::f(int)",
+        )
+
+    def test_an_attachment_is_dropped_from_a_mangled_name(self):
+        self.assertEqual(
+            compare_codegen.strip_mangled_attachments(
+                "_ZN6deluge13serializationW6delugeW13serializationW15display_version14DisplayVersion6appendEv"
+            ),
+            "_ZN6deluge13serialization14DisplayVersion6appendEv",
+        )
+        self.assertEqual(
+            compare_codegen.strip_mangled_attachments(
+                "_ZN6deluge5musicW6delugeW5musicWP7western5spellEi"
+            ),
+            "_ZN6deluge5music5spellEi",
+        )
+
+    def test_a_mangled_name_without_one_is_unchanged(self):
+        for name in ("_ZN6deluge3dsp1fEi", "_ZN3Foo7Widget5drawEv", "_Z1WWi"):
+            self.assertEqual(compare_codegen.strip_mangled_attachments(name), name)
