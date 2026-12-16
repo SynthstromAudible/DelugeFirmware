@@ -43,8 +43,8 @@ bool holds_nothing(const FieldDesc& field, const void* member) {
 
 /// Whether the kept entry at @p key stands for one of @p desc's fields, now holding a value of its own.
 bool superseded(const RecordDesc& desc, const void* record, std::string_view key) {
-	const auto field = std::ranges::find(desc.fields, key, &FieldDesc::key);
-	return field != desc.fields.end() && !holds_nothing(*field, field->access.get(record));
+	const FieldDesc* field = find_field(desc, key);
+	return field != nullptr && !holds_nothing(*field, field->access.get(record));
 }
 
 void encode_fields(const RecordDesc& desc, const void* record, Writer& out, const WalkContext& context) {
@@ -130,12 +130,12 @@ struct Deferred {
 std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* record, Reader& in, WalkContext& context) {
 	Extras* extras = desc.extras_mut != nullptr ? desc.extras_mut(record) : nullptr;
 	std::vector<Deferred> deferred;
-	while (std::optional<std::string> key = in.next_key()) {
+	while (const std::optional<std::string_view> key = in.next_key()) {
 		context.enter(*key);
-		const auto field = std::ranges::find(desc.fields, std::string_view{*key}, &FieldDesc::key);
-		if (field == desc.fields.end()) {
+		const FieldDesc* field = find_field(desc, *key);
+		if (field == nullptr) {
 			if (extras != nullptr) {
-				extras->keep(*key, in.value());
+				extras->keep(std::string{*key}, in.value());
 				context.note(LoadNote::Kind::UnknownKeyKept);
 			}
 			else {
@@ -144,7 +144,7 @@ std::expected<void, LoadError> decode_fields(const RecordDesc& desc, void* recor
 			}
 		}
 		else if (is_plugin(*field)) {
-			deferred.push_back({.field = &*field, .node = in.value()});
+			deferred.push_back({.field = field, .node = in.value()});
 		}
 		else if (Result done = decode_value(*field, field->access.get_mut(record), in, context,
 		                                    {.extras = extras, .key = field->key});
@@ -180,7 +180,7 @@ std::expected<std::size_t, LoadError> enter_variant(const VariantDesc& variant, 
 	if (auto entered = enter_record(in, context); !entered) {
 		return std::unexpected(std::move(entered.error()));
 	}
-	const std::optional<std::string> key = in.next_key();
+	const std::optional<std::string_view> key = in.next_key();
 	if (!key || *key != kKindKey) {
 		return std::unexpected(context.error(LoadError::Kind::NoKind));
 	}

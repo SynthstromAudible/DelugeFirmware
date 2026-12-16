@@ -27,7 +27,7 @@ namespace sch = deluge::serialization::schema;
 
 namespace {
 inline constexpr std::array kOutputsOnlyFields{kOutputsField};
-inline constexpr sch::RecordDesc kOutputsOnlyDesc = sch::closed_record("outputsOnly", kOutputsOnlyFields);
+inline constexpr sch::RecordDesc kOutputsOnlyDesc = sch::closed_record<kOutputsOnlyFields>("outputsOnly");
 inline constexpr sch::Schema<SongDocument> kOutputsOnly{&kOutputsOnlyDesc};
 
 const CodecPlugins& plugins() {

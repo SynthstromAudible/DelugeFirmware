@@ -29,7 +29,7 @@ struct Mappings {
 	bool operator==(const Mappings&) const = default;
 };
 inline constexpr std::array kMappingsFields{mapping_list<&Mappings::table>()};
-inline constexpr sch::RecordDesc kMappingsDesc = sch::closed_record("mappings", kMappingsFields);
+inline constexpr sch::RecordDesc kMappingsDesc = sch::closed_record<kMappingsFields>("mappings");
 inline constexpr sch::Schema<Mappings> kMappingsSchema{&kMappingsDesc};
 
 Mapping knob(ControlsAddress owner, uint32_t param, uint8_t cc, bool relative) {

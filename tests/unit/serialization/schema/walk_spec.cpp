@@ -8,16 +8,118 @@
 
 #include <cppspec.hpp>
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
-
+#include <new>
 #include <string>
 #include <vector>
+
+namespace {
+/// Every plain allocation in this binary, counted.
+std::size_t g_allocations = 0;
+} // namespace
+
+void* operator new(std::size_t bytes) {
+	++g_allocations;
+	if (void* p = std::malloc(bytes == 0 ? 1 : bytes)) {
+		return p;
+	}
+	throw std::bad_alloc{};
+}
+void operator delete(void* p) noexcept {
+	std::free(p);
+}
+void operator delete(void* p, std::size_t /*bytes*/) noexcept {
+	std::free(p);
+}
 
 using namespace deluge::serialization;
 using namespace deluge::serialization::schema;
 using namespace deluge::serialization::schema::test;
 
 namespace {
+
+// A record three deep through two lists: outer/<i>/inner/<j>/value.
+struct Leaf {
+	int8_t value{};
+	int8_t twelve{};
+	bool operator==(const Leaf&) const = default;
+};
+struct Middle {
+	std::vector<Leaf> inner;
+	bool operator==(const Middle&) const = default;
+};
+struct Outer {
+	std::vector<Middle> outer;
+	bool operator==(const Outer&) const = default;
+};
+inline constexpr std::array kLeafFields{scalar<&Leaf::value>("value", {.min = 0, .max = 5}),
+                                        scalar<&Leaf::twelve>("12", {.min = 0, .max = 5})};
+inline constexpr RecordDesc kLeafDesc = closed_record<kLeafFields>("leaf");
+inline constexpr FieldDesc kLeafValue = value_record(kLeafDesc);
+inline constexpr std::array kMiddleFields{list<&Middle::inner>("inner", kLeafValue)};
+inline constexpr RecordDesc kMiddleDesc = closed_record<kMiddleFields>("middle");
+inline constexpr FieldDesc kMiddleValue = value_record(kMiddleDesc);
+inline constexpr std::array kOuterFields{list<&Outer::outer>("outer", kMiddleValue)};
+inline constexpr RecordDesc kOuterDesc = closed_record<kOuterFields>("outer");
+inline constexpr Schema<Outer> kOuterSchema{&kOuterDesc};
+
+// A list of closed records whose keys are too long for a string's own buffer.
+struct Position {
+	int32_t horizontal{};
+	int32_t vertical{};
+	bool operator==(const Position&) const = default;
+};
+struct Track {
+	std::vector<Position> positions;
+	bool operator==(const Track&) const = default;
+};
+inline constexpr std::array kPositionFields{scalar<&Position::horizontal>("horizontalPosition"),
+                                            scalar<&Position::vertical>("verticalPosition")};
+inline constexpr RecordDesc kPositionDesc = closed_record<kPositionFields>("position");
+inline constexpr FieldDesc kPositionValue = value_record(kPositionDesc);
+inline constexpr std::array kTrackFields{list<&Track::positions>("recordedPositionsOfTheTrack", kPositionValue)};
+inline constexpr RecordDesc kTrackDesc = closed_record<kTrackFields>("track");
+inline constexpr Schema<Track> kTrackSchema{&kTrackDesc};
+
+/// A track's document of @p count positions.
+Value track_document(std::size_t count) {
+	Value positions = Value::make_array();
+	for (std::size_t i = 0; i < count; ++i) {
+		Value position = Value::make_map();
+		position.set("horizontalPosition", Value::make_integer(static_cast<int64_t>(i)));
+		position.set("verticalPosition", Value::make_integer(-static_cast<int64_t>(i)));
+		positions.append(std::move(position));
+	}
+	Value track = Value::make_map();
+	track.set("recordedPositionsOfTheTrack", std::move(positions));
+	return track;
+}
+
+/// The allocations decoding @p document makes.
+std::size_t allocations_to_decode(const Value& document) {
+	const std::size_t before = g_allocations;
+	const auto back = decode(kTrackSchema, document);
+	return back.has_value() ? g_allocations - before : 0;
+}
+
+/// The allocations a vector of @p count positions makes, appended one at a time as the walk appends them.
+std::size_t allocations_of_positions(std::size_t count) {
+	const std::size_t before = g_allocations;
+	std::vector<Position> positions;
+	for (std::size_t i = 0; i < count; ++i) {
+		positions.emplace_back();
+	}
+	return g_allocations - before;
+}
+
+/// Every record descriptor the test schemas hold.
+inline constexpr std::array<const RecordDesc*, 10> kTestRecords{&kKnobDesc,  &kPointDesc, &kCircleDesc, &kSquareDesc,
+                                                                &kLabelDesc, &kPanelDesc, &kLeafDesc,   &kMiddleDesc,
+                                                                &kOuterDesc, &kTrackDesc};
+
 Value json(std::string_view text) {
 	return *parse_json(text);
 }
@@ -153,6 +255,34 @@ describe walk("the generic walk", ${
 	it("refuses a plugin node that is not one", _ {
 		const auto back = decode(kPanelSchema, json(R"({"plugin": [1]})"));
 		expect(back.error()).to_equal(LoadError{LoadError::Kind::BadPluginState, "plugin"});
+	});
+
+	it("notes a clamp three records and two lists deep at its path, a numeric key as it is spelled", _ {
+		const auto back = decode(kOuterSchema, json(R"({"outer": [{}, {}, {"inner": [{"value": 9, "12": 7}]}]})"));
+		expect(back->report.notes).to_equal(std::vector<LoadNote>{{LoadNote::Kind::Clamped, "outer/2/inner/0/value"},
+		                                                         {LoadNote::Kind::Clamped, "outer/2/inner/0/12"}});
+	});
+
+	it("reads a key the document holds twice as its second value", _ {
+		const auto back = decode(kPanelSchema, json(R"({"level": 1, "level": 3})"));
+		expect(back->value.level).to_equal(int8_t{3});
+	});
+
+	it("finds every field of a record by its key, and no field for another key", _ {
+		for (const RecordDesc* desc : kTestRecords) {
+			for (const FieldDesc& field : desc->fields) {
+				expect(find_field(*desc, field.key)).to_equal(&field);
+			}
+			expect(find_field(*desc, "noSuchKey")).to_equal(static_cast<const FieldDesc*>(nullptr));
+			expect(desc->by_key.size()).to_equal(desc->fields.size());
+		}
+	});
+
+	it("allocates nothing for the path or the keys of a list of closed records", _ {
+		const Value none = track_document(0);
+		const Value many = track_document(1000);
+		const std::size_t walk = allocations_to_decode(many) - allocations_to_decode(none);
+		expect(walk).to_equal(allocations_of_positions(1000));
 	});
 
 	it("finds a member by key and type, and nothing for another type", _ {

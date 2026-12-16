@@ -156,6 +156,6 @@ static_assert(sch::keys_unique(kNoteFields));
 } // namespace note_detail
 
 /// @brief A note: a value, of which a song holds thousands, so its record is closed.
-inline constexpr sch::RecordDesc kNoteDesc = sch::closed_record("note", note_detail::kNoteFields);
+inline constexpr sch::RecordDesc kNoteDesc = sch::closed_record<note_detail::kNoteFields>("note");
 
 } // namespace deluge::project::schema

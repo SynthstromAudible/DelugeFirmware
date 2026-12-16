@@ -133,7 +133,7 @@ template <std::size_t... I>
 }
 inline constexpr auto kGeneratedFields = generated_fields(std::make_index_sequence<kArpLockedSetCount>{});
 static_assert(sch::keys_unique(kGeneratedFields));
-inline constexpr sch::RecordDesc kGeneratedDesc{.name = "arpGenerated", .fields = kGeneratedFields};
+inline constexpr sch::RecordDesc kGeneratedDesc = sch::closed_record<kGeneratedFields>("arpGenerated");
 inline constexpr sch::FieldDesc kGeneratedValue = sch::value_record(kGeneratedDesc);
 
 /// The generated values' box as an optional.
@@ -160,7 +160,7 @@ static_assert(binds_each_row(kFields, plugin::kArpRows, kDerived), "every arp ro
 
 } // namespace arp_detail
 
-inline constexpr sch::RecordDesc kArpDesc = sch::open_record<&ArpRecord::extras>("arp", arp_detail::kFields);
+inline constexpr sch::RecordDesc kArpDesc = sch::open_record<&ArpRecord::extras, arp_detail::kFields>("arp");
 inline constexpr sch::Schema<ArpRecord> kArpSchema{&kArpDesc};
 
 } // namespace deluge::project::schema

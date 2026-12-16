@@ -76,9 +76,9 @@ inline constexpr std::array kUsbDownstreamFields{
     sch::optional<&MidiUsbDownstream::port>("port", kDownstreamPort),
 };
 
-inline constexpr sch::RecordDesc kDinDesc = sch::closed_record("midiDin", kDinFields);
-inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record("midiUsbUpstream", kUsbUpstreamFields);
-inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record("midiUsbDownstream", kUsbDownstreamFields);
+inline constexpr sch::RecordDesc kDinDesc = sch::closed_record<kDinFields>("midiDin");
+inline constexpr sch::RecordDesc kUsbUpstreamDesc = sch::closed_record<kUsbUpstreamFields>("midiUsbUpstream");
+inline constexpr sch::RecordDesc kUsbDownstreamDesc = sch::closed_record<kUsbDownstreamFields>("midiUsbDownstream");
 
 /// One per alternative of MidiDeviceRef, in its order.
 inline constexpr std::array kDeviceAlternatives{
@@ -119,16 +119,16 @@ inline constexpr std::array kLaneInputFields{sch::scalar<&LaneInputTarget::drum_
 
 } // namespace mapping_detail
 
-inline constexpr sch::RecordDesc kMidiCommandDesc = sch::closed_record("midiCommand", mapping_detail::kCommandFields);
+inline constexpr sch::RecordDesc kMidiCommandDesc = sch::closed_record<mapping_detail::kCommandFields>("midiCommand");
 
 namespace mapping_detail {
 
-inline constexpr sch::RecordDesc kParamDesc = sch::closed_record("ownerParamTarget", kParamFields);
-inline constexpr sch::RecordDesc kClipMuteDesc = sch::closed_record("clipMuteTarget", kClipMuteFields);
-inline constexpr sch::RecordDesc kDrumMuteDesc = sch::closed_record("drumMuteTarget", kDrumMuteFields);
-inline constexpr sch::RecordDesc kSectionLaunchDesc = sch::closed_record("sectionLaunchTarget", kSectionLaunchFields);
-inline constexpr sch::RecordDesc kTrackInputDesc = sch::closed_record("trackInputTarget", kTrackInputFields);
-inline constexpr sch::RecordDesc kLaneInputDesc = sch::closed_record("laneInputTarget", kLaneInputFields);
+inline constexpr sch::RecordDesc kParamDesc = sch::closed_record<kParamFields>("ownerParamTarget");
+inline constexpr sch::RecordDesc kClipMuteDesc = sch::closed_record<kClipMuteFields>("clipMuteTarget");
+inline constexpr sch::RecordDesc kDrumMuteDesc = sch::closed_record<kDrumMuteFields>("drumMuteTarget");
+inline constexpr sch::RecordDesc kSectionLaunchDesc = sch::closed_record<kSectionLaunchFields>("sectionLaunchTarget");
+inline constexpr sch::RecordDesc kTrackInputDesc = sch::closed_record<kTrackInputFields>("trackInputTarget");
+inline constexpr sch::RecordDesc kLaneInputDesc = sch::closed_record<kLaneInputFields>("laneInputTarget");
 
 /// One per alternative of MappingTarget, in its order.
 inline constexpr std::array kTargetAlternatives{
@@ -154,7 +154,7 @@ inline constexpr std::array kMappingFields{
 } // namespace mapping_detail
 
 inline constexpr sch::RecordDesc kMappingDesc =
-    sch::open_record<&Mapping::extras>("mapping", mapping_detail::kMappingFields);
+    sch::open_record<&Mapping::extras, mapping_detail::kMappingFields>("mapping");
 
 namespace mapping_detail {
 

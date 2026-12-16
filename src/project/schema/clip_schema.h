@@ -72,7 +72,7 @@ static_assert(sch::keys_unique(kNoteRowFields));
 } // namespace clip_detail
 
 inline constexpr sch::RecordDesc kNoteRowDesc =
-    sch::open_record<&DocNoteRow::extras>("noteRow", clip_detail::kNoteRowFields);
+    sch::open_record<&DocNoteRow::extras, clip_detail::kNoteRowFields>("noteRow");
 
 namespace clip_detail {
 
@@ -132,10 +132,10 @@ inline constexpr auto kClipExtras = [](auto& view) -> auto& { return view.clip->
 } // namespace clip_detail
 
 inline constexpr sch::RecordDesc kInstrumentClipDesc =
-    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras>("instrumentClip",
-                                                                           clip_detail::kInstrumentClipFields);
+    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras, clip_detail::kInstrumentClipFields>(
+        "instrumentClip");
 inline constexpr sch::RecordDesc kAudioClipDesc =
-    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras>("audioClip", clip_detail::kAudioClipFields);
+    sch::open_record_at<ConstClipView, ClipView, clip_detail::kClipExtras, clip_detail::kAudioClipFields>("audioClip");
 
 namespace clip_detail {
 

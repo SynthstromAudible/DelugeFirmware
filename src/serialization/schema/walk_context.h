@@ -25,7 +25,7 @@ inline constexpr char kTypeTag = 0;
 class WalkContext {
 public:
 	/// @brief A context at the document's root, with no caller context.
-	WalkContext() = default;
+	WalkContext() { path_.reserve(kDepth); }
 
 	/// @brief A context at the document's root, carrying @p caller for plugin nodes.
 	/// @tparam C The caller context's type; caller<C>() hands it back.
@@ -33,6 +33,7 @@ public:
 	template <typename C>
 	requires(!std::same_as<C, WalkContext>)
 	explicit WalkContext(const C& caller) : caller_{&caller}, caller_type_{&kTypeTag<C>} {
+		path_.reserve(kDepth);
 		static_assert(!std::is_pointer_v<C>, "pass the caller context itself, not its address");
 	}
 
@@ -46,11 +47,11 @@ public:
 	}
 
 	/// @brief Step into the value at @p key.
-	/// @param key The key.
-	void enter(std::string_view key) { path_.emplace_back(key); }
+	/// @param key The key; it outlives the step.
+	void enter(std::string_view key) { path_.push_back({.key = key, .index = kKeyStep}); }
 	/// @brief Step into a list's item @p index.
 	/// @param index The item's index.
-	void enter(std::size_t index) { path_.push_back(std::to_string(index)); }
+	void enter(std::size_t index) { path_.push_back({.key = {}, .index = index}); }
 	/// @brief Step back out of the value entered last.
 	void leave() { path_.pop_back(); }
 	/// @brief Where the walk is.
@@ -70,7 +71,17 @@ public:
 private:
 	const void* caller_{nullptr};      ///< erased; read only through caller<C>()
 	const char* caller_type_{nullptr}; ///< &kTypeTag<C> of the caller's type C
-	std::vector<std::string> path_;
+	/// One step of the path: a key (a view of the descriptor's key or the reader's current key, both of which outlive
+	/// the step), or a list index.
+	struct Step {
+		std::string_view key;
+		std::size_t index;
+	};
+	static constexpr std::size_t kKeyStep = static_cast<std::size_t>(-1);
+	/// The depth the path is made room for at once, so that a walk's steps allocate nothing below it.
+	static constexpr std::size_t kDepth = 16;
+
+	std::vector<Step> path_;
 	LoadReport report_;
 };
 

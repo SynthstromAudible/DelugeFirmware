@@ -15,6 +15,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -150,14 +151,30 @@ struct FieldDesc {
 	Shape shape;
 };
 
-/// @brief A record's fields, in the order written, and where it keeps unknown keys.
+/// @brief One key of a record and the index of its field, so that a key's field is found by binary search.
+struct KeyIndex {
+	std::string_view key;
+	uint16_t field;
+};
+
+/// @brief A record's fields, in the order written, its keys sorted, and where it keeps unknown keys.
 struct RecordDesc {
 	std::string_view name;
 	std::span<const FieldDesc> fields;
+	std::span<const KeyIndex> by_key; ///< each field's key and index, sorted by key (fields.h builds it)
 	/// Its kept unknown keys; null for a closed record, which drops them.
 	const Extras* (*extras)(const void* record) = nullptr;
 	Extras* (*extras_mut)(void* record) = nullptr;
 };
+
+/// @brief The field of @p desc at @p key.
+/// @param desc The record.
+/// @param key The key.
+/// @return The field, a pointer into @p desc's fields; nullptr (the non-owning "absent") when it has none at @p key.
+[[nodiscard]] constexpr const FieldDesc* find_field(const RecordDesc& desc, std::string_view key) {
+	const auto at = std::ranges::lower_bound(desc.by_key, key, {}, &KeyIndex::key);
+	return at != desc.by_key.end() && at->key == key ? &desc.fields[at->field] : nullptr;
+}
 
 /// @brief A record type's descriptor, so that the typed entry points take only records it describes.
 /// @tparam R The record type.

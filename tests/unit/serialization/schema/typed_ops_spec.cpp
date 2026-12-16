@@ -163,8 +163,8 @@ inline constexpr ListOps kNumberOps = list_ops_of<&each_number, &clear_numbers, 
 inline constexpr PluginOps kStateOps = plugin_ops_of<&state_held, &write_state, &read_state>("test.scaled", 1);
 
 inline constexpr std::array kSizeFields{scalar<&Shape::size>("size")};
-inline constexpr RecordDesc kCircleDesc = closed_record("circle", kSizeFields);
-inline constexpr RecordDesc kSquareDesc = closed_record("square", kSizeFields);
+inline constexpr RecordDesc kCircleDesc = closed_record<kSizeFields>("circle");
+inline constexpr RecordDesc kSquareDesc = closed_record<kSizeFields>("square");
 inline constexpr std::array kShapeAlternatives{Alternative{"circle", &kCircleDesc},
                                                Alternative{"square", &kSquareDesc}};
 inline constexpr VariantDesc kShapeKinds = variant_ops_of<&shape_kind, &itself<Shape>, &shape_made>(kShapeAlternatives);
@@ -180,7 +180,7 @@ inline constexpr std::array kTypedFields{
     variant<&Gadget::shape>("shape", kShapeKinds),
     plugin<&Gadget::state>("state", kStateOps),
 };
-inline constexpr RecordDesc kTypedDesc = closed_record("gadget", kTypedFields);
+inline constexpr RecordDesc kTypedDesc = closed_record<kTypedFields>("gadget");
 inline constexpr Schema<Gadget> kTyped{&kTypedDesc};
 
 // The same gadget through hand-written ops over void*: the reference the helpers must match.
@@ -253,7 +253,7 @@ inline constexpr std::array kFields{
     variant<&Gadget::shape>("shape", kShapeKinds),
     plugin<&Gadget::state>("state", kStateOps),
 };
-inline constexpr RecordDesc kDesc = closed_record("gadget", kFields);
+inline constexpr RecordDesc kDesc = closed_record<kFields>("gadget");
 inline constexpr Schema<Gadget> kSchema{&kDesc};
 
 } // namespace hand

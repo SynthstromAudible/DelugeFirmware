@@ -25,7 +25,7 @@ namespace sch = deluge::serialization::schema;
 namespace {
 /// A record holding only a song document's clips, so the clips are tested alone.
 inline constexpr std::array kClipsOnlyFields{kClipsField};
-inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record("clipsOnly", kClipsOnlyFields);
+inline constexpr sch::RecordDesc kClipsOnlyDesc = sch::closed_record<kClipsOnlyFields>("clipsOnly");
 inline constexpr sch::Schema<SongDocument> kClipsOnly{&kClipsOnlyDesc};
 
 SongDocument song_with_clips() {

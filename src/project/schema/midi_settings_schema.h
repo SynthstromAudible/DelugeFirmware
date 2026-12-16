@@ -107,19 +107,19 @@ inline constexpr std::array kConnectionFields{
     sch::scalar<&MidiConnection::velocity_to_level>("velocityToLevel"),
 };
 inline constexpr sch::RecordDesc kConnectionDesc =
-    sch::open_record<&MidiConnection::extras>("midiConnection", kConnectionFields);
+    sch::open_record<&MidiConnection::extras, kConnectionFields>("midiConnection");
 
 inline constexpr std::array kZoneCountsFields{
     sch::scalar<&MidiZoneCounts::lower_members>("lowerMembers", {.min = 0, .max = 15, .words = {}}),
     sch::scalar<&MidiZoneCounts::upper_members>("upperMembers", {.min = 0, .max = 15, .words = {}}),
 };
 inline constexpr sch::RecordDesc kZoneCountsDesc =
-    sch::open_record<&MidiZoneCounts::extras>("midiZoneCounts", kZoneCountsFields);
+    sch::open_record<&MidiZoneCounts::extras, kZoneCountsFields>("midiZoneCounts");
 inline constexpr std::array kZonesFields{
     sch::record<&MidiZones::in>("in", kZoneCountsDesc),
     sch::record<&MidiZones::out>("out", kZoneCountsDesc),
 };
-inline constexpr sch::RecordDesc kZonesDesc = sch::open_record<&MidiZones::extras>("midiZones", kZonesFields);
+inline constexpr sch::RecordDesc kZonesDesc = sch::open_record<&MidiZones::extras, kZonesFields>("midiZones");
 
 inline constexpr std::array kDeviceSettingsFields{
     sch::variant<&MidiDeviceSettings::device>("device", kMidiDeviceKinds),
@@ -137,18 +137,18 @@ inline constexpr std::array kControlFields{
     sch::scalar_with<&MidiControl::channel>("channel", kChannelCodec, {.min = 0, .max = kFollowChannel, .words = {}}),
     sch::optional<&MidiControl::number>("number", kNoteOrCc),
 };
-inline constexpr sch::RecordDesc kControlDesc = sch::open_record<&MidiControl::extras>("midiControl", kControlFields);
+inline constexpr sch::RecordDesc kControlDesc = sch::open_record<&MidiControl::extras, kControlFields>("midiControl");
 inline constexpr sch::FieldDesc kControlValue = sch::value_record(kControlDesc);
 
 inline constexpr std::array kParamBindingFields{
     sch::record<&ParamBindingTarget::param>("param", kParamTargetDesc),
     sch::scalar<&ParamBindingTarget::scope>("scope", {.words = kParamScopeWords}),
 };
-inline constexpr sch::RecordDesc kParamBindingDesc = sch::closed_record("midiParamBinding", kParamBindingFields);
+inline constexpr sch::RecordDesc kParamBindingDesc = sch::closed_record<kParamBindingFields>("midiParamBinding");
 inline constexpr std::array kCommandBindingFields{
     sch::scalar<&CommandBindingTarget::command>("command", {.words = kCommandWords}),
 };
-inline constexpr sch::RecordDesc kCommandBindingDesc = sch::closed_record("midiCommandBinding", kCommandBindingFields);
+inline constexpr sch::RecordDesc kCommandBindingDesc = sch::closed_record<kCommandBindingFields>("midiCommandBinding");
 
 /// One per alternative of BindingTarget, in its order.
 inline constexpr std::array kBindingTargetAlternatives{
@@ -162,7 +162,7 @@ inline constexpr std::array kBindingFields{
     sch::optional<&MidiBinding::control>("control", kControlValue),
     sch::variant<&MidiBinding::target>("target", kBindingTargetKinds),
 };
-inline constexpr sch::RecordDesc kBindingDesc = sch::open_record<&MidiBinding::extras>("midiBinding", kBindingFields);
+inline constexpr sch::RecordDesc kBindingDesc = sch::open_record<&MidiBinding::extras, kBindingFields>("midiBinding");
 inline constexpr sch::FieldDesc kBindingValue = sch::value_record(kBindingDesc);
 
 inline constexpr std::array kMappingsFields{
@@ -177,7 +177,7 @@ inline constexpr std::array kFollowChannelFields{
     sch::optional<&FollowChannel::device>("device", mapping_detail::kDevice),
 };
 inline constexpr sch::RecordDesc kFollowChannelDesc =
-    sch::open_record<&FollowChannel::extras>("midiFollowChannel", kFollowChannelFields);
+    sch::open_record<&FollowChannel::extras, kFollowChannelFields>("midiFollowChannel");
 inline constexpr sch::FieldDesc kFollowChannelValue = sch::value_record(kFollowChannelDesc);
 
 using FollowChannels = decltype(MidiFollowSettings::channels);
@@ -195,7 +195,7 @@ template <std::size_t... I>
 }
 inline constexpr auto kFollowChannelsFields = follow_channels_fields(std::make_index_sequence<kNumFollowChannels>{});
 static_assert(sch::keys_unique(kFollowChannelsFields));
-inline constexpr sch::RecordDesc kFollowChannelsDesc = sch::closed_record("midiFollowChannels", kFollowChannelsFields);
+inline constexpr sch::RecordDesc kFollowChannelsDesc = sch::closed_record<kFollowChannelsFields>("midiFollowChannels");
 
 inline constexpr std::array kFeedbackFields{
     sch::scalar<&FollowFeedback::channel>("channel", {.words = kFeedbackChannelWords}),
@@ -203,7 +203,7 @@ inline constexpr std::array kFeedbackFields{
     sch::scalar<&FollowFeedback::filter>("filter"),
 };
 inline constexpr sch::RecordDesc kFeedbackDesc =
-    sch::open_record<&FollowFeedback::extras>("midiFollowFeedback", kFeedbackFields);
+    sch::open_record<&FollowFeedback::extras, kFeedbackFields>("midiFollowFeedback");
 
 inline constexpr std::array kFollowFields{
     sch::record<&MidiFollowSettings::channels>("channels", kFollowChannelsDesc),
@@ -220,13 +220,13 @@ static_assert(sch::keys_unique(kFollowFields));
 
 /// @brief A device's settings (SETTINGS/MIDI/Devices/<label>.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiDeviceSettingsDesc =
-    sch::open_record<&MidiDeviceSettings::extras>("midiDevice", midi_settings_detail::kDeviceSettingsFields);
+    sch::open_record<&MidiDeviceSettings::extras, midi_settings_detail::kDeviceSettingsFields>("midiDevice");
 /// @brief A mappings file (SETTINGS/MIDI/Mappings/<name>.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiMappingsDesc =
-    sch::open_record<&MidiMappings::extras>("midiMappings", midi_settings_detail::kMappingsFields);
+    sch::open_record<&MidiMappings::extras, midi_settings_detail::kMappingsFields>("midiMappings");
 /// @brief MIDI follow's settings (SETTINGS/MIDI/Follow.json): unknown keys kept.
 inline constexpr sch::RecordDesc kMidiFollowDesc =
-    sch::open_record<&MidiFollowSettings::extras>("midiFollow", midi_settings_detail::kFollowFields);
+    sch::open_record<&MidiFollowSettings::extras, midi_settings_detail::kFollowFields>("midiFollow");
 
 inline constexpr sch::Schema<MidiDeviceSettings> kMidiDeviceSettingsSchema{&kMidiDeviceSettingsDesc};
 inline constexpr sch::Schema<MidiMappings> kMidiMappingsSchema{&kMidiMappingsDesc};

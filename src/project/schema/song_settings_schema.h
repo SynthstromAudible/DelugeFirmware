@@ -156,16 +156,16 @@ static_assert(sch::keys_unique(kTransportFields) && sch::keys_unique(kGrooveFiel
 } // namespace settings_detail
 
 inline constexpr sch::RecordDesc kTransportDesc =
-    sch::open_record<&Transport::extras>("transport", settings_detail::kTransportFields);
+    sch::open_record<&Transport::extras, settings_detail::kTransportFields>("transport");
 inline constexpr sch::Schema<Transport> kTransportSchema{&kTransportDesc};
 inline constexpr sch::RecordDesc kGrooveDesc =
-    sch::open_record<&Groove::extras>("groove", settings_detail::kGrooveFields);
+    sch::open_record<&Groove::extras, settings_detail::kGrooveFields>("groove");
 inline constexpr sch::Schema<Groove> kGrooveSchema{&kGrooveDesc};
 inline constexpr sch::RecordDesc kScaleDesc =
-    sch::open_record<&ScaleSettings::extras>("scale", settings_detail::kScaleFields);
+    sch::open_record<&ScaleSettings::extras, settings_detail::kScaleFields>("scale");
 inline constexpr sch::Schema<ScaleSettings> kScaleSchema{&kScaleDesc};
 inline constexpr sch::RecordDesc kReverbDesc =
-    sch::open_record<&ReverbSettings::extras>("reverb", settings_detail::kReverbFields);
+    sch::open_record<&ReverbSettings::extras, settings_detail::kReverbFields>("reverb");
 inline constexpr sch::Schema<ReverbSettings> kReverbSchema{&kReverbDesc};
 
 } // namespace deluge::project::schema

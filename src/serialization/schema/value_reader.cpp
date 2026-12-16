@@ -36,7 +36,7 @@ void ValueReader::enter_record() {
 	frames_.push_back({.node = take()});
 }
 
-std::optional<std::string> ValueReader::next_key() {
+std::optional<std::string_view> ValueReader::next_key() {
 	Frame& frame = frames_.back();
 	const auto& entries = frame.node->entries();
 	if (frame.next == entries.size()) {

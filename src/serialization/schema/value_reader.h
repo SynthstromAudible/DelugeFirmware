@@ -17,11 +17,11 @@ class ValueReader final : public Reader {
 public:
 	/// @brief A reader positioned on @p root, which must outlive it.
 	/// @param root The document.
-	explicit ValueReader(const Value& root) : current_{&root} {}
+	explicit ValueReader(const Value& root) : current_{&root} { frames_.reserve(kDepth); }
 
 	[[nodiscard]] Token peek() const override;
 	void enter_record() override;
-	[[nodiscard]] std::optional<std::string> next_key() override;
+	[[nodiscard]] std::optional<std::string_view> next_key() override;
 	void enter_list() override;
 	[[nodiscard]] bool next_item() override;
 	[[nodiscard]] std::optional<int64_t> integer() override;
@@ -38,6 +38,9 @@ private:
 	};
 	/// The value the reader is on, consumed.
 	[[nodiscard]] const Value* take();
+
+	/// The depth made room for at once, so that reading allocates nothing below it.
+	static constexpr std::size_t kDepth = 16;
 
 	std::vector<Frame> frames_;
 	const Value* current_;

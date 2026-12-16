@@ -101,13 +101,13 @@ inline constexpr std::array kInstrumentSlotFields{
 
 } // namespace output_detail
 
-inline constexpr sch::RecordDesc kCcLabelDesc = sch::closed_record("ccLabel", output_detail::kCcLabelFields);
+inline constexpr sch::RecordDesc kCcLabelDesc = sch::closed_record<output_detail::kCcLabelFields>("ccLabel");
 inline constexpr sch::RecordDesc kModKnobCcDesc =
-    sch::open_record<&ModKnobCc::extras>("modKnobCc", output_detail::kModKnobCcFields);
+    sch::open_record<&ModKnobCc::extras, output_detail::kModKnobCcFields>("modKnobCc");
 inline constexpr sch::RecordDesc kControllerMappingDesc =
-    sch::open_record<&ControllerMapping::extras>("controllerMapping", output_detail::kControllerMappingFields);
+    sch::open_record<&ControllerMapping::extras, output_detail::kControllerMappingFields>("controllerMapping");
 inline constexpr sch::RecordDesc kInstrumentSlotDesc =
-    sch::open_record<&InstrumentSlot::extras>("instrumentSlot", output_detail::kInstrumentSlotFields);
+    sch::open_record<&InstrumentSlot::extras, output_detail::kInstrumentSlotFields>("instrumentSlot");
 
 namespace output_detail {
 
@@ -160,14 +160,14 @@ inline constexpr auto kDrumExtras = [](auto& view) -> auto& { return view.drum->
 } // namespace output_detail
 
 inline constexpr sch::RecordDesc kSoundDrumDesc =
-    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras>("soundDrum",
-                                                                             output_detail::kSoundDrumFields);
+    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras, output_detail::kSoundDrumFields>(
+        "soundDrum");
 inline constexpr sch::RecordDesc kMidiDrumDesc =
-    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras>("midiDrum",
-                                                                             output_detail::kMidiDrumFields);
+    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras, output_detail::kMidiDrumFields>(
+        "midiDrum");
 inline constexpr sch::RecordDesc kGateDrumDesc =
-    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras>("gateDrum",
-                                                                             output_detail::kGateDrumFields);
+    sch::open_record_at<ConstDrumView, DrumView, output_detail::kDrumExtras, output_detail::kGateDrumFields>(
+        "gateDrum");
 
 namespace output_detail {
 
@@ -318,20 +318,20 @@ inline constexpr auto kOutputExtras = [](auto& view) -> auto& { return payload_o
 } // namespace output_detail
 
 inline constexpr sch::RecordDesc kSoundOutputDesc =
-    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras>("soundOutput",
-                                                                                   output_detail::kSoundFields);
+    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras, output_detail::kSoundFields>(
+        "soundOutput");
 inline constexpr sch::RecordDesc kKitOutputDesc =
-    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras>("kitOutput",
-                                                                                   output_detail::kKitFields);
+    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras, output_detail::kKitFields>(
+        "kitOutput");
 inline constexpr sch::RecordDesc kAudioTrackDesc =
-    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras>("audioTrack",
-                                                                                   output_detail::kAudioTrackFields);
+    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras, output_detail::kAudioTrackFields>(
+        "audioTrack");
 inline constexpr sch::RecordDesc kMidiOutputDesc =
-    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras>("midiOutput",
-                                                                                   output_detail::kMidiFields);
+    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras, output_detail::kMidiFields>(
+        "midiOutput");
 inline constexpr sch::RecordDesc kCvOutputDesc =
-    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras>("cvOutput",
-                                                                                   output_detail::kCvFields);
+    sch::open_record_at<ConstOutputView, OutputView, output_detail::kOutputExtras, output_detail::kCvFields>(
+        "cvOutput");
 
 namespace output_detail {
 

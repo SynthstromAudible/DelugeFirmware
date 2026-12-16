@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace deluge::serialization::schema {
 
@@ -42,8 +43,9 @@ public:
 	/// @brief Enter the record peek() names; its values follow from next_key().
 	virtual void enter_record() = 0;
 	/// @brief Step to the next value of the record entered last.
-	/// @return Its key, the reader positioned on its value; nullopt, the record left, when it has no more.
-	[[nodiscard]] virtual std::optional<std::string> next_key() = 0;
+	/// @return Its key, the reader positioned on its value; nullopt, the record left, when it has no more. The key
+	///         stays valid until the record that holds it is left, so a walk keeps a view of each key it is inside.
+	[[nodiscard]] virtual std::optional<std::string_view> next_key() = 0;
 	/// @brief Enter the list peek() names; its values follow from next_item().
 	virtual void enter_list() = 0;
 	/// @brief Step to the next value of the list entered last.
