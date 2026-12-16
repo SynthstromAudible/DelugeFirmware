@@ -134,7 +134,7 @@ extern "C" void delugeDealloc(void* address) {
 void* GeneralMemoryAllocator::allocExternal(uint32_t size) {
 	return alloc(size, false, false, nullptr);
 }
-// Its containers (memory/external_allocator.h) give it back here.
+// And frees what it gave, e.g. the deluge::vector a selection's getOptions() returns.
 void GeneralMemoryAllocator::deallocExternal(void* address) {
 	dealloc(address);
 }

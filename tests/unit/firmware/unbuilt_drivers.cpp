@@ -3,6 +3,7 @@
 // Each function has the firmware's signature and fails the test which calls it (unbuilt.h); each variable has its
 // type and the value its driver gives it.
 #include "drivers/usb/usb_audio.h"
+#include "firmware_host.h"
 #include "hid/encoders.h"
 #include "unbuilt.h"
 
@@ -136,8 +137,9 @@ void invalidate_range_all_caches(uintptr_t /*start*/, uintptr_t /*end*/) {
 
 // USB audio (drivers/usb/usb_audio.cpp) and the USB host stack (RZA1/usb). No USB device is connected, so the host
 // stack's endpoint table isn't read.
+// A USB audio session is active only while a host has started one: none has, unless a test starts a multitrack one.
 bool usbAudioActive(void) {
-	unbuiltFirmware();
+	return firmware_host::usbMultitrackSession();
 }
 // The MIDI engine's constructor asks for the USB controller's registers as the firmware starts. There are none.
 usb_regadr_t usb_hstd_get_usb_ip_adr(uint16_t /*ipno*/) {
@@ -164,7 +166,7 @@ uint8_t resolveInput(uint8_t /*input*/) {
 	unbuiltFirmware();
 }
 bool multitrackActive() {
-	unbuiltFirmware();
+	return firmware_host::usbMultitrackSession();
 }
 bool receivingFromHost() {
 	unbuiltFirmware();

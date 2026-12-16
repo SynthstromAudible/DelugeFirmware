@@ -16,7 +16,11 @@
  */
 
 #include "playback/mode/playback_mode.h"
+#include "gui/ui/audio_recorder.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "processing/stem_export/stem_export.h"
 
 PlaybackMode* currentPlaybackMode;
 
@@ -30,4 +34,10 @@ PlaybackMode::~PlaybackMode() {
 
 bool PlaybackMode::hasPlaybackActive() {
 	return (currentPlaybackMode == this && playbackHandler.playbackState);
+}
+
+bool loopSongPlaybackAllowed() {
+	return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableLoopSong) && currentSong->loopSong
+	       && playbackHandler.recording == RecordingMode::OFF && !audioRecorder.isCurrentlyResampling()
+	       && !stemExport.processStarted && !playbackHandler.stopOutputRecordingAtLoopEnd;
 }
