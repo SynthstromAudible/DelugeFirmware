@@ -142,6 +142,7 @@ a MIDI clip's CC and the arrangement.
 | `AnOverviewPadOpensItsParameter` | On the overview, a parameter's pad opens it in the editor |
 | `AGoldKnobTurnsAHeldRoutesStep` | A gold knob turns a route's held step, its indicators from the middle |
 | `AKitsEditorEditsItsRowOrTheKit` | A kit's editor edits its selected row's sound, or with Affect Entire the kit's own parameters |
+| `AffectEntirePressedOnADrumsRouteOpensTheKitsOverview` | AFFECT ENTIRE pressed with a drum's route shown opens the kit's overview, the kit's lookup finding nothing for the route rather than reading far outside the kit's parameters (froze the device) |
 | `AMidiClipsCCRunsToOneHundredAndTwentySeven` | A MIDI clip's CC runs from 0 to 127, which its display shows as is |
 | `TheArrangementsEditorEditsTheSongsParameters` | The arrangement's editor edits the song's parameters, the grid greying past the arrangement's end |
 | `ShiftingInTheClipViewLeavesAutomation` | Shifting the notes in the clip view leaves automation, by default |
