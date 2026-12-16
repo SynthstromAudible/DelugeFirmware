@@ -444,74 +444,42 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 	}
 }
 
-Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
-	currentlyRecordingLinearly = true;
+// Records the notes played in the last moments of a count-in (Drum::recordNoteOnEarly(), MelodicInstrument::earlyNotes)
+// at this Clip's start, as the count-in ends: each as recordNoteOn() records a note played at the start, to end at its
+// pad's release, or a tick long if that's been released already.
+void InstrumentClip::recordEarlyNotes(ModelStackWithTimelineCounter* modelStack) {
+	auto record = [&](ModelStackWithNoteRow* modelStackWithNoteRow, int32_t velocity, bool stillActive) {
+		NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
+		if (noteRow == nullptr) {
+			return;
+		}
+		recordNoteOn(modelStackWithNoteRow, velocity, true);
+		if (!stillActive) {
+			noteRow->recordingNotePos_ = -1; // Released already
+		}
+	};
 
 	if (output->type == OutputType::KIT) {
-		Kit* kit = (Kit*)output;
-
-		Action* action = nullptr;
-
-		for (Drum* thisDrum = kit->firstDrum; thisDrum; thisDrum = thisDrum->next) {
-
+		for (Drum* thisDrum = ((Kit*)output)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
 			int32_t velocity = thisDrum->earlyNoteVelocity;
-
 			if (velocity != 0) {
 				thisDrum->earlyNoteVelocity = 0;
-
-				int32_t noteRowIndex;
-				NoteRow* noteRow = getNoteRowForDrum(
-				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
-				if (noteRow) {
-
-					if (!action) {
-						action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-					}
-
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, noteRow);
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow, action);
-					if (!thisDrum->earlyNoteStillActive) {
-						D_PRINTLN("skipping next note");
-
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
-				}
+				record(getNoteRowForDrum(modelStack, thisDrum), velocity, thisDrum->earlyNoteStillActive);
 			}
 		}
 	}
-
 	else {
 		MelodicInstrument* melodicInstrument = (MelodicInstrument*)output;
-		if (!melodicInstrument->earlyNotes.empty()) {
-
-			Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
-			for (auto [note, noteInfo] : melodicInstrument->earlyNotes) {
-				const auto [velocity, still_active] = noteInfo;
-
-				ModelStackWithNoteRow* modelStackWithNoteRow = getOrCreateNoteRowForYNote(note, modelStack);
-				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
-				if (noteRow != nullptr) {
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow, action);
-					if (!still_active) {
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
-				}
-			}
-
-			melodicInstrument->earlyNotes.clear();
+		for (auto [note, noteInfo] : melodicInstrument->earlyNotes) {
+			record(getOrCreateNoteRowForYNote(note, modelStack), noteInfo.velocity, noteInfo.still_active);
 		}
+		melodicInstrument->earlyNotes.clear();
 	}
+}
 
+Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
+	currentlyRecordingLinearly = true;
+	recordEarlyNotes(modelStack);
 	return Clip::beginLinearRecording(modelStack, buttonPressLatency);
 }
 
@@ -4473,6 +4441,19 @@ ModelStackWithNoteRow* InstrumentClip::duplicateModelStackForClipBeingRecordedFr
 
 extern int16_t zeroMPEValues[kNumExpressionDimensions];
 
+// The number of sequencer ticks recording quantizes notes to, or 0 if it doesn't
+int32_t InstrumentClip::getRecordQuantizeInterval(Song* song) {
+	if (!FlashStorage::recordQuantizeLevel) {
+		return 0;
+	}
+	// If triplets are currently enabled in the song
+	uint32_t baseThing = song->tripletsOn ? 4 : 3;
+	// If this is larger than 0x7fffffff we have significant problems down the line, so just cast here so we're honest.
+	return static_cast<int32_t>(baseThing
+	                            << (8 + song->insideWorldTickMagnitude + song->insideWorldTickMagnitudeOffsetFromBPM
+	                                - FlashStorage::recordQuantizeLevel));
+}
+
 void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t velocity, bool forcePos0,
                                   int16_t const* mpeValuesOrNull, int32_t fromMIDIChannel) {
 
@@ -4484,25 +4465,23 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
+	// Where the pad was pressed and where the note goes, before any wrapping round the loop, for its note off
+	int32_t pressedAt = 0;
+	int32_t noteOnAt = 0;
+
 	if (forcePos0) {
 		noteRow->ignoreNoteOnsBefore_ = 1;
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
+		pressedAt = static_cast<int32_t>(unquantizedPos);
+		noteOnAt = pressedAt;
 
 		bool quantizedLater = false;
 
 		if (FlashStorage::recordQuantizeLevel) {
-			// If triplets are currently enabled in the song
-			uint32_t baseThing = modelStack->song->tripletsOn ? 4 : 3;
 			// Number of sequencer ticks we're quantizing to.
-			//
-			// If this is larger than 0x7fffffff we have significant problems down the line, so just cast here so we're
-			// honest.
-			auto quantizeInterval =
-			    static_cast<int32_t>(baseThing << (8 + modelStack->song->insideWorldTickMagnitude
-			                                       + modelStack->song->insideWorldTickMagnitudeOffsetFromBPM
-			                                       - FlashStorage::recordQuantizeLevel));
+			const int32_t quantizeInterval = getRecordQuantizeInterval(modelStack->song);
 			auto offset = static_cast<int32_t>(unquantizedPos % quantizeInterval);
 			quantizedPos = static_cast<int32_t>(unquantizedPos - static_cast<uint32_t>(offset));
 
@@ -4513,6 +4492,8 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 				amountLaterThanMiddle = 1 - amountLaterThanMiddle;
 			}
 			quantizedLater = (amountLaterThanMiddle >= 0);
+			pressedAt = static_cast<int32_t>(unquantizedPos);
+			noteOnAt = quantizedPos + ((quantizedLater != reversed) ? quantizeInterval : 0);
 
 			// If quantizing to the right...
 			if (quantizedLater != reversed) {
@@ -4600,7 +4581,13 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			noteRow->ignoreNoteOnsBefore_ = quantizedPos + 1;
+			// Counted in the direction the row plays, as its playback counts it (NoteRow::processCurrentPos()):
+			// reversed, the note is reached at quantizedPos, length - quantizedPos - 1 into the loop, and note ons are
+			// ignored up to there. At 0 it's reached as the next loop starts, as it is playing forward, and past the
+			// end, as linear recording can place it, it's as it is playing forward too.
+			noteRow->ignoreNoteOnsBefore_ = (reversed && quantizedPos > 0 && quantizedPos < effectiveLength)
+			                                    ? effectiveLength - quantizedPos
+			                                    : quantizedPos + 1;
 			expectEvent();
 		}
 	}
@@ -4615,10 +4602,29 @@ doNormal: // Wrap it back to the start.
 
 	int32_t distanceToNextNote;
 
-	// Add the actual note
+	// Make room for it, unless linear recording placed it past the end
+	if (quantizedPos < effectiveLength) {
+		const bool startsAtItsEnd = reversed && allowNoteTails(modelStack);
+		int32_t insertionPos = quantizedPos - static_cast<int32_t>(startsAtItsEnd);
+		if (insertionPos < 0) {
+			insertionPos += effectiveLength;
+		}
+		noteRow->makeRoomToRecordAt(insertionPos, effectiveLength, startsAtItsEnd);
+	}
+
+	// Add the actual note, and remember where, for its note off (NoteRow::endRecordingNote()), with how many ticks
+	// after the press the row reaches its note on
+	int32_t addedAt = quantizedPos;
+	int32_t noteOnDelay = noteOnAt - pressedAt;
 	if (reversed) {
 		bool allowingNoteTails = allowNoteTails(modelStack);
 		distanceToNextNote = noteRow->attemptNoteAddReversed(modelStack, quantizedPos, velocity, allowingNoteTails);
+		// The reversed note goes just before its position with a tail, and the row reaches it at its end
+		addedAt -= static_cast<int32_t>(allowingNoteTails);
+		noteOnDelay = pressedAt - (noteOnAt - static_cast<int32_t>(allowingNoteTails) + 1);
+		if (addedAt < 0) {
+			addedAt += effectiveLength;
+		}
 	}
 
 	else {
@@ -4629,6 +4635,10 @@ doNormal: // Wrap it back to the start.
 		distanceToNextNote =
 		    noteRow->attemptNoteAdd(quantizedPos, 1, velocity, probability, iterance, fill, modelStack, nullptr);
 	}
+	noteRow->recordingNotePos_ = distanceToNextNote ? addedAt : -1;
+	noteRow->recordingNoteDelay_ = noteOnDelay;
+	noteRow->recordingNoteReversed_ = reversed;
+	noteRow->recordingNotePressedTick_ = playbackHandler.getActualSwungTickCount();
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.
 	if (!distanceToNextNote && quantizedPos < effectiveLength) {
@@ -4722,7 +4732,9 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	Action* action = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::ALLOWED);
 
-	modelStack->getNoteRow()->recordNoteOff(getLivePos(), modelStack, action, velocity);
+	// Where the row is playing, in its own length and direction, as its note on is placed (recordNoteOn()): a row
+	// with its own length loops apart from the clip, and the clip's position can be past the row's end
+	modelStack->getNoteRow()->recordNoteOff(modelStack->getLivePos(), modelStack, action, velocity);
 }
 
 // This function looks a bit weird... probably old... should it maybe instead call a function on the MelodicInstrument /
