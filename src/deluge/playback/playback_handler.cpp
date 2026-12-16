@@ -1008,6 +1008,20 @@ void PlaybackHandler::actionSwungTick() {
 			currentPlaybackMode->resetPlayPos(
 			    posToNextContinuePlaybackFrom); // Have to do this after calling AudioEngine::routine()
 
+			// The notes played just before the count-in ended go at the start of the clips recording them. Linear
+			// recording, beginning just now, has taken its own already.
+			{
+				char modelStackMemory[MODEL_STACK_MAX_SIZE];
+				ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
+				for (Output* thisOutput = currentSong->firstOutput; thisOutput; thisOutput = thisOutput->next) {
+					Clip* activeClip = thisOutput->getActiveClip();
+					if (activeClip != nullptr && activeClip->type == ClipType::INSTRUMENT
+					    && activeClip->armedForRecording && currentSong->isClipActive(activeClip)) {
+						((InstrumentClip*)activeClip)->recordEarlyNotes(modelStack->addTimelineCounter(activeClip));
+					}
+				}
+			}
+
 			// Perhaps we'd like to send a MIDI "start" message, cos we didn't before
 			cvEngine.playbackBegun();
 

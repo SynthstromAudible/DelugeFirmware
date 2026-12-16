@@ -140,6 +140,7 @@ add_executable(UnitTests
         sample_folder_index_tests.cpp
         time_signature_tests.cpp
         bar_page_layout_tests.cpp
+        unipolar_cable_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

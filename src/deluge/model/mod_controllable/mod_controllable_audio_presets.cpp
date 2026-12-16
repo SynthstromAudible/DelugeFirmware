@@ -451,7 +451,7 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 				if (key.front() != 0 && polarity.has_value()) {
 					// Each polarity's name is a string literal, so null-terminated.
 					// NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-					writer.writeAttribute(key.data(), polarityToString(*polarity).data());
+					writer.writeAttribute(key.data(), polarityToFileString(*polarity).data());
 				}
 			}
 			writer.closeTag();

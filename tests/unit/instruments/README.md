@@ -11,8 +11,12 @@ cover how each instrument passes a message on, and MIDI Follow's way to a parame
 `Output::getModelStackWithParam()`, in `instrument_input_tests.cpp`; in `knob_value_tests.cpp` and
 `song_round_trip_tests.cpp`, the values a parameter of each kind takes from the firmware's own controls and files;
 in `automation_region_tests.cpp`, automation written over a region of a clip, as the automation editor writes a pad's;
-in `automation_view_tests.cpp`, the automation view as its documentation describes it; and, in
-`oled_popup_tests.cpp`, the OLED's popup through a load's loading animation.
+in `automation_view_tests.cpp`, the automation view as its documentation describes it; in
+`arranger_view_tests.cpp`, the arranger's edits and their undo; in `freeze_tests.cpp`, the gestures found to freeze the
+firmware, and random sequences of them; in `note_recording_tests.cpp`, notes recorded from the clip view's audition
+pads, MIDI input and the keyboard view during playback, forward, in reverse and ping-pong, notes played over the notes
+a row plays, and doubling the clip they're in; and, in `oled_popup_tests.cpp`, the OLED's popup through a load's
+loading animation.
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -141,6 +145,17 @@ at each step:
 A test plays back as the audio engine does, which the tests don't build: each tick actioned as it falls due, and the
 synth's automation interpolated through each render window between them. The UI timer which shows the value playing
 runs as on the device, only once it's due, and playback stops as the play button stops it.
+
+## The arranger
+
+`arranger_view_tests.cpp` drives the arranger view through its pads, buttons and encoders, as on the device, on the
+song's synth, kit and audio output rows, and undoes and redoes its edits with the back button.
+
+| Test | Shows |
+| --- | --- |
+| `UndoingInsertedTimeMovesEachInstanceBack` | Time inserted at the arranger's start is undone and redone for every instance, also two on a row starting closer together than the time inserted, which stay in order |
+| `ShiftAndAnInstancePressedChangeOnlyThatInstance` | Shift and an instance pressed make it white, and its release deletes nothing, though the last tap deleted an instance |
+| `UndoingADragPastTheStartScrollsToTheStart` | An instance dragged left past the arrangement's start, undone and redone, leaves the arranger at the start, where a pad makes an instance at the start, not before it |
 
 ## Values
 

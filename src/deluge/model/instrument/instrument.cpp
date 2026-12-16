@@ -23,6 +23,9 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/song/song.h"
+#include "playback/mode/session.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
@@ -200,4 +203,17 @@ PLACE_SDRAM_TEXT void Instrument::clearMonoExpression() {
 	                  ->addOtherTwoThingsButNoNoteRow(toModControllable(), manager)
 	                  ->addParamCollection(expression, manager->getExpressionParamSetSummary());
 	expression->clearValues(stack);
+}
+
+// Whether a linear recording by one of this Instrument's Clips begins very soon, within the time a note played early is
+// still recorded at its start (kLinearRecordingEarlyFirstNoteAllowance), while the Clip given isn't recording linearly.
+bool Instrument::linearRecordingBeginsVerySoon(InstrumentClip* clip) {
+	if (currentPlaybackMode != &session || !session.launchEventAtSwungTickCount
+	    || clip->getCurrentlyRecordingLinearly()) {
+		return false;
+	}
+	int32_t ticksTilLaunch = session.launchEventAtSwungTickCount - playbackHandler.getActualSwungTickCount();
+	int32_t samplesTilLaunch = ticksTilLaunch * playbackHandler.getTimePerInternalTick();
+	return samplesTilLaunch <= kLinearRecordingEarlyFirstNoteAllowance
+	       && currentSong->getClipWithOutputAboutToBeginLinearRecording(this) != nullptr;
 }
