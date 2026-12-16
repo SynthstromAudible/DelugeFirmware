@@ -12,8 +12,12 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
+import includes_engine as en
 import includes_scope as sc
 from test_check_layers import Repo
 
@@ -166,6 +170,128 @@ class Membership(RepoCase):
             ),
             near,
         )
+
+
+SOURCE = b'#include "io/debug/log.h"\n#include <iterator>\nint main() { return 0; }\n'
+
+FIXES = """---
+MainSourceFile: '/r/src/a.cpp'
+Diagnostics:
+  - DiagnosticName: misc-include-cleaner
+    DiagnosticMessage:
+      Message: included header log.h is not used directly
+      FilePath: '/r/src/a.cpp'
+      FileOffset: 0
+      Replacements:
+        - FilePath: '/r/src/a.cpp'
+          Offset: 0
+          Length: 26
+          ReplacementText: ''
+    Level: Warning
+  - DiagnosticName: misc-include-cleaner
+    DiagnosticMessage:
+      Message: no header providing "std::size_t" is directly included
+      FilePath: '/r/src/a.cpp'
+      FileOffset: 60
+      Replacements:
+        - FilePath: '/r/src/a.cpp'
+          Offset: 26
+          Length: 0
+          ReplacementText: "#include <cstddef>\\n"
+    Level: Warning
+  - DiagnosticName: misc-include-cleaner
+    DiagnosticMessage:
+      Message: no header providing "std::ptrdiff_t" is directly included
+      FilePath: '/r/src/a.cpp'
+      FileOffset: 61
+      Replacements: []
+    Level: Warning
+...
+"""
+
+
+class Parsing(unittest.TestCase):
+    def test_reads_removals_and_insertions(self):
+        j = en.parse(FIXES, "", Path("/r"), "src/a.cpp", SOURCE)
+        self.assertEqual(j.removals, (en.Removal('#include "io/debug/log.h"', 0, 26),))
+        self.assertEqual(j.insertions, (en.Insertion("<cstddef>", 26),))
+        self.assertEqual(j.errors, ())
+
+    def test_a_compiler_error_is_kept(self):
+        out = (
+            "/r/src/a.cpp:1:10: error: 'x.h' file not found [clang-diagnostic-error]\n"
+        )
+        j = en.parse("", out, Path("/r"), "src/a.cpp", SOURCE)
+        self.assertEqual(len(j.errors), 1)
+
+    def test_another_files_replacements_are_dropped(self):
+        other = FIXES.replace(
+            "FilePath: '/r/src/a.cpp'\n          Offset: 0",
+            "FilePath: '/r/src/b.h'\n          Offset: 0",
+        )
+        j = en.parse(other, "", Path("/r"), "src/a.cpp", SOURCE)
+        self.assertEqual(j.removals, ())
+
+
+class Command(unittest.TestCase):
+    def test_runs_only_the_include_check_with_the_ignore_list(self):
+        cmd = en.command(
+            "tidy", Path("/r"), "src/a.h", ["-I/r/src"], ("sys/_.*",), Path("/t/f.yaml")
+        )
+        self.assertIn("--checks=-*,misc-include-cleaner", cmd)
+        self.assertIn("--export-fixes=/t/f.yaml", cmd)
+        self.assertTrue(
+            any(
+                "misc-include-cleaner.IgnoreHeaders" in a and "sys/_.*" in a
+                for a in cmd
+            )
+        )
+        self.assertEqual(cmd[-3:], ["-x", "c++-header", "-I/r/src"])
+
+
+@unittest.skipUnless(
+    shutil.which("clang-tidy") and shutil.which("clang++"),
+    "needs clang-tidy and clang++",
+)
+class RealEngine(unittest.TestCase):
+    def test_an_unused_include_and_a_missing_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            source = root / "src" / "a.cpp"
+            source.write_text(
+                "#include <vector>\nstd::size_t f() { return sizeof(int); }\n"
+            )
+            e = {
+                "directory": d,
+                "file": str(source),
+                "arguments": ["clang++", "-std=c++23", "-c", str(source)],
+            }
+            j = en.judge(root, "src/a.cpp", e, ())
+            self.assertEqual([r.line for r in j.removals], ["#include <vector>"])
+            self.assertEqual([i.header for i in j.insertions], ["<cstddef>"])
+
+    def test_the_ignore_list_stops_a_removal(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            source = root / "src" / "a.cpp"
+            source.write_text("#include <vector>\nint f() { return 0; }\n")
+            e = {
+                "directory": d,
+                "file": str(source),
+                "arguments": ["clang++", "-std=c++23", "-c", str(source)],
+            }
+            self.assertEqual(en.judge(root, "src/a.cpp", e, ("vector",)).removals, ())
+
+    def test_resolves_a_standard_header_and_refuses_a_missing_one(self):
+        e = {
+            "directory": "/",
+            "file": "/x.cpp",
+            "arguments": ["clang++", "-std=c++23", "-c", "/x.cpp"],
+        }
+        self.assertTrue(en.resolves(e, Path("/tmp/x.cpp"), "<vector>"))
+        self.assertFalse(en.resolves(e, Path("/tmp/x.cpp"), '"no/such/header.h"'))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,188 @@
+# Copyright © 2026 Synthstrom Audible Limited
+#
+# This file is part of The Synthstrom Audible Deluge Firmware.
+# Licensed under the GNU General Public License v3 or later; see LICENSE.
+"""misc-include-cleaner on one file under one build config, read from its exported fixes.
+
+The engine's own fixes carry the edits: an unused include is a replacement deleting its whole line, a missing one an
+empty-length replacement inserting `#include <header>` where the engine chose. Offsets are bytes into the file as it
+stands.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+from includes_scope import is_header
+from tidy_scope import compile_args, parse_findings, tidy_binary
+
+CHECKS = "-*,misc-include-cleaner"
+INSERTED = re.compile(r'^#include ([<"][^>"]+[>"])\n?$')
+
+
+@dataclass(frozen=True)
+class Removal:
+    """An unused include: its line's text without the newline, and the bytes the engine deletes."""
+
+    line: str
+    offset: int
+    length: int
+
+
+@dataclass(frozen=True)
+class Insertion:
+    """A missing include, spelled with its delimiters (`"x.h"`, `<vector>`), and where the engine inserts it."""
+
+    header: str
+    offset: int
+
+
+@dataclass(frozen=True)
+class Judgement:
+    """One config's verdict on one file. Compiler errors mean the file was not judged."""
+
+    removals: tuple[Removal, ...]
+    insertions: tuple[Insertion, ...]
+    errors: tuple[str, ...]
+
+
+def command(
+    binary: str,
+    repo: Path,
+    rel_path: str,
+    flags: list[str],
+    ignore_headers: tuple[str, ...],
+    fixes: Path,
+) -> list[str]:
+    """The clang-tidy command judging @p rel_path: the include check alone, its own configuration (so no .clang-tidy
+    applies), the ignore list, and no error limit."""
+    absolute = str(repo / rel_path)
+    options = {
+        "CheckOptions": {"misc-include-cleaner.IgnoreHeaders": ";".join(ignore_headers)}
+    }
+    cmd = [
+        binary,
+        "--quiet",
+        f"--checks={CHECKS}",
+        f"--config={json.dumps(options)}",
+        f"--header-filter=^{re.escape(absolute)}$",
+        "--extra-arg=-ferror-limit=0",
+        f"--export-fixes={fixes}",
+        absolute,
+        "--",
+    ]
+    if is_header(rel_path):
+        cmd += ["-x", "c++-header"]
+    return cmd + flags
+
+
+def parse(
+    fixes_yaml: str, output: str, repo: Path, rel_path: str, text: bytes
+) -> Judgement:
+    """The judgement in @p fixes_yaml (the exported fixes) and @p output (the diagnostics) for @p rel_path, whose
+    bytes are @p text."""
+    target = os.path.realpath(repo / rel_path)
+    data = yaml.safe_load(fixes_yaml) if fixes_yaml.strip() else None
+    removals: dict[str, Removal] = {}
+    insertions: dict[str, Insertion] = {}
+    for diagnostic in (data or {}).get("Diagnostics") or []:
+        if diagnostic.get("DiagnosticName") != "misc-include-cleaner":
+            continue
+        for r in diagnostic["DiagnosticMessage"].get("Replacements") or []:
+            if os.path.realpath(r["FilePath"]) != target:
+                continue
+            offset, length, new = r["Offset"], r["Length"], r["ReplacementText"]
+            if length > 0 and new == "":
+                line = text[offset : offset + length].decode().rstrip("\n")
+                removals.setdefault(line, Removal(line, offset, length))
+            elif length == 0 and (match := INSERTED.match(new)):
+                insertions.setdefault(match.group(1), Insertion(match.group(1), offset))
+    _, errors = parse_findings(output, repo, rel_path)
+    return Judgement(
+        tuple(sorted(removals.values(), key=lambda r: r.offset)),
+        tuple(sorted(insertions.values(), key=lambda i: (i.offset, i.header))),
+        tuple(errors),
+    )
+
+
+def judge(
+    repo: Path, rel_path: str, entry: dict, ignore_headers: tuple[str, ...]
+) -> Judgement:
+    """misc-include-cleaner's judgement of @p rel_path compiled with @p entry's flags."""
+    with tempfile.TemporaryDirectory() as scratch:
+        fixes = Path(scratch) / "fixes.yaml"
+        result = subprocess.run(
+            command(
+                tidy_binary(),
+                repo,
+                rel_path,
+                compile_args(entry),
+                ignore_headers,
+                fixes,
+            ),
+            cwd=entry["directory"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        exported = fixes.read_text() if fixes.exists() else ""
+    return parse(
+        exported,
+        result.stdout + result.stderr,
+        repo,
+        rel_path,
+        (repo / rel_path).read_bytes(),
+    )
+
+
+def _compiler(entry: dict) -> str:
+    args = entry.get("arguments") or shlex.split(entry["command"])
+    return args[0]
+
+
+@functools.cache
+def _resolves(
+    compiler: str, directory: str, flags: tuple[str, ...], quote_dir: str, header: str
+) -> bool:
+    result = subprocess.run(
+        [
+            compiler,
+            *flags,
+            "-E",
+            "-x",
+            "c++",
+            "-o",
+            os.devnull,
+            "-iquote",
+            quote_dir,
+            "-",
+        ],
+        input=f"#include {header}\n",
+        cwd=directory,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def resolves(entry: dict, including: Path, header: str) -> bool:
+    """Whether `#include header`, written in @p including, finds a file under @p entry's flags."""
+    return _resolves(
+        _compiler(entry),
+        entry["directory"],
+        tuple(compile_args(entry)),
+        str(including.parent),
+        header,
+    )
