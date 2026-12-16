@@ -20,8 +20,8 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
+#include "io/midi/midi_follow.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
@@ -275,7 +275,7 @@ notRecording:
 								// the play cursor has selected a new active clip for the current output
 								// send updated feedback so that midi controller has the latest values for
 								// the current clip selected for midi follow control
-								view.sendMidiFollowFeedback();
+								deluge::midi::follow::send_feedback();
 							}
 						}
 

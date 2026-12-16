@@ -6,10 +6,15 @@
 /// frames, the layout files legacy wrote and its answers to outside writes and exits were recorded from the live view
 /// before it was deleted (`tests/golden/ui/performance_oracle/`).
 
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
+#include "ui/scenes/services/mod_knobs.h"
+#include "ui/widgets/grid/columns.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
@@ -19,6 +24,7 @@
 
 #include "cppspec.hpp"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -138,6 +144,16 @@ std::string main_pads_of(const diff::Frame& f, size_t x, size_t y) {
 	const diff::Frame::Rgb& c = f.pads[y][x];
 	return std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b);
 }
+
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+///
+/// An undo's "Undo" console line, through the root view: legacy's display drew it, outside the frozen frames; the shell
+/// shows the notices now, as main's one display does, until the line times out. The scene's own shell shows no notices.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    {.run = "undo", .step = 3, .field = "oled", .lingers = true},
+    {.run = "undo_held", .step = 2, .field = "oled", .lingers = true},
+    {.run = "undo_two", .step = 5, .field = "oled", .lingers = true},
+});
 
 /// @brief Not a D-row: a case whose screen the examples pin instead, legacy's having been drawn where the frozen
 ///        frames never read it.
@@ -418,7 +434,7 @@ describe performance_differential("scenes/performance PerformanceScene against P
 				}
 				diff::FrozenSide legacy{*frames};
 				perf::ShimSide shim{reseed_song, rig.popups};
-				expect(diff::report(c, diff::run(c, legacy, shim))).to_equal(std::string{});
+				expect(diff::report_named(c, diff::run_named(c, legacy, shim, kNamed))).to_equal(std::string{});
 			}
 		}
 		rig.session_song.reset();
@@ -688,22 +704,30 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		(void)side.frame(++ms);
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
-		// Legacy's meter for these levels, into an image of its own.
-		RGB legacy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		expect(static_cast<int>(view.potentiallyRenderVUMeter(legacy))).to_equal(1);
+		// The meter for these levels: each sidebar column lit from the bottom to its level's row (the grid widget's).
+		RGB meter[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
+		for (const auto& [x, level] : {std::pair{kDisplayWidth, AudioEngine::approxRMSLevel.l},
+		                               std::pair{kDisplayWidth + 1, AudioEngine::approxRMSLevel.r}}) {
+			const int32_t top = deluge::ui::widgets::grid::vu_max_row(level);
+			for (int32_t y = 0; y < kDisplayHeight; y++) {
+				meter[y][x] = top != deluge::ui::widgets::grid::kVuSilent && y <= top
+				                   ? deluge::ui::widgets::grid::vu_row_colour(y)
+				                   : deluge::gui::colours::black;
+			}
+		}
 		performanceView.graphicsRoutine();
 		// A turn repaints the whole frame: the meter is in it.
 		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
 		const diff::Frame f = side.frame(ms);
 		for (size_t y = 0; y < diff::Mask::kRows; ++y) {
 			for (size_t x = 16; x < 18; ++x) {
-				const RGB c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), legacy[y][x]);
+				const RGB c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), meter[y][x]);
 				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));
 			}
 		}
 		AudioEngine::approxRMSLevel.l = 0;
 		AudioEngine::approxRMSLevel.r = 0;
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
@@ -906,25 +930,25 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		uint32_t ms = diff::kFirstFrameMs;
 		(void)side.frame(ms);
 		// Off: no meter.
-		expect(view.vuMeterShows()).to_equal(false);
+		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(false);
 		// MOD 0 pressed twice: the meter on, the knobs on level/pan.
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
-		expect(view.knobMode()).to_equal(0);
-		expect(view.vuMeterShows()).to_equal(true);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(0);
+		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
 		// Another knob mode on the song's knobs: none.
 		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
 		(void)side.frame(++ms);
-		expect(view.knobMode()).to_equal(1);
-		expect(view.vuMeterShows()).to_equal(false);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(1);
+		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(false);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
-		expect(view.vuMeterShows()).to_equal(true);
+		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
 		// The graphics routine's level, one sample a frame.
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
@@ -945,9 +969,9 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(deluge::ui::scenes::arranger::arranger_scene().clip_for_selection().has_value()).to_equal(true);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
-		view.knobFocus().vu_meter = true;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		(void)side.frame(++ms);
-		expect(view.vuMeterShows()).to_equal(true);
+		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
 		performanceView.graphicsRoutine();
 		expect(left()).to_equal(std::format("{}", 10.0f));
@@ -955,7 +979,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		(void)side.frame(ms);
 		AudioEngine::approxRMSLevel.l = 0;
 		AudioEngine::approxRMSLevel.r = 0;
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		rig.arranged = false;
 		g_rig = nullptr;
 	});

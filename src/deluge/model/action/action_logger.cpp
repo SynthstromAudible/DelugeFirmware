@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/action/action_logger.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -23,7 +24,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -55,6 +55,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "project/edit_keep_alive.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/note_editor_open.h"
@@ -590,7 +591,8 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 			else if (clip->type == ClipType::INSTRUMENT) {
 				// The gold knobs edit the selected row's params unless they act on the whole clip
 				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					view.setActiveModControllableTimelineCounter(clip);
+					deluge::project::edit_keep_alive().request_focus(clip->id());
+					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 				}
 			}
 		}
@@ -686,7 +688,8 @@ currentClipSwitchedOver:
 			if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
 				// The gold knobs edit the selected row's params unless they act on the whole clip
 				if (state.restore(*static_cast<InstrumentClip*>(clip), time)) {
-					view.setActiveModControllableTimelineCounter(clip);
+					deluge::project::edit_keep_alive().request_focus(clip->id());
+					deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 				}
 			}
 		}
@@ -822,8 +825,7 @@ currentClipSwitchedOver:
 		// *to* arranger here, but it just doesn't get used during reversion.
 		if (!isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING)
 		    && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
-			view.setKnobIndicatorLevels();
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 
 		// So long as we're not gonna animate to different UI...
@@ -965,7 +967,7 @@ void ActionLogger::undo() {
 		// The take's instances into the store and its undo into its step, so the revert below undoes the whole take
 		deluge::channel::finish_take(*currentSong);
 
-		view.setModLedStates(); // Set song LED back
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 		playbackHandler.setLedStates();
 	}
 

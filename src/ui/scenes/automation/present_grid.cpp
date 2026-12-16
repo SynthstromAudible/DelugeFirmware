@@ -49,9 +49,12 @@ void flash_every(widgets::grid::GridFrame& frame, bool on, std::optional<uint32_
 		return;
 	}
 	const uint32_t now = frame.now_ms();
+	// Each flash timed from when the one before it was due, so how often the grid renders moves none; a render far
+	// behind carries on from now.
 	if (!next || static_cast<int32_t>(now - *next) >= 0) {
 		frame.flash(x, y, widgets::grid::FlashColour::Default);
-		next = now + kToggleFlashMs;
+		next = next && static_cast<int32_t>(now - *next) < static_cast<int32_t>(kToggleFlashMs) ? *next + kToggleFlashMs
+		                                                                                        : now + kToggleFlashMs;
 	}
 	frame.grid_gate().request_repaint_after(*next - now, now);
 }

@@ -16,13 +16,14 @@
  */
 
 #include "playback/render_requests.h"
+#include "base/notify/dirty_set.h"
+#include "project/edit_keep_alive.h"
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
@@ -32,6 +33,7 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/mode/session.h"
+#include "util/notify.h"
 #include "util/spsc_ring.h"
 
 #include <array>
@@ -122,10 +124,11 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	// Posted, the knobs are let go of only if they still name the outgoing song: an interaction job the render
 	// preempted may have put them on the incoming one since. At the swap itself, nothing else can be under them.
 	if (!posted) {
-		view.releaseActiveModControllable();
+		deluge::project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
-	else if (outgoing != nullptr) {
-		view.releaseKnobsIfOnSong(*outgoing);
+	else if (outgoing != nullptr && deluge::project::edit_keep_alive().forget_song(outgoing->project)) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 	}
 	// Not cleared outright: a note-on a preempted MIDI handler sent to the incoming song keeps its clip, so its
 	// note-off still reaches it.
@@ -137,7 +140,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 	// armed swap on to its finish (LoadSongUI's AWAIT_ARM phase).
 	// Shown directly, not queued as a notice: the swap's interaction side is the first interaction-tier entry after
 	// the swap, and the animation must already be up for whatever job runs next.
-	display->displayLoadingAnimationText("Loading");
+	deluge::base::notify::notice_working("Loading");
 	currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
 }
 
@@ -241,7 +244,8 @@ void applyRenderRequests() {
 	// A swap whose marker the full queue dropped.
 	applyPendingSwap();
 	if (g_requestsOverflowed.exchange(false, std::memory_order_acq_rel)) {
-		view.releaseActiveModControllable();
+		deluge::project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 		midiFollow.forgetClipsNotOfCurrentSong();
 	}
 	deluge::modulation::applyLaneRequests();
@@ -309,6 +313,33 @@ RenderBlockInteractionWatch::~RenderBlockInteractionWatch() {
 	}
 	if (songLoader.deletedPartsOfOldSong != loadSongFlag_) {
 		countRenderWrite(InteractionOwned::LoadSongFlag);
+	}
+}
+
+namespace {
+std::atomic<bool> g_watch_render_stack_writes{false};
+std::atomic<int32_t> g_render_stack_writes{0};
+} // namespace
+
+void watchRenderStackWrites(bool on) {
+	g_render_stack_writes.store(0, std::memory_order_relaxed);
+	g_watch_render_stack_writes.store(on, std::memory_order_release);
+}
+
+int32_t renderStackWrites() {
+	return g_render_stack_writes.load(std::memory_order_acquire);
+}
+
+RenderBlockStackWatch::RenderBlockStackWatch()
+    : watching_{g_watch_render_stack_writes.load(std::memory_order_acquire)} {
+	if (watching_) {
+		owner_before_ = project::edit_keep_alive().owner();
+	}
+}
+
+RenderBlockStackWatch::~RenderBlockStackWatch() {
+	if (watching_ && owner_before_ != project::edit_keep_alive().owner()) {
+		g_render_stack_writes.fetch_add(1, std::memory_order_relaxed);
 	}
 }
 #endif

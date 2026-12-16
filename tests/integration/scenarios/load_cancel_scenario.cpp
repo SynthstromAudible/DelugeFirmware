@@ -42,6 +42,7 @@
 ///     (LC-REFUSED). The host build has no allocator leak count, so a leak shows as the preset's synth left in the
 ///     song, an orphaned param manager or a held sample lease.
 
+#include "base/notify/notice_queue.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
@@ -279,7 +280,7 @@ int64_t leasesOn(const char* path) {
 }
 
 bool loadingAnimationShown() {
-	return deluge::hid::display::OLED::isWorkingAnimationPresent();
+	return deluge::base::notify::working_up();
 }
 
 /// The browser's selected entry's file name, its extension included; empty with nothing selected.

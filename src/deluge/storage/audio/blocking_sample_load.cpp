@@ -21,6 +21,7 @@
 #include "model/clip/audio_clip.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_holder.h"
+#include "util/notify.h"
 
 namespace deluge::storage {
 
@@ -74,7 +75,7 @@ void BlockingSampleLoad::demand(const SampleDemand& demand) {
 			demand.clipToName->setName(demand.holder->filePath.c_str());
 		}
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 		}
 	}
 }

@@ -1,4 +1,4 @@
-// Legacy View's gold-knob focus, as addresses: every setter shape names the owner its stack names (a synth, a kit row,
+// The gold knobs' focus, as addresses: every setter shape names the owner its stack names (a synth, a kit row,
 // a kit's chain, an audio track, the song, a MIDI track, nothing for a CV track or a release, an arranger row's
 // backup with no clip), and a setter leaves the focus's own view state (the region, the compressor view, the VU meter)
 // as it was.
@@ -6,19 +6,21 @@
 #include "board_controls.hpp"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/knob_focus_from_owner.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
+#include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
+#include "ui/scenes/services/mod_knobs.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -64,6 +66,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
+#include "support/played_automation.h"
 #include "support/popup_capture.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/printers/param_id_printer.h"
@@ -99,14 +102,19 @@ namespace project = deluge::project;
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
 
-/// @brief View's focus owner now.
+/// @brief The knobs' focus now.
 const ui::controls::KnobFocus& focus() {
-	return view.knobFocus();
+	return deluge::gui::shell_host::knob_focus();
 }
 
-/// @brief The owner lane of View's knob focus: none unless the focus is on the current song.
+/// @brief Hand the shared knobs the model's facts raised since the last take, as the shell's next tick does.
+void knobs_take_facts() {
+	deluge::gui::ui::sharedModKnobs().on_model_changed(deluge::base::notify::dirty().drain());
+}
+
+/// @brief The owner lane of the knobs' focus: none unless the focus is on the current song.
 std::optional<deluge::bridge::LaneTarget> view_knob_lane() {
-	return view.knobOwnerLane();
+	return deluge::gui::shell_host::knob_owner_lane();
 }
 
 /// @brief A second synth on a second session clip of @p f's song.
@@ -193,15 +201,15 @@ std::optional<int32_t> panOn(const spec::SongFixture& f, std::optional<uint32_t>
 } // namespace
 
 // clang-format off
-describe view_focus("legacy View's gold-knob focus, as addresses", ${
+describe knob_focus("the gold knobs' focus, as addresses", ${
 	it("names a synth on its clip", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{
 		    .slot = {project::SlotAddress::Kind::OUTPUT, *f.instrument->id()}, .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(want.owner);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -212,7 +220,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		kit->select_drum(drum);
 		f.clip->affectEntire = false;
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const ui::controls::KnobFocus row{.owner = ui::controls::SoundFocus{
 		    .slot = {project::SlotAddress::Kind::DRUM, *drum->id()},
 		    .clip = project::ClipAddress{f.clip->id()},
@@ -221,26 +229,26 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(focus().owner).to_equal(row.owner);
 
 		f.clip->affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const ui::controls::KnobFocus chain{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *kit->id()},
 		    .owner = ui::controls::ChainOwner::Kit,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(chain.owner);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
 	it("names an audio track's chain on its clip", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const ui::controls::KnobFocus want{.owner = ui::controls::ChainFocus{
 		    .chain = {project::ChainAddress::Kind::OUTPUT, *f.output->id()},
 		    .owner = ui::controls::ChainOwner::AudioTrack,
 		    .clip = project::ClipAddress{f.clip->id()}}};
 		expect(focus().owner).to_equal(want.owner);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -248,21 +256,21 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture song = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(song.song);
 		song.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(song.song, false);
+		deluge::gui::shell_host::focus_knobs_on(song.song, false);
 		expect(std::holds_alternative<ui::controls::SongFocus>(focus().owner)).to_be_true();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
 
 		spec::SongFixture midi = spec::make_midi_song();
 		deluge::ui::scenes::spec::make_current(midi.song);
-		view.setActiveModControllableTimelineCounter(midi.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(midi.clip, false);
 		const ui::controls::KnobFocus want{.owner = ui::controls::MidiFocus{
 		    .track = project::TrackAddress{*midi.instrument->id()}, .clip = project::ClipAddress{midi.clip->id()}}};
 		expect(focus().owner).to_equal(want.owner);
 
 		spec::SongFixture cv = spec::make_cv_song();
 		deluge::ui::scenes::spec::make_current(cv.song);
-		view.setActiveModControllableTimelineCounter(cv.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(cv.clip, false);
 		const ui::controls::KnobFocus empty{.owner = ui::controls::NoControlsFocus{
 		    .kind = ui::controls::NoControlsFocus::Kind::CvTrack,
 		    .track = project::TrackAddress{*cv.instrument->id()},
@@ -271,7 +279,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(ui::controls::has_no_knobs(focus())).to_be_true();
 		expect(ui::controls::knob_owner(focus()).has_value()).to_be_false();
 		expect(ui::controls::knob_mode_owner(focus()).has_value()).to_be_false();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
@@ -283,7 +291,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		const uint32_t kit = *f.instrument->id();
 		// The clip view names no owner for these drums, so the owner is named by hand.
 		const auto focus_on = [&](Drum& drum, bool in_clip) {
-			return deluge::gui::knobFocusFrom(*f.song, in_clip ? static_cast<TimelineCounter*>(f.clip) : nullptr,
+			return deluge::gui::shell_host::knob_focus_from(*f.song, in_clip ? static_cast<TimelineCounter*>(f.clip) : nullptr,
 			                                  deluge::model::owner_of(drum));
 		};
 		const ui::controls::KnobFocus midi_in_clip = focus_on(*midi, true);
@@ -317,33 +325,33 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			deluge::bridge::hold_params(*row, nullptr, &params, true);
 		}
 		f.song->addOutput(row);
-		view.setActiveModControllableWithoutTimelineCounter(row);
+		deluge::gui::shell_host::focus_knobs_on(row);
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
 		expect(focus().owner).to_equal(want.owner);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
 	it("keeps its own view state -- the region, the compressor view, the VU meter -- across a setter", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48);
-		view.knobFocus().comp = ui::controls::CompView{.editing = true, .param = 2};
-		view.knobFocus().vu_meter = true;
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::set_mod_region(96, 48);
+		deluge::gui::ui::sharedModKnobs().set_comp(ui::controls::CompView{.editing = true, .param = 2});
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		f.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		expect(focus().region).to_equal(ui::controls::ModRegion{.pos = 96, .length = 48});
 		expect(focus().comp).to_equal(ui::controls::CompView{.editing = true, .param = 2});
 		expect(focus().vu_meter).to_be_true();
-		view.knobFocus().comp = {};
-		view.knobFocus().vu_meter = false;
-		view.setModRegion();
-		view.releaseActiveModControllable();
+		deluge::gui::ui::sharedModKnobs().set_comp({});
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("answers which clip and kit row the knobs are on, by id, in their own song only", _ {
+	it("answers which clip and kit row the knobs are on, by id, and publishes them for the reclaim", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
@@ -351,32 +359,32 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		kit->select_drum(drum);
 		f.clip->affectEntire = false;
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		expect(view.knobsOnClip(*f.song, *f.clip)).to_be_true();
-		expect(view.knobsOnDrum(*f.song, *drum)).to_be_true();
-		expect(view.knobsOnDrum(*f.song, *other)).to_be_false();
-		expect(view.knobsOnClipContext()).to_be_true();
-
-		spec::SongFixture elsewhere = spec::make_kit_song(); // its clip's id may equal f's
-		deluge::ui::scenes::spec::make_current(f.song);
-		expect(view.knobsOnClip(*elsewhere.song, *elsewhere.clip)).to_be_false();
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		const auto& knobs = deluge::gui::ui::sharedModKnobs();
+		expect(knobs.knobs_on_clip(f.clip->id())).to_equal(true);
+		expect(knobs.knobs_on_drum(*drum->id())).to_equal(true);
+		expect(knobs.knobs_on_drum(*other->id())).to_equal(false);
+		expect(project::edit_keep_alive().keeps_clip(f.clip->id())).to_equal(true);
+		expect(project::edit_keep_alive().keeps_drum(*drum->id())).to_equal(true);
+		expect(deluge::gui::shell_host::knobs_on_clip_context()).to_be_true();
 
 		f.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		expect(view.knobsOnClip(*f.song, *f.clip)).to_be_false();
-		expect(view.knobsOnDrum(*f.song, *drum)).to_be_false();
-		expect(view.knobsOnClipContext()).to_be_false();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		expect(knobs.knobs_on_clip(f.clip->id())).to_equal(false);
+		expect(knobs.knobs_on_drum(*drum->id())).to_equal(false);
+		expect(project::edit_keep_alive().keeps_clip(f.clip->id())).to_equal(false);
+		expect(deluge::gui::shell_host::knobs_on_clip_context()).to_be_false();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
 	it("keeps a CV track in the clip context though its knobs move nothing", _ {
 		spec::SongFixture cv = spec::make_cv_song();
 		deluge::ui::scenes::spec::make_current(cv.song);
-		view.setActiveModControllableTimelineCounter(cv.clip, false);
-		expect(view.knobsOnClipContext()).to_be_true();
-		view.releaseActiveModControllable();
-		expect(view.knobsOnClipContext()).to_be_false();
+		deluge::gui::shell_host::focus_knobs_on(cv.clip, false);
+		expect(deluge::gui::shell_host::knobs_on_clip_context()).to_be_true();
+		deluge::gui::shell_host::release_knobs();
+		expect(deluge::gui::shell_host::knobs_on_clip_context()).to_be_false();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -384,25 +392,25 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		alignas(ModelStackWithAutoParam) char rows_memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* rows = setupModelStackWithTimelineCounter(rows_memory, f.song, f.clip);
 		NoteRow* held = f.clip->getOrCreateNoteRowForYNote(60, rows)->getNoteRow();
 		NoteRow* other = f.clip->getOrCreateNoteRowForYNote(61, rows)->getNoteRow();
 		held = f.clip->getNoteRowForYNote(60); // the second row may have moved the first
-		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *held));
-		expect(view.modPos()).to_equal(96u);
-		expect(view.modLength()).to_equal(48u);
-		expect(view.knobFocus().region.row).to_equal(deluge::bridge::address_of(*f.clip, *held));
-		expect(view.stepEditRegionHolds(*f.clip)).to_be_true();
-		expect(view.stepEditRegionHolds(*f.clip, *held)).to_be_true();
-		expect(view.stepEditRegionHolds(*f.clip, *f.clip->getNoteRowForYNote(61))).to_be_false();
+		deluge::gui::shell_host::set_mod_region(96, 48, deluge::bridge::address_of(*f.clip, *held));
+		expect(deluge::gui::shell_host::mod_pos()).to_equal(96u);
+		expect(deluge::gui::shell_host::mod_length()).to_equal(48u);
+		expect(deluge::gui::shell_host::knob_focus().region.row).to_equal(deluge::bridge::address_of(*f.clip, *held));
+		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip)).to_be_true();
+		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip, *held)).to_be_true();
+		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip, *f.clip->getNoteRowForYNote(61))).to_be_false();
 		(void)other;
-		expect(view.stepEditRegionHolds(*b.clip)).to_be_false();
-		view.setModRegion();
-		expect(view.stepEditRegionHolds(*f.clip)).to_be_false();
-		expect(view.modPos()).to_equal(0xFFFFFFFFu);
-		view.releaseActiveModControllable();
+		expect(deluge::gui::shell_host::step_edit_region_holds(*b.clip)).to_be_false();
+		deluge::gui::shell_host::set_mod_region();
+		expect(deluge::gui::shell_host::step_edit_region_holds(*f.clip)).to_be_false();
+		expect(deluge::gui::shell_host::mod_pos()).to_equal(0xFFFFFFFFu);
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -410,44 +418,47 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::set_mod_region(96, 48);
 		learnAndSendVolume(b, 100);
 		expect(volumeAutomated(b)).to_be_false();
 		learnAndSendVolume(f, 100);
 		expect(volumeAutomated(f)).to_be_true();
-		view.setModRegion();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("lets go of the knobs when their clip or song retires, and only then", _ {
+	it("lets go of the knobs when the model forgets their clip or the song, and only then", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.releaseKnobsIfOn(*b.clip);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		(void)deluge::base::notify::dirty().drain();
+		expect(project::edit_keep_alive().forget_clip(b.clip->id())).to_equal(false);
+		knobs_take_facts();
 		expect(std::holds_alternative<ui::controls::SoundFocus>(focus().owner)).to_be_true();
-		view.releaseKnobsIfOn(*f.clip);
-		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
+		expect(project::edit_keep_alive().forget_clip(f.clip->id())).to_equal(true);
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+		// The knobs hold on until the shell hands them the fact: nothing reads the forgotten owner meanwhile.
 		expect(view_knob_lane().has_value()).to_be_false();
+		knobs_take_facts();
+		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
 
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		spec::SongFixture elsewhere = spec::make_synth_song();
-		deluge::ui::scenes::spec::make_current(f.song);
-		view.releaseKnobsIfOnSong(*elsewhere.song);
-		expect(std::holds_alternative<ui::controls::SoundFocus>(focus().owner)).to_be_true();
-		view.releaseKnobsIfOnSong(*f.song);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		project::edit_keep_alive().forget_all();
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+		knobs_take_facts();
 		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("clones once when View turns a knob while the arrangement records, and leaves the session clip", _ {
+	it("clones once when a root turn moves a knob while the arrangement records, and leaves the session clip", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const std::optional<int32_t> session_before = panOn(f, f.clip->id());
 		const size_t arranged = f.song->live.clips.arrangement_only_clips.size();
 		Clip* recorded = nullptr;
@@ -467,8 +478,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		if (recorded != nullptr && recorded != f.clip) {
 			expect(panOn(f, recorded->id())).not_().to_equal(session_before);
 		}
-		expect(view.knobsClipId()).to_equal(std::optional<uint32_t>{f.clip->id()});
-		view.releaseActiveModControllable();
+		expect(deluge::gui::shell_host::knobs_clip_id()).to_equal(std::optional<uint32_t>{f.clip->id()});
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -477,7 +488,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const size_t arranged = f.song->live.clips.arrangement_only_clips.size();
 		{
 			ArrangementRecording recording{f};
@@ -487,7 +498,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(arranged);
 		expect(f.instrument->getActiveClip()).to_satisfy([&](auto* clip) { return clip == f.clip || clip == nullptr; });
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -506,19 +517,19 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.setActiveModControllableWithoutTimelineCounter(synth);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(synth);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const std::optional<int32_t> rowBefore = panOn(row, std::nullopt);
 		const std::optional<int32_t> clipBefore = panOn(f, f.clip->id());
 		deluge::gui::ui::root_knobs::turn(0, 7);
 		expect(clipBefore.has_value()).to_be_true();
 		expect(panOn(f, f.clip->id())).not_().to_equal(clipBefore);
 		expect(panOn(row, std::nullopt)).to_equal(rowBefore);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("writes an arranger row's backed-up params when View turns a knob on a row with no clip", _ {
+	it("writes an arranger row's backed-up params when a root turn moves a knob on a row with no clip", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
@@ -532,12 +543,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		f.song->addOutput(synth);
 		const spec::SongFixture row{.song = f.song, .clip = nullptr, .instrument = synth};
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth->id()}, 0);
-		view.setActiveModControllableWithoutTimelineCounter(synth);
+		deluge::gui::shell_host::focus_knobs_on(synth);
 		const std::optional<int32_t> before = panOn(row, std::nullopt);
 		deluge::gui::ui::root_knobs::turn(0, 7);
 		expect(before.has_value()).to_be_true();
 		expect(panOn(row, std::nullopt)).not_().to_equal(before);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -546,16 +557,16 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		{
 			ArrangementRecording recording{f};
 			deluge::gui::ui::root_knobs::turn(0, 3);
 		}
-		expect(view.knobsClipId()).to_equal(std::optional<uint32_t>{f.clip->id()});
+		expect(deluge::gui::shell_host::knobs_clip_id()).to_equal(std::optional<uint32_t>{f.clip->id()});
 		const std::optional<int32_t> session_before = panOn(f, f.clip->id());
 		deluge::gui::ui::root_knobs::turn(0, 3);
 		expect(panOn(f, f.clip->id())).not_().to_equal(session_before);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -570,27 +581,27 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			f.song->project.output_structure.write(*f.instrument->id())->mod_knob_mode = 5;
 		}
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		expect(view.knobMode()).to_equal(5);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(5);
 		f.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		expect(view.knobMode()).to_equal(3);
-		view.releaseActiveModControllable();
-		expect(view.knobMode()).to_equal(-1);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(3);
+		deluge::gui::shell_host::release_knobs();
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(-1);
 
 		spec::SongFixture cv = spec::make_cv_song();
 		deluge::ui::scenes::spec::make_current(cv.song);
-		view.setActiveModControllableTimelineCounter(cv.clip, false);
-		expect(view.knobMode()).to_equal(-1);
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::focus_knobs_on(cv.clip, false);
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(-1);
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
 	it("ends the knobs' stutter when a clip press ends on the session, and when the arranger leaves a sub-mode", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		const project::ParamAddress owner = *ui::controls::knob_owner(view.knobFocus());
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		const project::ParamAddress owner = *ui::controls::knob_owner(deluge::gui::shell_host::knob_focus());
 
 		// The session's held clip let go: the scene sends the knobs back to the song, which ends the stutter.
 		deluge::gui::shell_host::session_edits().focus_clip(project::ClipAddress{.clip_id = f.clip->id()});
@@ -601,13 +612,13 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 
 		// The knobs on the clip again, as a held instance points them, and its stutter ended with the arranger's
 		// sub-mode.
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
 		arrangerExitSubModeWithoutAction();
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 		currentUIMode = UI_MODE_NONE;
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -625,13 +636,13 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		// The held row's track again, as the arranger's knobs follow it.
 		deluge::gui::shell_host::point_knobs_at_track(project::TrackId{*row->id()});
 		const ui::controls::KnobFocus want{.owner = ui::controls::SoundFocus{.slot = {project::SlotAddress::Kind::OUTPUT, *row->id()}}};
-		expect(view.knobFocus().owner).to_equal(want.owner);
+		expect(deluge::gui::shell_host::knob_focus().owner).to_equal(want.owner);
 		const std::optional<deluge::bridge::LaneTarget> owner = view_knob_lane();
 		expect(owner.has_value()).to_be_true();
 		if (owner) {
 			expect(std::get<Sound*>(owner->owner)).to_equal(std::get<Sound*>(deluge::model::owner_of(*row)));
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -641,29 +652,29 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 4);
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		view.knobFocus().comp = {};
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::gui::ui::sharedModKnobs().set_comp({});
 		deluge::gui::ui::root_knobs::push(1, true);
 		deluge::gui::ui::root_knobs::push(1, false);
-		expect(view.knobFocus().comp.editing).to_be_true();
+		expect(deluge::gui::shell_host::knob_focus().comp.editing).to_be_true();
 		deluge::gui::ui::root_knobs::push(0, true);
 		deluge::gui::ui::root_knobs::push(0, false);
 		deluge::gui::ui::root_knobs::push(0, true);
 		deluge::gui::ui::root_knobs::push(0, false);
-		expect(static_cast<int>(view.knobFocus().comp.param)).to_equal(2);
+		expect(static_cast<int>(deluge::gui::shell_host::knob_focus().comp.param)).to_equal(2);
 
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		expect(view.knobFocus().comp).to_equal(ui::controls::CompView{.editing = true, .param = 2});
-		expect(view.knobMode()).to_equal(4);
-		expect(view.knobFocus().comp.editing).to_be_true(); // the gain-reduction meter's ask
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		expect(deluge::gui::shell_host::knob_focus().comp).to_equal(ui::controls::CompView{.editing = true, .param = 2});
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(4);
+		expect(deluge::gui::shell_host::knob_focus().comp.editing).to_be_true(); // the gain-reduction meter's ask
 
 		spec::SongFixture next = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(next.song);
 		next.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(next.song, false);
-		expect(view.knobFocus().comp).to_equal(ui::controls::CompView{});
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::focus_knobs_on(next.song, false);
+		expect(deluge::gui::shell_host::knob_focus().comp).to_equal(ui::controls::CompView{});
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -694,11 +705,11 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(automated(a)).to_be_true();
 		expect(automated(b)).to_be_false();
 
-		view.setActiveModControllableTimelineCounter(a.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(a.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(a))).to_be_true();
 		(void)deluge::gui::shell_host::note_clipboard().copy_automation(deluge::gui::shell_host::shown_clip_window(), 0);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
-		view.setActiveModControllableTimelineCounter(b.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(b.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(b))).to_be_true();
 		actionLogger.deleteAllLogs();
 		(void)deluge::gui::shell_host::note_clipboard().paste_automation(deluge::gui::shell_host::shown_clip_window(), 0);
@@ -712,7 +723,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(automated(b)).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -721,7 +732,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		// does that where it should (`commonEffects` tells the view only of a lane named by its address).
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const project::ParamAddress pan{.owner = project::OwnerId::instrument(*f.instrument->id()),
 		                                .space = project::ParamSpace::ENGINE,
 		                                .id = deluge::instruments::classic::param::kPan,
@@ -730,8 +741,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::edits::SetParamValue seed{pan, 1 << 28, 0, 48};
 		expect(deluge::edits::apply(ctx, seed)).to_equal(Error::NONE);
 		actionLogger.deleteAllLogs();
-		view.handleParamAutomationNotice();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+		deluge::ui::scenes::spec::forget_played_automation();
 
 		deluge::edits::SetParamValue setup{pan,
 		                                   -(1 << 28),
@@ -741,17 +751,14 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		                                   true,
 		                                   deluge::edits::SetParamValue::Write::SETUP};
 		expect(deluge::edits::apply(ctx, setup)).to_equal(Error::NONE);
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
 		deluge::edits::DeleteParamAutomation erase{pan};
 		expect(deluge::edits::apply(ctx, erase)).to_equal(Error::NONE);
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
 
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
 		actionLogger.deleteAllLogs();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -762,7 +769,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		spec::SongFixture synth = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(synth.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*synth.instrument->id()}, 0);
-		view.setActiveModControllableTimelineCounter(synth.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(synth.clip, false);
 		expect(panOn(synth, synth.clip->id()).has_value()).to_be_true(); // pan has no automation: still a param
 		const std::optional<project::ParamAddress> engine = deluge::gui::ui::root_knobs::knob_address(0);
 		expect(engine.has_value()).to_be_true("the lower knob's address");
@@ -770,14 +777,14 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			expect(engine->space).to_equal(project::ParamSpace::ENGINE);
 			expect(engine->id).to_equal(deluge::instruments::classic::param::kPan);
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 
 		spec::SongFixture midi = spec::make_midi_song();
 		deluge::ui::scenes::spec::make_current(midi.song);
 		const project::TrackAddress track{*midi.instrument->id()};
 		(void)deluge::edits::modKnobModeFor(track, 0);
 		(void)deluge::edits::modKnobCCFor(track, 0, {.kind = project::ModKnobCc::Kind::NUMBER, .number = 74});
-		view.setActiveModControllableTimelineCounter(midi.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(midi.clip, false);
 		const project::ParamAddress cc74{.owner = project::OwnerId::clip(midi.clip->id()),
 		                                 .space = project::ParamSpace::MIDI_CC,
 		                                 .id = deluge::plugin::ParamId{74}};
@@ -793,11 +800,11 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			expect(made->space).to_equal(project::ParamSpace::MIDI_CC);
 			expect(made->id.value).to_equal(74u);
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("shows knobs of a song that is not the current one as pointing at nothing: indicators clear, a turn writes nothing", _ {
+	it("shows knobs a song swap forgot as pointing at nothing: indicators clear, a turn writes nothing", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		spec::SongFixture elsewhere = spec::make_synth_song();
@@ -806,8 +813,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			(void)deluge::edits::modKnobModeFor(project::TrackAddress{*side->instrument->id()}, 0);
 		}
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		expect(view.knobsOnCurrentSong()).to_be_true();
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		expect(deluge::gui::shell_host::knobs_on_current_song()).to_be_true();
 
 		// A level on both columns that a clear would take away, then the current song changes under the knobs.
 		for (const uint8_t knob : {0, 1}) {
@@ -816,9 +823,12 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		}
 		const std::optional<int32_t> pan_before = panOn(f, f.clip->id());
 		const std::optional<int32_t> other_before = panOn(elsewhere, elsewhere.clip->id());
+		// The swap forgets what the knobs were on, before the next drain lets go of them.
 		deluge::ui::scenes::spec::make_current(elsewhere.song);
-		expect(view.knobsOnCurrentSong()).to_be_false();
+		deluge::project::edit_keep_alive().forget_all();
+		expect(deluge::gui::shell_host::knobs_on_current_song()).to_be_false();
 
+		setRootUILowLevel(&sessionView); // the rings are a root view's
 		deluge::gui::ui::root_knobs::refresh_indicators();
 		for (const uint8_t knob : {0, 1}) {
 			for (int32_t segment = 0; segment < 4; segment++) {
@@ -829,7 +839,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(panOn(elsewhere, elsewhere.clip->id())).to_equal(other_before);
 		deluge::ui::scenes::spec::make_current(f.song);
 		expect(panOn(f, f.clip->id())).to_equal(pan_before);
-		view.releaseActiveModControllable();
+		nullifyUIs();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -856,40 +867,47 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		f.song->persistentView.affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		view.knobFocus().comp = ui::controls::CompView{.editing = true, .param = 1};
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::gui::ui::sharedModKnobs().set_comp(ui::controls::CompView{.editing = true, .param = 1});
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*kit->id()}, 4);
 		f.clip->affectEntire = true;
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		expect(view.knobFocus().comp.editing).to_be_true(); // the song's view, kept for the song
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		expect(deluge::gui::shell_host::knob_focus().comp.editing).to_be_true(); // the song's view, kept for the song
 		const std::optional<project::ParamAddress> lower = deluge::gui::ui::root_knobs::knob_address(0);
 		expect(lower.has_value()).to_be_true();
 		if (lower.has_value()) {
 			expect(lower->id).to_equal(deluge::host::chains::param::kReverbAmount);
 		}
 		const deluge::ui::scenes::bind::KnobAssignment port =
-		    deluge::ui::scenes::bind::knob_assignment(f.song->project, view.knobFocus(), 0, kDelugeControls);
+		    deluge::ui::scenes::bind::knob_assignment(f.song->project, deluge::gui::shell_host::knob_focus(), 0, kDelugeControls);
 		const auto* address = std::get_if<project::ParamAddress>(&port.target);
 		expect(address).not_().to_be_null();
 		if (address != nullptr) {
 			expect(address->id).to_equal(deluge::host::chains::param::kReverbAmount);
 		}
-		view.knobFocus().comp = {};
-		view.releaseActiveModControllable();
+		deluge::gui::ui::sharedModKnobs().set_comp({});
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("lets go of the knobs for a retired clip only while their song is the current one", _ {
+	it("a retired clip the knobs are on is forgotten at once, and the knobs let go on the next fact drain", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		spec::SongFixture elsewhere = spec::make_synth_song();
+		spec::SongFixture b = add_synth_clip(f);
 		deluge::ui::scenes::spec::make_current(f.song);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		expect(elsewhere.clip->id()).to_equal(f.clip->id());
-		deluge::ui::scenes::spec::make_current(elsewhere.song); // a clip of another song retires, with the same id
-		view.releaseKnobsIfOn(*elsewhere.clip);
-		deluge::ui::scenes::spec::make_current(f.song);
+		deluge::gui::shell_host::focus_knobs_on(b.clip, false);
+		(void)deluge::base::notify::dirty().drain();
+		expect(project::edit_keep_alive().owner().has_value()).to_be_true();
+		const auto& clips = f.song->live.clips.session_clips;
+		const auto at = std::ranges::find(clips, b.clip);
+		f.song->removeSessionClip(b.clip, static_cast<int32_t>(at - clips.begin()), false, false);
+		// The retire forgets it at once, for the reclaim and the render, and the knobs answer as on no clip and no mode;
+		// they let go of their focus when the shell next drains.
+		expect(project::edit_keep_alive().owner().has_value()).to_be_false();
 		expect(std::holds_alternative<ui::controls::SoundFocus>(focus().owner)).to_be_true();
-		view.releaseActiveModControllable();
+		expect(deluge::gui::shell_host::knobs_clip_id().has_value()).to_be_false();
+		expect(deluge::gui::shell_host::knob_mode()).to_equal(-1);
+		knobs_take_facts();
+		expect(std::holds_alternative<std::monostate>(focus().owner)).to_be_true();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -898,13 +916,13 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		InstrumentClip* take = spec::detail::make_session_clip(f.song);
 		take->beingRecordedFromClip = f.clip;
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48);
-		expect(view.stepEditRegionHolds(*take)).to_be_true();
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::set_mod_region(96, 48);
+		expect(deluge::gui::shell_host::step_edit_region_holds(*take)).to_be_true();
 		take->beingRecordedFromClip = nullptr;
-		expect(view.stepEditRegionHolds(*take)).to_be_false();
-		view.setModRegion();
-		view.releaseActiveModControllable();
+		expect(deluge::gui::shell_host::step_edit_region_holds(*take)).to_be_false();
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -916,8 +934,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		f.clip->affectEntire = false;
 		const deluge::modulation::KnobTarget volume = deluge::modulation::knobParam(params::LOCAL_VOLUME);
 		(void)deluge::edits::learnKnobFor(drum, volume, &MIDIDeviceManager::dinMIDIPorts, 75, 1);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::set_mod_region(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForDrum(drum)));
 		activate(f);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
@@ -931,8 +949,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		if (param != nullptr) {
 			expect(param->nodes().empty()).to_be_false();
 		}
-		view.setModRegion();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -948,14 +966,14 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		};
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		midi->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip), PgmChangeSend::NEVER);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
-		view.setModRegion(96, 48);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
+		deluge::gui::shell_host::set_mod_region(96, 48);
 		midi->ccReceivedFromInputMIDIChannel(20, 100, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		expect(cc_automated(20)).to_be_true();
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		midi->ccReceivedFromInputMIDIChannel(21, 100, setupModelStackWithTimelineCounter(memory, f.song, f.clip));
 		expect(cc_automated(21)).to_be_false();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -970,10 +988,10 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(held).not_().to_be_null();
 		expect(other).not_().to_be_null();
 		if (held != nullptr && other != nullptr) {
-			view.setActiveModControllableTimelineCounter(f.clip, false);
+			deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			// The note editor holds the region on the row's address.
-			view.setModRegion(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForYNote(60)));
+			deluge::gui::shell_host::set_mod_region(96, 48, deluge::bridge::address_of(*f.clip, *f.clip->getNoteRowForYNote(60)));
 			// The held note's pressure (dimension 2) is written over its region, ticks 96 to 144; another row's is
 			// recorded as the song plays, which while stopped writes nothing at the region.
 			const auto pressure_at = [&](int32_t note, int32_t pos) {
@@ -1002,29 +1020,33 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 			expect(pressure_at(60, 96)).to_equal(1 << 28);
 			expect(pressure_at(60, 0)).to_equal(0);
 			expect(pressure_at(60, 144)).to_equal(0);
-			view.setModRegion();
-			view.releaseActiveModControllable();
+			deluge::gui::shell_host::set_mod_region();
+			deluge::gui::shell_host::release_knobs();
 		}
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 	it("shows no value popup for a root turn while a song loads, and still writes the turn", _ {
-		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		setRootUILowLevel(&sessionView);
+		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
+		popup.tick(0); // the tick after a show takes nothing off its lifetime
+		popup.tick(100'000); // whatever an earlier example left has run out
 		deluge::gui::ui::root_knobs::turn(0, 5);
-		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
+		expect(popup.remaining_ms()).not_().to_equal(uint32_t(0));
+		popup.tick(0);
+		popup.tick(100'000);
 
 		songLoader.setBrowserUp([] { return true; }); // the song load browser is up: `isLoadingSong`
 		const std::optional<int32_t> before = panOn(f, f.clip->id());
 		deluge::gui::ui::root_knobs::turn(0, 5);
-		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::NOTIFICATION)).to_equal(size_t{1});
+		expect(popup.remaining_ms()).to_equal(uint32_t(0));
 		expect(panOn(f, f.clip->id())).not_().to_equal(before);
 		songLoader.setBrowserUp(nullptr);
 		nullifyUIs();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -1034,11 +1056,11 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 4);
-		view.setActiveModControllableTimelineCounter(f.song, false);
-		view.knobFocus().comp = {};
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
+		deluge::gui::ui::sharedModKnobs().set_comp({});
 		deluge::gui::ui::root_knobs::push(1, true); // into the compressor view: the upper knob is the threshold
 		deluge::gui::ui::root_knobs::push(1, false);
-		expect(view.knobFocus().comp.editing).to_be_true();
+		expect(deluge::gui::shell_host::knob_focus().comp.editing).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::gui::ui::root_knobs::turn(1, 40);
 		}
@@ -1048,8 +1070,8 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		indicator_leds::setKnobIndicatorLevel(1, 128, false);
 		expect(ring(1)).to_equal(top);
 		expect(below).not_().to_equal(top);
-		view.knobFocus().comp = {};
-		view.releaseActiveModControllable();
+		deluge::gui::ui::sharedModKnobs().set_comp({});
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -1059,7 +1081,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		setRootUILowLevel(&sessionView);
 
 		clearPendingUIRendering();
@@ -1068,10 +1090,10 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(whichSideRowsNeedRendering).to_equal(0u);
 
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
-		view.knobFocus().vu_meter = true;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		RGB image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		expect(view.potentiallyRenderVUMeter(image)).to_be_true();
-		expect(view.vuMeterRendered()).to_be_true();
+		expect(deluge::gui::ui::root_knobs::render_vu_meter(image)).to_be_true();
+		expect(deluge::gui::ui::root_knobs::vu_rendered()).to_be_true();
 		clearPendingUIRendering();
 		deluge::gui::ui::root_knobs::mod_button(1, true);
 		deluge::gui::ui::root_knobs::mod_button(1, false);
@@ -1079,9 +1101,9 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(whichMainRowsNeedRendering).to_equal(0u);
 
 		clearPendingUIRendering();
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		nullifyUIs();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
@@ -1092,7 +1114,7 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		// The third mod button's lower knob is envelope 1's release; with no sustain, tails hold only while the decay
 		// is above the release.
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 2);
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		const auto set_value = [&](int32_t id, int32_t value) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			ModelStackWithAutoParam* stack = deluge::test::param_stack_at(
@@ -1131,10 +1153,10 @@ describe view_focus("legacy View's gold-knob focus, as addresses", ${
 		expect(turn_past_decay()).to_equal(0);
 		clearPendingUIRendering();
 		nullifyUIs();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 });
 // clang-format on
 
-CPPSPEC_SPEC(view_focus)
+CPPSPEC_SPEC(knob_focus)

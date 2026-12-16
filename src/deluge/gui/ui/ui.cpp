@@ -19,13 +19,14 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 #include "util/misc.h"
@@ -54,23 +55,20 @@ bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel
 	if (currentUIMode != UI_MODE_MIDI_LEARN) {
 		return false;
 	}
-	view.noteOnReceivedForMidiLearn(from, channelOrZone, note, velocity);
+	deluge::gui::ui::learnNoteOn(deluge::midi::id_of(from.device()), channelOrZone, note, velocity);
 	return true;
 }
 
-bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) {
-	if (currentUIMode != UI_MODE_MIDI_LEARN) {
-		return false;
-	}
-	view.pcReceivedForMIDILearn(from, channel, program);
-	return true;
+bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t /*channel*/, int32_t /*program*/) {
+	// A program change learns nothing, but is taken while learning
+	return currentUIMode == UI_MODE_MIDI_LEARN;
 }
 
 bool UI::ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) {
 	if (currentUIMode != UI_MODE_MIDI_LEARN) {
 		return false;
 	}
-	view.ccReceivedForMIDILearn(from, channelOrZone, cc, value);
+	deluge::gui::ui::learnCc(deluge::midi::id_of(from.device()), channelOrZone, cc, value);
 	return true;
 }
 
@@ -220,6 +218,10 @@ RootUI* getRootUI() {
 		return nullptr;
 	}
 	return (RootUI*)uiNavigationHierarchy[0];
+}
+
+RootUI* getRootViewIfAny() {
+	return numUIsOpen == 0 ? nullptr : uiNavigationHierarchy[0]->toRootUI();
 }
 
 bool currentUIIsClipMinderScreen() {

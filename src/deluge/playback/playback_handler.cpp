@@ -29,7 +29,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -381,7 +380,7 @@ void PlaybackHandler::recordButtonPressed() {
 			currentSong->setParamsInAutomationMode(false);
 			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos());
 			currentSong->resumeClipsClonedForArrangementRecording();
-			view.setModLedStates(); // Set song LED back
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds); // the song LED back
 		}
 	}
 }
@@ -685,7 +684,7 @@ void PlaybackHandler::setupPlayback(int32_t newPlaybackState, int32_t playFromPo
 
 	// when starting playback send updated feedback values for the current clip
 	// or active clip selected for midi follow control
-	view.sendMidiFollowFeedback();
+	deluge::midi::follow::send_feedback();
 }
 
 void PlaybackHandler::endPlayback() {
@@ -724,12 +723,12 @@ void PlaybackHandler::endPlayback() {
 		// we don't want to stop active clip instances because we want to let tails ring out
 		if (stemExport.processStarted) {
 			recording = RecordingMode::OFF;
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 		else if (wasRecordingArrangement) {
 			currentSong->endInstancesOfActiveClips(getActualArrangementRecordPos(), true);
 			recording = RecordingMode::OFF;
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 		// PlaybackState was already raised unconditionally above; no need to raise it again here.
 	}
@@ -2258,7 +2257,7 @@ void PlaybackHandler::commandDisplaySwingInterval() {
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
 	                  currentSong->getInputTickMagnitude());
-	display->popupTextTemporary(text.c_str(), PopupType::SWING);
+	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
 void PlaybackHandler::commandClearTempoAutomation() {
@@ -2278,7 +2277,7 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 	text.append("\n");
 	syncValueToString(deluge::plugin::index_of(currentSong->project.groove.swing_interval), text,
 	                  currentSong->getInputTickMagnitude());
-	display->popupTextTemporary(text.c_str(), PopupType::SWING);
+	swing_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::SWING), false);
 }
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
@@ -2422,7 +2421,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 	}
 
 	if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
-		if (display->hasPopupOfType(PopupType::SWING)) {
+		if (deluge::base::notify::popup_up(swing_popup_)) {
 			// If not yet displaying, don't change the value
 			return commandEditSwingInterval(offset);
 		}
@@ -2440,7 +2439,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 
 	// Adjust swing
 	else if (shiftButtonPressed) {
-		if (display->hasPopupOfType(PopupType::SWING)) {
+		if (deluge::base::notify::popup_up(swing_popup_)) {
 			return commandEditSwingAmount(offset);
 		}
 		else {
@@ -2464,7 +2463,7 @@ void PlaybackHandler::tempoEncoderAction(int8_t offset, bool encoderButtonPresse
 			//   - if you are holding a pad in arranger view, tempo is edited with a popup
 			UI* currentUI = getCurrentUI();
 			bool isOLEDSessionView = currentUI == &sessionView || arrangerShowsSongScreen(currentUI);
-			if (display->hasPopupOfType(PopupType::TEMPO) || isOLEDSessionView) {
+			if (deluge::base::notify::popup_up(tempo_popup_) || isOLEDSessionView) {
 				// Truth table for how we decide between adjusting coarse and fine tempo:
 				//
 				// Setting | Button | Mode
@@ -2680,7 +2679,7 @@ void PlaybackHandler::displayTempoBPM(float tempoBPM) {
 	else {
 		text.append("Tempo: ");
 		getTempoStringForOLED(tempoBPM, text);
-		display->popupTextTemporary(text.c_str(), PopupType::TEMPO);
+		tempo_popup_ = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::TEMPO), false);
 	}
 }
 
@@ -2922,7 +2921,7 @@ void PlaybackHandler::stopAnyRecording() {
 
 		setLedStates();
 		if (wasRecordingArrangement) {
-			view.setModLedStates();
+			deluge::base::notify::raise(deluge::base::notify::Dirty::ViewLeds);
 		}
 	}
 }

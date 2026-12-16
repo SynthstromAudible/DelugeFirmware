@@ -69,8 +69,8 @@ after it:
                     Both stopped-clock legs also say pendingAtBuild= (AudioEngine::retiredPending() when the new Song
                     was constructed: the old song must already be freed), pending= (what was still waiting once the
                     clear or load returned) and violations= (AudioEngine::retireViolations() over the leg).
-    CL-AFTER        each stopped-clock song leg, once its clear or load is over: a UI timer fires (the play-enable
-                    flash, which walks the current song's clips) and a MIDI note arrives on the DIN port. A regression
+    CL-AFTER        each stopped-clock song leg, once its clear or load is over: the arm flash walks the current
+                    song's clips for an armed one (armWalk=1) and a MIDI note arrives on the DIN port. A regression
                     guard that the clear or load left currentSong set (song=1) and usable. It runs after the operation
                     returns, so it says nothing about the wait inside it: that no interaction task runs while
                     currentSong is null holds by construction (the wait runs no app-loop pass), and no leg can observe
@@ -188,8 +188,8 @@ Gate clip-lifetime:
     external clock, with an audio clip holding a temp-recorded Sample, which the clear frees right after handing the old
     song over: pendingAtFree=0 is required, so the old song is gone first) must read clipsReferenced=0 songsReachable=0
     soundsLive=0 violations=0 with no abort; the stopped-clock ones also pendingAtBuild=0 (retired objects still waiting
-    when the new Song was constructed) and pending=0, and SONGCLEAR, SONGLOAD and BURSTSONG their CL-AFTER line (a UI
-    timer and a DIN MIDI note-in right after the clear or load returns -- a regression guard that currentSong is set
+    when the new Song was constructed) and pending=0, and SONGCLEAR, SONGLOAD and BURSTSONG their CL-AFTER line (the
+    arm flash's clip walk and a DIN MIDI note-in right after the clear or load returns -- a regression guard that currentSong is set
     afterwards, not evidence about the wait inside the operation, whose null-currentSong window no interaction task can
     see by construction). A leg whose deletion or the blocks after it end the process is reported with aborted=1 and the
     step, and the script starts a new run at the next leg. The run also fails on a missing leg line, a fixture that
@@ -240,7 +240,7 @@ REQUIRED_SONG_LEGS = [
 # The stopped-clock song legs, which must also have freed the old song before building the new one (pendingAtBuild=0)
 # and left nothing waiting once the clear or load returned (pending=0).
 STOPPED_SONG_LEGS = ["EPOCH0", "SONGCLEAR", "SONGLOAD", "BURSTSONG"]
-# The stopped-clock song legs the scenario drives a UI timer and a MIDI note-in after (CL-AFTER): currentSong must be
+# The stopped-clock song legs the scenario drives the arm flash's clip walk and a MIDI note-in after (CL-AFTER): currentSong must be
 # set and usable once the clear or load has returned.
 AFTER_LEGS = ["SONGCLEAR", "SONGLOAD", "BURSTSONG"]
 
@@ -379,7 +379,7 @@ def _required_failures(lines: list[str]) -> str:
     ):
         failed += "CLEARPLAYING(order) "
     for leg in AFTER_LEGS:
-        if f"CL-AFTER leg={leg} uiTimer=1 midiNoteIn=1 song=1" not in lines:
+        if f"CL-AFTER leg={leg} armWalk=1 midiNoteIn=1 song=1" not in lines:
             failed += f"{leg}(after) "
     return failed
 

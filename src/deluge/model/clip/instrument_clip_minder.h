@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -86,7 +87,9 @@ public:
 	void setLedStates();
 	virtual void focusRegained();
 	virtual ActionResult buttonAction(deluge::hid::Button b, bool on);
-	static void drawActualNoteCode(int16_t noteCode);
+	/// @brief The note @p noteCode named in a passing popup; none in a chord layout, whose chord names itself.
+	/// @return The popup's token, or 0 when none was raised.
+	static deluge::base::notify::PopupToken drawActualNoteCode(int16_t noteCode);
 	void cycleThroughScales();
 	bool setScale(deluge::music::ScaleChoice newScale);
 	void displayScaleName(deluge::music::ScaleChoice scale);
@@ -97,18 +100,15 @@ public:
 	/// @brief Change the current clip's output type. Non-virtual: an unqualified call from a derived
 	///        class's own scope (e.g. KeyboardScreen's MIDI/CV buttons, which do not override this)
 	///        resolves to THIS version, not a derived override -- which is exactly why `consumer`
-	///        defaults to the base tail (`ViewChangeTypeMinder`) rather than the clip view's fuller
-	///        one; the clip view's output-type gestures pass `ViewChangeType` explicitly instead.
+	///        defaults to the base tail (`ViewChangeTypeMinder`).
 	/// @param newOutputType The type to switch to.
 	/// @param consumer Which completion runs once the swap (if any) actually happens; see
 	///        `PresetConsumer`.
 	/// @return Whether the gesture was accepted -- for Synth/Kit this means dispatched, not yet
-	///         complete; see View::changeOutputType()'s doc.
+	///         complete; see shell_host::change_output_type().
 	bool
 	changeOutputType(OutputType newOutputType,
 	                 deluge::storage::PresetConsumer consumer = deluge::storage::PresetConsumer::ViewChangeTypeMinder);
-
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas);
 
 	static int16_t defaultRootNote; // Stores the calculated "default" root note between the user pressing the
 	                                // scale-mode button and releasing it

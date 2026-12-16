@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -113,17 +114,28 @@ public:
 	/// @brief The tick's clock.
 	/// @return What `begin` was given.
 	uint32_t now_ms() const { return now_ms_; }
-	/// @brief Restart @p rate's shared phase now, as `indicator_leds::blinkLed` does wherever it is called.
+	/// @brief Restart @p rate's shared phase, as `indicator_leds::blinkLed` does wherever it is called.
 	/// @param rate         The phase to restart.
 	/// @param initially_on Whether the blink starts lit (`blinkLed`'s `initialState`).
-	void restart(BlinkRate rate, bool initially_on = true) { restarts_[std::to_underlying(rate)] = initially_on; }
+	/// @param at_ms        When the restart was asked for, on the shell's clock, if before this tick (a `blinkLed`
+	///                     between ticks); none for this tick's clock.
+	void restart(BlinkRate rate, bool initially_on = true, std::optional<uint32_t> at_ms = std::nullopt) {
+		restarts_[std::to_underlying(rate)] = initially_on;
+		restart_at_[std::to_underlying(rate)] = at_ms;
+	}
 	/// @brief The restart asked for @p rate this frame, if any.
 	/// @param rate The phase.
 	/// @return Its `initially_on`, or nothing.
 	std::optional<bool> restart_requested(BlinkRate rate) const { return restarts_[std::to_underlying(rate)]; }
+	/// @brief When the restart asked for @p rate this frame begins: its `at_ms`, else the tick's clock.
+	/// @param rate The phase.
+	[[nodiscard]] uint32_t restart_at(BlinkRate rate) const {
+		return restart_at_[std::to_underlying(rate)].value_or(now_ms_);
+	}
 	/// @brief Reset the frame to empty (no LED or indicator declarations).
 	void clear() {
 		restarts_[0] = restarts_[1] = std::nullopt;
+		restart_at_.fill(std::nullopt);
 		count_ = 0;
 		has_indicator_[0] = has_indicator_[1] = false;
 	}
@@ -137,6 +149,7 @@ private:
 	bool has_indicator_[2]{};
 	uint32_t now_ms_ = 0;
 	std::optional<bool> restarts_[2];
+	std::array<std::optional<uint32_t>, 2> restart_at_{};
 };
 
 } // namespace deluge::ui::widgets::core

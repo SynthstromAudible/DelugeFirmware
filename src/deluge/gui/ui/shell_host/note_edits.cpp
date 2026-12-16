@@ -8,6 +8,7 @@
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -19,7 +20,6 @@
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -38,6 +38,7 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "util/c_string.h" // snprintf
+#include "util/notify.h"
 
 #include <algorithm>
 #include <array>
@@ -142,10 +143,28 @@ struct SpanNotes {
 	return note_edit::owner() == note_edit::Surface::MENU_NOTE_ROW;
 }
 
+/// @brief The readout a note turn last raised: its token and type, so the next detent finds whether it is still up.
+struct NotePopup {
+	deluge::base::notify::PopupToken token = 0;
+	PopupType type = PopupType::GENERAL;
+};
+NotePopup g_note_popup;
+
+/// @brief A readout raised, up until something takes it down.
+template <typename Text>
+void show_note_popup(Text text, PopupType type) {
+	g_note_popup = {.token = deluge::base::notify::notice_popup(text, static_cast<uint8_t>(type), true), .type = type};
+}
+
+/// @brief Whether the clip view's note popup is still up, and of @p type.
+[[nodiscard]] bool note_popup_of(PopupType type) {
+	return shell_host::note_popup_type() == static_cast<uint8_t>(type);
+}
+
 /// @brief Whether a probability, iterance or fill popup is up: a turn while one is changes the value it shows.
 [[nodiscard]] bool param_popup_up() {
-	return display->hasPopupOfType(PopupType::PROBABILITY) || display->hasPopupOfType(PopupType::ITERANCE)
-	       || display->hasPopupOfType(PopupType::FILL);
+	return note_popup_of(PopupType::PROBABILITY) || note_popup_of(PopupType::ITERANCE)
+	       || note_popup_of(PopupType::FILL);
 }
 
 /// @brief What a turn acts on, one entry per span it was given: a copy of the held press that reaches the span, or the
@@ -287,13 +306,13 @@ void show_probability(int32_t probability, bool latched) {
 	const int32_t percent = (probability > project::kProbabilityValueCount ? probability & 127 : probability) * 5;
 	(void)snprintf(buffer.data(), buffer.size(), latched ? "Probability %d%% latching" : "Probability %d%%",
 	               static_cast<int>(percent));
-	display->popupText(buffer.data(), PopupType::PROBABILITY);
+	show_note_popup(std::string_view{buffer.data()}, PopupType::PROBABILITY);
 }
 
 void show_iterance(project::Iterance iterance) {
 	std::array<char, 29> buffer{};
 	(void)project::format_preset(iterance.preset_index(), buffer, "Iterance: ", " of ", project::Iterance::Label::LONG);
-	display->popupText(buffer.data(), PopupType::ITERANCE);
+	show_note_popup(std::string_view{buffer.data()}, PopupType::ITERANCE);
 }
 
 /// @return The word the fill popup shows for @p fill.
@@ -308,7 +327,7 @@ void show_iterance(project::Iterance iterance) {
 }
 
 void show_fill(int32_t fill) {
-	display->popupText(fill_word(fill), PopupType::FILL);
+	show_note_popup(std::string_view{fill_word(fill)}, PopupType::FILL);
 }
 /// @}
 
@@ -319,7 +338,7 @@ void show_fill(int32_t fill) {
 void turn_velocity(std::span<const project::NoteSpan> notes, int32_t offset) {
 	Targets targets = targets_for(notes);
 	// the automation view and the menu's editors show the velocity as it changes, so their first detent changes it
-	const bool changes = display->hasPopup() || automation_current() || menu_note_editor_owns();
+	const bool changes = note_popup_up() || automation_current() || menu_note_editor_owns();
 	if (changes) {
 		deluge::edits::SetNoteParams edit{notes, {.param = project::NoteParam::VELOCITY, .offset = offset}};
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -492,7 +511,7 @@ std::optional<int32_t> turn_row(const project::RowAddress& row, const project::R
 		    .require_step = true};
 		if (const Error error = deluge::edits::apply(ctx, edit, opening); error != Error::NONE) {
 			if (error == Error::INSUFFICIENT_RAM) {
-				display->displayError(error);
+				deluge::base::notify::notice(error);
 			}
 			return std::nullopt;
 		}
@@ -623,6 +642,23 @@ public:
 
 } // namespace
 
+void own_note_popup(deluge::base::notify::PopupToken token) {
+	if (token != 0) {
+		g_note_popup = {.token = token, .type = PopupType::GENERAL};
+	}
+}
+
+bool note_popup_up() {
+	return deluge::base::notify::popup_up(g_note_popup.token);
+}
+
+std::optional<uint8_t> note_popup_type() {
+	if (!note_popup_up()) {
+		return std::nullopt;
+	}
+	return static_cast<uint8_t>(g_note_popup.type);
+}
+
 bind::NoteEdits& note_edits() {
 	// Constant-initialised, so it links as `.data` into SDRAM with the host's other port objects (`sdram_sections.x`).
 	static constinit HostNoteEdits host;
@@ -652,15 +688,16 @@ void show_velocity(ShownVelocity shown, int32_t change) {
 	const auto* velocity = std::get_if<uint8_t>(&*shown);
 	if (velocity == nullptr) {
 		// several notes of other velocities: no one value to show, only which way they went
-		display->popupText(deluge::l10n::get(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
-		                                                 : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED));
+		show_note_popup(change >= 0 ? deluge::l10n::String::STRING_FOR_VELOCITY_INCREASED
+		                            : deluge::l10n::String::STRING_FOR_VELOCITY_DECREASED,
+		                PopupType::GENERAL);
 		return;
 	}
 	// the automation view's velocity editor draws the value itself
 	if (!automation_current()) {
 		std::array<char, 22> buffer{};
 		(void)snprintf(buffer.data(), buffer.size(), "Velocity: %d", static_cast<int>(*velocity));
-		display->popupText(buffer.data());
+		show_note_popup(std::string_view{buffer.data()}, PopupType::GENERAL);
 	}
 }
 
@@ -678,8 +715,8 @@ bool set_note_velocities(project::NoteRowAddress row, std::vector<deluge::edits:
 }
 
 std::optional<project::NoteParam> probability_or_iterance_turn(int32_t offset) {
-	const bool probability_up = display->hasPopupOfType(PopupType::PROBABILITY);
-	const bool iterance_up = display->hasPopupOfType(PopupType::ITERANCE);
+	const bool probability_up = note_popup_of(PopupType::PROBABILITY);
+	const bool iterance_up = note_popup_of(PopupType::ITERANCE);
 	if (probability_up || (!iterance_up && offset < 0)) {
 		return project::NoteParam::PROBABILITY;
 	}
@@ -737,7 +774,7 @@ void forget_ended_presses() {
 
 void close_edit_presses_if_none() {
 	if (gui::ui::note_edit::count() == 0) {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 	}

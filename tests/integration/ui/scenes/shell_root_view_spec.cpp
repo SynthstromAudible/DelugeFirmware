@@ -8,6 +8,7 @@
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "support/keyboard_rig.h"
 
@@ -22,6 +23,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -38,7 +40,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -58,6 +59,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
 
@@ -588,7 +590,7 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 			deluge::model::changeEffects(*r.f.song->live.master_channel.effectsOwner(),
 			                             [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
 		}
-		view.setActiveModControllableTimelineCounter(r.f.clip); // the knobs on a clip until the view's focus
+		deluge::gui::shell_host::focus_knobs_on(r.f.clip); // the knobs on a clip until the view's focus
 		setRootUILowLevel(&performanceView);
 		expect(performanceView.opened()).to_be_true();
 		(void)performanceView.timerCallback();
@@ -1549,7 +1551,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(audio_clip_plays()).to_equal(!before);
 	});
 
-	it("redraws the pads, the flash and the screen it is asked to, and nothing under another root", _ {
+	it("redraws the pads and the screen it is asked to, and nothing under another root", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
@@ -1561,16 +1563,6 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(asked.has(Dirty::GridMain)).to_be_false();
 		sessionRequestRendering(&keyboardScreen);
 		expect(deluge::base::notify::dirty().drain().has(Dirty::GridMain)).to_be_false();
-		// An armed clip on the screen keeps the play flash going; none armed (and the phase off), it stops.
-		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-		view.clipArmFlashOn = false;
-		sessionFlashPlayRoutine();
-		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_false();
-		currentSong->live.clips.session_clips[0]->armState = ArmState::ON_NORMAL;
-		sessionFlashPlayRoutine();
-		expect(uiTimerManager.isTimerSet(TimerName::PLAY_ENABLE_FLASH)).to_be_true();
-		currentSong->live.clips.session_clips[0]->armState = ArmState::OFF;
-		uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
 		// The song's root note moved: the screen shows it again; with a menu over, the caller pops it up instead.
 		(void)deluge::base::notify::dirty().drain();
 		currentSong->project.scale.key.root = (currentSong->project.scale.key.root + 1) % 12;
@@ -1836,14 +1828,20 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 		// MIDI learn: the synth's audition pad is a learn press of its input, not an audition.
 		currentUIMode = UI_MODE_NONE;
-		view.startMIDILearn();
+		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
+		learn.begin();
 		(void)arrangerView.handleAuditionPadAction(0, 64, &automationView);
-		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::INSTRUMENT_INPUT));
-		expect(static_cast<const void*>(view.instrumentPressedForMIDILearn))
-		    .to_equal(static_cast<const void*>(currentSong->getOutputFromIndex(0)));
+		expect(static_cast<int>(learn.pressed().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::INSTRUMENT_INPUT));
+		const auto* const held_input = learn.pressed().mapping
+		                                   ? std::get_if<deluge::project::TrackInputTarget>(&*learn.pressed().mapping)
+		                                   : nullptr;
+		expect(held_input != nullptr ? held_input->output_id : 0u)
+		    .to_equal(*currentSong->getOutputFromIndex(0)->id());
 		(void)arrangerView.handleAuditionPadAction(0, 0, &automationView);
-		expect(static_cast<int>(view.thingPressedForMidiLearn)).to_equal(static_cast<int>(MidiLearn::NONE));
-		view.endMIDILearn();
+		expect(static_cast<int>(learn.pressed().kind))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::NONE));
+		learn.end();
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
 	});
 
@@ -2258,8 +2256,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 			expect(root().getAffectEntire())
 			    .to_equal(e.kind == K::ARRANGEMENT || (instrument != nullptr && instrument->affectEntire), name);
 			if (e.kind == K::AUDIO) {
-				view.setModLedStates();
-				expect(indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)])
+				expect(deluge::gui::shell_host::view_leds().facts().clip_affect_entire)
 				    .to_be_true(name + ": the AFFECT ENTIRE LED");
 			}
 		}

@@ -36,6 +36,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/support/render_block.h"
@@ -52,7 +54,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -357,7 +358,7 @@ InstrumentClip* makeSynthClip() {
 /// Make @p clip the one the UI is on: the song's current clip, and the owner of the view's knobs.
 void selectClip(Clip* clip) {
 	currentSong->setCurrentClip(clip);
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 /// Hold a note on @p clip's synth, the audition path's shape: no note row. Voices are reported, not required.
@@ -810,7 +811,7 @@ void arrangerDeleteGesture(Clip* clip, bool logged) {
 	}
 
 	g_step = "setActiveModControllableTimelineCounter";
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 	arrangement.rowEdited(output, clipInstance->pos, clipInstance->pos + clipInstance->length, clipInstance->clip,
 	                      nullptr);
 	g_step = "getNewAction";
@@ -933,7 +934,7 @@ void printDrumDangling() {
 
 /// Do the knobs still name @p clip, the victim: their focus by its id?
 bool viewNames(Clip const* clip) {
-	return clip == g_victim && view.knobsClipId() == g_victimId;
+	return clip == g_victim && deluge::gui::shell_host::knobs_clip_id() == g_victimId;
 }
 
 /// Which of the render's references still hold the deleted clip's address, just after its deletion. Compared by
@@ -988,8 +989,8 @@ void cleanUpLeg() {
 	if (currentSong->getCurrentClip() == victim) {
 		currentSong->setCurrentClip(g_home);
 	}
-	if (view.knobsOnClip(*currentSong, *victim)) {
-		view.setActiveModControllableTimelineCounter(g_home);
+	if (deluge::gui::shell_host::knobs_clip_id() == victim->id()) {
+		deluge::gui::shell_host::focus_knobs_on(g_home);
 	}
 	if (currentSong->live.sync_scaling_clip == victim) {
 		// Not setInputTickScaleClip(): that reads the old clip's length.
@@ -1082,25 +1083,22 @@ bool songLegOver() {
 	return !songLoader.loadInFlight();
 }
 
-/// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. A UI
-/// timer fires (the play-enable flash, which walks the current song's session clips -- the timer the song loader unsets
-/// before it deletes the old song), then a MIDI note arrives on the DIN port and is let go of. A regression guard for
+/// A stopped-clock song leg, once its clear or load has returned: what the rest of the interaction tier does next. The
+/// arm flash asks whether a clip is armed (its tick's walk of the current song's session clips), then a MIDI note
+/// arrives on the DIN port and is let go of. A regression guard for
 /// "the clear or load left currentSong null or pointing at the old song" -- it runs after the operation returns. It is
 /// not evidence about the wait inside it: that no interaction task runs while currentSong is null holds by
 /// construction (awaitRetired() runs no app-loop pass; on this harness the render step runs inline), and nothing here
 /// can observe that window.
 void runInteractionAfterLoad() {
-	g_step = "uiTimer";
-	uiTimerManager.setTimer(TimerName::PLAY_ENABLE_FLASH, 0);
-	renderBlocks(1); // the timer fires once the render's sample clock has passed its trigger time
-	uiTimerManager.routine();
+	g_step = "armWalk";
+	(void)deluge::gui::shell_host::host_ports().session->any_armed();
 	g_step = "midiNoteIn";
 	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_on(0, kMidiNote, kMidiVelocity));
 	midiEngine.midiMessageReceived(deluge::test::group_of(MIDIDeviceManager::dinMIDIPorts),
 	                               deluge::midi::Message::note_off(0, kMidiNote, kMidiVelocity));
-	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
-	printf("CL-AFTER leg=%s uiTimer=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
+	printf("CL-AFTER leg=%s armWalk=1 midiNoteIn=1 song=%d\n", legName(g_leg), currentSong != nullptr ? 1 : 0);
 	fflush(stdout);
 }
 

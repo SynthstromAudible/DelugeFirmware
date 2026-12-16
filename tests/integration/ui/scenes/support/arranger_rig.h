@@ -9,6 +9,8 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
@@ -19,6 +21,7 @@
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
@@ -35,7 +38,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
@@ -408,7 +410,7 @@ struct Rig {
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -444,7 +446,7 @@ struct Rig {
 		::session.lastSectionArmed = 255;
 		::session.numRepeatsTilLaunch = 0;
 		nullifyUIs();
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 
@@ -482,7 +484,6 @@ inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED
 /// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
 ///        timer routine would have run them across the wait.
 inline void run_timers_until(uint32_t now) {
-	view.handleParamAutomationNotice();
 	for (int32_t fired = 0; fired < 4096; ++fired) {
 		std::optional<TimerName> earliest;
 		int32_t earliest_lead = 0;
@@ -583,8 +584,8 @@ public:
 			uiTimerManager.unsetTimer(t);
 		}
 		currentUIMode = UI_MODE_NONE;
-		view.midiLearnFlashOn = false;
-		view.knobFocus().vu_meter = false; // a case that shows the VU meter leaves the next none
+		deluge::gui::ui::sharedMidiLearn().end();
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
@@ -625,6 +626,8 @@ public:
 		// tempo change starts every case from this song's, not from the last case's.
 		root().graphicsRoutine();
 		drain();
+		// No popup carried from an earlier case: its owner would read it as still up.
+		deluge::base::notify::notices().popup_slot_taken();
 		popups_.clear();
 		last_ms_ = diff::kFirstFrameMs;
 	}
@@ -811,6 +814,7 @@ private:
 
 	Rig& rig_;
 	spec::PopupCapture popups_;
+	note_edit::RootNoticePopupsHidden root_popups_hidden_;
 	uint32_t idle_ms_;
 	uint8_t flash_cursor_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;

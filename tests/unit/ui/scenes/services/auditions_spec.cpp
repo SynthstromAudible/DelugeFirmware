@@ -64,7 +64,6 @@ public:
 	void close_row_edits() override {}
 	void auditions_cancelled() override { log += "cancelled "; }
 	void render_sidebar(uint32_t) override {}
-	void flush_notices() override { log += "notices "; }
 	void alert_session() override { log += "alert "; }
 
 private:
@@ -270,7 +269,7 @@ describe auditions_service("services::Auditions", ${
 		expect(s.auditioning()).to_be_false();
 	});
 
-	it("shows the queued notices before the name of a changed drum", _ {
+	it("shows the name of a changed drum", _ {
 		NoteEditSession s;
 		Voices v{s};
 		v.f.kit = true;
@@ -282,7 +281,7 @@ describe auditions_service("services::Auditions", ${
 		expect(out.result.drum_changed).to_be_true();
 		v.log.clear();
 		a.show(p, out, true);
-		expect(v.log).to_equal(std::string{"notices show(1) "});
+		expect(v.log).to_equal(std::string{"show(1) "});
 	});
 
 	it("silences every held row on cancel_all", _ {

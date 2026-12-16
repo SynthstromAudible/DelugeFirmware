@@ -30,8 +30,8 @@ public:
 ///   it moved.
 /// - `remove(kind)`: `save_state()` then `on_exit()` on that scene alone, wherever it sits;
 ///   `on_resume()` on the new input top, if it moved.
-/// - `replace_root(id)`: per scene, top first: `save_state()` then `on_exit()`; `push(id)`;
-///   `restore_state()`.
+/// - `replace_root(id)`: per scene but the popup layer's, top first: `save_state()` then `on_exit()`;
+///   `push(id)`; `restore_state()`; the notices' scenes back on top.
 /// - `replace_top(id)`: `on_exit()` on the top, `on_enter(id)` on the replacement; no state save; a
 ///   refusal restores and unconditionally resumes the scene it exited.
 /// - `reset()`: `on_exit()` on every scene, top first.
@@ -42,8 +42,8 @@ public:
 /// fire it only when `input_top()` -- not `top()` -- is a different scene after the mutation than
 /// it was before. Two consequences:
 /// removing an `input_transparent()` layer notifies **nobody**, because `input_top()` already
-/// skipped it (`SceneStack::input_top`); and removing the top of `[A, popup, B]` notifies `A`, the
-/// scene that genuinely takes input again, rather than the popup that happens to sit highest.
+/// skipped it (`SceneStack::input_top`); and removing the top of `[A, screensaver, B]` notifies `A`,
+/// the scene that genuinely takes input again, rather than the screensaver that happens to sit highest.
 /// `replace_top`'s refusal path is the deliberate exception -- see the note at that call site.
 ///
 /// @warning Not reentrant. A lifecycle hook must not call back into the stack; scenes ask for
@@ -59,7 +59,9 @@ public:
 	/// Every one of these marks the stack changed, so the shell re-queries greyout and the
 	/// composition gates on its next tick.
 	/// @{
-	/// @brief Push \p id on top of the stack.
+	/// @brief Push \p id on top of the stack, or, for a scene not on the popup layer, beneath the popup layer's scenes
+	///        at its top: a scene the notices show (`is_notice_scene`) or one in the popup slot
+	///        (`Scene::in_popup_slot`) stays above every other.
 	/// @param id What to push; `id.kind` is looked up in the registry.
 	/// @return False when the kind is unregistered, the stack is already `kStackDepth` deep, or
 	///         the scene's `on_enter` refused -- in which case the push is rolled back, leaving the
@@ -81,10 +83,9 @@ public:
 	/// legitimately built on top of that kind and should leave with it (`Screensaver::note_activity`
 	/// waking the device takes down whatever the user pushed over the idle animation, on purpose).
 	/// `remove(kind)` means "just this one scene should go, whatever else is on the stack" -- the
-	/// right call for a passive, `input_transparent()` layer such as a popup: because it never took
-	/// input, an application `Push` can legitimately land *above* it, and that application scene must
-	/// not be collateral damage when the popup's own timeout, or an explicit cancel, decides the
-	/// popup itself is done.
+	/// right call for a passive, `input_transparent()` layer such as a popup: whatever is stacked
+	/// beneath or above it must not be collateral damage when the popup's own timeout, or an
+	/// explicit cancel, decides the popup itself is done.
 	///
 	/// Only the target scene's lifecycle runs: `save_state()` then `on_exit()`, in that order, on
 	/// that scene alone -- every scene above and below keeps its place, and none of them is exited
@@ -94,13 +95,16 @@ public:
 	/// the layer never held the input top, so nothing beneath it lost or regained anything.
 	/// @note This is stricter than "was it the top". Resuming `stack_[n_ - 1]` whenever the removed
 	///       scene sat highest would both fire on a popup's own timeout -- wiping the slicer's
-	///       slice table 800 ms after a pad tap -- and, for `[A, popup, B]`, notify the popup
+	///       slice table 800 ms after a pad tap -- and, for `[A, screensaver, B]`, notify the screensaver
 	///       instead of `A`.
 	/// @param kind The kind to remove the topmost instance of.
 	/// @return False, touching nothing, if no scene of \p kind is on the stack.
 	bool remove(SceneKind kind);
 
-	/// @brief Save every scene's state, empty the stack, and make \p id the new root.
+	/// @brief Save every scene's state, empty the stack, and make \p id the new root. The popup layer -- the notices'
+	///        scenes (`Popup`, `Notification`, `Console`, `Working`) and any scene in the popup slot -- is neither
+	///        saved nor exited: it goes back over the new root as it was, as main's one display keeps a popup across a
+	///        change of view.
 	///
 	/// The state save is what makes leaving and coming back to a root scene cheap: each scene's
 	/// `save_state` is written to its `SceneKind`'s slot on the way out, and a later
@@ -138,7 +142,9 @@ public:
 
 	/// @brief Swap the top scene for \p id without saving state.
 	///
-	/// The sideways move between peer scenes. On an empty stack this is a plain `push`.
+	/// The sideways move between peer scenes. On an empty stack this is a plain `push`. The popup layer stays on top,
+	/// as `push` keeps it: a scene not on it replaces the topmost scene beneath it, and is pushed beneath it when the
+	/// popup layer is all there is.
 	/// @param id The replacement.
 	/// @return False when the kind is unregistered (the stack is untouched) or the replacement's
 	///         `on_enter` refused -- in which case the previous top is put back and resumed,

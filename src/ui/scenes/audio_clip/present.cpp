@@ -43,17 +43,18 @@ constexpr RGB kUnreachableMutedColour = deluge::gui::colours::black;
 
 std::optional<deluge::ui::views::oled::ClipNameScreen> AudioClipScene::present_name(NameText& text) const {
 	// `AudioClipView::renderOLED` is one call: `view.displayOutputName(getCurrentOutput(), false, getCurrentClip())`
-	// (`gui/views/view.cpp`), which flattens the output into five values and hands them to
-	// `View::drawOutputNameFromDetails`. `doBlink` is **false** here, so that function's whole first half -- the
+	// (`origin/main:src/deluge/gui/views/view.cpp`), which flattens the output into five values and hands them to
+	// main's `View::drawOutputNameFromDetails`. `doBlink` is **false** here, so that function's whole first half -- the
 	// `IndicatorLED` block -- is skipped.
 	const deluge::project::DocClip* record = doc();
 	if (record == nullptr || !track()) {
 		return std::nullopt;
 	}
 
-	// `displayOutputName`'s AUDIO arm (`views/view.cpp`): `channel` is the output's mode, and `editedByUser` stays at
-	// its initialiser because the `!= OutputType::AUDIO` branch is not taken. An `AudioClip`'s output is always an
-	// `AudioOutput` (`AudioClip::setOutput` is only ever handed one), so the type is `OutputType::AUDIO`.
+	// `displayOutputName`'s AUDIO arm (main's `origin/main:src/deluge/gui/views/view.cpp`): `channel` is the output's
+	// mode, and `editedByUser` stays at its initialiser because the `!= OutputType::AUDIO` branch is not taken. An
+	// `AudioClip`'s output is always an `AudioOutput` (`AudioClip::setOutput` is only ever handed one), so the type is
+	// `OutputType::AUDIO`.
 	const project::AudioMode mode = audio_mode();
 	text.name = track_row(deluge::project::SettingGroupId::TRACK, "name");
 

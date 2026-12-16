@@ -17,12 +17,13 @@
 
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/browser/folder_import.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
@@ -48,6 +49,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
+#include "util/notify.h"
 
 #include <cstring>
 #include <iterator>
@@ -161,7 +163,7 @@ void SampleClaim::cancel() {
 	pitchScan_.cancel(); // a detection is dropped, never drained: nothing reads the sample after this
 	pitchWanted_ = false;
 	if (animationShown_) {
-		display->removeLoadingAnimation();
+		deluge::base::notify::notice_clear_working();
 		animationShown_ = false;
 	}
 	if (current_.origin == ClaimOrigin::Explicit) {
@@ -237,12 +239,12 @@ bool SampleClaim::step() {
 bool SampleClaim::stepStart() {
 
 	if (claimingAudioClip() && getCurrentClip()->getCurrentlyRecordingLinearly()) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING, 0, false);
 		end(false, Error::NONE);
 		return true;
 	}
 
-	display->displayLoadingAnimationText("Working");
+	deluge::base::notify::notice_working("Working");
 	animationShown_ = true;
 	numTypesTried_ = 0;
 	doingSingleCycle_ = false;
@@ -511,8 +513,8 @@ bool SampleClaim::stepDecideWavetable() {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 7);
 	}
-	view.setKnobIndicatorLevels(); // Visually update.
-	view.setModLedStates();
+	deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
+	deluge::gui::shell_host::rewrite_view_leds();
 
 	phase_ = Phase::Finish;
 	return true;
@@ -559,7 +561,7 @@ bool SampleClaim::stepFinish() {
 		resetSilentOscVolume(current_.target);
 		getCurrentInstrument()->beenEdited();
 	}
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	animationShown_ = false;
 	finishes_++;
 	end(true, Error::NONE);
@@ -574,10 +576,10 @@ void SampleClaim::end(bool success, Error error) {
 	}
 	if (!success) {
 		if (animationShown_) {
-			display->removeLoadingAnimation();
+			deluge::base::notify::notice_clear_working();
 		}
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 		}
 	}
 	animationShown_ = false;
@@ -605,8 +607,8 @@ void SampleClaim::removeWaveTableKnobs() {
 	if (anyChange) {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 1);
-		view.setKnobIndicatorLevels(); // Visually update.
-		view.setModLedStates();
+		deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 }
 

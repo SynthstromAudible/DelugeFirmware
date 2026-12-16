@@ -18,6 +18,7 @@
 #pragma once
 #include "music/accidentals.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "effects/words.h"
@@ -214,7 +215,10 @@ public:
 	void
 	deleteClipObject(Clip* clip, bool songBeingDestroyedToo = false,
 	                 InstrumentRemoval instrumentRemovalInstruction = InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED);
-	int32_t getMaxMIDIChannelSuffix(int32_t channel);
+	/// @brief The highest suffix a preset navigation visits on MIDI channel @p channel: the highest in use, or the
+	///        first free one above all those in use; -1 for none in use and for the MPE zones and the transpose.
+	/// @param ignoring A MIDI output left out, as if it were on no channel.
+	int32_t getMaxMIDIChannelSuffix(int32_t channel, const Output* ignoring = nullptr);
 	void addOutput(Output* output, bool atStart = true);
 	void deleteOutputThatIsInMainList(Output* output, bool stopAnyAuditioningFirst = true);
 	void markAllInstrumentsAsEdited();
@@ -402,7 +406,9 @@ public:
 	void removeInstrumentFromHibernationList(Instrument* instrument);
 	bool doesOutputHaveActiveClipInSession(Output* output);
 	bool doesNonAudioSlotHaveActiveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot = -1);
-	bool doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot);
+	/// @param ignoring An output whose clips are left out.
+	bool doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot,
+	                                       const Output* ignoring = nullptr);
 	bool doesOutputHaveAnyClips(Output* output);
 	void deleteBackedUpParamManagersForClip(Clip* clip);
 	void deleteHibernatingInstrumentWithSlot(OutputType outputType, char const* name);
@@ -487,8 +493,7 @@ public:
 	bool shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequirement = nullptr);
 	/// @brief Navigate a MIDI or CV output through its channels. A Synth or Kit is acquired by InstrumentLoad and
 	///        applied by applyNavigateThroughPresets(); this returns @p output unchanged for one.
-	///        @p displayClip, when given, is the clip whose section the redrawn name shows.
-	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset, Clip* displayClip = nullptr);
+	Output* navigateThroughPresetsForInstrument(Output* output, int32_t offset);
 	/// @brief Swap in the Synth or Kit a navigate acquired for @p oldInstrument.
 	/// @return The new Instrument, or @p oldInstrument when the acquisition found nothing (its error shown) or landed
 	///         on an Instrument already in the song.
@@ -601,10 +606,15 @@ public:
 	// Threshold
 	void changeThresholdRecordingMode(int8_t offset);
 	void displayThresholdRecordingMode();
+	/// @brief Whether the threshold readout `displayThresholdRecordingMode` raised is still up: a turn while it is
+	///        edits the mode, and the record button's release takes it down.
+	[[nodiscard]] bool thresholdRecordingModePopupUp() const;
 	ThresholdRecordingMode thresholdRecordingMode;
 
 private:
 	uint32_t colourSeed_{};
+	/// The threshold readout's token; see `thresholdRecordingModePopupUp`.
+	deluge::base::notify::PopupToken threshold_popup_ = 0;
 	void changeRootNote(int32_t newRootNote, InstrumentClip* clipToAvoidAdjustingScrollFor,
 	                    InstrumentClip* clipEnteringScaleMode);
 	void inputTickScalePotentiallyJustChanged(uint32_t oldScale);

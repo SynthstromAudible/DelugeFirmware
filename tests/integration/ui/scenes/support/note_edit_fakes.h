@@ -270,7 +270,6 @@ struct RecordingAuditionVoices final : bind::AuditionVoices {
 	void close_row_edits() override {}
 	void auditions_cancelled() override { calls.push_back("cancelled"); }
 	void render_sidebar(uint32_t /*rows*/) override {}
-	void flush_notices() override {}
 	void alert_session() override { calls.push_back("alert"); }
 };
 
@@ -354,9 +353,12 @@ struct RecordingClipCommands final : bind::ClipCommands {
 	void start_quantize(project::ClipAddress clip) override {
 		calls.push_back(std::format("start_quantize {}", clip.clip_id));
 	}
-	void stop_quantize(project::ClipAddress clip) override {
+	bool stop_quantize(project::ClipAddress clip) override {
 		calls.push_back(std::format("stop_quantize {}", clip.clip_id));
+		return quantize_stops;
 	}
+	/// What `stop_quantize` answers.
+	bool quantize_stops = true;
 	bool open_note_editor(project::ClipAddress clip) override {
 		calls.push_back(std::format("open_note_editor {}", clip.clip_id));
 		return done;

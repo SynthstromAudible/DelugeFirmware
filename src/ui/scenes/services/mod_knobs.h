@@ -49,10 +49,11 @@
 /// knob as legacy keeps one per `ContinuousEncoder` (`hid/encoders.h`). Legacy's clock is sub-millisecond; the
 /// port's is whole milliseconds.
 ///
-/// @par Not this service's
+/// @par The view LEDs
 ///
-/// The three LED groups above `setModLedStates`' "Sort out actual mod LEDs" block (affect-entire, clip view,
-/// session view) and the VU-meter sidebar are the root views' questions, not the knobs'.
+/// AFFECT ENTIRE, CLIP and SESSION are chosen first by where the knobs point (the song or a clip), so `leds()` declares
+/// them too, from the root view's answers (`bind::ViewLeds`); a root scene that shows them its own way declares over
+/// them. The VU-meter sidebar is the root views' question, not the knobs'.
 ///
 /// @note **Not inert before it is bound.** `leds()` drives the eight mod LEDs every frame and, with no bound
 ///       owner, clears both gold knobs' indicator levels to 0 (`declare_indicators`). Installing the service takes
@@ -61,8 +62,11 @@
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` is the only place a clock arrives; the `set_*` entry
 ///          points use the last `now_ms` the service was ticked with.
 
+#include "base/notify/dirty_set.h"
 #include "base/panic.h"
 #include "effects/state.h"
+#include "project/owner_key.h"
+#include "project/param_notices.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -142,6 +146,16 @@ public:
 	/// @param focus              What the knobs point at.
 	/// @param send_midi_feedback Re-send the learned params' CCs, whose values may have changed.
 	void set_focus(const bind::KnobFocus& focus, bool send_midi_feedback = true);
+	/// @brief A call to main's `View::setModLedStates`: the next declaration restarts the blinks it declares (the VU's
+	///        mod LED, CLIP, SESSION), as each `blinkLed` there restarted the phase every LED on its rate shares. A new
+	///        focus and a mode change make one; the host makes the others. (A blink that begins restarts its phase on
+	///        the shell anyway: this is for the calls that found the LED already blinking.)
+	/// @param at_ms When the call was, on the shell's clock, if between ticks; none for the next tick's clock. The
+	///              last call's time is the phase's, as the last `blinkLed`'s is.
+	void rewrite_leds(std::optional<uint32_t> at_ms = std::nullopt) {
+		leds_rewritten_ = true;
+		leds_rewritten_at_ = at_ms;
+	}
 
 	/// @brief Set the region automation is read and written at -- `View::setModRegion`. A held
 	///        region on a stopped clip grabs its params' values from @p pos.
@@ -156,15 +170,85 @@ public:
 	int32_t mode() const;
 
 	/// @return What the knobs point at.
-	const bind::KnobFocus& focus() const { return *focus_; }
+	[[nodiscard]] const bind::KnobFocus& focus() const { return focus_; }
 
-	/// @brief Keep the focus in @p store, which the legacy views keep too, rather than in this service's own.
-	/// @param store   The one focus store; it outlives this service.
-	/// @param changed Called after this service writes the store's owner or region, so its other keeper follows.
-	void use_focus(bind::KnobFocus& store, std::function<void()> changed = {}) {
-		focus_ = &store;
-		focus_changed_ = std::move(changed);
+	/// @brief Take the knobs off whatever they are on. The mod region, the compressor view and the VU meter stay.
+	void release();
+
+	/// @brief Close the compressor view: a new song opens out of it.
+	void reset_comp() { focus_.comp = {}; }
+
+	/// @brief Open the compressor view at @p comp, or close it.
+	void set_comp(const ui::controls::CompView& comp) { focus_.comp = comp; }
+
+	/// @brief Show the song's VU meter on the sidebar, or not.
+	void set_vu_meter(bool on) { focus_.vu_meter = on; }
+
+	/// @brief Show @p param at @p knob_pos in the value popup on the shell's stack, as a turn of it would: what MIDI
+	///        follow's write shows.
+	void show_followed(const deluge::project::PluginParam& param, int32_t knob_pos, uint32_t now_ms);
+
+	/// @brief Show @p turn's value popup on the shell's stack: the root views' turns, which reach the knobs outside
+	///        the shell's routing, show it here.
+	/// @return Whether it redrew: the popup then asks for its own frame, and the caller wakes the shell.
+	bool show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
+	                               deluge::synth::PatchSource source2, const overlay::PopupContext& context,
+	                               uint32_t now_ms);
+
+	/// @brief Put back a focus kept earlier, whole: its owner, region, compressor view and VU meter.
+	void restore(const bind::KnobFocus& focus) {
+		focus_ = focus;
+		publish();
 	}
+
+	/// @brief Whether what the knobs are on is still kept: nothing the model retired since they were set.
+	[[nodiscard]] bool focus_kept() const;
+
+	/// @brief The clip the knobs are on, by id: none for the song, a track with no clip, no focus, or a focus the model
+	///        forgot (@ref focus_kept).
+	[[nodiscard]] std::optional<uint32_t> clip_id() const;
+
+	/// @brief Whether the knobs are on the clip @p clip_id.
+	[[nodiscard]] bool knobs_on_clip(uint32_t clip_id) const;
+
+	/// @brief Whether the knobs are on the kit row whose drum is @p drum_id.
+	[[nodiscard]] bool knobs_on_drum(uint32_t drum_id) const;
+
+	/// @brief Whether the knobs are on something of a clip (a track's knobs, a CV track's included), not the song's.
+	[[nodiscard]] bool on_clip_context() const;
+
+	/// @brief Whether a held pad's step-edit region holds on the clip @p clip_id: the knobs are on it, with a region.
+	[[nodiscard]] bool step_edit_region_holds(uint32_t clip_id) const;
+
+	/// @brief As `step_edit_region_holds(clip_id)`, and on the held note's row @p row.
+	[[nodiscard]] bool step_edit_region_holds(uint32_t clip_id, const project::NoteRowAddress& row) const;
+
+	/// @brief The held region's start, or 0xFFFFFFFF for none (an automation's "current value" position).
+	[[nodiscard]] uint32_t mod_pos() const { return focus_.region.pos; }
+
+	/// @brief The held region's length; 0 for none.
+	[[nodiscard]] uint32_t mod_length() const { return focus_.region.length; }
+
+	/// @brief What a focus request does: put the knobs on the clip @p clip_id and refresh what shows them. The host
+	///        installs it, as only it can read the clip.
+	using FocusRequestHandler = std::function<void(uint32_t clip_id)>;
+	/// @brief Install @p handler; with none, a focus request is dropped.
+	void set_focus_request_handler(FocusRequestHandler handler) { focus_request_handler_ = std::move(handler); }
+
+	/// @brief The owner the render matches automation against, for a focus; the host installs it, as a take the
+	///        arrangement records is named by its own clip there. With none, the focus's own owner.
+	using OwnerResolver = std::function<std::optional<project::OwnerKey>(const bind::KnobFocus& focus)>;
+	/// @brief Install @p resolver.
+	void set_owner_resolver(OwnerResolver resolver) { owner_resolver_ = std::move(resolver); }
+
+	/// @brief Publish what the knobs are on into `project::edit_keep_alive()`: after each write of the focus, and when
+	///        the owner the render matches may have moved (a turn's write made a take's lane). Only the knobs the
+	///        firmware shows publish; others keep their focus to themselves.
+	void publish();
+
+	/// @brief Make these the knobs the firmware shows, which speak for the UI in `project::edit_keep_alive()`, or not.
+	///        Turned on, they publish their focus at once.
+	void set_publishing(bool on);
 
 	/// @}
 
@@ -256,15 +340,9 @@ public:
 	/// @return The address; none with no focus, or for a knob on a setting or on nothing.
 	[[nodiscard]] std::optional<project::ParamAddress> knob_address(int32_t knob) const;
 
-	/// @brief Is the VU meter shown? (the focus's, which View keeps too), which pressing the selected mod button 0
-	///        outside a clip minder toggles; its one effect here is the blinking volume mod LED.
-	bool display_vu_meter() const { return focus_->vu_meter; }
-
-	/// @brief A param was automated -- `View::notifyParamAutomationOccurred`: arms the
-	///        automation display and the MIDI-follow feedback deadlines when it is the knobs' owner's.
-	/// @param owner             The automated param's owner and clip, as an address.
-	/// @param update_mod_levels Legacy's `updateModLevels`.
-	void notify_param_automation_occurred(const project::ParamAddress& owner, bool update_mod_levels = true);
+	/// @brief Is the VU meter shown? (the focus's), which pressing the selected mod button 0 outside a clip minder
+	///        toggles; its one effect here is the blinking volume mod LED.
+	[[nodiscard]] bool display_vu_meter() const { return focus_.vu_meter; }
 
 	/// @}
 
@@ -272,6 +350,12 @@ public:
 	/// @{
 	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& event,
 	                                 const deluge::ui::shell::UiContext& ctx) override;
+	/// @brief Takes the model's facts: a focus request and a forgotten focus (`Dirty::ModTarget`), a param MIDI
+	///        follow wrote (`Dirty::ParamAutomation`), whose popup the next `tick` shows, and played automation's
+	///        notice
+	///        (`Dirty::PlayedAutomation`), which the next `tick` takes. Only the knobs the firmware shows take the
+	///        last two.
+	void on_model_changed(const deluge::base::notify::DirtySet& dirty) override;
 	/// @brief Declare the eight mod LEDs and the two gold-knob indicator columns, from the focus every tick.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
@@ -284,9 +368,9 @@ public:
 	bool blink_indicator(int32_t which_encoder) const;
 	/// @brief Was the last blink decision for a bipolar param?
 	bool blink_indicator_bipolar(int32_t which_encoder) const;
-	/// @brief Is a `DISPLAY_AUTOMATION` refresh owed?
+	/// @brief Is a show of what played automation moved owed (`bind::PlayedAutomation::show`)?
 	bool automation_display_pending() const { return automation_display_ms_.has_value(); }
-	/// @brief Would that refresh also re-level the mod knobs? (`pendingParamAutomationUpdatesModLevels`).
+	/// @brief Would that show also re-level the knobs' indicators?
 	bool automation_updates_mod_levels() const { return automation_updates_mod_levels_; }
 	/// @}
 
@@ -304,11 +388,15 @@ public:
 	static IndicatorLevel indicator_level(const ModIndicatorInfo& info, bool stuttering);
 
 private:
+	/// @brief The clip the focus names, by id, kept or not: what @ref publish publishes.
+	[[nodiscard]] std::optional<uint32_t> focused_clip_id() const;
+
 	/// @brief The turn itself: the comp arm's setting, or the param's write, popup, feedback and centre blink.
 	void turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms, KnobPresentation& out);
 	/// @brief The value popup's patch sources and owner context for @p turn, handed to @p out.
 	void show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out);
-	/// @brief `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param that
+	/// @brief main's `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param
+	/// that
 	///        shows its middle; stop the blink otherwise.
 	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn, KnobPresentation& out);
 	/// @brief Let both knobs go from any centre they are held at, here and on the board's encoders
@@ -329,6 +417,9 @@ private:
 	/// @param param         The param the knob turned, or nullopt for the no-param form of the feedback.
 	/// @param is_automation Whether the feedback reports automation.
 	void send_midi_follow_feedback(const std::optional<TurnedParam>& param, bool is_automation);
+	/// @brief Take played automation's notice (`project::take_param_automation`): arm the show and the feedback, 25ms
+	///        on from @p now_ms, unless the notice is only the closed sound menu's.
+	void take_played_automation(uint32_t now_ms);
 	/// @brief Whether the knobs have a song's record and a port set to act on.
 	bool bound() const;
 	/// @brief Whether MIDI follow sends back the values a followed param's automation plays: the device's
@@ -347,12 +438,21 @@ private:
 	const deluge::ui::controls::Board board_;                ///< what the knobs and buttons are on
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr; ///< the installed ports, or null for none
 	const deluge::project::Song* model_ = nullptr;           ///< the song's record, or null for none
-	/// The focus this service keeps when it is given no store.
-	bind::KnobFocus own_focus_{};
-	/// Where the focus is kept: @ref own_focus_, or the store @ref use_focus names.
-	bind::KnobFocus* focus_ = &own_focus_;
-	/// What @ref use_focus asked to be told of a write to the store.
-	std::function<void()> focus_changed_;
+	/// What the knobs point at.
+	bind::KnobFocus focus_{};
+	FocusRequestHandler focus_request_handler_;
+	/// A param MIDI follow wrote, which the next `tick` shows.
+	std::optional<project::FollowedWrite> followed_;
+	OwnerResolver owner_resolver_;
+	/// What @ref publish last published: the owner, the clip and the drum.
+	std::optional<project::OwnerKey> published_owner_;
+	std::optional<uint32_t> published_clip_;
+	std::optional<uint32_t> published_drum_;
+	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
+	bool publishing_ = false;
+	/// `rewrite_leds` was asked for since the last declaration, and when.
+	bool leds_rewritten_ = false;
+	std::optional<uint32_t> leds_rewritten_at_;
 	/// A MIDI track's knob (@ref selecting_knob_) is choosing its CC, which the next mod button ends.
 	bool selecting_cc_ = false;
 	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a
@@ -367,6 +467,8 @@ private:
 	/// The shell's presentation, which `handle()` shows through and whose blink state `leds()` declares.
 	GuestKnobPresentation guest_;
 	ViewState view_{};
+	/// Played automation posted a notice (`Dirty::PlayedAutomation`), which the next tick takes.
+	bool automation_noticed_ = false;
 	std::optional<uint32_t> automation_display_ms_;
 	bool automation_updates_mod_levels_ = false;
 	std::optional<uint32_t> automation_feedback_ms_;

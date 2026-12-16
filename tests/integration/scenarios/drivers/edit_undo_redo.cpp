@@ -14,6 +14,7 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
@@ -22,7 +23,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -141,7 +141,9 @@
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
 #include "support/lane_stacks.h"
+#include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
@@ -217,6 +219,13 @@ Io io{};
 namespace params = deluge::modulation::params;
 
 namespace {
+
+/// @brief Take the popup down between turns, as a pause would let it time out: legacy's display, and the one popup slot
+///        the note and row editors' popups are notices in (`deluge::base::notify::popup_up`).
+void cancel_popups() {
+	display->cancelPopup();
+	deluge::base::notify::notice_cancel_popup();
+}
 
 /// @brief The base of the lane @p stack stands for, over its owner's baseline.
 int32_t base_of(const ModelStackWithAutoParam& stack) {
@@ -2420,12 +2429,12 @@ void noteValueTarget(Song* song) {
 	const auto row = [&] { return clip->find_row(address->row); };
 	const deluge::project::NoteSpan span{.row = *address, .pos = static_cast<uint32_t>(row()->notes[0].pos)};
 	const auto turn_notes = [&](deluge::project::NoteParam param, int32_t offset, int32_t detents = 2) {
-		display->cancelPopup();
+		cancel_popups();
 		for (int32_t detent = 0; detent < detents; detent++) {
 			deluge::gui::shell_host::change_notes({&span, 1},
 			                                      deluge::project::NoteParamChange{.param = param, .offset = offset});
 		}
-		display->cancelPopup();
+		cancel_popups();
 	};
 
 	// A velocity turn on the held note
@@ -2489,10 +2498,10 @@ void noteValueTarget(Song* song) {
 	}();
 	const deluge::project::RowParamChange row_turn{.param = deluge::project::RowParam::PROBABILITY,
 	                                               .offset = (row_default & 127) > 10 ? -1 : 1};
-	display->cancelPopup();
+	cancel_popups();
 	deluge::gui::shell_host::change_row(*address, row_turn);
 	deluge::gui::shell_host::change_row(*address, row_turn);
-	display->cancelPopup();
+	cancel_popups();
 	const uint8_t row_turned = row()->probabilityValue;
 	check(row_turned != row_default, "row probability: the row's default changes");
 	bool every = true;
@@ -2524,11 +2533,11 @@ void noteValueTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		const deluge::project::PitchRow at{.clip = address->clip, .pitch = pitch};
 		const deluge::project::RowParamChange up{.param = deluge::project::RowParam::PROBABILITY, .offset = -1};
-		display->cancelPopup();
+		cancel_popups();
 		deluge::gui::shell_host::change_row(at, up);
 		deluge::gui::shell_host::change_row(at, up);
 		deluge::gui::shell_host::change_row(at, up); // a further turn, on the row the last one made
-		display->cancelPopup();
+		cancel_popups();
 		check(clip->getNoteRowForYNote(pitch) != nullptr, "pitch row value: the row is made");
 		check(undo_steps() == 1, "pitch row value: the run is one step");
 		check(newest_step_by_edits(), "pitch row value: the step holds the Edit's inverse, no record of the engine's");
@@ -5960,7 +5969,7 @@ void audioOutputNavTarget(Song* song) {
 		Clip* const current = getCurrentClip();
 		song->setCurrentClip(clip);
 		setRootUILowLevel(&audioClipView);
-		view.navigateThroughAudioOutputsForAudioClip(1, static_cast<AudioClip*>(clip));
+		deluge::gui::shell_host::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip));
 		setRootUILowLevel(root); // the driver always has a root to put back
 		song->setCurrentClip(current);
 		Output* to = clip->output;
@@ -8864,10 +8873,10 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 // stutterRateDetentByState: the stutter-rate knob's middle detent, asked of the owner's stutter
 // (model::stutterRateIndicatesMiddle, which the knob view asks wherever params::detent_follows_stutter), is what
 // UnpatchedParamSet::shouldParamIndicateMiddleValue gave (compared with it before it was deleted): marked for a free
-// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's. The knob
-// view's own routing (View::potentiallyMakeItHarderToTurnKnob, which blinks a centred knob that shows its middle) is
-// driven on the stutter-rate lane of a synth (UnpatchedSound) and a kit's chain (UnpatchedGlobal) in every state
-// (P5-4a2c3b1, Review Focus 4).
+// stutter, and for a quantized one only while stuttering, with the owner's stutter its own or the song's. The knobs'
+// own rule for a turn's detent (controls::indicates_middle, which ModKnobs::turn asks and whose answer blinks a centred
+// knob) is asked on the stutter-rate lane of a synth (UnpatchedSound) and a kit's chain (UnpatchedGlobal) in every
+// state.
 void stutterRateDetentByStateTarget(Song* song) {
 	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
 	namespace params = deluge::modulation::params;
@@ -8910,18 +8919,20 @@ void stutterRateDetentByStateTarget(Song* song) {
 					}
 					const bool marked = deluge::model::stutterRateIndicatesMiddle(effects.effects().stutter,
 					                                                              isUIModeActive(UI_MODE_STUTTERING));
-					view.potentiallyMakeItHarderToTurnKnob(0, lane, 0);
-					const bool blinks = indicator_leds::isKnobIndicatorBlinking(0);
-					indicator_leds::stopBlinkingKnobIndicator(0);
 					if (stuttering) {
 						exitUIMode(UI_MODE_STUTTERING);
 					}
 					const bool quantized_now = follows_song ? song_quantized : quantized;
+					// The knobs' own rule for the turn's detent (`ModKnobs::turn`).
+					const bool blinks = deluge::ui::controls::indicates_middle(
+					    rate, deluge::modulation::params::paramInfoFor(kind, params::UNPATCHED_STUTTER_RATE),
+					    quantized_now, stuttering);
 					check(marked == (!quantized_now || stuttering),
 					      "stutter-rate-detent-by-state: a free stutter's rate is marked, a quantized one's only while "
 					      "stuttering");
-					check(blinks == marked, "stutter-rate-detent-by-state: the knob view blinks a centred rate exactly "
-					                        "when it is marked");
+					check(blinks == marked,
+					      "stutter-rate-detent-by-state: the knobs stop a turn on a centred rate exactly "
+					      "when it is marked");
 					++states;
 				}
 			}

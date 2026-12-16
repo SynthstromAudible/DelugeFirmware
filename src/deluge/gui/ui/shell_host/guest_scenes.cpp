@@ -8,6 +8,7 @@
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "ui/shell/scene.h"
+#include "util/notify.h"
 
 namespace deluge::gui::shell_host {
 
@@ -19,7 +20,7 @@ bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
 	}
 	shellHostUI.setInitialScene(scene);
 	// As every guest opens: whatever popup legacy's display holds does not stay over the scene.
-	display->cancelPopup();
+	deluge::base::notify::notice_cancel_popup();
 	if (!openUI(&shellHostUI)) {
 		return false;
 	}

@@ -19,6 +19,7 @@
 /// @brief The performance view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/performance_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -26,28 +27,25 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 
 namespace {
 
 /// @brief `PerformanceView::focusRegained`'s statements on the shared legacy state: the song's params affect the
-///        whole song, the shared `View` takes its focus with the knobs on the song, and the LEDs the view does not own
-///        (`setCentralLEDStates`' first six, `View::setLedStates`, `View::setModLedStates`). The layout's first read
-///        and its undo-log clear are the scene's.
+///        whole song, the knobs focus on the song (their LEDs follow: `ModKnobs::leds`), and the LEDs the view does
+///        not own (`setCentralLEDStates`' first six, `View::setLedStates`). The layout's first read and its undo-log
+///        clear are the scene's.
 void performanceFocusRegained() {
 	if (currentSong != nullptr) {
 		currentSong->persistentView.affectEntire = true;
 	}
-	view.focusRegained();
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 	for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
 	                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
 		indicator_leds::setLedState(led, false);
 	}
-	view.setLedStates();
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 }
 
 } // namespace
@@ -69,7 +67,7 @@ void PerformanceRootHooks::mod_encoder_turned() {
 
 bool PerformanceRootHooks::mod_encoder_pushed(uint8_t whichModEncoder, bool on) {
 	auto& scene = deluge::ui::scenes::performance::performance_scene();
-	const bool stutter_knob = view.knobMode() == 6 && whichModEncoder == 1;
+	const bool stutter_knob = deluge::gui::shell_host::knob_mode() == 6 && whichModEncoder == 1;
 	const bool taken = scene.mod_knob_pushed(on, stutter_knob);
 	if (on && stutter_knob) {
 		// The stutter let go: the view's pads and display again.

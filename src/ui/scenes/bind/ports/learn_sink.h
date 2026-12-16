@@ -59,6 +59,12 @@ public:
 	/// @param input   The follow input.
 	/// @param binding The binding learned, or nullopt to unlearn.
 	virtual void learn_follow(project::FollowInput input, std::optional<LearnedBinding> binding) = 0;
+	/// @brief A learn press session ended: the MIDI devices that act on a learn hear of it.
+	virtual void end_press_session() = 0;
+	/// @brief Let go of a melodic instrument's held MPE expression, so a learn or unlearn of its input does not leave a
+	///        note's expression stuck. Nothing for an instrument with no params (a CV track with no clips).
+	/// @param output_id The instrument's output id.
+	virtual void clear_mono_expression(uint32_t output_id) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

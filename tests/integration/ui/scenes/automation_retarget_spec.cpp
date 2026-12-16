@@ -11,12 +11,12 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // currentUIMode, setRootUILowLevel
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "model/edits/clip_address_for.h"
 #include "model/instrument/kit.h"
@@ -415,7 +415,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 9, 7)).to_be_true();
-		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
+		deluge::gui::shell_host::focus_knobs_on(fx.clip); // as the clip view leaves it
 		automation_select_param(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_HPF_FREQ), true);
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
 		PatchedParamSet& patched = *fx.clip->paramManager.getPatchedParamSet();
@@ -430,7 +430,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		spec::SongFixture fx = spec::make_synth_song();
 		on_overview(fx.clip);
 		expect(open_shortcut_over_automation(fx.clip, 9, 7)).to_be_true();
-		view.setActiveModControllableTimelineCounter(fx.clip); // as the clip view leaves it
+		deluge::gui::shell_host::focus_knobs_on(fx.clip); // as the clip view leaves it
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_false();
 		PatchedParamSet& patched = *fx.clip->paramManager.getPatchedParamSet();
 		const int32_t before = deluge::players::shownValue(patched, params::LOCAL_HPF_FREQ);

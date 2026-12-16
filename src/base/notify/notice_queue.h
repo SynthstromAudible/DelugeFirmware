@@ -6,6 +6,10 @@
 
 namespace deluge::base::notify {
 
+/// @brief Names one popup raised through `notice_popup`, so its owner can ask whether that popup is still up
+///        (`popup_up`). 0 names none.
+using PopupToken = uint16_t;
+
 /// @brief One raised notice: an error, a message, or a display-state request, copied by value.
 struct Notice {
 	/// Nothing stores a kind by number: `.state` lines and scripts name it (`shell::notice_kind_name`).
@@ -41,6 +45,10 @@ struct Notice {
 	// `OLED::displayNotification` needs, since it measures `param_title.data()` and
 	// `param_value.value().data()` as C strings (`hid/display/oled.cpp:756-758`).
 	uint8_t value_at = 0;
+	/// Kind::Text: the popup stays until something takes it down, rather than timing out.
+	bool persistent = false;
+	/// Kind::Text: the popup's owner's token (`notice_popup`); 0 for a popup no one asks about.
+	PopupToken token = 0;
 
 	/// @return Kind::Notification's title: the NUL-terminated first half of `text`.
 	const char* notification_title() const { return text; }
@@ -81,10 +89,29 @@ public:
 	/// @return The number of queued notices.
 	size_t size() const { return head_.load(std::memory_order_acquire) - tail_.load(std::memory_order_acquire); }
 
+	/// @brief A new popup token, never 0. [any]
+	[[nodiscard]] PopupToken next_token();
+	/// @brief Is the popup @p token names the one in this queue's popup slot? See the free `popup_up`. [any]
+	[[nodiscard]] bool popup_up(PopupToken token) const;
+	/// @brief The popup @p token names timed out; a slot another popup has taken is left alone. [task]
+	void popup_gone(PopupToken token);
+	/// @brief A popup no token names took the slot. [task]
+	void popup_slot_taken();
+	/// @brief Is a working animation up? See the free `working_up`. [any]
+	[[nodiscard]] bool working_up() const { return working_up_.load(std::memory_order_relaxed); }
+
 private:
 	Notice ring_[kNoticeCapacity];
 	std::atomic<uint32_t> head_{0}; // next write
 	std::atomic<uint32_t> tail_{0}; // next read
+	/// The token of the popup a push last put in the slot, or 0. Relaxed: a reader wants the latest raise, ordered
+	/// against nothing.
+	std::atomic<PopupToken> slot_owner_{0};
+	/// The last token handed out.
+	std::atomic<PopupToken> last_token_{0};
+	/// Whether the last working raise a push carried was `Kind::Working` rather than `Kind::ClearWorking`. Relaxed, as
+	/// `slot_owner_`.
+	std::atomic<bool> working_up_{false};
 };
 
 /// @brief The process-global NoticeQueue.
@@ -109,6 +136,11 @@ void notice_error_code(int16_t code);
 void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorking/CancelPopup/
                                                           // CancelNotification
 
+/// @brief [any] Whether a working animation is up: raised (`Kind::Working`) and not cleared since
+///        (`Kind::ClearWorking`), whether or not the shell has drained the raise yet. The first clear takes it down, as
+///        the shell's does.
+[[nodiscard]] bool working_up();
+
 /// @brief Raise a `Notice::Kind::Notification`: legacy's `display->displayNotification(title, value)`
 ///        pair, carried in the one `text` buffer as "<title>\0<value>\0".
 ///
@@ -118,6 +150,29 @@ void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorkin
 /// @param title The notification's title (legacy's `param_title`).
 /// @param value The value text, or empty for a title-only notification.
 void notice_notification(std::string_view title, std::string_view value);
+
+/// @brief Raise a popup. An owner that asks whether it is still up keeps the token: the "show, then edit" gestures,
+///        whose first turn shows a value and whose next turns, while it shows, edit it. [any]
+/// @param text       The text, cut to `Notice::text`'s size.
+/// @param popup_type Legacy's `PopupType`, as a bare value; 0 is `GENERAL`.
+/// @param persistent Whether it stays until something takes it down, rather than timing out.
+/// @return Its token, which `popup_up` answers for from this raise on.
+PopupToken notice_popup(std::string_view text, uint8_t popup_type = 0, bool persistent = false);
+
+/// @brief `notice_popup` for an l10n string id, resolved where it is shown. [any]
+PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent);
+
+/// @brief Is the popup @p token names still up? False once it timed out, was cancelled, or anything else took the
+///        popup slot -- another popup, an error, a notification -- which a raise does at once, as legacy's one display
+///        slot was taken at the call. [any]
+/// @note This answers for the notice queue (`notices()`); a queue of one's own keeps its own slot.
+[[nodiscard]] bool popup_up(PopupToken token);
+
+/// @brief The shell: the popup @p token names timed out. A slot another popup has taken is left alone. [task]
+void popup_gone(PopupToken token);
+
+/// @brief The shell: a popup no token names took the slot -- one a scene shows itself. [task]
+void popup_slot_taken();
 
 /// @brief Number of notices the helpers above have overwritten because the queue was full, since boot.
 /// @note Relaxed: it is a diagnostic counter, ordered against nothing, and the helpers may run [any].

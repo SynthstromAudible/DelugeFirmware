@@ -305,7 +305,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open(kBase)).to_be_true();
 		r.over.passive = true;
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
-		ShellHostUI::setCloseHook([](uint32_t /*now_ms*/) {
+		ShellHostUI::setCloseHook([](uint32_t /*now_ms*/, bool /*popups_stay*/) {
 			hook_calls++;
 			closed_at_hook = fakelegacyui::closed.size();
 		});

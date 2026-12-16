@@ -52,6 +52,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/owner_key_cell.h"
 #include "storage/byte_channel.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -59,7 +60,6 @@
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
-#include "util/owner_key_cell.h"
 #include "util/sound_menu_open.h"
 
 #include <atomic>
@@ -529,7 +529,7 @@ namespace {
 std::atomic<uint64_t> publishedOwner{0};
 static_assert(std::atomic<uint64_t>::is_always_lock_free);
 std::atomic<ParamManagerForTimeline*> publishedParams{nullptr};
-deluge::OwnerKeyCell publishedOwnerKey;
+deluge::project::OwnerKeyCell publishedOwnerKey;
 } // namespace
 
 namespace {

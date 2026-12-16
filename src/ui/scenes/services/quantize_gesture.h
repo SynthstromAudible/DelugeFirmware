@@ -6,6 +6,7 @@
 /// A note editor's tempo turn runs it through `tempo_turn`, which raises its popup; the instrument clip scene and the
 /// automation scene's note editor share it.
 
+#include "base/notify/notice_queue.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
@@ -80,8 +81,13 @@ public:
 	                uint32_t square_ticks, bind::ClipEdits& edits, bind::ClipCommands* commands);
 
 private:
+	/// @brief The popup up until the quantize ends (the release takes it down), as legacy's `popupText` shows it.
+	void raise(const QuantizeWords& words);
+
 	int8_t amount_ = 0;
 	bool running_ = false;
+	/// The gesture's popup, which its release takes down while it is still up.
+	base::notify::PopupToken popup_ = 0;
 };
 
 } // namespace deluge::ui::scenes::services

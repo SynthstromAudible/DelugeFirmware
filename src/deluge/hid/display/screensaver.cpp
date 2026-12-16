@@ -16,6 +16,7 @@
  */
 
 #include "hid/display/screensaver.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -148,7 +149,7 @@ void Screensaver::timerEvent() {
 	// disable burn-in protection, which is worse than the alternative. The popup itself returns on
 	// the first input regardless, and the screensaver only appears after minutes of idle, so the
 	// window where it could cover one is short.
-	if (OLED::isPermanentPopupPresent() || OLED::isWorkingAnimationPresent() || stemExport.processStarted) {
+	if (OLED::isPermanentPopupPresent() || deluge::base::notify::working_up() || stemExport.processStarted) {
 		if (active_) {
 			active_ = false;
 			OLED::markChanged();

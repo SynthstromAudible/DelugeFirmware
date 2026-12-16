@@ -351,8 +351,8 @@ bool write(const Node& asked, const MenuContext& ctx, int32_t value) {
 			//    `origin/main:src/deluge/gui/menu_item/patched_param/integer.cpp` /
 			//    `UnpatchedParam::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/unpatched_param.cpp`)),
 			//    and the knob-indicator refresh `setCurrentValueInResponseToUserInput` triggers through
-			//    `ParamManager::notifyParamModifiedInSomeWay` -> `View::notifyParamAutomationOccurred`, whose
-			//    deferred `displayAutomation()` calls `setKnobIndicatorLevels()` (`View::displayAutomation`).
+			//    `ParamManager::notifyParamModifiedInSomeWay` -> main's `View::notifyParamAutomationOccurred`,
+			//    whose deferred `View::displayAutomation` calls `setKnobIndicatorLevels()`.
 			//    `legacy_redraw_for` lists both enumerators under `r.oled` (`gui/ui/notify_drain_mapping.cpp`).
 			//
 			//  * `Dirty::GridMain` -- the PAD half, and the reason the pair above is not enough.

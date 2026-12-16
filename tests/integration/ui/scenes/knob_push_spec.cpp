@@ -16,7 +16,6 @@
 #include "base/notify/notice_queue.h"
 #include "effects/chain.h"
 #include "effects/words.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/clip/audio_clip.h"

@@ -9,6 +9,7 @@
 /// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
@@ -17,7 +18,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/mod_matrix.h"
@@ -60,6 +60,7 @@
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
+#include "util/notify.h"
 
 #include <cmath>
 #include <cstdint>
@@ -284,7 +285,7 @@ std::optional<int32_t> column_at(const Columns& columns, int32_t pos) {
 }
 
 void popup(l10n::String text) {
-	display->displayPopup(l10n::get(text));
+	(void)deluge::base::notify::notice_popup(text, 0, false);
 }
 
 class HostAutomationEdits final : public bind::AutomationEdits {
@@ -378,7 +379,7 @@ public:
 	void begin_hold() override { enterUIMode(UI_MODE_NOTES_PRESSED); }
 
 	void end_hold() override {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		exitUIMode(UI_MODE_NOTES_PRESSED);
 	}

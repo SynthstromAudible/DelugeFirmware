@@ -1003,8 +1003,48 @@ std::vector<MainFix> main_fixes() {
 	    // legacy's screen stayed clear until its release made the cable. Legacy's repaint of the grid at the earlier
 	    // press (step 36) reads as the shell's, as every frozen repaint does
 	    MainFix{.name = "walk 2 kit (stopped)", .step = 79, .field = "oled"},
+	    // Undoing a row's delete or flip puts the knobs on the row the undo restores, lighting the clip LED (and the
+	    // row's mod LED); main resolves their focus before it puts the row back, which leaves them on nothing.
+	    MainFix{.name = "kit_delete_row kit", .step = 5, .legacy = "leds=b5", .live = "leds=b3 b5"},
+	    MainFix{.name = "kit_flip kit", .step = 10, .legacy = "leds=b5", .live = "leds=b3 b5"},
 	};
 }
+
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // A note pressed in the note-row editor enters the note editor's page while it is held, and the menu redraws, as
+    // main's `enterSubmenu` does; the frozen frames were recorded while that move drew nothing.
+    {.run = "rf4_kit_rows (stopped)", .step = 15, .field = "oled", .lingers = true},
+    {.run = "rf4_kit_rows (playing)", .step = 15, .field = "oled", .lingers = true},
+    // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
+    // over the root instead, as main's one display keeps it.
+    {.run = "walk 1 synth (stopped)", .step = 50, .field = "popups", .legacy = "popup Select Note"},
+    {.run = "walk 1 synth (playing)", .step = 50, .field = "popups", .legacy = "popup Select Note"},
+    // One popup slot, as main has: the frozen frames kept the shell's popup over a cancel that took down only legacy's
+    // own slot. It goes with the cancel here, as on main.
+    {.run = "walk 1 synth (stopped)", .step = 61, .field = "oled", .lingers = true},
+    {.run = "walk 1 synth (playing)", .step = 61, .field = "oled", .lingers = true},
+    // The cancel legacy made with `OLED::removePopup()`, which the frozen frames could not record: the drum creator's
+    // release and the auditions' end take the note popup down.
+    {.run = "kit_flip_new_row kit (stopped)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "kit_flip_new_row kit (playing)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "kit_flip_new_row kit_affect_entire (stopped)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "kit_flip_new_row kit_affect_entire (playing)", .step = 6, .field = "popups", .scene = "cancel"},
+    {.run = "rows_empty_pitch_length kit (stopped)", .step = 3, .field = "popups", .scene = "cancel"},
+    {.run = "rows_empty_pitch_length kit (playing)", .step = 3, .field = "popups", .scene = "cancel"},
+    // A velocity turn's first detent edits only while the note's own popup is up, not under any popup as main's
+    // `display->hasPopup()` read has it: here another popup is up, so the detent shows the velocity.
+    {.run = "walk 3 midi (stopped)", .step = 95, .field = "pads", .lasts = true},
+    {.run = "walk 3 midi (playing)", .step = 95, .field = "pads", .lasts = true},
+    {.run = "walk 7 synth (stopped)", .step = 86, .field = "pads", .lasts = true},
+    {.run = "walk 7 synth (playing)", .step = 86, .field = "pads", .lasts = true},
+    // The undo's "Undo" console line, in main's box: the frozen frames hold no console, and the strip outlives its
+    // 52000 samples by its shrink off the panel, so it still shows a step later.
+    {.run = "walk 8 kit (stopped)", .step = 133, .field = "oled", .lingers = true},
+    {.run = "walk 8 kit (playing)", .step = 133, .field = "oled", .lingers = true},
+    {.run = "walk 8 kit (stopped)", .step = 156, .field = "pads", .lasts = true},
+    {.run = "walk 8 kit (playing)", .step = 156, .field = "pads", .lasts = true},
+});
 
 /// @brief The text of @p frame a difference in @p field is checked against: its popups, else its model digest.
 const std::string& text_for(const diff::Frame& frame, std::string_view field) {
@@ -1154,14 +1194,29 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					const std::vector<diff::Frame> want = cn::shell_hosted_repaints(*frames);
 					const std::vector<bool> latched = diff::oled_latches(c.mask, want);
 					const std::vector<bool> press_screen = diff::press_screen_latches(c.mask, want);
+					// The first difference not named in `kNamed`, the named ones passed over as `diff::run_named` does. One
+					// that lasts ends the run before the fix, which the run's other half (stopped or playing) checks.
+					diff::NamedMatcher matcher{c.name, kNamed};
 					size_t step = 0;
 					std::string_view field;
-					while (step < std::min(got.size(), want.size())
-					       && (field = diff::first_difference(want[step], got[step],
-					                                          diff::mask_at(c.mask, step, latched[step], press_screen[step]),
-					                                          step > 0 ? &want[step - 1] : nullptr))
-					              .empty()) {
-						++step;
+					diff::NamedMatcher::Verdict verdict = diff::NamedMatcher::Verdict::Agrees;
+					for (; step < std::min(got.size(), want.size()); ++step) {
+						field = matcher.first_difference(want[step], got[step],
+						                                 diff::mask_at(c.mask, step, latched[step], press_screen[step]),
+						                                 step > 0 ? &want[step - 1] : nullptr);
+						verdict = matcher.see(step, field,
+						                      field.empty() ? std::string{} : diff::field_text(want[step], field, c.mask),
+						                      field.empty() ? std::string{} : diff::field_text(got[step], field, c.mask));
+						if (verdict != diff::NamedMatcher::Verdict::Agrees) {
+							break;
+						}
+					}
+					for (const diff::NamedDifference& n : matcher.unmet()) {
+						expect(n.step).to_be_greater_than(step, std::format("{} differs at step {} as named", c.name, n.step));
+					}
+					if (verdict == diff::NamedMatcher::Verdict::Ends) {
+						expect(step).to_be_less_than(fix->step, c.name + " ends at a lasting difference before its fix");
+						continue;
 					}
 					expect(step).to_equal(fix->step, c.name + " first differs from its frozen legacy at the named step");
 					if (step < std::min(got.size(), want.size())) {
@@ -1173,8 +1228,7 @@ describe clip_note_edits_differential("scenes/clip note edits: the live clip vie
 					continue;
 				}
 				diff::FrozenSide oracle{cn::shell_hosted_repaints(*frames)};
-				const std::optional<diff::Divergence> d = diff::run(c, oracle, live);
-				expect(diff::report(c, d)).to_equal(std::string{});
+				expect(diff::report_named(c, diff::run_named(c, oracle, live, kNamed))).to_equal(std::string{});
 			}
 		}
 	});

@@ -176,12 +176,12 @@ void refreshMenuModeGates();
 /// @brief Whether the menu is in its learn mode (`MenuScene::learn_mode`).
 bool menuLearnMode();
 
-/// @brief The guest's close hook: a knob popup still showing goes to legacy's display notification, with the
-///        lifetime it had left, as legacy's own popup outlives the menu, and becomes the popup `view` last drew.
-///        `ShellHostUI::closeGuest` hands the guest's notice popup over first; the console strip, the working
-///        animation and the banner are dropped with its stack, and the kit context it gave `soundEditor` is
-///        cleared. `wireShellGuestServices()` installs it.
-/// @param now_ms The guest's clock at the close, which the popup's lifetime is read against.
-void handOffGuestOverlays(uint32_t now_ms);
+/// @brief The guest's close hook: the kit context it gave `soundEditor` and the menu's last move are cleared, and a
+///        knob popup still showing outlives the menu, as main's own popup does. Over the shell's root it stays on the
+///        stack with the notices; with the stack emptied it is handed to a notification banner.
+///        `wireShellGuestServices()` installs it.
+/// @param now_ms      The guest's clock at the close, which the popup's lifetime is read against.
+/// @param popups_stay The root keeps the popup-slot scenes over it (`ShellHostUI::rootKeepsPopups`).
+void handOffGuestOverlays(uint32_t now_ms, bool popups_stay);
 
 } // namespace deluge::gui::ui

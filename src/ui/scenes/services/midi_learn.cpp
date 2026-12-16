@@ -84,15 +84,15 @@ LearnTarget LearnTarget::section(uint8_t section) {
 }
 
 LearnTarget LearnTarget::clip(deluge::project::ClipAddress clip) {
-	// `View::clipStatusMidiLearnPadPressed` (`gui/views/view.cpp`).
+	// `View::clipStatusMidiLearnPadPressed` (`origin/main:src/deluge/gui/views/view.cpp`).
 	return LearnTarget{.kind = LearnKind::CLIP, .mapping = deluge::project::ClipMuteTarget{clip.clip_id}};
 }
 
 LearnTarget LearnTarget::note_row_mute(std::optional<uint32_t> drum_id) {
-	// `View::noteRowMuteMidiLearnPadPressed` (`gui/views/view.cpp`). Legacy dereferences the row's drum unguarded;
-	// every call site has already refused a drumless row (`InstrumentClipView::commandLearnMutePad` in
-	// `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), so the guard here is the same refusal spelled where
-	// the target is built.
+	// `View::noteRowMuteMidiLearnPadPressed` (`origin/main:src/deluge/gui/views/view.cpp`). Legacy dereferences the
+	// row's drum unguarded; every call site has already refused a drumless row
+	// (`InstrumentClipView::commandLearnMutePad` in `origin/main:src/deluge/gui/views/instrument_clip_view.cpp`), so
+	// the guard here is the same refusal spelled where the target is built.
 	if (!drum_id) {
 		return LearnTarget{};
 	}
@@ -100,18 +100,18 @@ LearnTarget LearnTarget::note_row_mute(std::optional<uint32_t> drum_id) {
 }
 
 LearnTarget LearnTarget::drum_input(uint32_t drum_id) {
-	// `View::drumMidiLearnPadPressed` (`gui/views/view.cpp`).
+	// `View::drumMidiLearnPadPressed` (`origin/main:src/deluge/gui/views/view.cpp`).
 	return LearnTarget{.kind = LearnKind::DRUM_INPUT, .mapping = deluge::project::LaneInputTarget{drum_id}};
 }
 
 LearnTarget LearnTarget::instrument_input(uint32_t output_id) {
-	// `View::instrumentMidiLearnPadPressed` (`gui/views/view.cpp`).
+	// `View::instrumentMidiLearnPadPressed` (`origin/main:src/deluge/gui/views/view.cpp`).
 	return LearnTarget{.kind = LearnKind::INSTRUMENT_INPUT, .mapping = deluge::project::TrackInputTarget{output_id}};
 }
 
 LearnTarget LearnTarget::global_command(project::GlobalCommand command) {
-	// `View::buttonAction`'s three learn arms (`gui/views/view.cpp`): the button's session kind and the device's
-	// global command.
+	// `View::buttonAction`'s three learn arms (`origin/main:src/deluge/gui/views/view.cpp`): the button's session kind
+	// and the device's global command.
 	LearnKind kind = LearnKind::NONE;
 	switch (command) {
 	case project::GlobalCommand::PLAY:
@@ -135,7 +135,7 @@ LearnTarget LearnTarget::global_command(project::GlobalCommand command) {
 // -- The mode ------------------------------------------------------------------------------------
 
 void MidiLearn::begin() {
-	// `View::startMIDILearn` (`gui/views/view.cpp`). Its guard is
+	// `View::startMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`). Its guard is
 	// `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`: a press while some
 	// *other* mode is running is refused outright, and re-entering while already in learn is a
 	// deliberate no-op-shaped reset (it clears the held thing).
@@ -152,7 +152,7 @@ void MidiLearn::begin() {
 }
 
 void MidiLearn::end() {
-	// `View::endMIDILearn` (`gui/views/view.cpp`).
+	// `View::endMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`).
 	// The inner guard: rarely this is called during the audio routine, which never writes flash.
 	// With no audio port the routine reads as idle, and with no device actions port nothing is saved.
 	if (should_save_settings_) {
@@ -180,12 +180,14 @@ void MidiLearn::end() {
 // -- The pressed thing ---------------------------------------------------------------------------
 
 void MidiLearn::end_press_session(LearnTarget new_thing) {
-	// `View::endMidiLearnPressSession` (`gui/views/view.cpp`): its switch calls `playbackHandler.setLedStates()` for
-	// the three button kinds and nothing for the other six. In a declarative LED model that call is not a state change
-	// at all: `leds()` recomposes from scratch every tick and stops declaring the flash the moment `pressed_.kind`
-	// stops naming a button. Nothing to port, and it is named rather than dropped.
+	// `View::endMidiLearnPressSession` (`origin/main:src/deluge/gui/views/view.cpp`): its switch calls
+	// `playbackHandler.setLedStates()` for the three button kinds and nothing for the other six. In a declarative LED
+	// model that call is not a state change at all: `leds()` recomposes from scratch every tick and stops declaring the
+	// flash the moment `pressed_.kind` stops naming a button. Nothing to port, and it is named rather than dropped.
 	pressed_ = new_thing; // `View::endMidiLearnPressSession`'s `learnedThing = nullptr` and the new kind, as one write
-	unported_[static_cast<size_t>(UnportedCall::SpecificDeviceHook)]++;
+	if (bind::LearnSink* const to = bind::port_of(ports_, &bind::Ports::learn)) {
+		to->end_press_session();
+	}
 }
 
 void MidiLearn::release_pressed_thing() {
@@ -206,10 +208,9 @@ void MidiLearn::release_pressed_thing() {
 			should_save_settings_ = true;
 			break;
 		case LearnKind::INSTRUMENT_INPUT:
-			// `View::instrumentMidiLearnPadPressed`: its `clearMelodicInstrumentMonoExpressionIfPossible()` runs
-			// **before** the clear ("in case it gets stuck") and is not ported; see the class doc.
-			// The unlearn marks the instrument edited, as `View::instrumentMidiLearnPadPressed` does.
-			unported_[static_cast<size_t>(UnportedCall::ClearMonoExpression)]++;
+			// The held expression is let go **before** the clear, so a note's expression cannot stay stuck; the
+			// unlearn marks the instrument edited.
+			clear_mono_expression();
 			commit(std::nullopt);
 			break;
 		default:
@@ -233,8 +234,8 @@ void MidiLearn::thing_pressed(LearnTarget target, bool on) {
 		return;
 	}
 	if (on) {
-		end_press_session(
-		    target); // `View::endMidiLearnPressSession` in `gui/views/view.cpp` / `View::buttonAction`'s TAP_TEMPO arm
+		end_press_session(target); // `View::endMidiLearnPressSession` in `origin/main:src/deluge/gui/views/view.cpp` /
+		                           // `View::buttonAction`'s TAP_TEMPO arm
 		delete_on_release_ = true; // as the TAP_TEMPO arm and `View::sectionMidiLearnPadPressed` do
 		// `learnedThing = &…` is `end_press_session`'s own assignment of the target.
 		return;
@@ -261,7 +262,7 @@ void MidiLearn::commit(std::optional<project::MidiCommand> command, std::optiona
 
 void MidiLearn::note_on_received(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note,
                                  int32_t /*velocity*/) {
-	// `View::noteOnReceivedForMidiLearn` (`gui/views/view.cpp`).
+	// `View::noteOnReceivedForMidiLearn` (`origin/main:src/deluge/gui/views/view.cpp`).
 	if (pressed_.kind == LearnKind::NONE) {
 		return;
 	}
@@ -282,8 +283,7 @@ void MidiLearn::note_on_received(deluge::midi::DeviceId device, int32_t channel_
 		break;
 	case LearnKind::INSTRUMENT_INPUT:
 		input = bind::LearnInput{.device = device, .channel_or_zone = channel_or_zone};
-		// `clearMelodicInstrumentMonoExpressionIfPossible()` -- not ported, see the class doc.
-		unported_[static_cast<size_t>(UnportedCall::ClearMonoExpression)]++;
+		clear_mono_expression();
 		break;
 	default:
 		// `CLIP`, `NOTEROW_MUTE`, `SECTION`: straight to the shared write (`View::noteOnReceivedForMidiLearn`'s
@@ -314,7 +314,7 @@ void MidiLearn::note_on_received(deluge::midi::DeviceId device, int32_t channel_
 }
 
 void MidiLearn::cc_received(deluge::midi::DeviceId device, int32_t channel, int32_t cc, int32_t value) {
-	// `View::ccReceivedForMIDILearn` (`gui/views/view.cpp`).
+	// `View::ccReceivedForMIDILearn` (`origin/main:src/deluge/gui/views/view.cpp`).
 	if (pressed_.kind == LearnKind::NONE) {
 		return;
 	}
@@ -347,9 +347,15 @@ void MidiLearn::cc_received(deluge::midi::DeviceId device, int32_t channel, int3
 	}
 }
 
-uint32_t MidiLearn::unported_calls(UnportedCall which) const {
-	const size_t i = static_cast<size_t>(which);
-	return i < static_cast<size_t>(UnportedCall::kCount) ? unported_[i] : 0;
+void MidiLearn::clear_mono_expression() {
+	const auto* const input =
+	    pressed_.mapping ? std::get_if<deluge::project::TrackInputTarget>(&*pressed_.mapping) : nullptr;
+	if (input == nullptr) {
+		return;
+	}
+	if (bind::LearnSink* const to = bind::port_of(ports_, &bind::Ports::learn)) {
+		to->clear_mono_expression(input->output_id);
+	}
 }
 
 // -- Routing -------------------------------------------------------------------------------------
@@ -447,9 +453,9 @@ Result MidiLearn::handle(const UiEvent& event, const UiContext& /*ctx*/) {
 
 void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	if (!active_) {
-		// `View::endMIDILearn`'s two LED calls (`gui/views/view.cpp`), declaratively: stop declaring
-		// PLAY/RECORD/TAP_TEMPO so `GlobalControls`'s `PlaybackHandler::setLedStates` port -- which
-		// composed a moment earlier -- is the last writer again, and put LEARN out.
+		// `View::endMIDILearn`'s two LED calls (`origin/main:src/deluge/gui/views/view.cpp`), declaratively: stop
+		// declaring PLAY/RECORD/TAP_TEMPO so `GlobalControls`'s `PlaybackHandler::setLedStates` port -- which composed
+		// a moment earlier -- is the last writer again, and put LEARN out.
 		//
 		// LEARN is declared rather than left alone because legacy really does write it here, and an
 		// undeclared LED keeps its last sent value (`shell::led_send_needed`). `MenuScene::leds`
@@ -460,18 +466,18 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		return;
 	}
 
-	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn` in `gui/views/view.cpp`):
-	// forever, on the fast blink every `blinkingType` 1 LED shares -- legacy drives this LED from that blinker phase,
-	// NOT from `midiLearnFlashOn`.
+	// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn` in
+	// `origin/main:src/deluge/gui/views/view.cpp`): forever, on the fast blink every `blinkingType` 1 LED shares --
+	// legacy drives this LED from that blinker phase, NOT from `midiLearnFlashOn`.
 	if (std::exchange(blink_restart_, false)) {
 		frame.restart(deluge::ui::widgets::core::BlinkRate::Fast); // `blinkLed`'s `ledBlinkState[1] = initialState`
 	}
 	(void)frame.set(led(ButtonId::Learn),
 	                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 
-	// `View::midiLearnFlash`'s three writes (`gui/views/view.cpp`). Each is declared only when its
-	// condition holds, so an unlearned, unheld button keeps whatever `GlobalControls` declared --
-	// which is exactly what legacy's `if` does by simply not calling `setLedState`.
+	// `View::midiLearnFlash`'s three writes (`origin/main:src/deluge/gui/views/view.cpp`). Each is declared only when
+	// its condition holds, so an unlearned, unheld button keeps whatever `GlobalControls` declared -- which is exactly
+	// what legacy's `if` does by simply not calling `setLedState`.
 	const deluge::ui::widgets::core::LedState phase = flash_on_ ? kOn : kOff;
 	if (global_command_learned(project::GlobalCommand::PLAY) || pressed_.kind == LearnKind::PLAY_BUTTON) {
 		(void)frame.set(led(ButtonId::Play), phase);
@@ -487,7 +493,7 @@ void MidiLearn::leds(deluge::ui::widgets::core::LedFrame& frame) {
 // -- Time ----------------------------------------------------------------------------------------
 
 void MidiLearn::flash_step() {
-	// `View::midiLearnFlash`'s own two lines (`gui/views/view.cpp`): toggle, then re-arm at
+	// `View::midiLearnFlash`'s own two lines (`origin/main:src/deluge/gui/views/view.cpp`): toggle, then re-arm at
 	// `kFastFlashTime`. The `getRootUI()->midiLearnFlash()` is the grid repaint,
 	// which `timer_repaints()` declares once rather than requesting per step.
 	flash_on_ = !flash_on_;

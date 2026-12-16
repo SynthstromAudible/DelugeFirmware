@@ -44,6 +44,7 @@
 #include "storage/flash_storage.h"
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 #include <algorithm>
@@ -213,7 +214,7 @@ void popup_number(const char* label, int32_t number) {
 	char buffer[24];
 	std::strcpy(buffer, label);
 	intToString(number, buffer + std::strlen(buffer));
-	display->popupTextTemporary(buffer);
+	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 }
 
 /// @brief @p row's playback resumed from its new length while a clock runs and its clip is active, as a length change
@@ -385,7 +386,7 @@ void turn_length(const deluge::bridge::RowTarget& target, int32_t offset, int32_
 		                                                    .addition = ActionAddition::ALLOWED,
 		                                                    .join_same_scope_only = true});
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 			if (resumed) {
 				resume_row(*target.clip, *target.row, stack);
 			}
@@ -421,12 +422,12 @@ void turn_rotation(const std::optional<deluge::bridge::RowTarget>& target, int32
 		                                                    .addition = ActionAddition::ALLOWED,
 		                                                    .join_same_scope_only = true});
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 			return;
 		}
 		render_row(getCurrentUI(), y);
 	}
-	display->popupTextTemporary(offset > 0 ? "Rotated right" : "Rotated left");
+	(void)deluge::base::notify::notice_popup(offset > 0 ? "Rotated right" : "Rotated left", 0, false);
 }
 
 /// @brief @p target's Euclidean events by @p offset (0, or no row, shows the count); @p y is the pad row it is drawn
@@ -478,7 +479,7 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 				                                                    .join_same_scope_only = true},
 				                                 &step);
 				if (error != Error::NONE) {
-					display->displayError(error);
+					deluge::base::notify::notice(error);
 					return;
 				}
 				if (back.has_value()) {
@@ -496,7 +497,7 @@ void turn_euclidean(TurnRun& run, const std::optional<deluge::bridge::RowTarget>
 	intToString(count, buffer + std::strlen(buffer));
 	std::strcat(buffer, " of ");
 	intToString(available, buffer + std::strlen(buffer));
-	display->popupTextTemporary(buffer);
+	(void)deluge::base::notify::notice_popup(buffer, 0, false);
 	// the automation view's note editor and the menu's note-row editor show this row too
 	render_row(getRootUI(), y);
 }
@@ -604,7 +605,7 @@ public:
 				                                                    .join_same_scope_only = true},
 				                                 &step);
 				if (error != Error::NONE) {
-					display->displayError(error);
+					deluge::base::notify::notice(error);
 					return;
 				}
 				if (back.has_value()) {
@@ -640,7 +641,7 @@ public:
 		// made directly, as main makes it
 		::NoteRow* made = clip->create_note_row_for_pitch(at.pitch);
 		if (made == nullptr) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return std::nullopt;
 		}
 		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*clip, *made);

@@ -7,6 +7,7 @@
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
@@ -16,7 +17,6 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -42,6 +42,7 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 #include <algorithm>
@@ -423,7 +424,7 @@ public:
 		edits::ClearNoteRow edit{row, /*clearAutomation=*/false, /*clearSequenceAndMPE=*/true};
 		(void)edits::apply(ctx, edit,
 		                   edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_CLEARED));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NOTES_CLEARED, 0, false);
 	}
 
 	void end_step() override { actionLogger.closeAction(ActionType::NOTE_EDIT); }
@@ -453,9 +454,9 @@ public:
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			const int32_t distance =
 			    clip->getDistanceToNextNote(last, bridge::row_stack_of(memory, *currentSong, *clip, row));
-			view.setModRegion(first->pos,
-			                  std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
-			                  bridge::address_of(*clip, row));
+			deluge::gui::shell_host::set_mod_region(
+			    first->pos, std::max<uint32_t>(static_cast<uint32_t>(distance + last->pos - first->pos), held.width),
+			    bridge::address_of(*clip, row));
 		}
 		// The MPE played while the note is held edits it.
 		if (held.slot.has_value()) {
@@ -489,7 +490,7 @@ public:
 
 	void release(uint8_t y, bool last) override {
 		// The probability editor's permanent popup goes with the press.
-		display->cancelPopup();
+		deluge::base::notify::notice_cancel_popup();
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
 		forget_ended_presses();
 		if (last) {

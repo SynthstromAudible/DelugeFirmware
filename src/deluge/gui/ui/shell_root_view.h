@@ -23,6 +23,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -32,6 +33,7 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/encoder_input.h"
+#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
@@ -408,6 +410,11 @@ public:
 
 	void focusRegained() override {
 		releaseStaleButtons();
+		// A SAVE, LOAD or LEARN gesture ends with the UI that took it; the first render draws the VU meter afresh.
+		for (const IndicatorLED led : {IndicatorLED::LOAD, IndicatorLED::SAVE, IndicatorLED::LEARN}) {
+			indicator_leds::setLedState(led, false);
+		}
+		root_knobs::reset_vu_cache();
 		if constexpr (HasFocusRegained<Hooks>) {
 			Hooks::focus_regained();
 		}
@@ -611,8 +618,8 @@ public:
 		}
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
-		// No owner: the notices are legacy's display's, as under every legacy root view (`notify_drain`).
-		rt.tick(now, nullptr);
+		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
+		rt.tick(now, this);
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 		if (legacyAnimating()) {

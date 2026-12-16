@@ -107,7 +107,8 @@ public:
 	/// @return Whether it was taken: false for an owner, path or value the effects refuse.
 	virtual bool write_effect(const EffectOwner& owner, std::string_view path, const serialization::Value& value) = 0;
 	/// @brief Enter (or leave, @p on false) choosing knob @p knob's CC on @p focus's MIDI track with the select
-	/// encoder: a runtime command on the clip minder's state.
+	/// encoder: a runtime command on the clip minder's state. Entering shows the CC's name; leaving a choice still
+	/// running takes it down.
 	/// @return Whether it was taken.
 	virtual bool midi_cc_select(const KnobFocus& focus, int32_t knob, bool on) = 0;
 	/// @brief Delete the automation of the param at @p address as a gold knob's shift+push does: while the arrangement

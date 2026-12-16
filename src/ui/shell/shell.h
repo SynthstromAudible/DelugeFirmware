@@ -257,6 +257,40 @@ public:
 	void set_owns_notices(bool owns) { owns_notices_ = owns; }
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
+	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
+	///        them over the main panel's last frame as it stood beneath them. The host calls it while no view is
+	///        current (a song swap), when no scene may read the song; legacy's one display kept compositing its
+	///        popups over its last image then. `tick` takes over again once a view is current.
+	/// @param now_ms The wall clock.
+	/// @return True when the main panel was redrawn, its canvas then to be sent.
+	bool tick_notices(uint32_t now_ms);
+	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`)
+	///        and an application's popup-slot scene (the knob value popup); they stay stacked, timed and replaced
+	///        either way. True unless the host says otherwise.
+	void set_draws_notice_popups(bool draws) {
+		if (draws != draws_notice_popups_) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		}
+		draws_notice_popups_ = draws;
+	}
+	/// @brief Send @p leds on the next tick, changed or not, over whatever wrote them outside the shell: the knobs' new
+	///        focus rewrites theirs, as main's `View::setModLedStates` did on each focus.
+	/// @param leds The LEDs to send again.
+	void resend_leds(std::span<const widgets::core::LedId> leds) {
+		for (const widgets::core::LedId led : leds) {
+			if (const auto i = static_cast<size_t>(led); i < surfaces_.leds().sent_once.size()) {
+				surfaces_.leds().sent_once[i] = false;
+			}
+		}
+	}
+	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
+	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
+	void set_draws_notification(bool draws) {
+		if (draws != draws_notification_) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
+		}
+		draws_notification_ = draws;
+	}
 
 	/// @brief The clock encoder acceleration is timed on for the next tick (`UiContext::acceleration_clock_ms`).
 	/// @param ms The host's reading of that clock, in milliseconds.
@@ -481,6 +515,18 @@ public:
 	uint32_t leds_dropped() const { return leds_dropped_; }
 	/// @brief Whether board LED @p led blinked on a shared phase at the last frame's LED derivation (an LED blinking is
 	///        on and off on the board in turn, so its state alone does not say so).
+	/// @brief Restart @p rate's shared blink from @p at_ms, as a `blinkLed` from outside the scenes does
+	///        (`indicator_leds::blinkLed`: every LED blinking on that rate starts its phase again); the next tick
+	///        applies it.
+	/// @param rate  The phase to restart.
+	/// @param at_ms When it was asked for, on the shell's clock.
+	void restart_blink(widgets::core::BlinkRate rate, uint32_t at_ms) {
+		pending_blink_restarts_[std::to_underlying(rate)] = at_ms;
+	}
+	/// @brief Where @p rate's shared blink last (re)started (`Shell::derive_leds`).
+	[[nodiscard]] const widgets::core::BlinkPhase& blink_phase(widgets::core::BlinkRate rate) const {
+		return blink_phases_[std::to_underlying(rate)];
+	}
 	[[nodiscard]] bool led_blinking(widgets::core::LedId led) const {
 		const auto i = static_cast<size_t>(led);
 		return i < shared_rate_.size() && shared_rate_[i] >= 0;
@@ -588,6 +634,13 @@ private:
 	/// @return False when the surface could not be drawn (no `Style`), so the caller does not mark
 	///         an untouched canvas for blitting.
 	bool render_oled(OledSurface& s);
+	/// @brief Draw the notice scenes at the top of the stack over @p s's saved frame, as `tick_notices` does.
+	/// @param s      The surface: the main panel.
+	/// @param now_ms The wall clock, which the scenes' timers count from.
+	void render_notice_layer(OledSurface& s, uint32_t now_ms);
+	/// @brief Keep @p s's canvas as the frame beneath the notices, the first time a render pass reaches them (or its
+	///        end); the main panel's only.
+	void save_beneath_notices(const OledSurface& s);
 	/// @brief Draw the pad grid: the base scene, then the overlays, then the stack's greyout.
 	/// @param now_ms The tick's wall clock.
 	void render_grid(uint32_t now_ms);
@@ -649,8 +702,7 @@ private:
 	PopupScene popup_;
 	ConsoleScene console_;
 	WorkingScene working_;
-	/// The horizontal-menu notification banner `Notices` draws when no `NotificationSink` is
-	/// installed; installed into `table_` beside the three above.
+	/// The horizontal-menu notification banner `Notices` draws; installed into `table_` beside the three above.
 	NotificationScene notification_;
 	/// The shell's own boot splash and song-loading scenes, installed into `table_` alongside
 	/// `popup_`/`console_`/`working_` above -- unlike `SceneKind::Screensaver`, which names no
@@ -691,6 +743,8 @@ private:
 	/// The shared blink phases, indexed by `ui::BlinkRate`, and the rate each board LED blinked on at the last
 	/// `derive_leds` (-1 for none), so an LED that starts blinking restarts its rate.
 	ui::widgets::core::BlinkPhase blink_phases_[2]{};
+	/// `restart_blink` asked for, and when, for the next `derive_leds`.
+	std::array<std::optional<uint32_t>, 2> pending_blink_restarts_{};
 	std::array<int8_t, widgets::core::LedFrame::kMaxEntries> shared_rate_ = [] {
 		std::array<int8_t, widgets::core::LedFrame::kMaxEntries> a{};
 		a.fill(-1);
@@ -738,6 +792,16 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
+	/// `set_draws_notice_popups`.
+	bool draws_notice_popups_ = true;
+	/// `set_draws_notification`.
+	bool draws_notification_ = true;
+	/// The main panel's last frame as it stood beneath the notice scenes, for `tick_notices` to draw them over.
+	std::array<uint8_t, kOledStorageBytes> oled_beneath_notices_{};
+	/// When `tick_notices` next redraws for a notice scene's own timer (a console step, the working animation).
+	std::optional<uint32_t> notice_layer_due_ms_;
+	/// `Notices::popup_retargets` as `tick_notices` last saw it.
+	uint32_t notice_layer_retargets_ = 0;
 	/// How many LED declarations named a board LED at or past `LedFrame::kMaxEntries` and could
 	/// therefore neither be diffed nor sent. Should stay at zero; non-zero means the board profile
 	/// has outgrown the shadow arrays.

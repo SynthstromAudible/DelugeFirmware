@@ -1,5 +1,6 @@
 scene app16/133
 led Back blink 110
+led Clip on
 led Mod1 on
 indicator lower 72 0 0 0
 indicator upper 255 255 16 0

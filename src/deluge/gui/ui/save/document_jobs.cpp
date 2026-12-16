@@ -12,6 +12,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 #include <string>
@@ -26,7 +27,7 @@ namespace {
 	if (currentSong->getInstrumentFromPresetSlot(type, 0, 0, request.enteredText.c_str(), request.dirPath.c_str(),
 	                                             false)
 	    != nullptr) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_SAME_NAME));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_SAME_NAME, 0, false);
 		return false;
 	}
 	currentSong->deleteHibernatingInstrumentWithSlot(type, request.enteredText.c_str());
@@ -37,9 +38,10 @@ namespace {
 /// baselines, and a refusal is shown after "preset saved", the file being saved whatever happens to them (#5425's).
 void preset_saved(const DocumentJob& job) {
 	const Error error = job.written ? deluge::model::rebase_to_preset(*currentSong, *job.written) : Error::NONE;
-	display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PRESET_SAVED));
+	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_PRESET_SAVED,
+	                             deluge::base::notify::Notice::Kind::Console);
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 }
 
@@ -119,7 +121,8 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 	    deluge::project::LaneWrite::Load}; // a save names the written file in its owner's record
 	switch (job.kind) {
 	case DocumentKind::Pattern:
-		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED));
+		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_PATTERN_SAVED,
+		                             deluge::base::notify::Notice::Kind::Console);
 		return;
 	case DocumentKind::MidiDevice:
 		// The track takes the written file as its definition.
@@ -127,7 +130,8 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 			deluge::edits::trackSettingFor(*job.instrument, "deviceDefinitionFileName",
 			                               deluge::serialization::Value::makeScalar(std::string{request.filePath}));
 		}
-		display->consoleText(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_SAVED));
+		deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_MIDI_DEVICE_SAVED,
+		                             deluge::base::notify::Notice::Kind::Console);
 		return;
 	case DocumentKind::InstrumentPreset:
 		if (job.instrument != nullptr) {

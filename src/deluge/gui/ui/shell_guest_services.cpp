@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -45,7 +46,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model//clip/audio_clip.h"
@@ -81,6 +81,7 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
@@ -106,8 +107,10 @@ struct GuestServices {
 	    : learn(shell.stack()),
 	      knobs(deluge::ui::scenes::overlay::param_popup_scene(), shell.stack(), shell.lowering(), kDelugeControls),
 	      controls(shell.stack(), shell.lowering(), learn) {
-		// One focus for the gold knobs: the legacy views set it, and the guest's knobs read and move it.
-		knobs.use_focus(view.knobFocus(), [] { view.knobFocusChanged(); });
+		// The knobs' focus requests and owners resolve against the app's song; until a set of knobs is installed over
+		// them, these are the ones the firmware shows.
+		deluge::gui::shell_host::install_knob_resolvers(knobs);
+		knobs.set_publishing(true);
 	}
 };
 
@@ -137,7 +140,7 @@ void setKnobViewState(GuestServices& services) {
 	knobView.automation_on_arranger = automation_on_arranger_view();
 	knobView.root_is_performance = rootIsPerformance();
 	knobView.root_is_clip_minder = rootUIIsClipMinderScreen();
-	knobView.mod_button_ui_mode_in_range = view.modButtonUIModeInRange();
+	knobView.mod_button_ui_mode_in_range = deluge::gui::shell_host::mod_button_ui_mode_in_range();
 	knobView.root_is_timeline_view = rootIsTimelineView();
 	services.knobs.set_view_state(knobView);
 }
@@ -148,7 +151,7 @@ void setViewStates(GuestServices& services) {
 
 	deluge::ui::scenes::services::GlobalControls::ViewState controlView;
 	// `currentUIIsClipMinderScreen()` (`gui/ui/ui.cpp`) rather than the bare
-	// `getCurrentUI()->toClipMinder()` the field's doc quotes from `gui/views/view.cpp`: it is
+	// `getCurrentUI()->toClipMinder()` the field's doc quotes from `origin/main:src/deluge/gui/views/view.cpp`: it is
 	// the same question with a null guard on it. While nothing is open (a song swap, or a spec that opens no UI)
 	// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI`, whose `toClipMinder()` is null; main's answers
 	// `lastUIBeforeNullifying`, which can itself be null (`origin/main:src/deluge/gui/ui/ui.cpp`).
@@ -172,26 +175,61 @@ void setViewStates(GuestServices& services) {
 
 } // namespace
 
-void handOffGuestOverlays(uint32_t now_ms) {
+void handOffGuestOverlays(uint32_t now_ms, bool popups_stay) {
 	// The kit-global-FX latch goes with the menu, as `exitCompletely` clears it.
 	clearMenuKitGlobalFx();
 	// The automation view's follow of the closing menu's last move goes with the menu (`closeGuest` has applied the
 	// flush's settings already). On the tick's close path the drain after `Shell::tick` has emptied it.
 	(void)deluge::ui::scenes::menu_scene().take_transition();
+	if (popups_stay) {
+		return; // the knob popup stays over the root with the notices
+	}
 	if (const std::optional<deluge::ui::scenes::overlay::ShownPopup> shown =
 	        deluge::ui::scenes::overlay::param_popup_scene().hand_off(now_ms)) {
-		display->displayNotification(shown->name, shown->value);
-		uiTimerManager.setTimer(TimerName::DISPLAY, static_cast<int32_t>(shown->remaining_ms));
-		const deluge::bridge::RuntimeParam runtime =
-		    deluge::bridge::runtimeParamOf(shown->param.plugin, shown->param.target)
-		        .value_or(deluge::bridge::RuntimeParam{});
-		view.adoptModEncoderValuePopup(runtime.kind, runtime.index, shown->display_value, shown->source1,
-		                               shown->source2);
+		deluge::base::notify::notice_notification(shown->name, shown->value);
 	}
 }
 
+namespace {
+/// The installed set: null names the guest's own.
+PLACE_SDRAM_BSS deluge::ui::scenes::services::ModKnobs* g_shared_knobs = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::GlobalControls* g_shared_controls = nullptr;
+PLACE_SDRAM_BSS deluge::ui::scenes::services::MidiLearn* g_shared_learn = nullptr;
+} // namespace
+
 deluge::ui::scenes::services::ModKnobs& sharedModKnobs() {
-	return guestServices().knobs;
+	return g_shared_knobs != nullptr ? *g_shared_knobs : guestServices().knobs;
+}
+
+deluge::ui::scenes::services::GlobalControls& sharedGlobalControls() {
+	return g_shared_controls != nullptr ? *g_shared_controls : guestServices().controls;
+}
+
+deluge::ui::scenes::services::MidiLearn& sharedMidiLearn() {
+	return g_shared_learn != nullptr ? *g_shared_learn : guestServices().learn;
+}
+
+void learnNoteOn(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity) {
+	sharedMidiLearn().note_on_received(device, channel_or_zone, note, velocity);
+}
+
+void learnCc(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t cc, int32_t value) {
+	sharedMidiLearn().cc_received(device, channel_or_zone, cc, value);
+}
+
+bool armFlashOn() {
+	return sharedGlobalControls().clip_arm_flash_on();
+}
+
+void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
+                           deluge::ui::scenes::services::GlobalControls* controls,
+                           deluge::ui::scenes::services::MidiLearn* learn) {
+	// The knobs the firmware shows are the ones that speak for the UI to the model.
+	sharedModKnobs().set_publishing(false);
+	g_shared_knobs = knobs;
+	sharedModKnobs().set_publishing(true);
+	g_shared_controls = controls;
+	g_shared_learn = learn;
 }
 
 deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
@@ -240,9 +278,6 @@ void mirrorShellLearnUiMode() {
 void mirrorLearnUiMode(bool active, bool& was_active) {
 	if (active == std::exchange(was_active, active)) {
 		return;
-	}
-	if (active) {
-		view.thingPressedForMidiLearn = MidiLearn::NONE;
 	}
 	if (active && currentUIMode == UI_MODE_NONE) {
 		currentUIMode = UI_MODE_MIDI_LEARN;
@@ -528,7 +563,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 			}
 		}
 		else if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR) {
-			view.setModLedStates();
+			deluge::gui::shell_host::rewrite_view_leds();
 			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}

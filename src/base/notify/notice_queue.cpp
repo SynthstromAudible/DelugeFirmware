@@ -5,6 +5,19 @@ namespace deluge::base::notify {
 
 namespace {
 NoticeQueue g_notices;
+
+/// @brief Does @p n write the popup slot: a popup, an error popup, a notification or a cancel of the slot?
+bool takes_slot(const Notice& n) {
+	switch (n.kind) {
+	case Notice::Kind::Error:
+	case Notice::Kind::Text:
+	case Notice::Kind::Notification:
+	case Notice::Kind::CancelPopup:
+		return true;
+	default:
+		return false;
+	}
+}
 /// Incremented by the notice_* helpers below when push() reports an overwrite. Relaxed
 /// throughout: nothing is ordered against it, and it may be bumped from [any] context.
 std::atomic<uint32_t> g_dropped{0};
@@ -16,6 +29,63 @@ void push_counting_drops(const Notice& n) {
 	}
 }
 } // namespace
+
+PopupToken notice_popup(uint16_t string_id, uint8_t popup_type, bool persistent) {
+	Notice n{};
+	n.kind = Notice::Kind::Text;
+	n.string_id = string_id;
+	n.popup_type = popup_type;
+	n.persistent = persistent;
+	n.token = g_notices.next_token();
+	push_counting_drops(n);
+	return n.token;
+}
+
+PopupToken notice_popup(std::string_view text, uint8_t popup_type, bool persistent) {
+	Notice n{};
+	n.kind = Notice::Kind::Text;
+	n.popup_type = popup_type;
+	n.persistent = persistent;
+	n.token = g_notices.next_token();
+	const size_t len = text.size() < sizeof(n.text) - 1 ? text.size() : sizeof(n.text) - 1;
+	std::memcpy(n.text, text.data(), len);
+	n.text[len] = 0;
+	push_counting_drops(n);
+	return n.token;
+}
+
+bool popup_up(PopupToken token) {
+	return g_notices.popup_up(token);
+}
+
+void popup_gone(PopupToken token) {
+	g_notices.popup_gone(token);
+}
+
+void popup_slot_taken() {
+	g_notices.popup_slot_taken();
+}
+
+PopupToken NoticeQueue::next_token() {
+	PopupToken token = last_token_.fetch_add(1, std::memory_order_relaxed) + 1;
+	if (token == 0) { // wrapped: 0 names none
+		token = last_token_.fetch_add(1, std::memory_order_relaxed) + 1;
+	}
+	return token;
+}
+
+bool NoticeQueue::popup_up(PopupToken token) const {
+	return token != 0 && slot_owner_.load(std::memory_order_relaxed) == token;
+}
+
+void NoticeQueue::popup_gone(PopupToken token) {
+	PopupToken expected = token;
+	(void)slot_owner_.compare_exchange_strong(expected, 0, std::memory_order_relaxed);
+}
+
+void NoticeQueue::popup_slot_taken() {
+	slot_owner_.store(0, std::memory_order_relaxed);
+}
 
 uint32_t dropped_notices() {
 	return g_dropped.load(std::memory_order_relaxed);
@@ -36,6 +106,15 @@ void set_notice_observer(NoticeObserver observer) {
 bool NoticeQueue::push(const Notice& n) {
 	if (g_observer != nullptr) {
 		g_observer(n, NoticeTurn::Pushed);
+	}
+	if (takes_slot(n)) {
+		slot_owner_.store(n.token, std::memory_order_relaxed);
+	}
+	if (n.kind == Notice::Kind::Working) {
+		working_up_.store(true, std::memory_order_relaxed);
+	}
+	else if (n.kind == Notice::Kind::ClearWorking) {
+		working_up_.store(false, std::memory_order_relaxed);
 	}
 	uint32_t head = head_.load(std::memory_order_relaxed);
 	uint32_t tail = tail_.load(std::memory_order_acquire);
@@ -113,6 +192,10 @@ void notice_kind(Notice::Kind k, uint8_t popup_type) {
 	n.kind = k;
 	n.popup_type = popup_type;
 	push_counting_drops(n);
+}
+
+bool working_up() {
+	return g_notices.working_up();
 }
 
 } // namespace deluge::base::notify

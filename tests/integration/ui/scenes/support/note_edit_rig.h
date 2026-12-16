@@ -11,12 +11,15 @@
 /// records after each step. The frozen oracle carries all three as the frame's model, so a later task that moves the
 /// press or audition state compares against what legacy showed.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "support/differential/differential.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -41,7 +44,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -131,6 +133,15 @@ enum class ClipOpensIn : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION };
 /// the real `session`, and `display` with an `OLED` of its own, both restored on scope exit so no example leaks either
 /// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
 /// as the next example expects them.
+/// @brief A root view's notice popups left out of the frames while in scope, as legacy's frames left them: its display
+///        drew them on a layer of their own. The shell still shows, times and replaces them; the capture compares them.
+struct RootNoticePopupsHidden {
+	RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(false); }
+	~RootNoticePopupsHidden() { deluge::gui::ui::shellRuntime().setRootNoticePopupsDrawn(true); }
+	RootNoticePopupsHidden(const RootNoticePopupsHidden&) = delete;
+	RootNoticePopupsHidden& operator=(const RootNoticePopupsHidden&) = delete;
+};
+
 struct RealNoteSelectionGuard {
 	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
@@ -450,7 +461,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		spec::make_current(saved_song);
@@ -510,7 +521,7 @@ struct Rig {
 		::session.cancelAllArming();
 		::session.cancelAllLaunchScheduling();
 		nullifyUIs();
-		view.setActiveModControllableTimelineCounter(f.clip, false);
+		deluge::gui::shell_host::focus_knobs_on(f.clip, false);
 		retire(previous);
 	}
 
@@ -695,23 +706,8 @@ inline void run_timer(TimerName name) {
 			deluge::gui::shell_host::scale_commands::toggle_root_flash();
 		}
 		break;
-	case TimerName::MOD_ENCODER_POPUP_FLUSH:
-		view.flushPendingModEncoderValuePopup();
-		break;
-	case TimerName::DISPLAY_AUTOMATION:
-		if ((automation_is(getCurrentUI()) || automation_is(getRootUI())) && automation_in_automation_editor()) {
-			automation_redraw_screen();
-			deluge::gui::ui::readSoundMenuValueAgain();
-		}
-		else {
-			view.displayAutomation();
-		}
-		break;
 	case TimerName::MATRIX_DRIVER:
 		step_animation();
-		break;
-	case TimerName::MIDI_LEARN_FLASH:
-		view.midiLearnFlash();
 		break;
 	default:
 		break;
@@ -719,14 +715,11 @@ inline void run_timer(TimerName name) {
 }
 
 /// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{
-    TimerName::UI_SPECIFIC,        TimerName::DEFAULT_ROOT_NOTE, TimerName::MOD_ENCODER_POPUP_FLUSH,
-    TimerName::DISPLAY_AUTOMATION, TimerName::MATRIX_DRIVER,     TimerName::MIDI_LEARN_FLASH};
+inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::DEFAULT_ROOT_NOTE, TimerName::MATRIX_DRIVER};
 
 /// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
 ///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
 inline void run_timers_until(uint32_t now) {
-	view.handleParamAutomationNotice(); // as the routine starts: the render's automation changes arm their timers
 	// Bounded: a timer a handler arms at once falls due again the next sample.
 	for (int32_t fired = 0; fired < 4096; ++fired) {
 		std::optional<TimerName> earliest;
@@ -835,9 +828,7 @@ public:
 			uiTimerManager.unsetTimer(t);
 		}
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
-		view.thingPressedForMidiLearn = MidiLearn::NONE;
-		view.shouldSaveSettingsAfterMidiLearn = false;
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -859,7 +850,7 @@ public:
 		deluge::ui::scenes::automation::automation_scene().reset();
 		deluge::ui::scenes::automation::automation_scene().set_ports(&deluge::gui::shell_host::host_ports());
 		// No mod region, as at boot: a press the case before ended holding leaves none behind.
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 		// The clipboards, empty as at boot: a case pastes only what it copied.
 		deluge::gui::shell_host::forget_note_clipboard();
 		rig_.reseed();
@@ -885,6 +876,8 @@ public:
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		// No popup carried from an earlier case: its owner would read it as still up.
+		deluge::base::notify::notices().popup_slot_taken();
 		open_start();
 		popups_.clear();
 	}
@@ -1136,27 +1129,11 @@ private:
 		}
 		// The automation view's slide ends too: the frames compare settled views.
 		deluge::ui::scenes::automation::automation_scene().finish_slides();
-		// The device's main loop pops the notice queue on every pass (`drain_notifications`) unless the guest, whose
-		// shell shows them, is current. The capture saw each notice as it was pushed, and legacy's display draws none
-		// into the frame, so the ones that pass would take go: a later guest must not show them. A cancel still takes
-		// down the popup the display holds, as the device's pass does: a later swing turn reads whether one is up.
-		// The instrument clip scene hosted as the root leaves its notices to legacy's display, whose popup the next
-		// gesture reads (a velocity turn's first detent changes the notes only with one up): they are shown.
-		if (getCurrentUI() == &instrumentClipView) {
-			showQueuedNotices();
-		}
-		else if (getCurrentUI() != &shellHostUI) {
-			deluge::base::notify::Notice n;
-			while (deluge::base::notify::notices().pop(n)) {
-				if (n.kind == deluge::base::notify::Notice::Kind::CancelPopup) {
-					cancelNoticePopup();
-				}
-			}
-		}
 	}
 
 	Rig& rig_;
 	spec::PopupCapture popups_;
+	RootNoticePopupsHidden root_popups_hidden_;
 	/// The velocity a pad press strikes at.
 	uint8_t strike_ = 64;
 	uint32_t idle_ms_;

@@ -47,7 +47,7 @@ RGB vu_row_colour(int32_t y) {
 void vu_meter(GridFrame& f, int32_t x, float level_l, float level_r) {
 	const int32_t rows = table_rows(f);
 
-	// "erase current image as it will be refreshed" (gui/views/view.cpp): both columns,
+	// "erase current image as it will be refreshed" (main's gui/views/view.cpp): both columns,
 	// every row, before either meter is drawn. Without it a falling meter never loses its top pads.
 	for (int32_t y = 0; y < rows; y++) {
 		f.pad(x, y, gui::colours::black);
@@ -106,7 +106,7 @@ RGB macro_colour(const MacroCell& cell, bool selected_here, bool other_selected)
 }
 
 bool macro_wants_arm_flash(const MacroCell& cell) {
-	// `bool armed = view.clipArmFlashOn;` (gui/views/view.cpp), forced true by an armed
+	// `bool armed = view.clipArmFlashOn;` (main's gui/views/view.cpp), forced true by an armed
 	// clip-launch macro whatever the flash phase.
 	return cell.arm_flash || (cell.kind == MacroKind::ClipLaunch && cell.clip_armed);
 }

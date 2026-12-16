@@ -20,7 +20,6 @@
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"

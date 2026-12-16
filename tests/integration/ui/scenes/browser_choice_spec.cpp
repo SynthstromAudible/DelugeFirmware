@@ -1558,7 +1558,8 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			(void)shellHostUI.timerCallback();
 		}
 		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false)).to_equal(ActionResult::DEALT_WITH);
-		shellHostUI.shell().stack().pop();
+		// The browser goes, and any notice over it: a popup stays above the scene that raised it.
+		shellHostUI.shell().stack().pop(shellHostUI.shell().stack().input_top().kind());
 		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false))
 		    .to_equal(ActionResult::NOT_DEALT_WITH); // the menu beneath leaves it to the global RECORD
 	});

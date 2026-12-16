@@ -50,6 +50,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <cmath>
@@ -180,7 +181,7 @@ void FolderImport::request(FolderImportRequest request) {
 	numSamples_ = 0;
 
 	AudioEngine::stopAnyPreviewing();
-	display->displayLoadingAnimationText("Working");
+	deluge::base::notify::notice_working("Working");
 	closeGate();
 	phase_ = Phase::List;
 	routine();
@@ -196,7 +197,7 @@ void FolderImport::cancel() {
 	pitchScan_.cancel(); // before the samples it reads are released
 	pitchWanted_ = false;
 	scratch_.setAudioFile(nullptr);
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	openGate();
 	releaseSamples();
 	phase_ = Phase::Idle;
@@ -316,7 +317,7 @@ bool FolderImport::step() {
 		const bool success = kit ? finishKit() : finishMulti();
 		sortArea_ = nullptr; // freed by the finish, as the importers always have
 		if (!success) {
-			display->removeWorkingAnimation();
+			deluge::base::notify::notice_clear_working();
 		}
 		samples_.clear();
 		names_.clear();
@@ -708,7 +709,7 @@ bool FolderImport::finishMulti() {
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
 			}
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);
 			return false;
 		}
@@ -848,8 +849,8 @@ skipOctaveCorrection:
 	numSamples = rangeIndex;
 
 	if (!numSamples) {
-		display->displayPopup(
-		    deluge::l10n::get(deluge::l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT));
+		(void)deluge::base::notify::notice_popup(
+		    deluge::l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT, 0, false);
 		deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);
 		return false;
 	}
@@ -888,7 +889,7 @@ skipOctaveCorrection:
 
 	getCurrentInstrument()->beenEdited();
 
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	return true;
 }
 
@@ -916,7 +917,7 @@ bool FolderImport::finishKit() {
 				range = drum->getOrCreateFirstRange(0);
 				if (!range) {
 getOut:
-					display->displayError(Error::INSUFFICIENT_RAM);
+					deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 					return false;
 				}
 
@@ -1039,7 +1040,7 @@ skipNameStuff:
 	getCurrentInstrument()->beenEdited();
 
 	uiNeedsRendering(&instrumentClipRootView());
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	return true;
 }
 
@@ -1067,12 +1068,12 @@ void FolderImport::abort(Error error) {
 	pitchWanted_ = false;
 	scratch_.setAudioFile(nullptr);
 	releaseSamples();
-	display->displayError(error);
+	deluge::base::notify::notice(error);
 	end(false);
 }
 
 void FolderImport::end(bool success) {
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	openGate();
 	phase_ = Phase::Idle;
 	if (request_.completion != nullptr) {

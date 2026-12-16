@@ -11,7 +11,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"

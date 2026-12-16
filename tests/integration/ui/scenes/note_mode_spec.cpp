@@ -25,6 +25,7 @@
 /// **Not covered here:** that a hook feeds the shell when a function answers `std::nullopt` and not
 /// when it answers a value -- `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against fakes.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
 
 #include "base/notify/dirty_set.h"
@@ -397,7 +398,7 @@ describe note_mode_buttons("gui::ui::forwardNoteButton -- SoundEditor::buttonAct
 
 	it("the note-row editor's real handler toggles a kit clip's affectEntire on the press, not the release", _ {
 		// `handleNoteRowEditorButtonAction`: `if (on && b == AFFECT_ENTIRE)`, then `if (KIT) { affectEntire = !affectEntire;
-		// view.setActiveModControllableTimelineCounter(clip); }`, and `DEALT_WITH`.
+		// deluge::gui::shell_host::focus_knobs_on(clip); }`, and `DEALT_WITH`.
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(fx);

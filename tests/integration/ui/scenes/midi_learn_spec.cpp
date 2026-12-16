@@ -1,70 +1,48 @@
 /// @file
-/// @brief `services::MidiLearn` -- driven against the real legacy it ports, `View`'s MIDI-learn
-///        half (`gui/views/view.cpp`) and the four
-///        `View::buttonAction` arms that belong to it
-///        on real `Song`s built by `support/song_fixture.h`.
+/// @brief `services::MidiLearn` -- the shell's MIDI-learn service, driven through the real `Router` and
+///        `GlobalControls` on real `Song`s built by `support/song_fixture.h`, and asserted against literal values on
+///        the model.
 ///
-/// @par The oracle, and why it is a MODEL comparison
+/// @par Why the assertions are on the MODEL
 ///
 /// Learning writes the model: every one of the eight things a user can hold under MIDI learn ends
 /// with three fields written into a `LearnedMIDI` that lives on a `Song`'s section, a `Clip`, a
-/// `NoteRow`'s `Drum`, an `Instrument`, or on `midiEngine.globalMIDICommands`. So the comparison is
-/// on **that object**, never on either side's report of it:
+/// `NoteRow`'s `Drum`, an `Instrument`, or on `midiEngine.globalMIDICommands`. So each example is
+/// asserted on **that object**, never on the service's report of it:
 ///
-///   * **Legacy is driven from its own reset** -- `view.startMIDILearn()`, then the overload or the
-///     button, then `view.noteOnReceivedForMidiLearn(deluge::test::group_of(...))` -- and its answer is captured into a
-///     local.
-///   * **The model is then poisoned** with a value neither side can produce (a `LearnedMIDI` whose
-///     `channelOrZone` is `kPoisonChannel`), and the poison is asserted. A port that stores nothing
-///     therefore sees the poison, not legacy's leftovers -- which is the blindness a comparison against
-///     legacy alone has.
-///   * **The port is driven from its own sentinel** -- its own `MidiLearn`, its own `LearnTarget`,
-///     its own note-on -- and the *model* is read back and compared.
-///   * **Both sides are asserted to have MOVED**, so a run in which neither wrote anything cannot
-///     pass on equality alone.
+///   * **The model is poisoned first** with a value no learn can produce (a `LearnedMIDI` whose
+///     `channelOrZone` is `kPoisonChannel`), and the poison is asserted. A service that stores nothing
+///     therefore leaves the poison in place, and the example fails.
+///   * **The service is driven from its own sentinel** -- its own `MidiLearn`, its own `LearnTarget`,
+///     its own note-on -- and the *model* is read back.
+///   * **The expectation is literal**: the cable, `channelOrZone` and `noteOrCC` the note-on carried (a CC carries
+///     `IS_A_CC` on top of its channel). The model must also have MOVED off the poison.
 ///
 /// The `LearnedMIDI` objects themselves are per-fixture where they can be (sections, clips, note
-/// rows, instruments) and process singletons where legacy makes them so
+/// rows, instruments) and process singletons where the engine makes them so
 /// (`midiEngine.globalMIDICommands`); the poison step is what makes the singleton case honest.
 ///
-/// @par What this spec counts as uncovered (oracle discipline)
+/// @par What this spec counts as uncovered
 ///
-///   * **`View::clearMelodicInstrumentMonoExpressionIfPossible`** (`views/view.cpp`), reached
-///     from the `INSTRUMENT_INPUT` commit (`View::noteOnReceivedForMidiLearn`) and its delete-on-release
-///     (`View::instrumentMidiLearnPadPressed`). Not ported
-///     (`services/midi_learn.h`'s "not ported" list -- it needs `model/model_stack.h`, which
-///     `scenes-model-stack-outside-context` confines to two files, and the one seam out of that
-///     confinement builds a *menu* stack). Legacy really does run it on the legacy side of the
-///     `INSTRUMENT_INPUT` examples, so those examples compare the `LearnedMIDI` and **not** the
-///     instrument's expression params; the port's *reaching* the call is asserted through
-///     `MidiLearn::unported_calls(UnportedCall::ClearMonoExpression)`.
-///   * **`iterateAndCallSpecificDeviceHook(HOOK_ON_MIDI_LEARN)`** (`View::endMidiLearnPressSession`). Same shape:
-///     counted, not called, and nothing in this layer's model reach could observe it anyway.
-///   * **`FlashStorage::writeSettings()`** (`View::endMIDILearn`). Both sides guard it on
-///     `!AudioEngine::audioBusy()` (the port through `bind::AudioFacts::audio_busy`, before
+///   * **The two calls a learn hands the host** (`bind::LearnSink::clear_mono_expression`,
+///     `end_press_session`): the rig's `CountingLearnSink` counts them on their way to the app's sink. The
+///     `INSTRUMENT_INPUT` examples assert the `LearnedMIDI`, and assert the clear by the instrument it named.
+///   * **`FlashStorage::writeSettings()`** (`origin/main:src/deluge/gui/views/view.cpp`'s `endMIDILearn`). The
+///     service guards it on `!AudioEngine::audioBusy()` (through `bind::AudioFacts::audio_busy`, before
 ///     `bind::DeviceActions::save_settings`), and `spec::QuietAudio` holds the audio tick for the whole
-///     process -- so on both sides the call is skipped and the `shouldSaveSettingsAfterMidiLearn`
-///     decision is what the button examples assert, not the write. (Driving it would put a spec
-///     process's settings on the fixture card.)
-///   * **The grid repaint** `View::midiLearnFlash` asks for
-///     (`getRootUI()->midiLearnFlash()`). This layer has no `Shell`; what is asserted here is
-///     `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's claim is
-///     `tests/unit/ui/shell/flush_spec.cpp`'s.
+///     process -- so the call is skipped. (Driving it would put a spec process's settings on the fixture card.)
+///   * **The grid repaint** main's `midiLearnFlash` asks for (`getRootUI()->midiLearnFlash()`). This layer has no
+///     `Shell`; what is asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's
+///     claim is `tests/unit/ui/shell/flush_spec.cpp`'s.
 ///
 /// @par Why a stub ROOT view, and why it must really be a `RootUI`
 ///
-/// Two of the ported functions call `getRootUI()->midiLearnFlash()` (`views/view.cpp`),
-/// and `getRootUI()` is a **C-style cast** of `uiNavigationHierarchy[0]` (`gui/ui/ui.cpp`).
-/// `global_controls_spec.cpp`'s `StubUI` derives from `UI` and gets away with it because nothing on
-/// its paths calls a `RootUI` virtual; here that would be a virtual call through a
-/// wrong-type pointer. `StubRootUI` below derives from `RootUI`, whose `midiLearnFlash()` is an
-/// empty virtual (`gui/ui/root_ui.h`), so the call is real and does nothing -- which is exactly
-/// what a root view that renders no pads does.
-///
-/// It also forwards `buttonAction` to `view.buttonAction`, because `UI::buttonAction`'s base
-/// implementation does not (`gui/ui/ui.h`) -- see `global_controls_spec.cpp`'s account of
-/// the two callers of `View::buttonAction` and why "the current UI is the root UI" IS the
-/// reachability rule.
+/// `getRootUI()` is a **C-style cast** of `uiNavigationHierarchy[0]` (`gui/ui/ui.cpp`), and the app's grid repaint
+/// calls `RootUI::midiLearnFlash()` through it. `global_controls_spec.cpp`'s `StubUI` derives from `UI` because
+/// nothing on its paths calls a `RootUI` virtual; here that would be a virtual call through a wrong-type pointer.
+/// `StubRootUI` below derives from `RootUI`, whose `midiLearnFlash()` is an empty virtual (`gui/ui/root_ui.h`), so
+/// the call is real and does nothing -- which is exactly what a root view that renders no pads does. It claims no
+/// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
 
 #include "gui/ui/menu_view_of.h"
 #include "project/lane_write_scope.h"
@@ -83,10 +61,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -143,8 +122,7 @@ using deluge::ui::scenes::services::LearnTarget;
 /// @brief `services::MidiLearn`, the class.
 ///
 /// Aliased rather than `using`-declared because the global `enum class MidiLearn`
-/// (`definitions_cxx.hpp`) is the SAME NAME, and this spec compares legacy's `View` against it while the port's
-/// `LearnTarget::kind` is `services::LearnKind`. A `using` of the class into this file's scope is
+/// (`definitions_cxx.hpp`) is the SAME NAME. A `using` of the class into this file's scope is
 /// silently resolved to the enum by GCC, which turns every `rig.ml.foo()` into "request for member
 /// in a non-class type". So: `LearnService` is the class, `::MidiLearn` is the enum, and neither
 /// spelling can be mistaken for the other.
@@ -164,21 +142,18 @@ using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
 
 namespace indicator_leds {
-/// Legacy's LED shadow array (`ledStates` in `hid/led/indicator_leds.cpp`), which `setLedState` writes
-/// (in `indicator_leds.cpp`). `indicator_leds.h` declares `ledBlinkState` but not this one, so a bare `extern` is the
-/// only spelling available -- `global_controls_spec.cpp` needs the same one.
+/// The LED shadow array (`ledStates` in `hid/led/indicator_leds.cpp`), which `setLedState` writes.
+/// `indicator_leds.h` declares `ledBlinkState` but not this one, so a bare `extern` is the only spelling available.
 extern bool ledStates[];
 } // namespace indicator_leds
 
 namespace {
 
-/// @brief A `channelOrZone` neither side can produce, for poisoning a `LearnedMIDI` between the
-///        legacy run and the port run.
+/// @brief A `channelOrZone` no learn can produce, for poisoning a `LearnedMIDI` before the service runs.
 ///
 /// `LearnedMIDI::channelOrZone` is a `uint8_t` whose meaningful range tops out at
 /// `MIDI_CHANNEL_MPE_UPPER_ZONE + IS_A_CC` (`io/midi/learned_midi.h`), and `MIDI_CHANNEL_NONE`
-/// is the "nothing learned" value; 0xEE is neither, and no arm of either implementation writes a
-/// constant.
+/// is the "nothing learned" value; 0xEE is neither, and no arm of the service writes a constant.
 constexpr uint8_t kPoisonChannel = 0xEE;
 
 /// @brief A section's launch command as the examples read and write it: the song's record
@@ -200,9 +175,8 @@ struct SectionSlot {
 
 /// @brief The three fields a learn commit writes, as one comparable value.
 ///
-/// Compared as a whole rather than field by field for the reason `midi_device_spec.cpp`'s
-/// `CableState::describe` gives: a port that wrote the right note onto the wrong channel, or the
-/// right pair with a null cable, must move this and not merely one third of it.
+/// Read together so an example asserts all three: a service that wrote the right note onto the wrong channel,
+/// or the right pair with a null cable, must fail and not merely move one third of it.
 struct Learned {
 	const deluge::midi::Device* cable = nullptr;
 	uint8_t channel_or_zone = 0;
@@ -260,14 +234,12 @@ private:
 	}
 };
 
-/// @brief A real `RootUI` that claims nothing of its own and forwards to `View::buttonAction`.
+/// @brief A real `RootUI` that claims nothing of its own.
 ///
 /// See the file docstring: it must be a `RootUI` and not merely a `UI`, because `getRootUI()`
-/// C-casts and two of the ported functions call `midiLearnFlash()` through the result.
-
+/// C-casts and the app's grid repaint calls `midiLearnFlash()` through the result.
 class StubRootUI final : public RootUI {
 public:
-	ActionResult buttonAction(deluge::hid::Button b, bool on) override { return view.buttonAction(b, on); }
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
 	UIType getUIType() override { return UIType::NONE; }
 };
@@ -279,9 +251,9 @@ StubRootUI& stub_root_ui() {
 
 /// @brief `spec::QuietAudio`, held for the whole process.
 ///
-/// `View::endMIDILearn` writes the settings to flash unless `AudioEngine::audioBusy()`, which is a
-/// real card write; the port guards on the same check through its audio port, so holding the tick keeps both sides on
-/// the same branch. It also keeps the audio routine still while the transport runs, as in `global_controls_spec.cpp`.
+/// Ending a learn writes the settings to flash unless `AudioEngine::audioBusy()`, which is a real card write; the
+/// service guards on that check through its audio port, so holding the tick keeps it on the skipping branch. It also
+/// keeps the audio routine still while the transport runs, as in `global_controls_spec.cpp`.
 spec::QuietAudio& quiet_audio() {
 	static spec::QuietAudio instance;
 	return instance;
@@ -301,13 +273,7 @@ std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief The legacy `deluge::hid::Button` for @p b, via the same matrix cell.
-deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
-}
-
-/// @brief A scene that declares itself a root and claims nothing -- the port-side counterpart of
+/// @brief A scene that declares itself a root and claims nothing -- the scene-side counterpart of
 ///        `StubRootUI`, and the thing `MidiLearn`'s reachability gate reads.
 ///
 /// Spec-local rather than a registry scene for the reason `Scene::is_root()` is a virtual at all:
@@ -336,13 +302,13 @@ public:
 	int midi_seen = 0;
 };
 
-/// @brief The `channelOrZone` legacy's dispatchers compute before they call either learn function
+/// @brief The `channelOrZone` the dispatchers compute before they call either learn function
 ///        (`PlaybackHandler::noteMessageReceived`, `PlaybackHandler::midiCCReceived`).
 ///
-/// The port is driven with this same value rather than the raw channel, because that is what its
+/// The service is driven with this value rather than the raw channel, because that is what its
 /// producer is handed: `ShellHostUI::noteOnReceivedForMidiLearn`'s `channel` argument IS
 /// `channelOrZone`, already mapped by the dispatcher one line above the call. Computing it here
-/// rather than assuming it equals the channel is what keeps the two sides comparable on an MPE
+/// rather than assuming it equals the channel is what keeps the expectations right on an MPE
 /// port, where they would differ.
 uint8_t zone_of(deluge::midi::Device& cable, uint8_t channel) {
 	return static_cast<uint8_t>(::channelOrZone(cable.expression_config().zones(deluge::midi::Direction::In), channel));
@@ -367,6 +333,38 @@ UiEvent midi_cc(deluge::midi::Device& cable, uint8_t channel, uint8_t cc, uint8_
 	               .device = deluge::midi::id_of(cable)};
 }
 
+/// @brief The app's learn sink, with the two calls a learn hands the host counted on the way through.
+struct CountingLearnSink final : deluge::ui::scenes::bind::LearnSink {
+	deluge::ui::scenes::bind::LearnSink& app = deluge::gui::shell_host::learn_sink();
+	uint32_t press_sessions_ended = 0;
+	std::vector<uint32_t> expressions_cleared; ///< each instrument whose held expression was let go, in order
+
+	bool learn(deluge::project::MappingTarget target, std::optional<deluge::project::MidiCommand> command,
+	           std::optional<deluge::ui::scenes::bind::LearnInput> input) override {
+		return app.learn(target, command, input);
+	}
+	bool learn_knob(const deluge::project::OwnerParamTarget& target, deluge::midi::DeviceId device, int32_t which_knob,
+	                int32_t midi_channel) override {
+		return app.learn_knob(target, device, which_knob, midi_channel);
+	}
+	void learn_global(deluge::project::GlobalCommand command,
+	                  std::optional<deluge::ui::scenes::bind::LearnedBinding> binding) override {
+		app.learn_global(command, binding);
+	}
+	void learn_follow(deluge::project::FollowInput input,
+	                  std::optional<deluge::ui::scenes::bind::LearnedBinding> binding) override {
+		app.learn_follow(input, binding);
+	}
+	void end_press_session() override {
+		press_sessions_ended++;
+		app.end_press_session();
+	}
+	void clear_mono_expression(uint32_t output_id) override {
+		expressions_cleared.push_back(output_id);
+		app.clear_mono_expression(output_id);
+	}
+};
+
 /// @brief The full chain a shell builds, minus the shell: a real `Router` over a real
 ///        `SceneStack`, a real `InputLowering`, and BOTH services in their shipped slots.
 ///
@@ -385,9 +383,12 @@ struct LearnRig {
 	GlobalControls gc{stack, lowering, ml};
 	Router router{stack, Services{.global_controls = &gc, .midi_learn = &ml}, lowering};
 	uint32_t now_ms = 0;
+	CountingLearnSink learns;
+	deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
 
 	LearnRig() {
-		ml.set_ports(&deluge::gui::shell_host::host_ports());
+		ports.learn = &learns;
+		ml.set_ports(&ports);
 		gc.set_ports(&deluge::gui::shell_host::host_ports());
 		table[16] = &root;
 		reg.by_kind = std::span<Scene* const>{table};
@@ -421,34 +422,6 @@ struct LearnRig {
 		lowering.end_tick(at_ms);
 	}
 };
-
-/// @brief Put legacy's MIDI-learn state back to "nothing pressed, mode off", and say whether it
-///        took.
-///
-/// "Assert, then clear" applied to a god object: `View`'s learn state is eight members that outlive
-/// any one example (`gui/views/view.h`), and an example that started from the previous
-/// one's held thing would compare the wrong `LearnedMIDI`.
-[[nodiscard]] bool reset_legacy_learn() {
-	currentUIMode = UI_MODE_MIDI_LEARN;
-	view.shouldSaveSettingsAfterMidiLearn = false;
-	view.endMIDILearn();
-	currentUIMode = UI_MODE_NONE;
-	view.thingPressedForMidiLearn = ::MidiLearn::NONE;
-	view.learnedThing = nullptr;
-	view.deleteMidiCommandOnRelease = false;
-	view.midiLearnFlashOn = false;
-	return currentUIMode == UI_MODE_NONE && view.thingPressedForMidiLearn == ::MidiLearn::NONE
-	       && !view.midiLearnFlashOn;
-}
-
-/// @brief Release every button legacy thinks is held, so one example's press cannot leak.
-void release_all_legacy_buttons() {
-	for (ButtonId b : {ButtonId::Play, ButtonId::Record, ButtonId::TapTempo, ButtonId::Learn, ButtonId::Shift}) {
-		if (Buttons::isButtonPressed(legacy_button(b))) {
-			(void)Buttons::buttonAction(legacy_button(b), false);
-		}
-	}
-}
 
 /// @brief The declared state of one LED in @p f, or `nullopt` when it was not declared.
 std::optional<deluge::ui::widgets::core::LedState> led_state(const deluge::ui::widgets::core::LedFrame& f, ButtonId b) {
@@ -547,57 +520,39 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 	// -- The five `*MidiLearnPadPressed` overloads are one question --------------------
 	//
-	// One example per overload. Each drives LEGACY's own overload plus its note-on, captures the
-	// `LearnedMIDI`, poisons it, then drives the port from `LearnTarget::<factory>` and compares
-	// the same model object. Together they pin the mapping
-	// table: if any one of them mapped onto the wrong `LearnedMIDI`, its example fails.
+	// One example per overload. Each poisons the `LearnedMIDI` the overload names, drives the service from
+	// `LearnTarget::<factory>` plus a note-on, and asserts the literal cable, channel and note on that same model
+	// object. Together they pin the mapping table: if any one of them mapped onto the wrong `LearnedMIDI`, its
+	// example fails.
 
-	it("SECTION: `sectionMidiLearnPadPressed` maps onto `LearnTarget::section`", _ {
+	it("SECTION: a section pad maps onto `LearnTarget::section`", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 2};
 
-		// --- Legacy, from its own reset (`views/view.cpp`) ------------------
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.sectionMidiLearnPadPressed(true, 2);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 3, 64, 127);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.cable).to_equal(&cables().a);
-		expect(legacy.channel_or_zone).to_equal(3);
-		expect(legacy.note_or_cc).to_equal(64);
-		view.sectionMidiLearnPadPressed(false, 2);
-		expect(reset_legacy_learn()).to_be_true();
 
 		// --- Poison ------------------------------------------------------------------------
 		expect(poison(slot)).to_be_true();
 
-		// --- The port, from its own sentinel ------------------------------------------------
+		// --- The service ----------------------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
 		rig.ml.thing_pressed(LearnTarget::section(2), true);
 		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 3, 64, 127);
-		const Learned port = Learned::of(slot);
+		const Learned learned = Learned::of(slot);
 
-		expect(port.channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(port.describe()).to_equal(legacy.describe());
+		expect(learned.channel_or_zone).not_().to_equal(kPoisonChannel);
+		expect(learned.cable).to_equal(&cables().a);
+		expect(learned.channel_or_zone).to_equal(3);
+		expect(learned.note_or_cc).to_equal(64);
 	});
 
-	it("CLIP: `clipStatusMidiLearnPadPressed` maps onto `LearnTarget::clip`", _ {
+	it("CLIP: a clip status pad maps onto `LearnTarget::clip`", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		::LearnedMIDI& slot = fixture.clip->muteMIDICommand;
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.clipStatusMidiLearnPadPressed(true, fixture.clip); // `views/view.cpp`
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 5, 70, 100);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.cable).to_equal(&cables().b);
-		view.clipStatusMidiLearnPadPressed(false, fixture.clip);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 
 		LearnRig rig;
@@ -607,10 +562,12 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().b), 5, 70, 100);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().b);
+		expect(Learned::of(slot).channel_or_zone).to_equal(5);
+		expect(Learned::of(slot).note_or_cc).to_equal(70);
 	});
 
-	it("NOTEROW_MUTE: `noteRowMuteMidiLearnPadPressed` maps onto `LearnTarget::note_row_mute`", _ {
+	it("NOTEROW_MUTE: a note row's mute pad maps onto `LearnTarget::note_row_mute`", _ {
 		static spec::SongFixture fixture = spec::make_kit_song();
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		expect(drum).not_().to_be_null();
@@ -619,16 +576,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(row->drum).to_equal(drum);
 		::LearnedMIDI& slot = drum->muteMIDICommand;
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.noteRowMuteMidiLearnPadPressed(true, row); // `views/view.cpp`
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 7, 41, 127);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.channel_or_zone).to_equal(7);
-		view.noteRowMuteMidiLearnPadPressed(false, row);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 
 		LearnRig rig;
@@ -638,29 +586,17 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 7, 41, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(7);
+		expect(Learned::of(slot).note_or_cc).to_equal(41);
 	});
 
-	it("DRUM_INPUT: `drumMidiLearnPadPressed` maps onto `LearnTarget::drum_input`", _ {
-		// The one overload that takes TWO model objects (`views/view.cpp`): the drum and its
-		// kit, the second only so `grabVelocityToLevel…ForDrum` can search faster.
+	it("DRUM_INPUT: a drum's input pad maps onto `LearnTarget::drum_input`", _ {
 		static spec::SongFixture fixture = spec::make_kit_song();
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
-		auto* const kit = static_cast<Kit*>(fixture.instrument);
 		::LearnedMIDI& slot = drum->midiInput;
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.drumMidiLearnPadPressed(true, drum, kit);
-		expect(view.drumPressedForMIDILearn).to_equal(drum);
-		expect(view.kitPressedForMIDILearn).to_equal(kit);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 2, 36, 127);   // the drum arm
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.note_or_cc).to_equal(36);
-		view.drumMidiLearnPadPressed(false, drum, kit);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 
 		LearnRig rig;
@@ -672,30 +608,19 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().b), 2, 36, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().b);
+		expect(Learned::of(slot).channel_or_zone).to_equal(2);
+		expect(Learned::of(slot).note_or_cc).to_equal(36);
 	});
 
-	it("INSTRUMENT_INPUT: `instrumentMidiLearnPadPressed` maps onto `LearnTarget::instrument_input`", _ {
-		// The instrument arm of `View::noteOnReceivedForMidiLearn` does NOT jump to the shared write: it repeats the
-		// three fields itself, which is why the port runs the shared write for it after the extras rather than inside
-		// them.
+	it("INSTRUMENT_INPUT: an instrument's input pad maps onto `LearnTarget::instrument_input`", _ {
+		// The instrument arm runs the shared write after its extras rather than inside them.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		// Learning an instrument's input reads its param manager
-		// (`View::clearMelodicInstrumentMonoExpressionIfPossible`).
+		// Learning an instrument's input reads its param manager.
 		give_active_clip(fixture);
 		::LearnedMIDI& slot = fixture.instrument->midiInput;
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.instrumentMidiLearnPadPressed(true, fixture.instrument); // `views/view.cpp`
-		expect(view.instrumentPressedForMIDILearn).to_equal(fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 9, 55, 127); // the instrument arm
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.channel_or_zone).to_equal(9);
-		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 
 		LearnRig rig;
@@ -704,35 +629,23 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
 		expect(rig.ml.pressed().mapping)
 		    .to_equal(deluge::project::MappingTarget{deluge::project::TrackInputTarget{*fixture.instrument->id()}});
-		const uint32_t before = rig.ml.unported_calls(LearnService::UnportedCall::ClearMonoExpression);
 		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 9, 55, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
-		// The one call this arm cannot spell was REACHED -- see the file docstring's uncovered
-		// list. Counted, not made.
-		expect(rig.ml.unported_calls(LearnService::UnportedCall::ClearMonoExpression)).to_equal(before + 1);
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(9);
+		expect(Learned::of(slot).note_or_cc).to_equal(55);
+		// The instrument's held expression was let go before the learn.
+		expect(rig.learns.expressions_cleared).to_equal(std::vector<uint32_t>{*fixture.instrument->id()});
 	});
 
 	// -- The three button targets ----------------------------------------------------------------
 
-	it("LEARN: the button is the mode's on/off switch, on both sides", _ {
+	it("LEARN: the button is the mode's on/off switch", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		expect(fixture.song).not_().to_be_null();
 
-		// --- Legacy (`View::buttonAction` in `views/view.cpp`) ----------------------------------------------------
-		release_all_legacy_buttons();
-		expect(reset_legacy_learn()).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Learn), true);
-		const bool legacy_on = (currentUIMode == UI_MODE_MIDI_LEARN);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Learn), false);
-		const bool legacy_off = (currentUIMode != UI_MODE_MIDI_LEARN);
-		expect(legacy_on).to_be_true();
-		expect(legacy_off).to_be_true();
-		expect(reset_legacy_learn()).to_be_true();
-
-		// --- The port, through the real chain -----------------------------------------------
-		release_all_legacy_buttons();
+		// --- Through the real chain ---------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		expect(rig.ml.active()).to_be_false();
@@ -741,49 +654,30 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.press(ButtonId::Learn, false, 1'010);
 		const bool port_off = !rig.ml.active();
 
-		expect(port_on).to_equal(legacy_on);
-		expect(port_off).to_equal(legacy_off);
+		expect(port_on).to_be_true();
+		expect(port_off).to_be_true();
 		// Nothing fell off the end of the chain: `GlobalControls` declined LEARN
 		// (`ViewArm::LearnOwns`) and `MidiLearn` claimed it.
 		expect(rig.router.dropped_events()).to_equal(0);
 	});
 
 	it("PLAY under learn: the button learns, and the transport tail does NOT run", _ {
-		// The two halves of legacy's `View::buttonAction` PLAY arm in one example. `midiEngine.globalMIDICommands` is
-		// a process singleton, so the poison step is what makes this a real comparison.
+		// The two halves of main's PLAY arm in one example: the button is learned, and the transport tail does not
+		// run. `midiEngine.globalMIDICommands` is a process singleton, so the poison step is what makes this honest.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		::LearnedMIDI& slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::PLAY)];
 
-		// --- Legacy -------------------------------------------------------------------------
-		release_all_legacy_buttons();
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		playbackHandler.playbackState = 0;
-		view.startMIDILearn();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Play), true);
-		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::PLAY_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 1, 60, 127);
-		const Learned legacy = Learned::of(slot);
-		const uint8_t legacy_playback = playbackHandler.playbackState;
-		expect(legacy.channel_or_zone).to_equal(1);
-		// The tail was skipped: `View::buttonAction`'s `DEALT_WITH` makes `Buttons::buttonAction` (`hid/buttons.cpp`)
-		// jump past its PLAY arm, so playback never started.
-		expect(legacy_playback).to_equal(0);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Play), false);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 		playbackHandler.playbackState = 0;
 
-		// --- The port, through the real chain -----------------------------------------------
-		release_all_legacy_buttons();
+		// --- Through the real chain ---------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.gc.set_model(&fixture.song->project);
-		// LEARN is a HOLD, not a toggle: `View::buttonAction` (`views/view.cpp`) starts the mode on the press and ends
-		// it on the release, so the gesture legacy's own `startMIDILearn()` stands in for is
-		// "LEARN still down". Releasing it here would call `end()` and there would be no mode left
-		// for the next button to be learned under.
+		// LEARN is a HOLD, not a toggle: main starts the mode on the press and ends it on the release, so
+		// "LEARN still down" is the gesture that keeps the mode on. Releasing it here would call `end()` and there
+		// would be no mode left for the next button to be learned under.
 		rig.press(ButtonId::Learn, true, 2'000);
 		expect(rig.ml.active()).to_be_true();
 		rig.press(ButtonId::Play, true, 2'020);
@@ -791,39 +685,28 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 1, 60, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		// The engine's copy comes from the MIDI settings, which find the device by its registered name: the spec's
+		// cables are not registered, so it names no cable. The channel and note are what the learn wrote.
+		expect(Learned::of(slot).channel_or_zone).to_equal(1);
+		expect(Learned::of(slot).note_or_cc).to_equal(60);
 		// `GlobalControls` really did abstain: playback is still stopped.
-		expect(playbackHandler.playbackState).to_equal(legacy_playback);
+		expect(playbackHandler.playbackState).to_equal(0);
 	});
 
 	it("RECORD under learn: the same shape, on the RECORD slot", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		::LearnedMIDI& slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::RECORD)];
 
-		release_all_legacy_buttons();
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		playbackHandler.recording = RecordingMode::OFF;
-		view.startMIDILearn();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true); // `View::buttonAction`'s RECORD arm
-		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::RECORD_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 4, 62, 127);
-		const Learned legacy = Learned::of(slot);
-		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 		playbackHandler.recording = RecordingMode::OFF;
 
-		release_all_legacy_buttons();
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.gc.set_model(&fixture.song->project);
-		// LEARN is a HOLD, not a toggle: `View::buttonAction` (`views/view.cpp`) starts the mode on the press and ends
-		// it on the release, so the gesture legacy's own `startMIDILearn()` stands in for is
-		// "LEARN still down". Releasing it here would call `end()` and there would be no mode left
-		// for the next button to be learned under.
+		// LEARN is a HOLD, not a toggle: main starts the mode on the press and ends it on the release, so
+		// "LEARN still down" is the gesture that keeps the mode on. Releasing it here would call `end()` and there
+		// would be no mode left for the next button to be learned under.
 		rig.press(ButtonId::Learn, true, 3'000);
 		expect(rig.ml.active()).to_be_true();
 		rig.press(ButtonId::Record, true, 3'020);
@@ -831,41 +714,29 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().b), 4, 62, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		// The engine's copy comes from the MIDI settings, which find the device by its registered name: the spec's
+		// cables are not registered, so it names no cable. The channel and note are what the learn wrote.
+		expect(Learned::of(slot).channel_or_zone).to_equal(4);
+		expect(Learned::of(slot).note_or_cc).to_equal(62);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 	});
 
 	it("TAP_TEMPO under learn: learns TAP, and the metronome/tap arm stays out of it", _ {
-		// Legacy's two TAP_TEMPO branches are disjoint by its own `if`/`else if` (`View::buttonAction`'s
-		// two arms). The port splits them across two services, so the disjointness has to be
-		// re-proved: `GlobalControls` asks `LearnMode::active()` and abstains.
+		// Main's two TAP_TEMPO branches are disjoint by their own `if`/`else if`. Here they are split across two
+		// services, so the disjointness has to be proved: `GlobalControls` asks `LearnMode::active()` and abstains.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		::LearnedMIDI& slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::TAP)];
 
-		release_all_legacy_buttons();
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		playbackHandler.metronomeOn = false;
-		view.startMIDILearn();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::TapTempo), true);
-		expect(view.thingPressedForMidiLearn).to_equal(::MidiLearn::TAP_TEMPO_BUTTON);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 6, 48, 127);
-		const Learned legacy = Learned::of(slot);
-		expect(playbackHandler.metronomeOn).to_be_false();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::TapTempo), false);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 		playbackHandler.metronomeOn = false;
 
-		release_all_legacy_buttons();
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.gc.set_model(&fixture.song->project);
-		// LEARN is a HOLD, not a toggle: `View::buttonAction` (`views/view.cpp`) starts the mode on the press and ends
-		// it on the release, so the gesture legacy's own `startMIDILearn()` stands in for is
-		// "LEARN still down". Releasing it here would call `end()` and there would be no mode left
-		// for the next button to be learned under.
+		// LEARN is a HOLD, not a toggle: main starts the mode on the press and ends it on the release, so
+		// "LEARN still down" is the gesture that keeps the mode on. Releasing it here would call `end()` and there
+		// would be no mode left for the next button to be learned under.
 		rig.press(ButtonId::Learn, true, 4'000);
 		expect(rig.ml.active()).to_be_true();
 		rig.press(ButtonId::TapTempo, true, 4'020);
@@ -873,40 +744,28 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 6, 48, 127);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		// The engine's copy comes from the MIDI settings, which find the device by its registered name: the spec's
+		// cables are not registered, so it names no cable. The channel and note are what the learn wrote.
+		expect(Learned::of(slot).channel_or_zone).to_equal(6);
+		expect(Learned::of(slot).note_or_cc).to_equal(48);
 		expect(playbackHandler.metronomeOn).to_be_false();
 	});
 
 	// -- `endMidiLearnPressSession`'s delete-on-release -----------------------------------
 
-	it("delete on release: holding a learned thing and letting go CLEARS it, on both sides", _ {
-		// `views/view.cpp` for the pads. The model is asserted before AND after on each side:
-		// a spec that only checked "empty afterwards" would pass against a port that never wrote
-		// anything in the first place.
+	it("delete on release: holding a learned thing and letting go CLEARS it", _ {
+		// The model is asserted before AND after: a spec that only checked "empty afterwards" would pass against a
+		// service that never wrote anything in the first place.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 1};
 
-		// --- Legacy -------------------------------------------------------------------------
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.sectionMidiLearnPadPressed(true, 1);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 3, 64, 127);
-		view.sectionMidiLearnPadPressed(false, 1);
-		expect(slot.containsSomething()).to_be_true(); // learned, and the release did NOT wipe it
-		// Now hold it again with no note-on in between, and let go.
-		view.sectionMidiLearnPadPressed(true, 1);
-		expect(view.deleteMidiCommandOnRelease).to_be_true();
-		view.sectionMidiLearnPadPressed(false, 1);
-		const bool legacy_cleared = !slot.containsSomething();
-		expect(legacy_cleared).to_be_true();
-		expect(reset_legacy_learn()).to_be_true();
 
 		// --- Poison: make the slot LOOK learned, so "cleared" cannot be inherited -------------
 		expect(poison(slot)).to_be_true();
 		expect(slot.containsSomething()).to_be_true();
 
-		// --- The port -----------------------------------------------------------------------
+		// --- The service --------------------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
@@ -923,20 +782,12 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("delete on release: a release of a DIFFERENT kind of thing does nothing", _ {
-		// `views/view.cpp`'s `else if (thingPressedForMidiLearn == MidiLearn::SECTION)`. Legacy has
-		// one held thing, so a release whose kind does not match falls through -- which is what
+		// There is one held thing, so a release whose kind does not match falls through -- which is what
 		// stops a second finger's release from wiping the first finger's target.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot section_slot{*fixture.song, 3};
 
-		expect(reset_legacy_learn()).to_be_true();
 		section_slot.clear();
-		view.startMIDILearn();
-		view.sectionMidiLearnPadPressed(true, 3);
-		view.clipStatusMidiLearnPadPressed(false, fixture.clip); // wrong kind: legacy ignores it
-		const bool legacy_still_held = (view.thingPressedForMidiLearn == ::MidiLearn::SECTION);
-		expect(legacy_still_held).to_be_true();
-		expect(reset_legacy_learn()).to_be_true();
 
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
@@ -951,15 +802,14 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// -- The flash -----------------------------------------------------------------------
 
 	it("the flash is time-driven: the phase moves on a QUIET tick, with no input at all", _ {
-		// `View::midiLearnFlash` re-arms itself at `kFastFlashTime` and is
-		// driven from `UITimerManager::routine`. Here that is `next_timer()` + `tick()`, and
-		// the point of the example is that NOTHING is pressed between the assertions.
+		// Main's `midiLearnFlash` re-arms itself at `kFastFlashTime`, driven from `UITimerManager::routine`. Here that
+		// is `next_timer()` + `tick()`, and the point of the example is that NOTHING is pressed between the
+		// assertions.
 		LearnRig rig;
 		expect(rig.ml.next_timer().has_value()).to_be_false(); // nothing armed while learn is off
 
 		rig.ml.begin();
-		// `startMIDILearn` calls `midiLearnFlash()`, which toggles the phase ON and arms
-		// the timer.
+		// Beginning learn toggles the phase ON and arms the timer.
 		expect(rig.ml.flash_on()).to_be_true();
 		expect(rig.ml.next_timer().has_value()).to_be_true();
 		expect(*rig.ml.next_timer()).to_equal(LearnService::kFlashMs);
@@ -983,8 +833,8 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	it("the flash arms the GRID and never the OLED", _ {
 		// The grid's flush diffs against `last_sent`, so an unneeded grid
 		// arm costs a repaint; an OLED surface is blitted unconditionally once it has rendered, so
-		// an unneeded OLED arm is a permanent blit at the timer's cadence. Every reader of
-		// `midiLearnFlashOn` in legacy is a pad renderer.
+		// an unneeded OLED arm is a permanent blit at the timer's cadence. Every reader of the flash phase is a pad
+		// renderer.
 		LearnRig rig;
 		const Scene::RepaintSurfaces s = rig.ml.timer_repaints();
 		expect(s.grid).to_be_true();
@@ -993,8 +843,8 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("ending learn stops the flash and its timer", _ {
-		// `View::endMIDILearn`: `unsetTimer(MIDI_LEARN_FLASH)` and `midiLearnFlashOn = false`.
-		// Asserted set, then asserted cleared -- never defensively cleared.
+		// Ending learn unsets the flash timer and the phase. Asserted set, then asserted cleared -- never
+		// defensively cleared.
 		LearnRig rig;
 		rig.ml.begin();
 		expect(rig.ml.flash_on()).to_be_true();
@@ -1012,17 +862,16 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 	// -- LEDs ------------------------------------------------------------------------------------
 
-	it("the flash LEDs follow legacy's own three conditions, and are compared against legacy's shadow", _ {
-		// `views/view.cpp`: PLAY, RECORD and TAP_TEMPO are written from `midiLearnFlashOn`, but
-		// only when the command is already learned OR that button is the held thing. An unlearned,
-		// unheld button is left to whoever set it -- which here is `GlobalControls`.
+	it("the flash LEDs follow main's three conditions", _ {
+		// PLAY, RECORD and TAP_TEMPO follow the flash phase, but only when the command is already learned OR that
+		// button is the held thing. An unlearned, unheld button is left to whoever set it -- which here is
+		// `GlobalControls`.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		::LearnedMIDI& play_slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::PLAY)];
 		::LearnedMIDI& record_slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::RECORD)];
 		::LearnedMIDI& tap_slot = midiEngine.globalMIDICommands[static_cast<size_t>(GlobalMIDICommand::TAP)];
 
-		// --- Legacy: PLAY learned, RECORD and TAP not -----------------------------------------
-		expect(reset_legacy_learn()).to_be_true();
+		// --- PLAY learned, RECORD and TAP not -------------------------------------------------
 		play_slot.clear();
 		record_slot.clear();
 		tap_slot.clear();
@@ -1032,25 +881,10 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(play_slot.containsSomething()).to_be_true();
 		expect(record_slot.containsSomething()).to_be_false();
 
-		indicator_leds::setLedState(IndicatorLED::PLAY, false);
-		indicator_leds::setLedState(IndicatorLED::RECORD, false);
-		view.midiLearnFlashOn = false;
-		view.midiLearnFlash(); // toggles ON, then writes only the conditions that hold
-		const bool legacy_play = indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::PLAY)];
-		const bool legacy_record = indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::RECORD)];
-		expect(legacy_play).to_be_true();    // learned -> follows the phase
-		expect(legacy_record).to_be_false(); // not learned, not held -> untouched
-		expect(reset_legacy_learn()).to_be_true();
-
-		// --- Poison legacy's shadow, so the port cannot inherit it ---------------------------
-		indicator_leds::setLedState(IndicatorLED::PLAY, false);
-		indicator_leds::setLedState(IndicatorLED::RECORD, true);
-		expect(indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::PLAY)]).to_be_false();
-
-		// --- The port, from its own sentinel ------------------------------------------------
+		// --- The service ----------------------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
-		rig.ml.begin(); // phase ON, exactly as `startMIDILearn` -> `midiLearnFlash` leaves it
+		rig.ml.begin(); // phase ON
 		expect(rig.ml.flash_on()).to_be_true();
 		deluge::ui::widgets::core::LedFrame frame;
 		rig.ml.leds(frame);
@@ -1058,13 +892,12 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		const auto [play_declared, play_on] = led_declared_on(frame, ButtonId::Play, 0);
 		const auto [record_declared, record_on] = led_declared_on(frame, ButtonId::Record, 0);
 		expect(play_declared).to_be_true();
-		expect(play_on).to_equal(legacy_play);
-		// The RECORD half is the interesting one: legacy did not WRITE it, and the port does not
-		// DECLARE it, which is the declarative spelling of the same fact.
+		expect(play_on).to_be_true(); // learned -> follows the phase
+		// The RECORD half is the interesting one: it is neither learned nor held, so it is not DECLARED, which is the
+		// declarative spelling of "left to whoever set it".
 		expect(record_declared).to_be_false();
 
-		// Hold RECORD, and it starts following the phase without ever being learned (`View::midiLearnFlash`'s RECORD
-		// arm).
+		// Hold RECORD, and it starts following the phase without ever being learned.
 		rig.ml.thing_pressed(LearnTarget::global_command(deluge::project::GlobalCommand::RECORD), true);
 		deluge::ui::widgets::core::LedFrame held_frame;
 		rig.ml.leds(held_frame);
@@ -1073,9 +906,8 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(held_on).to_be_true();
 
 		// And the declaration really is the PHASE, not a constant: one quiet half-period later,
-		// both LEDs are declared the other way. This is what ties `leds()` to `flash_on()` --
-		// legacy writes them from the one `midiLearnFlashOn` bit (`View::midiLearnFlash`), so a
-		// port whose LEDs did not move with the phase would be a different UI.
+		// both LEDs are declared the other way. This is what ties `leds()` to `flash_on()`: main writes them from
+		// the one flash bit, so LEDs that did not move with the phase would be a different UI.
 		rig.ml.tick(1'000 + LearnService::kFlashMs, LearnService::kFlashMs);
 		expect(rig.ml.flash_on()).to_be_false();
 		deluge::ui::widgets::core::LedFrame flipped;
@@ -1091,9 +923,9 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("the LEARN LED blinks at kFastFlashTime while learn is on, and is declared off when it is not", _ {
-		// `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn` in `views/view.cpp`) --
-		// forever, at `blinkingType` 1's period -- and `setLedState(IndicatorLED::LEARN, false)`
-		// (`View::endMIDILearn`).
+		// Main blinks the LEARN LED with `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` on entering learn --
+		// forever, at `blinkingType` 1's period -- and sets it off on leaving
+		// (`origin/main:src/deluge/gui/views/view.cpp`).
 		LearnRig rig;
 		deluge::ui::widgets::core::LedFrame off_frame;
 		rig.ml.leds(off_frame);
@@ -1108,7 +940,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(on.has_value()).to_be_true();
 		expect(on->kind).to_equal(deluge::ui::widgets::core::LedState::Kind::Shared);
 		expect(on->rate).to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
-		// A blink with no deadline: legacy's `numBlinks == 255` never folds back
+		// A blink with no deadline: `numBlinks == 255` never folds back
 		// (`blinkLed` in `hid/led/indicator_leds.cpp`, `updateBlinkingLedStates`).
 		expect(on->until_ms).to_equal(0);
 		// And it really does change on its own at the fast period, which is what makes the declaration a blink rather
@@ -1125,8 +957,6 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// `Play` arm reports unhandled and `GlobalControls`'s tail has already claimed the event,
 		// so `dropped_events()` stays at zero and playback really starts.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
-		expect(reset_legacy_learn()).to_be_true();
 		playbackHandler.playbackState = 0;
 
 		LearnRig rig;
@@ -1143,7 +973,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	});
 
 	it("the root gate: with a NON-root scene on top, LEARN does nothing here", _ {
-		// `View::buttonAction` is the ROOT view's fallback and only the root view's (see the header's proof). Main's
+		// The button arms above the transport tail are the ROOT view's fallback and only the root view's. Main's
 		// LEARN inside a menu is the `LEARN` arm of `SoundEditor::buttonAction`
 		// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), which is `MenuScene`'s to port -- so an ungated
 		// `MidiLearn` would put a second, wrong owner on the button.
@@ -1153,7 +983,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.press(ButtonId::Learn, true, 6'000);
 		expect(rig.ml.active()).to_be_false();
 		// Not merely unhandled by this service: nothing in the chain claimed it, which is exactly
-		// what legacy does when the current UI declines and no tail arm names the button.
+		// what main does when the current UI declines and no tail arm names the button.
 		expect(rig.router.dropped_events()).to_be_greater_than(0);
 
 		// And the gate is the only thing refusing: flip it back and the same press works.
@@ -1165,22 +995,11 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// -- `ccReceivedForMIDILearn` ------------------------------------------------------------------
 
 	it("a CC on a non-instrument target is learned as a note-on with the IS_A_CC bias", _ {
-		// `views/view.cpp`. The bias is what lets one `LearnedMIDI` hold either a note or a CC
-		// (`io/midi/learned_midi.h`).
+		// The bias is what lets one `LearnedMIDI` hold either a note or a CC (`io/midi/learned_midi.h`).
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 0};
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.sectionMidiLearnPadPressed(true, 0);
-		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().a), 2, 74, 100);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.channel_or_zone).to_equal(2 + IS_A_CC);
-		expect(legacy.note_or_cc).to_equal(74);
-		view.sectionMidiLearnPadPressed(false, 0);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
 
 		LearnRig rig;
@@ -1190,28 +1009,16 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.cc_received(deluge::midi::id_of(cables().a), 2, 74, 100);
 
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(2 + IS_A_CC);
+		expect(Learned::of(slot).note_or_cc).to_equal(74);
 	});
 
-	it("a CC with value 0 is ignored, on both sides", _ {
-		// `views/view.cpp`'s `if (value)`. A separate example because it is the one arm of
-		// `ccReceivedForMIDILearn` whose whole content is a refusal.
+	it("a CC with value 0 is ignored", _ {
+		// A separate example because it is the one arm of the CC learn whose whole content is a refusal.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 4};
 
-		expect(reset_legacy_learn()).to_be_true();
-		slot.clear();
-		view.startMIDILearn();
-		view.sectionMidiLearnPadPressed(true, 4);
-		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().a), 2, 74, 0);
-		expect(slot.containsSomething()).to_be_false();
-		// …but `deleteMidiCommandOnRelease` was cleared anyway (`View::ccReceivedForMIDILearn` clears it above the
-		// `if`), which is legacy's own behaviour and worth pinning: a zero-valued CC cancels the delete.
-		expect(view.deleteMidiCommandOnRelease).to_be_false();
-		view.sectionMidiLearnPadPressed(false, 4);
-		expect(reset_legacy_learn()).to_be_true();
-
-		expect(poison(slot)).to_be_true();
 		slot.clear();
 
 		LearnRig rig;
@@ -1220,34 +1027,21 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.thing_pressed(LearnTarget::section(4), true);
 		rig.ml.cc_received(deluge::midi::id_of(cables().a), 2, 74, 0);
 		expect(slot.containsSomething()).to_be_false();
-		// The release does not clear it either -- the same cancellation, port side.
+		// The release does not clear it either: a zero-valued CC cancels the delete-on-release as well.
 		rig.ml.thing_pressed(LearnTarget::section(4), false);
 		expect(slot.containsSomething()).to_be_false();
 	});
 
 	it("a CC on a MIDI-out instrument learns the input CHANNEL, not a note", _ {
-		// `views/view.cpp`, the arm with three conjuncts: the held thing is an instrument, the
-		// CURRENT output is a MIDI instrument, and nothing has been learned into the slot yet.
+		// The arm with three conjuncts: the held thing is an instrument, the CURRENT output is a MIDI instrument, and
+		// nothing has been learned into the slot yet.
 		static spec::SongFixture fixture = spec::make_midi_song();
 		expect(fixture.instrument->type).to_equal(OutputType::MIDI_OUT);
 		::LearnedMIDI& slot = fixture.instrument->midiInput;
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 8, 74, 100);
-		const Learned legacy = Learned::of(slot);
-		// The channel, with no CC bias, and `noteOrCC` untouched -- which is what distinguishes
-		// this arm from the note-on fallback the previous example drives.
-		expect(legacy.channel_or_zone).to_equal(8);
-		expect(legacy.cable).to_equal(&cables().b);
-		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
-		expect(reset_legacy_learn()).to_be_true();
-
 		expect(poison(slot)).to_be_true();
-		// The arm's third conjunct: it only fires on an EMPTY slot (`View::ccReceivedForMIDILearn`), which the song's
-		// mapping table holds.
+		// The arm's third conjunct: it only fires on an EMPTY slot, which the song's mapping table holds.
 		(void)deluge::edits::learnedMappingIn(*fixture.song,
 		                                      deluge::project::TrackInputTarget{*fixture.instrument->id()},
 		                                      ::LearnedMIDI{});
@@ -1262,7 +1056,11 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.cc_received(deluge::midi::id_of(cables().b), 8, 74, 100);
 		deluge::ui::scenes::services::view_state().set_current_view({});
 
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		// The channel, with no CC bias, and no note (`LearnedMIDI::clear`'s 255) -- which is what distinguishes this arm
+		// from the note-on fallback the previous example drives.
+		expect(Learned::of(slot).cable).to_equal(&cables().b);
+		expect(Learned::of(slot).channel_or_zone).to_equal(8);
+		expect(Learned::of(slot).note_or_cc).to_equal(255);
 	});
 
 	// -- The transport: `UiEvent::Kind::MidiNoteOn` / `MidiCc` through the real `Router` -----------
@@ -1271,42 +1069,43 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	// service directly, which pins the service's behaviour and says nothing about whether anything
 	// can deliver a message to it.
 	//
-	// So these four drive the port from a **different sentinel to the rest of the file**:
+	// So these four drive the service from a **different sentinel to the rest of the file**:
 	// `rig.router.route(...)`, the same call `Shell::route_midi` makes. `GlobalControls` is live in
 	// its own slot throughout, one step ahead of `midi_learn` in the chain, so a routed message
 	// reaching the model at all is also the evidence that `GlobalControls` did not swallow it.
 	//
-	// Legacy is driven from a different sentinel too, and a wider one: `PlaybackHandler`'s
-	// dispatchers rather than `View`'s methods. That is what makes these transport examples --
-	// `noteMessageReceived`'s `UI_MODE_MIDI_LEARN` gate, its `channelOrZone` mapping and its
-	// UI-first `if`/`else` are all inside the compared path.
+	// The first two also drive the firmware's own dispatchers (`PlaybackHandler::noteMessageReceived`,
+	// `midiCCReceived`), which reach the app's shared `MidiLearn` through the current UI's base learn hooks:
+	// `noteMessageReceived`'s `UI_MODE_MIDI_LEARN` gate, its `channelOrZone` mapping and its UI-first `if`/`else`
+	// are all inside the path.
 
-	it("MidiNoteOn: legacy's note-on DISPATCHER and the Router reach the same `LearnedMIDI`", _ {
+	it("MidiNoteOn: the note-on DISPATCHER and the Router both write the learned note", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 5};
 
-		// --- Legacy, from `PlaybackHandler::noteMessageReceived` --------------
-		expect(reset_legacy_learn()).to_be_true();
+		// --- The dispatcher, from `PlaybackHandler::noteMessageReceived` ----------------------
 		slot.clear();
-		view.startMIDILearn();
-		// `PlaybackHandler::noteMessageReceived`'s learn gate, which `View::startMIDILearn` is what sets. Asserted
-		// rather than assumed: with it false the dispatcher falls through to `offerNoteToLearnedThings` and this
-		// example would compare two untouched slots.
-		expect(currentUIMode).to_equal(UI_MODE_MIDI_LEARN);
-		view.sectionMidiLearnPadPressed(true, 5);
+		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
+		learn.set_model(&fixture.song->project);
+		learn.begin();
+		// The dispatcher's learn gate is the global UI mode, which the app mirrors from the service once per tick;
+		// the spec sets it directly. Without it the dispatcher falls through to `offerNoteToLearnedThings` and this
+		// example would assert two untouched slots.
+		currentUIMode = UI_MODE_MIDI_LEARN;
+		learn.thing_pressed(LearnTarget::section(5), true);
 		bool thru = false;
 		deluge::test::received::note(deluge::test::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.cable).to_equal(&cables().a);
-		expect(legacy.channel_or_zone).to_equal(zone_of(cables().a, 3));
-		expect(legacy.note_or_cc).to_equal(64);
-		view.sectionMidiLearnPadPressed(false, 5);
-		expect(reset_legacy_learn()).to_be_true();
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(zone_of(cables().a, 3));
+		expect(Learned::of(slot).note_or_cc).to_equal(64);
+		learn.thing_pressed(LearnTarget::section(5), false);
+		learn.end();
+		currentUIMode = UI_MODE_NONE;
 
 		// --- Poison ---------------------------------------------------------------------------
 		expect(poison(slot)).to_be_true();
 
-		// --- The port, from `Router::route` ----------------------------------------------------
+		// --- The Router -----------------------------------------------------------------------
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
@@ -1315,39 +1114,43 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		const bool handled = rig.router.route(midi_note_on(cables().a, 3, 64, 127), rig.ctx());
 
 		// The bool `ShellHostUI::noteOnReceivedForMidiLearn` returns to `PlaybackHandler`, so the note does not also
-		// play, nor reach `view`'s learn as well.
+		// play, nor reach the learn a second time.
 		expect(handled).to_be_true();
 		expect(rig.router.dropped_events()).to_equal(dropped_before);
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(zone_of(cables().a, 3));
+		expect(Learned::of(slot).note_or_cc).to_equal(64);
 	});
 
-	it("MidiCc: legacy's CC DISPATCHER and the Router reach the same `LearnedMIDI`", _ {
-		// The legacy side is `PlaybackHandler::midiCCReceived` with a plain root UI current, whose base
-		// `UI::ccReceivedForMidiLearn` reaches `view`'s learn; the port side is the event
+	it("MidiCc: the CC DISPATCHER and the Router both write the learned CC", _ {
+		// The dispatcher side is `PlaybackHandler::midiCCReceived` with a plain root UI current, whose base
+		// `UI::ccReceivedForMidiLearn` reaches the shared learn; the Router side is the event
 		// `ShellHostUI::ccReceivedForMidiLearn` routes. Both must land the same model write.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 6};
 
-		expect(reset_legacy_learn()).to_be_true();
 		slot.clear();
-		view.startMIDILearn();
-		expect(currentUIMode).to_equal(UI_MODE_MIDI_LEARN); // the base answer reaches `view` only in learn mode
-		// The current UI is `StubRootUI`, not the menu, so the base answer, `view.ccReceivedForMIDILearn`, is the branch
-		// this example is about. Asserted, because under the menu this would compare nothing.
+		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
+		learn.set_model(&fixture.song->project);
+		learn.begin();
+		// The base answer reaches the shared learn only in learn mode, which the app mirrors from the service once
+		// per tick; the spec sets the global UI mode directly.
+		currentUIMode = UI_MODE_MIDI_LEARN;
+		// The current UI is `StubRootUI`, not the menu, so the base answer is the branch this example is about.
+		// Asserted, because under the menu this would assert nothing.
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
-		view.sectionMidiLearnPadPressed(true, 6);
+		learn.thing_pressed(LearnTarget::section(6), true);
 		bool thru = false;
 		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);
-		const Learned legacy = Learned::of(slot);
-		expect(legacy.cable).to_equal(&cables().a);
-		// The `IS_A_CC` bias is applied by `ccReceivedForMIDILearn` itself (`views/view.cpp`), not
-		// by the dispatcher -- so it must appear on the port side too, from `cc_received`, and NOT
-		// from the transport. `UiEvent::channel` carries the raw zone.
-		expect(legacy.channel_or_zone).to_equal(zone_of(cables().a, 2) + IS_A_CC);
-		expect(legacy.note_or_cc).to_equal(74);
-		view.sectionMidiLearnPadPressed(false, 6);
-		expect(reset_legacy_learn()).to_be_true();
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		// The `IS_A_CC` bias is applied by the learn itself, not by the dispatcher -- so it must appear from
+		// `cc_received`, and NOT from the transport. `UiEvent::channel` carries the raw zone.
+		expect(Learned::of(slot).channel_or_zone).to_equal(zone_of(cables().a, 2) + IS_A_CC);
+		expect(Learned::of(slot).note_or_cc).to_equal(74);
+		learn.thing_pressed(LearnTarget::section(6), false);
+		learn.end();
+		currentUIMode = UI_MODE_NONE;
 
 		expect(poison(slot)).to_be_true();
 
@@ -1359,15 +1162,17 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 		expect(handled).to_be_true();
 		expect(Learned::of(slot).channel_or_zone).not_().to_equal(kPoisonChannel);
-		expect(Learned::of(slot).describe()).to_equal(legacy.describe());
+		expect(Learned::of(slot).cable).to_equal(&cables().a);
+		expect(Learned::of(slot).channel_or_zone).to_equal(zone_of(cables().a, 2) + IS_A_CC);
+		expect(Learned::of(slot).note_or_cc).to_equal(74);
 	});
 
 	it("the SCENE gets the message first, so a scene that claims it stops `midi_learn` seeing it", _ {
-		// The port of `PlaybackHandler::noteMessageReceived`'s first refusal:
-		// `getCurrentUI()->noteOnReceivedForMidiLearn(deluge::test::group_of(...))` runs before `view.` and its `true` is what skips `view.`
-		// entirely. In the chain that is `Router::run_chain`'s scene step running before its `midi_learn` step, and
-		// this example is the only thing in the file that would fail if those two were swapped -- every other one
-		// routes through a scene that declines, where the order is unobservable.
+		// `PlaybackHandler::noteMessageReceived`'s first refusal: the current UI's `noteOnReceivedForMidiLearn` runs
+		// before the learn, and its `true` is what skips the learn entirely. In the chain that is
+		// `Router::run_chain`'s scene step running before its `midi_learn` step, and this example is the only thing in
+		// the file that would fail if those two were swapped -- every other one routes through a scene that declines,
+		// where the order is unobservable.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const SectionSlot slot{*fixture.song, 7};
 		expect(poison(slot)).to_be_true();
@@ -1415,24 +1220,17 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 
 	// -- `startMIDILearn`'s guard ------------------------------------------------------------------
 
-	it("begin() refuses while another UI mode is active, exactly as `startMIDILearn` does", _ {
-		// `View::startMIDILearn`'s `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`.
-		// The mode lives on the root scene, so the port takes it through `set_other_mode_active`
+	it("begin() refuses while another UI mode is active", _ {
+		// Main's guard is `currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_MIDI_LEARN`.
+		// The mode lives on the root scene, so the service takes it through `set_other_mode_active`
 		// -- the `ViewState` injection pattern, reduced to its one field.
-		expect(reset_legacy_learn()).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
-		view.startMIDILearn();
-		const bool legacy_refused = (currentUIMode != UI_MODE_MIDI_LEARN);
-		expect(legacy_refused).to_be_true();
-		expect(reset_legacy_learn()).to_be_true();
-
 		LearnRig rig;
 		rig.ml.set_other_mode_active(true);
 		rig.ml.begin();
 		expect(rig.ml.active()).to_be_false();
 
-		// And re-entering while ALREADY in learn is allowed and resets the held thing (`View::startMIDILearn`),
-		// which the guard's second disjunct is there for.
+		// And re-entering while ALREADY in learn is allowed and resets the held thing, which the guard's second
+		// disjunct is there for.
 		rig.ml.set_other_mode_active(false);
 		rig.ml.begin();
 		rig.ml.thing_pressed(LearnTarget::global_command(deluge::project::GlobalCommand::PLAY), true);
@@ -1474,7 +1272,7 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 	});
 });
 
-describe midi_learn_table("a pad's learn is the song's mapping table's, on both sides", $ {
+describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 	before_each([] {
 		setRootUILowLevel(&stub_root_ui());
 		display = &deluge::ui::scenes::spec::quiet_display();
@@ -1500,17 +1298,6 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		static spec::SongFixture fixture = spec::make_synth_song();
 		const deluge::project::ClipMuteTarget target{fixture.clip->id()};
 
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.clipStatusMidiLearnPadPressed(true, fixture.clip);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 4, 60, 127);
-		view.clipStatusMidiLearnPadPressed(false, fixture.clip);
-		expect(held(*fixture.song, target)).to_equal(command(cables().a, 4, 60));
-		view.clipStatusMidiLearnPadPressed(true, fixture.clip);
-		view.clipStatusMidiLearnPadPressed(false, fixture.clip);
-		expect(fixture.song->project.mappings.find(target)).to_be_null();
-		expect(reset_legacy_learn()).to_be_true();
-
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
@@ -1526,26 +1313,17 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 	it("NOTEROW_MUTE and DRUM_INPUT: a learn writes the kit row's mute and input entries", _ {
 		static spec::SongFixture fixture = spec::make_kit_song();
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
-		auto* const kit = static_cast<Kit*>(fixture.instrument);
 		NoteRow* const row = fixture.clip->getNoteRowForDrum(drum);
 		const deluge::project::DrumMuteTarget mute{*drum->id()};
 		const deluge::project::LaneInputTarget input{*drum->id()};
 
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.noteRowMuteMidiLearnPadPressed(true, row);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 6, 40, 127);
-		view.noteRowMuteMidiLearnPadPressed(false, row);
-		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 7, 41, 127);
-		view.drumMidiLearnPadPressed(false, drum, kit);
-		expect(held(*fixture.song, mute)).to_equal(command(cables().a, 6, 40));
-		expect(held(*fixture.song, input)).to_equal(command(cables().a, 7, 41));
-		expect(reset_legacy_learn()).to_be_true();
-
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::note_row_mute(row->drum != nullptr ? row->drum->id() : std::nullopt), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 6, 40, 127);
+		rig.ml.thing_pressed(LearnTarget::note_row_mute(row->drum != nullptr ? row->drum->id() : std::nullopt), false);
+		expect(held(*fixture.song, mute)).to_equal(command(cables().a, 6, 40));
 		rig.ml.thing_pressed(LearnTarget::note_row_mute(row->drum != nullptr ? row->drum->id() : std::nullopt), true);
 		rig.ml.thing_pressed(LearnTarget::note_row_mute(row->drum != nullptr ? row->drum->id() : std::nullopt), false);
 		expect(fixture.song->project.mappings.find(mute)).to_be_null();
@@ -1557,43 +1335,26 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 
 	it("INSTRUMENT_INPUT: a learn writes the track's input entry, and a bare press and release unlearns it", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		// Learning an instrument's input reads its param manager
-		// (`View::clearMelodicInstrumentMonoExpressionIfPossible`).
+		// Learning an instrument's input reads its param manager.
 		give_active_clip(fixture);
 		const deluge::project::TrackInputTarget target{*fixture.instrument->id()};
-
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), 9, 50, 127);
-		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
-		expect(held(*fixture.song, target)).to_equal(command(cables().a, 9, 50));
-		expect(reset_legacy_learn()).to_be_true();
 
 		LearnRig rig;
 		rig.ml.set_model(&fixture.song->project);
 		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().a), 9, 50, 127);
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
+		expect(held(*fixture.song, target)).to_equal(command(cables().a, 9, 50));
 		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
 		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
 		expect(fixture.song->project.mappings.find(target)).to_be_null();
 		expect(fixture.instrument->midiInput.containsSomething()).to_be_false();
 	});
 
-	it("MIDI_OUT: a CC learns the track's input channel into the table and the instrument, on both sides", _ {
+	it("MIDI_OUT: a CC learns the track's input channel into the table and the instrument", _ {
 		static spec::SongFixture fixture = spec::make_midi_song();
 		const deluge::project::TrackInputTarget target{*fixture.instrument->id()};
-
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 8, 74, 100);
-		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
-		const deluge::project::MidiCommand legacy = held(*fixture.song, target);
-		expect(legacy.channel_or_zone).to_equal(8);
-		expect(legacy.device.has_value()).to_be_true();
-		expect(fixture.instrument->midiInput.channelOrZone).to_equal(8);
-		expect(fixture.instrument->midiInput.cable).to_equal(&cables().b);
-		expect(reset_legacy_learn()).to_be_true();
 
 		// The clip the view has open is the MIDI track's, as the app tells the view state.
 		deluge::ui::scenes::services::view_state().set_current_view(
@@ -1732,7 +1493,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 	});
 
 	it("an input learn's velocity cable and bend range record no undo step", _ {
-		// Legacy writes both as a setup write (`AutoParam::setBase`): learning is no edit to undo.
+		// Both are written as setup writes (`AutoParam::setBase`): learning is no edit to undo.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
@@ -1754,23 +1515,23 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		currentSong = saved;
 	});
 
-	it("legacy View's drum-input learn records the row's bend range and velocity cable, and no undo step", _ {
+	it("a drum-input learn records the row's bend range and velocity cable, and no undo step", _ {
 		static spec::SongFixture fixture = spec::make_kit_song();
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
-		auto* const kit = static_cast<Kit*>(fixture.instrument);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
 		currentSong = fixture.song;
 		fixture.song->setCurrentClip(fixture.clip);
+		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const CableDefaults defaults{cables().b, 2, 0x10000000, 5};
 		actionLogger.deleteAllLogs();
 
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().b), 2, 36, 127);
-		view.drumMidiLearnPadPressed(false, drum, kit);
-		expect(reset_legacy_learn()).to_be_true();
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::drum_input(*drum->id()), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().b), 2, 36, 127);
+		rig.ml.thing_pressed(LearnTarget::drum_input(*drum->id()), false);
 
 		expect(recorded_velocity_cable(*fixture.song, deluge::project::OwnerId::drum(*drum->id()), fixture.clip->id()))
 		    .to_equal(std::optional<int32_t>{0x10000000});
@@ -1780,10 +1541,11 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		    .to_equal(std::string{"5"});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		fixture.song->setCurrentClip(nullptr);
+		deluge::ui::scenes::services::view_state().set_current_view({});
 		currentSong = saved;
 	});
 
-	it("legacy View's instrument-input learn on an MPE zone records the zone's bend ranges", _ {
+	it("an input learn on an MPE zone records the zone's bend ranges", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
@@ -1794,12 +1556,12 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 24);
 		actionLogger.deleteAllLogs();
 
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.instrumentMidiLearnPadPressed(true, fixture.instrument);
-		view.noteOnReceivedForMidiLearn(deluge::test::group_of(cables().a), MIDI_CHANNEL_MPE_LOWER_ZONE, 60, 127);
-		view.instrumentMidiLearnPadPressed(false, fixture.instrument);
-		expect(reset_legacy_learn()).to_be_true();
+		LearnRig rig;
+		rig.ml.set_model(&fixture.song->project);
+		rig.ml.begin();
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), true);
+		rig.ml.note_on_received(deluge::midi::id_of(cables().a), MIDI_CHANNEL_MPE_LOWER_ZONE, 60, 127);
+		rig.ml.thing_pressed(LearnTarget::instrument_input(*fixture.instrument->id()), false);
 
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRange"))
@@ -1810,32 +1572,6 @@ describe midi_learn_table("a pad's learn is the song's mapping table's, on both 
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
-		currentSong = saved;
-	});
-
-	it("legacy View's drum-input learn from a CC brings no bend range", _ {
-		static spec::SongFixture fixture = spec::make_kit_song();
-		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
-		auto* const kit = static_cast<Kit*>(fixture.instrument);
-		give_active_clip(fixture);
-		Song* const saved = currentSong;
-		currentSong = fixture.song;
-		fixture.song->setCurrentClip(fixture.clip);
-		const CableDefaults defaults{cables().b, 3, 0, 9};
-		const deluge::project::NoteRowAddress row = *deluge::bridge::address_of(*fixture.clip, *fixture.clip->getNoteRowForDrum(drum));
-		const std::string before = recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW, row, "bendRange");
-
-		expect(reset_legacy_learn()).to_be_true();
-		view.startMIDILearn();
-		view.drumMidiLearnPadPressed(true, drum, kit);
-		view.ccReceivedForMIDILearn(deluge::test::group_of(cables().b), 3, 74, 100);
-		view.drumMidiLearnPadPressed(false, drum, kit);
-		expect(reset_legacy_learn()).to_be_true();
-
-		expect(drum->midiInput.channelOrZone).to_equal(3 + IS_A_CC);
-		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::NOTE_ROW, row, "bendRange"))
-		    .to_equal(before);
-		fixture.song->setCurrentClip(nullptr);
 		currentSong = saved;
 	});
 

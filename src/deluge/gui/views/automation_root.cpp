@@ -19,6 +19,8 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/param_facts.h"
 
@@ -36,7 +38,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/randomize_drums.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
@@ -368,8 +369,7 @@ void automation_focus_regained() {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
-		view.focusRegained();
-		view.setActiveModControllableTimelineCounter(currentSong);
+		deluge::gui::shell_host::focus_knobs_on(currentSong);
 		pads_into_fade_store();
 		return;
 	}
@@ -380,14 +380,12 @@ void automation_focus_regained() {
 	if (clip->type == ClipType::AUDIO) {
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
-		view.focusRegained();
-		view.setActiveModControllableTimelineCounter(clip);
+		deluge::gui::shell_host::focus_knobs_on(clip);
 		pads_into_fade_store();
 		return;
 	}
 	clear_vanished_cable(*clip);
-	view.focusRegained();
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -443,7 +441,7 @@ bool AutomationRootHooks::pad_taken(int32_t x, int32_t y, int32_t velocity) {
 		return true;
 	}
 	if (getRootUI() != &automationView || !automation_on_arranger_view() || scene().mode() != Mode::Overview
-	    || scene().arming() || view.knobFocus().vu_meter || y < 0 || y >= kDisplayHeight) {
+	    || scene().arming() || deluge::gui::shell_host::knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
 		return false;
 	}
 	const auto rows = deluge::gui::shell_host::arrangement_rows().rows_on_screen();
@@ -539,8 +537,8 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 	// The scene opens on the entry itself, as the root the switch opens.
 	scene().open_on(entry, [] { changeRootUI(&automationView); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
-		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` lights it on the entry.
-		view.setModLedStates();
+		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` sets the LEDs on the entry.
+		deluge::gui::shell_host::rewrite_view_leds();
 	}
 }
 
@@ -617,7 +615,7 @@ void automation_leave_menu_view() {
 		swapOutRootUILowLevel(previous);
 	}
 	uiNeedsRendering(previous);
-	view.setKnobIndicatorLevels();
+	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
 void automation_menu_view_to_keyboard(::Clip& clip) {

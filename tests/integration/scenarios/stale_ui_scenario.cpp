@@ -69,11 +69,13 @@
 ///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
 ///     made on the audio tier, the globals are compared across each render block).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 #include "support/midi_settings_held.h"
 
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/load/instrument_load.h"
@@ -84,7 +86,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
@@ -149,7 +150,7 @@ using deluge::scenarios::WaitState;
 
 /// @brief The knobs' owner lane, resolved now from View's focus: none unless the focus is on the current song.
 struct KnobOwner {
-	std::optional<deluge::bridge::LaneTarget> lane = view.knobOwnerLane();
+	std::optional<deluge::bridge::LaneTarget> lane = deluge::gui::shell_host::knob_owner_lane();
 	/// @brief The owner the knobs move, or null.
 	[[nodiscard]] deluge::model::LaneOwner owner() const { return lane ? lane->owner : deluge::model::LaneOwner{}; }
 	/// @brief The owner's param manager, or null.
@@ -305,7 +306,8 @@ Clip* g_recordedFrom = nullptr;
 Clip* g_recordingInto = nullptr;
 Clip* g_movedTo = nullptr;
 
-/// View::renderStackWrites() when the running leg began, so a leg's line says which leg the render wrote in.
+/// deluge::playback::renderStackWrites() when the running leg began, so a leg's line says which leg the render wrote
+/// in.
 int32_t g_stackWritesAtLegStart = 0;
 
 /// retired_song, swap_work: the note MIDI follow is given a stored clip of the outgoing song for, the swap's
@@ -336,6 +338,34 @@ constexpr int32_t kNoteY = 3;
 bool g_noteTapped = false;
 
 /// Starts the next stage's wait: @p what is the stage's tag and what it awaits ("INERT the NEXT_SONG load").
+/// The load's popups and animation are notices: what the screen will show is what was raised last.
+/// The token of the LOADING popup raised last, or 0.
+deluge::base::notify::PopupToken g_loadingPopup = 0;
+/// Whether the working animation was raised and not cleared since.
+bool g_workingRaised = false;
+
+/// @brief Watches the notices the load raises; installed for the run.
+void watchLoadNotices(const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
+	using deluge::base::notify::Notice;
+	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
+		return;
+	}
+	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::LOADING)) {
+		g_loadingPopup = n.token;
+	}
+	else if (n.kind == Notice::Kind::Working) {
+		g_workingRaised = true;
+	}
+	else if (n.kind == Notice::Kind::ClearWorking) {
+		g_workingRaised = false;
+	}
+}
+
+/// @return Whether the load's LOADING popup is the one in the popup slot.
+bool loadingPopupUp() {
+	return deluge::base::notify::popup_up(g_loadingPopup);
+}
+
 void startWait(const char* what) {
 	g_wait = Wait{g_report, what, kMaxSettleSteps};
 }
@@ -497,7 +527,7 @@ void stepInertRun() {
 			g_popupTried = true;
 			deluge::hid::encoders::modEncoderAt(0).applyEdges(1);
 			(void)deluge::hid::encoders::interpretEncoders();
-			g_popupKept = display->hasPopupOfType(PopupType::LOADING);
+			g_popupKept = loadingPopupUp();
 		}
 		// A mod encoder button held across the swap: pressed on the playing song, released once it is swapped out.
 		const bool swapped = currentSong != g_songBefore;
@@ -585,7 +615,7 @@ void stepEditorSetup() {
 	g_modelBefore = &currentSong->project;
 	g_clipBefore = clip;
 	g_modBefore = deluge::model::owner_of(*clip->output);
-	g_stackWritesAtLegStart = View::renderStackWrites();
+	g_stackWritesAtLegStart = deluge::playback::renderStackWrites();
 	// swap_work: a note-on MIDI follow sent to the outgoing song's clip, whose note-off has not come yet.
 	clipForLastNoteReceived[kPlantedNote] = clip;
 	g_madeCurrentAtLegStart =
@@ -620,8 +650,8 @@ void stepEditorRun() {
 			g_swapWorkChecked = true;
 			g_staleFollowClips = staleFollowClips();
 			g_modeAfterSwap = currentUIMode;
-			g_animationAfterSwap = deluge::hid::display::OLED::isWorkingAnimationPresent();
-			g_loadPopupAfterSwap = deluge::hid::display::OLED::isPopupPresentOfType(PopupType::LOADING);
+			g_animationAfterSwap = g_workingRaised;
+			g_loadPopupAfterSwap = loadingPopupUp();
 			g_madeCurrentAfterSwap =
 			    deluge::playback::interactionOwnedWrites(deluge::playback::InteractionOwned::InstrumentLoadNotified)
 			    - g_madeCurrentAtLegStart;
@@ -636,7 +666,7 @@ void stepEditorRun() {
 	printf("SU-RETIRED loadSeen=%d preSwap=%d postSwap=%d staleEditor=%d staleView=%d guestOnOldSong=%d "
 	       "renderWrites=%d steps=%d\n",
 	       g_loadSeen ? 1 : 0, g_preSwapSteps, g_postSwapSteps, g_staleEditor, g_staleView, g_guestOnOldSong ? 1 : 0,
-	       View::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
+	       deluge::playback::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
 	if (g_preSwapSteps == 0 || g_postSwapSteps == 0) {
 		g_report.fail("RETIRED no step saw the stack empty on both sides of the swap, so nothing was tested");
 	}
@@ -906,7 +936,7 @@ void stepArrangeSetup() {
 		g_stage = Stage::Report;
 		return;
 	}
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 	encoders::modEncoderAt(0).applyEdges(1);
 	(void)encoders::interpretEncoders();
 	Clip* into = static_cast<Clip*>(KnobOwner{}.counter());
@@ -917,7 +947,7 @@ void stepArrangeSetup() {
 	}
 	g_recordedFrom = clip;
 	g_recordingInto = into;
-	g_stackWritesAtLegStart = View::renderStackWrites();
+	g_stackWritesAtLegStart = deluge::playback::renderStackWrites();
 	startWait("ARRANGE the recording moving on to a new clip");
 	g_stage = Stage::ArrangeRun;
 }
@@ -935,7 +965,8 @@ void stepArrangeRun() {
 	const bool params = knobs.params() == &g_movedTo->paramManager;
 	const bool output = knobs.owner() == deluge::model::owner_of(*g_movedTo->output);
 	printf("SU-ARRANGE moved=1 followed=%d params=%d output=%d renderWrites=%d steps=%d\n", followed ? 1 : 0,
-	       params ? 1 : 0, output ? 1 : 0, View::renderStackWrites() - g_stackWritesAtLegStart, g_wait.ticks());
+	       params ? 1 : 0, output ? 1 : 0, deluge::playback::renderStackWrites() - g_stackWritesAtLegStart,
+	       g_wait.ticks());
 	if (!followed || !params || !output) {
 		g_report.fail("ARRANGE the knobs did not follow the recording on to the new clip");
 	}
@@ -947,8 +978,9 @@ void report() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	const int32_t renderWrites = View::renderStackWrites();
-	View::watchRenderStackWrites(false);
+	const int32_t renderWrites = deluge::playback::renderStackWrites();
+	deluge::playback::watchRenderStackWrites(false);
+	deluge::base::notify::set_notice_observer(nullptr);
 	printf("SU-STACK renderWrites=%d\n", renderWrites);
 	if (renderWrites != 0) {
 		g_report.fail("STACK a render block changed the gold knobs' render-visible words, which only the interaction "
@@ -986,8 +1018,11 @@ void deluge_scenario_stale_ui_begin(void) {
 	g_report.reset();
 	g_wait = Wait{g_report, "SETUP the blank song's preset load", kMaxLoadSteps};
 	// Every render block of the run, both armed swaps and the arranger recording among them.
-	View::watchRenderStackWrites(true);
+	deluge::playback::watchRenderStackWrites(true);
 	deluge::playback::watchRenderInteractionWrites(true);
+	g_loadingPopup = 0;
+	g_workingRaised = false;
+	deluge::base::notify::set_notice_observer(&watchLoadNotices);
 }
 
 bool deluge_scenario_stale_ui_complete(void) {

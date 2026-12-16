@@ -1,5 +1,6 @@
 scene Popup/General
 scene app25
+led Clip on
 led Mod0 on
 pad 0 3 47 8 47
 pad 0 4 52 9 52

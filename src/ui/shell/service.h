@@ -35,6 +35,9 @@ public:
 	/// @brief Declare this service's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, composed alongside every scene's.
 	virtual void leds(widgets::core::LedFrame& frame) {}
+	/// @brief Take this tick's facts, before any scene does.
+	/// @param dirty The facts raised since the last drain; every scene sees the same set after every service.
+	virtual void on_model_changed(const base::notify::DirtySet& /*dirty*/) {}
 	/// @brief Advance any time-based state.
 	/// @param now_ms The tick's wall clock.
 	/// @param dt_ms   Milliseconds since this service was last ticked.

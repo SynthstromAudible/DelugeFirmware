@@ -15,6 +15,7 @@
 /// `ui_digest` holds the mode, the context, the press count and held auditions in the note-edit session, the UI
 /// mode's bits, the root and current UI, the interpolation and pad-selection toggles, and the lit LEDs.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
@@ -118,7 +119,7 @@ inline void make_audio_clip_current() {
 		if (clip->type == ClipType::AUDIO) {
 			clip->onAutomationClipView = true;
 			currentSong->setCurrentClip(clip);
-			view.setActiveModControllableTimelineCounter(clip, false);
+			deluge::gui::shell_host::focus_knobs_on(clip, false);
 			return;
 		}
 	}
@@ -383,14 +384,15 @@ template <typename Lit>
 	return out;
 }
 
-/// @brief Which root the menu opened at and how deep it stands, when the menu is the UI over the view: the root's index
+/// @brief Which root the menu opened at and how deep it stands, when the menu is the UI over the view (a banner over it
+///        takes no input, and leaves it so): the root's index
 ///        in `MenuScene::roots()` (`MenuContext::Root`), or `?` for a node outside them; empty with no menu on top. The
 ///        root the context chose counts as its slot, so a CV output's CV-titled MIDI/CV root (`MenuScene::root_for`)
 ///        is that root's index.
 [[nodiscard]] inline std::string menu_root_text() {
 	using deluge::ui::scenes::menu::MenuScene;
 	auto& menu = deluge::ui::scenes::menu_scene();
-	if (&deluge::gui::ui::shellRuntime().shell().stack().top() != &menu) {
+	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &menu) {
 		return {};
 	}
 	const deluge::ui::scenes::menu::Node* const root = menu.state().path[0];

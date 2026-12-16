@@ -23,6 +23,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <array>
@@ -36,7 +37,7 @@ bool refused_while_recording_arrangement() {
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT) {
 		return false;
 	}
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+	(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0, false);
 	return true;
 }
 

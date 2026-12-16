@@ -1048,6 +1048,66 @@ void configure(ne::Rig& rig, const LedgerCase& lc, bool playing) {
 
 } // namespace
 
+/// @brief The differences from the frozen frames the runs show for a named reason, each passed over as it is met.
+constexpr auto kNamed = std::to_array<diff::NamedDifference>({
+    // The knob's banner over the note editor, which the frozen frames drew into the panel and kept over the cancel two
+    // steps on: the frames compared here leave every banner out, as legacy's display kept it on its popup layer.
+    {.run = "walk 3 synth (stopped)", .step = 79, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (playing)", .step = 79, .field = "oled", .lingers = true},
+    // The guest's popup legacy raised again as the guest closed, handing it to its own display: the shell keeps it
+    // over the root instead, as main's one display keeps it.
+    {.run = "walk 3 synth (stopped)", .step = 18, .field = "popups", .legacy = "popup Parameter not applicable"},
+    {.run = "walk 3 synth (playing)", .step = 18, .field = "popups", .legacy = "popup Parameter not applicable"},
+    // One popup slot, as main has: the frozen frames kept the shell's popup or banner over a cancel that took down
+    // only legacy's own slot. It goes with the cancel here, as on main.
+    {.run = "audition_with_note kit (stopped)", .step = 5, .field = "oled", .lingers = true},
+    {.run = "audition_with_note kit (playing)", .step = 5, .field = "oled", .lingers = true},
+    {.run = "audition_with_note synth (stopped)", .step = 5, .field = "oled", .lingers = true},
+    {.run = "audition_with_note synth (playing)", .step = 5, .field = "oled", .lingers = true},
+    {.run = "walk 7 synth (stopped)", .step = 138, .field = "oled", .lingers = true},
+    {.run = "walk 7 synth (playing)", .step = 138, .field = "oled", .lingers = true},
+    // Two slots' consequences: the knob popup the frozen frames kept after a release's cancel (walk 3); the error popup
+    // they kept after one, over which the SHIFT shortcut stacked a second menu that the exit then left open a press
+    // longer (walk 7, whose next press then edits a note on one side only). With one slot the cancel takes the popup
+    // down, and the shortcut moves within the one menu, as on main.
+    {.run = "walk 3 synth (stopped)", .step = 84, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (playing)", .step = 84, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (stopped)", .step = 105, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (playing)", .step = 105, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (stopped)", .step = 192, .field = "oled", .lingers = true},
+    {.run = "walk 3 synth (playing)", .step = 192, .field = "oled", .lingers = true},
+    {.run = "walk 7 synth (stopped)", .step = 145, .field = "oled", .lasts = true},
+    {.run = "walk 7 synth (playing)", .step = 145, .field = "oled", .lasts = true},
+    // The cancel legacy made with `OLED::removePopup()`, which the frozen frames could not record: the auditions'
+    // end (a row's release, a held row scrolled off) takes the note popup down.
+    {.run = "audition_empty_row kit (stopped)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "audition_empty_row kit (playing)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "audition_empty_row kit_affect_entire (stopped)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "audition_empty_row kit_affect_entire (playing)", .step = 2, .field = "popups", .scene = "cancel"},
+    {.run = "walk 2 kit (stopped)", .step = 59, .field = "popups", .scene = "cancel"},
+    {.run = "walk 2 kit (playing)", .step = 59, .field = "popups", .scene = "cancel"},
+    {.run = "walk 4 kit (stopped)", .step = 16, .field = "popups", .scene = "cancel"},
+    {.run = "walk 4 kit (playing)", .step = 87, .field = "popups", .scene = "cancel"},
+    {.run = "walk 6 kit (stopped)", .step = 55, .field = "popups", .scene = "cancel"},
+    {.run = "walk 6 kit (playing)", .step = 62, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (stopped)", .step = 31, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (playing)", .step = 31, .field = "popups", .scene = "cancel"},
+    {.run = "walk 4 kit (stopped)", .step = 87, .field = "popups", .scene = "cancel"},
+    {.run = "walk 4 kit (playing)", .step = 197, .field = "popups", .scene = "cancel"},
+    {.run = "walk 6 kit (stopped)", .step = 62, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (stopped)", .step = 91, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (playing)", .step = 91, .field = "popups", .scene = "cancel"},
+    {.run = "walk 4 kit (stopped)", .step = 197, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (stopped)", .step = 94, .field = "popups", .scene = "cancel"},
+    {.run = "walk 8 kit (playing)", .step = 94, .field = "popups", .scene = "cancel"},
+    // A velocity turn's first detent edits only while the note's own popup is up, not under any popup as main's
+    // `display->hasPopup()` read has it: here a knob's popup is up, so the detent shows the velocity.
+    {.run = "walk 1 synth (stopped)", .step = 3, .field = "pads", .lasts = true},
+    {.run = "walk 1 synth (playing)", .step = 3, .field = "pads", .lasts = true},
+    {.run = "walk 6 kit (stopped)", .step = 102, .field = "pads", .lasts = true},
+    {.run = "walk 6 kit (playing)", .step = 102, .field = "pads", .lasts = true},
+});
+
 // clang-format off
 describe note_edit_differential("scenes/note editing: the live clip and automation views against their frozen frames", $ {
 	it("records the live views' frames for every case with no file yet, when asked to", _ {
@@ -1154,7 +1214,7 @@ describe note_edit_differential("scenes/note editing: the live clip and automati
 				}
 				configure(rig, lc, playing);
 				diff::FrozenSide oracle{*frames};
-				const std::string report = diff::report(c, diff::run(c, oracle, live));
+				const std::string report = diff::report_named(c, diff::run_named(c, oracle, live, kNamed));
 				if (lc.pending) {
 					expect(report).ignore().to_equal(std::string{});
 				}

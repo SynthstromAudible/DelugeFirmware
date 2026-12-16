@@ -93,6 +93,9 @@ void arrangerArmingModeFollows(bool arming);
 void arrangerRowAuditionModeFollows(bool held);
 /// @brief Whether a track's row audition holds the UI's mode, the arranger's own press on an empty row included.
 [[nodiscard]] bool arrangerRowAuditionModeHeld();
+/// @brief The track the arranger's scene holds by its audition pad, if any: under another root that draws its sidebar,
+///        the track whose names that root's screen shows while it is held.
+[[nodiscard]] std::optional<deluge::project::TrackId> arrangerHeldTrack();
 /// @brief A press (@p velocity nonzero) or release on the arranger's audition pad in row @p y, under the root @p ui
 ///        drawing the arranger's sidebar, taken as the arranger's own audition pad takes it.
 ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui);

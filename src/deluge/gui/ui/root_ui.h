@@ -28,6 +28,7 @@ class RootUI : public UI {
 public:
 	RootUI() = default;
 	virtual bool getAffectEntire();
+	RootUI* toRootUI() final { return this; }
 	bool canSeeViewUnderneath() final { return true; }
 	[[nodiscard]] virtual bool supportsTriplets() const { return true; }
 	virtual void notifyPlaybackBegun() {}

@@ -37,6 +37,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 #include "util/functions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <cstring>
@@ -316,10 +317,11 @@ bool RandomizeDrums::stepFinish() {
 	case 0:
 		break; // nothing eligible had files to land on: no popup
 	case 1:
-		display->displayPopup(lastName_.data());
+		(void)deluge::base::notify::notice_popup(lastName_.data(), 0, false);
 		break;
 	default:
-		display->displayPopup(current_.randomizeAll ? "Randomized active rows" : "Randomized selected rows");
+		(void)deluge::base::notify::notice_popup(
+		    current_.randomizeAll ? "Randomized active rows" : "Randomized selected rows", 0, false);
 		break;
 	}
 	end(Error::NONE);
@@ -328,7 +330,7 @@ bool RandomizeDrums::stepFinish() {
 
 void RandomizeDrums::end(Error error) {
 	if (error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	load_.cancel();
 	releaseGate();

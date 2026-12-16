@@ -53,18 +53,13 @@ enum class PresetConsumer : uint8_t {
 	                        ///< `targetSection`; the scene takes it when it lands.
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
 	                        ///< which has to acquire an instrument for the new track.
-	ViewChangeType,         ///< View::changeOutputType(), from the clip view's output-type gestures -- the
-	                        ///< KIT/SYNTH and MIDI/CV buttons on the instrument clip view and the automation
-	                        ///< view. Runs the clip view's full tail (instrumentClipCompleteChangeOutputType):
-	                        ///< InstrumentClipMinder's LEDs, plus recolour + repaint.
-	ViewNavigateClipPreset, ///< View::navigateThroughPresetsForInstrumentClip()
-	SessionRowsChangeType,  ///< SessionView's Rows-layout output-type gesture (`:620`) -- distinct from
-	                        ///< SessionChangeType, which is the Grid-layout call site at `:626`; the two
-	                        ///< reach the directory through different functions with different tails.
-	ViewChangeTypeMinder,   ///< View::changeOutputType() reached via InstrumentClipMinder::changeOutputType()
-	                        ///< DIRECTLY, with no clip view tail -- today only the keyboard's own MIDI/CV
-	                        ///< buttons. Runs InstrumentClipMinder's LEDs ONLY: the clip view's
-	                        ///< recolour/repaint never ran for this path.
+	ViewNavigateClipPreset, ///< shell_host::navigate_presets_for_clip(): a clip's preset navigation
+	SessionRowsChangeType,  ///< The session's rows layout's output-type gesture -- distinct from
+	                        ///< SessionChangeType, the grid layout's; the two reach the directory through
+	                        ///< different functions with different tails.
+	ViewChangeTypeMinder,   ///< shell_host::change_output_type() reached via
+	                        ///< InstrumentClipMinder::changeOutputType(), with no clip screen tail. Runs
+	                        ///< InstrumentClipMinder's LEDs only.
 	MinderNewInstrument,    ///< InstrumentClipMinder::buttonAction()'s own SYNTH branch (FM/shift),
 	                        ///< reached DIRECTLY the same way ViewChangeTypeMinder is, with no clip view
 	                        ///< tail. No extra tail: the direct call sites this replaces discarded
@@ -82,9 +77,9 @@ enum class PresetConsumer : uint8_t {
 	                        ///< preset, asked for by InstrumentLoad::routine() when it sees
 	                        ///< Song::blankPresetPending. No gesture and no view -- the follow-up is the song's own
 	                        ///< completeBlankPreset().
-	KeyboardChangeType,     ///< View::changeOutputType(), from KeyboardScreen's own KIT/SYNTH buttons when
-	                        ///< NEITHER shift nor FM is
-	                        ///< held. Runs ViewChangeType's exact tail, PLUS KeyboardScreen::selectLayout()
+	KeyboardChangeType,     ///< shell_host::change_output_type(), from KeyboardScreen's own KIT/SYNTH buttons
+	                        ///< when NEITHER shift nor FM is held. Runs the clip screen's tail
+	                        ///< (instrumentClipCompleteChangeOutputType), PLUS KeyboardScreen::selectLayout()
 	                        ///< -- the exact counterpart of KeyboardNewInstrument, and it exists for the
 	                        ///< same reason: keyboard_screen.cpp gated that layout refresh on
 	                        ///< changeOutputType()'s return, which for Synth/Kit now means "dispatched",
@@ -118,7 +113,6 @@ constexpr bool isCreationConsumer(PresetConsumer consumer) {
 	case PresetConsumer::ArrangerNavigate:
 	case PresetConsumer::SessionChangeType:
 	case PresetConsumer::SessionNavigate:
-	case PresetConsumer::ViewChangeType:
 	case PresetConsumer::ViewNavigateClipPreset:
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::ViewChangeTypeMinder:
@@ -160,8 +154,7 @@ struct PresetRequest {
 	///        `doPresetNavigation` moves by the detents that piled up while it read and loaded. Set by
 	///        `InstrumentLoad::request`.
 	bool behindLoad{};
-	bool doBlink{}; ///< Navigate and ViewChangeType/SessionRowsChangeType: whether the redrawn name
-	                ///< should blink.
+	bool doBlink{}; ///< Navigate and the clip's type changes: whether the redrawn name should blink.
 	/// @brief ArrangerNewInstrument only: the place in the song's track order the new track takes, 0 first (it then
 	///        shows on the row below the first track, the arrangement scrolling one row to keep the others still),
 	///        the song's track count last. 16 bits, so it sits in the padding after the flags.

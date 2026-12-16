@@ -6,8 +6,10 @@
 #include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <string_view>
+#include <utility>
 
 namespace deluge::ui::shell {
 
@@ -39,14 +41,20 @@ bool names_a_surface(Dirty f) {
 	       || f == Dirty::NoteRows;
 }
 
+/// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
+///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting.
+bool is_service_fact(Dirty f) {
+	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation;
+}
+
 /// @brief Does \p dirty carry a fact that names no particular surface?
 ///
 /// Such a fact is a model change whose consequences the shell cannot attribute, so it invalidates
-/// both sides.
+/// both sides. A service's own fact (`is_service_fact`) is not one.
 bool has_untargeted_fact(const base::notify::DirtySet& dirty) {
 	for (uint8_t i = 0; i < static_cast<uint8_t>(Dirty::Count); i++) {
 		const Dirty f = static_cast<Dirty>(i);
-		if (!names_a_surface(f) && dirty.has(f)) {
+		if (!names_a_surface(f) && !is_service_fact(f) && dirty.has(f)) {
 			return true;
 		}
 	}
@@ -466,6 +474,11 @@ void Shell::tick(uint32_t now_ms) {
 	// the last tick lets the input held for it go first, so it is routed here with the rest.
 	sync_sd_busy(/*may_release=*/true);
 	pump_input(now_ms);
+	// The notices the input just raised, shown in the tick that routed it, as legacy's display showed them at once; a
+	// scene's `Popup` action, applied below, came after them.
+	if (owns_notices_) {
+		notices_.drain(base::notify::notices(), now_ms);
+	}
 	// A `Action::Kind::Popup` applied anywhere above leaves its string id on the router; the
 	// router has no l10n and `Notices` takes text, so the shell is the one place both are in
 	// scope. Read and cleared together, per `Router::clear_pending_popup`.
@@ -652,7 +665,7 @@ void Shell::tick(uint32_t now_ms) {
 	// A service draws nothing, so what its timer arms is the repaint of whichever scene reads the
 	// state that timer advances. `MidiLearn`'s flash is the case that needed it: legacy's
 	// `View::midiLearnFlash` toggles `midiLearnFlashOn` and then asks the ROOT UI to repaint
-	// (`gui/views/view.cpp`, `getRootUI()->midiLearnFlash()`), and every reader of that bit
+	// (`origin/main:src/deluge/gui/views/view.cpp`, `getRootUI()->midiLearnFlash()`), and every reader of that bit
 	// in the tree is a pad renderer. Without this loop the phase advanced on the wake
 	// `compute_next_wake` already granted and nothing ever repainted with it.
 	//
@@ -710,6 +723,9 @@ void Shell::apply_dirty(const base::notify::DirtySet& dirty, std::optional<uint3
 			gate.request_repaint();
 		}
 	};
+	for (Service* service : service_list_) {
+		service->on_model_changed(dirty);
+	}
 	for (Scene* scene : stack_.scenes()) {
 		scene->on_model_changed(dirty);
 	}
@@ -921,9 +937,22 @@ bool Shell::render_oled(OledSurface& s) {
 			first = k;
 		}
 	}
+	bool saved_beneath = false;
 	for (size_t k = first; k < scenes.size(); k++) {
 		if (k > first && k < lowest) {
 			continue; // hidden, and not the scene that takes the input
+		}
+		if (is_notice_scene(scenes[k]->kind())) {
+			if (!saved_beneath) {
+				save_beneath_notices(s);
+				saved_beneath = true;
+			}
+			if (!draws_notice_popups_ || (!draws_notification_ && scenes[k]->kind() == SceneKind::Notification)) {
+				continue;
+			}
+		}
+		else if (!draws_notice_popups_ && scenes[k]->in_popup_slot()) {
+			continue; // an application's popup-slot scene (the knob value popup), drawn as the notices are
 		}
 		if (k == lowest && k != first) {
 			s.canvas.clear();
@@ -941,6 +970,80 @@ bool Shell::render_oled(OledSurface& s) {
 		scenes[k]->render_oled(s.role, frame);
 		append_rendered(scenes[k]);
 	}
+	if (!saved_beneath) {
+		save_beneath_notices(s);
+	}
+	return true;
+}
+
+void Shell::save_beneath_notices(const OledSurface& s) {
+	if (s.role != SurfaceRole::Main) {
+		return;
+	}
+	const std::span<const uint8_t> canvas = s.canvas.bytes();
+	std::copy_n(canvas.begin(), std::min(canvas.size(), oled_beneath_notices_.size()), oled_beneath_notices_.begin());
+}
+
+void Shell::render_notice_layer(OledSurface& s, uint32_t now_ms) {
+	const std::span<uint8_t> canvas = s.canvas.bytes();
+	std::copy_n(oled_beneath_notices_.begin(), std::min(canvas.size(), oled_beneath_notices_.size()), canvas.begin());
+	// A context of its own, holding no input and the clock: the lowering's, and the input it holds for the next full
+	// tick, stay as they are.
+	widgets::core::InputSnapshot input{};
+	input.now_ms = now_ms;
+	widgets::core::RepaintGate gate;
+	widgets::core::FrameContext ctx{.input = input, .gate = gate};
+	ctx.begin_tick(now_ms);
+	std::optional<uint32_t> due;
+	for (Scene* scene : stack_.scenes()) {
+		if (!is_notice_scene(scene->kind())) {
+			continue;
+		}
+		ui::widgets::oled::OledFrame frame =
+		    ui::widgets::oled::root_frame(s.canvas, *s.style, ctx, widgets::core::InputMask::none(), /*covered=*/true);
+		scene->render_oled(s.role, frame);
+		if (const std::optional<uint32_t> in = scene->next_timer(); in.has_value()) {
+			due = due.has_value() ? std::min(*due, *in) : *in;
+		}
+	}
+	notice_layer_due_ms_.reset();
+	if (due.has_value()) {
+		notice_layer_due_ms_ = now_ms + *due;
+	}
+}
+
+bool Shell::tick_notices(uint32_t now_ms) {
+	OledSurface* main = nullptr;
+	for (OledSurface& s : surfaces_.oled()) {
+		if (s.role == SurfaceRole::Main && s.style != nullptr) {
+			main = &s;
+		}
+	}
+	// What the layer shows, to tell a change by: the stack's own change flag is the full tick's to read.
+	const auto layer = [this] {
+		std::array<const Scene*, 8> shown{};
+		size_t n = 0;
+		for (const Scene* scene : stack_.scenes()) {
+			if (is_notice_scene(scene->kind()) && n < shown.size()) {
+				shown[n++] = scene;
+			}
+		}
+		return shown;
+	};
+	const auto before = layer();
+	notices_.drain(base::notify::notices(), now_ms);
+	notices_.tick(now_ms, 0);
+	// Counted, not taken: the full tick repaints for it too.
+	const bool retargeted =
+	    std::exchange(notice_layer_retargets_, notices_.popup_retargets()) != notices_.popup_retargets();
+	const bool timer_due =
+	    notice_layer_due_ms_.has_value() && static_cast<int32_t>(now_ms - *notice_layer_due_ms_) >= 0;
+	if (main == nullptr || !(layer() != before || retargeted || timer_due)) {
+		return false;
+	}
+	render_notice_layer(*main, now_ms);
+	// The next full tick redraws everything over the stack as it then stands.
+	main->gate.request_repaint();
 	return true;
 }
 
@@ -1127,6 +1230,14 @@ void Shell::derive_leds(uint32_t now_ms) {
 	leds.frame.begin(now_ms);
 	LedCompose::compose(leds.frame, std::span<Service* const>{service_list_.begin(), service_list_.size()},
 	                    stack_.scenes());
+	for (const ui::widgets::core::BlinkRate rate :
+	     {ui::widgets::core::BlinkRate::Normal, ui::widgets::core::BlinkRate::Fast}) {
+		const std::optional<uint32_t> at =
+		    std::exchange(pending_blink_restarts_[std::to_underlying(rate)], std::nullopt);
+		if (at.has_value() && !leds.frame.restart_requested(rate)) {
+			leds.frame.restart(rate, true, at);
+		}
+	}
 	// One phase per rate, as `indicator_leds::ledBlinkState[blinkingType]`: restarted where a declarer
 	// asks (its `blinkLed` call), and whenever an LED starts blinking on it, since every legacy blink
 	// begins with a `blinkLed`. A rate nothing declares stops, as legacy's timer does.
@@ -1149,8 +1260,8 @@ void Shell::derive_leds(uint32_t now_ms) {
 	     {ui::widgets::core::BlinkRate::Normal, ui::widgets::core::BlinkRate::Fast}) {
 		const size_t r = std::to_underlying(rate);
 		if (const std::optional<bool> initially_on = leds.frame.restart_requested(rate)) {
-			blink_phases_[r] =
-			    ui::widgets::core::BlinkPhase{.origin_ms = now_ms, .initially_on = *initially_on, .running = true};
+			blink_phases_[r] = ui::widgets::core::BlinkPhase{
+			    .origin_ms = leds.frame.restart_at(rate), .initially_on = *initially_on, .running = true};
 		}
 		else if (started[r]) {
 			blink_phases_[r] =

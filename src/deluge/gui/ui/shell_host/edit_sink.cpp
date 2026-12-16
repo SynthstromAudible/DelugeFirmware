@@ -2,17 +2,18 @@
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
 #include "io/debug/log.h"
+#include "io/midi/midi_follow.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -248,7 +249,7 @@ void HostEditSink::write_param_target(const WriteRequest& request) {
 	}
 	// MIDI follow's feedback for the param written, as legacy's param items send it after every write.
 	if (const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*currentSong, *address)) {
-		view.sendMidiFollowFeedback(
+		deluge::midi::follow::send_feedback(
 		    *lane, deluge::modulation::params::knob_pos_for(lane->kind, lane->param_id, request.param_value));
 	}
 }
@@ -386,10 +387,10 @@ bool HostEditSink::reset_param_values(const project::OwnerKey& set) {
 	refusals_++;
 	// #5425's refusal: a reset that could not be undone (the arrangement records) says why
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS, 0, false);
 	}
 	else {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 	}
 	return false;
 }
@@ -553,8 +554,8 @@ void HostEditSink::apply(const WriteRequest& request) {
 		});
 		if (track_link) {
 			// The knobs and the controllers show the layer a turn now edits
-			view.setKnobIndicatorLevels();
-			view.sendMidiFollowFeedback();
+			deluge::gui::ui::root_knobs::refresh_indicators();
+			deluge::midi::follow::send_feedback();
 		}
 		return;
 	}
@@ -657,7 +658,7 @@ bool HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, 
 		// Another mode may be held over the choice (a held horizontal encoder): end only this one
 		if (isUIModeActive(UI_MODE_SELECTING_MIDI_CC)) {
 			exitUIMode(UI_MODE_SELECTING_MIDI_CC);
-			hid::display::OLED::removePopup();
+			deluge::base::notify::notice_cancel_popup(); // the CC's name, up while the push was held
 		}
 		return false;
 	}

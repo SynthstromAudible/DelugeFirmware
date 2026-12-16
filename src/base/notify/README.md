@@ -78,10 +78,10 @@ pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
 - for `Dirty::ClipContent`, folds the fact into both main and sidebar rows (the audio clip view's scene takes the fact
   itself through the shell's own consumer, scroll-back included).
 
-A `Notice` with `Severity::Warn` becomes a persistent popup (`numFlashes 0`, i.e. it stays until
-something removes it) instead of the default 3-flash popup. No raiser sets `Severity::Warn`
-today (`notice_text`/`notice_string`/`notice_kind` never touch it; only `notice_error_code` sets
-`Error`), so this path is currently unreachable, not merely undocumented.
+A text `Notice` with `persistent` set stays until something removes it (legacy's `numFlashes 0`) instead of timing
+out. A popup raised with `notice_popup` carries a `PopupToken`: its owner asks `popup_up(token)` whether that popup is
+still up, which turns false once it times out, is cancelled, or anything else takes the one popup slot. A push into
+`notices()` takes the slot at once, so a reader in the same frame already sees it.
 
 ## Deferred sites
 

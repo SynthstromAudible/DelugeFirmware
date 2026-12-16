@@ -23,6 +23,7 @@
 #include "io/file.hpp"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
+#include "util/notify.h"
 
 #include <cstdint>
 #include <span>
@@ -377,7 +378,7 @@ void FavouritesManager::applyResult() {
 		// else: an answer for a bank the user has since left. Discarded.
 	}
 	else if (outcome == SettingsOutcome::WriteFailed) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_SD_CARD_ERROR));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_SD_CARD_ERROR, 0, false);
 		// Retried by the next save or close of this bank, if it is still the one on screen.
 		if (!currentCategory.empty() && bankState_ == BankState::Loaded && intent.path == getFilenameForSave()) {
 			unsavedChanges = true;

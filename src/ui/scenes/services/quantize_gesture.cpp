@@ -27,16 +27,11 @@ std::string_view reach_words(int32_t direction, QuantizeReach reach) {
 	return text(direction >= 0 ? l10n::String::STRING_FOR_QUANTIZE_ALL : l10n::String::STRING_FOR_HUMANIZE_ALL);
 }
 
-/// The popup up until the quantize ends (the release takes it down), as legacy's `popupText` shows it.
-void raise(const QuantizeWords& words) {
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text,
-	                       .severity = base::notify::Notice::Severity::Warn,
-	                       .popup_type = words.popup_type};
-	std::copy_n(words.text.data(), std::min(words.text.size(), sizeof(n.text) - 1), n.text);
-	(void)base::notify::notices().push(n);
-}
-
 } // namespace
+
+void QuantizeGesture::raise(const QuantizeWords& words) {
+	popup_ = base::notify::notice_popup(words.text, words.popup_type, true);
+}
 
 QuantizeWords quantize_start_words(int32_t direction, QuantizeReach reach) {
 	return {.text = std::string{reach_words(direction, reach)}, .popup_type = kPopupTypeQuantize};
@@ -67,7 +62,9 @@ std::optional<QuantizeGesture::Turn> QuantizeGesture::turn(int8_t offset, projec
 }
 
 void QuantizeGesture::release(project::ClipAddress clip, bool auditions_left, bind::ClipCommands& commands) {
-	commands.stop_quantize(clip);
+	if (commands.stop_quantize(clip) && base::notify::popup_up(popup_)) {
+		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
+	}
 	if (!auditions_left) {
 		running_ = false;
 	}

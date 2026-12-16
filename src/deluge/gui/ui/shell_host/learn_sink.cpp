@@ -3,17 +3,22 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/device_registry.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_settings_app.h"
+#include "model/clip/clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/automation/lane_ops.h"
 #include "project/device_settings.h"
 #include "project/midi_command.h"
+#include "project/param_address.h"
 
 #include <optional>
 #include <utility>
@@ -125,6 +130,29 @@ public:
 		// `midi::FollowChannel`'s learns, unlearn and value write
 		// (`origin/main:src/deluge/gui/menu_item/midi/follow/follow_channel.h`).
 		store(midiEngine.midiFollowChannelType[std::to_underlying(input)], binding);
+	}
+
+	void end_press_session() override { iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_MIDI_LEARN); }
+
+	void clear_mono_expression(uint32_t output_id) override {
+		if (currentSong == nullptr) {
+			return;
+		}
+		Output* const output = currentSong->outputForId(output_id);
+		if (output == nullptr || output->type == OutputType::AUDIO) {
+			return;
+		}
+		// The expression lanes the instrument plays from: its active clip's, or its own with no clip
+		const ::Clip* const clip = static_cast<Instrument*>(output)->getActiveClip();
+		const project::OwnerId owner =
+		    clip != nullptr ? project::OwnerId::clip(clip->id()) : project::OwnerId::instrument(output_id);
+		for (uint32_t dimension = 0; dimension < kNumExpressionDimensions; dimension++) {
+			const project::ParamAddress address = project::ParamAddress::of(
+			    owner, {.space = project::ParamSpace::EXPRESSION, .id = plugin::ParamId{dimension}});
+			if (const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*currentSong, address)) {
+				automation::set_current_value_no_reversion(*lane, 0);
+			}
+		}
 	}
 };
 

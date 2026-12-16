@@ -629,7 +629,7 @@ void SessionScene::show_zoom() const {
 	if (f == nullptr) {
 		return;
 	}
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	const std::string zoom = f->screen().zoom;
 	std::copy_n(zoom.data(), std::min(zoom.size(), sizeof(n.text) - 1), n.text);
 	(void)base::notify::notices().push(n);
@@ -932,7 +932,7 @@ void SessionScene::leds(widgets::core::LedFrame& frame) {
 	using widgets::core::LedState;
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
-	// SESSION is the knobs' LED, not the view's: `View::setModLedStates` lights it with the knobs on the song, puts it
+	// SESSION is the knobs' LED, not the view's: `ModKnobs::leds` lights it with the knobs on the song, puts it
 	// out with them on a held clip and blinks it while the arrangement records, and the scene leaves it to that. A held
 	// clip's track type blinks (legacy's `displayOutputName` with its blink, an audio track's none); with no clip held
 	// the type LEDs are out (`setCentralLEDStates`). KEYBOARD, SCALE and CROSS SCREEN are out either way. The hold's

@@ -30,6 +30,7 @@ enum class EditRefusal : uint8_t {
 	OverdubWhileSoloing,    ///< no overdub while clips solo
 	NothingThere,           ///< no clip, or nothing to do
 	InsufficientRam,
+	NoUnusedChannels, ///< a MIDI or CV change found no channel free
 	Overlaps, ///< (arranger) the instance's new place overlaps another, runs outside the arrangement, or its clip
 	          ///< cannot leave its track
 	NotAudio, ///< (arranger) an instance with a clip moves to another track only from audio track to audio track

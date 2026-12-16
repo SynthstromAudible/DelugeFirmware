@@ -41,6 +41,7 @@
 #include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 #include "util/try.h"
 #include <algorithm>
@@ -61,13 +62,13 @@ constexpr int32_t kMaxTempNameAttempts = 10000;
 void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener listener) {
 	listener_ = listener;
 	lastError_ = Error::NONE;
-	display->displayLoadingAnimationText("Saving");
+	deluge::base::notify::notice_working("Saving");
 
 	if (auto seam = deluge::gui::load::seams::song_browser_calls().save_song) {
 		existsRequest_ = request;
 		switch (seam(request.filePath, request.mayOverwrite, request.collectingSamples)) {
 		case deluge::gui::load::seams::SongSaveAnswer::Saved:
-			display->removeWorkingAnimation();
+			deluge::base::notify::notice_clear_working();
 			endSave(SongSaveEvent::Writing);
 			endSave(SongSaveEvent::Saved);
 			break;
@@ -75,8 +76,8 @@ void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener 
 			resolveExists(std::expected<bool, deluge::io::Status>(true));
 			break;
 		case deluge::gui::load::seams::SongSaveAnswer::Failed:
-			display->removeLoadingAnimation();
-			display->displayError(Error::WRITE_FAIL);
+			deluge::base::notify::notice_clear_working();
+			deluge::base::notify::notice(Error::WRITE_FAIL);
 			lastError_ = Error::WRITE_FAIL;
 			endSave(SongSaveEvent::Refused);
 			break;
@@ -293,8 +294,8 @@ void SongSaver::runExistsPhase() {
 
 void SongSaver::abandonExists() {
 	collectPhase_ = CollectPhase::NONE;
-	display->removeLoadingAnimation();
-	display->displayError(Error::SD_CARD);
+	deluge::base::notify::notice_clear_working();
+	deluge::base::notify::notice(Error::SD_CARD);
 	lastError_ = Error::SD_CARD;
 	endSave(SongSaveEvent::Refused);
 }
@@ -309,8 +310,8 @@ void SongSaver::resolveExists(const std::expected<bool, deluge::io::Status>& pre
 		// The card did not answer. Writing here would overwrite a file whose absence was never
 		// confirmed -- see existence_policy.h. Write nothing.
 		collectPhase_ = CollectPhase::NONE;
-		display->removeLoadingAnimation();
-		display->displayError(Error::SD_CARD);
+		deluge::base::notify::notice_clear_working();
+		deluge::base::notify::notice(Error::SD_CARD);
 		lastError_ = Error::SD_CARD;
 		endSave(SongSaveEvent::Refused);
 		return;
@@ -338,8 +339,8 @@ void SongSaver::resolveExists(const std::expected<bool, deluge::io::Status>& pre
 	}
 	if (error != Error::NONE) {
 		collectPhase_ = CollectPhase::NONE;
-		display->removeLoadingAnimation();
-		display->displayError(error);
+		deluge::base::notify::notice_clear_working();
+		deluge::base::notify::notice(error);
 		lastError_ = error;
 		endSave(SongSaveEvent::Refused);
 		return;
@@ -400,8 +401,8 @@ void SongSaver::abandonCollection() {
 	// transfers.
 	collectPhase_ = CollectPhase::NONE;
 	transfers_.clear();
-	display->removeLoadingAnimation();
-	display->displayError(Error::UNSPECIFIED);
+	deluge::base::notify::notice_clear_working();
+	deluge::base::notify::notice(Error::UNSPECIFIED);
 	lastError_ = Error::UNSPECIFIED;
 	endSave(SongSaveEvent::Failed);
 }
@@ -622,8 +623,8 @@ void SongSaver::abandonDocument(Error error) {
 	// there. That ordering is the whole reason the temp dance survives this conversion.
 	releaseSongWriter();
 	docPhase_ = DocPhase::NONE;
-	display->removeLoadingAnimation();
-	display->displayError(error);
+	deluge::base::notify::notice_clear_working();
+	deluge::base::notify::notice(error);
 	lastError_ = error;
 	endSave(SongSaveEvent::Failed);
 }
@@ -917,7 +918,7 @@ void SongSaver::runDocFinishPhase() {
 	// file has already been written, so the file's presence proves nothing on its own.
 	++documentSavesCompleted_;
 
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 
 	// `anyErrorMovingTempFiles_` is not surfaced as a popup: nothing displays it, as on `main`.
 	// The name and folder the save was STARTED with, not whatever the browser holds now: the save spans

@@ -22,6 +22,7 @@
 #include "model/sample/sample_recorder.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "util/notify.h"
 
 namespace deluge::recording {
 
@@ -44,7 +45,7 @@ bool setupRecordingToFile(AudioInputChannel newMode, int32_t newNumChannels, Aud
 	SampleRecorder* recorder = AudioEngine::getNewRecorder(newNumChannels, folderID, newMode, false, writeLoopPoints,
 	                                                       kInternalButtonPressLatency, false, nullptr, {false});
 	if (!recorder) {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		return false;
 	}
 
@@ -69,7 +70,7 @@ void releaseRecorder() {
 /// Frees the foreground recorder and takes down the "Working" its end showed.
 void finishRecording() {
 	releaseRecorder();
-	display->removeLoadingAnimation();
+	deluge::base::notify::notice_clear_working();
 }
 
 } // namespace
@@ -95,7 +96,7 @@ void endRecordingSoon(int32_t buttonLatency) {
 
 	// Make sure we don't call the same thing multiple times - I think there's a few scenarios where this could happen
 	if (recorder && recorder->status == RecorderStatus::CAPTURING_DATA) {
-		display->displayLoadingAnimationText("Working");
+		deluge::base::notify::notice_working("Working");
 		recorder->endSyncedRecording(buttonLatency);
 	}
 }

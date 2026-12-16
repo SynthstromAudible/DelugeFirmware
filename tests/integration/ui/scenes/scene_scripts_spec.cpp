@@ -48,9 +48,10 @@
 /// visible in a golden" are two different claims and only the second is worth making. What is
 /// actually in these 34 snapshots:
 ///
-///   * `led Mod0 on` / `led Mod1 on` and both `indicator` lines, in **every** frame -- `ModKnobs`,
+///   * `led Mod0 on` / `led Mod1 on`, `led Clip on` and both `indicator` lines, in **every** frame -- `ModKnobs`,
 ///     and they differ between scripts because the mod target does (`Mod1` and a non-zero lower ring
-///     in `slicer`, whose target is a synth clip; `Mod0` in the audio-clip scripts).
+///     in `slicer`, whose target is a synth clip; `Mod0` in the audio-clip scripts). CLIP is lit because the knobs
+///     are on a clip (`ModKnobs::leds`); with no root view here the other view LEDs are declared off.
 ///   * `led Record on` and `led Play on`, in `audio_clip`'s last three frames -- `GlobalControls`
 ///     (`GlobalControls::leds`, the port of `PlaybackHandler::setLedStates`),
 ///     after the script presses RECORD and PLAY for real. That is reachable in exactly one script
@@ -70,7 +71,7 @@
 /// distinct panels**. Three groups are repeats.
 ///
 ///   * **Eleven**, all the same panel -- `AudioClipScene::render_oled`'s output name (the port of
-///     `View::displayOutputName` in `views/view.cpp`). It is
+///     main's `View::displayOutputName` in `origin/main:src/deluge/gui/views/view.cpp`). It is
 ///     `audio_clip/{idle, end_marker, after_play, after_record, after_length_edit}`,
 ///     `param_popup/{idle, popup_expired}`, `screensaver/{idle, after_wake}` and `count_in/{idle, after_zero}`. Four of
 ///     the five scripts boot onto `AudioClipScene`, and its OLED half does not move for anything those scripts do: the

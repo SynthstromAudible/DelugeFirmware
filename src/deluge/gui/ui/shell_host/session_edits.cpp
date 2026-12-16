@@ -3,6 +3,7 @@
 ///        session view ran for its create, clone, remove, convert, overdub and arrangement-insert gestures, moved here
 ///        so the view and the session scene run one copy.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "project/lane_write_scope.h"
 
@@ -13,10 +14,11 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -47,6 +49,7 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 #include <algorithm>
@@ -61,12 +64,12 @@ namespace deluge::gui::session_model {
 namespace {
 
 [[nodiscard]] std::unexpected<EditRefusal> refuse_with_popup(EditRefusal why, l10n::String text) {
-	display->displayPopup(l10n::get(text));
+	(void)deluge::base::notify::notice_popup(text, 0, false);
 	return std::unexpected{why};
 }
 
 [[nodiscard]] std::unexpected<EditRefusal> out_of_ram() {
-	display->displayError(Error::INSUFFICIENT_RAM);
+	deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 	return std::unexpected{EditRefusal::InsufficientRam};
 }
 
@@ -101,7 +104,7 @@ Error set_preset(InstrumentClip* clip, OutputType type, bool* already_in_song, b
 		return Error::NONE;
 	}
 	if (clip->changeInstrument(stack, instrument, nullptr, InstrumentRemoval::NONE) != Error::NONE) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 	}
 	if (instrument->type == OutputType::KIT) {
 		clip->yScroll = 0;
@@ -131,7 +134,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		const Error error = set_preset(&clip, type, &already_in_song, copy_drums_from_clip, *acquired);
 		if (error != Error::NONE || already_in_song) {
 			if (error != Error::NONE) {
-				display->displayError(error);
+				deluge::base::notify::notice(error);
 			}
 			return false;
 		}
@@ -145,7 +148,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		}
 		if (const Error error = clip.setNonAudioInstrument(static_cast<Instrument*>(clip.output), currentSong);
 		    error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 			return false;
 		}
 	}
@@ -170,7 +173,7 @@ void setup_new_clip(Clip& clip) {
 	clip.wasActiveBefore = false;
 	clip.isPendingOverdub = false;
 	clip.isUnfinishedAutoOverdub = false;
-	clip.armState = ArmState::OFF;
+	clip.setArmState(ArmState::OFF);
 	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeGrid) {
 		clip.setLoopLength(currentSong->getBarLength());
 		clip.activeIfNoSolo = false;
@@ -238,7 +241,7 @@ Clip* grid_clone(Clip& source) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(&source);
 	if (source.clone(stack, false) != Error::NONE) {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		return nullptr;
 	}
 	return static_cast<Clip*>(stack->getTimelineCounter());
@@ -512,40 +515,46 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 	Instrument* const instrument = acquired != nullptr ? currentSong->applyChangeOutputType(old, *acquired)
 	                                                   : currentSong->changeOutputType(old, type);
 	if (instrument != nullptr) {
-		// The held clip has the new instrument now: its name, and the knobs on it.
-		view.displayOutputName(instrument, true, instrument->getActiveClip());
-		view.setActiveModControllableTimelineCounter(instrument->getActiveClip());
+		// The held clip has the new instrument now: its type blinks, and the knobs go on it.
+		shell_host::blink_output_type(instrument->type, instrument->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(instrument->getActiveClip());
 	}
 	redraw_landed();
 }
 
 void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired) {
+	const project::Channel before = shell_host::channel_of(*old);
 	Output* const output = acquired != nullptr
 	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
-	                           : currentSong->navigateThroughPresetsForInstrument(old, offset, sessionClipForLayout());
+	                           : currentSong->navigateThroughPresetsForInstrument(old, offset);
+	// A MIDI or CV track that moved channel blinks its type, and the screen names its new channel.
+	if (acquired == nullptr && output == old && shell_host::channel_of(*old) != before) {
+		shell_host::blink_output_type(old->type, sessionClipForLayout());
+		redraw_landed();
+	}
 	if (output != old) {
-		view.setActiveModControllableTimelineCounter(output->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(output->getActiveClip());
 		redraw_landed();
 	}
 }
 
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired) {
 	(void)grid_create_clip(section, nullptr, source, acquired);
-	display->popupTextTemporary("COPIED");
+	(void)deluge::base::notify::notice_popup("COPIED", 0, false);
 	redraw_landed();
 }
 
 void focus_clip(Clip* clip) {
 	if (clip != nullptr) {
 		currentSong->setCurrentClip(clip);
-		view.setActiveModControllableTimelineCounter(clip);
+		deluge::gui::shell_host::focus_knobs_on(clip);
 		return;
 	}
 	// The knobs leave the clip a press held: a stutter on it ends with the press (legacy's `clipPressEnded`).
 	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		view.endKnobsStutter();
+		deluge::gui::shell_host::end_knobs_stutter();
 	}
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 }
 
 bool record_arrangement() {
@@ -560,14 +569,13 @@ bool record_arrangement() {
 	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
 	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll());
 	    error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock();
 	arrangement.playbackStartedAtPos = follow.start_scroll(); // after playback is set up
 	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-	indicator_leds::blinkLed(IndicatorLED::SESSION_VIEW, 255, 1);
 	return true;
 }
 
@@ -579,7 +587,7 @@ bool end_arrangement_record() {
 	// Before getArrangementRecordPos(), which detaches the cloned clip.
 	currentSong->resumeClipsClonedForArrangementRecording();
 	playbackHandler.recording = RecordingMode::OFF;
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 	playbackHandler.setLedStates();
 	return true;
 }
@@ -759,7 +767,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 			if (instrument_clip->changeInstrument(stack, static_cast<Instrument*>(target_output), nullptr,
 			                                      InstrumentRemoval::NONE)
 			    != Error::NONE) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 			}
 			if (target_output->type == OutputType::KIT) {
 				instrument_clip->yScroll = 0;
@@ -772,7 +780,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 				target_output = output;
 			}
 			else {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
 			}
 		}
 		if (target_output != nullptr && target_output != source->output && target_output->type == OutputType::AUDIO) {
@@ -797,7 +805,7 @@ namespace deluge::gui::shell_host {
 
 void toggle_affect_entire() {
 	currentSong->persistentView.affectEntire = !currentSong->persistentView.affectEntire;
-	view.setActiveModControllableTimelineCounter(currentSong);
+	deluge::gui::shell_host::focus_knobs_on(currentSong);
 }
 
 namespace {
@@ -1013,8 +1021,8 @@ public:
 		// The session view's own convert: the model's edit, then the new clip takes the knobs and its name shows.
 		if (::Clip* clip = clip_for(address)) {
 			if (const auto made = sm::convert_to_audio(*clip); made) {
-				view.setActiveModControllableTimelineCounter(*made);
-				view.displayOutputName((*made)->output, true, *made);
+				deluge::gui::shell_host::focus_knobs_on(*made);
+				shell_host::blink_output_type(OutputType::AUDIO, *made);
 				base::notify::raise(base::notify::Dirty::OutputChanged);
 				gui::ui::ShellRuntime::armTickSoon();
 			}

@@ -22,6 +22,9 @@
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
+
+#include "base/notify/notice_queue.h"
 
 namespace deluge::ui::scenes::menu {
 
@@ -144,6 +147,11 @@ bool select_turn_edits_instrument(const MenuContext& ctx, const MenuState& st) {
 	}
 	const Node* child = selected_child(ctx, st, *node);
 	return child != nullptr && current_item_edits_instrument(ctx, *child);
+}
+
+void cancel_notification() {
+	deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+	overlay::param_popup_scene().cancel();
 }
 
 } // namespace deluge::ui::scenes::menu

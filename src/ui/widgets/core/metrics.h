@@ -105,7 +105,7 @@ constexpr int32_t kHorizontalBoxHeight = 25;
 
 /// @brief Output type/name label baselines (+ visible_top).
 ///
-/// Reproduces `View::drawOutputNameFromDetails`'s `#if OLED_MAIN_HEIGHT_PIXELS == 64` branches as
+/// Reproduces main's `View::drawOutputNameFromDetails`'s `#if OLED_MAIN_HEIGHT_PIXELS == 64` branches as
 /// values rather than a preprocessor fork. Legacy's numbers are all `OLED_MAIN_TOPMOST_PIXEL + n`,
 /// and the frame's origin already carries that term, so `n` is what survives.
 ///

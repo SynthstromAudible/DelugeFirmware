@@ -1087,8 +1087,8 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	}
 	visit_.learn.leds(st_, f, shared_blink);
 
-	// `blinkLed(IndicatorLED::AFFECT_ENTIRE, 255, 1)` while the hold is on an item that uses it; off it, legacy's
-	// `view.setModLedStates()` shows the clip's own state, which an undeclared LED hands back.
+	// `blinkLed(IndicatorLED::AFFECT_ENTIRE, 255, 1)` while the hold is on an item that uses it; off it, the knobs'
+	// declaration (`ModKnobs::leds`) shows the clip's own state.
 	if (holding_affect_entire_ && takes_affect_entire()) {
 		if (std::exchange(affect_entire_blink_restart_, false)) {
 			f.restart(deluge::ui::widgets::core::BlinkRate::Fast);
@@ -1629,7 +1629,7 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 		// `reroot_to_scene_opener_page()` puts a claimed file selector's browser back here at
 		// depth 0, so this is a shipped path, not a hypothetical one.
 		if (on_horizontal_page()) {
-			deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+			cancel_notification();
 		}
 		Result r;
 		r.handled = true;
@@ -1696,6 +1696,7 @@ bool MenuScene::go_up_one_level() {
 		return false; // `SoundEditor::goUpOneLevel`'s depth-0 arm, on the loop's first pass
 	}
 	walk_.ascend(core(), visit_.session);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
 	// `SoundEditor::goUpOneLevel`'s depth-0 arm on a later pass: `ascend()` stepped down to depth 0 and that arm
 	// refused that level too, so it asked for the close. The caller closes the editor itself, so the request is taken
 	// back here.
@@ -1703,8 +1704,9 @@ bool MenuScene::go_up_one_level() {
 }
 
 void MenuScene::enter_submenu(const Node& node) {
-	walk_.descend_to(core(), visit_.session,
-	                 node); // `SoundEditor::enterSubmenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
+	// `SoundEditor::enterSubmenu` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), whose `beginScreen` redraws.
+	walk_.descend_to(core(), visit_.session, node);
+	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled); // the host's press, between the guest's ticks
 }
 
 bool is_automation_item(const Node& item) {

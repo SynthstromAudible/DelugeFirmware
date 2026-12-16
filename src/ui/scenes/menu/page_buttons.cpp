@@ -21,6 +21,7 @@
 #include "ui/scenes/menu/page_buttons.h"
 
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/menu_core.h"
 
 #include "base/notify/notice_queue.h"
 
@@ -113,7 +114,7 @@ std::optional<Result> handle_page_button(MenuCore core, MenuWalk& walk, ValueSes
 						// `switchVisiblePage` cancels the notification unconditionally once past its
 						// own `totalPages <= 1` guard -- `page_switch` returning a
 						// different column already implies that guard passed.
-						deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+						cancel_notification();
 						repaint = true;
 					}
 				}

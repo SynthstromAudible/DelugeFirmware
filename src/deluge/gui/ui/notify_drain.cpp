@@ -22,13 +22,6 @@
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
-// Notice::popup_type is a plain uint8_t whose 0 means "unspecified" -- and today PopupType::NONE
-// happens to be 0 while GENERAL is 1, so a raw cast would turn every default notice into NONE.
-// Map 0 to GENERAL at this boundary.
-static PopupType popup_type_of(const deluge::base::notify::Notice& n) {
-	return n.popup_type ? static_cast<PopupType>(n.popup_type) : PopupType::GENERAL;
-}
-
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
 	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before
@@ -50,6 +43,10 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 	}
+	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact).
+	if (d.has(Dirty::ViewLeds)) {
+		deluge::gui::shell_host::resend_view_leds();
+	}
 }
 
 void drain_notifications() {
@@ -58,13 +55,6 @@ void drain_notifications() {
 	deluge::gui::shell_host::runPendingSongActions();
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
 	apply_drained_facts(d);
-	// The shell keeps its own copy of every fact; a guest asleep when one arrives is woken for it.
-	shellHostUI.wakeForPendingFacts();
-	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it.
-	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && getCurrentUI() == root && dirty().pending(DirtyConsumer::Shell)) {
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
 	if (d.any()) {
 		// The stem export ended: its DONE window, in place of the cancel window if that is up.
 		if (d.has(Dirty::StemExportFinished)) {
@@ -126,10 +116,10 @@ void drain_notifications() {
 		if (count_in > 0) {
 			char buffer[12];
 			intToString(count_in, buffer);
-			display->displayPopup(buffer, 0, true, 255, 2);
+			(void)deluge::base::notify::notice_popup(buffer, 0, true);
 		}
 		else {
-			display->cancelPopup();
+			deluge::base::notify::notice_cancel_popup();
 			// Only clear the count-in mode -- it's the only mode meaningfully set during a count-in.
 			// Must be the masked compare: UI_MODE_RECORD_COUNT_IN is exclusive (45) while
 			// UI_MODE_AUDITIONING is the (1 << 30) flag ORed on top, so during an audition-pad or
@@ -152,77 +142,18 @@ void drain_notifications() {
 		}
 	}
 
-	showQueuedNotices();
-}
-
-void showQueuedNotices() {
-	using namespace deluge::base::notify;
-	// One consumer: while the guest is the current UI its shell shows notices (`Shell::set_owns_notices`), so they are
-	// left on the queue for it.
-	if (getCurrentUI() == &shellHostUI) {
-		return;
+	// With no UI current (a song swap) nothing ticks the shell, and no scene may read the song; its notices still show,
+	// as legacy's display kept compositing its popups.
+	if (uiStackEmpty()) {
+		deluge::gui::ui::shellRuntime().showNoticesWithNoUI();
 	}
-	Notice n;
-	while (notices().pop(n)) {
-		switch (n.kind) {
-		case Notice::Kind::Error:
-			display->displayError(error_of(n));
-			break;
-		case Notice::Kind::Text: {
-			// `numFlashes` is the one non-7SEG parameter of displayPopup(): OLED::displayPopup() passes
-			// `!numFlashes` as `persistent`, so 0 means "stays until something removes it" (the count-in
-			// popup above uses exactly that). Severity::Warn is how a notice asks for it; everything
-			// else keeps the default of 3.
-			const int8_t flashes = (n.severity == Notice::Severity::Warn) ? 0 : 3;
-			if (n.string_id) {
-				display->displayPopup(deluge::l10n::get(string_of(n)), flashes, false, 255, 1, popup_type_of(n));
-			}
-			else {
-				display->displayPopup(n.text, flashes, false, 255, 1, popup_type_of(n));
-			}
-			break;
-		}
-		case Notice::Kind::Console:
-			display->consoleText(n.string_id ? deluge::l10n::get(string_of(n)) : n.text);
-			break;
-		case Notice::Kind::Working:
-			display->displayLoadingAnimationText(n.text);
-			break;
-		case Notice::Kind::ClearWorking:
-			removeNoticeWorking();
-			break;
-		case Notice::Kind::CancelPopup:
-			cancelNoticePopup();
-			break;
-		case Notice::Kind::Notification:
-			showNoticeNotification(n.notification_title(), n.notification_value());
-			break;
-		case Notice::Kind::CancelNotification:
-			cancelNoticeNotification();
-			break;
-		}
-	}
-}
-
-void showNoticeNotification(const char* title, const char* value) {
-	// `HorizontalMenu::displayNotification`'s own call (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-	display->displayNotification(title, value);
-}
-
-void cancelNoticePopup() {
-	display->cancelPopup();
-}
-
-void removeNoticeWorking() {
-	// Display::removeLoadingAnimation() is removeWorkingAnimation() on the only implementation there is (oled.h), so
-	// one call clears both spellings.
-	display->removeWorkingAnimation();
-}
-
-void cancelNoticeNotification() {
-	// `HorizontalMenu::switchVisiblePage`/`endSession`'s own guarded cancel
-	// (`origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
-	if (display->hasPopupOfType(PopupType::NOTIFICATION)) {
-		display->cancelPopup();
+	// The shell keeps its own copy of every fact and shows every notice; a guest asleep when one arrives is woken for
+	// it, after this pass's own raises above.
+	shellHostUI.wakeForPendingFacts();
+	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
+	// turn's popup shows.
+	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
+	    root != nullptr && getCurrentUI() == root && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0)) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }

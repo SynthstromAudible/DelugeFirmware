@@ -54,6 +54,7 @@
 #include "util/audio_format_helpers.h"
 #include "util/c_string.h"
 #include "util/exceptions.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <bit>
@@ -298,7 +299,7 @@ public:
 
 	bool paste_automation(bind::ClipWindow window, uint8_t mod_encoder) override {
 		if (!knob_.holds()) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_PASTE, 0, false);
 			return false;
 		}
 		if (window.end == window.start) {
@@ -309,11 +310,11 @@ public:
 		// A page past the clip's end, or its kit row's, which a longer row lets the grid scroll to, has nothing of the
 		// automation to paste onto (#5425's f751ab258)
 		if (address && window.start >= automation::effective_length(*address, automation::lane_shown(*address))) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION, 0, false);
 			return false;
 		}
 		if (!address || !paste_lane(knob_, *address, window.start, window.end, edits::SetParamValue::Resolve::WRITE)) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CANT_PASTE_AUTOMATION, 0, false);
 			return false;
 		}
 		pasted_automation();
@@ -343,15 +344,15 @@ public:
 			copy_rows(*clip, window, selected_drum_only);
 		} catch (deluge::exception&) {
 			notes_.rows.clear();
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return false;
 		}
 		if (writer != nullptr) {
 			write_pattern_file(*writer, notes_);
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_PATTERN_SAVED, 0, false);
 		}
 		else {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NOTES_COPIED));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NOTES_COPIED, 0, false);
 		}
 		return true;
 	}
@@ -373,7 +374,7 @@ public:
 							std::string version;
 							reader.readTagOrAttributeValueString(version);
 							if (version != kPatternFileVersion) {
-								display->displayError(Error::INVALID_PATTERN_VERSION);
+								deluge::base::notify::notice(Error::INVALID_PATTERN_VERSION);
 								return Error::INVALID_PATTERN_VERSION;
 							}
 						}
@@ -394,7 +395,7 @@ public:
 			}
 		} catch (deluge::exception&) {
 			notes_.rows.clear();
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return Error::INSUFFICIENT_RAM;
 		}
 		(void)paste(window, paste_as, true);
@@ -584,7 +585,7 @@ private:
 		}
 		else {
 			actionLogger.closeAction(ActionType::PATTERN_PASTE);
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NOTES_PASTED));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NOTES_PASTED, 0, false);
 		}
 		return true;
 	}
@@ -616,12 +617,12 @@ private:
 		currentSong->getNoteLengthName(from, copied_zoom, "-notes", true);
 		currentSong->getNoteLengthName(to, zoom, "-notes", true);
 		snprintf(buffer, sizeof(buffer), "%s -> %s", from.data(), to.data());
-		display->displayPopup(buffer, 5);
+		(void)deluge::base::notify::notice_popup(buffer, 0, false);
 	}
 
 	/// @brief The paste ran out of memory: said so, and the paste stops where it got to.
 	static bool out_of_memory() {
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		return false;
 	}
 
@@ -632,11 +633,11 @@ private:
 			::deluge::automation::copy(*lane, start, end, &into.copied(), bridge::isCableCollection(lane->collection),
 			                           ::deluge::automation::loop_length_of(*lane));
 			if (into.holds()) {
-				display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED));
+				(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_AUTOMATION_COPIED, 0, false);
 				return true;
 			}
 		}
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_NO_AUTOMATION_TO_COPY, 0, false);
 		return false;
 	}
 
@@ -651,7 +652,7 @@ private:
 
 	/// @brief The popup after an automation paste, and a playing song's automation re-read.
 	static void pasted_automation() {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_AUTOMATION_PASTED));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_AUTOMATION_PASTED, 0, false);
 		if (playbackHandler.isEitherClockActive()) {
 			currentPlaybackMode->reversionDone();
 		}

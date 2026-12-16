@@ -15,11 +15,11 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -43,7 +43,9 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <cstdint>
 #include <optional>
@@ -115,7 +117,8 @@ public:
 	void learn_mute_pad(project::RowAddress row, bool on) override {
 		// A kit row's mute is its drum's; a melodic row's mute pad learns nothing
 		if (::NoteRow* kit_row = current_kit_row(row)) {
-			view.noteRowMuteMidiLearnPadPressed(on, kit_row);
+			deluge::gui::ui::sharedMidiLearn().thing_pressed(
+			    deluge::ui::scenes::services::LearnTarget::note_row_mute(kit_row->drum->id()), on);
 		}
 	}
 
@@ -126,11 +129,16 @@ public:
 		}
 		// A kit learns the row's drum, which a row the clip does not hold has none of; a melodic clip learns its
 		// instrument whatever the row
+		using deluge::ui::scenes::services::LearnTarget;
 		if (clip->output->type != OutputType::KIT) {
-			view.instrumentMidiLearnPadPressed(on, static_cast<::MelodicInstrument*>(clip->output));
+			if (const std::optional<uint32_t> id = clip->output->id()) {
+				deluge::gui::ui::sharedMidiLearn().thing_pressed(LearnTarget::instrument_input(*id), on);
+			}
 		}
 		else if (::NoteRow* kit_row = current_kit_row(row)) {
-			view.drumMidiLearnPadPressed(on, kit_row->drum, static_cast<::Kit*>(clip->output));
+			if (const std::optional<uint32_t> id = kit_row->drum->id()) {
+				deluge::gui::ui::sharedMidiLearn().thing_pressed(LearnTarget::drum_input(*id), on);
+			}
 		}
 	}
 
@@ -143,15 +151,13 @@ public:
 		enterUIMode(UI_MODE_QUANTIZE);
 	}
 
-	void stop_quantize(project::ClipAddress clip) override {
+	bool stop_quantize(project::ClipAddress clip) override {
 		// Quantize stays while another audition is held
 		if (current_clip_at(clip) == nullptr || deluge::gui::ui::note_edit::auditioned_count() != 0) {
-			return;
-		}
-		if (display->hasPopupOfType(PopupType::QUANTIZE)) {
-			display->cancelPopup();
+			return false;
 		}
 		exitUIMode(UI_MODE_QUANTIZE);
+		return true;
 	}
 
 	bool open_note_editor(project::ClipAddress clip) override {
@@ -200,7 +206,7 @@ public:
 			return false;
 		}
 		if (current->loopLength() > (kMaxSequenceLength >> 1)) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED, 0, false);
 			return false;
 		}
 		// One step, stamped with the zoom and scroll the doubled clip is shown at
@@ -211,7 +217,7 @@ public:
 		    ctx, edit, edits::StepOpening{.type = ActionType::CLIP_MULTIPLY, .addition = ActionAddition::NOT_ALLOWED},
 		    &step);
 		if (error != Error::NONE) {
-			display->displayError(error);
+			deluge::base::notify::notice(error);
 			return false;
 		}
 		(void)instrumentClipZoomToMax(false);
@@ -220,7 +226,7 @@ public:
 			step->xScrollClip[AFTER] = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
 		}
 		instrumentClipDisplayZoomLevel();
-		display->consoleText("Clip multiplied");
+		deluge::base::notify::notice("Clip multiplied", deluge::base::notify::Notice::Kind::Console);
 		return true;
 	}
 };
@@ -261,8 +267,8 @@ void learn_audition_pad(project::RowAddress row, bool on) {
 	commands().learn_audition_pad(row, on);
 }
 
-void stop_quantize(project::ClipAddress clip) {
-	commands().stop_quantize(clip);
+bool stop_quantize(project::ClipAddress clip) {
+	return commands().stop_quantize(clip);
 }
 
 bool double_clip_length(project::ClipAddress clip) {

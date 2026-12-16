@@ -84,8 +84,6 @@ public:
 	virtual void auditions_cancelled() = 0;
 	/// @brief The sidebar pads of rows @p rows (bit `y`) drawn again, whichever view shows them.
 	virtual void render_sidebar(uint32_t rows) = 0;
-	/// @brief Notices a reaction queued (a cleared selection's popup cancel) shown.
-	virtual void flush_notices() = 0;
 	/// @brief SESSION's LED alerted: another clip of the instrument plays.
 	virtual void alert_session() = 0;
 };

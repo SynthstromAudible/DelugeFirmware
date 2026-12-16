@@ -23,7 +23,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -107,6 +106,7 @@
 #include "project/codec.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "project/param_codec.h"
@@ -417,6 +417,7 @@ Song::~Song() {
 #include "modulation/params/lane_publication.h"
 #include "project/baselines.h"
 #include "project/param_layers.h"
+#include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 
 namespace {
@@ -609,7 +610,7 @@ bool Song::ensureAtLeastOneSessionClip() {
 	// A Song must have a Clip and an Instrument, and there's no recovering from running out of RAM this early
 	const auto outOfRam = [] [[noreturn]] {
 		// NOTIFY-DEFERRED: fatal path, never returns to the tick
-		display->displayError(Error::INSUFFICIENT_RAM);
+		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		while (1) {}
 	};
 
@@ -2676,7 +2677,7 @@ void Song::deleteSoundsWhichWontSound() {
 	for (ClipIterator it = allClips.begin(); it != allClips.end();) {
 		Clip* clip = *it;
 
-		if (!clip->isActiveOnOutput() && !view.knobsOnClip(*this, *clip)) {
+		if (!clip->isActiveOnOutput() && !deluge::project::edit_keep_alive().keeps_clip(clip->id())) {
 			// Arranger instances may still reference this Clip - remove them so they don't dangle (E455)
 			clip->output->deleteAnyInstancesOfClip(*this, clip);
 			it.deleteClip(InstrumentRemoval::NONE);
@@ -3485,7 +3486,7 @@ void Song::deleteClipObject(Clip* clip, bool songBeingDestroyedToo, InstrumentRe
 	}
 }
 
-int32_t Song::getMaxMIDIChannelSuffix(int32_t channel) {
+int32_t Song::getMaxMIDIChannelSuffix(int32_t channel, const Output* ignoring) {
 	if (channel >= 16) {
 		return -1; // MPE zones - just don't do freakin suffixes?
 	}
@@ -3496,7 +3497,7 @@ int32_t Song::getMaxMIDIChannelSuffix(int32_t channel) {
 	int32_t maxSuffix = -2;
 
 	for (Output* output = live.media.first_output; output; output = output->next) {
-		if (output->type == OutputType::MIDI_OUT) {
+		if (output->type == OutputType::MIDI_OUT && output != ignoring) {
 			MIDIInstrument* instrument = (MIDIInstrument*)output;
 			if (instrument->getChannel() == channel) {
 				int32_t suffix = instrument->channelSuffix;
@@ -3554,7 +3555,7 @@ void Song::turnSoloingIntoJustPlaying(bool getRidOfArmingToo) {
 				Clip* loopable = live.clips.session_clips[l];
 				if (loopable->launchStyle() == LaunchStyle::DEFAULT
 				    && currentSong->project.arrangement.sections[loopable->section()].num_repetitions != -2) {
-					loopable->armState = ArmState::OFF;
+					loopable->setArmState(ArmState::OFF);
 				}
 			}
 		}
@@ -3571,7 +3572,7 @@ void Song::turnSoloingIntoJustPlaying(bool getRidOfArmingToo) {
 
 		if (getRidOfArmingToo) {
 			if (clip->launchStyle() != LaunchStyle::FILL && clip->launchStyle() != LaunchStyle::ONCE) {
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 			}
 		}
 	}
@@ -3748,7 +3749,7 @@ void Song::replaceInstrument(Instrument* oldOutput, Instrument* newOutput, bool 
 		if (thisOutput == newOutput) {
 			// NOTIFY-DEFERRED: FREEZE_WITH_ERROR() on the next line never returns to the UI tick, so a
 			// queued cancel would never drain.
-			display->cancelPopup();
+			deluge::base::notify::notice_cancel_popup();
 			FREEZE_WITH_ERROR("i009");
 		}
 	}
@@ -4339,12 +4340,13 @@ bool Song::doesNonAudioSlotHaveActiveClipInSession(OutputType outputType, int32_
 }
 
 // This is for non-audio Instruments only, so no name is relevant
-bool Song::doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot) {
+bool Song::doesNonAudioSlotHaveClipInSession(OutputType outputType, int32_t slot, int32_t subSlot,
+                                             const Output* ignoring) {
 
 	// For each Clip in session
 	for (Clip* clip : AllClips::inSession(this)) {
 
-		if (clip->type == ClipType::INSTRUMENT) {
+		if (clip->type == ClipType::INSTRUMENT && clip->output != ignoring) {
 
 			Instrument* instrument = (Instrument*)clip->output;
 
@@ -4996,7 +4998,7 @@ void Song::setParamsInAutomationMode(bool newState) {
 		}
 	}
 
-	view.notifyParamAutomationOccurred(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
+	deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey{deluge::project::OwnerId::song()}, true);
 }
 
 // returns true if the whole instrument should be replaced, and not just the instrument for the given clip
@@ -5032,7 +5034,7 @@ bool Song::shouldOldOutputBeReplaced(Clip* clip, Availability* availabilityRequi
 	}
 }
 
-Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset, Clip* displayClip) {
+Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // a preset step: the records take what it reads
 	if (output->type == OutputType::AUDIO) {
@@ -5136,8 +5138,6 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
 			                               deluge::serialization::Value::makeNumber(newChannelSuffix));
 		}
-
-		view.displayOutputName(oldNonAudioInstrument, true, displayClip);
 	}
 
 	// A Kit or Synth: acquired by InstrumentLoad, and applied by applyNavigateThroughPresets().
@@ -5170,8 +5170,7 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 	if (acquired.alreadyInSong) {
 		// The walk passes instruments already in the song over until its second wrap, and then takes one. There is
 		// nothing to swap, and replaceInstrument() freezes (i009) on an Instrument already in its output list, so the
-		// turn stays where it is, as a walk that found nowhere to go does, with the old instrument's name redrawn.
-		view.displayOutputName(oldInstrument, false);
+		// turn stays where it is, as a walk that found nowhere to go does.
 		return removeWorkingAnimationAndGetOut();
 	}
 	Instrument* newInstrument = acquired.instrument;
@@ -5811,7 +5810,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			}
 			if (deluge::memory::onRenderTier()) {
 				// The render may neither write the lists nor free a clip: the next commit removes it
-				clip->armState = ArmState::OFF;
+				clip->setArmState(ArmState::OFF);
 				(void)deluge::channel::note_dropped_clip(*clip); // with no room it stays, disarmed, for a later discard
 			}
 			else {
@@ -5825,7 +5824,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 		}
 		// this isn't actually deleting, but it is clearing a pending overdub which is what matters for the caller
 		else if (clip->armState == ArmState::ON_TO_RECORD) {
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 			anyDeleted = true;
 		}
 	}
@@ -5836,7 +5835,7 @@ bool Song::deletePendingOverdubs(Output* onlyWithOutput, int32_t* originalClipIn
 			continue;
 		}
 		if (deluge::memory::onRenderTier()) {
-			clip->armState = ArmState::OFF;
+			clip->setArmState(ArmState::OFF);
 			(void)deluge::channel::note_dropped_clip(*clip);
 		}
 		else if (deluge::channel::drop_made_clip(*clip)) {
@@ -6481,7 +6480,7 @@ void Song::updateBPMFromAutomation() {
 void Song::changeThresholdRecordingMode(int8_t offset) {
 	// have we displayed the current threshold recording mode?
 	// if yes, allow user to edit threshold recording mode
-	if (display->hasPopupOfType(PopupType::THRESHOLD_RECORDING_MODE)) {
+	if (thresholdRecordingModePopupUp()) {
 		int8_t newThresholdRecordingMode = util::to_underlying(currentSong->thresholdRecordingMode);
 		if (offset < 0) {
 			newThresholdRecordingMode = std::clamp(int8_t(newThresholdRecordingMode + offset),
@@ -6523,7 +6522,12 @@ void Song::displayThresholdRecordingMode() {
 		break;
 	}
 
-	display->popupText(popupMsg.c_str(), PopupType::THRESHOLD_RECORDING_MODE);
+	threshold_popup_ = deluge::base::notify::notice_popup(
+	    popupMsg.c_str(), static_cast<uint8_t>(PopupType::THRESHOLD_RECORDING_MODE), true);
+}
+
+bool Song::thresholdRecordingModePopupUp() const {
+	return deluge::base::notify::popup_up(threshold_popup_);
 }
 
 //    for (Output* output = firstOutput; output; output = output->next) {

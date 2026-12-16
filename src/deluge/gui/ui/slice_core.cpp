@@ -44,6 +44,7 @@
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include <algorithm>
 #include <cstring>
 #include <iterator>
@@ -172,7 +173,7 @@ void SliceCore::tick_audition() {
 			give_ups_++;
 		}
 		if (outcome->reason == Reason::Stalled || outcome->reason == Reason::CardUnusable) {
-			display->displayError(Error::SD_CARD);
+			deluge::base::notify::notice(Error::SD_CARD);
 		}
 		// The press pointed the first drum at the file: its record says so, landed or not.
 		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->drum_at(0)), 0);

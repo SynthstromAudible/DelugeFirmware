@@ -188,3 +188,25 @@ private:
 };
 
 extern MidiFollow midiFollow;
+
+class ParamCollection;
+namespace deluge::bridge {
+struct LaneTarget;
+}
+
+/// MIDI follow's feedback to a controller, for the param a write or a played change moved.
+namespace deluge::midi::follow {
+
+/// @brief [interaction] Send the feedback for one param, or for every followed param when @p collection is null; only
+///        while feedback is on and the knobs are on a clip (a song param sends none).
+/// @param collection The param's set; null for every followed param.
+/// @param param_id The param, in @p collection.
+/// @param knob_pos Its knob position (-64 to 64).
+/// @param is_automation The all-params form is for played automation (only automated params are sent).
+void send_feedback(ParamCollection* collection = nullptr, int32_t param_id = 0, int32_t knob_pos = kNoSelection,
+                   bool is_automation = false);
+
+/// @brief [interaction] The feedback for the param of @p lane at @p knob_pos; for every param when the lane holds none.
+void send_feedback(const deluge::bridge::LaneTarget& lane, int32_t knob_pos);
+
+} // namespace deluge::midi::follow

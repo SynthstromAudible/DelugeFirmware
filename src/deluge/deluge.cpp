@@ -16,6 +16,7 @@
  */
 
 #include "deluge.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
@@ -34,7 +35,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -57,6 +57,7 @@
 #include "libdeluge/app.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/lane_write_hooks.h"
+#include "project/edit_keep_alive.h"
 #include <printf/printf.h> // IWYU pragma: keep this over rides printf with a non allocating version
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
@@ -104,12 +105,12 @@
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_notification_sink.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/notices.h"
 
 namespace encoders = deluge::hid::encoders;
 
@@ -714,10 +715,9 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Install the slicer's host: `SlicerScene`'s slices, performed with `SliceCore`.
 	deluge::gui::ui::wireShellSliceOps();
 
-	// Install the notification sink: the shell's `Notice::Kind::Notification` consumer, pointed at
-	// the same `display->displayNotification` call legacy's `drain_notifications` makes for that
-	// kind, so whichever of the two pops a horizontal-menu notification, legacy's popup slot holds it.
-	deluge::gui::ui::wireShellNotificationSink();
+	// Legacy's display still draws a track swap's messages, in the one slot the shell's popups share, and runs its own
+	// display timer: a cancel the shell drains takes both down too.
+	deluge::ui::shell::set_legacy_popup_cancel([] { display->cancelPopup(); });
 
 	// Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's.
 	deluge::gui::ui::wireShellClipCloneViews();
@@ -810,7 +810,8 @@ void deleteOldSongBeforeLoadingNew() {
 	// song's audio outputs (AudioOutput::cutAllSound()), which that let-go does not touch.
 	AudioEngine::killAllVoices(true);
 
-	view.releaseActiveModControllable();
+	deluge::project::edit_keep_alive().forget_all();
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
 
 	// The old song's stutter ends and its tape goes back before the song is let go.
 	if (currentSong != nullptr) {

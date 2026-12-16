@@ -37,6 +37,7 @@
 #include <string>
 
 class Instrument;
+class InstrumentClip;
 class MIDIInstrument;
 class SoundDrum;
 
@@ -223,6 +224,10 @@ public:
 	/// @brief Whether an acquisition is in flight or queued.
 	[[nodiscard]] bool acquisitionInFlight() const;
 
+	/// @brief The preset a navigation of @p clip landed on while it loads, for the screen to name; none when no
+	///        navigation of that clip has landed and is still loading.
+	[[nodiscard]] const AcquireSnapshot* walk_candidate(const InstrumentClip* clip) const;
+
 	/// @name Counts for the preset-load gate.
 	/// @{
 	/// @brief Preset documents (and device definitions) staged.
@@ -291,8 +296,11 @@ private:
 	[[nodiscard]] OutputType outputTypeToParse() const;
 	/// @brief Begin one sample load over @p instrument, counting it.
 	void beginSampleLoad(Instrument& instrument);
-	/// @brief Show the name a navigate's walk landed on, before its preset loads.
-	void echoNavigation() const;
+	/// @brief Show the name a navigate's walk landed on, before its preset loads: its type blinks when the gesture
+	///        asked, and a clip's screen names it (walk_candidate) until the load ends.
+	void echoNavigation();
+	/// @brief The clip's screen redrawn for a change of its candidate name, when it is the screen showing.
+	void raiseUnderRoot();
 	/// @brief Ask for the job's next run for whatever the load waits on: at once when a walk is armed but not yet
 	///        ticked, otherwise the soonest of the walk's directory open, the staging's next run
 	///        (StorageManager::stagingNextRunUs()) and the sample load's next tick. An idle load asks for none.
@@ -352,6 +360,7 @@ private:
 	ConfirmPreset confirm_{};
 	deluge::storage::AcquireWalkSpec walkOut_{}; ///< What the walk out reads; written only while no walk is out.
 	AcquireSnapshot walked_{};                   ///< What it found; read only once it has ended.
+	bool echoed_ = false;                        ///< A navigation landed on @ref walked_ and the screen names it.
 	/// Where the last navigate's walk landed, for a turn made behind it to move on from by all its detents (main's
 	/// pending detents). Taken by the next request to start; dropped when the turn is delivered with none queued, fails
 	/// or is cancelled, after which main's pile arrives as a turn of its own.

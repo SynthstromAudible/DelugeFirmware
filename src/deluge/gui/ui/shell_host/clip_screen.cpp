@@ -3,18 +3,20 @@
 ///        `InstrumentClipMinder::buttonAction` and `selectEncoderAction`, which call them too, so the keyboard scene
 ///        and the legacy clip screens run one copy.
 
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -36,6 +38,7 @@
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <string>
 
@@ -62,7 +65,7 @@ InstrumentClip* instrument_clip_at(project::ClipAddress address) {
 bool no_drum_for_pattern() {
 	if (getCurrentOutputType() == OutputType::KIT && !getRootUI()->getAffectEntire()
 	    && (getCurrentKit() == nullptr || getCurrentKit()->selected_drum() == nullptr)) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_PATTERN_NODRUM));
+		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_PATTERN_NODRUM, 0, false);
 		return true;
 	}
 	return false;
@@ -153,15 +156,13 @@ public:
 		(void)deluge::edits::apply(
 		    ctx, edit,
 		    deluge::edits::StepOpening{.type = ActionType::CLIP_CLEAR, .addition = ActionAddition::NOT_ALLOWED});
-		display->displayPopup(l10n::get(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
-		                                                              : l10n::String::STRING_FOR_CLIP_CLEARED));
+		(void)deluge::base::notify::notice_popup(FlashStorage::automationClear ? l10n::String::STRING_FOR_NOTES_CLEARED
+		                                                                       : l10n::String::STRING_FOR_CLIP_CLEARED,
+		                                         0, false);
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
-	void navigate_presets(int8_t offset) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		view.navigateThroughPresetsForInstrumentClip(offset, currentSong->setupModelStackWithCurrentClip(memory));
-	}
+	void navigate_presets(int8_t offset) override { navigate_presets_for_clip(offset, *getCurrentInstrumentClip()); }
 
 	[[nodiscard]] bool selecting_midi_cc() const override { return currentUIMode == UI_MODE_SELECTING_MIDI_CC; }
 
@@ -174,7 +175,7 @@ public:
 		int32_t new_cc = 0;
 		if (!select_held) {
 			new_cc = instrument->changeControlNumberForModKnob(offset, knob, instrument->modKnobMode);
-			view.setKnobIndicatorLevels();
+			deluge::gui::ui::root_knobs::refresh_indicators();
 		}
 		else {
 			const std::optional<int32_t> moved = deluge::edits::moveModKnobCCFor(
@@ -182,7 +183,8 @@ public:
 			    static_cast<uint8_t>(instrument->modKnobMode * kNumPhysicalModKnobs + knob), offset);
 			new_cc = moved.value_or(-1);
 			if (new_cc == -1) {
-				display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS));
+				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_NO_FURTHER_UNUSED_MIDI_PARAMS, 0,
+				                                         false);
 				return;
 			}
 		}
@@ -197,6 +199,13 @@ public:
 			return {};
 		}
 		Output& output = *clip->output;
+		// A navigation that landed and is still loading names the preset it landed on, with no section line.
+		if (const AcquireSnapshot* candidate = instrumentLoad.walk_candidate(clip)) {
+			type_ = getOutputTypeName(output.type, 0);
+			name_ = candidate->existing != nullptr ? output_display_name(*candidate->existing) : candidate->name;
+			info_.clear();
+			return {.type_text = type_, .name = name_, .info = info_};
+		}
 		const int32_t channel = output.type == OutputType::MIDI_OUT || output.type == OutputType::CV
 		                            ? static_cast<NonAudioInstrument&>(output).getChannel()
 		                            : 0;

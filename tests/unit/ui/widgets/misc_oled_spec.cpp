@@ -26,7 +26,7 @@ namespace uitest = deluge::ui::test;
 // The four "everything else" OLED widgets, pinned the same three ways the other ui specs use.
 //
 // Byte for byte against legacy where legacy exists: `namespace legacy` below re-transcribes
-// `View::drawOutputNameFromDetails`' drawing half and `OLED::renderEmulated7Seg` (as
+// main's `View::drawOutputNameFromDetails`' drawing half and `OLED::renderEmulated7Seg` (as
 // `git show 6a4ccefbc^:src/deluge/hid/display/oled.cpp` has it) against the raw gfx
 // `Canvas` in canvas-absolute coordinates, with every magic number spelled as a literal (3/12 and
 // 17/30 for the two y pairs, 6/9 and 9/10 for the two faces, 33 and 17 for the digit pitch and
@@ -59,7 +59,7 @@ namespace {
 
 namespace legacy {
 
-/// `View::drawOutputNameFromDetails`, drawing half only, with `height_pixels` and `topmost`
+/// main's `View::drawOutputNameFromDetails`, drawing half only, with `height_pixels` and `topmost`
 /// standing in for the two macros.
 void drawOutputNameFromDetails(Canvas& canvas, const char* outputTypeText, const char* nameToDraw, int32_t width_pixels,
                                int32_t height_pixels, int32_t topmost) {

@@ -2,6 +2,8 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
@@ -15,7 +17,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -65,7 +66,7 @@ public:
 	void next_audio_output(int8_t direction) override {
 		::Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::AUDIO) {
-			view.navigateThroughAudioOutputsForAudioClip(direction, static_cast<AudioClip*>(clip));
+			navigate_audio_outputs(direction, *static_cast<AudioClip*>(clip));
 		}
 	}
 
@@ -222,7 +223,7 @@ void updateCompressorLeds() {
 		return;
 	}
 	// The compressor view is the song's: the meter is the master compressor's.
-	if (view.knobMode() == 4 && view.knobComp().editing) { // upper
+	if (deluge::gui::shell_host::knob_mode() == 4 && deluge::gui::shell_host::knob_comp().editing) { // upper
 		counter = (counter + 1) % 5;
 		if (counter == 0) {
 			indicator_leds::setMeterLevel(1,
@@ -264,7 +265,7 @@ void arranger_to_session_holding(deluge::project::ClipAddress address, uint8_t x
 	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows && index >= 0) {
 		deluge::ui::scenes::session::session_scene().take_held_clip(address, x, y, row);
 	}
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 void arranger_into_clip(deluge::project::ClipAddress address, uint8_t x, uint8_t y, int32_t instance_start) {

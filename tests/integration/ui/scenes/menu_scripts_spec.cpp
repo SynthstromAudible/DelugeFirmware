@@ -166,7 +166,6 @@
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "support/menu_engine.h"
-#include "support/no_notification_sink.h"
 #include "support/song_fixture.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project
@@ -655,8 +654,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 	});
 
 	it("Submenu (horizontal): nodes::lpf renders and edits its focused column through the real Shell", _ {
-		// The script reads the shell's own banner, not the guest's.
-		const spec::NoNotificationSink no_sink;
 		// The select turn edits the focused column and never moves focus (`HorizontalMenu::selectEncoderAction`,
 		// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`); KIT focuses column 1 directly (`buttonAction`'s
 		// `select_map`); the gold knob does not touch the menu at all, falling through to the real (unseeded)

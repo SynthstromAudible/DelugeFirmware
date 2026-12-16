@@ -3,13 +3,13 @@
 ///        id, each through the instance Edits and filed as one undo step as `main` files the arranger's gesture, with
 ///        the arrangement's playback told of every span an edit changes.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
@@ -35,6 +35,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <expected>
@@ -56,7 +57,7 @@ constexpr edits::StepOpening kHeldInstanceStep{.type = ActionType::CLIP_INSTANCE
 
 /// @return The refusal for an edit that failed with @p error, after its error is shown.
 [[nodiscard]] std::unexpected<EditRefusal> refuse_error(Error error) {
-	display->displayError(error);
+	deluge::base::notify::notice(error);
 	return std::unexpected{error == Error::INSUFFICIENT_RAM ? EditRefusal::InsufficientRam : EditRefusal::NothingThere};
 }
 
@@ -412,8 +413,8 @@ public:
 		}
 		::Clip* const clip = instance->clip;
 		if (clip == nullptr) {
-			display->displayPopup(
-			    l10n::get(l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION));
+			(void)deluge::base::notify::notice_popup(
+			    l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION, 0, false);
 			return std::unexpected{EditRefusal::NothingThere};
 		}
 		auto& view = currentSong->persistentView;
@@ -500,7 +501,7 @@ public:
 			currentSong->setCurrentClip(instance->clip);
 		}
 		// After the clip is current, so MIDI follow's feedback names the instance's clip
-		view.setActiveModControllableTimelineCounter(instance->clip);
+		deluge::gui::shell_host::focus_knobs_on(instance->clip);
 	}
 
 	void end_hold() override { actionLogger.closeAction(ActionType::CLIP_INSTANCE_EDIT); }

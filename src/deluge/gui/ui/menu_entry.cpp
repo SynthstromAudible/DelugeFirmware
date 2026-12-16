@@ -16,6 +16,7 @@
  */
 
 #include "util/menu_entry.h"
+#include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/colour/colour.h"
 #include "gui/l10n/l10n.h"
@@ -32,7 +33,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -51,6 +51,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 #include <cstddef>
@@ -66,7 +67,7 @@
 // clang-format off
 /// | # | site | what node it wants, and how it says so today | mapped to |
 /// |---|---|---|---|
-/// | 1 | `gui/views/view.cpp` `View::buttonAction` | `soundEditor.setup()` with SHIFT held, so `setup()`'s three view tests (in `SoundEditor::setup`) are all false and the root is `settingsRootMenu` | `MenuContext::Root::Settings`, i.e. all four UI arguments false. The same reading, for the same arm, that `services::GlobalControls::handle_settings_menu` already made (`services::GlobalControls::handle_settings_menu`) |
+/// | 1 | `origin/main:src/deluge/gui/views/view.cpp` `View::buttonAction` | `soundEditor.setup()` with SHIFT held, so `setup()`'s three view tests (in `SoundEditor::setup`) are all false and the root is `settingsRootMenu` | `MenuContext::Root::Settings`, i.e. all four UI arguments false. The same reading, for the same arm, that `services::GlobalControls::handle_settings_menu` already made (`services::GlobalControls::handle_settings_menu`) |
 /// | 2 | `origin/main:src/deluge/gui/views/session_view.cpp` `SessionView::buttonAction` | `soundEditor.setup()` with no shift from the session view -> `soundEditorRootMenuSongView` (`SoundEditor::setup`) | `Root::Song`; `sessionViewRoot` true, which is the *only* thing two items in that root read (`MenuContext::is_session_view`) |
 /// | 3 | `origin/main:src/deluge/gui/views/arranger_view.cpp` `ArrangerView::buttonAction` | the same call from the arranger -> the same `soundEditorRootMenuSongView` | `Root::Song`, `sessionViewRoot` **false** |
 /// | 4 | `origin/main:src/deluge/gui/views/performance_view.cpp` `PerformanceView::buttonAction` | `soundEditor.setup(nullptr, &soundEditorRootMenuPerformanceView)` -- an explicitly named root | `Root::Performance`, which `context_for` picks from `performance_view`. Named by fact rather than by pointer, and they agree because this arm is `SELECT_ENC && !shift` inside `PerformanceView` |
@@ -152,7 +153,7 @@ void clearKitAffectEntireForNoteMode(menu::MenuContext& ctx, Clip* clip) {
 	// (`ui/scenes/menu/bindings.cpp`) would still read `true` and the note-row editor would keep
 	// editing the kit's own `sequenceDirectionMode` instead of the selected drum's row.
 	ctx.affect_entire = false;
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 /// @brief `editKitAffectEntire` for a given clip: a kit clip with affect-entire on.
@@ -195,7 +196,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 			deluge::ui::scenes::menu_scene().reroot_at(root, ctx, arg, shortcut);
 		}
 		shellHostUI.refreshRootFacts();
-		display->cancelPopup();
+		deluge::base::notify::notice_cancel_popup();
 		return true;
 	}
 	// A guest torn down without its close (`nullifyUIs`) leaves the creator's drum behind; a new guest is not its.
@@ -210,7 +211,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 	shellHostUI.setInitialScene(deluge::ui::shell::SceneId{.kind = deluge::ui::shell::SceneKind::FirstApp, .arg = arg});
 	// `setup()` cancels whatever popup legacy's display holds once it has found its item: a drum name an audition
 	// left up does not stay over the menu.
-	display->cancelPopup();
+	deluge::base::notify::notice_cancel_popup();
 	return openUI(&shellHostUI);
 }
 
@@ -357,7 +358,8 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 		// any other refusal is `setup()`'s, with its popup.
 		const menu::Node* fallback = menu::nodes::dx_shortcut_fallback(*node, ctx, static_cast<uint8_t>(x));
 		if (fallback == nullptr) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE, 0,
+			                                         false);
 			return false;
 		}
 		return fallback == &menu::nodes::dx_param ? openGuest(*root, ctx, menu::node_id(*fallback), nullptr)
@@ -452,7 +454,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	const auto px = static_cast<uint8_t>(x);
 	const auto py = static_cast<uint8_t>(y);
 	if (menu::shortcut_coming_soon(ctx.root, px, py)) {
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED, 0, false);
 		return ActionResult::DEALT_WITH;
 	}
 	const menu::Node* const padNode = menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, px, py);

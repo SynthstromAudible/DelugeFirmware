@@ -5,9 +5,9 @@
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -33,7 +33,7 @@ namespace {
 
 /// Are the gold knobs on the song, which the performance view's columns act on?
 bool knobs_on_song() {
-	return std::holds_alternative<deluge::ui::controls::SongFocus>(view.knobFocus().owner);
+	return std::holds_alternative<deluge::ui::controls::SongFocus>(deluge::gui::shell_host::knob_focus().owner);
 }
 
 /// The song's param @p id's lane; none when the song has none.
@@ -54,7 +54,8 @@ public:
 		if (!param || !knobs_on_song()) {
 			return std::nullopt;
 		}
-		const int32_t value = deluge::players::valuePossiblyAtPos(*param, view.modPos()); // what plays, or the lane
+		const int32_t value =
+		    deluge::players::valuePossiblyAtPos(*param, deluge::gui::shell_host::mod_pos()); // what plays, or the lane
 		return deluge::modulation::params::knob_pos_for(param->kind, param->param_id, value);
 	}
 
@@ -70,9 +71,9 @@ public:
 		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->param_id),
 		     .value = value,
 		     .source = deluge::model::ControlSource::Performance},
-		    {.region_length = static_cast<int32_t>(view.modLength()),
+		    {.region_length = static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
 		     .performance = true,
-		     .region_pos = static_cast<int32_t>(view.modPos())});
+		     .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
 		return true;
 	}
 
@@ -108,7 +109,7 @@ public:
 	[[nodiscard]] uint32_t undo_generation() const override { return actionLogger.revertGeneration(); }
 
 	[[nodiscard]] int32_t display_value(deluge::plugin::ParamId id, int32_t knob_pos) const override {
-		// `View::calculateKnobPosForDisplay`: the number the param's flags give its knob position.
+		// main's `View::calculateKnobPosForDisplay`: the number the param's flags give its knob position.
 		const deluge::plugin::ParamInfo* info = deluge::plugin::find_param(deluge::host::chains::kParams, id);
 		return deluge::plugin::knob_display_number(info != nullptr ? info->flags : deluge::plugin::ParamFlags{},
 		                                           knob_pos + kKnobPosOffset);

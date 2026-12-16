@@ -307,7 +307,6 @@ public:
 	void close_row_edits() override {}
 	void auditions_cancelled() override {}
 	void render_sidebar(uint32_t /*rows*/) override {}
-	void flush_notices() override {}
 	void alert_session() override {}
 };
 

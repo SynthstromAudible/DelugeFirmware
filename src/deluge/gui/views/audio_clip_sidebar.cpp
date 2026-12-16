@@ -20,9 +20,10 @@
 
 #include "gui/views/audio_clip_sidebar.h"
 
+#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
+#include "hid/matrix/matrix_driver.h"
 
 #include <algorithm>
 
@@ -38,22 +39,22 @@ bool renderAudioClipSidebar(uint32_t whichRows, RGB image[][kDisplayWidth + kSid
 	}
 
 	int32_t macroColumn = kDisplayWidth;
-	bool armed = false;
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		RGB* const start = &image[y][kDisplayWidth];
 		std::fill(start, start + kSideBarWidth, deluge::gui::colours::black);
 
 		if (isUIModeActive(UI_MODE_HOLDING_SONG_BUTTON)) {
-			armed |= view.renderMacros(macroColumn, y, -1, image, occupancyMask);
+			// main's `View::renderMacros` with no slot selected: the macro's colour, and the pad marked occupied.
+			image[y][macroColumn] = deluge::gui::shell_host::session_macro_pad(
+			    static_cast<uint8_t>(y), matrixDriver.isPadPressed(macroColumn, y));
+			if (occupancyMask) {
+				occupancyMask[y][macroColumn] = true;
+			}
 		}
 
 		if (occupancyMask) {
 			PadLEDs::refreshSidebarOccupancy(image[y], occupancyMask[y]);
 		}
 	}
-	if (armed) {
-		view.flashPlayEnable();
-	}
-
 	return true;
 }

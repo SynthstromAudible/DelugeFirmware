@@ -5,7 +5,7 @@
 ///        to the top of the OLED whenever a gold knob (or `ModKnobs`' other callers) turns a
 ///        parameter.
 ///
-/// The port of `View::displayModEncoderValuePopup` (`gui/views/view.cpp`),
+/// The port of `View::displayModEncoderValuePopup` (`origin/main:src/deluge/gui/views/view.cpp`),
 /// `View::flushPendingModEncoderValuePopup` and `View::calculateKnobPosForDisplay`
 ///. `ModKnobs` shows it on a gold-knob turn.
 ///
@@ -41,9 +41,9 @@
 ///   * `calculateKnobPosForDisplay` is `format_value`'s plain-integer arm, transcribed unchanged
 ///     (`isParamPan`/`isParamPitch`, no context needed).
 ///
-/// Legacy's timing constants are `AudioEngine::audioSampleTimer` units (`gui/views/view.h`); this
-/// port uses the millisecond equivalents (`kSampleRate` divided out): `MIN_DISPLAY_OWNERSHIP_TIME`
-/// = 1000ms, `DISPLAY_TIMEOUT` = 250ms, `MIN_UPDATE_INTERVAL` ~= 45ms.
+/// Legacy's timing constants are `AudioEngine::audioSampleTimer` units (`origin/main:src/deluge/gui/views/view.h`);
+/// this port uses the millisecond equivalents (`kSampleRate` divided out): `MIN_DISPLAY_OWNERSHIP_TIME` = 1000ms,
+/// `DISPLAY_TIMEOUT` = 250ms, `MIN_UPDATE_INTERVAL` ~= 45ms.
 ///
 /// @par Timing: a deadline, not a wall clock
 ///
@@ -125,7 +125,7 @@ struct ShownPopup {
 /// @brief The mod-encoder value popup. One instance for the whole application (`registry.h`).
 class ParamPopupScene final : public deluge::ui::shell::Scene {
 public:
-	/// @brief `View::displayModEncoderValuePopup` (`gui/views/view.cpp`): format @p kind/@p
+	/// @brief `View::displayModEncoderValuePopup` (`origin/main:src/deluge/gui/views/view.cpp`): format @p kind/@p
 	///        param_id/@p knob_pos/@p source1/@p source2 and run the display-ownership
 	///        arbitration, updating the shown text (and re-arming the popup's lifetime) only when
 	///        the arbitration says this call may.
@@ -140,7 +140,7 @@ public:
 	///                 context-free naming and value paths exactly.
 	///
 	/// @return **True when this call actually changed what is on the panel** -- i.e. the arbitration
-	///         took its commit arm (`gui/views/view.cpp`, whose body is
+	///         took its commit arm (`origin/main:src/deluge/gui/views/view.cpp`, whose body is
 	///         `display->displayNotification(...)`, a write AND a blit). False on the throttled arm
 	///         (which arms its own flush timer and therefore repaints itself), on the
 	///         same-param-refresh arm, and on legacy's implicit fourth arm, all of which leave the
@@ -158,6 +158,14 @@ public:
 	///       display's notification, so it replaces whatever notification was up. A hand-off raises none.
 	bool show(const deluge::project::PluginParam& param, int32_t knob_pos, deluge::synth::PatchSource source1,
 	          deluge::synth::PatchSource source2, uint32_t now_ms, PopupContext context = {});
+
+	/// @brief Ask for the next frame. A show from outside any `Result` -- the root views' turns, which reach the knobs
+	///        outside the shell's routing -- has no `Repaint` to file, so the popup's timer comes due at once instead.
+	void owe_frame() { frame_owed_ = true; }
+	/// @brief Take the popup down, and drop a deferred update: legacy's guarded notification cancel
+	///        (`if (display->hasPopupOfType(PopupType::NOTIFICATION)) display->cancelPopup();`), the knob popup being
+	///        the display's notification. The next frame removes the scene.
+	void cancel();
 
 	deluge::ui::shell::SceneKind kind() const override { return kParamPopupSceneKind; }
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
@@ -186,6 +194,8 @@ public:
 	bool is_grid_overlay() const override { return true; }
 	/// @brief True: this popup never takes input, so the scene beneath keeps its own input focus.
 	bool input_transparent() const override { return true; }
+	/// @brief True: the knob popup is the display's one popup slot, as legacy's notification-typed popup is.
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
 
 	/// @name Observable state
 	/// For specs.
@@ -207,8 +217,8 @@ public:
 
 private:
 	/// @brief The arbitration core: `displayModEncoderValuePopup`'s "Check if we need to update the
-	///        notification" block (`gui/views/view.cpp`), shared by `show()` and the flush path in
-	///        `tick()`.
+	///        notification" block (`origin/main:src/deluge/gui/views/view.cpp`), shared by `show()` and the flush path
+	///        in `tick()`.
 	/// @return True when the commit arm ran; see `show()`.
 	bool attempt_display(const deluge::project::PluginParam& param, int32_t knob_pos,
 	                     deluge::synth::PatchSource source1, deluge::synth::PatchSource source2, uint32_t now_ms,
@@ -227,7 +237,7 @@ private:
 	                                // "just expired" edge.
 
 	// `last_param_*`/`last_display_value_`: legacy's change-detection statics (`View::displayModEncoderValuePopup` in
-	// `gui/views/view.cpp`).
+	// `origin/main:src/deluge/gui/views/view.cpp`).
 	std::optional<deluge::project::PluginParam> last_param_{};
 	int32_t last_display_value_ = INT32_MIN;
 	deluge::synth::PatchSource last_source1_ = deluge::synth::PatchSource::None;
@@ -242,8 +252,10 @@ private:
 	uint32_t last_display_update_ms_ = 0;
 	uint32_t last_actual_display_ms_ = 0;
 
-	// `hasPendingModEncoderValuePopup`/`pendingPopup*` (`gui/views/view.h`).
+	// `hasPendingModEncoderValuePopup`/`pendingPopup*` (`origin/main:src/deluge/gui/views/view.h`).
 	bool has_pending_ = false;
+	/// A frame `owe_frame` asked for, which the next render draws.
+	bool frame_owed_ = false;
 	deluge::project::PluginParam pending_param_{};
 	int32_t pending_knob_pos_ = 0;
 	deluge::synth::PatchSource pending_source1_ = deluge::synth::PatchSource::None;

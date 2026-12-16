@@ -23,6 +23,7 @@
 #include "hid/display/display.h"
 #include "storage/byte_channel.h" // noteIoTier, for the inline read
 #include "util/boot.h"
+#include "util/notify.h"
 #include <array>
 #include <span>
 #include <utility>
@@ -42,7 +43,7 @@ namespace {
 PLACE_SDRAM_BSS std::array<uint8_t, DELUGE_FILE_PREFIX_CAPACITY> g_buffer;
 
 void readErrorPopup() {
-	display->displayPopup(l10n::get(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR));
+	(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR, 0, false);
 }
 
 bool libdelugeBooted() {

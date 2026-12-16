@@ -46,24 +46,34 @@ core::Response scroll_text(OledFrame& f, Rect rect, std::string_view s, FontId f
 			state.dir = 1;
 			state.next_step_ms = now + core::kScrollTime;
 		}
+		// Every step due by `now`, each timed from when the one before it was due, not from when a render came to
+		// run it: a scene drawn a little late, or more often, moves no step, as legacy's scroller on its own timer
+		// did not move. A render more than a pause behind is the label shown again after a while undrawn: it takes
+		// one step and carries on from `now`, replaying nothing.
+		//
 		// Wrap-safe compare, matching RepaintGate (ui/widgets/core/repaint_gate.cpp) and the grid's
 		// gesture timing: `now` is a free-running millisecond counter that wraps every ~49.7 days,
 		// and a plain `now >= next_step_ms` stalls the scroller for the rest of the epoch when it
 		// does. The signed difference is correct across the wrap for any interval < 2^31 ms.
-		else if (static_cast<int32_t>(now - state.next_step_ms) >= 0) {
-			state.offset += state.dir;
-			if (state.offset <= 0 || state.offset >= max_offset) {
-				state.offset = static_cast<int16_t>(std::clamp<int32_t>(state.offset, 0, max_offset));
-				state.dir = static_cast<int8_t>(-state.dir);
-				state.next_step_ms = now + core::kScrollTime;
+		else {
+			if (static_cast<int32_t>(now - state.next_step_ms) >= static_cast<int32_t>(core::kScrollTime)) {
+				state.next_step_ms = now;
 			}
-			else {
-				state.next_step_ms = now + (state.dir > 0 ? core::kScrollStepForwardMs : core::kScrollStepBackMs);
+			while (static_cast<int32_t>(now - state.next_step_ms) >= 0) {
+				state.offset = static_cast<int16_t>(state.offset + state.dir);
+				if (state.offset <= 0 || state.offset >= max_offset) {
+					state.offset = static_cast<int16_t>(std::clamp<int32_t>(state.offset, 0, max_offset));
+					state.dir = static_cast<int8_t>(-state.dir);
+					state.next_step_ms += core::kScrollTime;
+				}
+				else {
+					state.next_step_ms += state.dir > 0 ? core::kScrollStepForwardMs : core::kScrollStepBackMs;
+				}
 			}
 		}
 		// Same reasoning: an unsigned `next_step_ms - now` across a wrap is a ~49-day deadline.
-		// The delay is always small and non-negative here (the branch above just set it), so the
-		// signed difference is the honest one; clamp at 0 in case a caller's clock jumped past it.
+		// The delay is always small and positive here (the loop above ran every step due), so the signed
+		// difference is the honest one; clamp at 0 all the same.
 		const int32_t delay = static_cast<int32_t>(state.next_step_ms - now);
 		f.gate().request_repaint_after(static_cast<uint32_t>(std::max<int32_t>(delay, 0)), now);
 	}
