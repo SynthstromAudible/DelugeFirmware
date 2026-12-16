@@ -226,6 +226,9 @@ public:
 	[[nodiscard]] std::optional<int32_t> index_of(const Drum* drum) const;
 	/// @brief Select the drum the kit's record names, as the drums stand now (after they were rebuilt or reloaded).
 	void resolve_selected_drum();
+	/// @copydoc Output::projectRecord
+	/// The selected drum is the record's; the effects play the record's chain.
+	void projectRecord(Song& song) override;
 
 	RenderingDrums renderingDrums; ///< the drums rendering now: the render walks them every block
 

@@ -92,7 +92,7 @@ void forget_recall(std::optional<InstrumentSlot>& slot) {
 template <typename R>
 R held_by_a_format(R document) {
 	for (auto& [id, output] : document.outputs) {
-		forget_recall(output.instrument);
+		forget_recall(output.instrument.write());
 	}
 	for (auto& [id, drum] : document.drums) {
 		forget_recall(drum.instrument);

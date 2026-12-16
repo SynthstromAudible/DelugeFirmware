@@ -244,7 +244,7 @@ const std::vector<ControllerMapping>* controls_of(const project::Song& song, con
 		return drum != nullptr ? &drum->controls : nullptr;
 	}
 	const project::DocOutput* output = song.output_structure.find(sound.slot.id);
-	return output != nullptr ? &output->controls : nullptr;
+	return output != nullptr ? &output->controls.value() : nullptr;
 }
 
 /// Show @p popup when the mode's button is held, else @p notice.
@@ -429,8 +429,8 @@ std::string cc_name(const project::DocOutput& output, const project::ModKnobCc& 
 	if (cc.number == project::ModKnobCc::kYAxisNumber || cc.number == 1) {
 		return text(String::STRING_FOR_MOD_WHEEL);
 	}
-	if (const auto label = output.cc_labels.find(cc.number);
-	    label != output.cc_labels.end() && !label->second.empty()) {
+	if (const auto label = output.device->cc_labels.find(cc.number);
+	    label != output.device->cc_labels.end() && !label->second.empty()) {
 		return label->second;
 	}
 	return "CC " + std::to_string(cc.number);

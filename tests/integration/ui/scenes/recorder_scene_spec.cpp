@@ -1777,7 +1777,7 @@ struct FakesRig {
 	FakesRig() {
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		deluge::project::DocOutput& output = (*model.output_structure.write(kSynthOutputId));
-		output.instrument = deluge::project::InstrumentSlot{.plugin = "deluge.instrument"};
+		output.instrument.write() = deluge::project::InstrumentSlot{.plugin = "deluge.instrument"};
 		host.sound.take = 0; // the range the take began on is still there
 		drain_notices();
 	}

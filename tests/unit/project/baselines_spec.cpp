@@ -17,6 +17,7 @@
 using deluge::plugin::ParamId;
 using deluge::project::BackedParamKey;
 using deluge::project::Baselines;
+using deluge::project::DocBaselines;
 using deluge::project::DocCable;
 using deluge::project::OwnerId;
 using deluge::project::RouteBaseline;
@@ -158,6 +159,24 @@ describe baselines("an owner's baselines", ${
 		expect(std::pair{trial.by_owner.version(other).get(), trial.param(synth, kVolume)})
 		    .to_equal(std::pair{song.baselines.by_owner.version(other).get(), 1});
 		expect(song.baselines.param(synth, kVolume)).to_equal(2);
+	});
+
+	it("an undo of one param's baseline keeps another set since, and refuses one set again since", _ {
+		DocBaselines before;
+		before.params[kVolume] = 1;
+		DocBaselines after = before;
+		after.params[kVolume] = 2;
+		DocBaselines current = after;
+		current.params[kOtherParam] = 5;
+		const auto undone = deluge::project::restore3(before, after, current);
+		expect(undone.has_value()).to_be_true();
+		std::vector<std::pair<uint32_t, int32_t>> params;
+		for (const auto& [id, value] : undone->params) {
+			params.emplace_back(id.value, value);
+		}
+		expect(params).to_equal(std::vector<std::pair<uint32_t, int32_t>>{{kVolume.value, 1}, {kOtherParam.value, 5}});
+		current.params[kVolume] = 3;
+		expect(deluge::project::restore3(before, after, current).has_value()).to_be_false();
 	});
 
 	it("replaces one owner's table, leaving every other owner's", _ {

@@ -34,7 +34,14 @@
 void NonAudioInstrument::seedDocOutputIdentity() {
 	MelodicInstrument::seedDocOutputIdentity();
 	if (doc() != nullptr) {
-		writeDoc()->channel = getChannel();
+		writeDoc()->device.write().channel = getChannel();
+	}
+}
+
+void NonAudioInstrument::projectRecord(Song& song) {
+	MelodicInstrument::projectRecord(song);
+	if (doc() != nullptr) {
+		channel = doc()->device->channel;
 	}
 }
 
@@ -43,7 +50,7 @@ void NonAudioInstrument::seedDocOutputIdentity() {
 void NonAudioInstrument::setChannel(int newChannel) {
 	channel = newChannel;
 	if (doc() != nullptr) {
-		writeDoc()->channel = getChannel();
+		writeDoc()->device.write().channel = getChannel();
 	}
 }
 

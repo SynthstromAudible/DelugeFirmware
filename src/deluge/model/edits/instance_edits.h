@@ -2,11 +2,14 @@
 
 #include "model/edits/reversible_edit.h"
 #include "project/containers.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 
 class Clip;
@@ -71,17 +74,21 @@ struct InstanceFields {
 	int32_t length{0};                   ///< How long it plays, in ticks.
 };
 
+/// @return A version of @p track without the instances @p ids names: what it held before a take added them.
+/// @throws deluge::exception when there is no room for the version.
+[[nodiscard]] project::Shared<project::Track> without_instances(const project::Track& track,
+                                                                std::span<const project::InstanceId> ids);
+
 /// @brief Adds an instance to a track's arrangement, in position order.
 class AddInstance final : public ReversibleEdit {
 public:
 	/// @param track  The track whose arrangement it joins.
 	/// @param fields What it is made of; the caller has checked that it fits.
-	/// @param id     The id to add it under (an undo's); nullopt mints a new one.
-	AddInstance(project::TrackId track, InstanceFields fields, std::optional<project::InstanceId> id = std::nullopt)
-	    : track_(track), fields_(fields), id_(id) {}
+	AddInstance(project::TrackId track, InstanceFields fields) : track_(track), fields_(fields) {}
 
-	/// @return A RemoveInstance of it.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 	/// @return The id it was added under, once applied.
@@ -90,7 +97,7 @@ public:
 private:
 	project::TrackId track_;                ///< The track whose arrangement it joins.
 	InstanceFields fields_;                 ///< What it is made of.
-	std::optional<project::InstanceId> id_; ///< The id it is added under; set by apply when it mints one.
+	std::optional<project::InstanceId> id_; ///< The id it was added under; set by apply.
 };
 
 /// @brief Removes an instance from a track's arrangement.
@@ -100,8 +107,9 @@ public:
 	/// @param id    The instance.
 	RemoveInstance(project::TrackId track, project::InstanceId id) : track_(track), id_(id) {}
 
-	/// @return An AddInstance of it, under the same id.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -120,8 +128,9 @@ public:
 	MoveInstance(project::TrackId from, project::InstanceId id, project::TrackId to, int32_t pos)
 	    : from_(from), id_(id), to_(to), pos_(pos) {}
 
-	/// @return A MoveInstance of it back.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -141,8 +150,9 @@ public:
 	ResizeInstance(project::TrackId track, project::InstanceId id, int32_t length)
 	    : track_(track), id_(id), length_(length) {}
 
-	/// @return A ResizeInstance back to the old length.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -162,8 +172,9 @@ public:
 	SetInstanceClip(project::TrackId track, project::InstanceId id, std::optional<project::ClipId> clip, int32_t length)
 	    : track_(track), id_(id), clip_(clip), length_(length) {}
 
-	/// @return A SetInstanceClip back to the old clip and length.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 
@@ -176,8 +187,8 @@ private:
 
 /// @brief Moves a run of a track's instances by the same amount: inserting or deleting time.
 ///
-/// The run is every instance at or after a position (the gesture's form), or the instances an earlier shift moved
-/// (its inverse's form, so an undo moves back exactly those). The run's order holds; the caller has made room.
+/// The run is every instance at or after a position (the gesture's form), or the instances named. The run's order
+/// holds; the caller has made room.
 class ShiftInstances final : public ReversibleEdit {
 public:
 	/// @param track  The track whose arrangement holds them.
@@ -192,8 +203,9 @@ public:
 	ShiftInstances(project::TrackId track, project::model_vector<project::InstanceId> ids, int32_t amount)
 	    : track_(track), ids_(std::move(ids)), amount_(amount) {}
 
-	/// @return A ShiftInstances of the instances it moved, by the opposite amount.
+	/// @return No inverse: its step holds its tracks' versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes and its ids' storage.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + (ids_ ? ids_->capacity() * sizeof(project::InstanceId) : 0);
@@ -202,7 +214,7 @@ public:
 private:
 	project::TrackId track_; ///< The track whose arrangement holds them.
 	int32_t from_{0};        ///< The position the run starts at (the gesture's form).
-	std::optional<project::model_vector<project::InstanceId>> ids_; ///< Set for the inverse's form.
+	std::optional<project::model_vector<project::InstanceId>> ids_; ///< The instances named, when named.
 	int32_t amount_;                                                ///< How far they move, in ticks.
 };
 

@@ -35,6 +35,9 @@ public:
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	void cutAllSound() override;
+	/// @copydoc Output::projectRecord
+	/// The track's own arp settings are its record's; the sound follows its slot (Sound::followSlot).
+	void projectRecord(Song& song) override;
 	bool noteIsOn(int32_t noteCode, bool resetTimeEntered);
 
 	void renderOutput(ModelStack* modelStack, std::span<StereoSample> buffer, deluge::dsp::Q<31>* reverbBuffer,

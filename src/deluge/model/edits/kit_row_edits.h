@@ -69,33 +69,23 @@ public:
 	/// @param kit  The kit's track.
 	/// @param at   Its place among the kit's rows.
 	/// @param drum Its record.
-	/// @param id   The id to add it under (an undo's); none mints one.
+	/// @param id   The id to add it under (a row whose drum hibernates, which comes back); none mints one.
 	AddKitRow(project::TrackId kit, int32_t at, project::DocDrum drum, std::optional<project::KitRowId> id = {})
 	    : kit_(kit), at_(at), drum_(std::move(drum)), id_(id) {}
-	AddKitRow(const AddKitRow&) = delete;
-	AddKitRow& operator=(const AddKitRow&) = delete;
-	/// Lets go of the drum the hibernation keeps for its row when it was never applied and holds that right
-	/// (lets_go_of_hibernated): nothing can re-add the row any more. Its song outlives it: the undo history is cleared
-	/// before a song goes.
-	~AddKitRow() override;
 
-	/// @return A RemoveKitRow of it.
+	/// @return No inverse: its step holds the kit's track versions either side (versioned()).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its bytes, its record's heap, and the hibernated drum's it may re-add.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	/// @return Its bytes and its record's heap.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return The id it added the row under, once applied.
 	[[nodiscard]] std::optional<project::KitRowId> id() const noexcept { return id_; }
-	/// @brief This is the undo of a row's removal in @p song: dropped unapplied, it lets go of the drum its row's
-	///        removal hibernated.
-	void lets_go_of_hibernated(::Song& song) noexcept { song_ = &song; }
 
 private:
 	project::TrackId kit_;
 	int32_t at_;
 	project::DocDrum drum_;
 	std::optional<project::KitRowId> id_;
-	bool applied_{false};
-	::Song* song_{nullptr}; ///< The song whose hibernated drum it lets go of when dropped unapplied; null for none.
 };
 
 /// @brief Removes a row from a kit; no row of the kit's clips may play it (Error::BUG). Its drum hibernates.
@@ -105,9 +95,10 @@ public:
 	/// @param id  The row.
 	RemoveKitRow(project::TrackId kit, project::KitRowId id) : kit_(kit), id_(id) {}
 
-	/// @return An AddKitRow of it, at its place, with its record (what its arp generated taken from the arp), under
-	///         its id.
+	/// @return No inverse: its step holds the kit's track versions either side (versioned()); its row's drum stays
+	///         hibernated, its record holding what its arp generated, while a step names the row.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 

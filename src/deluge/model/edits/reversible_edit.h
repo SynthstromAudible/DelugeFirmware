@@ -4,6 +4,7 @@
 #include "model/action/step_owner.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
+#include "util/exceptions.h"
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -14,9 +15,11 @@
 #include <utility>
 
 class Action;
+class Song;
 
 namespace deluge::project {
 struct Baselines;
+struct CapturedVersions;
 struct DocBaselines;
 struct OwnerId;
 struct OwnerKey;
@@ -54,6 +57,8 @@ enum class MergeKey : uint8_t {
 	CLIP_VALUE,        ///< A run of turns on one lane's clip value: the step keeps the oldest (scoped by the lane).
 	LANE_SHIFT,        ///< A run of one lane's shifts in the automation editor: one inverse holding each shift's
 	                   ///< record, the newest first (scoped by the lane).
+	RECORD_PAIRS,      ///< Owner records' versions either side of a step's edits (RecordPairs): the step's newest pairs
+	                   ///< take in the next edit's, keeping each record's oldest version.
 };
 
 /// @brief An Edit that applies and returns its own inverse, as model data.
@@ -77,6 +82,9 @@ public:
 	/// before the step is undone or redone, so a refused one keeps the step where it was.
 	/// @return The refusal, or Error::NONE where apply() goes ahead.
 	[[nodiscard]] virtual Error refusal(Context& /*ctx*/) const { return Error::NONE; }
+	/// @return Whether apply()'s undo is the versions of the owner records it writes (record_pairs.h), held by the step
+	/// beside its inverse: an empty inverse from such an edit is not a failed record.
+	[[nodiscard]] virtual bool versioned() const noexcept { return false; }
 	/// @return Whether refusal() may refuse: a step none of whose records may is undone with no pre-check.
 	[[nodiscard]] virtual bool may_refuse() const noexcept { return false; }
 	/// @brief Writes into @p into what apply() leaves in its owner's baselines, an owner @p into lacks taken from
@@ -115,7 +123,7 @@ public:
 };
 
 /// @brief Makes an inverse in SDRAM.
-/// @return The inverse, or an empty Inverse when there is no room.
+/// @return The inverse, or an empty Inverse when there is no room for it or for what it holds.
 template <std::derived_from<ReversibleEdit> T, class... Args>
 [[nodiscard]] Inverse make_inverse(Args&&... args) {
 	static_assert(alignof(T) <= 16, "alloc_sdram aligns to 16");
@@ -123,7 +131,12 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 	if (memory == nullptr) {
 		return Inverse{};
 	}
-	return Inverse{new (memory) T(std::forward<Args>(args)...)};
+	try {
+		return Inverse{new (memory) T(std::forward<Args>(args)...)};
+	} catch (deluge::exception&) {
+		deluge::memory::dealloc(memory); // no room for what it holds: no inverse, as with no room for itself
+		return Inverse{};
+	}
 }
 
 /// @brief The dispatch point for a ReversibleEdit: applies it and records its inverse in an undo step.
@@ -151,6 +164,11 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 ///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,
 ///        breaks the history.
 void record_inverse(Action& step, Inverse inverse);
+
+/// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
+///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
+///        added, holding the kit rows they name in @p song. No room breaks the history.
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured);
 
 /// @brief The undo step a gesture's edit records into: what ActionLogger::getNewAction() is asked for.
 struct StepOpening {

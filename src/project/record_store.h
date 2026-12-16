@@ -97,6 +97,19 @@ private:
 	Shared<T> version_;
 };
 
+/// @brief A hook its owner's copy or move does not carry: the copy starts with none, an assignment keeps the
+/// target's.
+template <class Hook>
+struct OwnHook {
+	Hook hook{};
+	OwnHook() = default;
+	OwnHook(const OwnHook& /*other*/) noexcept {}
+	OwnHook& operator=(const OwnHook& /*other*/) noexcept { return *this; }
+	OwnHook(OwnHook&& /*other*/) noexcept {}
+	OwnHook& operator=(OwnHook&& /*other*/) noexcept { return *this; }
+	~OwnHook() = default;
+};
+
 /// @brief Owner records by key. A copy shares every record (a trial copy costs counts, not payloads); a copy or a
 /// move tells no owner of its writes until on_written() names one.
 template <class Key, class T>
@@ -106,6 +119,12 @@ class RecordStore {
 public:
 	/// @brief What the owner runs when a write of its record ends, or the record is restored or erased.
 	using Written = void (*)(const Key& key, void* context);
+	/// @brief What runs before a record is written, restored or erased, with the version it holds (none for a record
+	/// not yet made): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
+	struct Noted {
+		void (*note)(const Key& key, const Shared<T>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
 
 	RecordStore() = default;
 	RecordStore(const RecordStore& other) : records_{other.records_} {}
@@ -156,6 +175,7 @@ public:
 			it = records_.try_emplace(key).first;
 		}
 		try {
+			note(it->first, it->second.version());
 			T& payload = it->second.own();
 			return RecordWriter<T>{payload, written_ != nullptr ? &RecordStore::done : nullptr, &it->first, this};
 		} catch (...) {
@@ -174,6 +194,7 @@ public:
 			return;
 		}
 		auto it = records_.find(key);
+		note(key, it == records_.end() ? Shared<T>{} : it->second.version());
 		if (it == records_.end()) {
 			const EditGuard guard{ModelEdit::PARAM_STORE};
 			it = records_.try_emplace(key).first;
@@ -189,6 +210,7 @@ public:
 			return;
 		}
 		const Key erased = it->first;
+		note(erased, it->second.version());
 		{
 			const EditGuard guard{ModelEdit::PARAM_STORE};
 			records_.erase(it);
@@ -202,6 +224,10 @@ public:
 		written_ = written;
 		context_ = context;
 	}
+
+	/// @brief @p noted runs before each write, restore and erase.
+	/// @return The hook it replaces.
+	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
 
 	/// @brief Reads the records in key order as (key, payload) pairs.
 	class Iterator {
@@ -234,6 +260,11 @@ private:
 	static void done(const void* key, void* store) noexcept {
 		static_cast<RecordStore*>(store)->tell(*static_cast<const Key*>(key));
 	}
+	void note(const Key& key, const Shared<T>& before) const {
+		if (noted_.hook.note != nullptr) {
+			noted_.hook.note(key, before, noted_.hook.context);
+		}
+	}
 	void tell(const Key& key) const {
 		if (written_ != nullptr) {
 			written_(key, context_);
@@ -241,6 +272,7 @@ private:
 	}
 
 	Map records_;
+	OwnHook<Noted> noted_;
 	Written written_{nullptr};
 	void* context_{nullptr};
 };

@@ -1554,7 +1554,7 @@ void Song::adoptOutput(Output* output) {
 		    *sound, deluge::project::SlotAddress{deluge::project::SlotAddress::Kind::OUTPUT, *output->id()}, *this);
 		// The track's own arp, which a new clip on it starts from, is its record's when its element held one.
 		if (sound->arpRead()) {
-			output->writeDoc()->arp =
+			output->writeDoc()->arp.write() =
 			    deluge::bridge::arpRecordOf(static_cast<SoundInstrument*>(output)->defaultArpSettings, false);
 		}
 	}

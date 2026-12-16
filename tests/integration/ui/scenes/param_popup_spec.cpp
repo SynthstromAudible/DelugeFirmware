@@ -350,7 +350,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		if (record != nullptr) {
 			overlay::PopupContext of_midi;
 			of_midi.midi_clip = true;
-			of_midi.cc_label = record->cc_labels.at(74);
+			of_midi.cc_label = record->device->cc_labels.at(74);
 			expect(shown(Kind::Midi, 74, of_midi).first).to_equal(std::string{instrument->getNameFromCC(74)});
 			of_midi.cc_label.clear(); // CC 75 has no name
 			expect(shown(Kind::Midi, 75, of_midi).first).to_equal(std::string{"CC 75"});

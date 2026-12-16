@@ -8,12 +8,16 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "model/action/action_logger.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "playback/recording_pass.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_edit.h"
@@ -91,6 +95,40 @@ std::vector<int64_t> nodes_of(const deluge::bridge::LaneTarget& lane) {
 		out.insert(out.end(), {node.pos, node.offset(), node.interpolated() ? 1 : 0});
 	}
 	out.push_back(doc.clip_offset);
+	return out;
+}
+
+/// @return The track at @p index's output.
+Output& output_at(int32_t index) {
+	return *currentSong->getOutputFromIndex(index);
+}
+
+/// @brief Applies @p edit in a new step, or into @p step when given.
+Error apply_edit(deluge::edits::ReversibleEdit& edit, Action* step = nullptr) {
+	deluge::edits::Context ctx{*currentSong, currentSong->project};
+	if (step != nullptr) {
+		return deluge::edits::apply(ctx, edit, step);
+	}
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// @brief A take on @p output of its first session clip at @p pos, one bar long, its instance undoable in its pass's
+///        step, committed and ended.
+void take_at(Output& output, Clip& clip, int32_t pos) {
+	(void)deluge::channel::begin_take_instance(output, clip, pos, ar::bar(), true);
+	deluge::channel::commit_instance_copies(*currentSong);
+	deluge::channel::end_take_instances(output);
+	deluge::channel::commit_instance_copies(*currentSong);
+	deluge::channel::forget_take_added(output);
+}
+
+/// @return The positions of the track at @p index's instances.
+std::vector<int32_t> positions(int32_t index) {
+	std::vector<int32_t> out;
+	for (const auto& v : ar::instances(index)) {
+		out.push_back(v.pos);
+	}
 	return out;
 }
 
@@ -274,6 +312,68 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(after[1].pos).to_equal(8 * ar::bar()); // bar 12's instance
 	});
 
+	it("an instance edit that writes its track twice reads its own first write", _ {
+		ArrangerRig rig;
+		const auto before = ar::instances(0);
+		const deluge::project::Shared<deluge::project::Track> held =
+		    currentSong->project.topology.track_version(ar::track(0)); // the next write copies
+		deluge::edits::ShiftInstances shift{ar::track(0), {before[1].id, before[2].id}, ar::bar()};
+		expect(apply_edit(shift)).to_equal(Error::NONE);
+		const auto after = ar::instances(0);
+		expect(std::pair{after[1].pos, after[2].pos})
+		    .to_equal(std::pair{before[1].pos + ar::bar(), before[2].pos + ar::bar()});
+		expect(undo()).to_equal(true);
+		expect(positions(0)).to_equal(std::vector<int32_t>{before[0].pos, before[1].pos, before[2].pos});
+	});
+
+	it("a newer take's step undoes behind an older pass's later instance", _ {
+		ArrangerRig rig;
+		Output& output = output_at(0);
+		Clip& clip = *currentSong->clipForId(std::to_underlying(ar::session_clip(0)));
+		const std::vector<int32_t> was = positions(0);
+		deluge::playback::begin_pass();
+		const deluge::playback::RecordingPass older = deluge::playback::current_pass();
+		take_at(output, clip, 40 * ar::bar());
+		deluge::playback::begin_pass();
+		take_at(output, clip, 48 * ar::bar());
+		// The older pass's drain records an instance after the newer pass's step
+		Action* older_step = actionLogger.step_for(ActionType::RECORD, StepOwner{older});
+		deluge::edits::AddInstance later{ar::track(0), {.clip = ar::session_clip(0), .pos = 56 * ar::bar(), .length = ar::bar()}};
+		expect(apply_edit(later, older_step)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		std::vector<int32_t> kept = was;
+		kept.push_back(40 * ar::bar());
+		kept.push_back(56 * ar::bar());
+		expect(positions(0)).to_equal(kept);
+	});
+
+	it("undo of removing an instance and its clip brings both back", _ {
+		ArrangerRig rig;
+		const auto only = ar::instances(0)[1];
+		const uint32_t clip_id = only.clip->id();
+		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
+		    .to_equal(-1);
+		expect(undo()).to_equal(true);
+		const auto back = ar::instances(0);
+		expect(back.size()).to_equal(size_t{3});
+		expect(std::pair{std::to_underlying(back[1].id), back[1].clip != nullptr ? back[1].clip->id() : 0u})
+		    .to_equal(std::pair{std::to_underlying(only.id), clip_id});
+	});
+
+	it("an instance edit's undo is refused where the result would overlap", _ {
+		ArrangerRig rig;
+		const auto inst = ar::instances(0)[1];
+		deluge::edits::ResizeInstance shrink{ar::track(0), inst.id, inst.length / 2};
+		expect(apply_edit(shrink)).to_equal(Error::NONE);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Runtime};
+			deluge::edits::Context ctx{*currentSong, currentSong->project};
+			(void)deluge::edits::writes::insert(ctx, output_at(0), nullptr, inst.pos + inst.length / 2, inst.length / 4);
+		}
+		expect(undo()).to_equal(false);
+		expect(ar::instances(0)[1].length).to_equal(inst.length / 2);
+	});
+
 	it("refuses to remove an instance its track's record does not hold, opening no undo step", _ {
 		ArrangerRig rig;
 		const auto only = ar::instances(0)[1];
@@ -287,15 +387,13 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		if (record == nullptr) {
 			return;
 		}
-		const auto at = std::ranges::find(record->instances, only.id, &deluge::project::Instance::id);
-		const deluge::project::Instance kept = *at;
-		const auto index = at - record->instances.begin();
-		record->instances.erase(at);
+		const deluge::project::Instance kept = *record->instances.find(only.id);
+		record->instances.erase(only.id);
 		const int32_t depth = ar::undo_depth();
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), only.id)))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);
-		(void)record->instances.insert(record->instances.begin() + index, kept);
+		record->instances.insert(kept);
 		expect(refusal_of(deluge::gui::shell_host::arrangement_edits().remove_instance(ar::track(0), deluge::project::InstanceId{0xFFFFFF})))
 		    .to_equal(static_cast<int>(EditRefusal::NothingThere));
 		expect(ar::undo_depth()).to_equal(depth);

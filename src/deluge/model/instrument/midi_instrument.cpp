@@ -72,12 +72,12 @@ void MIDIInstrument::seedDocOutputIdentity() {
 	NonAudioInstrument::seedDocOutputIdentity();
 	if (doc() != nullptr) {
 		auto record = writeDoc();
-		record->channel_suffix = channelSuffix;
-		record->device_definition_file_name = deviceDefinitionFileName;
-		record->collapse_aftertouch = collapseAftertouch;
-		record->collapse_mpe = collapseMPE;
-		record->output_mpe_y = static_cast<uint8_t>(outputMPEY);
-		record->hide_unlabeled_cc = hideUnlabeledCC;
+		record->device.write().channel_suffix = channelSuffix;
+		record->device.write().device_definition_file_name = deviceDefinitionFileName;
+		record->device.write().collapse_aftertouch = collapseAftertouch;
+		record->device.write().collapse_mpe = collapseMPE;
+		record->device.write().output_mpe_y = static_cast<uint8_t>(outputMPEY);
+		record->device.write().hide_unlabeled_cc = hideUnlabeledCC;
 		// What the track saves: every knob once it is edited, none before.
 		record->mod_knob_ccs.clear();
 		if (editedByUser) {
@@ -85,43 +85,65 @@ void MIDIInstrument::seedDocOutputIdentity() {
 				record->mod_knob_ccs.push_back(modKnobCcOf(cc));
 			}
 		}
-		record->cc_labels.clear();
+		record->device.write().cc_labels.clear();
 		for (const auto& [cc, label] : labels) {
 			if (!label.empty()) {
-				record->cc_labels[static_cast<uint8_t>(cc)] = label;
+				record->device.write().cc_labels[static_cast<uint8_t>(cc)] = label;
 			}
 		}
+	}
+}
+
+void MIDIInstrument::projectRecord(Song& song) {
+	NonAudioInstrument::projectRecord(song);
+	if (doc() == nullptr) {
+		return;
+	}
+	const deluge::project::OutputDevice& device = *doc()->device;
+	channelSuffix = device.channel_suffix;
+	deviceDefinitionFileName = device.device_definition_file_name;
+	collapseAftertouch = device.collapse_aftertouch;
+	collapseMPE = device.collapse_mpe;
+	outputMPEY = static_cast<CCNumber>(device.output_mpe_y);
+	hideUnlabeledCC = device.hide_unlabeled_cc;
+	labels.clear();
+	for (const auto& [cc, label] : device.cc_labels) {
+		labels[cc] = label;
+	}
+	const auto& ccs = doc()->mod_knob_ccs;
+	for (std::size_t m = 0; m < modKnobCCAssignments.size(); ++m) {
+		modKnobCCAssignments[m] = m < ccs.size() ? engineCcOf(ccs[m]) : static_cast<int8_t>(CC_NUMBER_NONE);
 	}
 }
 
 void MIDIInstrument::setChannelSuffix(int32_t v) {
 	channelSuffix = v;
 	if (doc() != nullptr) {
-		writeDoc()->channel_suffix = v;
+		writeDoc()->device.write().channel_suffix = v;
 	}
 }
 void MIDIInstrument::setDeviceDefinitionFileName(std::string_view v) {
 	deviceDefinitionFileName = v;
 	if (doc() != nullptr) {
-		writeDoc()->device_definition_file_name = deviceDefinitionFileName;
+		writeDoc()->device.write().device_definition_file_name = deviceDefinitionFileName;
 	}
 }
 void MIDIInstrument::setCollapseAftertouch(bool v) {
 	collapseAftertouch = v;
 	if (doc() != nullptr) {
-		writeDoc()->collapse_aftertouch = v;
+		writeDoc()->device.write().collapse_aftertouch = v;
 	}
 }
 void MIDIInstrument::setCollapseMPE(bool v) {
 	collapseMPE = v;
 	if (doc() != nullptr) {
-		writeDoc()->collapse_mpe = v;
+		writeDoc()->device.write().collapse_mpe = v;
 	}
 }
 void MIDIInstrument::setOutputMPEY(CCNumber v) {
 	outputMPEY = v;
 	if (doc() != nullptr) {
-		writeDoc()->output_mpe_y = static_cast<uint8_t>(v);
+		writeDoc()->device.write().output_mpe_y = static_cast<uint8_t>(v);
 	}
 }
 
@@ -389,10 +411,10 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		// to the native fields when unbound. Stays inside the editedByUser||clipForSavingOutputOnly branch.
 		writer.writeOpeningTagBeginning("polyToMonoConversion");
 		writer.writeAttribute("aftertouch",
-		                      (int32_t)(doc() != nullptr ? doc()->collapse_aftertouch : collapseAftertouch));
-		writer.writeAttribute("mpe", (int32_t)(doc() != nullptr ? doc()->collapse_mpe : collapseMPE));
-		writer.writeAttribute("yCC",
-		                      (int32_t)(doc() != nullptr ? doc()->output_mpe_y : static_cast<uint8_t>(outputMPEY)));
+		                      (int32_t)(doc() != nullptr ? doc()->device->collapse_aftertouch : collapseAftertouch));
+		writer.writeAttribute("mpe", (int32_t)(doc() != nullptr ? doc()->device->collapse_mpe : collapseMPE));
+		writer.writeAttribute(
+		    "yCC", (int32_t)(doc() != nullptr ? doc()->device->output_mpe_y : static_cast<uint8_t>(outputMPEY)));
 		writer.closeTag();
 
 		writeDeviceDefinitionFile(writer, true);
@@ -452,7 +474,7 @@ void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFil
 	writeCCLabelsToFile(writer);
 
 	writer.writeOpeningTagBeginning("hideUnlabeledCC");
-	writer.writeAttribute("value", (int32_t)(doc() != nullptr ? doc()->hide_unlabeled_cc : hideUnlabeledCC));
+	writer.writeAttribute("value", (int32_t)(doc() != nullptr ? doc()->device->hide_unlabeled_cc : hideUnlabeledCC));
 	writer.closeTag();
 
 	writer.writeClosingTag("midiDevice");
@@ -461,7 +483,8 @@ void MIDIInstrument::writeDeviceDefinitionFile(Serializer& writer, bool writeFil
 void MIDIInstrument::writeDeviceDefinitionFileNameToPresetOrSong(Serializer& writer) {
 	// Read the identity record's device_definition_file_name when bound (rebuild-at-save); fall back to the native
 	// field when unbound. An empty name is still emitted.
-	std::string const& nameToSave = doc() != nullptr ? doc()->device_definition_file_name : deviceDefinitionFileName;
+	std::string const& nameToSave =
+	    doc() != nullptr ? doc()->device->device_definition_file_name : deviceDefinitionFileName;
 	writer.writeOpeningTagBeginning("definitionFile");
 	if (nameToSave.empty()) {
 		writer.writeAttribute("name", "");
@@ -480,8 +503,8 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 			intToString(i, ccNumber, 1);
 			// The labels are the record's when the instrument has one.
 			if (doc() != nullptr) {
-				const auto label = doc()->cc_labels.find(static_cast<uint8_t>(i));
-				writer.writeAttribute(ccNumber, label != doc()->cc_labels.end() ? label->second.c_str() : "");
+				const auto label = doc()->device->cc_labels.find(static_cast<uint8_t>(i));
+				writer.writeAttribute(ccNumber, label != doc()->device->cc_labels.end() ? label->second.c_str() : "");
 				continue;
 			}
 			auto it = labels.find(i);

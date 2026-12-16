@@ -202,9 +202,10 @@ layer is model-only.
   changed by pointer identity. It waits on the snapshot boundary: while the render reads the
   model in place (`EditGuard`), edits must stay in place. Lanes are versions (P5-5 1a): a
   lane's node-state id lives in its version, each lane record holds the versions either side,
-  and an edit writes a version nothing else holds in place. The owners' records are versions found by id (1b-i);
-  their undo by version pairs follows in 1b-ii and the render off the live model in 1c; the other records stay exact
-  inverses per edit until then.
+  and an edit writes a version nothing else holds in place. The owners' records are versions found by id (1b-i),
+  made of shared parts, and a converted owner edit's step holds the record's versions either side, undone part by
+  part and refused only where a part it changed has changed since (1b-ii). The render comes off the live model in 1c;
+  the other records stay exact inverses per edit until they join the parts.
 
 ---
 

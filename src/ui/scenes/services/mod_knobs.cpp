@@ -470,8 +470,8 @@ void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation
 		context.midi_clip = true;
 		const project::DocOutput* output = model_->output_structure.find(midi->track.output_id);
 		if (output != nullptr && turn.param.target.space == ParamSpace::MIDI_CC) {
-			if (const auto label = output->cc_labels.find(static_cast<uint8_t>(turn.param.target.id.value));
-			    label != output->cc_labels.end()) {
+			if (const auto label = output->device->cc_labels.find(static_cast<uint8_t>(turn.param.target.id.value));
+			    label != output->device->cc_labels.end()) {
 				context.cc_label = label->second;
 			}
 		}

@@ -110,7 +110,7 @@ describe bind_model("a model target", ${
 
 	it("shows a choice its record holds no word for as the row's default, and lets it be chosen again", _ {
 		ModelFixture f;
-		(*f.song.output_structure.write(kMidiTrack.output_id)).output_mpe_y = 2; // a file's CC 2
+		(*f.song.output_structure.write(kMidiTrack.output_id)).device.write().output_mpe_y = 2; // a file's CC 2
 		const Addresses midi{.track = kMidiTrack, .instrument = Instrument::Midi};
 		const Target y = model(SettingGroupId::INSTRUMENT_DEVICE, "outputMpeY");
 		const auto shown = view(y, &f.song, midi, f.ports());

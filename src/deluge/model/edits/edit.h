@@ -15,6 +15,7 @@ namespace deluge::edits {
 ///
 /// `song` is the engine-side controller, needed by Edits that delegate their mutation to engine objects.
 class LaneStates;
+class RecordStates;
 
 struct Context {
 	::Song& song;                 ///< Engine-side song controller.
@@ -29,6 +30,9 @@ struct Context {
 	/// The node-state ids the step's newer records leave its lanes holding (null outside a step's pre-check): a record
 	/// that changes a lane the newer ones change too is judged by the lane as their reverts leave it.
 	LaneStates* lane_states = nullptr;
+	/// The versions the step's newer records leave its owner records holding (null outside a step's pre-check): a
+	/// record pair is judged by the record as their reverts leave it.
+	RecordStates* record_states = nullptr;
 };
 
 /// @brief A reified forward mutation of persistent state.

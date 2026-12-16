@@ -97,6 +97,9 @@ public:
 	void setInputChannel(AudioInputChannel channel);
 	/// @copydoc Output::seedDocOutputIdentity
 	void seedDocOutputIdentity() override;
+	/// @copydoc Output::projectRecord
+	/// The monitoring claim follows the mode and the track recorded from; the effects play the record's chain.
+	void projectRecord(Song& song) override;
 
 	Output* getOutputRecordingFrom() override { return outputRecordingFrom; }
 	void clearRecordingFrom() override { setOutputRecordingFrom(nullptr); }

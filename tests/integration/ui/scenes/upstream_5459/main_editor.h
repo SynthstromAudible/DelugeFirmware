@@ -92,7 +92,7 @@ inline void arrangement_of_192() {
 		return;
 	}
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::ResizeInstance resize{track, arranged->instances.front().id, 192};
+	edits::ResizeInstance resize{track, arranged->instances[0].id, 192};
 	(void)edits::apply(ctx, resize, nullptr);
 	actionLogger.deleteAllLogs();
 }

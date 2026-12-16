@@ -120,7 +120,7 @@ describe equality_sabotage("the model-equality gate", ${
 		faults.on_decoded = [](SongDocument& document) {
 			for (auto& [id, output] : document.outputs) {
 				if (output.effects && !output.effects->slots.empty()) {
-					output.effects->slots.pop_back();
+					output.effects.write()->slots.pop_back();
 					return;
 				}
 			}
@@ -146,7 +146,7 @@ describe equality_sabotage("the model-equality gate", ${
 		faults.on_decoded = [](SongDocument& document) {
 			for (auto& [id, output] : document.outputs) {
 				if (output.instrument) {
-					deluge::test::set(*output.instrument->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
+					deluge::test::set(*output.instrument.write()->state.as<deluge::instruments::classic::DelugeSynth>(), "mode",
 					                  deluge::instruments::classic::to_string(deluge::instruments::classic::SynthMode::Fm));
 					return;
 				}
@@ -161,7 +161,7 @@ describe equality_sabotage("the model-equality gate", ${
 		EqualityFaults faults;
 		faults.on_decoded = [](SongDocument& document) {
 			for (auto& [id, output] : document.outputs) {
-				for (ControllerMapping& mapping : output.controls) {
+				for (ControllerMapping& mapping : output.controls.write()) {
 					mapping.target = deluge::project::engine_target(
 					    (mapping.target.id == deluge::instruments::classic::param::kPan
 					         ? deluge::instruments::classic::param::kVolumePostFX

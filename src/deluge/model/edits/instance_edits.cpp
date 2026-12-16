@@ -33,11 +33,6 @@ namespace {
 	return found != nullptr ? std::optional{found} : std::nullopt;
 }
 
-/// @return A record's clip as an Edit names it: nullopt for none.
-[[nodiscard]] std::optional<project::ClipId> named_clip(project::ClipId clip) {
-	return std::to_underlying(clip) != 0 ? std::optional{clip} : std::nullopt;
-}
-
 /// @return @p clip's id in the records: 0 for none.
 [[nodiscard]] project::ClipId record_clip(const Clip* clip) {
 	return project::ClipId{clip != nullptr ? clip->id() : 0};
@@ -57,12 +52,15 @@ namespace {
 	if (!id) {
 		return nullptr;
 	}
-	// The track is held by no store: its writer tells no one, and the track stays where the write left it
+	// The writer ends here, the capture frame holding the version it replaced: the record read through the pointer is
+	// the live one, valid until its next write
 	if (std::optional<project::RecordWriter<project::Track>> track =
 	        ctx.model.topology.write_track(project::TrackId{*id})) {
 		return &**track;
 	}
-	return &*ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
+	(void)ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
+	// Written once more, so a capture frame holds the empty track its undo goes back to
+	return &**ctx.model.topology.write_track(project::TrackId{*id});
 }
 
 /// @return The index of the instance @p id in @p record, or nullopt.
@@ -84,22 +82,21 @@ namespace {
 
 /// @brief Inserts an instance in position order into @p record.
 void store_insert(project::Track& record, project::Instance instance) {
-	const auto at = std::ranges::lower_bound(record.instances, instance.pos, {}, &project::Instance::pos);
 	AudioExcludedSection section; // the render may read the records for an output the table does not hold yet
-	record.instances.insert(at, instance);
+	record.instances.insert(instance);
 }
 
 /// @brief Erases the instance at @p index of @p record.
 void store_erase(project::Track& record, int32_t index) {
 	AudioExcludedSection section;
-	record.instances.erase(record.instances.begin() + index);
+	record.instances.erase_at(index);
 }
 
 /// @brief Sets the instance at @p index of @p record: its position, length and clip, each when given.
 void store_set(project::Track& record, int32_t index, std::optional<int32_t> pos, std::optional<int32_t> length,
                std::optional<Clip*> clip) {
 	AudioExcludedSection section;
-	project::Instance& instance = record.instances[index];
+	project::Instance& instance = record.instances.write_at(index);
 	if (pos) {
 		instance.pos = *pos;
 	}
@@ -112,6 +109,15 @@ void store_set(project::Track& record, int32_t index, std::optional<int32_t> pos
 }
 
 } // namespace
+
+project::Shared<project::Track> without_instances(const project::Track& track,
+                                                  std::span<const project::InstanceId> ids) {
+	project::Track kept = track;
+	for (const project::InstanceId id : ids) {
+		kept.instances.erase(id);
+	}
+	return project::Shared<project::Track>::make(std::move(kept));
+}
 
 bool holds_instance(const project::Topology& topology, const Output& output, project::InstanceId id) {
 	const project::Track* record = record_of(topology, output);
@@ -213,12 +219,11 @@ std::expected<Inverse, Error> AddInstance::apply(Context& ctx) {
 	if (record == nullptr || !clip) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::InstanceId id = id_ ? *id_ : ctx.model.topology.mint_instance();
-	Inverse inverse = make_inverse<RemoveInstance>(track_, id);
+	const project::InstanceId id = ctx.model.topology.mint_instance();
 	store_insert(*record,
 	             project::Instance{.id = id, .clip = record_clip(*clip), .pos = fields_.pos, .length = fields_.length});
 	id_ = id;
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
@@ -229,11 +234,8 @@ std::expected<Inverse, Error> RemoveInstance::apply(Context& ctx) {
 	if (!index) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::Instance instance = record->instances[*index];
-	Inverse inverse = make_inverse<AddInstance>(
-	    track_, InstanceFields{.clip = named_clip(instance.clip), .pos = instance.pos, .length = instance.length}, id_);
 	store_erase(*record, *index);
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
@@ -253,15 +255,14 @@ std::expected<Inverse, Error> MoveInstance::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	const project::Instance moved = from_record->instances[*index];
-	Inverse inverse = make_inverse<MoveInstance>(to_, id_, from_, moved.pos);
 	if (from_record == to_record && keeps_order(*from_record, *index, pos_)) {
 		store_set(*from_record, *index, pos_, std::nullopt, std::nullopt);
-		return inverse;
+		return Inverse{};
 	}
 	AudioExcludedSection section; // the render sees it gone from one place and in the other at once
 	store_erase(*from_record, *index);
 	store_insert(*to_record, project::Instance{.id = id_, .clip = moved.clip, .pos = pos_, .length = moved.length});
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
@@ -272,9 +273,8 @@ std::expected<Inverse, Error> ResizeInstance::apply(Context& ctx) {
 	if (!index) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = make_inverse<ResizeInstance>(track_, id_, record->instances[*index].length);
 	store_set(*record, *index, std::nullopt, length_, std::nullopt);
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
@@ -286,10 +286,8 @@ std::expected<Inverse, Error> SetInstanceClip::apply(Context& ctx) {
 	if (!index || !clip) {
 		return std::unexpected(Error::BUG);
 	}
-	const project::Instance& instance = record->instances[*index];
-	Inverse inverse = make_inverse<SetInstanceClip>(track_, id_, named_clip(instance.clip), instance.length);
 	store_set(*record, *index, std::nullopt, length_, *clip);
-	return inverse;
+	return Inverse{};
 }
 
 std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
@@ -316,17 +314,11 @@ std::expected<Inverse, Error> ShiftInstances::apply(Context& ctx) {
 			indices.push_back(i);
 		}
 	}
-	project::model_vector<project::InstanceId> moved;
-	moved.reserve(indices.size());
-	for (const int32_t index : indices) {
-		moved.push_back(record->instances[index].id);
-	}
-	Inverse inverse = make_inverse<ShiftInstances>(track_, std::move(moved), -amount_);
 	AudioExcludedSection section; // the render walks the arrangement's instances: the whole run moves at once
 	for (const int32_t index : indices) {
 		store_set(*record, index, record->instances[index].pos + amount_, std::nullopt, std::nullopt);
 	}
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

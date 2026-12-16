@@ -35,6 +35,7 @@
 
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
+#include "support/learned_fixture.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/mod_knob_cc_printer.h"
 #include "support/song_fixture.h"
@@ -220,7 +221,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(midi->doc()).not_().to_be_null();
 		}
 		if (midi != nullptr && midi->doc() != nullptr) {
-			const std::vector<ModKnobCc>& ccs = midi->doc()->mod_knob_ccs;
+			const deluge::project::PartArray<ModKnobCc>& ccs = midi->doc()->mod_knob_ccs;
 			to_be_at_least(expect(ccs.size()), size_t{4});
 			if (ccs.size() >= 4) {
 				expect(ccs[0]).to_equal(ModKnobCc{});
@@ -490,6 +491,48 @@ describe knob_records("the knob records, by Edit", ${
 			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(*moved)});
 			expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(*moved);
 		}
+		currentSong = before;
+	});
+
+	it("a knob's move is refused where the menu changed its CC since", _ {
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
+		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
+		Song* const before = currentSong;
+		currentSong = f.song;
+		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
+		const deluge::project::TrackAddress track{*midi->id()};
+		expect(deluge::edits::modKnobCCFor(track, 0, ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74}))
+		    .to_be_true();
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::moveModKnobCCFor(track, 0, 1).has_value()).to_be_true();
+		const ModKnobCc thirty{.kind = ModKnobCc::Kind::NUMBER, .number = 30};
+		expect(deluge::edits::modKnobCCFor(track, 0, thirty)).to_be_true();
+		(void)actionLogger.undo();
+		expect(midi->doc()->mod_knob_ccs[0]).to_equal(thirty);
+		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(30);
+		actionLogger.deleteAllLogs();
+		currentSong = before;
+	});
+
+	it("a knob's move undoes past another knob's menu change", _ {
+		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
+		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
+		Song* const before = currentSong;
+		currentSong = f.song;
+		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
+		const deluge::project::TrackAddress track{*midi->id()};
+		const ModKnobCc seventy_four{.kind = ModKnobCc::Kind::NUMBER, .number = 74};
+		expect(deluge::edits::modKnobCCFor(track, 0, seventy_four)).to_be_true();
+		actionLogger.deleteAllLogs();
+		expect(deluge::edits::moveModKnobCCFor(track, 0, 1).has_value()).to_be_true();
+		const ModKnobCc thirty_one{.kind = ModKnobCc::Kind::NUMBER, .number = 31};
+		expect(deluge::edits::modKnobCCFor(track, 1, thirty_one)).to_be_true();
+		(void)actionLogger.undo();
+		expect(midi->doc()->mod_knob_ccs[0]).to_equal(seventy_four);
+		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(74);
+		expect(midi->doc()->mod_knob_ccs[1]).to_equal(thirty_one);
+		expect(static_cast<int32_t>(midi->modKnobCCAssignments[1])).to_equal(31);
+		actionLogger.deleteAllLogs();
 		currentSong = before;
 	});
 

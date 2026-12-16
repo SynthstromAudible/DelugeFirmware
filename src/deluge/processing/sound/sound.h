@@ -295,7 +295,9 @@ public:
 	void setEffects(const deluge::effects::EffectStates& next) { deluge::model::storeEffects(*effectsOwner(), next); }
 	/// @brief Keep the sound's effect settings in @p record, or in effectsBinding_ itself (model::bindEffects).
 	/// @param record The record that holds the settings, or nullptr.
-	void bindEffects(deluge::effects::EffectStates* record) { deluge::model::bindEffects(*effectsOwner(), record); }
+	void bindEffects(const deluge::effects::EffectStates* record) {
+		deluge::model::bindEffects(*effectsOwner(), record);
+	}
 	/// @brief Copy the settings into the render's copy, with the render excluded (model::projectEffects).
 	void projectEffects() { deluge::model::projectEffects(*effectsOwner()); }
 	[[nodiscard]] std::optional<deluge::model::EffectsOwner> effectsOwner() {
@@ -367,6 +369,10 @@ public:
 	[[nodiscard]] const deluge::project::SoundRouting& routing() const;
 	/// @brief Set the render's send and the MIDI output's channel and note from the routing.
 	void applyRouting();
+	/// @brief A sound bound into a slot plays the state its slot holds now (an undo may have put another version in
+	/// place): its effects bound there, its config and routing derived again. Nothing when its effects are bound there
+	/// already. Writes nothing to the record.
+	void followSlot();
 	/// @brief The state this sound plays: its record's once adopted, its own before. Valid until the next write.
 	/// @return The state.
 	[[nodiscard]] const deluge::instruments::classic::SoundState& state() const;

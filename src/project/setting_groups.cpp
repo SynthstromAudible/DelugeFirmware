@@ -404,35 +404,35 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		if (path == "trackLink") {
 			return number(o.track_link ? 1 : 0);
 		}
-		return path == "name" ? std::optional<Value>{Value::makeScalar(o.name)} : std::nullopt;
+		return path == "name" ? std::optional<Value>{Value::makeScalar(o.identity->name)} : std::nullopt;
 	}
 	if (path == "channel") {
-		return number(o.channel);
+		return number(o.device->channel);
 	}
 	if (path == "channelSuffix") {
-		return number(o.channel_suffix);
+		return number(o.device->channel_suffix);
 	}
 	if (path == "deviceDefinitionFileName") {
-		return Value::makeScalar(o.device_definition_file_name);
+		return Value::makeScalar(o.device->device_definition_file_name);
 	}
 	if (path == "outputMpeY") {
-		return number(o.output_mpe_y);
+		return number(o.device->output_mpe_y);
 	}
 	if (path == "collapseAftertouch") {
-		return number(o.collapse_aftertouch ? 1 : 0);
+		return number(o.device->collapse_aftertouch ? 1 : 0);
 	}
 	if (path == "collapseMpe") {
-		return number(o.collapse_mpe ? 1 : 0);
+		return number(o.device->collapse_mpe ? 1 : 0);
 	}
 	if (path == "cv2Source") {
-		return number(std::to_underlying(o.cv2_source));
+		return number(std::to_underlying(o.device->cv2_source));
 	}
 	if (path == "hideUnlabeledCC") {
-		return number(o.hide_unlabeled_cc ? 1 : 0);
+		return number(o.device->hide_unlabeled_cc ? 1 : 0);
 	}
 	if (const std::optional<uint8_t> cc = cc_label_of(path)) {
-		const auto label = o.cc_labels.find(*cc);
-		return Value::makeScalar(label != o.cc_labels.end() ? label->second : std::string{});
+		const auto label = o.device->cc_labels.find(*cc);
+		return Value::makeScalar(label != o.device->cc_labels.end() ? label->second : std::string{});
 	}
 	return std::nullopt;
 }
@@ -441,7 +441,7 @@ void write_output(DocOutput& o, std::string_view path, const Value& value) {
 	const std::string& text_value = value.str();
 	const int32_t v = integer_of(value).value_or(0);
 	if (path == "name") {
-		o.name = text_value;
+		o.identity.write().name = text_value;
 	}
 	else if (path == "trackLink") {
 		o.track_link = v != 0;
@@ -453,35 +453,35 @@ void write_output(DocOutput& o, std::string_view path, const Value& value) {
 		o.bend_range_mpe = v;
 	}
 	else if (path == "channel") {
-		o.channel = v;
+		o.device.write().channel = v;
 	}
 	else if (path == "channelSuffix") {
-		o.channel_suffix = v;
+		o.device.write().channel_suffix = v;
 	}
 	else if (path == "deviceDefinitionFileName") {
-		o.device_definition_file_name = text_value;
+		o.device.write().device_definition_file_name = text_value;
 	}
 	else if (path == "outputMpeY") {
-		o.output_mpe_y = static_cast<uint8_t>(v);
+		o.device.write().output_mpe_y = static_cast<uint8_t>(v);
 	}
 	else if (path == "collapseAftertouch") {
-		o.collapse_aftertouch = v != 0;
+		o.device.write().collapse_aftertouch = v != 0;
 	}
 	else if (path == "collapseMpe") {
-		o.collapse_mpe = v != 0;
+		o.device.write().collapse_mpe = v != 0;
 	}
 	else if (path == "cv2Source") {
-		o.cv2_source = static_cast<CVMode>(v);
+		o.device.write().cv2_source = static_cast<CVMode>(v);
 	}
 	else if (path == "hideUnlabeledCC") {
-		o.hide_unlabeled_cc = v != 0;
+		o.device.write().hide_unlabeled_cc = v != 0;
 	}
 	else if (const std::optional<uint8_t> cc = cc_label_of(path)) {
 		if (text_value.empty()) {
-			o.cc_labels.erase(*cc);
+			o.device.write().cc_labels.erase(*cc);
 		}
 		else {
-			o.cc_labels[*cc] = text_value;
+			o.device.write().cc_labels[*cc] = text_value;
 		}
 	}
 }
@@ -551,10 +551,14 @@ DocDrum* drum_record(Song& song, uint32_t id) {
 /// The routing record @p owner names: a synth track's or a sound kit row's, or nullptr where it has no instrument.
 template <class SongT>
 auto* routing_of(SongT& song, const SettingOwner& owner) {
-	using Routing = decltype(&output_record(song, 0)->instrument->routing);
+	using Routing = decltype(&payload_of(output_record(song, 0)->instrument)->routing);
 	if (const auto* track = std::get_if<TrackAddress>(&owner)) {
 		auto* output = output_record(song, track->output_id);
-		return output != nullptr && output->instrument ? static_cast<Routing>(&output->instrument->routing) : nullptr;
+		if (output == nullptr) {
+			return static_cast<Routing>(nullptr);
+		}
+		auto& slot = payload_of(output->instrument);
+		return slot.has_value() ? static_cast<Routing>(&slot->routing) : nullptr;
 	}
 	if (const auto* lane = std::get_if<LaneAddress>(&owner)) {
 		auto* drum = drum_record(song, lane->drum_id);
@@ -641,24 +645,25 @@ static_assert(plugin::mappings_are_valid(kAudioInputTable));
 
 std::optional<Value> read_audio_input(const DocOutput& o, std::string_view path) {
 	if (path == "mode") {
-		return Value::makeScalar(std::string{kAudioModeWords[o.audio_mode]});
+		return Value::makeScalar(std::string{kAudioModeWords[o.audio->audio_mode]});
 	}
 	if (path == "inputChannel") {
-		return Value::makeScalar(std::string{kInputChannelWords[o.input_channel]});
+		return Value::makeScalar(std::string{kInputChannelWords[o.audio->input_channel]});
 	}
-	return number(o.recording_from_output_id ? int64_t{*o.recording_from_output_id} : -1);
+	return number(o.audio->recording_from_output_id ? int64_t{*o.audio->recording_from_output_id} : -1);
 }
 
 void write_audio_input(DocOutput& o, std::string_view path, const Value& value) {
 	if (path == "mode") {
-		o.audio_mode = static_cast<uint8_t>(index_of_word(kAudioModeWords, value.str()).value_or(0));
+		o.audio.write().audio_mode = static_cast<uint8_t>(index_of_word(kAudioModeWords, value.str()).value_or(0));
 	}
 	else if (path == "inputChannel") {
-		o.input_channel = static_cast<int8_t>(index_of_word(kInputChannelWords, value.str()).value_or(0));
+		o.audio.write().input_channel = static_cast<int8_t>(index_of_word(kInputChannelWords, value.str()).value_or(0));
 	}
 	else {
 		const int32_t v = integer_of(value).value_or(-1);
-		o.recording_from_output_id = v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
+		o.audio.write().recording_from_output_id =
+		    v < 0 ? std::nullopt : std::optional<uint32_t>{static_cast<uint32_t>(v)};
 	}
 }
 

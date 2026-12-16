@@ -166,24 +166,25 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 	// The source is read only for a track whose channel is a specific track: the file writes an index either way.
 	std::optional<int64_t> recordingIndex;
 	if (auto index = int_of(output.node->find("outputRecordingIndex"));
-	    index && output.name == "audioTrack" && record.input_channel == kInputChannelSpecificTrack) {
+	    index && output.name == "audioTrack" && record.audio->input_channel == kInputChannelSpecificTrack) {
 		recordingIndex = *index;
 	}
 	if (output.name == "sound") {
 		if (plugins.instruments.decode != nullptr) {
-			record.instrument = InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-			                                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
-			                                   .routing = decode_routing(*output.node),
-			                                   .tick_magnitude = magnitude,
-			                                   .extras = {}};
+			record.instrument.write() =
+			    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
+			                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
+			                   .routing = decode_routing(*output.node),
+			                   .tick_magnitude = magnitude,
+			                   .extras = {}};
 		}
 		if (const Value* arp = output.node->find("arpeggiator")) {
 			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
-			decode(*arp, record.arp.emplace(new_arp_record(magnitude)), std::optional<int32_t>{magnitude});
+			decode(*arp, record.arp.write().emplace(new_arp_record(magnitude)), std::optional<int32_t>{magnitude});
 		}
 	}
 	if (const deluge::plugin::ParamNaming* naming = naming_of(output.name, plugins)) {
-		record.controls = decode_controls(*output.node, *naming);
+		record.controls.write() = decode_controls(*output.node, *naming);
 		decode_mappings(*output.node, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, document.mappings,
 		                naming);
 	}
@@ -191,7 +192,7 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 		decode_mappings(*output.node, TrackOwner{entry.id, output.name == "kit"}, document.mappings);
 	}
 	if (has_chain(output.name) && plugins.chains.decode != nullptr) {
-		record.effects = plugins.chains.decode(*output.node, ChainHome::TRACK, magnitude);
+		record.effects.write() = plugins.chains.decode(*output.node, ChainHome::TRACK, magnitude);
 	}
 	if (const Value* sources = output.node->find("soundSources")) {
 		for (const NamedChild& drum : children(*sources)) {
@@ -276,7 +277,7 @@ void decode_outputs(const std::vector<NamedChild>& outputs, SongIds& ids, int32_
 	}
 	for (const auto& [id, index] : recordingFrom) {
 		if (index >= 0 && index < std::ssize(document.output_order)) {
-			document.outputs.at(id).recording_from_output_id = document.output_order[index].id;
+			document.outputs.at(id).audio.write().recording_from_output_id = document.output_order[index].id;
 		}
 	}
 }
@@ -434,14 +435,14 @@ Value encode_song(const SongDocument& song, std::string_view firmware_version, c
 		if (entry.element == "audioTrack") {
 			int64_t index = 0; // the engine writes the first output's place when there is no source
 			for (size_t i = 0; i < song.output_order.size(); i++) {
-				if (output.recording_from_output_id == song.output_order[i].id) {
+				if (output.audio->recording_from_output_id == song.output_order[i].id) {
 					index = static_cast<int64_t>(i);
 				}
 			}
 			element.set("outputRecordingIndex", Value::makeNumber(index));
 		}
 		if (const deluge::plugin::ParamNaming* naming = naming_of(entry.element, plugins)) {
-			encode_controls(output.controls, *naming, element);
+			encode_controls(output.controls.value(), *naming, element);
 			encode_mappings(song.mappings, ControlsAddress{ControlsAddress::Kind::OUTPUT, entry.id}, element, naming);
 		}
 		if (has_input(entry.element)) {

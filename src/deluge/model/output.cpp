@@ -90,12 +90,24 @@ void Output::seedDocOutputIdentity() {
 		return;
 	}
 	auto record = writeDoc();
-	record->name = name;
-	record->colour = colour;
+	record->identity.write().name = name;
+	record->identity.write().colour = colour;
 	record->mod_knob_mode = modKnobMode;
-	record->muted_in_arrangement = mutedInArrangementMode;
-	record->soloing_in_arrangement = soloingInArrangementMode;
-	record->armed_for_recording = armedForRecording;
+	record->arrangement.write().muted_in_arrangement = mutedInArrangementMode;
+	record->arrangement.write().soloing_in_arrangement = soloingInArrangementMode;
+	record->arrangement.write().armed_for_recording = armedForRecording;
+}
+
+void Output::projectRecord(Song& /*song*/) {
+	if (doc() == nullptr) {
+		return;
+	}
+	name = doc()->identity->name;
+	colour = doc()->identity->colour;
+	modKnobMode = doc()->mod_knob_mode;
+	mutedInArrangementMode = doc()->arrangement->muted_in_arrangement;
+	soloingInArrangementMode = doc()->arrangement->soloing_in_arrangement;
+	armedForRecording = doc()->arrangement->armed_for_recording;
 }
 
 void Output::takeTrackLink(Output& replaced) {
@@ -112,13 +124,13 @@ void Output::takeTrackLink(Output& replaced) {
 void Output::setName(std::string_view newName) {
 	name = newName;
 	if (doc() != nullptr) {
-		writeDoc()->name = name;
+		writeDoc()->identity.write().name = name;
 	}
 }
 void Output::setColour(int16_t newColour) {
 	colour = newColour;
 	if (doc() != nullptr) {
-		writeDoc()->colour = newColour;
+		writeDoc()->identity.write().colour = newColour;
 	}
 }
 void Output::setModKnobMode(uint8_t newMode) {
@@ -130,19 +142,19 @@ void Output::setModKnobMode(uint8_t newMode) {
 void Output::setMutedInArrangement(bool v) {
 	mutedInArrangementMode = v;
 	if (doc() != nullptr) {
-		writeDoc()->muted_in_arrangement = v;
+		writeDoc()->arrangement.write().muted_in_arrangement = v;
 	}
 }
 void Output::setSoloingInArrangement(bool v) {
 	soloingInArrangementMode = v;
 	if (doc() != nullptr) {
-		writeDoc()->soloing_in_arrangement = v;
+		writeDoc()->arrangement.write().soloing_in_arrangement = v;
 	}
 }
 void Output::setArmedForRecording(bool v) {
 	armedForRecording = v;
 	if (doc() != nullptr) {
-		writeDoc()->armed_for_recording = v;
+		writeDoc()->arrangement.write().armed_for_recording = v;
 	}
 }
 
@@ -360,13 +372,14 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 	if (!clipForSavingOutputOnly) {
 		// Read the DOM identity record when bound (rebuild-at-save); fall back to the native field when
 		// unbound (standalone preset save before adoption, if that's even reachable here).
-		if (doc() != nullptr ? doc()->muted_in_arrangement : mutedInArrangementMode) {
+		if (doc() != nullptr ? doc()->arrangement->muted_in_arrangement : mutedInArrangementMode) {
 			writer.writeAttribute("isMutedInArrangement", 1);
 		}
-		if (doc() != nullptr ? doc()->soloing_in_arrangement : soloingInArrangementMode) {
+		if (doc() != nullptr ? doc()->arrangement->soloing_in_arrangement : soloingInArrangementMode) {
 			writer.writeAttribute("isSoloingInArrangement", 1);
 		}
-		writer.writeAttribute("isArmedForRecording", doc() != nullptr ? doc()->armed_for_recording : armedForRecording);
+		writer.writeAttribute("isArmedForRecording",
+		                      doc() != nullptr ? doc()->arrangement->armed_for_recording : armedForRecording);
 		writer.writeAttribute("activeModFunction", doc() != nullptr ? doc()->mod_knob_mode : modKnobMode);
 		if (doc() != nullptr && doc()->track_link) { // a song's track only: a preset holds no Track Link
 			writer.writeAttribute("trackLink", 1);
@@ -407,7 +420,7 @@ bool Output::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, 
 			writer.write("\"");
 		}
 
-		writer.writeAttribute("colour", doc() != nullptr ? doc()->colour : colour);
+		writer.writeAttribute("colour", doc() != nullptr ? doc()->identity->colour : colour);
 	}
 
 	return false;

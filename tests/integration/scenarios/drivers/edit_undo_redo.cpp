@@ -6607,8 +6607,7 @@ void kitRowEditsTarget(Song* song) {
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	constexpr deluge::edits::StepOpening kStep{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED};
 	const auto step = [&](deluge::edits::ReversibleEdit& edit, const char* what, auto after, auto before) {
-		actionLogger.firstAction[BEFORE] = nullptr;
-		actionLogger.firstAction[AFTER] = nullptr;
+		actionLogger.deleteAllLogs(); // dropped, not orphaned: a step holds the drums of the kit rows it names
 		check(deluge::edits::apply(ctx, edit, kStep) == Error::NONE, what);
 		check_topology(what);
 		check(after(), what);

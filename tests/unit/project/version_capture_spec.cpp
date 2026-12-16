@@ -1,0 +1,196 @@
+#include "project/version_capture.h"
+
+#include "project/baselines.h"
+#include "project/lane_write_scope.h"
+#include "project/song.h"
+
+#include <array>
+#include <cppspec.hpp>
+#include <cstdint>
+#include <string>
+
+using deluge::plugin::ParamId;
+using deluge::project::CapturedVersions;
+using deluge::project::DocOutput;
+using deluge::project::Instance;
+using deluge::project::InstanceId;
+using deluge::project::LaneWrite;
+using deluge::project::LaneWriteScope;
+using deluge::project::OwnerId;
+using deluge::project::Track;
+using deluge::project::TrackId;
+using deluge::project::VersionCapture;
+
+namespace {
+
+constexpr uint32_t kOutput = 4;
+constexpr ParamId kVolume{3};
+
+/// @return A song holding the output kOutput named @p name, written outside any frame.
+deluge::project::Song song_with_output(const std::string& name) {
+	deluge::project::Song song;
+	const LaneWriteScope scope{LaneWrite::Fresh};
+	song.output_structure.write(kOutput)->identity.write().name = name;
+	return song;
+}
+
+/// @brief Renames kOutput under @p kind.
+void rename(deluge::project::Song& song, LaneWrite kind, const std::string& name) {
+	const LaneWriteScope scope{kind};
+	song.output_structure.write(kOutput)->identity.write().name = name;
+}
+
+} // namespace
+
+// clang-format off
+describe version_capture("a capture frame noting the versions a recorded edit's writes replace", ${
+	it("notes the version a record held before its first write in the frame", _ {
+		deluge::project::Song song = song_with_output("was");
+		const auto was = song.output_structure.version(kOutput);
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			rename(song, LaneWrite::Edit, "now");
+			rename(song, LaneWrite::Edit, "later");
+			got = frame.take();
+		}
+		expect(got.outputs.size()).to_equal(1UZ);
+		expect(got.outputs[0].before.get()).to_equal(was.get());
+		expect(got.outputs[0].after.get()).to_equal(song.output_structure.version(kOutput).get());
+		expect(std::pair{got.outputs[0].before->identity->name, got.outputs[0].after->identity->name})
+		    .to_equal(std::pair{std::string{"was"}, std::string{"later"}});
+	});
+
+	it("a captured write copies the record's part pointers and its one part", _ {
+		deluge::project::Song song = song_with_output("was");
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			rename(song, LaneWrite::Edit, "now");
+			got = frame.take();
+		}
+		const DocOutput& before = *got.outputs[0].before;
+		const DocOutput& after = *got.outputs[0].after;
+		expect(after.instrument.version().get()).to_equal(before.instrument.version().get());
+		expect(after.identity.version().get()).not_().to_equal(before.identity.version().get());
+	});
+
+	it("notes nothing under Load, Fresh, Runtime, Unrecorded or Undo", _ {
+		for (const LaneWrite kind : std::array{LaneWrite::Load, LaneWrite::Fresh, LaneWrite::Runtime,
+		                                       LaneWrite::Unrecorded, LaneWrite::Undo}) {
+			deluge::project::Song song = song_with_output("was");
+			VersionCapture frame{song};
+			rename(song, kind, "now");
+			expect(std::pair{static_cast<int>(kind), frame.take().empty()})
+			    .to_equal(std::pair{static_cast<int>(kind), true});
+		}
+	});
+
+	it("notes a recording's commit", _ {
+		deluge::project::Song song = song_with_output("was");
+		VersionCapture frame{song};
+		rename(song, LaneWrite::RecordingCommit, "now");
+		expect(frame.take().outputs.size()).to_equal(1UZ);
+	});
+
+	it("notes nothing for a trial copy of the baselines", _ {
+		deluge::project::Song song;
+		VersionCapture frame{song};
+		deluge::project::Song trial = song;
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			deluge::project::set_baseline(trial, OwnerId::instrument(7), kVolume, 1);
+		}
+		expect(frame.take().empty()).to_be_true();
+	});
+
+	it("notes an owner's baselines replaced in the frame", _ {
+		deluge::project::Song song;
+		VersionCapture frame{song};
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			deluge::project::set_baseline(song, OwnerId::instrument(7), kVolume, 1);
+		}
+		const CapturedVersions got = frame.take();
+		expect(got.baselines.size()).to_equal(1UZ);
+		expect(std::pair{static_cast<bool>(got.baselines[0].before), got.baselines[0].after->params.size()})
+		    .to_equal(std::pair{false, 1UZ});
+	});
+
+	it("the innermost frame takes the write", _ {
+		deluge::project::Song song = song_with_output("was");
+		VersionCapture outer{song};
+		{
+			VersionCapture inner{song};
+			rename(song, LaneWrite::Edit, "now");
+			expect(inner.take().outputs.size()).to_equal(1UZ);
+		}
+		expect(outer.take().empty()).to_be_true();
+	});
+
+	it("a shielding frame notes nothing and keeps its writes from the outer frame", _ {
+		deluge::project::Song song = song_with_output("was");
+		VersionCapture outer{song};
+		{
+			VersionCapture shield{song, VersionCapture::Keeps::Nothing};
+			rename(song, LaneWrite::Edit, "now");
+			expect(shield.take().empty()).to_be_true();
+		}
+		expect(outer.take().empty()).to_be_true();
+	});
+
+	it("a record made in the frame has no before, a record erased has no after", _ {
+		deluge::project::Song song = song_with_output("was");
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope scope{LaneWrite::Edit};
+			song.output_structure.write(kOutput + 1)->identity.write().name = "made";
+			song.output_structure.remove(kOutput);
+			got = frame.take();
+		}
+		expect(got.outputs.size()).to_equal(2UZ);
+		for (const auto& pair : got.outputs) {
+			if (pair.key == kOutput) {
+				expect(std::pair{static_cast<bool>(pair.before), static_cast<bool>(pair.after)})
+				    .to_equal(std::pair{true, false});
+			}
+			else {
+				expect(std::pair{static_cast<bool>(pair.before), static_cast<bool>(pair.after)})
+				    .to_equal(std::pair{false, true});
+			}
+		}
+	});
+
+	it("a track added in the frame is noted from its first write", _ {
+		deluge::project::Song song;
+		CapturedVersions got;
+		{
+			VersionCapture frame{song};
+			const LaneWriteScope scope{LaneWrite::Edit};
+			(void)song.topology.add_track(Track{.id = TrackId{7}});
+			const auto added = song.topology.track_version(TrackId{7});
+			song.topology.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
+			got = frame.take();
+			expect(got.tracks.size()).to_equal(1UZ);
+			expect(got.tracks[0].before.get()).to_equal(added.get());
+		}
+		expect(got.tracks[0].after->instances.size()).to_equal(1UZ);
+	});
+
+	it("restores a track's version, and erases a track restored to none", _ {
+		deluge::project::Song song;
+		(void)song.topology.add_track(Track{.id = TrackId{7}});
+		const auto held = song.topology.track_version(TrackId{7});
+		song.topology.write_track(TrackId{7}).value()->instances.insert(Instance{.id = InstanceId{1}});
+		song.topology.restore_track(TrackId{7}, held);
+		expect(song.topology.track(TrackId{7})->instances.size()).to_equal(0UZ);
+		song.topology.restore_track(TrackId{7}, {});
+		expect(song.topology.track(TrackId{7})).to_be_null();
+		song.topology.restore_track(TrackId{7}, held);
+		expect(song.topology.track(TrackId{7})).not_().to_be_null();
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(version_capture)

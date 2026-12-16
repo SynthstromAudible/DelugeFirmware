@@ -69,9 +69,9 @@ project::Song filter_on_lower_knob(uint8_t mode, SynthMode synth_mode = SynthMod
 	project::Song song{};
 	project::DocOutput& output = (*song.output_structure.write(3));
 	output.mod_knob_mode = mode;
-	output.controls = {{.control = {.button = mode, .knob = 0}, .target = project::engine_target(ip::kLpfFrequency.value)},
+	output.controls.write() = {{.control = {.button = mode, .knob = 0}, .target = project::engine_target(ip::kLpfFrequency.value)},
 	                   {.control = {.button = mode, .knob = 1}, .target = project::engine_target(ip::kLpfResonance.value)}};
-	output.instrument = project::InstrumentSlot{
+	output.instrument.write() = project::InstrumentSlot{
 	    .plugin = "deluge.instrument",
 	    .state = plugin::StateHandle::of<instruments::classic::DelugeSynth>(instruments::classic::switch_engine(instruments::classic::SoundState{}, synth_mode))};
 	return song;
@@ -164,7 +164,7 @@ describe pages("the pages a press moves between, from the published records and 
 		project::Song song{};
 		project::DocOutput& kit = (*song.output_structure.write(8));
 		kit.mod_knob_mode = 4;
-		kit.effects = project::FxChain{};
+		kit.effects.write() = project::FxChain{};
 		ui::controls::KnobFocus focus = kKitChain;
 		focus.comp = {.editing = true, .param = 2};
 		g_seen = {};
@@ -234,8 +234,8 @@ describe pages("the pages a press moves between, from the published records and 
 			project::DocOutput& midi_output = (*song.output_structure.write(5));
 			midi_output.mod_knob_mode = mode;
 			midi_output.mod_knob_ccs.assign(16, Cc{});
-			midi_output.mod_knob_ccs[(mode * 2) % 16] = {.kind = Cc::Kind::NUMBER, .number = 7};
-			midi_output.mod_knob_ccs[(mode * 2 + 1) % 16] = {.kind = Cc::Kind::BEND};
+			midi_output.mod_knob_ccs.write((mode * 2) % 16) = {.kind = Cc::Kind::NUMBER, .number = 7};
+			midi_output.mod_knob_ccs.write((mode * 2 + 1) % 16) = {.kind = Cc::Kind::BEND};
 			for (const ui::controls::KnobFocus& focus : {kSynth, kSong, comp, kKitChain, midi, none, ui::controls::KnobFocus{}}) {
 				expect(current_page_allocations(song, focus)).to_equal(size_t{0});
 			}

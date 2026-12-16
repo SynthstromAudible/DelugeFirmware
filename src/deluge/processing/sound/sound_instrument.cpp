@@ -22,6 +22,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
+#include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_tree.h"
@@ -107,6 +108,17 @@ Error SoundInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip
 	    setupModelStackWithSong(modelStackMemory, song)->addTimelineCounter(clip)->addModControllableButNoNoteRow(this);
 
 	return Sound::readFromFile(reader, modelStack, readAutomationUpToPos, &defaultArpSettings);
+}
+
+void SoundInstrument::projectRecord(Song& song) {
+	MelodicInstrument::projectRecord(song);
+	if (doc() == nullptr) {
+		return;
+	}
+	if (doc()->arp) {
+		deluge::bridge::applyArpRecord(defaultArpSettings, *doc()->arp, false);
+	}
+	followSlot();
 }
 
 void SoundInstrument::cutAllSound() {

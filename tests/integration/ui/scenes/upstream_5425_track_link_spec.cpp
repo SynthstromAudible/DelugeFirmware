@@ -224,6 +224,46 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 		spec::make_current(nullptr);
 	});
 
+	it("a Track Link turn's undo keeps another baseline turned since without a step", _ {
+		Loaded loaded = open({lpf(0x25000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.empty()) {
+			return;
+		}
+		Song& song = *loaded.song;
+		const int32_t frequency = song.project.baselines.param(loaded.owner, ip::kLpfFrequency);
+		link(song, *loaded.synth);
+		expect(turn(lpf_of(loaded.owner, loaded.clips[0]), 0x21000000)).to_be_true();
+		end_step();
+		{
+			const project::LaneWriteScope runtime{project::LaneWrite::Runtime}; // a write no step holds
+			project::set_baseline(song.project, loaded.owner, ip::kLpfResonance, 0x11000000);
+		}
+		expect(undo()).to_be_true();
+		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(frequency);
+		expect(song.project.baselines.param(loaded.owner, ip::kLpfResonance)).to_equal(0x11000000);
+		spec::make_current(nullptr);
+	});
+
+	it("a Track Link turn's undo is refused where its baseline changed since", _ {
+		Loaded loaded = open({lpf(0x25000000)});
+		expect(loaded.clips.size()).to_equal(std::size_t{1});
+		if (loaded.clips.empty()) {
+			return;
+		}
+		Song& song = *loaded.song;
+		link(song, *loaded.synth);
+		expect(turn(lpf_of(loaded.owner, loaded.clips[0]), 0x21000000)).to_be_true();
+		end_step();
+		{
+			const project::LaneWriteScope runtime{project::LaneWrite::Runtime}; // a write no step holds
+			project::set_baseline(song.project, loaded.owner, ip::kLpfFrequency, 0x11000000);
+		}
+		expect(undo()).to_be_false();
+		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(0x11000000);
+		spec::make_current(nullptr);
+	});
+
 	it("ALinkedEditOfAFixedParameterBindsNoBoundClip", _ {
 		// #5425 binds no clip again on each linked detent; here a linked edit changes no clip's lanes at all
 		Loaded loaded = open({lpf(0x20000000), kAutomated});

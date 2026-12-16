@@ -191,7 +191,7 @@ void recordOutputChain(::Output& output, ::Song& song) {
 		return;
 	}
 	if (!output.doc()->effects) {
-		output.writeDoc()->effects.emplace();
+		output.writeDoc()->effects.write().emplace();
 	}
 	adoptChainState(*owner, song.project, ChainAddress{.kind = ChainAddress::Kind::OUTPUT, .id = *output.id()},
 	                ChainHome::TRACK);

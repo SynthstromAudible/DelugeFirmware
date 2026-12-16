@@ -222,7 +222,7 @@ void records_named() {
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		if (deluge::project::DocOutput* const record =
 		        output->id() ? currentSong->project.output_structure.writable(*output->id()) : nullptr) {
-			record->name = output->name.c_str();
+			record->identity.write().name = output->name.c_str();
 		}
 	}
 }

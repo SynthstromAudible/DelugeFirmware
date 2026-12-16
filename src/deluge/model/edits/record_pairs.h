@@ -1,0 +1,72 @@
+#pragma once
+
+/// @file
+/// @brief A step's owner records either side of it: each record's version before the step and after it, undone part by
+/// part (project/parts.h, restore3) so a part changed since by a write no step recorded stays as it is.
+
+#include "model/edits/reversible_edit.h"
+#include "project/version_capture.h"
+
+#include <cstddef>
+#include <expected>
+#include <optional>
+
+class Song;
+
+namespace deluge::edits {
+
+/// @brief Undoes (or redoes) the owner records a step changed. A record that holds the version the step left takes
+///        back the one it held before; one changed since takes back only the parts the step changed (restore3), and
+///        is refused where the step and a later write changed the same part.
+class RecordPairs final : public ReversibleEdit {
+public:
+	/// @param pairs The pairs.
+	/// @param song  The song they are of: each kit row a version of a track whose kit the step changed names is held in
+	///              its drum hibernation while this lives (DrumHibernation::hold); none holds nothing.
+	explicit RecordPairs(project::CapturedVersions pairs, ::Song* song = nullptr);
+	RecordPairs(const RecordPairs&) = delete;
+	RecordPairs& operator=(const RecordPairs&) = delete;
+	RecordPairs(RecordPairs&&) = delete;
+	RecordPairs& operator=(RecordPairs&&) = delete;
+	/// Releases its rows' holds: the drum of a row no other step names is let go of.
+	~RecordPairs() override;
+
+	/// @return The pairs the other way: each record's version before this apply and after it.
+	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	[[nodiscard]] Error refusal(Context& ctx) const override;
+	[[nodiscard]] bool may_refuse() const noexcept override { return !pairs_.empty(); }
+	/// @return Itself, for each pair the parts its two versions do not share, and the hibernated drums of the rows it
+	///         holds.
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORD_PAIRS; }
+	/// @brief Takes in @p newer's pairs (a RecordPairs): each record keeps this one's before and takes @p newer's
+	/// after.
+	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
+
+	/// @brief Writes into @p into each baselines record's outcome (what apply() gives back), so the step's other
+	///        records are judged by the baselines it leaves; a clash writes nothing (refusal() refuses it).
+	void end_baselines(const project::Baselines& from, project::Baselines& into) const override;
+	/// @brief Both versions held of @p owner's baselines take the save's move, key by key, saturating: a record the
+	///        save rebased is at its after version still, and gives back its before, moved as the save moved it.
+	void keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+	                    const project::DocBaselines& after) override;
+
+	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
+	void fold(project::CapturedVersions newer, ::Song& song);
+	/// @return The pairs it holds.
+	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+
+private:
+	/// @brief Holds in @p song's hibernation each kit row a version names of a track whose kit the step changed, and
+	///        releases the rows it held before.
+	void hold_rows(::Song& song);
+	/// @brief Counts into pair_bytes_ what its pairs hold.
+	void count() noexcept;
+
+	project::CapturedVersions pairs_;
+	::Song* song_{nullptr};                         ///< The song whose hibernation holds held_.
+	project::model_vector<project::KitRowId> held_; ///< The kit rows it holds.
+	std::size_t pair_bytes_{0};                     ///< What its pairs hold (count()).
+};
+
+} // namespace deluge::edits

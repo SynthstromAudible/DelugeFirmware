@@ -42,15 +42,11 @@ EffectsBinding::EffectsBinding() {
 }
 
 void EffectsBinding::store(const deluge::effects::EffectStates& next) {
-	if (bound_ != nullptr) {
-		*bound_ = next;
-	}
-	else {
-		own_ = next;
-	}
+	bound_ = nullptr;
+	own_ = next;
 }
 
-void EffectsBinding::bind(deluge::effects::EffectStates* record) {
+void EffectsBinding::bind(const deluge::effects::EffectStates* record) {
 	if (record == nullptr && bound_ != nullptr) {
 		own_ = *bound_; // the record goes: its settings stay here
 	}

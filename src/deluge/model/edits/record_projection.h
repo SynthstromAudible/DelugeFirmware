@@ -15,23 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "model/consequence/consequence_mod_knob_cc.h"
+#pragma once
 
-#include "model/instrument/midi_instrument.h"
-#include "model/model_stack.h"
-#include "model/song/song.h"
-
-Error ConsequenceModKnobCc::revert(TimeType time, ModelStack* modelStack) {
-	Output* output = modelStack->song->outputForId(track_.output_id);
-	if (output == nullptr || output->type != OutputType::MIDI_OUT || output->doc() == nullptr) {
-		return Error::NONE;
-	}
-	auto& midi = *static_cast<MIDIInstrument*>(output);
-	if (knob_ >= midi.modKnobCCAssignments.size() || knob_ >= output->doc()->mod_knob_ccs.size()) {
-		return Error::NONE;
-	}
-	const int8_t cc = time == BEFORE ? from_ : to_;
-	midi.modKnobCCAssignments[knob_] = cc;
-	output->writeDoc()->mod_knob_ccs[knob_] = MIDIInstrument::modKnobCcOf(cc);
-	return Error::NONE;
+namespace deluge::project {
+struct CapturedVersions;
 }
+
+namespace deluge::edits {
+
+struct Context;
+
+/// @brief Has the runtime follow the records an undo or redo restored: each output re-reads its record
+/// (Output::projectRecord), each owner's params follow its baselines. A track's restore is followed as it is made,
+/// inside the RecordOperation that restores it.
+/// @param ctx      The edit's context.
+/// @param restored Each record restored, with the version it held before (before) and holds now (after).
+void project_restored(Context& ctx, const project::CapturedVersions& restored);
+
+} // namespace deluge::edits

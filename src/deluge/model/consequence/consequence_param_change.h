@@ -41,7 +41,8 @@ public:
 	/// @brief Never refuses; tells @p lane_states the id its swap leaves the lane holding, so a recorded edit older
 	///        in the step is judged against it.
 	[[nodiscard]] Error revert_refusal(Song& song, const deluge::project::Baselines* step_end,
-	                                   deluge::edits::LaneStates* lane_states) const override;
+	                                   deluge::edits::LaneStates* lane_states,
+	                                   deluge::edits::RecordStates* record_states) const override;
 	/// @return Its own bytes and its version's nodes: the copy the lane's next write makes while the record holds it.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override {
 		return sizeof(*this) + (state.version->nodes.capacity() * sizeof(deluge::project::RelativeParamNode));

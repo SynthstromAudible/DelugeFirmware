@@ -18,6 +18,7 @@
 #pragma once
 
 #include "project/containers.h"
+#include "project/parts.h"
 #include "project/record_store.h"
 #include "project/topology/ids.h"
 
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <utility>
 
 namespace deluge::project {
 
@@ -63,15 +65,29 @@ struct Device {
 	DeviceKind kind{DeviceKind::SYNTH};
 	std::optional<Kit> kit; ///< present exactly when kind is KIT
 	bool operator==(const Device&) const = default;
+	/// @return The heap its kit's rows take.
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return kit ? kit->rows.size() * sizeof(KitRow) : 0; }
 };
 
 /// @brief A track: its device and its arrangement instances, sorted by position.
 struct Track {
 	TrackId id{};
 	Device device;
-	model_vector<Instance> instances;
+	KeyedList<Instance, &Instance::id, &Instance::pos> instances;
+
+	auto parts() { return std::tie(id, device, instances); }
+	[[nodiscard]] auto parts() const { return std::tie(id, device, instances); }
 	bool operator==(const Track&) const = default;
+
+	/// @return Whether no two of @p track's instances overlap (restore3 refuses an undo that leaves two overlapping).
+	friend bool validate(const Track& track) {
+		return std::ranges::adjacent_find(track.instances,
+		                                  [](const Instance& a, const Instance& b) { return a.pos + a.length > b.pos; })
+		       == track.instances.end();
+	}
 };
+
+static_assert(parts_cover<Track>(), "every member of Track is in its parts()");
 
 /// @brief A clip's place: the track it belongs to.
 struct TopologyClip {
@@ -110,6 +126,22 @@ public:
 	/// @return The track's writer, or nullopt when the topology has none with that id.
 	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
 
+	/// @brief The track @p id holds @p version: appended last when the topology has none, erased when the version is
+	///        empty.
+	/// @param id A track's id.
+	/// @param version The version to hold, or none.
+	void restore_track(TrackId id, Shared<Track> version);
+
+	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
+	///        held): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
+	struct TrackNoted {
+		void (*note)(TrackId id, const Shared<Track>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
+	/// @brief @p noted runs before each track write and restore. A copy of the topology carries none.
+	/// @return The hook it replaces.
+	TrackNoted on_track_noted(TrackNoted noted) noexcept { return std::exchange(noted_.hook, noted); }
+
 	/// @brief Appends @p track, last in order.
 	/// @param track The track; no other track of the topology has its id.
 	/// @return The new track's writer.
@@ -147,7 +179,11 @@ public:
 	[[nodiscard]] bool operator==(const Topology& other) const;
 
 private:
+	/// @brief Runs the note hook for @p id holding @p before.
+	void note(TrackId id, const Shared<Track>& before) const;
+
 	model_vector<Record<Track>> tracks_; ///< in order
+	OwnHook<TrackNoted> noted_;
 	uint32_t next_instance_{1};
 	uint32_t next_note_row_{1};
 	uint32_t next_clip_{1};

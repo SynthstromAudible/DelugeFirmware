@@ -1,0 +1,583 @@
+/// @file
+/// @brief A step holds the owner records its edits replace, as pairs of versions, and undoes them part by part.
+
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "instruments/classic/state_access.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
+#include "model/consequence/consequence_edit.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "model/instrument/cv_instrument.h"
+#include "model/instrument/kit.h"
+#include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/arp_bridge.h"
+#include "model/song/song.h"
+#include "processing/audio_output.h"
+#include "processing/sound/sound_drum.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/baselines.h"
+#include "project/lane_write_scope.h"
+#include "project/version_capture.h"
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+namespace spec = deluge::ui::scenes::spec;
+using deluge::project::LaneWrite;
+using deluge::project::LaneWriteScope;
+
+namespace {
+
+/// A model-only output record beside the fixture's instrument.
+constexpr uint32_t kOther = 9001;
+
+/// @brief Renames outputs; its undo is the versions of the records it writes.
+class Rename final : public deluge::edits::ReversibleEdit {
+public:
+	explicit Rename(std::vector<std::pair<uint32_t, std::string>> names) : names_{std::move(names)} {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
+		for (const auto& [id, name] : names_) {
+			ctx.model.output_structure.write(id)->identity.write().name = name;
+		}
+		return deluge::edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	std::vector<std::pair<uint32_t, std::string>> names_;
+};
+
+/// @brief Runs a write; its undo is the versions of the records it writes.
+class Run final : public deluge::edits::ReversibleEdit {
+public:
+	explicit Run(std::function<void(deluge::edits::Context&)> write) : write_{std::move(write)} {}
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
+		write_(ctx);
+		return deluge::edits::Inverse{};
+	}
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+
+private:
+	std::function<void(deluge::edits::Context&)> write_;
+};
+
+/// @brief Changes nothing, its inverse another: a record of the step between two renames.
+class Touch final : public deluge::edits::ReversibleEdit {
+public:
+	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& /*ctx*/) override {
+		return deluge::edits::make_inverse<Touch>();
+	}
+	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
+};
+
+/// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
+struct ViewUp {
+	ViewUp() { changeRootUI(&sessionView); }
+	~ViewUp() { nullifyUIs(); }
+	ViewUp(const ViewUp&) = delete;
+	ViewUp& operator=(const ViewUp&) = delete;
+	ViewUp(ViewUp&&) = delete;
+	ViewUp& operator=(ViewUp&&) = delete;
+};
+
+bool undo() {
+	return actionLogger.revert(BEFORE, false, false);
+}
+
+bool redo() {
+	return actionLogger.revert(AFTER, false, false);
+}
+
+/// @return @p id's name in @p song's model.
+std::string name_of(Song& song, uint32_t id) {
+	return song.project.output_structure.find(id)->identity->name;
+}
+
+/// @brief Sets @p id's name under @p kind, as no step records it.
+void name_under(Song& song, LaneWrite kind, uint32_t id, const std::string& name) {
+	const LaneWriteScope scope{kind};
+	song.project.output_structure.write(id)->identity.write().name = name;
+}
+
+/// @brief Applies @p edit in a step of its own; the step it opened, in @p step.
+Error in_new_step(Song& song, deluge::edits::ReversibleEdit& edit, Action** step = nullptr) {
+	deluge::edits::Context ctx{song, song.project};
+	return deluge::edits::apply(
+	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::MISC, .addition = ActionAddition::NOT_ALLOWED}, step);
+}
+
+/// @brief Applies @p edit into @p step.
+Error in_step(Song& song, deluge::edits::ReversibleEdit& edit, Action* step) {
+	deluge::edits::Context ctx{song, song.project};
+	return deluge::edits::apply(ctx, edit, step);
+}
+
+/// @return How many records @p step holds.
+int records_in(const Action* step) {
+	int n = 0;
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		++n;
+	}
+	return n;
+}
+
+/// One engine copy of an output record's part: a write that changes the copy and the record, and the copy as read.
+struct CopyRow {
+	const char* part;
+	std::function<void(Output&)> write;
+	std::function<std::string(Output&)> read;
+};
+
+/// @brief For each row of @p rows: writes it under Runtime, puts the output record's version before back as an undo
+///        does, and reads the engine's copy. @return The rows whose copy did not go back, by name.
+std::vector<std::string> copies_not_restored(Song& song, Output& output, const std::vector<CopyRow>& rows) {
+	std::vector<std::string> missed;
+	const uint32_t id = *output.id();
+	for (const CopyRow& row : rows) {
+		const std::string was = row.read(output);
+		deluge::project::Shared<deluge::project::DocOutput> before = song.project.output_structure.version(id);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime};
+			row.write(output);
+		}
+		deluge::project::CapturedVersions pairs;
+		pairs.outputs.push_back(
+		    {.key = id, .before = std::move(before), .after = song.project.output_structure.version(id)});
+		deluge::edits::RecordPairs undo_of{std::move(pairs)};
+		deluge::edits::Context ctx{song, song.project};
+		const LaneWriteScope scope{LaneWrite::Runtime};
+		if (!undo_of.apply(ctx).has_value() || row.read(output) != was) {
+			missed.emplace_back(row.part);
+		}
+	}
+	return missed;
+}
+
+std::string str(int64_t v) {
+	return std::to_string(v);
+}
+
+/// The copies every output keeps of its record.
+std::vector<CopyRow> output_rows() {
+	return {
+	    {"identity.name", [](Output& o) { o.setName("other"); }, [](Output& o) { return o.name; }},
+	    {"identity.colour", [](Output& o) { o.setColour(static_cast<int16_t>(o.colour + 7)); },
+	     [](Output& o) { return str(o.colour); }},
+	    {"arrangement.muted", [](Output& o) { o.setMutedInArrangement(!o.mutedInArrangementMode); },
+	     [](Output& o) { return str(o.mutedInArrangementMode); }},
+	    {"arrangement.soloing", [](Output& o) { o.setSoloingInArrangement(!o.soloingInArrangementMode); },
+	     [](Output& o) { return str(o.soloingInArrangementMode); }},
+	    {"arrangement.armed", [](Output& o) { o.setArmedForRecording(!o.armedForRecording); },
+	     [](Output& o) { return str(o.armedForRecording); }},
+	    {"mod_knob_mode", [](Output& o) { o.setModKnobMode(static_cast<uint8_t>((o.modKnobMode + 1) % 8)); },
+	     [](Output& o) { return str(o.modKnobMode); }},
+	};
+}
+
+/// The copies an instrument keeps besides an output's.
+std::vector<CopyRow> instrument_rows() {
+	std::vector<CopyRow> rows = output_rows();
+	rows.push_back({"identity.dir_path", [](Output& o) { static_cast<Instrument&>(o).setDirPath("SYNTHS/ELSE"); },
+	                [](Output& o) { return static_cast<Instrument&>(o).dirPath; }});
+	rows.push_back({"identity.default_velocity",
+	                [](Output& o) {
+		                auto& i = static_cast<Instrument&>(o);
+		                i.setDefaultVelocity(static_cast<uint8_t>(i.defaultVelocity == 50 ? 51 : 50));
+	                },
+	                [](Output& o) { return str(static_cast<Instrument&>(o).defaultVelocity); }});
+	return rows;
+}
+
+} // namespace
+
+// clang-format off
+describe record_pairs("a step's owner records as pairs of versions", ${
+	it("undoes and redoes an output record's change by its versions", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		const std::string was = name_of(*f.song, id);
+		Rename rename{{{id, "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(name_of(*f.song, id)).to_equal(was);
+		expect(redo()).to_equal(true);
+		expect(name_of(*f.song, id)).to_equal(std::string{"renamed"});
+	});
+
+	it("an undo keeps a part changed since by a write no step recorded", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		const std::string was = name_of(*f.song, id);
+		Rename rename{{{id, "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime};
+			f.song->project.output_structure.write(id)->arrangement.write().muted_in_arrangement = true;
+		}
+		expect(undo()).to_equal(true);
+		const deluge::project::DocOutput& now = *f.song->project.output_structure.find(id);
+		expect(std::pair{now.identity->name, now.arrangement->muted_in_arrangement}).to_equal(std::pair{was, true});
+	});
+
+	it("refuses where a part the step changed has changed since", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Rename rename{{{id, "renamed"}}};
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, rename, &step)).to_equal(Error::NONE);
+		name_under(*f.song, LaneWrite::Runtime, id, "since");
+		expect(undo()).to_equal(false);
+		expect(static_cast<const void*>(actionLogger.firstAction[BEFORE])).to_equal(static_cast<const void*>(step));
+		expect(name_of(*f.song, id)).to_equal(std::string{"since"});
+	});
+
+	it("a refused step changes nothing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		name_under(*f.song, LaneWrite::Fresh, kOther, "other");
+		Rename rename{{{id, "first"}, {kOther, "second"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		name_under(*f.song, LaneWrite::Runtime, kOther, "since");
+		expect(undo()).to_equal(false);
+		expect(std::pair{name_of(*f.song, id), name_of(*f.song, kOther)})
+		    .to_equal(std::pair{std::string{"first"}, std::string{"since"}});
+	});
+
+	it("a step's pre-check judges a record by what its newer records leave", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		const std::string was = name_of(*f.song, id);
+		Rename first{{{id, "one"}}};
+		Touch between;
+		Rename second{{{id, "two"}}};
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, first, &step)).to_equal(Error::NONE);
+		expect(in_step(*f.song, between, step)).to_equal(Error::NONE);
+		expect(in_step(*f.song, second, step)).to_equal(Error::NONE);
+		expect(records_in(step)).to_equal(3);
+		expect(undo()).to_equal(true);
+		expect(name_of(*f.song, id)).to_equal(was);
+	});
+
+	it("an edit with no step holds nothing", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Rename rename{{{id, "renamed"}}};
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::apply(ctx, rename, nullptr)).to_equal(Error::NONE);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(name_of(*f.song, id)).to_equal(std::string{"renamed"});
+	});
+
+	it("a merged run keeps the oldest version", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		const std::string was = name_of(*f.song, id);
+		Rename first{{{id, "one"}}};
+		Rename second{{{id, "two"}}};
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, first, &step)).to_equal(Error::NONE);
+		expect(in_step(*f.song, second, step)).to_equal(Error::NONE);
+		expect(records_in(step)).to_equal(1);
+		expect(undo()).to_equal(true);
+		expect(name_of(*f.song, id)).to_equal(was);
+		expect(redo()).to_equal(true);
+		expect(name_of(*f.song, id)).to_equal(std::string{"two"});
+	});
+
+	it("an output's restored parts reach the engine", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
+		const int32_t suffix = midi.channelSuffix;
+		const int8_t knob = midi.modKnobCCAssignments[0];
+		Run run{[&](deluge::edits::Context& /*ctx*/) {
+			midi.setChannelSuffix(suffix + 3);
+			midi.changeControlNumberForModKnob(1, 0, 0);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(std::pair{midi.channelSuffix == suffix, midi.modKnobCCAssignments[0] == knob}).to_equal(std::pair{false, false});
+		expect(undo()).to_equal(true);
+		expect(std::pair{midi.channelSuffix, static_cast<int32_t>(midi.modKnobCCAssignments[0])})
+		    .to_equal(std::pair{suffix, static_cast<int32_t>(knob)});
+	});
+
+	it("a restore of a synth's instrument part rebinds its effects", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& sound = static_cast<Sound&>(static_cast<SoundInstrument&>(*f.instrument));
+		const bool ping_pong = sound.effects().delay.ping_pong;
+		Run run{[&](deluge::edits::Context& /*ctx*/) {
+			deluge::effects::EffectStates next = sound.effects();
+			next.delay.ping_pong = !ping_pong;
+			sound.setEffects(next);
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(sound.state());
+		expect(static_cast<const void*>(&sound.effects())).to_equal(static_cast<const void*>(&held));
+		expect(sound.effects().delay.ping_pong).to_equal(ping_pong);
+	});
+
+	it("a restore that leaves the instrument part keeps the binding", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		auto& sound = static_cast<Sound&>(static_cast<SoundInstrument&>(*f.instrument));
+		const void* bound = &sound.effects();
+		Rename rename{{{*f.instrument->id(), "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		expect(undo()).to_equal(true);
+		expect(static_cast<const void*>(&sound.effects())).to_equal(bound);
+	});
+
+	it("a restored track's kit rows reach the kit", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		const ViewUp view;
+		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
+		actionLogger.deleteAllLogs();
+		auto& kit = static_cast<Kit&>(*f.instrument);
+		const uint32_t id = *drum->id();
+		Run run{[&](deluge::edits::Context& ctx) {
+			deluge::edits::writes::remove_kit_row(ctx, kit, deluge::project::KitRowId{id});
+		}};
+		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
+		expect(kit.drumWithId(id)).to_be_null();
+		expect(undo()).to_equal(true);
+		expect(kit.drumWithId(id)).not_().to_be_null();
+	});
+
+	it("every engine copy of an output record is re-read", _ {
+		std::vector<std::string> missed;
+		{
+			spec::SongFixture f = spec::make_synth_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			{
+				// A track whose record holds its arp, as one loaded with one does
+				const LaneWriteScope scope{LaneWrite::Fresh};
+				auto& s = static_cast<SoundInstrument&>(*f.instrument);
+				s.writeDoc()->arp.write() = deluge::bridge::arpRecordOf(s.defaultArpSettings, false);
+			}
+			rows.push_back({"arp", [](Output& o) {
+				auto& s = static_cast<SoundInstrument&>(o);
+				s.defaultArpSettings.numOctaves = s.defaultArpSettings.numOctaves == 2 ? 3 : 2;
+				s.writeDoc()->arp.write() = deluge::bridge::arpRecordOf(s.defaultArpSettings, false);
+			}, [](Output& o) { return str(static_cast<SoundInstrument&>(o).defaultArpSettings.numOctaves); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("synth " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_midi_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			auto midi = [](Output& o) -> MIDIInstrument& { return static_cast<MIDIInstrument&>(o); };
+			rows.push_back({"device.channel", [=](Output& o) { midi(o).setChannel((midi(o).getChannel() + 1) % 16); },
+			                [=](Output& o) { return str(midi(o).getChannel()); }});
+			rows.push_back({"device.channel_suffix", [=](Output& o) { midi(o).setChannelSuffix(midi(o).channelSuffix + 2); },
+			                [=](Output& o) { return str(midi(o).channelSuffix); }});
+			rows.push_back({"device.definition_file", [=](Output& o) { midi(o).setDeviceDefinitionFileName("MIDI/x.json"); },
+			                [=](Output& o) { return midi(o).deviceDefinitionFileName; }});
+			rows.push_back({"device.collapse_aftertouch", [=](Output& o) { midi(o).setCollapseAftertouch(!midi(o).collapseAftertouch); },
+			                [=](Output& o) { return str(midi(o).collapseAftertouch); }});
+			rows.push_back({"device.collapse_mpe", [=](Output& o) { midi(o).setCollapseMPE(!midi(o).collapseMPE); },
+			                [=](Output& o) { return str(midi(o).collapseMPE); }});
+			rows.push_back({"device.output_mpe_y", [=](Output& o) { midi(o).setOutputMPEY(static_cast<CCNumber>(midi(o).outputMPEY == 3 ? 4 : 3)); },
+			                [=](Output& o) { return str(static_cast<int32_t>(midi(o).outputMPEY)); }});
+			rows.push_back({"device.hide_unlabeled_cc", [=](Output& o) {
+				midi(o).hideUnlabeledCC = !midi(o).hideUnlabeledCC;
+				midi(o).writeDoc()->device.write().hide_unlabeled_cc = midi(o).hideUnlabeledCC;
+			}, [=](Output& o) { return str(midi(o).hideUnlabeledCC); }});
+			rows.push_back({"device.cc_labels", [=](Output& o) {
+				midi(o).setNameForCC(5, "five");
+				midi(o).writeDoc()->device.write().cc_labels[5] = "five";
+			}, [=](Output& o) { return std::string{midi(o).getNameFromCC(5)}; }});
+			rows.push_back({"mod_knob_ccs", [=](Output& o) { midi(o).changeControlNumberForModKnob(1, 0, 0); },
+			                [=](Output& o) { return str(midi(o).modKnobCCAssignments[0]); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("midi " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_cv_song();
+			std::vector<CopyRow> rows = instrument_rows();
+			auto cv = [](Output& o) -> CVInstrument& { return static_cast<CVInstrument&>(o); };
+			rows.push_back({"device.channel", [=](Output& o) { cv(o).setChannel(cv(o).getChannel() == 1 ? 2 : 1); },
+			                [=](Output& o) { return str(cv(o).getChannel()); }});
+			rows.push_back({"device.cv2_source", [=](Output& o) {
+				cv(o).setCV2Mode(cv(o).getCV2Mode() == deluge::project::CVMode::VELOCITY ? deluge::project::CVMode::AFTERTOUCH
+				                                                                        : deluge::project::CVMode::VELOCITY);
+			}, [=](Output& o) { return str(static_cast<int32_t>(cv(o).getCV2Mode())); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("cv " + m); }
+		}
+		{
+			spec::AudioSongFixture f = spec::make_audio_clip_song();
+			std::vector<CopyRow> rows = output_rows();
+			auto audio = [](Output& o) -> AudioOutput& { return static_cast<AudioOutput&>(o); };
+			rows.push_back({"audio.mode", [=](Output& o) {
+				audio(o).setMode(audio(o).mode == AudioOutputMode::looper ? AudioOutputMode::sampler : AudioOutputMode::looper);
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).mode)); }});
+			rows.push_back({"audio.input_channel", [=](Output& o) {
+				audio(o).setInputChannel(audio(o).inputChannel == AudioInputChannel::LEFT ? AudioInputChannel::RIGHT
+				                                                                         : AudioInputChannel::LEFT);
+			}, [=](Output& o) { return str(static_cast<int32_t>(audio(o).inputChannel)); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.output, rows)) { missed.push_back("audio " + m); }
+		}
+		{
+			spec::SongFixture f = spec::make_kit_song();
+			SoundDrum* first = spec::add_drum<SoundDrum>(f);
+			(void)spec::add_drum<SoundDrum>(f);
+			std::vector<CopyRow> rows = instrument_rows();
+			rows.push_back({"selected_drum", [=](Output& o) {
+				auto& kit = static_cast<Kit&>(o);
+				kit.select_drum(kit.selected_drum() == first ? nullptr : first);
+			}, [](Output& o) { return str(reinterpret_cast<intptr_t>(static_cast<Kit&>(o).selected_drum())); }});
+			for (std::string& m : copies_not_restored(*f.song, *f.instrument, rows)) { missed.push_back("kit " + m); }
+		}
+		expect(missed).to_equal(std::vector<std::string>{});
+	});
+
+	it("a save that drops a CC and a route the step changed keeps the undo", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const project::OwnerId owner = project::OwnerId::instrument(*f.instrument->id());
+		constexpr uint8_t kCc = 74;
+		const deluge::plugin::ParamId route{7};
+		project::DocBaselines turned;
+		turned.ccs[kCc] = 50;
+		turned.routes[route] = {.amount = 50, .polarity = 0};
+		project::CapturedVersions versions;
+		versions.baselines.push_back({.key = owner,
+		                              .before = project::Shared<project::DocBaselines>::make(project::DocBaselines{}),
+		                              .after = project::Shared<project::DocBaselines>::make(turned)});
+		deluge::edits::RecordPairs pairs{std::move(versions)};
+		// The save takes the CC and the route to 0, which it keeps as no entry
+		pairs.keep_baselines(owner, turned, project::DocBaselines{});
+		{
+			const LaneWriteScope scope{LaneWrite::Load};
+			f.song->project.baselines.by_owner.restore(owner,
+			                                           project::Shared<project::DocBaselines>::make(project::DocBaselines{}));
+		}
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(pairs.refusal(ctx)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Undo}; // as a step's revert writes
+			expect(pairs.apply(ctx).has_value()).to_equal(true);
+		}
+		expect(std::pair{f.song->project.baselines.cc(owner, kCc), f.song->project.baselines.route(owner, route).amount})
+		    .to_equal(std::pair{int32_t{-50}, int32_t{-50}});
+	});
+
+	it("the budget counts a copied table's every entry", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::OwnerId owner = project::OwnerId::instrument(*f.instrument->id());
+		{
+			const LaneWriteScope seed{LaneWrite::Load};
+			project::DocBaselines table;
+			for (uint16_t id = 1; id <= 8; ++id) {
+				table.params[deluge::plugin::ParamId{id}] = id;
+			}
+			f.song->project.baselines.by_owner.restore(owner, project::Shared<project::DocBaselines>::make(table));
+		}
+		Touch touch;
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, touch, &step)).to_equal(Error::NONE);
+		const std::size_t held = actionLogger.undo_memory_bytes();
+		Run turn{[&](deluge::edits::Context& ctx) {
+			ctx.model.baselines.by_owner.write(owner)->params[deluge::plugin::ParamId{1}] = 100;
+		}};
+		expect(in_step(*f.song, turn, step)).to_equal(Error::NONE);
+		const std::size_t grown = actionLogger.undo_memory_bytes() - held;
+		using Entry = decltype(project::DocBaselines::params)::value_type;
+		expect(grown).to_equal(sizeof(ConsequenceEdit) + sizeof(deluge::edits::RecordPairs)
+		                       + sizeof(project::VersionPair<project::OwnerId, project::DocBaselines>)
+		                       + sizeof(project::DocBaselines) + 8 * (sizeof(Entry) + project::kMapNodeBytes));
+	});
+
+	it("an instrument part a step shares is held, though its record is the live one's own", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Rename rename{{{id, "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
+		{
+			const LaneWriteScope scope{LaneWrite::Runtime}; // copies the record, the instrument part still shared
+			f.song->project.output_structure.write(id)->arrangement.write().muted_in_arrangement = true;
+		}
+		expect(f.song->project.output_structure.held(id)).to_equal(false);
+		expect(f.song->project.slot_held({.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = id}))
+		    .to_equal(true);
+	});
+
+	it("an instance added to an output with no track record yet goes with the undo", _ {
+		namespace project = deluge::project;
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const project::TrackId track{*f.instrument->id()};
+		{
+			const LaneWriteScope seed{LaneWrite::Load}; // an output added since the last refresh: no track yet
+			f.song->project.topology.restore_track(track, {});
+		}
+		expect(f.song->project.topology.track(track)).to_be_null();
+		deluge::edits::AddInstance add{track, {.clip = std::nullopt, .pos = 0, .length = 96}};
+		expect(in_new_step(*f.song, add)).to_equal(Error::NONE);
+		const auto instances = [&] {
+			const project::Track* record = f.song->project.topology.track(track);
+			return record != nullptr ? record->instances.size() : 0UZ;
+		};
+		expect(instances()).to_equal(1UZ);
+		expect(undo()).to_equal(true);
+		expect(instances()).to_equal(0UZ);
+	});
+
+	it("the budget counts the changed parts only", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Touch touch;
+		Action* step = nullptr;
+		expect(in_new_step(*f.song, touch, &step)).to_equal(Error::NONE);
+		const std::size_t held = actionLogger.undo_memory_bytes();
+		Rename rename{{{id, "renamed"}}};
+		expect(in_step(*f.song, rename, step)).to_equal(Error::NONE);
+		const std::size_t grown = actionLogger.undo_memory_bytes() - held;
+		const std::size_t parts = sizeof(deluge::project::DocOutput) + sizeof(deluge::project::OutputIdentity);
+		expect(grown).to_equal(sizeof(ConsequenceEdit) + sizeof(deluge::edits::RecordPairs)
+		                       + sizeof(deluge::project::VersionPair<uint32_t, deluge::project::DocOutput>) + parts);
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(record_pairs_spec, record_pairs)

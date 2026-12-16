@@ -73,7 +73,7 @@ describe preset_decode("a legacy preset read into the model", ${
 		const auto preset = preset_of_xml(R"(<midi channel="3"/>)");
 		expect(preset).to_have_value();
 		expect(preset->output_order[0].element).to_equal(std::string{"midi"});
-		expect(preset->outputs.at(preset->output_order[0].id).channel).to_equal(3);
+		expect(preset->outputs.at(preset->output_order[0].id).device->channel).to_equal(3);
 	});
 
 	it("holds a knob learned on the sound, aimed at the output's own param", _ {

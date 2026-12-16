@@ -62,10 +62,10 @@ describe owner_records("the engine's owner records", ${
 		expect(a.instrument->id()).to_equal(b.instrument->id(), "the two songs' first outputs share an id");
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			a.instrument->writeDoc()->name = "A";
-			b.instrument->writeDoc()->name = "B";
+			a.instrument->writeDoc()->identity.write().name = "A";
+			b.instrument->writeDoc()->identity.write().name = "B";
 		}
-		expect(std::pair{a.instrument->doc()->name, b.instrument->doc()->name})
+		expect(std::pair{a.instrument->doc()->identity->name, b.instrument->doc()->identity->name})
 		    .to_equal(std::pair{std::string{"A"}, std::string{"B"}});
 		spec::make_current(nullptr);
 	});
@@ -214,6 +214,20 @@ describe owner_records("the engine's owner records", ${
 		classic::write_setting(drum->writeRecord().state(), "mode", deluge::serialization::Value::makeScalar("ringmod"));
 		expect(mode_of(drum->state())).to_equal(std::string{"ringmod"});
 		expect(deluge::bridge::slotAddressOf(*drum).has_value()).to_be_false();
+	});
+	it("a held output record's name write copies its name and shares its instrument", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const auto held = f.song->project.output_structure.version(*f.instrument->id());
+		{
+			const LaneWriteScope scope{LaneWrite::Edit};
+			f.instrument->writeDoc()->identity.write().name = "renamed";
+		}
+		const deluge::project::DocOutput& now = *f.instrument->doc();
+		expect(now.instrument.version().get()).to_equal(held->instrument.version().get());
+		expect(now.identity.version().get()).not_().to_equal(held->identity.version().get());
+		expect(std::pair{now.identity->name, held->identity->name == "renamed"})
+		    .to_equal(std::pair{std::string{"renamed"}, false});
+		spec::make_current(nullptr);
 	});
 });
 // clang-format on

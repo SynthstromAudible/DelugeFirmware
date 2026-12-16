@@ -321,7 +321,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		expect(model.master_effects.get()->filter_type).to_equal(uint8_t{1});
 		expect(sink.chain_view(song_chain, "currentFilterType", "none")).to_be_false();
 
-		std::vector<deluge::project::ControllerMapping> controls = model.output_structure.find(id)->controls;
+		std::vector<deluge::project::ControllerMapping> controls = model.output_structure.find(id)->controls.value();
 		const deluge::project::ModKnobControl upper{.button = 1, .knob = 1};
 		for (deluge::project::ControllerMapping& mapping : controls) {
 			if (mapping.control == upper) {
@@ -330,7 +330,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		}
 		const deluge::project::ControlsAddress synth{.kind = deluge::project::ControlsAddress::Kind::OUTPUT, .id = id};
 		expect(sink.write_controls(synth, controls)).to_be_true();
-		expect(model.output_structure.find(id)->controls).to_equal(controls);
+		expect(model.output_structure.find(id)->controls.value()).to_equal(controls);
 
 		const bind::KnobFocus song_focus{.owner = bind::SongFocus{}};
 		expect(sink.stutter(song_focus, true)).to_be_true();

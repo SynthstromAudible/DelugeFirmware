@@ -156,6 +156,40 @@ void DrumHibernation::let_go_all(::Song& song) {
 	}
 }
 
+void DrumHibernation::hold(std::span<const project::KitRowId> ids) {
+	holds_.reserve(holds_.size() + ids.size()); // the one allocation: past it, nothing throws
+	for (const project::KitRowId id : ids) {
+		const auto at = std::ranges::find(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
+		if (at != holds_.end()) {
+			at->second++;
+		}
+		else {
+			holds_.emplace_back(id, 1);
+		}
+	}
+}
+
+void DrumHibernation::release(::Song& song, project::KitRowId id) {
+	const auto at = std::ranges::find(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
+	if (at == holds_.end() || --at->second > 0) {
+		return;
+	}
+	holds_.erase(at);
+	let_go(song, id);
+}
+
+void DrumHibernation::let_go_unheld(::Song& song) {
+	std::vector<project::KitRowId> unheld;
+	for (const auto& [id, drum] : drums_) {
+		if (!std::ranges::contains(holds_, id, &std::pair<project::KitRowId, int32_t>::first)) {
+			unheld.push_back(id);
+		}
+	}
+	for (const project::KitRowId id : unheld) {
+		let_go(song, id);
+	}
+}
+
 std::size_t DrumHibernation::memory_bytes(project::KitRowId id) const noexcept {
 	const auto at = std::ranges::find(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
 	if (at == drums_.end()) {
@@ -202,8 +236,8 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		}
 		kit.rows_song_ = &song;
 	}
-	// The track is held by no store and no version of it is held (the render reads the rows in place): the write
-	// leaves them where they are
+	// Where a step holds the track's version the write copies it, the step keeping the rows the render may be reading
+	// alive; the pointer reads the live version, valid until its next write
 	return &*topology.write_track(track).value()->device.kit;
 }
 

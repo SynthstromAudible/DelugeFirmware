@@ -25,6 +25,7 @@
 #include "modulation/params/structure_follow.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baselines.h"
+#include "project/param_layers.h"
 #include "project/song.h"
 
 #include <algorithm>
@@ -55,14 +56,37 @@ void follow_cables(::Song& song, std::span<const project::ClearedCable> cables) 
 	}
 }
 
+/// @return @p value clamped into an int32.
+int32_t saturated(int64_t value) {
+	return static_cast<int32_t>(
+	    std::clamp<int64_t>(value, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+}
+
+/// @brief Whether @p route at @p next fits every set of @p owner, and @p restore gives each set its cable back within
+///        its slots, the owner's other routes read from @p baselines.
+bool route_fits(const project::Song& model, const project::Baselines& baselines, const project::BaselineAddress& at,
+                project::RouteBaseline next, std::span<const project::ClearedCable> restore) {
+	const std::array routes{at.id};
+	if (!restore.empty()
+	    && !project::cleared_cables_fit(model, baselines, at.owner, at.id, next, restore, bridge::depthOfCableWord)) {
+		return false;
+	}
+	return next.amount == 0 || project::routes_fit(model, baselines, at.owner, routes, bridge::depthOfCableWord);
+}
+
+/// @brief The baseline @p owner's lanes play over after an edit of @p at: the engine follows it.
+void follow(Context& ctx, const project::BaselineAddress& at) {
+	model::follow_baselines(ctx.song, at.owner);
+	// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
+	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
+}
+
 } // namespace
 
 std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 	project::Song& model = ctx.model;
 	const int32_t before = project::baseline_of(model.baselines, at_.owner, at_.space, at_.id);
-	std::optional<uint8_t> before_polarity;
 	std::vector<project::ClearedCable> cleared;
-	bool creates = false; // a route new to the track: its undo makes no clear
 	switch (at_.space) {
 	case project::ParamSpace::ENGINE:
 		if (is_route(at_)) {
@@ -70,16 +94,9 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 				return std::unexpected(refused);
 			}
 			const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
-			const project::RouteBaseline next{.amount = value_, .polarity = polarity_.value_or(route.polarity)};
-			before_polarity = route.polarity;
-			// An undone clear gives its cables back: its redo takes them again
-			creates = route.amount == 0 && value_ != 0 && restore_.empty();
-			project::set_route_baseline(model, at_.owner, at_.id, next);
-			if (!restore_.empty()) {
-				project::restore_route_cables(model, restore_);
-				follow_cables(ctx.song, restore_);
-			}
-			else if (value_ == 0 && route.amount != 0 && !keeps_cables_) {
+			project::set_route_baseline(model, at_.owner, at_.id,
+			                            {.amount = value_, .polarity = polarity_.value_or(route.polarity)});
+			if (value_ == 0 && route.amount != 0) {
 				cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord);
 				follow_cables(ctx.song, cleared);
 			}
@@ -89,26 +106,15 @@ std::expected<Inverse, Error> SetBaseline::apply(Context& ctx) {
 		}
 		break;
 	case project::ParamSpace::MIDI_CC:
-		// The CC goes to each clip lacking it, which the undo keeps (#5425's): the inverse restores the baseline only
+		// The CC goes to each clip lacking it, which the undo keeps (#5425's): the step's versions restore the baseline
 		model::set_cc_baseline(ctx.song, at_.owner, static_cast<uint8_t>(at_.id.value), value_);
 		break;
 	case project::ParamSpace::EXPRESSION:
 	case project::ParamSpace::ARP:
 		return std::unexpected(Error::UNSPECIFIED); // no baseline: such a lane plays over 0
 	}
-	project::shift_offsets(model, at_.owner, at_.space, at_.id, offset_shift_);
-	model::follow_baselines(ctx.song, at_.owner);
-	// The reverb's sidechain copies some of a sound's params and routes: they are read again before the next render
-	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
-	return make_inverse<SetBaseline>(at_, before, before_polarity, -offset_shift_, std::move(cleared), creates);
-}
-
-bool SetBaseline::absorb(ReversibleEdit& newer) {
-	// Only a SetBaseline shares its merge key; there is no RTTI to ask
-	auto& later = static_cast<SetBaseline&>(newer);
-	restore_.insert(restore_.end(), std::make_move_iterator(later.restore_.begin()),
-	                std::make_move_iterator(later.restore_.end()));
-	return true;
+	follow(ctx, at_);
+	return make_inverse<BaselineLanes>(at_, before, value_, 0, std::move(cleared), false);
 }
 
 Error SetBaseline::refusal(Context& ctx) const {
@@ -116,76 +122,81 @@ Error SetBaseline::refusal(Context& ctx) const {
 		return Error::NONE;
 	}
 	const project::Song& model = ctx.model;
-	// Within an undo step, judged by what the whole step leaves: its slot-freeing records go back first
-	const project::Baselines& baselines = ctx.step_end != nullptr ? *ctx.step_end : model.baselines;
-	if (!restore_.empty()) {
-		// An undone clear: each cable it took out needs its slot back, and each set which lacked the route, playing it
-		// again, one for it (as a linked edit's route needs)
-		const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
-		const project::RouteBaseline next{.amount = value_, .polarity = polarity_.value_or(route.polarity)};
-		const std::array routes{at_.id};
-		const bool fits =
-		    project::cleared_cables_fit(model, baselines, at_.owner, at_.id, next, restore_, bridge::depthOfCableWord)
-		    && (value_ == 0 || project::routes_fit(model, baselines, at_.owner, routes, bridge::depthOfCableWord));
-		return fits ? Error::NONE : Error::TooManyPatchCables;
-	}
-	const std::array routes{at_.id};
-	return value_ == 0 || project::routes_fit(model, baselines, at_.owner, routes, bridge::depthOfCableWord)
+	const project::RouteBaseline route = model.baselines.route(at_.owner, at_.id);
+	return route_fits(model, model.baselines, at_, {.amount = value_, .polarity = polarity_.value_or(route.polarity)},
+	                  {})
 	           ? Error::NONE
 	           : Error::TooManyPatchCables;
 }
 
-bool SetBaseline::may_refuse() const noexcept {
+std::expected<Inverse, Error> BaselineLanes::apply(Context& ctx) {
+	project::Song& model = ctx.model;
+	std::vector<project::ClearedCable> cleared;
+	if (is_route(at_)) {
+		if (!restore_.empty()) {
+			if (const Error refused = refusal(ctx); refused != Error::NONE) {
+				return std::unexpected(refused);
+			}
+			project::restore_route_cables(model, restore_);
+			follow_cables(ctx.song, restore_);
+		}
+		else if (clears_) {
+			cleared = project::clear_route_cables(model, at_.owner, at_.id, bridge::depthOfCableWord);
+			follow_cables(ctx.song, cleared);
+		}
+	}
+	if (offset_shift_ != 0) {
+		project::shift_offsets(model, at_.owner, at_.space, at_.id, offset_shift_);
+	}
+	follow(ctx, at_);
+	// The way back takes again the cables this gave back, and gives back the ones this took
+	return make_inverse<BaselineLanes>(at_, other_, value_, -offset_shift_, std::move(cleared), !restore_.empty());
+}
+
+Error BaselineLanes::refusal(Context& ctx) const {
+	if (!is_route(at_)) {
+		return Error::NONE;
+	}
+	const project::Song& model = ctx.model;
+	// Within an undo step, judged by what the whole step leaves: its record pairs give the route back first
+	const project::Baselines& baselines =
+	    ctx.step_end != nullptr && ctx.step_end->of(at_.owner) != nullptr ? *ctx.step_end : model.baselines;
+	return route_fits(model, baselines, at_, baselines.route(at_.owner, at_.id), restore_) ? Error::NONE
+	                                                                                       : Error::TooManyPatchCables;
+}
+
+bool BaselineLanes::may_refuse() const noexcept {
 	return is_route(at_);
 }
 
-void SetBaseline::end_baselines(const project::Baselines& from, project::Baselines& into) const {
-	const deluge::project::DefaultWriteScope record_scope{
-	    deluge::project::LaneWrite::Fresh}; // a copy of the baselines being built for a check
-	if (!is_route(at_)) {
-		return;
-	}
-	if (!into.by_owner.contains(at_.owner) && from.by_owner.contains(at_.owner)) {
-		into.by_owner.restore(at_.owner, from.by_owner.version(at_.owner)); // shared until the write below
-	}
-	const project::RecordWriter<project::DocBaselines> table = into.by_owner.write(at_.owner);
-	project::RouteBaseline& route = table->routes[at_.id];
-	route.amount = value_;
-	route.polarity = polarity_.value_or(route.polarity);
+bool BaselineLanes::absorb(ReversibleEdit& newer) {
+	// Only a BaselineLanes shares its merge key; there is no RTTI to ask
+	auto& later = static_cast<BaselineLanes&>(newer);
+	restore_.insert(restore_.end(), std::make_move_iterator(later.restore_.begin()),
+	                std::make_move_iterator(later.restore_.end()));
+	offset_shift_ = project::add_saturating(offset_shift_, later.offset_shift_);
+	return true;
 }
 
-bool SetBaseline::frees_slots() const noexcept {
-	return is_route(at_) && value_ == 0 && restore_.empty();
-}
-
-uint64_t SetBaseline::merge_scope() const noexcept {
+uint64_t BaselineLanes::merge_scope() const noexcept {
 	// The owner's kind and id, the space and the id: an owner id past 2^27 may share a scope with another's
 	constexpr uint64_t kOwnerIdMask = (uint64_t{1} << 27) - 1;
 	return (uint64_t{std::to_underlying(at_.owner.kind)} << 61) | (uint64_t{std::to_underlying(at_.space)} << 59)
 	       | ((uint64_t{at_.owner.id} & kOwnerIdMask) << 32) | uint64_t{at_.id.value};
 }
 
-void SetBaseline::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
-                                 const project::DocBaselines& after) {
+void BaselineLanes::keep_baselines(const project::OwnerId& owner, const project::DocBaselines& before,
+                                   const project::DocBaselines& after) {
 	if (owner != at_.owner) {
 		return;
 	}
-	// What this record restores moves as the baseline did; the part an int32 cannot hold shifts every clip offset
-	const int64_t target = int64_t{value_} + offset_shift_ + int64_t{project::baseline_in(after, at_.space, at_.id)}
-	                       - project::baseline_in(before, at_.space, at_.id);
-	value_ = static_cast<int32_t>(
-	    std::clamp<int64_t>(target, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+	// The step's versions move as the baseline did, saturating; the part an int32 cannot hold shifts every clip offset
+	const int64_t moved =
+	    int64_t{project::baseline_in(after, at_.space, at_.id)} - project::baseline_in(before, at_.space, at_.id);
+	const int64_t target = int64_t{value_} + offset_shift_ + moved;
+	value_ = saturated(target);
 	offset_shift_ = target - value_;
-	// A preset save that changed the route's polarity keeps it: this record restores what the save left
-	if (is_route(at_) && polarity_) {
-		const auto polarity_in = [&](const project::DocBaselines& t) {
-			const auto found = t.routes.find(at_.id);
-			return found != t.routes.end() ? found->second.polarity : project::RouteBaseline{}.polarity;
-		};
-		if (polarity_in(before) != polarity_in(after)) {
-			polarity_ = polarity_in(after);
-		}
-	}
+	other_ = saturated(int64_t{other_} + moved);
 }
 
 } // namespace deluge::edits

@@ -15,7 +15,7 @@ Error SetModKnobCC::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	midi.markEdited(); // the track now saves its knobs, and its record holds every one
-	output->writeDoc()->mod_knob_ccs[knob_] = cc_;
+	output->writeDoc()->mod_knob_ccs.write(knob_) = cc_;
 	midi.modKnobCCAssignments[knob_] = MIDIInstrument::engineCcOf(cc_);
 	return Error::NONE;
 }

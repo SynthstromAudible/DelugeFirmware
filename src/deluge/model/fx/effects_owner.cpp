@@ -60,9 +60,17 @@ void storeEffects(EffectsOwner owner, const effects::EffectStates& next) {
 	projectEffects(owner);
 }
 
-void bindEffects(EffectsOwner owner, effects::EffectStates* record) {
+void bindEffects(EffectsOwner owner, const effects::EffectStates* record) {
 	owner.binding->bind(record);
 	projectEffects(owner);
+}
+
+void followChainRecord(EffectsOwner owner) {
+	const project::FxChain* chain = owner.view != nullptr ? owner.view->bound() : nullptr;
+	const effects::EffectStates* held = chain != nullptr ? chain->effects.as<effects::DelugeEffects>() : nullptr;
+	if (held != nullptr && &owner.effects() != held) {
+		bindEffects(owner, held);
+	}
 }
 
 void setChainView(EffectsOwner owner, ModFXParam param, FilterType type) {

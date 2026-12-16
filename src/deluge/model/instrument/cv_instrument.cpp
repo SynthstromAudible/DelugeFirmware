@@ -35,7 +35,15 @@ CVInstrument::CVInstrument() : NonAudioInstrument(OutputType::CV) {
 void CVInstrument::seedDocOutputIdentity() {
 	NonAudioInstrument::seedDocOutputIdentity();
 	if (doc() != nullptr) {
-		writeDoc()->cv2_source = getCV2Mode();
+		writeDoc()->device.write().cv2_source = getCV2Mode();
+	}
+}
+
+void CVInstrument::projectRecord(Song& song) {
+	NonAudioInstrument::projectRecord(song);
+	if (doc() != nullptr) {
+		setMode(static_cast<CVInstrumentMode>(getChannel() <= both ? getChannel() : 0));
+		cvmode[1] = doc()->device->cv2_source;
 	}
 }
 
@@ -51,7 +59,7 @@ void CVInstrument::setChannel(int channel) {
 		setMode(static_cast<CVInstrumentMode>(0));
 	}
 	if (doc() != nullptr) {
-		writeDoc()->cv2_source = getCV2Mode();
+		writeDoc()->device.write().cv2_source = getCV2Mode();
 	}
 }
 
@@ -130,7 +138,7 @@ bool CVInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutput
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	// Read the identity record's cv2_source when bound (rebuild-at-save); fall back to the native field when
 	// unbound.
-	writer.writeAttribute("cv2Source", std::to_underlying(doc() != nullptr ? doc()->cv2_source : cvmode[1]));
+	writer.writeAttribute("cv2Source", std::to_underlying(doc() != nullptr ? doc()->device->cv2_source : cvmode[1]));
 	if (clipForSavingOutputOnly || !midiInput.containsSomething()) {
 		return false; // If we don't need to write a "device" tag, opt not to end the opening tag
 	}
@@ -219,6 +227,6 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 void CVInstrument::setCV2Mode(CVMode mode) {
 	cvmode[1] = mode;
 	if (doc() != nullptr) {
-		writeDoc()->cv2_source = mode;
+		writeDoc()->device.write().cv2_source = mode;
 	}
 }

@@ -30,6 +30,7 @@
 #include "model/consequence/consequence_param_change.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
+#include "model/edits/record_states.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
 #include "util/exceptions.h"
@@ -154,12 +155,14 @@ Error Action::revert_refusal(Song& song) const {
 		}
 		// Judged in the order revert() takes them, each lane as the records before leave it
 		deluge::edits::LaneStates lane_states;
+		deluge::edits::RecordStates record_states;
 		for (const bool pass : {true, false}) {
 			for (const Consequence* c = firstConsequence; c != nullptr; c = c->next) {
 				if (c->reverts_first() != pass) {
 					continue;
 				}
-				if (const Error error = c->revert_refusal(song, &step_end, &lane_states); error != Error::NONE) {
+				if (const Error error = c->revert_refusal(song, &step_end, &lane_states, &record_states);
+				    error != Error::NONE) {
 					return error;
 				}
 			}

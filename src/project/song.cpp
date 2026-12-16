@@ -83,7 +83,7 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 	const std::optional<InstrumentSlot>* slot = nullptr;
 	if (address.kind == SlotAddress::Kind::OUTPUT) {
 		if (const DocOutput* output = output_structure.find(address.id)) {
-			slot = &output->instrument;
+			slot = &output->instrument.value();
 		}
 	}
 	else if (const DocDrum* drum = drum_structure.find(address.id)) {
@@ -93,8 +93,12 @@ const InstrumentSlot* Song::resolveSlot(SlotAddress address) const {
 }
 
 bool Song::slot_held(SlotAddress address) const {
-	return address.kind == SlotAddress::Kind::OUTPUT ? output_structure.held(address.id)
-	                                                 : drum_structure.held(address.id);
+	if (address.kind == SlotAddress::Kind::DRUM) {
+		return drum_structure.held(address.id);
+	}
+	// A record of its own still shares its instrument part with a version a step holds: a write copies the part
+	const DocOutput* output = output_structure.find(address.id);
+	return output_structure.held(address.id) || (output != nullptr && !output->instrument.version().unique());
 }
 
 std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
@@ -103,7 +107,7 @@ std::optional<SlotWriter> Song::writeSlot(SlotAddress address) {
 			return std::nullopt;
 		}
 		RecordWriter<DocOutput> writer = output_structure.write(address.id);
-		std::optional<InstrumentSlot>& slot = writer->instrument;
+		std::optional<InstrumentSlot>& slot = writer->instrument.write();
 		return std::optional<SlotWriter>{std::in_place, std::move(writer), slot};
 	}
 	if (drum_structure.find(address.id) == nullptr) {
@@ -118,7 +122,7 @@ const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) co
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
 		const DocOutput* output = output_structure.find(address.id);
-		return output != nullptr ? &output->controls : nullptr;
+		return output != nullptr ? &output->controls.value() : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
 		const DocDrum* drum = drum_structure.find(address.id);
@@ -133,7 +137,8 @@ const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) co
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
-		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls : nullptr;
+		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls.write()
+		                                                    : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
 		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls : nullptr;
@@ -163,7 +168,7 @@ std::optional<ChainWriter> Song::writeChain(ChainAddress address) {
 		return std::nullopt;
 	}
 	RecordWriter<DocOutput> writer = output_structure.write(address.id);
-	std::optional<FxChain>& effects = writer->effects;
+	std::optional<FxChain>& effects = writer->effects.write();
 	if (!effects) {
 		return std::nullopt;
 	}

@@ -884,7 +884,7 @@ void testRecordOwnsState(deluge::edits::Context& ctx) {
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams);
 	ctx.song.addOutput(synth);
 	Sound& sound = *static_cast<SoundInstrument*>(synth);
-	deluge::project::InstrumentSlot& slot = *synth->writeDoc()->instrument;
+	deluge::project::InstrumentSlot& slot = *synth->writeDoc()->instrument.write();
 	check(slot.state.as<deluge::instruments::classic::DelugeSynth>() == &sound.state(),
 	      "ownership: a synth plays its record's state");
 	deluge::edits::SetEngineSetting toFive{*deluge::bridge::slotAddressOf(sound), "transpose",
