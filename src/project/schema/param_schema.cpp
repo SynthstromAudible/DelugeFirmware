@@ -13,6 +13,7 @@
 #include "project/expression_names.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
 #include "project/schema/clip_schema.h"
 #include "project/schema/output_schema.h"
 #include "serialization/schema/plugin_node.h"
@@ -118,6 +119,12 @@ constexpr std::size_t kExpressionLanes = 3;
 
 // Writing.
 
+/// What a node's stored offset is moved by to be written as its offset from the clip value: an absolute lane (tempo's,
+/// which has no baseline) holds its nodes' values. The layered JSON's lanes are written so (encode_layered_lane).
+[[nodiscard]] int64_t node_shift(const DocAutoParam& lane) {
+	return lane.absolute_nodes ? -lane.clip_offset : 0;
+}
+
 [[nodiscard]] Value encode_lane(const DocAutoParam& lane) {
 	Value out = Value::makeMap();
 	if (lane.clip_offset != 0) {
@@ -129,7 +136,7 @@ constexpr std::size_t kExpressionLanes = 3;
 			Value item = Value::makeArray();
 			item.append(Value::makeNumber(node.pos));
 			item.append(Value::makeNumber(node.interpolated() ? 1 : 0));
-			item.append(Value::makeNumber(node.offset()));
+			item.append(Value::makeNumber(add_saturating(node.offset(), node_shift(lane))));
 			nodes.append(std::move(item));
 		}
 		out.set(std::string{kNodesKey}, std::move(nodes));
@@ -215,7 +222,7 @@ enum class Number : uint8_t { Whole, NotWhole, TooLarge };
 	if (error != std::errc{} || end != text.data() + text.size()) {
 		return {Number::NotWhole, 0};
 	}
-	if (value > kMaxExactValue || value < -kMaxExactValue) {
+	if (!loadable(value)) {
 		return {Number::TooLarge, 0};
 	}
 	return {Number::Whole, value};
@@ -288,8 +295,8 @@ enum class LaneRead : uint8_t { Read, Dropped, Bad };
 	return LaneRead::Read;
 }
 
-/// Read @p node into @p lane; a lane holding a number past kMaxExactValue is left unheld, the drop noted.
-[[nodiscard]] LaneRead read_lane(const Value& node, DocAutoParam& lane, Cursor& cursor) {
+/// Read the fields of the lane @p node into @p lane, its nodes' offsets as written.
+[[nodiscard]] LaneRead read_lane_fields(const Value& node, DocAutoParam& lane, Cursor& cursor) {
 	if (!node.isMap()) {
 		return LaneRead::Bad;
 	}
@@ -324,6 +331,18 @@ enum class LaneRead : uint8_t { Read, Dropped, Bad };
 		}
 	}
 	return LaneRead::Read;
+}
+
+/// Read @p node into @p lane; a lane holding a number a load does not accept (loadable) is left unheld, the drop
+/// noted. Each node is read as its offset from the clip value, and stored as the lane holds it.
+[[nodiscard]] LaneRead read_lane(const Value& node, DocAutoParam& lane, Cursor& cursor) {
+	LaneRead read = read_lane_fields(node, lane, cursor);
+	if (read == LaneRead::Read && lane.absolute_nodes && !lane.nodes().empty()) {
+		for (RelativeParamNode& made : lane.write_nodes()) {
+			made.set_offset(add_saturating(made.offset(), lane.clip_offset));
+		}
+	}
+	return read;
 }
 
 /// Read each lane of the map @p node into the lane of @p set its name names; a name naming none is kept at @p key in

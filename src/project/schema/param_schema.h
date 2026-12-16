@@ -7,9 +7,10 @@
 ///
 /// A set: `{"plugin", "lanes": {name: lane}, "cables": [{"route", "polarity"}], "cableDepths": {route: lane},
 /// "expression": {name: lane}, "arp": {name: lane}, "midi": [{"cc", "lane"}]}`; a lane `{"clipOffset", "nodes":
-/// [[pos, interpolated, offset]]}`. An unheld lane, a clip offset of 0 and empty nodes are left out; a cable's depth
-/// lane and a CC's lane are written whenever the set holds them, since which it holds is the set's structure. A lane
-/// name the plugin does not know is kept in the set's extras and written back.
+/// [[pos, interpolated, offset from the clip value]]}` (an absolute lane's, tempo's, as the layered JSON writes it). An
+/// unheld lane, a clip offset of 0 and empty nodes are left out; a cable's depth lane and a CC's lane are written
+/// whenever the set holds them, since which it holds is the set's structure. A lane name the plugin does not know is
+/// kept in the set's extras and written back.
 ///
 /// A baseline table: `{"params": {name: value}, "routes": {route: {"amount", "polarity"}}, "ccs": [{"cc",
 /// "value"}]}`, a closed record. A zero value is left out, and a route's polarity is written only when unipolar.
@@ -28,10 +29,6 @@ namespace deluge::project::schema {
 
 /// The form a set's and a baseline table's records are written in.
 inline constexpr uint32_t kParamStateVersion = 1;
-
-/// The largest magnitude a clip offset, node offset or baseline is read with: a document's numbers are exact to
-/// 2^52. A lane holding one past it is dropped, and the drop noted.
-inline constexpr int64_t kMaxExactValue = int64_t{1} << 52;
 
 /// @brief Write @p set as a clean record.
 /// @param set     The set.
