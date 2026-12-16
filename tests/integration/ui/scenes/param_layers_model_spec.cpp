@@ -902,6 +902,21 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		}
 	});
 
+	it("makes no lane for a CC number outside 0 to 119", _ {
+		Song* song = spec::load_song(midi_song_xml(
+		    "c1.3.0", "<param><cc>-5</cc><value>0x10000000</value></param><param><cc>7</cc><value>9</value></param>"));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::MIDI_OUT) : nullptr;
+		const project::DocParamManager* set = clip != nullptr ? song->project.clip_params.find(clip->id()) : nullptr;
+		expect(set).not_().to_be_null();
+		if (set == nullptr) {
+			return;
+		}
+		std::vector<int> ccs;
+		for (const project::DocMidiParam& cc : set->midi_params) {
+			ccs.push_back(cc.cc);
+		}
+		expect(ccs).to_equal(std::vector<int>{7});
+	});
 
 	it("bounds a kit row of length 0 by its clip", _ {
 		Song* song = spec::load_song(kit_song_xml("0", lpf(kRampA)));
