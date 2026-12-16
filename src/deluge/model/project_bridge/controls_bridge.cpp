@@ -18,6 +18,7 @@
 #include "model/project_bridge/controls_bridge.h"
 
 #include "host/chains/naming.h"
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
@@ -405,7 +406,9 @@ deluge::project::CodecPlugins codecPlugins() {
 	                        .depth_of_cable = &depthOfCableWord,
 	                        .cable_of_depth = &cableWordIdOf,
 	                        .route_key = &deluge::instruments::classic::route_key,
-	                        .route_of_key = &deluge::instruments::classic::route_of_key}};
+	                        .route_of_key = &deluge::instruments::classic::route_of_key,
+	                        .encode_cable_list = &deluge::instruments::classic::encode_cable_list,
+	                        .target_is_live = &deluge::instruments::classic::target_is_live}};
 }
 
 } // namespace deluge::bridge

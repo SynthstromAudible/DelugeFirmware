@@ -20,20 +20,21 @@
 
 #include "base/panic.h"
 #include "definitions.h"
+#include "host/chains/naming.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/route_key.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/song/song.h"
-#include "modulation/params/param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baseline_names.h"
+#include "project/param_encode.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
@@ -49,15 +50,12 @@ namespace deluge::bridge {
 namespace {
 
 using serialization::Value;
-namespace params = deluge::modulation::params;
 namespace classic = deluge::instruments::classic;
 
 using project::BaselineHolder;
 using project::kCcValuesTag;
-using project::kPatchedParamsTag;
 using project::kRouteAmountsTag;
 using project::kRoutePolaritiesTag;
-using project::kUnpatchedParamsTag;
 
 /// @brief The table naming the params of a @p holder element.
 std::span<const plugin::ParamInfo> tableOf(BaselineHolder holder) {
@@ -87,81 +85,6 @@ std::optional<int32_t> intOf(const Value& value) {
 		return std::nullopt;
 	}
 	return number;
-}
-
-/// @brief Write @p members as the member @p tag, unless it is empty.
-void writeMember(Serializer& out, std::string_view tag, Value members) {
-	if (members.entries().empty()) {
-		return;
-	}
-	Value member = Value::makeMap();
-	member.set(std::string{tag}, std::move(members));
-	out.writeValue(member);
-}
-
-void writeSoundBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value patched = Value::makeMap();
-	Value unpatched = Value::makeMap();
-	for (const auto& [id, value] : baselines.params) {
-		const plugin::ParamInfo* info = plugin::find_param(classic::kParams, id);
-		if (value == 0) {
-			continue;
-		}
-		if (info == nullptr) {
-			skippedBaseline();
-			continue;
-		}
-		Value& tag = runtimeIndexOf(params::Kind::Patched, id).has_value() ? patched : unpatched;
-		tag.set(std::string{info->file_name}, Value::makeNumber(value));
-	}
-	Value cables = Value::makeMap();
-	Value polarities = Value::makeMap();
-	for (const auto& [depth, route] : baselines.routes) {
-		const std::string key = classic::route_key(depth);
-		if (key.empty()) {
-			if (route.amount != 0 || static_cast<classic::Polarity>(route.polarity) != classic::Polarity::Bipolar) {
-				skippedBaseline();
-			}
-			continue;
-		}
-		if (route.amount != 0) {
-			cables.set(key, Value::makeNumber(route.amount));
-		}
-		const auto polarity = static_cast<classic::Polarity>(route.polarity);
-		if (polarity != classic::Polarity::Bipolar) {
-			polarities.set(key, Value::makeScalar(std::string{classic::to_string(polarity)}));
-		}
-	}
-	writeMember(out, kPatchedParamsTag, std::move(patched));
-	writeMember(out, kUnpatchedParamsTag, std::move(unpatched));
-	writeMember(out, kRouteAmountsTag, std::move(cables));
-	writeMember(out, kRoutePolaritiesTag, std::move(polarities));
-}
-
-void writeGlobalBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value unpatched = Value::makeMap();
-	for (const auto& [id, value] : baselines.params) {
-		const plugin::ParamInfo* info = plugin::find_param(host::chains::kParams, id);
-		if (value == 0) {
-			continue;
-		}
-		if (info == nullptr) {
-			skippedBaseline();
-			continue;
-		}
-		unpatched.set(std::string{info->file_name}, Value::makeNumber(value));
-	}
-	writeMember(out, kUnpatchedParamsTag, std::move(unpatched));
-}
-
-void writeMidiBaselines(Serializer& out, const project::DocBaselines& baselines) {
-	Value ccs = Value::makeMap();
-	for (const auto& [cc, value] : baselines.ccs) {
-		if (value != 0) {
-			ccs.set(project::cc_key(cc), Value::makeNumber(value));
-		}
-	}
-	writeMember(out, kCcValuesTag, std::move(ccs));
 }
 
 /// @brief Read one baseline tag's map into @p into, recording in @p named what it names.
@@ -255,17 +178,15 @@ void writeBaselines(Serializer& out, const ::Song& song, std::optional<project::
 	if (table == nullptr) {
 		return;
 	}
-	switch (holder) {
-	case BaselineHolder::Sound:
-		writeSoundBaselines(out, *table);
-		break;
-	case BaselineHolder::Kit:
-	case BaselineHolder::AudioTrack:
-		writeGlobalBaselines(out, *table);
-		break;
-	case BaselineHolder::Midi:
-		writeMidiBaselines(out, *table);
-		break;
+	const plugin::ParamNaming* naming = holder == BaselineHolder::Sound  ? &classic::kNaming
+	                                    : holder == BaselineHolder::Midi ? nullptr
+	                                                                     : &host::chains::kNaming;
+	const project::EncodedBaselines tags = project::encode_baselines(*table, holder, naming, &classic::route_key);
+	if (tags.unnamed) {
+		skippedBaseline();
+	}
+	if (!tags.members.entries().empty()) {
+		out.writeValue(tags.members);
 	}
 }
 

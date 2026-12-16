@@ -92,7 +92,9 @@ inline InstrumentCodec test_instrument_codec() {
 	                       .decode_cable_depths = &detail::decode_cable_depths,
 	                       .decode_cable_list = &detail::decode_cable_list,
 	                       .route_key = &instruments::classic::route_key,
-	                       .route_of_key = &instruments::classic::route_of_key};
+	                       .route_of_key = &instruments::classic::route_of_key,
+	                       .encode_cable_list = &instruments::classic::encode_cable_list,
+	                       .target_is_live = &instruments::classic::target_is_live};
 }
 
 } // namespace deluge::project::test

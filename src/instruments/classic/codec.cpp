@@ -20,7 +20,9 @@
 #include "instruments/classic/state_access.h"
 
 #include "effects/codec.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/dx7_init_voice.h"
+#include "instruments/classic/engine_params.h"
 #include "serialization/tree.h"
 
 #include <algorithm>
@@ -1305,6 +1307,11 @@ void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
 		sound_effects(state).filter.hpf_mode = effects::HpfMode::Off;
 		sound_effects(state).filter.lpf_mode = effects::LpfMode::Off;
 	}
+}
+
+bool target_is_live(const plugin::StateHandle& state, plugin::ParamId target) {
+	const SoundState* sound = state.as<DelugeSynth>();
+	return sound == nullptr || target_is_live(synth_mode(*sound), target);
 }
 
 } // namespace deluge::instruments::classic

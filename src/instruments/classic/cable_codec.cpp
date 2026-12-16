@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace deluge::instruments::classic {
@@ -236,6 +237,64 @@ std::vector<EncodedCable> encode_cables(std::span<const CableState> records) {
 		out.push_back(std::move(encoded));
 	}
 	return out;
+}
+
+namespace {
+
+/// @brief A boxed `patchCable` item holding @p cable.
+serialization::Value boxed_cable(serialization::Value cable) {
+	serialization::Value item = serialization::Value::makeMap();
+	item.set("patchCable", std::move(cable));
+	return item;
+}
+
+/// @brief A depth-controlling cable's members: its source, its polarity and its `amount`.
+serialization::Value controller_cable(PatchSource source, Polarity polarity, const serialization::Value& amount) {
+	serialization::Value cable = serialization::Value::makeMap();
+	cable.set("source", serialization::Value::makeScalar(std::string{to_string(source)}));
+	cable.set("polarity", serialization::Value::makeScalar(std::string{to_string(polarity)}));
+	cable.set("amount", amount);
+	return cable;
+}
+
+} // namespace
+
+serialization::Value encode_cable_list(std::span<const plugin::ParamId> depths, std::span<const uint8_t> polarities,
+                                       std::span<const serialization::Value> amounts) {
+	std::vector<CableState> states;
+	states.reserve(depths.size());
+	for (size_t c = 0; c < depths.size(); ++c) {
+		const std::optional<CableRoute> route = cable_route(depths[c]);
+		states.push_back({.source = route ? route->source : PatchSource::None,
+		                  .destination = route ? route->destination : plugin::ParamId{},
+		                  .polarity = static_cast<Polarity>(polarities[c]),
+		                  .amount = &amounts[c]});
+	}
+	serialization::Value list = serialization::Value::makeArray();
+	for (const EncodedCable& encoded : encode_cables(states)) {
+		serialization::Value cable = serialization::Value::makeMap();
+		cable.set("source", serialization::Value::makeScalar(std::string{to_string(encoded.route.source)}));
+		const plugin::ParamInfo* destination = plugin::find_param(kParams, encoded.route.destination);
+		cable.set("destination", serialization::Value::makeScalar(
+		                             std::string{destination != nullptr ? destination->file_name : "none"}));
+		if (encoded.absent) {
+			cable.set("absent", serialization::Value::makeScalar("1"));
+		}
+		else {
+			cable.set("polarity", serialization::Value::makeScalar(std::string{to_string(encoded.polarity)}));
+			cable.set("amount", amounts[encoded.record]);
+		}
+		if (!encoded.depth_controllers.empty()) {
+			serialization::Value controllers = serialization::Value::makeArray();
+			for (const EncodedCable::Controller& controller : encoded.depth_controllers) {
+				controllers.append(
+				    boxed_cable(controller_cable(controller.source, controller.polarity, amounts[controller.record])));
+			}
+			cable.set("depthControlledBy", std::move(controllers));
+		}
+		list.append(boxed_cable(std::move(cable)));
+	}
+	return list;
 }
 
 std::vector<CableDepthLeaf> depth_leaves(std::span<const CableState> cables) {

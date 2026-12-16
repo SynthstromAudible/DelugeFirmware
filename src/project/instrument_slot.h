@@ -25,6 +25,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -89,6 +90,14 @@ struct InstrumentCodec {
 	std::string (*route_key)(plugin::ParamId depth) = nullptr;
 	/// The depth the route key (its argument) names, or nullopt.
 	std::optional<plugin::ParamId> (*route_of_key)(std::string_view key) = nullptr;
+	/// The `patchCables` array a layered element holds for a set's cables: each cable's depth id, polarity and depth
+	/// lane as written, in step (classic::encode_cable_list); empty for no cables.
+	serialization::Value (*encode_cable_list)(std::span<const plugin::ParamId> depths,
+	                                          std::span<const uint8_t> polarities,
+	                                          std::span<const serialization::Value> amounts) = nullptr;
+	/// Whether a target (a param or a cable depth) is live in the configuration the state holds: a save writes only the
+	/// live ones. Unset, every target is.
+	bool (*target_is_live)(const plugin::StateHandle& state, plugin::ParamId target) = nullptr;
 };
 
 /// @brief Which slot a setting names: a synth track's, by its output's id, or a sound kit row's, by its drum's id.
