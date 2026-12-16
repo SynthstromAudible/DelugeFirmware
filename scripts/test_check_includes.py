@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import includes_edit as ed
 import includes_engine as en
 import includes_rules as ru
 import includes_scope as sc
@@ -381,6 +382,42 @@ class Pragmas(unittest.TestCase):
         self.assertEqual(
             len(self.findings("src/a.h", '// IWYU pragma: private, include "b.h"')), 1
         )
+
+
+TEXT = b'#include "a.h"\n#include "b.h"\n\n#include <vector>\n\nint x;\n'
+
+
+class Editing(unittest.TestCase):
+    def test_removes_whole_lines(self):
+        out = ed.apply(TEXT, (en.Removal('#include "b.h"', 15, 15),), ())
+        self.assertEqual(out, b'#include "a.h"\n\n#include <vector>\n\nint x;\n')
+
+    def test_inserts_at_the_engines_offset(self):
+        out = ed.apply(TEXT, (), (en.Insertion("<cstddef>", 31),))
+        self.assertEqual(
+            out,
+            b'#include "a.h"\n#include "b.h"\n\n#include <cstddef>\n#include <vector>\n\nint x;\n',
+        )
+
+    def test_a_removal_and_an_insertion_at_one_offset_keep_the_insertion(self):
+        out = ed.apply(
+            TEXT, (en.Removal('#include "b.h"', 15, 15),), (en.Insertion('"c.h"', 15),)
+        )
+        self.assertEqual(
+            out, b'#include "a.h"\n#include "c.h"\n\n#include <vector>\n\nint x;\n'
+        )
+
+    def test_insertions_at_one_offset_land_sorted(self):
+        out = ed.apply(
+            TEXT, (), (en.Insertion("<optional>", 31), en.Insertion("<cstddef>", 31))
+        )
+        self.assertIn(
+            b"#include <cstddef>\n#include <optional>\n#include <vector>\n", out
+        )
+
+    def test_a_removal_whose_text_moved_is_refused(self):
+        with self.assertRaises(ValueError):
+            ed.apply(TEXT, (en.Removal('#include "zzz.h"', 15, 15),), ())
 
 
 if __name__ == "__main__":
