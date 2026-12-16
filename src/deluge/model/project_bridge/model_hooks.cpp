@@ -21,9 +21,11 @@
 // structural-edit probe.
 
 #include "libdeluge/system.h"
+#include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "processing/engines/audio_engine.h"
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
 #include "util/exceptions.h"
@@ -45,10 +47,14 @@ extern "C" void deluge_model_free(void* p, std::size_t /*alignment*/) noexcept {
 	deluge::memory::dealloc(p);
 }
 
-extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept {
-	// At once: no lane holds it, the lane let go of it under an edit guard, and the render keeps no view of a payload
-	// across blocks; a burst of frees (a song cleared, a step dropped) queues nothing
-	destroy(p);
+extern "C" void deluge_model_retire(deluge::project::RetireLink* link) noexcept {
+	// The render may be reading a published payload the interaction tier lets go of. The storage tier builds models
+	// the render does not read yet, and the render holds no payload: theirs go at once.
+	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
+		link->destroy(link);
+		return;
+	}
+	AudioEngine::retireModel(link);
 }
 
 extern "C" bool deluge_model_edit_enter() noexcept {

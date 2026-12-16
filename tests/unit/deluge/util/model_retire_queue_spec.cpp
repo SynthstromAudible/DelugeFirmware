@@ -1,0 +1,118 @@
+// The model's retire queue: a payload let go of while the render may read it waits until the render has begun two
+// blocks since, threaded through the payload's own link so no retire allocates.
+#include "util/model_retire_queue.h"
+
+#include "util/published.h"
+
+#include "cppspec.hpp"
+#include <vector>
+
+using deluge::project::RetireLink;
+using deluge::util::ModelRetireQueue;
+using deluge::util::SnapshotDomain;
+
+namespace {
+
+/// A payload that notes its destroy, and may let go of another payload as it goes (a nested Shared).
+struct Payload : RetireLink {
+	int id{0};
+	std::vector<int>* destroyed{nullptr};
+	ModelRetireQueue* queue{nullptr};
+	Payload* drops{nullptr};
+
+	static void free_payload(RetireLink* link) noexcept {
+		auto* payload = static_cast<Payload*>(link);
+		payload->destroyed->push_back(payload->id);
+		if (payload->drops != nullptr) {
+			payload->queue->retire(payload->drops);
+		}
+	}
+};
+
+void make(Payload& payload, int id, std::vector<int>& destroyed, ModelRetireQueue& queue) {
+	payload.destroy = &Payload::free_payload;
+	payload.id = id;
+	payload.destroyed = &destroyed;
+	payload.queue = &queue;
+}
+
+} // namespace
+
+// clang-format off
+describe model_retire_queue("the model's retire queue", ${
+	it("destroys a payload at once before the render has run", _ {
+		SnapshotDomain domain;
+		ModelRetireQueue queue{domain};
+		std::vector<int> destroyed;
+		Payload a;
+		make(a, 1, destroyed, queue);
+		queue.retire(&a);
+		expect(destroyed).to_equal(std::vector<int>{1});
+		expect(queue.size()).to_equal(std::size_t{0});
+	});
+
+	it("destroys a payload only once the render has begun two blocks since", _ {
+		SnapshotDomain domain;
+		domain.advance_epoch();
+		ModelRetireQueue queue{domain};
+		std::vector<int> destroyed;
+		Payload a;
+		make(a, 1, destroyed, queue);
+		queue.retire(&a);
+		queue.reclaim();
+		expect(destroyed).to_equal(std::vector<int>{});
+		domain.advance_epoch();
+		queue.reclaim();
+		expect(destroyed).to_equal(std::vector<int>{});
+		domain.advance_epoch();
+		queue.reclaim();
+		expect(destroyed).to_equal(std::vector<int>{1});
+		expect(queue.size()).to_equal(std::size_t{0});
+	});
+
+	it("holds a burst of any size and frees it in the order it came", _ {
+		SnapshotDomain domain;
+		domain.advance_epoch();
+		ModelRetireQueue queue{domain};
+		std::vector<int> destroyed;
+		std::vector<Payload> burst(10'000);
+		for (int i = 0; i < 10'000; ++i) {
+			make(burst[i], i, destroyed, queue);
+			queue.retire(&burst[i]);
+		}
+		expect(queue.size()).to_equal(std::size_t{10'000});
+		expect(queue.most_pending()).to_equal(std::size_t{10'000});
+		domain.advance_epoch();
+		domain.advance_epoch();
+		queue.reclaim();
+		expect(destroyed.size()).to_equal(std::size_t{10'000});
+		expect(destroyed.front()).to_equal(0);
+		expect(destroyed.back()).to_equal(9'999);
+		expect(queue.size()).to_equal(std::size_t{0});
+	});
+
+	it("keeps a payload a destroy lets go of until the render has moved past it too", _ {
+		SnapshotDomain domain;
+		domain.advance_epoch();
+		ModelRetireQueue queue{domain};
+		std::vector<int> destroyed;
+		Payload outer;
+		Payload inner;
+		make(outer, 1, destroyed, queue);
+		make(inner, 2, destroyed, queue);
+		outer.drops = &inner;
+		queue.retire(&outer);
+		domain.advance_epoch();
+		domain.advance_epoch();
+		queue.reclaim();
+		expect(destroyed).to_equal(std::vector<int>{1});
+		expect(queue.size()).to_equal(std::size_t{1});
+		domain.advance_epoch();
+		domain.advance_epoch();
+		queue.reclaim();
+		expect(destroyed).to_equal(std::vector<int>{1, 2});
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(model_retire_queue)

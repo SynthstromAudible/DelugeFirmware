@@ -122,6 +122,7 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "processing/engines/render_domain.h"
+#include "util/model_retire_queue.h"
 
 namespace params = deluge::modulation::params;
 
@@ -158,6 +159,8 @@ int16_t zeroMPEValues[kNumExpressionDimensions] = {0, 0, 0};
 namespace {
 deluge::util::SnapshotDomain renderDomain_;
 deluge::RetireList retireList{renderDomain_};
+/// Model payloads let go of on the interaction tier, held by their own links (retireModel()).
+deluge::util::ModelRetireQueue modelRetired{renderDomain_};
 
 /// What the render must let go of before a retired object may be destroyed.
 struct RetireRequest {
@@ -374,6 +377,17 @@ void handOver(RetireRequest r, void* object, void (*destroy)(void*)) {
 } // namespace
 
 namespace AudioEngine {
+void retireModel(deluge::project::RetireLink* link) noexcept {
+	modelRetired.retire(link);
+	if (modelRetired.size() != 0) {
+		deluge::runtime::appLoop.request(AudioEngine::reclaimJob);
+	}
+}
+
+std::size_t modelRetiredMostPending() noexcept {
+	return modelRetired.most_pending();
+}
+
 void reserveRetirements(size_t count) {
 	retireList.reserve(count);
 }
@@ -2593,6 +2607,7 @@ void reclaimRetired() {
 	// request holds back only itself and later ones, never an older entry.
 	const uint64_t letGoUpTo = retireSequenceLetGo.load(std::memory_order_acquire);
 	retireList.reclaim([letGoUpTo](uint64_t sequence) { return sequence <= letGoUpTo; });
+	modelRetired.reclaim();
 }
 
 std::size_t retireViolations() {
@@ -2610,7 +2625,7 @@ deluge::runtime::JobId reclaimJob = deluge::runtime::kNoJob;
 
 void reclaimRoutine() {
 	reclaimRetired();
-	if (retiredPending() > 0) {
+	if (retiredPending() > 0 || modelRetired.size() > 0) {
 		deluge::runtime::appLoop.requestAt(reclaimJob, deluge::runtime::nowUs() + kReclaimRecheckUs);
 	}
 }

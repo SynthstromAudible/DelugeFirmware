@@ -133,7 +133,9 @@ A param's value is three layers, as #5425 has them: `clamp(baseline + clip offse
   copies it first when anything else holds it, then gives it a fresh id; `restore()` gives an undo record's version
   back; `clear_nodes()` empties a lane without copying. Every lane starts at one constant empty version
   (`kNoLaneNodes`). A lane swaps versions inside an edit guard, and a payload nothing holds any more goes to the host's
-  retire hook (`deluge_model_retire`), which frees it at once: the render keeps no view of a payload across blocks. A
+  retire hook (`deluge_model_retire`). On the interaction tier the app holds it by its own link
+  (`util/model_retire_queue.h`, no allocation whatever the burst) until the render has begun two blocks since, so a
+  render reading a published payload never sees it freed; other tiers free it at once. A
   recording's commit gives the working copy a version of its own, so the render never copies one. Publication knows an
   unchanged lane by its id (`PublishedLane::equals`).
 
