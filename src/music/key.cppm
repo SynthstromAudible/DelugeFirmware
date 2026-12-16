@@ -1,13 +1,15 @@
-#pragma once
-
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
+module;
 
 #include <cstdint>
 #include <optional>
 
-namespace deluge::music {
+export module deluge.music:key;
+
+import :pitch;
+import :pitch_class_set;
+import :scales;
+
+export namespace deluge::music {
 
 /// @brief A key: a root note and its mode, the pitch classes above the root that are in the key.
 ///
@@ -40,7 +42,9 @@ struct Key {
 	[[nodiscard]] bool can_shift_mode_note(int16_t position_in_octave, int8_t offset) const;
 
 	/// @brief The scale of @p registry whose steps are this mode, if any.
-	[[nodiscard]] std::optional<ScaleId> scale_in(const ScaleRegistry& registry) const { return registry.match(mode); }
+	[[nodiscard]] constexpr std::optional<ScaleId> scale_in(const ScaleRegistry& registry) const {
+		return registry.match(mode);
+	}
 
 	/// @brief This key's scale among the built-ins, or the user scale when its mode is none of them.
 	[[nodiscard]] ScaleChoice scale_choice() const;

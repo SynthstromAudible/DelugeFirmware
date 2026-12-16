@@ -1,7 +1,6 @@
-#pragma once
+module;
 
 #include "base/panic.h"
-#include "music/pitch.h"
 
 #include <algorithm>
 #include <bit>
@@ -11,7 +10,11 @@
 #include <iterator>
 #include <optional>
 
-namespace deluge::music {
+export module deluge.music:pitch_class_set;
+
+import :pitch;
+
+export namespace deluge::music {
 
 /// @brief A set of pitch classes within one octave: a key's mode, a scale's steps, the classes a clip uses.
 ///

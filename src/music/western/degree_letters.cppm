@@ -1,15 +1,17 @@
-#pragma once
-
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/western/letter_mapping.h"
+module;
 
 #include <array>
 #include <cstdint>
 #include <optional>
 
-namespace deluge::music::western {
+export module deluge.music:western.degree_letters;
+
+import :key;
+import :pitch_class_set;
+import :scale_change;
+import :western.letter_mapping;
+
+export namespace deluge::music::western {
 
 /// @brief The diatonic letters of a scale's notes: which is its 1st, 2nd ... 7th.
 ///

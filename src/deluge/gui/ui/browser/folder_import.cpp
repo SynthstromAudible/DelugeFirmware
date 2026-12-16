@@ -43,7 +43,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
-#include "music/pitch.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -56,6 +55,8 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+
+import deluge.music;
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;

@@ -22,10 +22,11 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/clip/clip_minder.h"
-#include "music/scales.h"
 #include "storage/preset_acquisition.h"
 
 #include <cstdint>
+
+import deluge.music;
 
 class InstrumentClip;
 class Output;

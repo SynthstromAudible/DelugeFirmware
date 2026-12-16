@@ -1,9 +1,4 @@
-#pragma once
-/// @file
-/// @brief The chords the keyboard plays: the chord library's 33 in order, the chord keyboard's ten per quality, each
-///        with up to four voicings, and the quality a set of scale degrees makes.
-
-#include "music/pitch_class_set.h"
+module;
 
 #include <algorithm>
 #include <array>
@@ -13,7 +8,15 @@
 #include <span>
 #include <string_view>
 
-namespace deluge::music::western {
+export module deluge.music:western.chords;
+
+import :pitch_class_set;
+
+/// @file
+/// @brief The chords the keyboard plays: the chord library's 33 in order, the chord keyboard's ten per quality, each
+///        with up to four voicings, and the quality a set of scale degrees makes.
+
+export namespace deluge::music::western {
 
 /// @brief What a chord built on a scale degree is: what the chord keyboard picks its row of chords by.
 enum class ChordQuality : uint8_t { Major, Minor, Diminished, Augmented, Dominant, Other };
@@ -39,7 +42,7 @@ struct Chord {
 	std::string_view name; ///< "M7", "-9" + the display's flat + "5"
 	uint16_t interval_bits = 0;
 	std::array<ChordVoicing, kChordVoicings> voicings{};
-	[[nodiscard]] PitchClassSet intervals() const { return PitchClassSet::from_bits(interval_bits); }
+	[[nodiscard]] constexpr PitchClassSet intervals() const { return PitchClassSet::from_bits(interval_bits); }
 };
 
 /// @brief The quality of a chord with @p notes' degrees: dominant before major, and other for fewer than three notes.

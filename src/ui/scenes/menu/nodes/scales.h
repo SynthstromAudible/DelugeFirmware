@@ -59,7 +59,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
-#include "music/scales.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/list.h"
 
@@ -68,6 +67,8 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::menu::nodes {
 

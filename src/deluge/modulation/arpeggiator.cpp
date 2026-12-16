@@ -23,7 +23,6 @@
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
 #include "modulation/params/param_set.h"
-#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
 #include "project/arp_record.h"
@@ -34,6 +33,8 @@
 #include "util/value_scaling.h"
 #include <cstdint>
 #include <optional>
+
+import deluge.music;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false

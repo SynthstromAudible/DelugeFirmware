@@ -1,11 +1,4 @@
-#pragma once
-/// @file
-/// @brief Scales as data: each scale a definition (id, name, tuning, steps) in a registry, named at run time by a
-///        ScaleId; the choices a song and the default-scale setting make between them; and the flash codes the default
-///        scale is stored as.
-
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
+module;
 
 #include <array>
 #include <bitset>
@@ -18,7 +11,17 @@
 #include <string_view>
 #include <variant>
 
-namespace deluge::music {
+export module deluge.music:scales;
+
+import :pitch;
+import :pitch_class_set;
+
+/// @file
+/// @brief Scales as data: each scale a definition (id, name, tuning, steps) in a registry, named at run time by a
+///        ScaleId; the choices a song and the default-scale setting make between them; and the flash codes the default
+///        scale is stored as.
+
+export namespace deluge::music {
 
 /// @brief The tuning every built-in scale is in: twelve equal steps to the octave.
 inline constexpr std::string_view kTwelveEdo = "12-edo";
@@ -234,5 +237,5 @@ inline constexpr uint8_t kOfficialFirmwareNoScaleCode = 8;
 
 template <>
 struct std::hash<deluge::music::ScaleId> {
-	std::size_t operator()(deluge::music::ScaleId id) const noexcept { return id.index_; }
+	constexpr std::size_t operator()(deluge::music::ScaleId id) const noexcept { return id.index_; }
 };

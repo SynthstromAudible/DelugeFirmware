@@ -1,8 +1,3 @@
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-#include "music/western/accidental_display.h"
-#include "music/western/spelling.h"
 
 #include "mock_panic.h"
 
@@ -11,6 +6,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+
+import deluge.music;
 
 using namespace deluge::music;
 using namespace deluge::music::western;

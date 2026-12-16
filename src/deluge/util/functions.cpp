@@ -24,7 +24,6 @@
 #include "hid/display/display.h"
 #include "libdeluge/clock.h"
 #include "modulation/arpeggiator.h"
-#include "music/note_length.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "storage/flash_storage.h"
@@ -34,6 +33,8 @@
 #include <cmath>
 #include <cstdint>
 #include <string.h>
+
+import deluge.music;
 
 namespace params = deluge::modulation::params;
 using namespace deluge;

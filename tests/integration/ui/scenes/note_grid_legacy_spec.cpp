@@ -33,9 +33,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
-#include "music/western/accidental_display.h"
-#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -65,6 +62,8 @@
 #include <vector>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live
 /// position is its last processed one, so a frame shows the tick the case set.

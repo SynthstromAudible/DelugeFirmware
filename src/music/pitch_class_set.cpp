@@ -1,4 +1,16 @@
-#include "music/pitch_class_set.h"
+module;
+
+#include "base/panic.h"
+
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <iterator>
+#include <optional>
+
+module deluge.music;
 
 namespace deluge::music {
 

@@ -1,5 +1,25 @@
-#include "music/regroup.h"
+module;
+
+#include "base/panic.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <bitset>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
 #include <optional>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <variant>
+
+module deluge.music;
 
 namespace deluge::music {
 

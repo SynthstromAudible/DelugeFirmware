@@ -27,7 +27,6 @@
 //     scale changes on a scale-mode clip keep the scale, move notes by their anchors and undo exactly: notes outside
 //     the scale never change it, and notes move as main #5345 moves them
 
-#include "music/scale_change.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_transpose.h"
 #include "memory/general_memory_allocator.h"
@@ -44,9 +43,6 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 
@@ -60,6 +56,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.music;
 
 namespace {
 

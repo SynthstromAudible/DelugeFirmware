@@ -3,10 +3,11 @@
 /// @brief The keyboard's two chord layouts: the chord keyboard (chords built on the scale's degrees) and the chord
 ///        library (any chord on any root).
 
-#include "music/western/chords.h"
 #include "ui/scenes/keyboard/layout.h"
 
 #include <array>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

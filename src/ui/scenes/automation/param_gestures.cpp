@@ -11,7 +11,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "music/note_length.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
@@ -33,6 +32,8 @@
 
 #include <algorithm>
 #include <string_view>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::automation {
 

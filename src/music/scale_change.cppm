@@ -1,18 +1,20 @@
-#pragma once
-
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/western/letter_mapping.h"
+module;
 
 #include <array>
 #include <cstdint>
 #include <optional>
 
+export module deluge.music:scale_change;
+
+import :key;
+import :pitch_class_set;
+import :western.letter_mapping;
+
 /// @file
 /// @brief A change of scale, and the change each kind of scale change makes: what the song asks for, before any note
 ///        moves.
 
-namespace deluge::music {
+export namespace deluge::music {
 
 class ScaleMapper;
 
@@ -24,23 +26,25 @@ public:
 
 	/// @brief The change from @p source to @p target that moves no degree, or that maps notes by @p letter_mapping
 	///        (whose changes leave the offsets unused).
-	ScaleChange(PitchClassSet source, PitchClassSet target,
-	            std::optional<western::LetterMapping> letter_mapping = std::nullopt)
+	constexpr ScaleChange(PitchClassSet source, PitchClassSet target,
+	                      std::optional<western::LetterMapping> letter_mapping = std::nullopt)
 	    : source_(source), target_(target), letter_mapping_(letter_mapping) {}
 
 	/// @brief The change from @p source to @p target moving each degree by @p offsets.
-	ScaleChange(PitchClassSet source, PitchClassSet target, const Offsets& offsets)
+	constexpr ScaleChange(PitchClassSet source, PitchClassSet target, const Offsets& offsets)
 	    : source_(source), target_(target), offsets_(offsets) {}
 
 	/// @brief The change moving each degree of @p source by @p offsets; its target is @p source moved.
 	[[nodiscard]] static ScaleChange shifting(PitchClassSet source, const Offsets& offsets);
 
 	/// @brief The scale the change applies to.
-	[[nodiscard]] PitchClassSet source() const { return source_; }
+	[[nodiscard]] constexpr PitchClassSet source() const { return source_; }
 	/// @brief The scale it makes.
-	[[nodiscard]] PitchClassSet target() const { return target_; }
+	[[nodiscard]] constexpr PitchClassSet target() const { return target_; }
 	/// @brief If set, notes are mapped by degree letter instead of by scale degree, and the offsets are unused.
-	[[nodiscard]] const std::optional<western::LetterMapping>& letter_mapping() const { return letter_mapping_; }
+	[[nodiscard]] constexpr const std::optional<western::LetterMapping>& letter_mapping() const {
+		return letter_mapping_;
+	}
 
 	/// @brief The steps degree @p degree moves; degrees past the source's count move 0. Freezes (SC01) past kSize.
 	[[nodiscard]] int8_t offset(uint8_t degree) const;

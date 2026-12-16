@@ -208,10 +208,19 @@ def configuration_of(entry: dict) -> str | None:
 @functools.cache
 def built_modules(directory: str, configuration: str) -> list[str]:
     """Every module interface built under @p directory for @p configuration, as the `-fmodule-file=NAME=PATH`
-    arguments of the module maps there, in first-seen order: a file that borrows an entry may import any of them."""
+    arguments of the module maps there, in first-seen order: a file that borrows an entry may import any of them. A
+    build tree nested in @p directory (a directory holding its own CMakeCache.txt) lends none: its maps name paths
+    from its own top."""
     found: dict[str, None] = {}
-    for modmap in sorted(Path(directory).rglob("*.modmap")):
+    top = Path(directory)
+    for modmap in sorted(top.rglob("*.modmap")):
         if configuration not in modmap.parts:
+            continue
+        if any(
+            (parent / "CMakeCache.txt").exists()
+            for parent in modmap.parents
+            if parent != top and top in parent.parents
+        ):
             continue
         for line in modmap.read_text().splitlines():
             for arg in shlex.split(line):

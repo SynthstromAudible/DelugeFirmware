@@ -47,7 +47,6 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_instrument.h"
@@ -58,6 +57,8 @@
 #include "util/notify.h"
 #include <cstring>
 #include <string.h>
+
+import deluge.music;
 
 using namespace deluge;
 

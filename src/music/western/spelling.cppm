@@ -1,10 +1,12 @@
-#pragma once
-
-#include "music/key.h"
+module;
 
 #include <cstdint>
 
-namespace deluge::music::western {
+export module deluge.music:western.spelling;
+
+import :key;
+
+export namespace deluge::music::western {
 
 /// @brief How a key writes its black keys.
 enum class Spelling : uint8_t {
@@ -34,11 +36,13 @@ enum class Spelling : uint8_t {
 
 /// @brief A key with its spelling worked out once, for code that asks about many notes.
 struct SpelledKey {
-	explicit SpelledKey(const Key& spelled) : key(spelled), spelling(spelling_of(spelled)) {}
+	constexpr explicit SpelledKey(const Key& spelled) : key(spelled), spelling(spelling_of(spelled)) {}
 
 	/// @return The in-key note @p note is displayed on (accidental_anchor in this key's spelling).
-	[[nodiscard]] int32_t display_anchor(int32_t note) const { return accidental_anchor(key, note, spelling); }
-	[[nodiscard]] bool flats() const { return spelling == Spelling::Flats; }
+	[[nodiscard]] constexpr int32_t display_anchor(int32_t note) const {
+		return accidental_anchor(key, note, spelling);
+	}
+	[[nodiscard]] constexpr bool flats() const { return spelling == Spelling::Flats; }
 
 	Key key;
 	Spelling spelling;

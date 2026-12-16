@@ -40,7 +40,6 @@
 #include "model/sample/sample_recorder.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -77,6 +76,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 import deluge.serialization.display_version;
 

@@ -28,7 +28,6 @@
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/flash.h"
-#include "music/scales.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
@@ -38,6 +37,8 @@
 #include "util/notify.h"
 #include <cstdint>
 #include <modulation/patch/patch_cable.h>
+
+import deluge.music;
 
 using namespace deluge;
 

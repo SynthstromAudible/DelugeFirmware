@@ -23,7 +23,6 @@
 #include "hid/display/screensaver.h"
 #include "instruments/classic/params.h"
 #include "model/baselines.h"
-#include "music/scales.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/song.h"
@@ -78,6 +77,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

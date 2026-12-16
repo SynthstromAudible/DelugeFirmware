@@ -17,7 +17,6 @@
 
 #include "project/device_settings.h"
 
-#include "music/scales.h"
 #include "plugin/types/display_mapping.h"
 
 #include <array>
@@ -26,6 +25,8 @@
 #include <span>
 #include <string_view>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::project {
 

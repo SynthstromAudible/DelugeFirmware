@@ -9,8 +9,9 @@
 #include "model/edits/change_scale.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 #include "util/notify.h"
+
+import deluge.music;
 
 namespace deluge::model {
 

@@ -6,12 +6,12 @@
 ///        patch's operators, which scales the song offers, the song's chord memory, the session macros' kinds, and the
 ///        menu the sidebar's top-left pad can close.
 
-#include "music/scales.h"
-
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::bind {
 

@@ -1,7 +1,4 @@
-#pragma once
-
-/// @file
-/// @brief Note lengths named as the menus and popups show them: "16th-notes", "2-bar", "4 bars (per column)".
+module;
 
 #include <algorithm>
 #include <array>
@@ -10,7 +7,12 @@
 #include <cstdint>
 #include <string_view>
 
-namespace deluge::music {
+export module deluge.music:note_length;
+
+/// @file
+/// @brief Note lengths named as the menus and popups show them: "16th-notes", "2-bar", "4 bars (per column)".
+
+export namespace deluge::music {
 
 /// @brief A note length's name, held by value.
 ///
@@ -22,7 +24,7 @@ public:
 
 	/// @brief Appends @p text, cut at the buffer's end.
 	/// @param text The characters to add.
-	void append(std::string_view text) {
+	constexpr void append(std::string_view text) {
 		const size_t count = std::min(kCapacity - size_, text.size());
 		std::copy_n(text.data(), count, text_.data() + size_);
 		size_ += count;
@@ -30,7 +32,7 @@ public:
 
 	/// @brief Appends @p value in decimal, cut at the buffer's end.
 	/// @param value The number to add.
-	void append_number(uint32_t value) {
+	constexpr void append_number(uint32_t value) {
 		std::array<char, 10> digits{};
 		const auto result = std::to_chars(digits.data(), digits.data() + digits.size(), value);
 		append({digits.data(), static_cast<size_t>(result.ptr - digits.data())});
@@ -38,7 +40,7 @@ public:
 
 	/// @brief The name.
 	/// @return A view into this object; it lasts as long as the object does.
-	[[nodiscard]] std::string_view view() const { return {text_.data(), size_}; }
+	[[nodiscard]] constexpr std::string_view view() const { return {text_.data(), size_}; }
 
 private:
 	std::array<char, kCapacity> text_{}; ///< the name's characters, not terminated

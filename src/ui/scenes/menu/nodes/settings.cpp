@@ -25,7 +25,6 @@
 /// exactly why the settings root's `MenuContext` has a null `params` and a null `sound`.
 
 #include "ui/scenes/menu/nodes/settings.h"
-#include "music/western/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/bind/device_reader.h"
@@ -38,7 +37,6 @@
 #include "ui/scenes/profile.h"         // deluge_profile() -- ditto
 #include "ui/scenes/registry.h"        // menu_scene()
 
-#include "music/western/note_names.h"
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
@@ -55,6 +53,8 @@
 #include <array>
 #include <charconv>
 #include <cstdint>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -16,7 +16,6 @@
 #include "io/usb/usb_audio.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
@@ -35,6 +34,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 namespace {

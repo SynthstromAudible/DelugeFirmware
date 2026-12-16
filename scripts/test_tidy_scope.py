@@ -443,6 +443,22 @@ class Flags(unittest.TestCase):
             ],
         )
 
+    def test_a_nested_build_tree_lends_no_modules(self):
+        with tempfile.TemporaryDirectory() as build:
+            own = Path(build) / "lib" / "Debug"
+            own.mkdir(parents=True)
+            (own / "a.cpp.o.modmap").write_text('-fmodule-file="m=lib/Debug/m.pcm"\n')
+            nested = Path(build) / "test-host"
+            (nested / "libs" / "Debug").mkdir(parents=True)
+            (nested / "CMakeCache.txt").write_text("")
+            (nested / "libs" / "Debug" / "b.cpp.o.modmap").write_text(
+                '-fmodule-file="n=libs/Debug/n.pcm"\n'
+            )
+            ts.built_modules.cache_clear()
+            self.assertEqual(
+                ts.built_modules(build, "Debug"), ["-fmodule-file=m=lib/Debug/m.pcm"]
+            )
+
     def test_a_borrowed_entry_leaves_its_module_map_behind(self):
         db = [self.module_entry("/b/lib", "Debug", "m.cpp")]
         _, flags = ts.flags_for(db, self.config, "src/lib/a.h")

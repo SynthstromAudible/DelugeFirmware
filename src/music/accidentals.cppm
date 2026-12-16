@@ -1,10 +1,12 @@
-#pragma once
-
-#include "music/anchor_marker.h"
-#include "music/scale_change.h"
-#include "music/western/spelling.h"
+module;
 
 #include <cstdint>
+
+export module deluge.music:accidentals;
+
+import :anchor_marker;
+import :scale_change;
+import :western.spelling;
 
 /// @file
 /// @brief Where a scale change puts each note of a scale-mode clip.
@@ -16,7 +18,7 @@
 /// A marker may name an anchor no longer in the key: sharpening F to F# leaves a marked F# hanging off F, so that
 /// flattening it back puts it where it was.
 
-namespace deluge::music {
+export namespace deluge::music {
 
 /// @return The in-key note @p pitch hangs off: from @p marker when it stores one, else derived from @p key.
 [[nodiscard]] int32_t lineage_anchor(int32_t pitch, AnchorMarker marker, const western::SpelledKey& key);
@@ -43,7 +45,8 @@ struct NoteDestination {
 	/// @param pending_transpose A uniform shift in steps the caller is still to apply to every note and to the
 	///                          key's root (an in-key transpose does).
 	/// @return The marker to store on the note.
-	[[nodiscard]] AnchorMarker marker_under(const western::SpelledKey& final_key, int32_t pending_transpose = 0) const {
+	[[nodiscard]] constexpr AnchorMarker marker_under(const western::SpelledKey& final_key,
+	                                                  int32_t pending_transpose = 0) const {
 		return forced_marker.is_derived() ? marker_for(pitch + pending_transpose, anchor + pending_transpose, final_key)
 		                                  : forced_marker;
 	}

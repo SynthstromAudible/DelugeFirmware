@@ -21,7 +21,6 @@
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
-#include "music/note_length.h"
 #include "plugin/types/display_mapping.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
@@ -31,6 +30,8 @@
 #include <cstdlib>
 #include <limits>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::services {
 

@@ -23,7 +23,6 @@
 #include "ui/scenes/services/global_controls.h"
 
 #include "base/notify/notice_queue.h"
-#include "music/note_length.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/widgets/core/led_frame.h"
@@ -54,6 +53,8 @@
 #include <array>
 #include <span>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::audio_clip {
 

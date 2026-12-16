@@ -3,7 +3,6 @@
 /// @file
 /// @brief Fakes of the scenes' ports: plain state a spec sets, and every call a sink takes, recorded in order.
 
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 #include "project/owner_plugin.h"
@@ -31,6 +30,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::bind::test {
 

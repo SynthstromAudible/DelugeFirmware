@@ -19,7 +19,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "music/western/accidental_display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -30,6 +29,8 @@
 #include <span>
 #include <utility>
 #include <variant>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::instrument_clip {
 

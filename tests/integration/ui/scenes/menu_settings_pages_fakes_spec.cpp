@@ -3,7 +3,6 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
-#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -29,7 +28,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "midi/device_id.h"
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/instrument_slot.h"
@@ -60,6 +58,8 @@
 #include <vector>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;

@@ -1,9 +1,3 @@
-#include "music/key.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
 #include "support/scale_presets.h"
 
 #include "support/printers/pitch_class_set_printer.h"
@@ -17,6 +11,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::music;
 

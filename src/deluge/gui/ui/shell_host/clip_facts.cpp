@@ -12,11 +12,12 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -21,7 +21,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/context_menu/present_window.h"
 
-#include "music/scales.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/session_facts.h"
@@ -56,6 +55,8 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::context_menu {
 

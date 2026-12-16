@@ -1,6 +1,3 @@
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-#include "music/western/degree_letters.h"
 #include "support/scale_presets.h"
 
 #include "mock_panic.h"
@@ -11,6 +8,8 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+
+import deluge.music;
 
 using deluge::music::PitchClassSet;
 using deluge::music::western::DegreeLetters;

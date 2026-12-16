@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "music/western/note_names.h"
-
 #include <array>
 #include <cstdint>
 
-// The note-name tables are music's (music/western/note_names.h), laid out by pitch class under the names the app's
+import deluge.music;
+
+// The note-name tables are music's (music/western/note_names.cppm), laid out by pitch class under the names the app's
 // callers index. They are apart from lookuptables.h, whose DSP tables the synth reads, so that the synth does not reach
 // the music library.
 inline constexpr std::array<char, 12> noteCodeToNoteLetter = [] {

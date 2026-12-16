@@ -2,7 +2,7 @@
 """The upgrader's built-in scale ids against the firmware's: the same ids, in the same order.
 
 A song's `disabledPresetScales` bit n is the n-th built-in scale; `tools/deluge-upgrade` names each set bit by
-`scale_ids.rs`'s table, and the firmware reads the names back through `src/music/scales.h`'s `kBuiltInScaleDefs`.
+`scale_ids.rs`'s table, and the firmware reads the names back through `src/music/scales.cppm`'s `kBuiltInScaleDefs`.
 A scale added, removed or moved in one table and not the other would disable the wrong scales in every converted
 song, so this refuses any difference.
 """
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FIRMWARE_TABLE = ROOT / "src/music/scales.h"
+FIRMWARE_TABLE = ROOT / "src/music/scales.cppm"
 UPGRADER_TABLE = ROOT / "tools/deluge-upgrade/src/scale_ids.rs"
 
 

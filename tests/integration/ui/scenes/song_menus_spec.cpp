@@ -19,7 +19,6 @@
 #include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -34,6 +33,8 @@
 #include <string>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 namespace {
 

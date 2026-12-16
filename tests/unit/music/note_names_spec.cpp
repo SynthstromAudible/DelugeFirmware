@@ -1,9 +1,10 @@
-#include "music/western/note_names.h"
 
 #include <cppspec.hpp>
 
 #include <array>
 #include <cstdint>
+
+import deluge.music;
 
 using namespace deluge::music;
 using namespace deluge::music::western;

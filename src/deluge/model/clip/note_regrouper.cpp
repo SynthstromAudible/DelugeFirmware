@@ -21,11 +21,12 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/song/song.h"
-#include "music/regroup.h"
 #include "util/exceptions.h"
 
 #include <optional>
 #include <utility>
+
+import deluge.music;
 
 namespace {
 

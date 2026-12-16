@@ -4,7 +4,6 @@
 /// @brief A note's schema: a closed record of its stored values, with the two packed members written as their parts
 /// (the probability and its follow-previous flag; the iterance's divisor and steps).
 
-#include "music/anchor_marker.h"
 #include "project/doc_note.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
@@ -18,6 +17,8 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::project::schema {
 

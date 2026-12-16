@@ -17,11 +17,9 @@
 
 #pragma once
 
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
 #include "serialization/schema/extras.h"
+
+import deluge.music;
 
 namespace deluge::project {
 

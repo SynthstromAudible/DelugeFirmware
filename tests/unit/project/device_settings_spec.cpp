@@ -1,4 +1,3 @@
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 #include "project/song.h"
@@ -16,6 +15,8 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+import deluge.music;
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "project/clip_address.h"
 
 #include <cstdint>
 #include <optional>
 #include <variant>
+
+import deluge.music;
 
 /// @file
 /// @brief What a scale change asks for: every way the song's key and scale change, as values.

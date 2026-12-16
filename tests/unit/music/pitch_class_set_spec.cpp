@@ -1,5 +1,3 @@
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
 
 #include "mock_panic.h"
 
@@ -8,6 +6,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
+import deluge.music;
 
 using namespace deluge::music;
 

@@ -7,12 +7,12 @@
 /// Plain data: no behaviour and no pointers, so a copy (a cloned clip's) is the clip's own. The keyboard draws and
 /// plays from it; the clip's file form reads and writes it.
 
-#include "music/pitch.h"
-#include "music/scales.h"
-
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <variant>
+
+import deluge.music;
 
 namespace deluge::project {
 

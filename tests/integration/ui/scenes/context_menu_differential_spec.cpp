@@ -10,7 +10,6 @@
 /// hands them (`ShellHostUI`'s `GridPadClaim::AuditionOnly` and `forwardRootScroll`), since a bare shell has no song
 /// view beneath; `context_menu_bridge_spec.cpp` runs the guest's own.
 
-#include "music/scales.h"
 #include "support/context_menu_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -40,6 +39,8 @@
 #include <vector>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 namespace {
 

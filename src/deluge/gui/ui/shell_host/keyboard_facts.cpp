@@ -16,11 +16,12 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/sound_menu_open.h"
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

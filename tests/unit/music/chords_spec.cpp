@@ -1,6 +1,7 @@
-#include "music/western/chords.h"
 
 #include <cppspec.hpp>
+
+import deluge.music;
 
 using namespace deluge::music;
 using namespace deluge::music::western;

@@ -18,7 +18,6 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 
-#include "music/scales.h"
 #include "project/track_kind.h"
 #include "ui/gfx/oled/icons.h"
 
@@ -32,6 +31,8 @@
 #include <string_view>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;

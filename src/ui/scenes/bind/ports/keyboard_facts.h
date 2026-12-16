@@ -4,9 +4,6 @@
 /// @brief What the keyboard reads of the clip it plays and the notes around it: the clip's instrument and key, its
 ///        keyboard state, its colours, and the notes incoming MIDI lights.
 
-#include "music/pitch_class_set.h"
-#include "music/scales.h"
-#include "music/western/spelling.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
@@ -14,6 +11,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::bind {
 

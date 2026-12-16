@@ -6,7 +6,6 @@
 ///        dragged or re-ordered, a drum flipped). Named as the model's gestures; the host applies each as legacy's
 ///        clip screens do, the kit rows through their Edits.
 
-#include "music/scales.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/keyboard_state.h"
@@ -19,6 +18,8 @@
 #include <optional>
 #include <span>
 #include <vector>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::bind {
 

@@ -85,9 +85,6 @@
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
-#include "music/pitch.h"
-#include "music/scale_change.h"
-#include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
@@ -419,6 +416,8 @@ Song::~Song() {
 #include "project/param_layers.h"
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
+
+import deluge.music;
 
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
@@ -3308,8 +3307,8 @@ bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRow
 	newScaleNotes.add(0); // ensure root
 
 	// Scales of up to 7 notes map every note by its degree letter, which never refuses: notes on a letter the new scale
-	// lacks keep their pitch (music/degree_letters.h). Larger user scales go through the mapper, counting each note as
-	// its anchor, so accidentals do not alter the mapping.
+	// lacks keep their pitch (music/western/degree_letters.cppm). Larger user scales go through the mapper, counting
+	// each note as its anchor, so accidentals do not alter the mapping.
 	const deluge::music::NotesInUse inUse{.anchors = anchorsInScaleModeClips(project.scale.key),
 	                                      .pitches = notesInScaleModeClips()};
 	const std::optional<deluge::music::ScaleChange> changes =

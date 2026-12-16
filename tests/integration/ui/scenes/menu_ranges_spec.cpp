@@ -9,7 +9,6 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
@@ -53,6 +52,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

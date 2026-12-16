@@ -15,13 +15,14 @@
 #include "model/clip/scale_mode.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 
 #include "cppspec.hpp"
 
 #include <optional>
 
 #include "support/spec_main.h"
+
+import deluge.music;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;

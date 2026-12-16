@@ -27,7 +27,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
-#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
@@ -41,6 +40,8 @@
 #include <optional>
 #include <utility>
 #include <variant>
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

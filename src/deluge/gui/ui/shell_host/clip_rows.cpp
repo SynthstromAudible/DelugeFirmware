@@ -18,8 +18,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
-#include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
@@ -30,6 +28,8 @@
 #include <optional>
 #include <string>
 #include <utility>
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

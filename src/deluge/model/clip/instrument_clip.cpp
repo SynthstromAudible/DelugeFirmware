@@ -59,12 +59,6 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "music/accidentals.h"
-#include "music/pitch.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scales.h"
-#include "music/western/spelling.h"
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -103,6 +97,8 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
+
+import deluge.music;
 
 using deluge::project::Iterance;
 

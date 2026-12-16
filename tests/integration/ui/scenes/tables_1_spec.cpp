@@ -21,7 +21,6 @@
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
 #include "gui/ui/menu_view_of.h"
-#include "music/pitch_class_set.h"
 #include "project/song.h"
 #include "support/fake_ports.h"
 #include "ui/scenes/menu/bindings.h"
@@ -76,6 +75,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "music/accidentals.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -34,11 +33,6 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/sync.h"
-#include "music/key.h"
-#include "music/pitch_class_set.h"
-#include "music/scale_change.h"
-#include "music/scale_mapper.h"
-#include "music/scales.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
@@ -52,6 +46,8 @@
 #include <atomic>
 #include <optional>
 #include <utility>
+
+import deluge.music;
 
 class MidiCommand;
 namespace deluge::storage {
@@ -192,7 +188,7 @@ public:
 	/// the root.
 	deluge::music::PitchClassSet notesInScaleModeClips();
 	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
-	/// counts as its lineage anchor under @p lineageKey (music/accidentals.h), so an accidental counts as the in-key
+	/// counts as its lineage anchor under @p lineageKey (music/accidentals.cppm), so an accidental counts as the in-key
 	/// note it hangs off. @p clipToSkip, if given, is not counted.
 	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
 	                                                     InstrumentClip* clipToSkip = nullptr);

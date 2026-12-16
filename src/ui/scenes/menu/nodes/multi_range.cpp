@@ -21,8 +21,6 @@
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "music/western/note_names.h"
-#include "music/western/spelling.h"
 #include "project/song.h"
 
 #include "ui/scenes/menu/context.h"
@@ -49,6 +47,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::menu::nodes {
 

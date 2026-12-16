@@ -31,7 +31,6 @@
 
 #include "ui/gfx/oled/icons.h"
 
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -44,11 +43,13 @@
 #include <string>
 #include <string_view>
 
+import deluge.music;
+
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-/// @brief The number of rows both items draw: one per built-in preset (`music/scales.h`), in menu order, and
+/// @brief The number of rows both items draw: one per built-in preset (`music/scales.cppm`), in menu order, and
 ///        nothing after them -- the user scale is not offered here, exactly as `ActiveScaleMenu::selectEncoderAction`'s
 ///        clamp to the last preset (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`) says.
 constexpr size_t kScaleRows = deluge::music::built_in_scales().size();

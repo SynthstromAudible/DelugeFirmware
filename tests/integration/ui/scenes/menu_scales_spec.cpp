@@ -31,7 +31,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "model/song/song.h"
-#include "music/scales.h"
 #include "storage/flash_storage.h"
 
 #include "support/menu_scales_fixtures.h"
@@ -56,6 +55,8 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+
+import deluge.music;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

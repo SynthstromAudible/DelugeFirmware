@@ -16,7 +16,6 @@
  */
 
 #pragma once
-#include "music/western/spelling.h"
 
 #include "const_functions.h"
 #include "definitions_cxx.hpp"
@@ -37,6 +36,8 @@
 #include <cstring>
 #include <optional>
 #include <string>
+
+import deluge.music;
 
 class UI;
 

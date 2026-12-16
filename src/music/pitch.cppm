@@ -1,6 +1,8 @@
-#pragma once
+module;
 
 #include <cstdint>
+
+export module deluge.music:pitch;
 
 /// @file
 /// @brief Notes, pitch classes and octaves: the one place that says how many steps an octave has.
@@ -10,7 +12,7 @@
 /// octaves of notes goes through these helpers rather than writing the octave's size itself, so that a later tuning
 /// changes this file and not its callers.
 
-namespace deluge::music {
+export namespace deluge::music {
 
 /// @brief The number of steps in an octave: 12, the 12-EDO tuning's semitones.
 inline constexpr uint8_t kStepsPerOctave = 12;

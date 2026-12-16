@@ -1,11 +1,13 @@
-#pragma once
-
-#include "music/western/spelling.h"
+module;
 
 #include <concepts>
 #include <cstdint>
 #include <optional>
 #include <span>
+
+export module deluge.music:western.accidental_display;
+
+import :western.spelling;
 
 /// @file
 /// @brief What a scale-mode clip's grid shows of its accidentals, and what a press on one means.
@@ -14,7 +16,7 @@
 /// drawn on the in-scale row it hangs off (below it in a sharp key, above it in a flat key), and a press there may be
 /// for it. These are the decisions; a view draws and routes by them.
 
-namespace deluge::music::western {
+export namespace deluge::music::western {
 
 /// @brief An inclusive range of pitches.
 struct PitchRange {

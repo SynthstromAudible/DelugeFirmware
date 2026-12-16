@@ -36,7 +36,6 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
-#include "music/western/accidental_display.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
@@ -55,6 +54,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

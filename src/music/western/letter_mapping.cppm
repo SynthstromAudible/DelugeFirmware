@@ -1,13 +1,15 @@
-#pragma once
-
-#include "music/pitch.h"
-#include "music/western/spelling.h"
+module;
 
 #include <array>
 #include <cstdint>
 #include <optional>
 
-namespace deluge::music::western {
+export module deluge.music:western.letter_mapping;
+
+import :pitch;
+import :western.spelling;
+
+export namespace deluge::music::western {
 
 /// @brief The diatonic letter (0..6: the 1st to the 7th) of each interval of a scale; none for intervals not in it.
 using DegreeLetters = std::array<std::optional<uint8_t>, kStepsPerOctave>;

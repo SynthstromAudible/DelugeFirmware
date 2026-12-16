@@ -45,7 +45,6 @@
 
 #include "base/divide.h"
 #include "base/notify/notice_queue.h"
-#include "music/note_length.h"
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
@@ -54,6 +53,8 @@
 
 #include <algorithm>
 #include <string_view>
+
+import deluge.music;
 
 namespace deluge::ui::scenes::timeline {
 
