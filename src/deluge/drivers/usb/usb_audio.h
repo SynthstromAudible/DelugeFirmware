@@ -163,8 +163,8 @@ extern bool routingToTrackBuses;
 
 /*
  * Where the song's reverb send bus goes (Song::reverbSendUSBRouting), numbered as a track's routing: 0 into the
- * Deluge's own reverb, or a multitrack bus or channel. Outside multitrack it always goes into the Deluge's own reverb,
- * but the song keeps it, for a multitrack session.
+ * Deluge's own reverb, or a multitrack bus or channel. Outside multitrack, or while the host isn't collecting our
+ * audio, it goes into the Deluge's own reverb, but the song keeps the setting.
  *
  * Sent to the host, it's the send itself - every track's, summed in mono - for a reverb there, and the Deluge's reverb
  * isn't run at all. A mono channel gets it as is, a stereo pair the same in both its channels. It comes

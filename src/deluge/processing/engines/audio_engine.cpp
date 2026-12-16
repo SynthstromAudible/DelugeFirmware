@@ -1411,9 +1411,10 @@ void renderReverb(size_t numSamples) {
 		mustUpdateReverbParamsBeforeNextRender = false;
 	}
 
-	// Only ever routed while multitrack's routing tracks, which it never is while exporting stems
-	if (usb_audio::routingToTrackBuses && currentSong != nullptr && currentSong->reverbSendUSBRouting != 0)
-	    [[unlikely]] {
+	// Only ever routed while multitrack's routing tracks, which it never is while exporting stems - and only while the
+	// host's collecting our audio, so the reverb isn't lost when nothing's listening
+	if (usb_audio::routingToTrackBuses && currentSong != nullptr && currentSong->reverbSendUSBRouting != 0
+	    && usb_audio::sendingToHost()) [[unlikely]] {
 		sendReverbToHost(currentSong->reverbSendUSBRouting, reverbBuffer);
 		return;
 	}
