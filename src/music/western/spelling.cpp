@@ -1,6 +1,9 @@
 #include "music/western/spelling.h"
 
+#include "music/key.h"
 #include "music/pitch.h"
+#include "music/pitch_class_set.h"
+#include <cstdint>
 
 namespace deluge::music::western {
 

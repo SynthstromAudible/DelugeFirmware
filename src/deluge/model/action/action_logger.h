@@ -20,6 +20,8 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/step_owner.h"
+#include "modulation/action/action_type.h"
+#include "playback/recording_pass.h"
 #include "project/topology/ids.h"
 #include <cstddef>
 #include <cstdint>
