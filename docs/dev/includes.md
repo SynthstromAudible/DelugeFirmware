@@ -1,0 +1,50 @@
+# Includes
+
+Every C/C++ file in `src/`, `include/` and `tests/` includes exactly what it uses: no include it doesn't use, no symbol
+it reaches only through another header. `scripts/check_includes.py` enforces it in pre-commit (each staged file, whole)
+and in CI (what a pull request reaches; the whole tree on pushes to `next`).
+
+## How a file is judged
+
+clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4, the version `.clang-tidy` pins) judges each file under every
+build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo) and the host test build. A
+source is judged where a config compiles it; a header where it compiles standalone.
+
+- An include is **unused** only when every judging config finds it unused, so one used under any `#if` branch stays.
+- A **missing** include is one any judging config needs. The fixer inserts it only when it resolves under every judging
+  config; otherwise include it under the guard that needs it, or keep it with a pragma.
+
+The host config is its own tree, `build/includes-host`, configured by the driver and never built. It leaves out the
+specs' precompiled header, which would otherwise hide a spec's missing include of CppSpec.
+
+clangd shows the same diagnostics, but sees only the device build: where it calls an include unused that the host build
+needs, the gate is right.
+
+## Fixing a finding
+
+    scripts/check_includes.py --fix path/to/file.cpp
+
+edits the file and formats it with the clang-format hook. `--fix` with no files fixes the whole tree; `--no-remove`
+only inserts.
+
+## Pragmas
+
+Two, each with a reason after it:
+
+- `// IWYU pragma: keep — <reason>`: an include that works by side effect, or a false positive.
+- `// IWYU pragma: export — <reason>`: only in a facade listed in `scripts/includes.toml`, which says why the facade
+  exists. Anywhere else, include the header where it is used.
+
+## Scope, exclusions and the ignore list
+
+`scripts/includes.toml` names the trees, the paths left out (each with its reason), the facades, and the `[[ignore]]`
+headers the engine must never insert or remove (a vendor's or the sysroot's private header): include the public header
+by hand. `.clangd`'s `IgnoreHeader` mirrors the ignore list.
+
+A source no build config compiles, or a header that compiles standalone under none, is a finding: build it, make it
+stand alone, or exclude it with a reason.
+
+## Merging a branch
+
+After merging `next`, an include block that conflicts resolves by taking either side and running
+`scripts/check_includes.py --fix` on the conflicted files.

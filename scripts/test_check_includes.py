@@ -23,6 +23,7 @@ import includes_engine as en
 import includes_reach as rc
 import includes_rules as ru
 import includes_scope as sc
+import yaml
 from test_check_layers import Repo
 
 TOML = """
@@ -539,6 +540,20 @@ class Driving(RepoCase):
             {"device": BROKEN},
         )
         self.assertIn("error: x", findings[0])
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class ClangdSync(unittest.TestCase):
+    def test_clangd_judges_includes_as_the_gate_does(self):
+        cfg = sc.load(REPO_ROOT / "scripts" / "includes.toml")
+        diagnostics = yaml.safe_load((REPO_ROOT / ".clangd").read_text())["Diagnostics"]
+        self.assertEqual(diagnostics["MissingIncludes"], "Strict")
+        self.assertEqual(diagnostics["UnusedIncludes"], "Strict")
+        includes = diagnostics["Includes"]
+        self.assertIs(includes["AnalyzeAngledIncludes"], True)
+        self.assertEqual(tuple(includes["IgnoreHeader"] or ()), cfg.ignore_headers)
 
 
 if __name__ == "__main__":

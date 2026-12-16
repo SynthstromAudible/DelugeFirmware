@@ -245,7 +245,7 @@ builds only `golden-vt-render`.
 | corpus-digest-selftest | unit | script | unit | gate | a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does | tooling | pr | tooling | ~1s |
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
-| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge | tooling | pr | tooling | ~1s |
+| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | all | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |

@@ -76,6 +76,15 @@ repos:
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
+      - id: includes
+        name: every file includes exactly what it uses
+        description: misc-include-cleaner over the device and host builds together, on each staged C/C++ file whole; pragmas keep and export carry a reason, exports only in scripts/includes.toml's facades
+        entry: python3 scripts/check_includes.py
+        language: python
+        additional_dependencies: ["clang-tidy==23.1.4", "pyyaml==6.0.5"]
+        types_or: [c, c++]
+        files: ^(src|include|tests)/
+        require_serial: true
       - id: moves
         name: nothing leaves src/deluge by copy
         description: a file added outside the legacy tree that git pairs with a legacy file at 70% similarity or more fails
