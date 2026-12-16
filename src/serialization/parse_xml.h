@@ -8,6 +8,9 @@ namespace deluge::serialization {
 
 /// @brief Parse one Deluge-format XML document into a format-agnostic Value tree.
 ///
+/// Transitional: the firmware reads main's XML files only until B, when the upgrader writes the clean format and
+/// XML leaves the firmware; removed by B.
+///
 /// The document is a Map of its top-level elements, in order: the root, and in older files the
 /// firmwareVersion / earliestCompatibleFirmware elements written as its siblings ahead of it.
 ///
