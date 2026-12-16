@@ -15,10 +15,6 @@ target_compile_options(deluge_ui_widgets_core PRIVATE ${DELUGE_COMMON_COMPILE_OP
 # kMaxGridCols in a comment, not in code), and carrying the dep here dragged gfx-grid into every
 # ui-core consumer's link closure. deluge_ui_widgets_grid links it directly.
 target_link_libraries(deluge_ui_widgets_core PUBLIC deluge_ui_gfx_oled)
-set_target_properties(deluge_ui_widgets_core PROPERTIES
-  CXX_STANDARD 26
-  CXX_STANDARD_REQUIRED YES
-)
 add_library(deluge_ui_widgets_oled STATIC
   oled/frame.cpp
   oled/text.cpp
@@ -48,10 +44,6 @@ add_library(deluge_ui_widgets_oled STATIC
 target_include_directories(deluge_ui_widgets_oled PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_oled PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_oled PUBLIC deluge_ui_widgets_core deluge_ui_gfx_oled)
-set_target_properties(deluge_ui_widgets_oled PROPERTIES
-  CXX_STANDARD 26
-  CXX_STANDARD_REQUIRED YES
-)
 add_library(deluge_ui_widgets_grid STATIC
   grid/columns.cpp
   grid/effects.cpp
@@ -80,7 +72,3 @@ add_library(deluge_ui_widgets_grid STATIC
 target_include_directories(deluge_ui_widgets_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_widgets_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 target_link_libraries(deluge_ui_widgets_grid PUBLIC deluge_ui_widgets_core deluge_ui_gfx_grid)
-set_target_properties(deluge_ui_widgets_grid PROPERTIES
-  CXX_STANDARD 26
-  CXX_STANDARD_REQUIRED YES
-)

@@ -22,6 +22,11 @@ option(MAINTAINER_MODE "Enables all warnings and errors" OFF)
 # Project-only compile options (warnings, etc.)
 set(DELUGE_C_STANDARD 23)
 set(DELUGE_CXX_STANDARD 26)
+# Every target made after this builds at the project's standards: a C++ module's importers must match it.
+set(CMAKE_C_STANDARD ${DELUGE_C_STANDARD})
+set(CMAKE_CXX_STANDARD ${DELUGE_CXX_STANDARD})
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 list(APPEND DELUGE_COMMON_COMPILE_OPTIONS
     $<$<AND:$<BOOL:${MAINTAINER_MODE}>,$<CXX_COMPILER_ID:GNU>>:-fanalyzer> # static analysis
 

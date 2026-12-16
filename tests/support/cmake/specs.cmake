@@ -165,10 +165,8 @@ function(deluge_specs_driver name)
   set(DELUGE_SPEC_ROWS "${rows}")
   configure_file(${DELUGE_SPECS_MAIN_IN} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp @ONLY)
   add_executable(${name} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp ${spec_sources} ${arg_SOURCES})
-  # Every spec compiles at the standard the firmware's libraries build at, and checks the standard library's
-  # preconditions (span and container bounds among them), so a read past an end fails the spec rather than going unseen
-  # at the trees' optimisation levels.
-  set_target_properties(${name} PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)
+  # Every spec checks the standard library's preconditions (span and container bounds among them), so a read past an end
+  # fails the spec rather than going unseen at the trees' optimisation levels.
   target_compile_definitions(${name} PRIVATE _GLIBCXX_ASSERTIONS ${arg_DEFINITIONS})
   deluge_golden_root(${name})
   target_link_libraries(${name} PRIVATE c++spec ${arg_LIBRARIES})

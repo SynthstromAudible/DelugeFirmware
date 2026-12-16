@@ -12,7 +12,7 @@ cmake_minimum_required(VERSION 3.27)
 # Compiler selection — MUST precede project(), which is where CMake probes and
 # locks in the toolchain.
 #
-# The sim builds at C++26 (CMAKE_CXX_STANDARD 26, below). Apple's bundled
+# The sim builds at C++26 (DELUGE_CXX_STANDARD, cmake/deluge_common_options.cmake). Apple's bundled
 # "AppleClang" tracks the Xcode release, not the mainline LLVM train, and lags
 # it by enough that the portable app's C++26 does not compile there. So on
 # macOS, unless the user has explicitly chosen a compiler (-DCMAKE_CXX_COMPILER
@@ -67,12 +67,6 @@ find_package(Python REQUIRED COMPONENTS Interpreter)
 # top-level). DELUGE_HOST switches off the arm-only bits (e.g. dsp's -marm).
 # ---------------------------------------------------------------------------
 set(DELUGE_HOST ON)
-set(DELUGE_C_STANDARD 23)
-set(DELUGE_CXX_STANDARD 26)
-set(CMAKE_C_STANDARD 23)
-set(CMAKE_CXX_STANDARD 26)
-set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 cmake_path(SET SHARED_INCLUDE ${REPO_ROOT}/src)
 # Vendored headers (<gsl/gsl>) come from third_party/, as system includes.

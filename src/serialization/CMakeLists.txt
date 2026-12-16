@@ -16,8 +16,6 @@ deluge_optimise_target_for_size(deluge_serialization)
 # Headers are included as "serialization/..."; the include root is src/ (this directory's parent).
 target_include_directories(deluge_serialization PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 target_compile_features(deluge_serialization PUBLIC cxx_std_23)
-# A module's importers must build at the standard it was built at, so the library takes the project's.
-set_target_properties(deluge_serialization PROPERTIES CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON)
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_serialization)
 

@@ -202,8 +202,6 @@ target_link_libraries(deluge_spec PUBLIC eyalroz_printf deluge_midi deluge_seria
   deluge_rust_rs)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
-set_target_properties(deluge_spec PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES C_STANDARD 23
-                                             C_STANDARD_REQUIRED YES)
 # The trees the UI specs read and write besides the goldens (GOLDEN_ROOT, which every spec driver gets from
 # tests/support/cmake/golden.cmake): the level-2 scripts, and the scratch the runner writes its snapshots into before
 # diffing them.
