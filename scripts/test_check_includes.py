@@ -19,6 +19,7 @@ from pathlib import Path
 
 import includes_edit as ed
 import includes_engine as en
+import includes_reach as rc
 import includes_rules as ru
 import includes_scope as sc
 from test_check_layers import Repo
@@ -418,6 +419,54 @@ class Editing(unittest.TestCase):
     def test_a_removal_whose_text_moved_is_refused(self):
         with self.assertRaises(ValueError):
             ed.apply(TEXT, (en.Removal('#include "zzz.h"', 15, 15),), ())
+
+
+class Reaching(RepoCase):
+    def reach(self, changed, facades=frozenset()):
+        scope = sorted(
+            p.relative_to(self.repo.root).as_posix()
+            for p in (self.repo.root / "src").rglob("*")
+            if p.is_file() and p.suffix in (".h", ".cpp")
+        )
+        return rc.reach(self.repo.root, self.layers, scope, changed, facades)
+
+    def test_the_direct_includers_of_a_changed_header(self):
+        self.repo.plant("src/deluge/a.h", "")
+        self.repo.plant("src/deluge/b.cpp", '#include "a.h"\n')
+        self.repo.plant("src/deluge/c.cpp", "")
+        self.assertEqual(
+            self.reach(["src/deluge/a.h"]), ["src/deluge/a.h", "src/deluge/b.cpp"]
+        )
+
+    def test_an_angle_include_under_an_include_root_counts(self):
+        self.repo.plant("src/lib/a.h", "")
+        self.repo.plant("src/deluge/b.cpp", "#include <lib/a.h>\n#include <vector>\n")
+        self.assertEqual(
+            self.reach(["src/lib/a.h"]), ["src/deluge/b.cpp", "src/lib/a.h"]
+        )
+
+    def test_not_through_an_ordinary_header(self):
+        self.repo.plant("src/deluge/a.h", "")
+        self.repo.plant("src/deluge/m.h", '#include "a.h"\n')
+        self.repo.plant("src/deluge/u.cpp", '#include "m.h"\n')
+        self.assertEqual(
+            self.reach(["src/deluge/a.h"]), ["src/deluge/a.h", "src/deluge/m.h"]
+        )
+
+    def test_through_a_facade(self):
+        self.repo.plant("src/deluge/a.h", "")
+        self.repo.plant("src/deluge/m.h", '#include "a.h" // IWYU pragma: export — r\n')
+        self.repo.plant("src/deluge/u.cpp", '#include "m.h"\n')
+        self.assertEqual(
+            self.reach(["src/deluge/a.h"], frozenset({"src/deluge/m.h"})),
+            ["src/deluge/a.h", "src/deluge/m.h", "src/deluge/u.cpp"],
+        )
+
+    def test_a_changed_file_out_of_scope_is_dropped(self):
+        self.repo.plant("src/deluge/a.h", "")
+        self.assertEqual(
+            self.reach(["tools/x.py", "src/deluge/a.h"]), ["src/deluge/a.h"]
+        )
 
 
 if __name__ == "__main__":
