@@ -345,7 +345,7 @@ ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bo
 					getCurrentInstrumentClip()->wrapEditing = false;
 				}
 				else {
-					getCurrentInstrumentClip()->wrapEditLevel = currentSong->xZoom[NAVIGATION_CLIP] * kDisplayWidth;
+					getCurrentInstrumentClip()->wrapEditLevel = getCrossScreenEditLevel();
 					// Ensure that there are actually multiple screens to edit across
 					if (getCurrentInstrumentClip()->wrapEditLevel < getCurrentClip()->loopLength) {
 						getCurrentInstrumentClip()->wrapEditing = true;
@@ -1461,6 +1461,8 @@ ramError:
 		endPos = getPosFromSquare(kDisplayWidth);
 		pastedScreenWidth = endPos - startPos;
 	}
+	// Where the notes go from: the page shown, which may have moved as it zoomed
+	int32_t pasteStartPos = getShownScroll();
 
 	Action* action;
 
@@ -1510,7 +1512,8 @@ ramError:
 				                       getCurrentInstrumentClip()->loopLength); // No cross-screen
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -1544,7 +1547,8 @@ ramError:
 				goto ramError;
 			}
 
-			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, endPos, action);
+			bool success = thisNoteRow->paste(modelStackWithNoteRow, thisCopiedNoteRow, scaleFactor, pasteStartPos,
+			                                  endPos, action);
 			if (!success) {
 				goto ramError;
 			}
@@ -1762,6 +1766,12 @@ getOut: {}
 
 void InstrumentClipView::doubleClipLengthAction() {
 
+	// In an odd time signature, a clip that isn't whole bars long is first lengthened to the next whole bar, so that
+	// doubling it then repeats whole bars. 4/4 doubles as it always has.
+	if (lengthenToWholeBars()) {
+		return;
+	}
+
 	// If too big...
 	if (getCurrentClip()->loopLength > (kMaxSequenceLength >> 1)) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
@@ -1797,6 +1807,43 @@ void InstrumentClipView::doubleClipLengthAction() {
 	if (display->haveOLED()) {
 		display->consoleText("Clip multiplied");
 	}
+}
+
+bool InstrumentClipView::lengthenToWholeBars() {
+	Clip* clip = getCurrentClip();
+	const TimeSignature& signature = clip->getEffectiveTimeSignature(*currentSong);
+	if (signature.isDefault()) {
+		return false;
+	}
+	const auto bar = static_cast<int32_t>(signature.barLength(currentSong->getBarLength()));
+	const int32_t remainder = clip->loopLength % bar;
+	if (remainder == 0) {
+		return false;
+	}
+
+	const int32_t newLength = clip->loopLength - remainder + bar;
+	if (newLength > kMaxSequenceLength) {
+		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_MAXIMUM_LENGTH_REACHED));
+		return true;
+	}
+
+	Action* action = lengthenClip(newLength);
+
+	if (!zoomToMax(false)) {
+		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+	}
+
+	if (action) {
+		action->xZoomClip[AFTER] = currentSong->xZoom[NAVIGATION_CLIP];
+		action->xScrollClip[AFTER] = currentSong->xScroll[NAVIGATION_CLIP];
+	}
+
+	displayZoomLevel();
+
+	if (display->haveOLED()) {
+		display->consoleText("Clip lengthened to whole bars");
+	}
+	return true;
 }
 
 bool InstrumentClipView::createNewInstrument(OutputType newOutputType, bool is_dx) {
@@ -6786,6 +6833,11 @@ void InstrumentClipView::commandTransposeScreen(int32_t offset, bool inOctave) {
 	uint32_t xZoom = currentSong->xZoom[NAVIGATION_CLIP];
 	int32_t screenStartPos = xScroll;
 	int32_t screenEndPos = xScroll + (xZoom * kDisplayWidth);
+	if (getBarPageLayout(xZoom).active()) {
+		// Bar by bar, the screen is the page holding xScroll, up to the bar's end.
+		screenStartPos = getPosFromSquare(0);
+		screenEndPos = getPosFromSquare(kDisplayWidth);
+	}
 
 	auto num_note_rows = clip->getNumNoteRows();
 

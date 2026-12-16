@@ -19,7 +19,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/views/bar_page_layout.h"
 #include "hid/button.h"
+#include "model/time_signature.h"
 
 class InstrumentClip;
 class NoteRow;
@@ -74,6 +76,19 @@ public:
 	bool isSquareDefined(int32_t square, int32_t xScroll, uint32_t xZoom);
 
 	[[nodiscard]] bool inTripletsView() const;
+
+	/// The time signature this view lays its grid out by, bar by bar, or nullptr for plain pages.
+	[[nodiscard]] virtual const TimeSignature* getLayoutTimeSignature() const { return nullptr; }
+	/// The grid's bar-aligned page layout at a zoom; inactive (plain pages) without a time signature, in triplets
+	/// view, or where a bar isn't a whole number of columns.
+	[[nodiscard]] BarPageLayout getBarPageLayout(uint32_t xZoom) const;
+	/// Where a zoom from oldZoom to newZoom scrolls to: the page holding the one shown.
+	[[nodiscard]] int32_t getScrollForZoom(uint32_t oldZoom, uint32_t newZoom) const;
+	/// Where the page shown starts: the song's scroll, or with bar pages, the start of the page containing it.
+	[[nodiscard]] int32_t getShownScroll() const;
+	/// How far apart cross-screen edit repeats notes: a page, or bar by bar, the layout's period (a bar, or the
+	/// whole bars on a page).
+	[[nodiscard]] uint32_t getCrossScreenEditLevel() const;
 
 private:
 	/// Used when scrolling horizontally to briefly catch on clip's max zoom
