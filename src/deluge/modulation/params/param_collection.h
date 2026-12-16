@@ -279,6 +279,9 @@ public:
 private:
 	friend class deluge::modulation::LanePublication;
 	friend class deluge::modulation::WorkingCopies;
+	/// @brief [interaction] Lane @p key's baseline in the model, uncounted: baselineOf() without the render-read count,
+	///        for the publication's walk over every base.
+	[[nodiscard]] int32_t modelBaseline(int32_t key) const;
 	/// [interaction] -> [render] Swapped only with the render held off, or by the render itself at a staged swap; read
 	/// by the render once per collection event.
 	std::atomic<const deluge::modulation::LaneSnapshot*> published_{nullptr};

@@ -60,7 +60,12 @@ protected:
 	std::optional<deluge::bridge::ParamStoreHandle> treeStore_;
 
 	/// @brief The store this set reads: its own, else the model's its handle finds, else nullptr.
-	[[nodiscard]] deluge::project::DocParamSet* activeStore() const;
+	[[nodiscard]] deluge::project::DocParamSet* activeStore() const {
+		if (domStore_ != nullptr) {
+			return domStore_.get();
+		}
+		return treeStore_ ? treeStore_->set(getParamKind()) : nullptr;
+	}
 
 public:
 	[[nodiscard]] bool isParamSet() const final { return true; }

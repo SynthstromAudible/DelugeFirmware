@@ -83,13 +83,6 @@ ParamSet::ParamSet(ParamSet const& other)
 // Out-of-line so the unique_ptr<DocParamSet> member is destroyed where DocParamSet is complete.
 ParamSet::~ParamSet() = default;
 
-deluge::project::DocParamSet* ParamSet::activeStore() const {
-	if (domStore_ != nullptr) {
-		return domStore_.get();
-	}
-	return treeStore_ ? treeStore_->set(getParamKind()) : nullptr;
-}
-
 void ParamSet::bindDomStore() {
 	// Binding is just "ensure a store exists": docForParam lazily creates + binds the set's own store
 	// (deserialize and edits land in the store directly).

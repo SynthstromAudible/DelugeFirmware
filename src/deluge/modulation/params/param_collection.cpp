@@ -99,12 +99,17 @@ void ParamCollection::forEachLane(
 
 void ParamCollection::forEachBase(
     deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)> visit) {
-	forEachStoredLane(
-	    [&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.clip_offset, baselineOf(key)); });
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
+		visit(key, lane.clip_offset, modelBaseline(key));
+	});
 }
 
 int32_t ParamCollection::baselineOf(int32_t key) {
 	deluge::modulation::noteRenderUnpublishedRead(); // the render reads its baselines from the published snapshot
+	return modelBaseline(key);
+}
+
+int32_t ParamCollection::modelBaseline(int32_t key) const {
 	if (model_ == nullptr) {
 		return 0;
 	}
