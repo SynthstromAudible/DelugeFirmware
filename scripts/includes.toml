@@ -1,0 +1,56 @@
+# The include gate (scripts/check_includes.py): every C/C++ file we own includes exactly what it uses, judged under
+# each build config below. docs/dev/includes.md has the rules.
+
+trees = ["src/", "include/", "tests/"]
+
+[config.device]
+database = "build/compile_commands.json"
+build_config = "RelWithDebInfo"
+# ./dbt configure writes it (the driver asks for that rather than running it).
+configure = []
+
+[config.host]
+database = "build/test-host/compile_commands.json"
+build_config = "Debug"
+configure = ["cmake", "-S", "tests/trees/host", "-B", "build/test-host", "-G", "Ninja Multi-Config"]
+
+[[exclude]]
+pattern = "src/platform/*"
+reason = "the device crate's C and the host BSP's shims of system headers; neither database builds them"
+
+[[facade]]
+header = "src/definitions.h"
+reason = "the legacy tree reaches freezeWithError and FREEZE_WITH_ERROR through it"
+
+[[facade]]
+header = "src/deluge/util/functions.h"
+reason = "the legacy tree's helpers, split into cfunctions.h and name_compare.h without changing their includers"
+
+[[facade]]
+header = "src/deluge/io/debug/log.h"
+reason = "<string> must be seen before printf.h redefines the string formatting functions"
+
+[[facade]]
+header = "src/deluge/gui/colour/rgb.h"
+reason = "the legacy tree's name for ui/gfx/grid/rgb.h"
+
+[[facade]]
+header = "src/deluge/gui/colour/palette.h"
+reason = "the legacy tree's name for ui/gfx/grid/palette.h"
+
+[[facade]]
+header = "src/deluge/gui/colour/colour.h"
+reason = "the legacy tree's one include for RGB and the palette"
+
+[[facade]]
+header = "src/deluge/io/midi/midi_device.h"
+reason = "the legacy tree's name for io/midi/device_app.h"
+
+[[facade]]
+header = "src/deluge/io/midi/device_specific/specific_midi_device.h"
+reason = "the legacy tree's one include for the device-specific MIDI devices"
+
+# Headers the engine must never insert or remove (regexes matched against a header's path suffix), each with why:
+# [[ignore]]
+# regex = ""
+# reason = ""
