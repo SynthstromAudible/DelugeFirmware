@@ -494,9 +494,9 @@ void AutomationScene::on_model_changed(const base::notify::DirtySet& dirty) {
 	using base::notify::Dirty;
 	// `main` draws its screen afresh on most changes (`renderUIsForOled` → `displayAutomation(true)`, which a held pad
 	// passes), but a param's write alone only through the gated `displayAutomation`: a held press's screen stays as it
-	// was through a write, and through the redraws a write asks for.
-	constexpr std::array kWriteOnly{Dirty::GridMain, Dirty::GridSidebar, Dirty::Oled, Dirty::ParamAutomation,
-	                                Dirty::ModTarget};
+	// was through a write, through the redraws a write asks for, and through the knobs' notice of it.
+	constexpr std::array kWriteOnly{Dirty::GridMain,        Dirty::GridSidebar, Dirty::Oled,
+	                                Dirty::ParamAutomation, Dirty::ModTarget,   Dirty::PlayedAutomation};
 	for (uint8_t i = 0; i < std::to_underlying(Dirty::Count); ++i) {
 		const auto fact = static_cast<Dirty>(i);
 		if (dirty.has(fact) && std::ranges::find(kWriteOnly, fact) == kWriteOnly.end()) {

@@ -6,12 +6,12 @@
 /// - `PlaybackHandler` offers a note-on, a program change, a non-MPE CC and a non-MPE pitch bend to the current UI and
 ///   stops when it answers true. It never offers a note-off, an MPE member channel's CC or an MPE pitch bend.
 /// - The base `UI` answer is what `main`'s dispatchers did for a UI with no learn of its own: outside learn mode,
-///   nothing (the message plays); in learn mode, the view's learn for a note-on, a program change and a CC, and the
+///   nothing (the message plays); in learn mode, MIDI learn for a note-on, a program change and a CC, and the
 ///   message is used up; a pitch bend is never used.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -21,6 +21,7 @@
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
+#include "ui/scenes/services/midi_learn.h"
 
 #include "support/song_fixture.h"
 
@@ -80,24 +81,32 @@ struct SpecUI final : UI {
 
 constexpr uint8_t kPoisonChannel = 0xEE;
 
-/// @brief The view's learn target: the PLAY command held for learn, its slot poisoned so a write shows.
-struct ViewLearnHeld {
+/// @brief MIDI learn's held target: the PLAY command held for learn, its slot poisoned so a write shows.
+struct LearnHeld {
 	::LearnedMIDI& slot = midiEngine.globalMIDICommands[util::to_underlying(GlobalMIDICommand::PLAY)];
 	::LearnedMIDI saved = slot;
-	MidiLearn saved_thing = view.thingPressedForMidiLearn;
-	::LearnedMIDI* saved_learned = view.learnedThing;
+	deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
+	const deluge::ui::scenes::services::LearnTarget target =
+	    deluge::ui::scenes::services::LearnTarget::global_command(deluge::project::GlobalCommand::PLAY);
 
-	ViewLearnHeld() {
-		view.thingPressedForMidiLearn = MidiLearn::PLAY_BUTTON;
-		view.learnedThing = &slot;
+	const bool learning;
+
+	/// @param learning Whether learn is on, with PLAY held; off, only the slot is poisoned.
+	explicit LearnHeld(bool learning = true) : learning(learning) {
+		if (learning) {
+			learn.begin();
+			learn.thing_pressed(target, true);
+		}
 		slot.cable = nullptr;
 		slot.channelOrZone = kPoisonChannel;
 		slot.noteOrCC = 0;
 	}
-	~ViewLearnHeld() {
+	~LearnHeld() {
+		if (learning) {
+			learn.thing_pressed(target, false);
+			learn.end();
+		}
 		slot = saved;
-		view.thingPressedForMidiLearn = saved_thing;
-		view.learnedThing = saved_learned;
 	}
 	[[nodiscard]] bool written() const { return slot.channelOrZone != kPoisonChannel; }
 };
@@ -216,11 +225,11 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
-	it("stops at a UI that answers true: the view's learn does not also run", _ {
+	it("stops at a UI that answers true: MIDI learn does not also run", _ {
 		SpecUI ui;
 		Current current{ui};
 		Mode mode{true};
-		ViewLearnHeld held;
+		LearnHeld held;
 		bool thru = false;
 		deluge::test::received::note(deluge::test::group_of(cable()), true, 2, 60, 100, &thru);
 		deluge::test::received::program_change(deluge::test::group_of(cable()), 3, 7);
@@ -229,11 +238,11 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 	});
 });
 
-describe learn_dispatch_base("the base UI answer is the view's learn, in learn mode only", $ {
-	it("outside learn mode uses nothing, and the view's learn is not reached", _ {
+describe learn_dispatch_base("the base UI answer is MIDI learn, in learn mode only", $ {
+	it("outside learn mode uses nothing, and MIDI learn is not reached", _ {
 		Current current{sessionView};
 		Mode mode{false};
-		ViewLearnHeld held;
+		LearnHeld held{false};
 		UI& ui = sessionView;
 		expect(ui.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 60, 100)).to_be_false();
 		expect(ui.pcReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 7)).to_be_false();
@@ -242,20 +251,20 @@ describe learn_dispatch_base("the base UI answer is the view's learn, in learn m
 		expect(held.written()).to_be_false();
 	});
 
-	it("in learn mode a note-on reaches the view's learn and is used", _ {
+	it("in learn mode a note-on reaches MIDI learn and is used", _ {
 		Current current{sessionView};
 		Mode mode{true};
-		ViewLearnHeld held;
+		LearnHeld held;
 		UI& ui = sessionView;
 		expect(ui.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 60, 100)).to_be_true();
 		expect(held.slot.channelOrZone).to_equal(2);
 		expect(held.slot.noteOrCC).to_equal(60);
 	});
 
-	it("in learn mode a CC reaches the view's learn as a note-on on channel + IS_A_CC, and is used", _ {
+	it("in learn mode a CC reaches MIDI learn as a note-on on channel + IS_A_CC, and is used", _ {
 		Current current{sessionView};
 		Mode mode{true};
-		ViewLearnHeld held;
+		LearnHeld held;
 		UI& ui = sessionView;
 		expect(ui.ccReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 74, 64)).to_be_true();
 		expect(held.slot.channelOrZone).to_equal(2 + IS_A_CC);

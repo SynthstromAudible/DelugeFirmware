@@ -21,6 +21,7 @@
 #include "ui/scenes/menu/walk.h"
 
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
@@ -326,7 +327,7 @@ void MenuWalk::descend_to(MenuCore core, ValueSession& session, const Node& chil
 	// popup -- every other `MenuItem::endSession` (`origin/main:src/deluge/gui/menu_item/menu_item.cpp`)
 	// is a no-op. This is "entering a child" from a horizontal page.
 	if (on_horizontal_page(ctx, st)) {
-		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+		cancel_notification();
 	}
 	remember_path(ctx, st);
 	st.depth++;
@@ -398,7 +399,7 @@ void MenuWalk::ascend(MenuCore core, ValueSession& session) {
 	// anything, while `focused()` still names the page being left.
 	remember_path(ctx, st);
 	if (on_horizontal_page(ctx, st)) {
-		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+		cancel_notification();
 	}
 	const Node* left = nullptr;
 	do {
@@ -584,7 +585,7 @@ bool MenuWalk::switch_chained_page(MenuCore core, ValueSession& session, int32_t
 			st.columns[0].focused = static_cast<int8_t>(deluge::ui::widgets::oled::page_switch(
 			    std::span<const deluge::ui::widgets::oled::Column>{cols, n}, 0, 1));
 		}
-		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelNotification);
+		cancel_notification();
 		return true;
 	}
 	return false;

@@ -6,12 +6,15 @@
 /// follows. A reading covers a quarter of a second: the X and Y values at the hardest pressure in it, and that
 /// pressure. The note-off writes the oldest reading kept, about half a second back, else a newer one.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "model/note/held_region.h"
+#include "ui/scenes/services/mod_knobs.h"
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/views/view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
@@ -85,7 +88,8 @@ PLACE_SDRAM_BSS constinit std::optional<uint8_t> newest_press;
 		return nullptr;
 	}
 	NoteRow* note_row = stack->getNoteRowAllowNull();
-	if (note_row == nullptr || !view.stepEditRegionHolds(*stack->getTimelineCounter(), *note_row)) {
+	if (note_row == nullptr
+	    || !deluge::gui::shell_host::step_edit_region_holds(*stack->getTimelineCounter(), *note_row)) {
 		return nullptr;
 	}
 	if (make) {
@@ -106,8 +110,9 @@ void write_over_held_notes(ModelStackWithParamCollection& stack, int32_t dimensi
 		return;
 	}
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::SetParamValue edit{*address, value, static_cast<int32_t>(view.modPos()),
-	                          static_cast<int32_t>(view.modLength()), edits::SetParamValue::Resolve::EXACT};
+	edits::SetParamValue edit{*address, value, static_cast<int32_t>(deluge::gui::shell_host::mod_pos()),
+	                          static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
+	                          edits::SetParamValue::Resolve::EXACT};
 	(void)edits::apply(ctx, edit);
 }
 
@@ -125,10 +130,18 @@ void mpe_capture_begin(uint8_t slot) {
 
 namespace deluge::model {
 
+std::optional<HeldRegion> held_region_for(const TimelineCounter& counter) {
+	if (!gui::shell_host::step_edit_region_holds(counter)) {
+		return std::nullopt;
+	}
+	const ui::scenes::services::ModKnobs& knobs = gui::ui::sharedModKnobs();
+	return HeldRegion{.pos = knobs.mod_pos(), .length = knobs.mod_length()};
+}
+
 namespace host = deluge::gui::shell_host;
 
 bool mpe_notes_held() {
-	return currentSong != nullptr && view.modLength() != 0;
+	return currentSong != nullptr && deluge::gui::shell_host::mod_length() != 0;
 }
 
 void mpe_note_on(project::NoteRowAddress row, std::span<const int16_t, kNumExpressionDimensions> values) {

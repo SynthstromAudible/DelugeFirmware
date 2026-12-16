@@ -25,6 +25,7 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "hid/display/oled.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
@@ -90,6 +91,7 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_screensaver_inhibit(hostInhibitsScreensaver());
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
 	shell_.set_owns_notices(getCurrentUI() == owner);
+	drawNoticePopupsFor(owner);
 	const bool outer = std::exchange(ticking_, true);
 	shell_.tick(now_ms);
 	ticking_ = outer;
@@ -130,6 +132,15 @@ void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
 	// `kMinRearmMs` rather than arming zero. See the class's `@par The unit mismatch` and `@par Why the floor is 1 ms`.
 	const int32_t in = static_cast<int32_t>(*deadline - now_ms);
 	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, std::clamp(in, kMinRearmMs, kMaxRearmMs));
+}
+
+void ShellRuntime::showNoticesWithNoUI() {
+	if (!surfaces_.canReachMainPanel() || !shell_.tick_notices(nowMs())) {
+		return;
+	}
+	copyOled(deluge::hid::display::OLED::main);
+	deluge::hid::display::OLED::markChanged();
+	deluge::hid::display::OLED::sendMainImage();
 }
 
 void ShellRuntime::armTickSoon() {

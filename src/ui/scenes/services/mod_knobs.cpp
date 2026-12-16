@@ -19,6 +19,8 @@
 /// @brief `ModKnobs`. See `mod_knobs.h` for the interface and the layering.
 
 #include "ui/scenes/services/mod_knobs.h"
+#include "project/edit_keep_alive.h"
+#include "project/param_notices.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
@@ -51,6 +53,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace deluge::ui::scenes::services {
 
@@ -105,11 +108,11 @@ bool ModKnobs::feedback_automation_on() const {
 const effects::EffectStates* ModKnobs::owner_effects() const {
 	const bind::TrackFacts* const tracks = port_of(ports_, &Ports::tracks);
 	const bind::SoundFacts* const sound = port_of(ports_, &Ports::sound);
-	return tracks != nullptr && sound != nullptr ? services::owner_effects(*focus_, *tracks, *sound) : nullptr;
+	return tracks != nullptr && sound != nullptr ? services::owner_effects(focus_, *tracks, *sound) : nullptr;
 }
 
 PushInputs ModKnobs::push_inputs(bool mode_held) const {
-	return {.button_held = mode_held, .clip_context = is_clip_context(*focus_), .board = board_, .ports = ports_};
+	return {.button_held = mode_held, .clip_context = is_clip_context(focus_), .board = board_, .ports = ports_};
 }
 
 bool ModKnobs::owner_stutter_quantized() const {
@@ -132,10 +135,9 @@ void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) 
 	// The mod region, the compressor view and the VU meter are the knobs' own view state, which a new focus keeps.
 	// `View::setActiveModControllable*`: the knobs point somewhere else, so no centre holds them.
 	release_centres();
-	focus_->owner = focus.owner;
-	if (focus_changed_) {
-		focus_changed_();
-	}
+	focus_.owner = focus.owner;
+	rewrite_leds();
+	publish();
 	selecting_cc_ = false;
 	if (send_midi_feedback) {
 		// `View::setActiveModControllableTimelineCounter`, `View::setActiveModControllableWithoutTimelineCounter`.
@@ -144,17 +146,15 @@ void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) 
 }
 
 void ModKnobs::set_mod_region(uint32_t pos, uint32_t length, std::optional<project::NoteRowAddress> row) {
-	focus_->region = {.pos = pos, .length = length, .row = row}; // `View::setModRegion`
+	focus_.region = {.pos = pos, .length = length, .row = row}; // `View::setModRegion`
 	release_centres();
-	if (focus_changed_) {
-		focus_changed_();
-	}
+	publish();
 	// Holding a note on a stopped clip grabs its params' values from there.
 	const bind::Transport* const transport = port_of(ports_, &Ports::transport);
 	const bool clocks = transport != nullptr && transport->clocks_active();
-	if (length != 0 && is_clip_context(*focus_) && !clocks && bound()) {
+	if (length != 0 && is_clip_context(focus_) && !clocks && bound()) {
 		if (ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink)) {
-			(void)sink->grab_region(*focus_, pos);
+			(void)sink->grab_region(focus_, pos);
 		}
 	}
 	// Unless midi follow feedback automation is disabled.
@@ -163,30 +163,118 @@ void ModKnobs::set_mod_region(uint32_t pos, uint32_t length, std::optional<proje
 	}
 }
 
-int32_t ModKnobs::mode() const {
-	// `View::getModKnobMode` (`origin/main:src/deluge/gui/views/view.cpp`).
-	if (model_ == nullptr || bind::has_no_knobs(*focus_)) {
-		return -1;
-	}
-	return bind::knob_mode(*model_, *focus_, board_);
+void ModKnobs::release() {
+	focus_.owner = std::monostate{};
+	publish();
 }
 
-void ModKnobs::notify_param_automation_occurred(const ParamAddress& owner, bool update_mod_levels) {
-	// `View::notifyParamAutomationOccurred`, for the knobs' owner's params.
-	const std::optional<ParamAddress> ours = bind::knob_owner(*focus_);
-	if (!ours || !(ours->owner == owner.owner) || ours->clip_id != owner.clip_id) {
+void ModKnobs::publish() {
+	if (owner_resolver_) {
+		published_owner_ = owner_resolver_(focus_);
+	}
+	else if (const std::optional<ParamAddress> own = bind::knob_owner(focus_)) {
+		published_owner_ = project::OwnerKey::of(*own);
+	}
+	else {
+		published_owner_ = std::nullopt;
+	}
+	published_clip_ = focused_clip_id();
+	const auto* sound = std::get_if<bind::SoundFocus>(&focus_.owner);
+	published_drum_ = sound != nullptr && sound->slot.kind == project::SlotAddress::Kind::DRUM
+	                      ? std::optional{sound->slot.id}
+	                      : std::nullopt;
+	if (publishing_) {
+		project::edit_keep_alive().publish(published_owner_, published_clip_, published_drum_, model_);
+	}
+}
+
+void ModKnobs::set_publishing(bool on) {
+	publishing_ = on;
+	if (on) {
+		publish();
+	}
+}
+
+bool ModKnobs::focus_kept() const {
+	// Knobs that do not publish answer to nothing the model forgets.
+	if (!publishing_) {
+		return true;
+	}
+	const project::EditKeepAlive& kept = project::edit_keep_alive();
+	return kept.owner() == published_owner_ && (!published_clip_ || kept.keeps_clip(*published_clip_))
+	       && (!published_drum_ || kept.keeps_drum(*published_drum_));
+}
+
+std::optional<uint32_t> ModKnobs::clip_id() const {
+	// A focus the model forgot is on no clip, though the knobs let go of it only on the next drain.
+	return focus_kept() ? focused_clip_id() : std::nullopt;
+}
+
+std::optional<uint32_t> ModKnobs::focused_clip_id() const {
+	return std::visit(
+	    [](const auto& owner) -> std::optional<uint32_t> {
+		    if constexpr (requires { owner.clip; }) {
+			    return owner.clip ? std::optional{owner.clip->clip_id} : std::nullopt;
+		    }
+		    return std::nullopt;
+	    },
+	    focus_.owner);
+}
+
+bool ModKnobs::knobs_on_clip(uint32_t clip_id) const {
+	return this->clip_id() == clip_id;
+}
+
+bool ModKnobs::knobs_on_drum(uint32_t drum_id) const {
+	const auto* sound = std::get_if<bind::SoundFocus>(&focus_.owner);
+	return focus_kept() && sound != nullptr && sound->slot.kind == project::SlotAddress::Kind::DRUM
+	       && sound->slot.id == drum_id;
+}
+
+bool ModKnobs::on_clip_context() const {
+	return is_clip_context(focus_);
+}
+
+bool ModKnobs::step_edit_region_holds(uint32_t clip_id) const {
+	// A region is a clip's step edit: the song's own params never take one.
+	return focus_.region.length != 0 && knobs_on_clip(clip_id);
+}
+
+bool ModKnobs::step_edit_region_holds(uint32_t clip_id, const project::NoteRowAddress& row) const {
+	return focus_.region.row == row && step_edit_region_holds(clip_id);
+}
+
+void ModKnobs::on_model_changed(const deluge::base::notify::DirtySet& dirty) {
+	// Only the knobs the firmware shows take a followed write: the cell holds one, for one taker.
+	if (publishing_ && dirty.has(deluge::base::notify::Dirty::ParamAutomation)) {
+		if (std::optional<project::FollowedWrite> write = project::take_followed_write()) {
+			followed_ = write;
+		}
+	}
+	if (publishing_ && dirty.has(deluge::base::notify::Dirty::PlayedAutomation)) {
+		automation_noticed_ = true; // taken on the tick's clock, which this fact's drain runs just before
+	}
+	if (dirty.has(deluge::base::notify::Dirty::ViewLeds)) {
+		rewrite_leds(); // from this tick's clock: the fact is drained a tick after it is raised at most
+	}
+	if (!dirty.has(deluge::base::notify::Dirty::ModTarget)) {
 		return;
 	}
-	if (!automation_display_ms_.has_value()) { // `isTimerSet(DISPLAY_AUTOMATION)`
-		automation_updates_mod_levels_ = update_mod_levels;
-		automation_display_ms_ = now_ms_ + kAutomationTimerMs;
+	if (const std::optional<uint32_t> request = project::edit_keep_alive().take_focus_request();
+	    request.has_value() && focus_request_handler_) {
+		focus_request_handler_(*request);
 	}
-	else if (update_mod_levels) {
-		automation_updates_mod_levels_ = true;
+	if (!std::holds_alternative<std::monostate>(focus_.owner) && !focus_kept()) {
+		release();
 	}
-	if (!automation_feedback_ms_.has_value()) {
-		automation_feedback_ms_ = now_ms_ + kAutomationTimerMs;
+}
+
+int32_t ModKnobs::mode() const {
+	// `View::getModKnobMode` (`origin/main:src/deluge/gui/views/view.cpp`).
+	if (model_ == nullptr || bind::has_no_knobs(focus_) || !focus_kept()) {
+		return -1;
 	}
+	return bind::knob_mode(*model_, focus_, board_);
 }
 
 // -- The turn ----------------------------------------------------------------------------------
@@ -272,14 +360,14 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 
 void ModKnobs::turn(int32_t knob, int32_t offset, uint32_t now_ms, KnobPresentation& out) {
 	// `View::modEncoderAction` (`origin/main:src/deluge/gui/views/view.cpp`).
-	if (!bound() || std::holds_alternative<std::monostate>(focus_->owner)) {
+	if (!bound() || std::holds_alternative<std::monostate>(focus_.owner)) {
 		return;
 	}
 	turn_knob(knob, offset, now_ms, out);
 	// Every turn on a clip marks its instrument edited, whatever it wrote.
 	if (ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
-	    sink != nullptr && is_clip_context(*focus_)) {
-		(void)sink->instrument_edited(*focus_);
+	    sink != nullptr && is_clip_context(focus_)) {
+		(void)sink->instrument_edited(focus_);
 	}
 }
 
@@ -287,7 +375,7 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const bind::KnobAssignment assignment =
-	    playing_assignment(*model_, *focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
+	    playing_assignment(*model_, focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
 
 	if (const auto* comp = std::get_if<bind::CompArm>(&assignment.target)) {
 		// The song's compressor knobs edit settings, not params (`modEncoderActionForNonExistentParam`).
@@ -312,13 +400,13 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	// does not hold yet reads 0: the write makes it.
 	const deluge::project::PluginParam param = bind::plugin_param_of(assignment.plugin, *address);
 	const deluge::plugin::ParamInfo* info = bind::info_of(param);
-	const bool at_region = focus_->region.pos != 0xFFFFFFFF;
+	const bool at_region = focus_.region.pos != 0xFFFFFFFF;
 	const std::optional<int32_t> value =
-	    facts != nullptr ? facts->param_value_at(*address, focus_->region.pos) : std::nullopt;
+	    facts != nullptr ? facts->param_value_at(*address, focus_.region.pos) : std::nullopt;
 	ModTurn turn;
 	turn.param = param;
 	turn.old_knob_pos = ui::controls::knob_pos_of(*address, info, value.value_or(0));
-	// `View::calculateKnobPosForModEncoderTurn`: a param that shows its middle stops a turn across it there.
+	// main's `View::calculateKnobPosForModEncoderTurn`: a param that shows its middle stops a turn across it there.
 	turn.should_indicate_middle_value = ui::controls::indicates_middle(*address, info, owner_stutter_quantized(),
 	                                                                   facts != nullptr && facts->stutter_active());
 	turn.new_knob_pos = ui::controls::turn(ui::controls::knob_kind(*address), turn.old_knob_pos, offset,
@@ -332,16 +420,16 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 		return;
 	}
 
-	const auto* sound = std::get_if<bind::SoundFocus>(&focus_->owner);
+	const auto* sound = std::get_if<bind::SoundFocus>(&focus_.owner);
 	const auto allows_tails = [&] {
 		return facts != nullptr && sound != nullptr && sound->clip
 		       && facts->allows_note_tails(sound->slot, sound->clip);
 	};
 	const bool tails_before = allows_tails();
 	const int32_t new_value = ui::controls::value_of_knob(*address, info, turn.new_knob_pos);
-	const int32_t pos = at_region ? static_cast<int32_t>(focus_->region.pos) : 0;
+	const int32_t pos = at_region ? static_cast<int32_t>(focus_.region.pos) : 0;
 	if (sink == nullptr
-	    || !sink->write_param(*address, new_value, pos, static_cast<int32_t>(focus_->region.length),
+	    || !sink->write_param(*address, new_value, pos, static_cast<int32_t>(focus_.region.length),
 	                          ui::controls::Resolution::Knob)) {
 		return; // refused: nothing changed, so nothing is fed back
 	}
@@ -375,10 +463,10 @@ void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation
 		context.filter = fx->filter;
 	}
 	if (const bind::SoundFacts* const sound = port_of(ports_, &Ports::sound)) {
-		context.envelopes = services::owner_envelope_modes(*focus_, *sound);
+		context.envelopes = services::owner_envelope_modes(focus_, *sound);
 	}
 	context.stutter_quantized = owner_stutter_quantized();
-	if (const auto* midi = std::get_if<bind::MidiFocus>(&focus_->owner); midi != nullptr && midi->clip) {
+	if (const auto* midi = std::get_if<bind::MidiFocus>(&focus_.owner); midi != nullptr && midi->clip) {
 		context.midi_clip = true;
 		const project::DocOutput* output = model_->output_structure.find(midi->track.output_id);
 		if (output != nullptr && turn.param.target.space == ParamSpace::MIDI_CC) {
@@ -393,9 +481,29 @@ void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation
 	out.show_value_popup(turn, source1, source2, context, now_ms);
 }
 
+void ModKnobs::show_followed(const deluge::project::PluginParam& param, int32_t knob_pos, uint32_t now_ms) {
+	ModTurn turn;
+	turn.param = param;
+	turn.old_knob_pos = knob_pos;
+	turn.new_knob_pos = knob_pos;
+	show_popup(turn, now_ms, guest_);
+	(void)guest_.take_result(); // the caller's frame repaints
+}
+
+bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::synth::PatchSource source1,
+                                         deluge::synth::PatchSource source2, const overlay::PopupContext& context,
+                                         uint32_t now_ms) {
+	guest_.show_value_popup(turn, source1, source2, context, now_ms);
+	const bool committed = !guest_.take_result().actions.empty();
+	if (committed) {
+		guest_.owe_frame();
+	}
+	return committed;
+}
+
 void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn,
                                                        KnobPresentation& out) {
-	// `View::potentiallyMakeItHarderToTurnKnob`.
+	// main's `View::potentiallyMakeItHarderToTurnKnob`.
 	if (which_encoder < 0 || which_encoder >= board_.slots) {
 		return;
 	}
@@ -430,22 +538,22 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 		return;
 	}
 	release_centres();
-	if (bind::has_no_knobs(*focus_) || !bound()) {
+	if (bind::has_no_knobs(focus_) || !bound()) {
 		return;
 	}
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 
-	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice.
+	// A MIDI track choosing its knob's CC: a mod button's press changes nothing, and its release ends the choice, the
+	// sink taking down the CC's name as it ends it.
 	if (selecting_cc_) {
 		if (on) {
 			return;
 		}
 		if (sink != nullptr) {
-			(void)sink->midi_cc_select(*focus_, selecting_knob_, false);
+			(void)sink->midi_cc_select(focus_, selecting_knob_, false);
 		}
 		selecting_cc_ = false;
-		out.cancel_popup();
 		return;
 	}
 
@@ -453,42 +561,45 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	// main's `ModControllable::modButtonAction`): the VU meter's toggle and the mode change come before the stutter's
 	// end, which the popup reads, and a press the rules ignore does nothing.
 	const ui::controls::SectionResult section = ui::controls::resolve_section(
-	    *focus_, static_cast<uint8_t>(mode()), which_button, on,
+	    focus_, static_cast<uint8_t>(mode()), which_button, on,
 	    {.root_is_performance = view_.root_is_performance,
 	     .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
 	     .root_is_clip_minder = view_.root_is_clip_minder,
-	     .keeps_stutter = ui::controls::section_keeps_stutter(*model_, *focus_, static_cast<uint32_t>(which_button),
+	     .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
 	                                                          facts != nullptr ? bind::app_page_sources(*facts, board_)
 	                                                                           : bind::app_turn_sources(board_))});
 	if (on && !section.taken) {
 		return;
 	}
 	if (section.toggle_vu_meter) {
-		focus_->vu_meter = !focus_->vu_meter;
+		focus_.vu_meter = !focus_.vu_meter;
 	}
 	if (on && section.taken && !view_.root_is_clip_minder) {
 		out.vu_sidebar_changed(); // the VU meter is offered only outside a clip minder
 	}
 	if (section.change_mode && sink != nullptr) {
-		(void)sink->knob_mode(*ui::controls::knob_mode_owner(*focus_), static_cast<uint8_t>(which_button));
+		if (const auto owner = ui::controls::knob_mode_owner(focus_)) {
+			(void)sink->knob_mode(*owner, static_cast<uint8_t>(which_button));
+		}
 	}
 	if (section.end_stutter && sink != nullptr) {
-		(void)sink->stutter(*focus_, false);
+		(void)sink->stutter(focus_, false);
 	}
 	if (!section.taken) {
 		out.cancel_popup();
 		return;
 	}
-	if (const std::string text = mod_button_popup(*model_, *focus_, which_button, push_inputs(false)); !text.empty()) {
+	if (const std::string text = mod_button_popup(*model_, focus_, which_button, push_inputs(false)); !text.empty()) {
 		out.popup_text(text);
 	}
+	rewrite_leds();
 	out.mode_changed();
 }
 
 void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, KnobPresentation& out) {
 	// `View::modEncoderButtonAction` (`origin/main:src/deluge/gui/views/view.cpp`). Legacy's tail always reaches
 	// `dealtWith`. LEARN refuses a press only: a release still ends what its press began (a MIDI CC choice).
-	if ((ctx.learn && on) || bind::has_no_knobs(*focus_) || !bound()) {
+	if ((ctx.learn && on) || bind::has_no_knobs(focus_) || !bound()) {
 		return;
 	}
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
@@ -506,20 +617,20 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 
 	// `View::modEncoderButtonAction_changeModControllable` (`origin/main:src/deluge/gui/views/view.cpp`): the push's
 	// table, sent to the sink.
-	const KnobPush push = knob_push(*model_, *focus_, which_encoder, on, push_inputs(ctx.mode_held));
+	const KnobPush push = knob_push(*model_, focus_, which_encoder, on, push_inputs(ctx.mode_held));
 	if (push.midi_cc_select) {
 		// The instrument takes it from a clip minder with no UI mode active; a release ends it.
-		selecting_cc_ = sink != nullptr && sink->midi_cc_select(*focus_, which_encoder, on) && on;
+		selecting_cc_ = sink != nullptr && sink->midi_cc_select(focus_, which_encoder, on) && on;
 		selecting_knob_ = which_encoder;
 	}
 	// A push that edited the instrument marks it, on a clip.
 	bind::WriteSink* const writes = port_of(ports_, &Ports::writes);
-	const bool applied = writes != nullptr && sink != nullptr && apply_push(*writes, *sink, *focus_, push);
-	if (applied && push.edited && is_clip_context(*focus_)) {
-		(void)sink->instrument_edited(*focus_);
+	const bool applied = writes != nullptr && sink != nullptr && apply_push(*writes, *sink, focus_, push);
+	if (applied && push.edited && is_clip_context(focus_)) {
+		(void)sink->instrument_edited(focus_);
 	}
 	if (push.comp) {
-		focus_->comp = *push.comp;
+		focus_.comp = *push.comp;
 	}
 	if (!push.popup.empty()) {
 		out.popup_text(push.popup);
@@ -534,11 +645,11 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 }
 
 std::optional<ParamAddress> ModKnobs::knob_address(int32_t which_encoder) const {
-	if (model_ == nullptr || std::holds_alternative<std::monostate>(focus_->owner)) {
+	if (model_ == nullptr || std::holds_alternative<std::monostate>(focus_.owner)) {
 		return std::nullopt;
 	}
 	const bind::KnobAssignment assignment =
-	    playing_assignment(*model_, *focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
+	    playing_assignment(*model_, focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
 	if (const auto* address = std::get_if<ParamAddress>(&assignment.target)) {
 		return *address;
 	}
@@ -621,8 +732,8 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 	//          truncates it to `uint8_t` and lights the gold knob's four-segment column from it: undefined behaviour
 	//          with a visible symptom. There is no behaviour to preserve, so nothing is declared here and the knob
 	//          keeps whatever it was last showing -- the shell's own rule for an undeclared indicator (`Shell::flush`)
-	//          and the only defined thing to do. Not annotated in `gui/views/view.cpp` itself; see the sibling @warning
-	//          above.
+	//          and the only defined thing to do. Not annotated in `origin/main:src/deluge/gui/views/view.cpp` itself;
+	//          see the sibling @warning above.
 	return out;
 }
 
@@ -643,7 +754,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	const bind::TrackFacts* const tracks = port_of(ports_, &Ports::tracks);
 	const bind::KnobAssignment assignment =
-	    playing_assignment(*model_, *focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
+	    playing_assignment(*model_, focus_, which_encoder, board_, port_of(ports_, &Ports::sound));
 	if (const auto* comp = std::get_if<bind::CompArm>(&assignment.target)) {
 		const effects::EffectStates* fx =
 		    tracks != nullptr ? tracks->chain_effects(project::ChainAddress{.kind = project::ChainAddress::Kind::SONG})
@@ -653,7 +764,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 		return out;
 	}
 	const auto* address = std::get_if<ParamAddress>(&assignment.target);
-	if (address == nullptr && std::holds_alternative<bind::MidiFocus>(focus_->owner)) {
+	if (address == nullptr && std::holds_alternative<bind::MidiFocus>(focus_.owner)) {
 		// A MIDI knob that sends nothing, or a MIDI track with no clip, shows at its midpoint (legacy's param 0).
 		out.patch_cable_default = true;
 		return out;
@@ -665,7 +776,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 		return out;
 	}
 	const std::optional<int32_t> value =
-	    facts != nullptr ? facts->param_value_shown(*address, focus_->region.pos) : std::nullopt;
+	    facts != nullptr ? facts->param_value_shown(*address, focus_.region.pos) : std::nullopt;
 	// A MIDI clip's CC or expression lane it has not made yet shows as one at 0 (legacy makes it to show it); a cable
 	// the sound does not hold yet shows at its midpoint.
 	const bool lane = address->space != ParamSpace::ENGINE;
@@ -693,7 +804,7 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	if (view_.in_automation_editor) {
 		return; // the automation editor's own display owns the columns
 	}
-	if (std::holds_alternative<std::monostate>(focus_->owner) || !bound()) {
+	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound()) {
 		// `indicator_leds::clearKnobIndicatorLevels()`.
 		for (int32_t k = 0; k < board_.slots; k++) {
 			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
@@ -720,10 +831,8 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 }
 
 void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
-	// `View::setModLedStates`' final block, "Sort out actual mod LEDs". The
-	// three LED groups above it (AFFECT_ENTIRE, CLIP_VIEW, SESSION_VIEW) are root-view questions
-	// and are not this service's -- see the class doc.
-	const bool its_the_song = !is_clip_context(*focus_); // `itsTheSong`
+	// main's `View::setModLedStates` (`origin/main:src/deluge/gui/views/view.cpp`).
+	const bool its_the_song = !is_clip_context(focus_); // `itsTheSong`
 	const int32_t mod_knob_mode = mode();
 
 	constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
@@ -732,12 +841,15 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
 	constexpr deluge::ui::widgets::core::LedState kBlink =
 	    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
+	bool normal_blinks = false; // a `blinkLed(led)` main's call makes
+	bool fast_blinks = false;   // a `blinkLed(led, 255, 1)`
 
 	for (int32_t i = 0; i < board_.sections; i++) {
 		const bool on = (i == mod_knob_mode);
 		deluge::ui::widgets::core::LedState state = kOff;
-		if (its_the_song && on && mod_knob_mode == 0 && focus_->vu_meter) {
+		if (its_the_song && on && mod_knob_mode == 0 && focus_.vu_meter) {
 			state = kBlink; // the volume mod LED blinks while the VU meter is up
+			normal_blinks = true;
 		}
 		else if (view_.in_automation_editor) {
 			state = kOff; // every mod LED off in the automation editor
@@ -746,6 +858,41 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			state = on ? kOn : kOff;
 		}
 		(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(static_cast<uint8_t>(ButtonId::Mod0) + i), state);
+	}
+
+	// AFFECT ENTIRE, CLIP and SESSION: by where the knobs point, from the root view's answers.
+	if (const bind::ViewLeds* const view_leds = port_of(ports_, &Ports::view_leds)) {
+		using deluge::ui::widgets::core::LedId;
+		const bind::ViewLedFacts f = view_leds->facts();
+		const bool affect_entire = its_the_song ? f.song_affect_entire : f.clip_affect_entire;
+		(void)frame.set(static_cast<LedId>(ButtonId::AffectEntire), affect_entire ? kOn : kOff);
+		// On the song CLIP is out but for automation; on a clip it is lit, blinking while the clip shows automation.
+		const bool clip_blinks = its_the_song ? f.clip_blinks_on_song : f.clip_shows_automation;
+		normal_blinks = normal_blinks || clip_blinks;
+		const deluge::ui::widgets::core::LedState lit = its_the_song ? kOff : kOn;
+		(void)frame.set(static_cast<LedId>(ButtonId::Clip), clip_blinks ? kBlink : lit);
+		if (!its_the_song) {
+			(void)frame.set(static_cast<LedId>(ButtonId::Session), kOff);
+		}
+		else if (f.session != bind::SessionLed::Untouched) {
+			normal_blinks = normal_blinks || f.session == bind::SessionLed::Blink;
+			fast_blinks = f.session == bind::SessionLed::FastBlink;
+			// `blinkLed(SESSION_VIEW, 255, 1)` while the arrangement records is the fast blink.
+			constexpr deluge::ui::widgets::core::LedState kFastBlink =
+			    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast);
+			const deluge::ui::widgets::core::LedState blinking =
+			    f.session == bind::SessionLed::Blink ? kBlink : kFastBlink;
+			(void)frame.set(static_cast<LedId>(ButtonId::Session), f.session == bind::SessionLed::On ? kOn : blinking);
+		}
+	}
+
+	if (std::exchange(leds_rewritten_, false)) {
+		if (normal_blinks) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Normal, true, leds_rewritten_at_);
+		}
+		if (fast_blinks) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast, true, leds_rewritten_at_);
+		}
 	}
 
 	declare_indicators(frame);
@@ -757,7 +904,7 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 	if (feedback == nullptr || !feedback->enabled()) {
 		return;
 	}
-	if (!is_clip_context(*focus_)) { // don't send feedback for song params
+	if (!is_clip_context(focus_)) { // don't send feedback for song params
 		return;
 	}
 	if (param) {
@@ -781,24 +928,51 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 void ModKnobs::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
 
+	// The fact that brought the write repaints this frame, which draws the popup.
+	if (const std::optional<project::FollowedWrite> write = std::exchange(followed_, std::nullopt)) {
+		show_followed(write->param, write->knob_pos, now_ms);
+	}
+
+	if (std::exchange(automation_noticed_, false)) {
+		take_played_automation(now_ms);
+	}
+
 	if (automation_display_ms_.has_value() && static_cast<int32_t>(now_ms - *automation_display_ms_) >= 0) {
-		// `TimerName::DISPLAY_AUTOMATION`'s callback (`UITimerManager::routine`) is
-		// `automationView.displayAutomation()` / `view.displayAutomation()`, both view-side and not
-		// ported. Disarming is all this can do; `automation_display_pending()` is the fact
-		// `leds()` reads, exactly as legacy reads `isTimerSet(DISPLAY_AUTOMATION)`.
 		automation_display_ms_.reset();
+		if (bind::PlayedAutomation* const shown = port_of(ports_, &Ports::played_automation)) {
+			shown->show(automation_updates_mod_levels_);
+		}
 	}
 
 	if (automation_feedback_ms_.has_value() && static_cast<int32_t>(now_ms - *automation_feedback_ms_) >= 0) {
 		automation_feedback_ms_.reset();
-		// `TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION`'s callback (`UITimerManager::routine`):
-		// only while playback is active, and only when feedback automation is not disabled. The
-		// LOW/MEDIUM/HIGH send-rate re-arm below those lines is `ui_timer_manager`'s own and is not
-		// ported here -- it is not part of any `View` function this service ports.
-		const bind::Transport* const transport = port_of(ports_, &Ports::transport);
-		if (transport != nullptr && transport->clocks_active() && feedback_automation_on()) {
-			send_midi_follow_feedback(std::nullopt, true);
+		if (bind::MidiFeedback* const feedback = port_of(ports_, &Ports::midi_feedback)) {
+			feedback->send_automation();
 		}
+	}
+}
+
+void ModKnobs::take_played_automation(uint32_t now_ms) {
+	const uint8_t notice = project::take_param_automation();
+	if (notice == 0) {
+		return;
+	}
+	// A change to the sound menu's params counts only while the menu is open.
+	const bind::PlayedAutomation* const shown = port_of(ports_, &Ports::played_automation);
+	if ((notice & project::kParamNoticeKnobs) == 0 && (shown == nullptr || !shown->sound_menu_open())) {
+		return;
+	}
+	// One show and one feedback send for the changes a window gathers; any of them may ask the show to re-level.
+	const bool mod_levels = (notice & project::kParamNoticeModLevels) != 0;
+	if (!automation_display_ms_.has_value()) {
+		automation_updates_mod_levels_ = mod_levels;
+		automation_display_ms_ = now_ms + kAutomationTimerMs;
+	}
+	else if (mod_levels) {
+		automation_updates_mod_levels_ = true;
+	}
+	if (!automation_feedback_ms_.has_value()) {
+		automation_feedback_ms_ = now_ms + kAutomationTimerMs;
 	}
 }
 

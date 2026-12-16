@@ -118,9 +118,10 @@ Rect popup_rect_for(OledFrame& f, Size content, PopupStyle style) {
 		return Rect{p.x + min_x, p.y + min_y, p.w - min_x * 2 - 1, p.h - min_y * 2 - 1};
 	}
 
-	// Matches legacy's setupPopup. The height clamp is legacy's own; the width has none.
-	const int32_t w = content.w + core::kPopupMargin;
-	const int32_t h = std::clamp<int32_t>(content.h + core::kPopupMargin, 0, p.h);
+	// Matches legacy's setupPopup, which clamps both to one less than the panel: the size is an inclusive far
+	// corner, so a full-height popup keeps its bottom border on the panel's last row.
+	const int32_t w = std::clamp<int32_t>(content.w + core::kPopupMargin, 0, p.w - 1);
+	const int32_t h = std::clamp<int32_t>(content.h + core::kPopupMargin, 0, p.h - 1);
 	return Rect{p.x + (p.w - w) / 2, p.y + (p.h - h) / 2, w, h};
 }
 

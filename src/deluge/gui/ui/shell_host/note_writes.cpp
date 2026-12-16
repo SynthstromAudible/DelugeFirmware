@@ -4,6 +4,7 @@
 ///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
 ///        presses to where their notes went.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/fixed_vector.h"
@@ -13,7 +14,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -44,6 +44,7 @@
 #include "project/clip_address.h"
 #include "project/note_params.h"
 #include "storage/flash_storage.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <array>
@@ -164,13 +165,13 @@ void knobs_on_held_note() {
 		    target ? target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(single->pos)))
 		           : nullptr;
 		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
-			view.setModRegion(note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note),
-			                  target->address);
+			deluge::gui::shell_host::set_mod_region(
+			    note->pos, bridge::distance_to_next_note(*currentSong, *clip, *target->row, *note), target->address);
 			region_set = true;
 		}
 	}
 	if (!region_set) {
-		view.setModRegion();
+		deluge::gui::shell_host::set_mod_region();
 	}
 	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(clip)) {
 		deluge::playback::MoveSection section{"HostNoteWrites::nudge_held"};
@@ -216,7 +217,7 @@ public:
 		edits::Context ctx{*currentSong, currentSong->project};
 		const Error error = edits::apply(ctx, edit, kNoteEditStep);
 		if (error == Error::INSUFFICIENT_RAM) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		}
 		std::optional<bind::PlacedNote> out;
 		if (error == Error::NONE && edit.placed()) {
@@ -298,7 +299,7 @@ public:
 	bool nudge(std::span<const project::NoteSpan> notes, int32_t offset) override {
 		const Nudged nudged = nudge_spans(notes, offset);
 		if (nudged.error != Error::NONE) {
-			display->displayError(nudged.error);
+			deluge::base::notify::notice(nudged.error);
 		}
 		end_step(ActionType::NOTE_NUDGE);
 		return nudged.moved;
@@ -342,7 +343,7 @@ public:
 		// The notes the press reaches, found again after any write.
 		const std::optional<bridge::RowTarget> after = bridge::row_target(*currentSong, row);
 		if (!kind.has_value() || !after) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return std::nullopt;
 		}
 		::NoteRow& note_row = *after->row;
@@ -356,7 +357,7 @@ public:
 		    *kind == SquarePress::PLACED ? note_at(static_cast<int32_t>(sized.start)) : note_at(reached.first);
 		Note* last = *kind == SquarePress::PLACED ? first : note_at(reached.last);
 		if (first == nullptr || last == nullptr) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return std::nullopt;
 		}
 		return bind::SquareHold{.kind = square_press_of(*kind),
@@ -427,7 +428,7 @@ public:
 			}
 		}
 		if (!nudged.has_value()) {
-			display->displayError(nudged.error());
+			deluge::base::notify::notice(nudged.error());
 			return std::nullopt;
 		}
 		if (offset != 0) {
@@ -670,7 +671,8 @@ private:
 			}
 		}
 		redraw_clip_grid(0xFFFFFFFF, 0);
-		InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(held[slots.size() - 1].pitch + offset));
+		own_note_popup(
+		    InstrumentClipMinder::drawActualNoteCode(static_cast<int16_t>(held[slots.size() - 1].pitch + offset)));
 	}
 
 	/// @brief The NOTE_EDIT step a held-note move records into, opened or joined, keeping @p clip's scroll as the move
@@ -765,7 +767,7 @@ private:
 		}
 		if (!landed.row.has_value()) {
 			if (no_row_is_error) {
-				display->displayError(Error::INSUFFICIENT_RAM);
+				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			}
 			let_go(slot, press->y, /*reassess=*/false);
 			return;

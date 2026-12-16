@@ -305,6 +305,10 @@ struct RecordingLearnSink final : LearnSink {
 	                int32_t midi_channel) override;
 	void learn_global(project::GlobalCommand command, std::optional<LearnedBinding> binding) override;
 	void learn_follow(project::FollowInput input, std::optional<LearnedBinding> binding) override;
+	uint32_t press_sessions_ended{0};          ///< how many press sessions ended
+	std::vector<uint32_t> expressions_cleared; ///< each instrument whose held expression was let go, in order
+	void end_press_session() override { press_sessions_ended++; }
+	void clear_mono_expression(uint32_t output_id) override { expressions_cleared.push_back(output_id); }
 };
 
 /// @brief MidiDevices a spec sets directly: DIN alone, connected, with default settings, until the spec says otherwise.
@@ -457,8 +461,9 @@ struct RecordingMidiFeedback final : MidiFeedback {
 	struct Call {
 		/// @brief Which send it was.
 		enum class Kind : uint8_t {
-			SEND,     ///< send
-			SEND_ALL, ///< send_all
+			SEND,            ///< send
+			SEND_ALL,        ///< send_all
+			SEND_AUTOMATION, ///< send_automation
 		};
 		Kind kind{Kind::SEND};  ///< which send it was
 		uint8_t cc{0};          ///< SEND's CC
@@ -480,6 +485,15 @@ struct RecordingMidiFeedback final : MidiFeedback {
 	void send_all(bool automation) override {
 		calls.push_back({.kind = Call::Kind::SEND_ALL, .automation = automation});
 	}
+	void send_automation() override { calls.push_back({.kind = Call::Kind::SEND_AUTOMATION}); }
+};
+
+/// @brief PlayedAutomation that records every show and answers `sound_menu_open` as set.
+struct RecordingPlayedAutomation final : PlayedAutomation {
+	bool menu_open{false};   ///< what `sound_menu_open` answers
+	std::vector<bool> shows; ///< every show's `mod_levels`, in order
+	[[nodiscard]] bool sound_menu_open() const override { return menu_open; }
+	void show(bool mod_levels) override { shows.push_back(mod_levels); }
 };
 
 /// @brief DeviceSettings a spec sets directly: every DEVICE row's value, seeded from its default, and every store, in
@@ -906,6 +920,7 @@ struct FakeHost {
 	FakeDeviceSettings device;                   ///< the device settings' fake
 	RecordingDeviceActions device_actions;       ///< the device actions' recorder
 	RecordingMidiFeedback midi_feedback;         ///< MIDI follow feedback's fake
+	RecordingPlayedAutomation played_automation; ///< the played automation display's recorder
 	FakeTransport transport;                     ///< the transport's fake
 	RecordingTransportActions transport_actions; ///< the transport actions' recorder
 	FakeWaveforms waveforms;                     ///< the waveforms' fake
@@ -947,6 +962,7 @@ struct FakeHost {
 		        .device = &device,
 		        .device_actions = &device_actions,
 		        .midi_feedback = &midi_feedback,
+		        .played_automation = &played_automation,
 		        .transport = &transport,
 		        .transport_actions = &transport_actions,
 		        .waveforms = &waveforms,

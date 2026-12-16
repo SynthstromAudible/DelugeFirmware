@@ -34,6 +34,10 @@ public:
 	/// @brief Send every followed param's CC for the selected or active clip.
 	/// @param automation Only the automated params, as the automation feedback's timer sends them.
 	virtual void send_all(bool automation) = 0;
+	/// @brief Played automation moved the knobs' params: while a clock runs, send the automated params' CCs, no
+	///        oftener than the feedback automation setting allows; once the clocks have stopped, send them one last
+	///        time so the controller holds the values the automation left.
+	virtual void send_automation() = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

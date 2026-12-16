@@ -1,7 +1,7 @@
 #include "io/midi/learned_dispatch.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/views/knob_focus_from_owner.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -119,7 +119,7 @@ const ui::controls::Facts& followFacts() {
 }
 
 ui::controls::KnobFocus followFocus(Clip& clip) {
-	return gui::knobFocusOfClip(clip);
+	return gui::shell_host::knob_focus_of_clip(clip);
 }
 
 ui::controls::Sink& followSink() {

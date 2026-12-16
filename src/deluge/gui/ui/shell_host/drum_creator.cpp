@@ -44,6 +44,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -131,7 +132,7 @@ public:
 		::InstrumentClip* ic = current_kit_clip(clip);
 		::Drum* drum = ic != nullptr ? drum_of(*ic, id) : nullptr;
 		const std::string name = drum != nullptr ? drum->getDrumName() : std::string{"NONE"};
-		display->popupText(name.c_str());
+		shell_host::own_note_popup(deluge::base::notify::notice_popup(name.c_str(), 0, true));
 		if (drum != nullptr && drum->type == DrumType::MIDI) {
 			indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);
 		}
@@ -150,7 +151,10 @@ public:
 			bridge::set_row_drum(*currentSong, *ic, *row, drum);
 			AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 		}
-		deluge::hid::display::OLED::removePopup();
+		// The name its press showed goes with the release.
+		if (shell_host::note_popup_up()) {
+			deluge::base::notify::notice_cancel_popup();
+		}
 	}
 
 	bool create_drum(project::ClipAddress clip, int16_t y, project::DrumType type) override {
@@ -219,7 +223,7 @@ public:
 		}
 		const std::optional<project::NoteRowAddress> row = shell_host::empty_kit_row(y);
 		if (!row.has_value()) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return false;
 		}
 		instrumentClipSetFileBrowserShouldNotPreview(quiet);
@@ -326,7 +330,7 @@ bool enter_drum_creator(project::NoteRowAddress address, bool record) {
 		return false;
 	}
 	if (const Error error = model::create_drum(*currentSong, *ic, *target->row, record); error != Error::NONE) {
-		display->displayError(error);
+		deluge::base::notify::notice(error);
 		return false;
 	}
 	auto* drum = static_cast<::SoundDrum*>(target->row->drum);
@@ -335,7 +339,7 @@ bool enter_drum_creator(project::NoteRowAddress address, bool record) {
 	ui::clearMenuKitGlobalFx();
 	// The ported browser, or for a take the ported recorder, on the new drum (`gui/ui/shell_drum_creator.h`)
 	if (!(record ? ui::openShellDrumRecorder(ic) : ui::openShellDrumCreator(ic, drum))) {
-		display->displayError(Error::UNSPECIFIED);
+		deluge::base::notify::notice(Error::UNSPECIFIED);
 	}
 	return true;
 }

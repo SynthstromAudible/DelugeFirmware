@@ -63,9 +63,6 @@ extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene,
 /// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
 ///        rows and sidebar as asked.
 void sessionRequestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The armed clips' flash stepped (`flashPlayRoutine`, after `View::flashPlayRoutine` turned its phase): while
-///        an armed clip shows (or the phase is on, so the pad ends lit), the flash goes on and the pads are drawn.
-void sessionFlashPlayRoutine();
 /// @brief The tempo the screen shows, redrawn once it has moved by more than half a beat a minute
 ///        (`displayPotentialTempoChange`), while @p ui is the current UI and no clip or arrangement row is held.
 void sessionDisplayPotentialTempoChange(UI* ui);
@@ -99,13 +96,8 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset);
 [[nodiscard]] const char* sessionMacroKindName(deluge::project::SessionMacroKind kind);
 /// @}
 
-/// @name The session's resting screen as legacy drew it, which the arranger borrows (it still draws through the
-///       legacy canvas) and the playback side and the song draw parts of over it.
+/// @name Parts of the session's resting screen as legacy drew it, which the playback side and the song draw over it.
 /// @{
-/// @brief The whole screen (`SessionView::renderOLED` under the arranger): a held clip's track name, otherwise the
-///        tempo, the song's name and its root note and scale; over it a session launch's countdown or the resampling
-///        notice.
-void sessionDrawRestingScreen(deluge::hid::display::oled_canvas::Canvas& canvas);
 /// @brief The tempo @p text at the screen's top right with the metronome icon (`displayTempoBPM`), the area cleared
 ///        first when @p clearArea.
 void sessionDrawTempo(deluge::hid::display::oled_canvas::Canvas& canvas, const char* text, bool clearArea);

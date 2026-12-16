@@ -24,7 +24,9 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -35,6 +37,7 @@
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/peak_seed.h"
+#include "support/played_automation.h"
 #include "support/popup_capture.h"
 #include "support/received_midi.h"
 #include "support/root_input.h"
@@ -51,6 +54,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "ui/shell/scene.h"
@@ -64,9 +68,11 @@
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
 #include "util/menu_entry.h"
+#include "util/played_automation.h"
 #include "util/sound_menu_open.h"
 
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
@@ -75,7 +81,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
@@ -585,19 +590,15 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		}
 	});
 
-	it("cancels the popup legacy's display holds as it opens, as setup() does", _ {
+	it("cancels the popup up as it opens, as setup() does", _ {
 		// An audition leaves the drum's name up as a persistent popup (`InstrumentClipView::drawDrumName`); RECORD then
-		// opens the recorder over it, and `setup()`'s `display->cancelPopup()` takes it down.
+		// opens the recorder over it, and `setup()`'s cancel takes it down.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::Display* const saved_display = display;
-		display = &oled_display;
-		display->popupText("KICK");
-		expect(display->hasPopup()).to_be_true();
+		const deluge::base::notify::PopupToken kick = deluge::base::notify::notice_popup("KICK", 0, true);
+		expect(deluge::base::notify::popup_up(kick)).to_be_true();
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
-		expect(display->hasPopup()).to_be_false();
+		expect(deluge::base::notify::popup_up(kick)).to_be_false();
 		closeGuest();
-		display = saved_display;
 	});
 
 	it("site 11 opens DX7 source on the new FM synth, keeping the undo log", _ {
@@ -2150,21 +2151,18 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		// The knobs' own params are the other arm of the test; with them released only the menu's can match.
-		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
-		view.releaseActiveModControllable();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
-		                                                             .clip_id = kit.clip->id()});
-		// The render only records the change; the UI routine arms the timer (main #5362)
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_true();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.knobFocus() = savedFocus;
-		view.knobFocusChanged();
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
+		deluge::gui::shell_host::release_knobs();
+		deluge::ui::scenes::spec::forget_played_automation();
+		deluge::gui::ui::notify_param_automation(
+		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});
+		// The render only posts the change; the knobs' next tick takes it
+		expect(deluge::gui::ui::sharedModKnobs().automation_display_pending()).to_be_false();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_true();
+		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 		closeGuest();
 	});
-	it("arms nothing for the menu's params once the menu has closed before the UI routine runs", _ {
+	it("arms nothing for the menu's params once the menu has closed before the knobs take the notice", _ {
 		RootUIGuard root_guard;
 		deluge::ui::scenes::spec::UiModeGuard mode;
 		deluge::ui::scenes::spec::SongFixture kit = deluge::ui::scenes::spec::make_kit_song();
@@ -2172,16 +2170,14 @@ describe menu_entry_published_target("the menu's owner and params, which the aut
 		NoteRow* row = static_cast<InstrumentClip*>(kit.clip)->getNoteRowForDrum(drum);
 		root_input::open();
 		expect(entry::openMenu(kit.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
-		const deluge::ui::controls::KnobFocus savedFocus = view.knobFocus();
-		view.releaseActiveModControllable();
-		uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
-		view.notifyParamAutomationOccurred(deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()),
-		                                                             .clip_id = kit.clip->id()});
+		const deluge::ui::controls::KnobFocus savedFocus = deluge::gui::shell_host::knob_focus();
+		deluge::gui::shell_host::release_knobs();
+		deluge::ui::scenes::spec::forget_played_automation();
+		deluge::gui::ui::notify_param_automation(
+		    deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = kit.clip->id()});
 		closeGuest();
-		view.handleParamAutomationNotice();
-		expect(uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)).to_be_false();
-		view.knobFocus() = savedFocus;
-		view.knobFocusChanged();
+		expect(deluge::ui::scenes::spec::played_automation_arms_show()).to_be_false();
+		deluge::gui::ui::sharedModKnobs().restore(savedFocus);
 	});
 
 	it("clears the published owner and params when a song swap resets the menu's context", _ {

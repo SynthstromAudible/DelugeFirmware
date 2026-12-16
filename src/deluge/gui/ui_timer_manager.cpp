@@ -18,23 +18,18 @@
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/scale_commands.h"
-#include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/midi_engine.h"
-#include "io/midi/midi_follow.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
-#include "util/sound_menu_open.h"
 
 #include <algorithm>
 
@@ -51,8 +46,6 @@ UITimerManager::UITimerManager() {
 }
 
 void UITimerManager::routine() {
-	view.handleParamAutomationNotice(); // the render's automation changes arm their timers here (main #5362)
-
 	int32_t timeTilNextEvent = (uint32_t)(timeNextEvent - AudioEngine::audioSampleTimer);
 	if (timeTilNextEvent >= 0) {
 		requestRun();
@@ -74,10 +67,6 @@ void UITimerManager::routine() {
 					playbackHandler.tapTempoAutoSwitchOff();
 					break;
 
-				case TimerName::MIDI_LEARN_FLASH:
-					view.midiLearnFlash();
-					break;
-
 				case TimerName::DEFAULT_ROOT_NOTE:
 					// The keyboard never arms this timer (its root-note flash was never wired).
 					if (getCurrentUI() != &keyboardScreen
@@ -86,10 +75,6 @@ void UITimerManager::routine() {
 					}
 					break;
 
-				case TimerName::PLAY_ENABLE_FLASH: {
-					view.flashPlayRoutine();
-					break;
-				}
 				case TimerName::DISPLAY: {
 					auto* oled = static_cast<deluge::hid::display::OLED*>(display);
 					oled->timerRoutine();
@@ -104,10 +89,6 @@ void UITimerManager::routine() {
 					break;
 				}
 
-				case TimerName::MOD_ENCODER_POPUP_FLUSH:
-					view.flushPendingModEncoderValuePopup();
-					break;
-
 				case TimerName::LED_BLINK:
 				case TimerName::LED_BLINK_TYPE_1:
 					indicator_leds::ledBlinkTimeout(i - util::to_underlying(TimerName::LED_BLINK));
@@ -116,9 +97,6 @@ void UITimerManager::routine() {
 				case TimerName::LEVEL_INDICATOR_BLINK:
 					indicator_leds::blinkKnobIndicatorLevelTimeout();
 					break;
-
-				case TimerName::SHORTCUT_BLINK:
-					break; // nothing sets it; `View::focusRegained` unsets it, which runs this routine
 
 				case TimerName::SELECTED_CLIP_PULSE:
 					break; // the session's selected clip pulses from its scene's own timer
@@ -133,52 +111,6 @@ void UITimerManager::routine() {
 
 				case TimerName::BACK_MENU_EXIT:
 					getCurrentUI()->exitUI();
-					break;
-
-				case TimerName::DISPLAY_AUTOMATION:
-					if ((automation_is(getCurrentUI()) || automation_is(getRootUI()))
-					    && automation_in_automation_editor()) {
-
-						automation_redraw_screen();
-
-						deluge::gui::ui::readSoundMenuValueAgain();
-					}
-
-					else {
-						view.displayAutomation();
-					}
-					break;
-
-				case TimerName::SEND_MIDI_FEEDBACK_FOR_AUTOMATION:
-					// midi follow and midi feedback enabled
-					// re-send midi cc's because learned parameter values may have changed
-					// only send updates when playback is active
-					if (playbackHandler.isEitherClockActive()
-					    && (midiEngine.midiFollowFeedbackAutomation != MIDIFollowFeedbackAutomationMode::DISABLED)) {
-						uint32_t sendRate = 0;
-						if (midiEngine.midiFollowFeedbackAutomation == MIDIFollowFeedbackAutomationMode::LOW) {
-							sendRate = kLowFeedbackAutomationRate;
-						}
-						else if (midiEngine.midiFollowFeedbackAutomation == MIDIFollowFeedbackAutomationMode::MEDIUM) {
-							sendRate = kMediumFeedbackAutomationRate;
-						}
-						else if (midiEngine.midiFollowFeedbackAutomation == MIDIFollowFeedbackAutomationMode::HIGH) {
-							sendRate = kHighFeedbackAutomationRate;
-						}
-						// check time elapsed since previous automation update is greater than or equal to send rate
-						// if so, send another automation feedback message
-						if ((AudioEngine::audioSampleTimer - midiFollow.timeAutomationFeedbackLastSent) >= sendRate) {
-							view.sendMidiFollowFeedback(nullptr, kNoSelection, true);
-							midiFollow.timeAutomationFeedbackLastSent = AudioEngine::audioSampleTimer;
-						}
-					}
-					// if automation feedback was previously sent and now playback is stopped,
-					// send one more update to sync controller with deluge's current values
-					// for automated params only
-					else if (midiFollow.timeAutomationFeedbackLastSent != 0) {
-						view.sendMidiFollowFeedback(nullptr, kNoSelection, true);
-						midiFollow.timeAutomationFeedbackLastSent = 0;
-					}
 					break;
 
 				case TimerName::READ_INPUTS:

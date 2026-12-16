@@ -27,6 +27,7 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/staged_repeat.h"
 #include "processing/players/player_block.h"
+#include "project/edit_keep_alive.h"
 #include "util/notify.h"
 
 #include "chrono"
@@ -42,7 +43,6 @@
 #include "effects/sidechain.h"
 #include "extern.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
@@ -641,8 +641,8 @@ void killAllVoices(bool deletingSong) {
 }
 
 void songSwapAboutToHappen() {
-	// Otherwise, a timer might get called and try to access Clips that we may have deleted below
-	uiTimerManager.unsetTimer(TimerName::PLAY_ENABLE_FLASH);
+	// The old song's armed clips go: the arm flash stops
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
 	// Before the deletion, so the render's reverb update never walks the outputs while they go.
 	currentSong->soundsDeletedForSwap.store(true, std::memory_order_release);
 	logAction("a1");
@@ -1035,7 +1035,7 @@ extern "C" void deluge_app_render_skipped(void) noexcept {
 		// The render's own work, excluded like a rendered block (see deluge_app_render()).
 		AudioExcludedSection render_block;
 #if defined(DELUGE_HOST)
-		View::RenderBlockStackWatch stackWatch;
+		deluge::playback::RenderBlockStackWatch stackWatch;
 		deluge::playback::RenderBlockInteractionWatch interactionWatch;
 #endif
 		renderRetirementStep();
@@ -1056,7 +1056,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 #if defined(DELUGE_HOST)
 	// For the harness: whether this block changed the gold knobs' render-visible words, or other state only the
 	// interaction tier may write.
-	View::RenderBlockStackWatch stackWatch;
+	deluge::playback::RenderBlockStackWatch stackWatch;
 	deluge::playback::RenderBlockInteractionWatch interactionWatch;
 #endif
 	// The caller is the render tier for the block: onRenderTier() reads it, and the host counts the render's heap
@@ -2268,8 +2268,11 @@ void doRecorderCardRoutines() {
 		}
 	}
 
-	if (ALPHA_OR_BETA_VERSION && ENABLE_CLIP_CUTTING_DIAGNOSTICS && count >= 10 && !display->hasPopup()) {
-		deluge::base::notify::notice("MORE");
+	// Raised again only once its own popup has gone.
+	static deluge::base::notify::PopupToken more_popup = 0;
+	if (ALPHA_OR_BETA_VERSION && ENABLE_CLIP_CUTTING_DIAGNOSTICS && count >= 10
+	    && !deluge::base::notify::popup_up(more_popup)) {
+		more_popup = deluge::base::notify::notice_popup("MORE");
 	}
 }
 
@@ -2492,7 +2495,9 @@ void retire(Clip* clip) {
 			currentSong->setSyncScalingClipRaw(nullptr);
 		}
 	}
-	view.releaseKnobsIfOn(*clip);
+	if (deluge::project::edit_keep_alive().forget_clip(clip->id())) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	}
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
@@ -2512,10 +2517,13 @@ void retire(Song* song) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// As retire(Clip*): the gold knobs' focus may still be on the old song (an armed swap on the render only asks for
-	// it to be dropped). Apply what the render asked for, then let go of them, so no handler resolves the knobs into
-	// the old song and no request is left naming it once it is freed.
+	// it to be dropped). Apply what the render asked for, then let go of them if they are still on it, so no handler
+	// resolves the knobs into the old song and no request is left naming it once it is freed; knobs a later job put on
+	// the incoming song stay.
 	deluge::playback::applyRenderRequests();
-	view.releaseKnobsIfOnSong(*song);
+	if (deluge::project::edit_keep_alive().forget_song(song->project)) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::ModTarget);
+	}
 	withdraw_topology_naming(song);
 #ifdef DELUGE_HOST
 	for (const Output* output = song->live.media.first_output; output != nullptr; output = output->next) {

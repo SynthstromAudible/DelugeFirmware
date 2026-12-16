@@ -47,4 +47,16 @@ inline std::filesystem::path preset_browser_oracle_dir() {
 	                   entered, selected);
 }
 
+/// @brief @p model without SESSION's and CLIP's LEDs: the knobs declare them (`ModKnobs::leds`) beneath every UI, so
+///        a browser's frames do not compare them; legacy's frames hold whatever an earlier `setModLedStates` left.
+[[nodiscard]] inline std::string without_view_leds(std::string model) {
+	for (const std::string_view name : {std::string_view{" SESSION_VIEW="}, std::string_view{" CLIP_VIEW="}}) {
+		if (const size_t at = model.find(name); at != std::string::npos) {
+			const size_t end = model.find_first_of(" \n", at + name.size());
+			model.erase(at, (end == std::string::npos ? model.size() : end) - at);
+		}
+	}
+	return model;
+}
+
 } // namespace deluge::ui::scenes::spec

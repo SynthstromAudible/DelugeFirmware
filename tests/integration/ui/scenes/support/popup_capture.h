@@ -17,6 +17,7 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
+#include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/scene.h"
 
 #include <algorithm>
@@ -126,8 +127,14 @@ public:
 	}
 
 	/// @brief Record a popup the shell put up from a scene's `Popup` action, read off the shell by a spec that drives
-	///        the scene through one.
-	void shown(std::string text) { add(PopupEvent::Kind::POPUP, std::move(text), PopupEvent::Route::ACTION); }
+	///        the scene through one. A popup the shell shows for a notice recorded as it was pushed, in this step or an
+	///        earlier one, is that notice, not a popup of its own.
+	void shown(std::string text) {
+		if (std::exchange(unshown_, std::nullopt) == text) {
+			return;
+		}
+		add(PopupEvent::Kind::POPUP, std::move(text), PopupEvent::Route::ACTION);
+	}
 	/// @return Every event, in the order it happened.
 	[[nodiscard]] const std::vector<PopupEvent>& events() const { return events_; }
 
@@ -270,6 +277,15 @@ private:
 		}
 		PopupEvent e = event_of(n);
 		if (turn == deluge::base::notify::NoticeTurn::Pushed) {
+			if (e.kind == PopupEvent::Kind::POPUP || e.kind == PopupEvent::Kind::PERSISTENT) {
+				capture->unshown_ = e.text;
+			}
+			else if (e.kind == PopupEvent::Kind::ERROR_CODE) {
+				capture->unshown_ = std::string{deluge::ui::scenes::error_lookup(n.error_code)};
+			}
+			else if (e.kind == PopupEvent::Kind::CANCEL) {
+				capture->unshown_.reset();
+			}
 			capture->add(e.kind, std::move(e.text), PopupEvent::Route::NOTICE);
 			return;
 		}
@@ -288,9 +304,7 @@ private:
 		case Notice::Kind::Error:
 			return {.kind = PopupEvent::Kind::ERROR_CODE, .text = std::to_string(n.error_code)};
 		case Notice::Kind::Text:
-			return {.kind =
-			            n.severity == Notice::Severity::Warn ? PopupEvent::Kind::PERSISTENT : PopupEvent::Kind::POPUP,
-			        .text = text};
+			return {.kind = n.persistent ? PopupEvent::Kind::PERSISTENT : PopupEvent::Kind::POPUP, .text = text};
 		case Notice::Kind::Console:
 			return {.kind = PopupEvent::Kind::CONSOLE, .text = text};
 		case Notice::Kind::Working:
@@ -333,6 +347,11 @@ private:
 	std::vector<PopupEvent> events_;
 	/// The notice popped last, as legacy's display would show it, until the next event.
 	std::optional<PopupEvent> popped_;
+	/// The text of the popup or error notice pushed last and not yet read off the shell by `shown`: the shell shows
+	/// only the
+	///        latest, a newer one updating it in place and a cancel taking it down. Kept across `clear`, since the
+	///        shell may show it a step after the push.
+	std::optional<std::string> unshown_;
 };
 
 } // namespace deluge::ui::scenes::spec

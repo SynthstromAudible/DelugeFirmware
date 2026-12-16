@@ -8,6 +8,7 @@
 #include "io/midi/sysex.h"
 #include "memory/general_memory_allocator.h"
 #include "processing/engines/audio_engine.h"
+#include "util/notify.h"
 #include "util/pack.h"
 #include <cstring>
 
@@ -106,7 +107,7 @@ void HIDSysex::sendOLEDData(deluge::midi::Device& cable, bool rle) {
 			                           data_size); //
 		}
 		if (packed < 0) {
-			display->popupTextTemporary("error: fail");
+			(void)deluge::base::notify::notice_popup("error: fail", 0, false);
 		}
 		//		reply[6 + packed] = 0xf7; // end of transmission
 		reply[9 + packed] = 0xf7;                         // end of transmission
@@ -200,7 +201,7 @@ void HIDSysex::readBlock(deluge::midi::Device& cable) {
 	packed = pack_8bit_to_7bit(reply + 9, max_packed_size, srcBlock,
 	                           data_size); //
 	if (packed < 0) {
-		display->popupTextTemporary("error: fail");
+		(void)deluge::base::notify::notice_popup("error: fail", 0, false);
 	}
 	//		reply[6 + packed] = 0xf7; // end of transmission
 	reply[9 + packed] = 0xf7;                         // end of transmission

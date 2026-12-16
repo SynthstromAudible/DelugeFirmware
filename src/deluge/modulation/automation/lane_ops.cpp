@@ -24,7 +24,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
@@ -66,6 +65,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 #include <algorithm>
 #include <cstdint>
@@ -375,7 +375,7 @@ void project_region_from_store(const bridge::LaneTarget& lane, int32_t oldValue,
 		// clock-active, playhead outside: the base did not change and the player plays the lane's automation on; only
 		// the interface hears of it (the value it played once pushed the unchanged base to the player)
 		if (lane.address) {
-			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
+			deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey::of(*lane.address));
 		}
 		const bool automatedNow = is_automated(*bridge::doc_of(lane));
 		lane.collection->notifyParamModifiedInSomeWay(lane, {.before = oldValue,
@@ -639,7 +639,7 @@ void set_value_for_region(const bridge::LaneTarget& lane, uint32_t pos, uint32_t
 			}
 		}
 		else if (lane.address) {
-			view.notifyParamAutomationOccurred(deluge::project::OwnerKey::of(*lane.address));
+			deluge::gui::ui::notify_param_automation(deluge::project::OwnerKey::of(*lane.address));
 		}
 	}
 

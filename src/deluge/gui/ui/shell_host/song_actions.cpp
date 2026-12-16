@@ -40,6 +40,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
+#include "util/notify.h"
 
 #include <memory>
 #include <utility>
@@ -165,7 +166,7 @@ void clearSong() {
 
 	audioFileManager.deleteAnyTempRecordedSamplesFromMemory();
 	setUIForNewSong(currentSong);
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 }
 
 bool songActionsPending() {

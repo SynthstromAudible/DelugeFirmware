@@ -67,19 +67,19 @@
 #include "gui/ui/browser/dx_cartridge_read.h"  // dxCartridgeRead, the read the DX stage waits on
 #include "gui/ui/load/preset_acquirer.h"       // the acquire stage's inert counter
 #include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
+#include "gui/ui/shell_host/output_swaps.h"    // the clip's two acquisition gestures
 #include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
-#include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- View's gestures gate on it
+#include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
 #include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
 #include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
-#include "gui/views/view.h"                    // the `view` global driving View's two acquisition gestures
 #include "hid/button.h"                        // the SYNTH/CV buttons the Grid output-type gesture is pressed with
 #include "hid/led/pad_leds.h"                  // the image both backings render into
 #include "hid/matrix/matrix_driver.h"          // padStates, which the arranger's landing asks about
 #include "io/file.hpp"                         // the card swap's unlink + rename
 #include "libdeluge/file_directory.h"          // deluge_file_directory_set_latency_ms
 #include "libdeluge/file_prefix.h"             // deluge_file_prefix_set_latency_ms
-#include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the View gestures
+#include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the clip's gestures
 #include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
 #include "model/output.h"                      // Output::name, read by the acquire stage
 #include "model/song/song.h"                   // currentSong, getNonAudioInstrumentToSwitchTo
@@ -295,12 +295,10 @@ public:
 		                                                 kindOf(newOutputType));
 	}
 
-	/// Drives View's REAL preset-navigation gesture on the boot song's session InstrumentClip,
+	/// Drives the host's REAL preset-navigation gesture on the boot song's session InstrumentClip,
 	/// rather than calling the navigation walk (PresetNavigation) directly --
-	/// that helper isn't what navigateThroughPresetsForInstrumentClip() calls for MIDI/CV, so a probe
-	/// built on it would prove nothing about View's own synchronous/dispatch split. Both
-	/// `navigateThroughPresetsForInstrumentClip` and `changeOutputType` are already public on View,
-	/// so this wraps them only for symmetry with the arranger's wrappers above, not for access.
+	/// that helper isn't what shell_host::navigate_presets_for_clip() calls for MIDI/CV, so a probe
+	/// built on it would prove nothing about the gesture's own synchronous/dispatch split.
 	static void navigateThroughPresetsForInstrumentClip(InstrumentClip* clip, int32_t offset) {
 		// Unlike changeOutputType(), this gesture gates on currentUIMode (UI_MODE_NONE or
 		// UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) before it will even dispatch -- a real caller only
@@ -309,18 +307,13 @@ public:
 		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
 		currentUIMode = UI_MODE_NONE;
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-		view.navigateThroughPresetsForInstrumentClip(offset, modelStack, true);
+		deluge::gui::shell_host::navigate_presets_for_clip(offset, *clip, true);
 	}
-	/// Drives View's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
-	/// above for why this goes through View rather than InstrumentClip::changeOutputType directly.
+	/// Drives the host's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
+	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
 	static bool changeOutputType(InstrumentClip* clip, OutputType newOutputType) {
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, currentSong, clip);
-		return view.changeOutputType(newOutputType, modelStack, true);
+		return deluge::gui::shell_host::change_output_type(newOutputType, *clip, true,
+		                                                   deluge::storage::PresetConsumer::ViewChangeTypeMinder);
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the walk
@@ -1511,8 +1504,8 @@ std::string g_acqReferenceName;  // the instrument the reference gesture settled
 int32_t g_acqCoalesceBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before Coalesce's 3 gestures
 int32_t g_acqNonAudioBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before NonAudio's CV switch
 
-// The boot song's session InstrumentClip -- View::changeOutputType() and
-// View::navigateThroughPresetsForInstrumentClip() act on a Clip, not an Output row,
+// The boot song's session InstrumentClip -- shell_host::change_output_type() and
+// shell_host::navigate_presets_for_clip() act on a Clip, not an Output row,
 // so the arranger's rows above cannot drive them at all. setupBlankSong() (deluge.cpp)
 // calls Song::ensureAtLeastOneSessionClip() before this scenario ever runs, so a session Clip -- with
 // a real SYNTH Instrument, dirPath "SYNTHS" -- already exists by the time AcquireStep::ViewNavigate
@@ -1805,7 +1798,7 @@ void runAcquireTick() {
 		const bool ok = SongPreviewAcquireProbe::changeOutputType(g_viewClip, OutputType::CV);
 		printf("SP-ACQUIRE view-changetype-cv ok=%d type=%d\n", ok ? 1 : 0, static_cast<int>(g_viewClip->output->type));
 		if (!ok || g_viewClip->output->type != OutputType::CV) {
-			g_report.fail("ACQUIRE View::changeOutputType(CV) did not complete synchronously");
+			g_report.fail("ACQUIRE change_output_type(CV) did not complete synchronously");
 		}
 		g_acquireStep = AcquireStep::ViewChangeTypeCVCheck;
 		break;
@@ -1814,15 +1807,15 @@ void runAcquireTick() {
 		const int32_t dispatched = acqDispatches() - g_acqViewBefore;
 		printf("SP-ACQUIRE view-changetype-cv dispatches=%d\n", dispatched);
 		if (dispatched != 0) {
-			g_report.fail("ACQUIRE View::changeOutputType(CV) dispatched a storage op; it reads no card");
+			g_report.fail("ACQUIRE change_output_type(CV) dispatched a storage op; it reads no card");
 		}
 		g_acquireStep = AcquireStep::ViewChangeTypeSynth;
 		break;
 	}
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
-		// navigate -- proves PresetConsumer::ViewChangeType's switch arm (preset_acquirer.cpp)
-		// is actually WIRED to View::completeChangeOutputTypeFor(), asserted by the REAL outcome below
+		// navigate -- proves PresetConsumer::ViewChangeTypeMinder's switch arm (preset_acquirer.cpp)
+		// is actually WIRED to shell_host::complete_change_output_type_for(), asserted by the REAL outcome below
 		// (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
 		//
@@ -1832,7 +1825,7 @@ void runAcquireTick() {
 		// from SoundInstrument's, and writeBlankSynthPresetFile()'s doc above already records ONE
 		// real crash this stage found from getting that shape subtly wrong for Synth) -- building and
 		// proving a second one correct adds risk without adding proof. SYNTH and KIT share the exact
-		// same code path here (View::changeOutputType() branches only on MIDI/CV vs everything else),
+		// same code path here (shell_host::change_output_type() branches only on MIDI/CV vs everything else),
 		// so this is not a narrower proof, just a safer one. Recorded here rather than silently
 		// substituted.
 		g_acqViewBefore = acqDispatches();
@@ -1845,11 +1838,11 @@ void runAcquireTick() {
 		const OutputType typeAfter = g_viewClip->output->type;
 		printf("SP-ACQUIRE view-changetype-synth dispatches=%d type=%d\n", dispatched, static_cast<int>(typeAfter));
 		if (dispatched != 1) {
-			g_report.fail("ACQUIRE View::changeOutputType(SYNTH)'s Synth/Kit arm ran %d op(s), expected 1", dispatched);
+			g_report.fail("ACQUIRE change_output_type(SYNTH)'s Synth/Kit arm ran %d op(s), expected 1", dispatched);
 		}
 		if (typeAfter != OutputType::SYNTH) {
 			g_report.fail("ACQUIRE clip did not actually become SYNTH -- "
-			              "ViewChangeType's switch arm may not be wired");
+			              "ViewChangeTypeMinder's switch arm may not be wired");
 		}
 		g_acquireStep = AcquireStep::SessionChangeTypeCV;
 		break;

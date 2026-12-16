@@ -10,14 +10,14 @@
 /// "install exactly what the application installs" is the shape that lets the two drift.
 
 #include "board_controls.hpp"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include "gui/views/knob_focus_from_owner.h"
-#include "gui/views/view.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/song/song.h"
 #include "ui/shell/shell.h"
 
@@ -69,14 +69,17 @@ struct RealServices {
 			knobs->set_model(song != nullptr ? &song->project : nullptr);
 			controls->set_ports(&deluge::gui::shell_host::host_ports());
 			controls->set_model(song != nullptr ? &song->project : nullptr);
-			if (mod_target != nullptr && song != nullptr) {
-				// Where legacy's view points the knobs at the clip, as the guest seeds them.
-				view.setActiveModControllableTimelineCounter(mod_target, false);
-				knobs->use_focus(view.knobFocus(), [] { view.knobFocusChanged(); });
-			}
+			deluge::gui::shell_host::install_knob_resolvers(*knobs);
 			shell.set_services({&*knobs, &*controls, &*learn});
+			deluge::gui::ui::installSharedServices(&*knobs, &*controls, &*learn);
+			if (mod_target != nullptr && song != nullptr) {
+				// The knobs on the clip, as the firmware points them when its view opens.
+				deluge::gui::shell_host::focus_knobs_on(mod_target, false);
+			}
 		};
 	}
+
+	~RealServices() { deluge::gui::ui::installSharedServices(nullptr, nullptr, nullptr); }
 };
 
 } // namespace deluge::ui::scenes::spec

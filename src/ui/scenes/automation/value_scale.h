@@ -108,7 +108,7 @@ struct RowPress {
 /// @brief The knob position a gold turn of @p offset leaves a @p shape lane's knob at, from @p knob: clamped below at
 ///        -64 (a cable's at -192), or at @p knob where that already lies lower, and above at @p knob_max; and stopped
 ///        on the lane's middle on the way across when the lane @p shows_middle
-///        (`View::calculateKnobPosForModEncoderTurn`, main #5391).
+///        (main's `View::calculateKnobPosForModEncoderTurn`, main #5391).
 [[nodiscard]] constexpr int32_t turned_knob(LaneShape shape, int32_t knob_max, bool shows_middle, int32_t knob,
                                             int32_t offset) {
 	const bool cable = shape == LaneShape::CableDepth;

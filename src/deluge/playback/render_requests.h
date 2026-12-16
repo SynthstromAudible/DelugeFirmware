@@ -16,7 +16,10 @@
  */
 #pragma once
 
+#include "project/owner_key.h"
+
 #include <cstdint>
+#include <optional>
 
 class Clip;
 class Song;
@@ -107,6 +110,25 @@ private:
 	bool watching_;
 	uint32_t uiMode_ = 0;
 	bool loadSongFlag_ = false;
+};
+
+/// @brief Host only: start or stop counting the render blocks that change the knobs' published owner, and reset the
+///        count. Off by default, so a threaded host render never reads it for this.
+void watchRenderStackWrites(bool on);
+/// @brief Host only: how many render blocks changed the knobs' published owner while watched.
+int32_t renderStackWrites();
+/// @brief Host only: put around a render block; counts it when the knobs' published owner differs at its end from its
+///        start. A probe for the single-executor golden_vt_render, not for use under the TSan lens.
+class RenderBlockStackWatch {
+public:
+	RenderBlockStackWatch();
+	~RenderBlockStackWatch();
+	RenderBlockStackWatch(const RenderBlockStackWatch&) = delete;
+	RenderBlockStackWatch& operator=(const RenderBlockStackWatch&) = delete;
+
+private:
+	bool watching_;
+	std::optional<project::OwnerKey> owner_before_;
 };
 #else
 inline void noteInteractionOwnedWrite(InteractionOwned) {

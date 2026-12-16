@@ -412,7 +412,7 @@ void runTick() {
 		const bool songKept = currentSong == g_songBefore
 		                      && currentSong->project.transport.inside_world_tick_magnitude == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
-		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool animation = deluge::base::notify::working_up();
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
 		printf("SL-CANCEL-BACK dropped=%d browserStayed=%d songKept=%d playing=%d animation=%d parked=%d\n",
 		       dropped ? 1 : 0, browserStayed ? 1 : 0, songKept ? 1 : 0, playing ? 1 : 0, animation ? 1 : 0, parked);
@@ -628,7 +628,7 @@ void runTick() {
 			g_report.fail("NEXT-LIST a second NEXT_SONG during the listing disturbed it");
 		}
 		const bool staging = songLoader.state() == SongLoader::State::Staging;
-		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool animation = deluge::base::notify::working_up();
 		if (!listing || !staging || !animation) {
 			g_report.fail("NEXT-LIST NEXT_SONG did not start listing as a Staging load with the animation up "
 			              "(listing=%d staging=%d animation=%d)",
@@ -680,7 +680,7 @@ void runTick() {
 		const bool listing = songLoader.listingNextSong();
 		const deluge::gui::CancelResult result = songLoader.cancelLoad();
 		const bool dropped = !songLoader.loadInFlight() && !songLoader.listingNextSong();
-		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool animation = deluge::base::notify::working_up();
 		printf("SL-NEXT-CANCEL listing=%d result=%d dropped=%d animation=%d\n", listing ? 1 : 0,
 		       static_cast<int>(result), dropped ? 1 : 0, animation ? 1 : 0);
 		if (!listing || result != deluge::gui::CancelResult::Cancelled || !dropped || animation
@@ -739,7 +739,7 @@ void runTick() {
 			break;
 		}
 		const bool dropped = !songLoader.loadInFlight();
-		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool animation = deluge::base::notify::working_up();
 		printf("SL-NEXT-LANDING dropped=%d animation=%d\n", dropped ? 1 : 0, animation ? 1 : 0);
 		if (!dropped || animation) {
 			g_report.fail("NEXT-LANDING a listing that landed on a stopped clock still started a load");
@@ -796,7 +796,7 @@ void runTick() {
 		if (listed == WaitState::Pending) {
 			break;
 		}
-		const bool kept = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool kept = deluge::base::notify::working_up();
 		printf("SL-NEXT-ANIMATION kept=%d loading=%d\n", kept ? 1 : 0, songLoader.loadInFlight() ? 1 : 0);
 		if (!kept || songLoader.loadInFlight()) {
 			g_report.fail("NEXT-ANIMATION a listing that ended with nothing took down another feature's animation");
@@ -865,7 +865,7 @@ void runTick() {
 		deluge::base::notify::set_notice_observer(nullptr);
 		const uint64_t tookUs = deluge::runtime::nowUs() - g_nextStartUs;
 		const bool dropped = !songLoader.loadInFlight();
-		const bool animation = deluge::hid::display::OLED::isWorkingAnimationPresent();
+		const bool animation = deluge::base::notify::working_up();
 		printf("SL-NEXT-STALL tookUs=%llu dropped=%d animation=%d errors=%d\n", static_cast<unsigned long long>(tookUs),
 		       dropped ? 1 : 0, animation ? 1 : 0, g_errorNotices);
 		if (!dropped || animation || g_errorNotices != 0 || tookUs < deluge::storage::kDirectoryStallUs) {

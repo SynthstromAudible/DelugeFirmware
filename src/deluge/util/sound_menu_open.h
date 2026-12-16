@@ -55,7 +55,7 @@ std::optional<deluge::project::OwnerKey> soundMenuOwner();
 bool menuCurrent();
 
 /// @brief The menu re-reads its focused value from the model (`MenuScene::read_value_again`) when it is frontmost,
-///        whatever its root (both of `DISPLAY_AUTOMATION`'s arms).
+///        whatever its root (both arms of `bind::PlayedAutomation::show`).
 void readSoundMenuValueAgain();
 
 /// @brief An MPE zone may have changed (an MPE configuration message, a device file read): the menu frontmost on the

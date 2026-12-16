@@ -416,6 +416,23 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.base.grid_renders).to_equal(3);
 		expect(r.fake.columns_sent.size()).to_equal(columns_before_untargeted_fact);
 		expect(r.fake.blits.size()).to_be_greater_than(blits_before_untargeted_fact);
+
+		// The view LEDs' fact is about the LEDs alone, which derive every tick: it reaches on_model_changed and
+		// repaints nothing.
+		r.consume_pending();
+		deluge::base::notify::dirty().raise(Dirty::ViewLeds);
+		r.shell.tick(60);
+		expect(r.base.model_changed).to_equal(4);
+		expect(r.base.oled_renders).to_equal(6);
+		expect(r.base.grid_renders).to_equal(3);
+
+		// Nor does played automation's: it tells the knobs a notice is waiting.
+		r.consume_pending();
+		deluge::base::notify::dirty().raise(Dirty::PlayedAutomation);
+		r.shell.tick(70);
+		expect(r.base.model_changed).to_equal(5);
+		expect(r.base.oled_renders).to_equal(6);
+		expect(r.base.grid_renders).to_equal(3);
 	});
 
 	it("input requests a frame and routes to the top scene", _ {
@@ -1356,8 +1373,9 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(*r.shell.next_wake()).to_equal(uint32_t(100 + 2000));
 	});
 
-	it("a console line clears at its expiry with nothing else waking the shell", _ {
-		// Legacy's `TimerName::OLED_CONSOLE` scrolls a line off at its own time; the line's 1179 ms is the port's unit.
+	it("a console line clears at its time with nothing else waking the shell", _ {
+		// Legacy's `TimerName::OLED_CONSOLE` steps the strip on its own: appended at 100 ms (4410 samples), the line
+		// waits out its 52000 samples, then shrinks a row a step for its nine rows, gone at 58522 samples, 1327.03 ms.
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
@@ -1367,15 +1385,21 @@ describe shell_tick("shell::Shell::tick", $ {
 		deluge::base::notify::notice_text("UNDO", deluge::base::notify::Notice::Kind::Console);
 		r.shell.tick(100);
 		expect(r.shell.stack().top().kind()).to_equal(SceneKind::Console);
-		expect(r.shell.next_wake().has_value()).to_be_true();
-		expect(*r.shell.next_wake()).to_equal(uint32_t(100 + 1179));
+		expect(*r.shell.next_wake()).to_equal(uint32_t(106));
 
-		r.shell.tick(100 + 1179);
+		uint32_t t = 100;
+		for (int wakes = 0; wakes < 32 && r.shell.next_wake().has_value(); wakes++) {
+			t = *r.shell.next_wake();
+			r.shell.tick(t);
+		}
+		expect(t).to_equal(uint32_t(1328));
 		expect(r.shell.stack().top().kind()).not_().to_equal(SceneKind::Console);
+		expect(r.shell.next_wake().has_value()).to_be_false();
 	});
 
-	it("the earlier of two console lines is erased from the panel at its own expiry", _ {
+	it("the earlier of two console lines starts to go from the panel at its own time", _ {
 		// No stack change marks this frame: the console stays up for the later line, so the wake must repaint too.
+		// The first line's 52000 samples run out at 56410, which is 1279.14 ms.
 		deluge::base::notify::dirty().drain();
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
@@ -1387,13 +1411,46 @@ describe shell_tick("shell::Shell::tick", $ {
 		deluge::base::notify::notice_text("REDO", deluge::base::notify::Notice::Kind::Console);
 		r.shell.tick(600);
 		r.consume_pending();
+		uint32_t t = 600;
+		while (r.shell.next_wake().has_value() && *r.shell.next_wake() < 1280) {
+			t = *r.shell.next_wake();
+			r.shell.tick(t);
+		}
+		r.consume_pending();
 		const std::string both = r.fake.pbm(0);
-		expect(*r.shell.next_wake()).to_equal(uint32_t(100 + 1179));
+		expect(t).to_equal(uint32_t(606)); // the second line's first step; then the strip waits for the first's time
+		t = *r.shell.next_wake();
+		expect(t).to_equal(uint32_t(1280));
 
-		r.shell.tick(100 + 1179);
+		r.shell.tick(t);
 		expect(r.shell.stack().top().kind()).to_equal(SceneKind::Console);
 		expect(r.fake.pbm(0)).not_().to_equal(both);
-		expect(*r.shell.next_wake()).to_equal(uint32_t(600 + 1179));
+	});
+
+	it("tick_notices shows the notices over the last frame and draws no other scene", _ {
+		// A song swap: no view is current and no scene may read the song, but a popup raised then still shows, over
+		// the panel's last frame as it stood beneath the notices, and goes at its time.
+		deluge::base::notify::dirty().drain();
+		deluge::base::notify::Notice discard;
+		while (deluge::base::notify::notices().pop(discard)) {}
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		const std::string before = r.fake.pbm(0);
+		const int renders = r.base.oled_renders;
+		expect(r.shell.tick_notices(50)).to_be_false(); // nothing to show
+
+		deluge::base::notify::notice_text("SAVED");
+		expect(r.shell.tick_notices(100)).to_be_true();
+		expect(r.base.oled_renders).to_equal(renders);
+		expect(r.fake.pbm(0)).not_().to_equal(before);
+		const int32_t top = r.fake.oled()[0].geometry.visible_top;
+		expect(lit(r.fake, 0, 0, top + BaseScene::kMainLineY)).to_be_true(); // the last frame, beneath the popup
+		expect(r.shell.tick_notices(200)).to_be_false();    // nothing moved
+
+		expect(r.shell.tick_notices(100 + 800)).to_be_true(); // its time is up: the frame as it was
+		expect(r.fake.pbm(0)).to_equal(before);
+		expect(r.base.oled_renders).to_equal(renders);
 	});
 
 	it("drains the notice queue only while it owns it", _ {

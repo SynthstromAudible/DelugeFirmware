@@ -32,7 +32,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -102,7 +101,7 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 		automation_select_param({.plugin = param.plugin, .target = param.target}, clipMinder);
 		uiNeedsRendering(&automation_root_view());
 	}
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 	PadLEDs::reassessGreyout();
 }
 
@@ -158,7 +157,7 @@ void clipOnParam(const AutomationParam& param, bool clipMinder) {
 	else if (automation_on_menu_view()) {
 		automation_leave_menu_view();
 	}
-	view.setModLedStates();
+	deluge::gui::shell_host::rewrite_view_leds();
 	PadLEDs::reassessGreyout();
 }
 

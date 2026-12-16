@@ -47,7 +47,8 @@ public:
 	virtual void start_quantize(project::ClipAddress clip) = 0;
 	/// @brief The tempo encoder's quantize ended (its audition pad let go). The audition's own release is the caller's.
 	///        Quantize stays while another audition is held.
-	virtual void stop_quantize(project::ClipAddress clip) = 0;
+	/// @return Whether it ended: false while another audition is held, or for a clip not the current one.
+	virtual bool stop_quantize(project::ClipAddress clip) = 0;
 	/// @brief @p clip's length doubled, its notes repeated (SHIFT + the length's shortcut).
 	/// @return Whether it doubled; false at the longest a clip may be, which shows the limit instead.
 	virtual bool double_length(project::ClipAddress clip) = 0;

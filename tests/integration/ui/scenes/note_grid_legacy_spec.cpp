@@ -19,11 +19,11 @@
 
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/note_edit_seam.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -40,6 +40,7 @@
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
@@ -252,7 +253,7 @@ private:
 		if (side) {
 			sidebar = deluge::ui::scenes::services::clip_sidebar_of(*side, deluge::gui::ui::shared_note_edit_session(),
 			                                                        automation_notes_root(), note_edit::flash_on(),
-			                                                        view.midiLearnFlashOn);
+			                                                        deluge::gui::ui::sharedMidiLearn().flash_on());
 		}
 	}
 };

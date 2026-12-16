@@ -60,8 +60,7 @@ describe popup_capture_spec_body("spec::PopupCapture", $ {
 		drain_notices();
 		PopupCapture capture;
 		display->popupText("16TH-NOTES");
-		deluge::base::notify::Notice n{.kind = deluge::base::notify::Notice::Kind::Text,
-		                               .severity = deluge::base::notify::Notice::Severity::Warn};
+		deluge::base::notify::Notice n{.kind = deluge::base::notify::Notice::Kind::Text, .persistent = true};
 		std::string{"16TH-NOTES"}.copy(n.text, sizeof(n.text) - 1);
 		(void)deluge::base::notify::notices().push(n);
 		display->displayPopup("16TH-NOTES", 0);

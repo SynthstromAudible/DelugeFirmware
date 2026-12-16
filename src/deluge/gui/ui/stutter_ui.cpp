@@ -17,7 +17,7 @@
 
 #include "model/fx/stutter_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
+#include "util/played_automation.h"
 
 #include <array>
 #include <cstdint>
@@ -37,14 +37,14 @@ bool mayBegin() {
 void began(const std::optional<deluge::project::OwnerKey>& owner) {
 	// Really only for a quantized stutter, but a free one's redraw does no harm.
 	if (owner) {
-		view.notifyParamAutomationOccurred(*owner);
+		deluge::gui::ui::notify_param_automation(*owner);
 	}
 	enterUIMode(UI_MODE_STUTTERING);
 }
 
 void ended(const std::optional<deluge::project::OwnerKey>& owner) {
 	if (owner) {
-		view.notifyParamAutomationOccurred(*owner);
+		deluge::gui::ui::notify_param_automation(*owner);
 	}
 	exitUIMode(UI_MODE_STUTTERING);
 }

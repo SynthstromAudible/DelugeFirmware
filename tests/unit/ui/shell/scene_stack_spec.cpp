@@ -167,10 +167,105 @@ struct Rig {
 	Rig& operator=(const Rig&) = delete;
 };
 
+/// @brief A stand-in for the notices' popup: on the popup layer, input-transparent, counting its exits and saves.
+class SceneP final : public Scene {
+public:
+	SceneKind kind() const override { return SceneKind::Popup; }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	bool input_transparent() const override { return true; }
+	void on_exit() override { exits++; }
+	void save_state(SceneState&) const override { saves++; }
+
+	int exits = 0;
+	mutable int saves = 0;
+};
+
+/// @brief An application's scene in the popup slot (a knob value popup): on the popup layer without being a notice.
+class SceneSlot final : public Scene {
+public:
+	SceneKind kind() const override { return static_cast<SceneKind>(18); }
+	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
+	bool input_transparent() const override { return true; }
+	[[nodiscard]] bool in_popup_slot() const override { return true; }
+	void on_exit() override { exits++; }
+
+	int exits = 0;
+};
+
+/// @brief The `Rig`'s scenes `kA` and `kB` with a popup registered at `SceneKind::Popup`, and an application's
+///        popup-slot scene at kind 18.
+struct PopupRig {
+	SceneA a;
+	SceneB b;
+	SceneP p;
+	SceneSlot slot;
+	std::array<Scene*, 20> table{};
+	SceneRegistry reg{};
+	SceneStack st{reg};
+
+	PopupRig() {
+		table[static_cast<size_t>(SceneKind::Popup)] = &p;
+		table[16] = &a;
+		table[17] = &b;
+		table[18] = &slot;
+		reg.by_kind = std::span<Scene* const>{table};
+	}
+
+	PopupRig(const PopupRig&) = delete;
+	PopupRig& operator=(const PopupRig&) = delete;
+};
+
 } // namespace
 
 // clang-format off
 describe shell_scene_stack("shell::SceneStack", $ {
+	it("push puts a scene beneath the popup layer at the top", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.push({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(3));
+		expect(r.st.id_at(1)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(SceneKind::Popup);
+		expect(&r.st.input_top()).to_equal(static_cast<Scene*>(&r.b));
+	});
+
+	it("replace_top swaps the scene beneath the popup layer, the popup staying on top, unexited", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.replace_top({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.id_at(0)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(SceneKind::Popup);
+		expect(r.a.exits).to_equal(1);
+		expect(r.p.exits).to_equal(0);
+	});
+
+	it("replace_root keeps the popup over the new root, neither saved nor exited", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.replace_root({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.id_at(0)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(SceneKind::Popup);
+		expect(r.a.exits).to_equal(1);
+		expect(r.p.exits).to_equal(0);
+		expect(r.p.saves).to_equal(0);
+	});
+
+	it("replace_root keeps an application's popup-slot scene over the new root too, unexited", _ {
+		PopupRig r;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({static_cast<SceneKind>(18)})).to_be_true();
+		expect(r.st.replace_root({kB})).to_be_true();
+		expect(r.st.depth()).to_equal(size_t(2));
+		expect(r.st.id_at(0)).to_equal(SceneId{kB});
+		expect(r.st.top().kind()).to_equal(static_cast<SceneKind>(18));
+		expect(r.slot.exits).to_equal(0);
+	});
+
 	it("push, pop, on_resume, refusal rollback", _ {
 		Rig r;
 		expect(r.st.depth()).to_equal(size_t(0));

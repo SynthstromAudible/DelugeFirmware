@@ -2,6 +2,8 @@
 /// @brief The tempo encoder's quantize gesture: the amount a turn moves and holds, the turns that change nothing, and
 ///        the release that ends it.
 
+#include "base/notify/notice_queue.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
 
 // The fakes before CppSpec, whose macros their bodies would otherwise meet
@@ -78,6 +80,40 @@ describe quantize_gesture("scenes/services QuantizeGesture", ${
 		g.release(ClipAddress{}, /*auditions_left=*/false, commands);
 		expect(g.running()).to_be_false();
 		expect(commands.calls).to_equal(Calls{"stop_quantize 0", "stop_quantize 0"});
+	});
+
+	it("takes its popup down at the release that ends it, while the popup is still its own", _ {
+		using deluge::base::notify::Notice;
+		Notice n{};
+		const auto drain = [&] { while (deluge::base::notify::notices().pop(n)) {} };
+		const auto cancels = [&] {
+			bool cancel = false;
+			while (deluge::base::notify::notices().pop(n)) {
+				cancel = cancel || n.kind == Notice::Kind::CancelPopup;
+			}
+			return cancel;
+		};
+		deluge::ui::scenes::services::NoteEditSession session;
+		deluge::ui::scenes::spec::RecordingClipEdits edits;
+		deluge::ui::scenes::spec::RecordingClipCommands commands;
+
+		QuantizeGesture held;
+		held.tempo_turn(1, deluge::ui::scenes::services::QuantizeReach::All, ClipAddress{}, session, 24, edits, &commands);
+		drain();
+		commands.quantize_stops = false; // another audition is held: quantize, and its popup, stay
+		held.release(ClipAddress{}, /*auditions_left=*/true, commands);
+		expect(cancels()).to_be_false();
+		commands.quantize_stops = true;
+		held.release(ClipAddress{}, /*auditions_left=*/false, commands);
+		expect(cancels()).to_be_true();
+
+		QuantizeGesture replaced;
+		replaced.tempo_turn(1, deluge::ui::scenes::services::QuantizeReach::All, ClipAddress{}, session, 24, edits,
+		                    &commands);
+		deluge::base::notify::notice_text("SAVED");
+		drain();
+		replaced.release(ClipAddress{}, /*auditions_left=*/false, commands);
+		expect(cancels()).to_be_false();
 	});
 });
 // clang-format on

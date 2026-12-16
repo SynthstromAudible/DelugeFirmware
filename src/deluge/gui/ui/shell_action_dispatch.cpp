@@ -53,6 +53,7 @@
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h" // SceneKind
+#include "util/notify.h"
 
 #include <optional>
 
@@ -342,11 +343,11 @@ void saveSettingsBeforeClose() {
 		return;
 	}
 	uiTimerManager.unsetTimer(TimerName::BACK_MENU_EXIT);
-	display->displayLoadingAnimationText("Saving settings");
+	deluge::base::notify::notice_working("Saving settings");
 	FlashStorage::writeSettings();
 	runtimeFeatureSettings.writeSettingsToFile();
 	deluge::midi::settings::save();
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 }
 
 void pushShellHighlighting() {

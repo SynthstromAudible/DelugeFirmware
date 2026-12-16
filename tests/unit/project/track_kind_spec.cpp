@@ -70,7 +70,7 @@ std::string detail_text(const TrackKindDetail& detail) {
 } // namespace
 
 // The words are main's: `getOutputTypeName` (origin/main src/deluge/util/functions.cpp), which
-// `View::displayOutputName` (gui/views/view.cpp) feeds a MIDI or CV track's channel or an audio track's
+// main's `View::displayOutputName` (gui/views/view.cpp) feeds a MIDI or CV track's channel or an audio track's
 // `AudioOutputMode`, and `SpecificSourceOutputSelector::drawPixelsForOled`
 // (gui/menu_item/audio_clip/specific_output_source_selector.h) a MIDI track's channel and 0 for every other track.
 

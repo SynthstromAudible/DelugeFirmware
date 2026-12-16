@@ -29,6 +29,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/automation/lane_ops.h"
 #include "scenarios/support/render_block.h"
@@ -39,7 +40,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "libdeluge/app.h"
 #include "libdeluge/system.h"
 #include "libdeluge/types.h"
@@ -881,7 +881,7 @@ void cleanUpLeg() {
 	currentPlaybackMode = &session;
 	changeRootUI(&sessionView);
 	currentSong->setCurrentClip(g_home);
-	view.setActiveModControllableTimelineCounter(g_home);
+	deluge::gui::shell_host::focus_knobs_on(g_home);
 	// Stopped clips leave the next leg's song as it was: only the home clip plays.
 	if (g_clip != nullptr) {
 		g_clip->output->armedForRecording = false;

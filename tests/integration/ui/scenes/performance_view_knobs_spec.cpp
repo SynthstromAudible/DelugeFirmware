@@ -3,13 +3,13 @@
 // quantized, and the gold knob's popup suppressed for the param the view already shows.
 
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -59,7 +59,7 @@ struct PerformanceRig {
 	PerformanceRig& operator=(const PerformanceRig&) = delete;
 	~PerformanceRig() {
 		currentUIMode = UI_MODE_NONE;
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);

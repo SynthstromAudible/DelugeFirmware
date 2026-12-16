@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/mapping_index.h"

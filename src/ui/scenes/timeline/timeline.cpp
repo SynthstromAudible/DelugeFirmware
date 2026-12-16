@@ -506,7 +506,7 @@ SlideAsked slide_to(widgets::grid::Slides& slides, int32_t before_scroll, uint32
 void show_zoom_level(uint32_t x_zoom, int32_t input_tick_magnitude) {
 	const music::NoteLengthName name =
 	    music::note_length_name(music::note_magnitude(x_zoom, input_tick_magnitude), "-notes", true);
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	const std::string_view text = name.view();
 	const size_t len = std::min(text.size(), sizeof(n.text) - 1);
 	n.text[text.copy(n.text, len)] = 0;

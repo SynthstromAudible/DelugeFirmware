@@ -146,6 +146,8 @@ public:
 	/// Convert this clip to a clip minder. Returns true for views which manage a single clip,
 	/// false for song level views
 	virtual ClipMinder* toClipMinder() { return nullptr; }
+	/// @brief This UI as a root view, or null for a UI that is not one.
+	virtual RootUI* toRootUI() { return nullptr; }
 
 	virtual void scrollFinished() {}
 	/// @name MIDI learn
@@ -252,6 +254,9 @@ bool uiStackEmpty();
 /// to the view.
 UI* getCurrentUI();
 RootUI* getRootUI();
+/// @brief The UI at the bottom of the hierarchy when it is a root view, else null: unlike getRootUI(), safe while a UI
+///        that is not a root view sits there (a song swap's, or one a spec opens alone).
+RootUI* getRootViewIfAny();
 UI* getUIUpOneLevel(int32_t numLevelsUp);
 static UI* getUIUpOneLevel() {
 	return getUIUpOneLevel(1);

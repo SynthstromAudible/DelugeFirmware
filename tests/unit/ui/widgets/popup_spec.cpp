@@ -183,11 +183,12 @@ findNextStringSplitPoint:
 /// `width_pixels`/`height_pixels` stand in for the two macros.
 void setupPopup(Canvas& popup, bool notification, int32_t width, int32_t height, int32_t width_pixels,
                 int32_t height_pixels, bool rounded) {
-	height = std::clamp<int32_t>(height, 0, height_pixels);
-	const int32_t popupMinX = (width_pixels - width) / 2;
-	const int32_t popupMaxX = popupMinX + width;
-	const int32_t popupMinY = (height_pixels - height) / 2;
-	const int32_t popupMaxY = popupMinY + height;
+	width = std::clamp<int32_t>(width, 0, width_pixels - 1);
+	height = std::clamp<int32_t>(height, 0, height_pixels - 1);
+	const int32_t popupMinX = std::clamp<int32_t>((width_pixels - width) / 2, 0, width_pixels - 1);
+	const int32_t popupMaxX = std::clamp<int32_t>(popupMinX + width, popupMinX, width_pixels - 1);
+	const int32_t popupMinY = std::clamp<int32_t>((height_pixels - height) / 2, 0, height_pixels - 1);
+	const int32_t popupMaxY = std::clamp<int32_t>(popupMinY + height, popupMinY, height_pixels - 1);
 
 	popup.clear_area_exact(popupMinX, popupMinY, popupMaxX, popupMaxY);
 	if (!notification) {
@@ -804,11 +805,9 @@ describe popup_w("ui::widgets::oled::popup", $ {
 	});
 
 	it("keeps the border it can reach when a popup fills the panel", _ {
-		// Eight lines is a 72-row text block, so the box is clamped to the panel's own height and
-		// lands at canvas row 0 with `max_y` at 64 -- one row off the bottom of a 64-row canvas.
-		// Legacy's `draw_horizontal_line` bails on that row (`pixel_y > last_y`), and the frame's
-		// clip does the same, so both draw the top edge and both omit the bottom one: with
-		// `rect_rounded` decomposed into inset edge runs, this case is byte-identical to legacy.
+		// Eight lines is a 72-row text block, so the box is clamped, as legacy's `setupPopup` clamps it, to one row
+		// less than the panel: it lands at canvas row 0 with `max_y` at 63, the canvas's last row, so both edges
+		// draw.
 		uitest::Rig64 r;
 		popup_text(r.frame, "A\nB\nC\nD\nE\nF\nG\nH");
 		legacy::popupText(r.reference, "A\nB\nC\nD\nE\nF\nG\nH", false, 128, 64, r.style.rounded);
@@ -818,9 +817,12 @@ describe popup_w("ui::widgets::oled::popup", $ {
 		for (int32_t x = 56; x <= 72; x++) {
 			expect(r.lit(x, 0)).to_be_true();
 		}
-		// Sides from row 1 to the last row the canvas has.
+		// Sides from row 1, and the bottom edge on the canvas's last row.
 		expect(r.lit(55, 1)).to_be_true();
-		expect(r.lit(73, 63)).to_be_true();
+		expect(r.lit(73, 62)).to_be_true();
+		for (int32_t x = 56; x <= 72; x++) {
+			expect(r.lit(x, 63)).to_be_true();
+		}
 		// And the text still lands, which is what the popup is for.
 		bool any_text = false;
 		for (int32_t x = 56; x <= 72; x++) {

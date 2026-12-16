@@ -16,10 +16,10 @@
  */
 
 #include "model/clip/clip.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
@@ -45,6 +45,7 @@
 #include "playback/playhead_checks.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/edit_keep_alive.h"
 #include "project/main_keys.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
@@ -192,7 +193,7 @@ Clip::~Clip() {
 void Clip::cloneFrom(Clip const* otherClip) {
 	Clip::copyBasicsFrom(otherClip);
 	soloingInSessionMode = otherClip->soloingInSessionMode;
-	armState = otherClip->armState;
+	setArmState(otherClip->armState);
 	activeIfNoSolo = otherClip->activeIfNoSolo;
 	wasActiveBefore = otherClip->wasActiveBefore;
 	muteMIDICommand = otherClip->muteMIDICommand;
@@ -252,16 +253,24 @@ void Clip::setupForRecordingAsAutoOverdub(Clip* existingClip, Song* song, OverDu
 	setLoopLength(originalLength = newLength);
 
 	soloingInSessionMode = existingClip->soloingInSessionMode;
-	armState = ArmState::ON_NORMAL;
+	setArmState(ArmState::ON_NORMAL);
 	activeIfNoSolo = false;
 	wasActiveBefore = false;
 	isPendingOverdub = true;
 	isUnfinishedAutoOverdub = true;
 }
 
+void Clip::setArmState(ArmState state) {
+	if (armState == state) {
+		return;
+	}
+	armState = state;
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipArming);
+}
+
 bool Clip::cancelAnyArming() {
 	if (armState != ArmState::OFF) {
-		armState = ArmState::OFF;
+		setArmState(ArmState::OFF);
 		return true;
 	}
 	return false;
@@ -630,8 +639,8 @@ Error Clip::resumeOriginalClipFromThisClone(ModelStackWithTimelineCounter* model
 }
 
 bool Clip::deleteSoundsWhichWontSound(Song* song) {
-	return (output->isSkippingRendering() && !song->isClipActive(this) && !view.knobsOnClip(*song, *this)
-	        && this != song->live.sync_scaling_clip);
+	return (output->isSkippingRendering() && !song->isClipActive(this)
+	        && !deluge::project::edit_keep_alive().keeps_clip(id()) && this != song->live.sync_scaling_clip);
 }
 
 void Clip::beginInstance(Song* /*song*/, int32_t arrangementRecordPos) {
@@ -1198,7 +1207,7 @@ void Clip::incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTi
 }
 void Clip::setupOverdubInPlace(OverDubType type) {
 	originalLength = loopLength();
-	armState = ArmState::ON_TO_RECORD;
+	setArmState(ArmState::ON_TO_RECORD);
 	// This is used to indicate a cloned overdub clip that doesn't have anything in it, not overdub in place
 	isPendingOverdub = false;
 	overdubNature = type;

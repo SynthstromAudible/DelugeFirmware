@@ -11,6 +11,8 @@
 /// lane under the param editor, a single pad's write and its undo. With `AUTOMATION_FIXES_OUT` naming a file they write
 /// the digests they read there.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "support/automation_ledger.h"
 #include "support/automation_rig.h"
@@ -18,6 +20,7 @@
 #include "support/differential/frozen.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/note_edit_seam.h"
@@ -599,7 +602,7 @@ describe automation_differential("scenes/automation the automation view against 
 		run.feed(Steps{}.down(kAudition, other));
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the overview");
 		run.settle();
-		expect(run.side.popups().showing()).to_be_true("the drum's name up while the pad is held: " + run.popups);
+		expect(deluge::gui::shell_host::note_popup_up()).to_be_true("the drum's name up while the pad is held: " + run.popups);
 		const uint32_t t0 = deluge::gui::ui::shellRuntime().nowMs() + 1000000;
 		expect(interpolation_flashes_at(t0)).to_equal(0, "no interpolation flash after the drum change");
 		expect(interpolation_flashes_at(t0 + 3000)).to_equal(0, "nor 3 s on");
@@ -1106,11 +1109,11 @@ describe automation_differential("scenes/automation the automation view against 
 		am::ShimSide scene{rig};
 		const diff::Case c{.name = "sidebar_under_vu_meter arrangement",
 		                   .steps = Steps{}.pad(kMute, 0).down(kAudition, 0).up(kAudition, 0).s};
-		view.knobFocus().vu_meter = true;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		const std::vector<diff::Frame> frames = diff::record(c, scene);
 		const bool muted_any = std::ranges::any_of(deluge::gui::shell_host::arrangement_rows().tracks(),
 		                                           [](const bind::ArrangementTrack& t) { return t.muted; });
-		view.knobFocus().vu_meter = false;
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		// Each press is refused: the view's state and the model stay as the first frame shows them.
 		for (size_t i = 1; i < frames.size(); ++i) {
 			expect(frames[i].model).to_equal(frames.front().model, std::format("frame {}", i));

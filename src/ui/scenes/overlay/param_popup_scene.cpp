@@ -39,15 +39,15 @@ using deluge::ui::shell::SurfaceRole;
 namespace {
 
 /// Legacy's `View::MIN_DISPLAY_OWNERSHIP_TIME`/`DISPLAY_TIMEOUT`/`MIN_UPDATE_INTERVAL`
-/// (`gui/views/view.h`), in `AudioEngine::audioSampleTimer` units at `kSampleRate` (44100Hz),
+/// (`origin/main:src/deluge/gui/views/view.h`), in `AudioEngine::audioSampleTimer` units at `kSampleRate` (44100Hz),
 /// converted to the millisecond units this port's `now_ms` is in.
 inline constexpr uint32_t kMinDisplayOwnershipMs = 1000; // kSampleRate -> 1s
 inline constexpr uint32_t kDisplayTimeoutMs = 250;       // kSampleRate / 4
 inline constexpr uint32_t kMinUpdateIntervalMs = 45;     // kSampleRate / 22, ~45ms
 
 /// `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` -- `View::displayModEncoderValuePopup`'s
-/// refresh-only arm (`gui/views/view.cpp`) and `OLED::displayNotification`'s own arm (`oled.cpp`,
-/// reached whenever this scene's arbitration actually commits a redraw).
+/// refresh-only arm (`origin/main:src/deluge/gui/views/view.cpp`) and `OLED::displayNotification`'s own arm
+/// (`oled.cpp`, reached whenever this scene's arbitration actually commits a redraw).
 inline constexpr uint32_t kPopupLifetimeMs = 2000;
 
 /// @brief A bounded, no-allocation append target -- `etl::string<40>`'s append-and-truncate
@@ -78,7 +78,7 @@ const char* source_short_name(PatchSource source) {
 	return services::source_short_name(source);
 }
 
-/// @brief `View::calculateKnobPosForDisplay`, transcribed. The unused
+/// @brief main's `View::calculateKnobPosForDisplay`, transcribed. The unused
 ///        `knobPosOffsetFloat` local and the dead `returnValue:` label legacy carries are not
 ///        reproduced -- neither has any effect on the value returned.
 /// @param param    The param; a MIDI CC passes @p knob_pos through unchanged.
@@ -92,7 +92,7 @@ int32_t calculate_knob_pos_for_display(const PluginParam& param, int32_t knob_po
 	return deluge::plugin::knob_display_number(info != nullptr ? info->flags : deluge::plugin::ParamFlags{}, knob_pos);
 }
 
-/// @brief The parameter-name half of `displayModEncoderValuePopup` (`gui/views/view.cpp`).
+/// @brief The parameter-name half of `displayModEncoderValuePopup` (`origin/main:src/deluge/gui/views/view.cpp`).
 ///
 /// All three of legacy's arms, with `PopupContext` supplying what `View` supplied there: the patch-cable form, the
 /// MIDI-clip CC/expression form and the plain form. A default `PopupContext` selects the plain form's context-free
@@ -178,7 +178,7 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 	}
 }
 
-/// @brief The value half of `displayModEncoderValuePopup` (`gui/views/view.cpp`).
+/// @brief The value half of `displayModEncoderValuePopup` (`origin/main:src/deluge/gui/views/view.cpp`).
 ///
 /// A quantized stutter rate shows its bucket while no stutter plays; `PopupContext` says both.
 /// @param param    The param.
@@ -256,7 +256,7 @@ bool ParamPopupScene::show(const PluginParam& param, int32_t knob_pos, PatchSour
 
 bool ParamPopupScene::attempt_display(const PluginParam& param, int32_t knob_pos, PatchSource source1,
                                       PatchSource source2, uint32_t now_ms, PopupContext context) {
-	// `displayModEncoderValuePopup`'s formatting half (`gui/views/view.cpp`): always recomputed,
+	// `displayModEncoderValuePopup`'s formatting half (`origin/main:src/deluge/gui/views/view.cpp`): always recomputed,
 	// whether or not the arbitration below ends up using it -- legacy does the same work on every
 	// call, including the flushed replay.
 	char name_buf[kTextCap + 1];
@@ -267,8 +267,8 @@ bool ParamPopupScene::attempt_display(const PluginParam& param, int32_t knob_pos
 	FixedAppend value{value_buf, kTextCap};
 	const int32_t display_value = format_value(param, knob_pos, context, value);
 
-	// `displayModEncoderValuePopup`'s arbitration half (`gui/views/view.cpp`), against this scene's
-	// own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::NOTIFICATION)`.
+	// `displayModEncoderValuePopup`'s arbitration half (`origin/main:src/deluge/gui/views/view.cpp`), against this
+	// scene's own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::NOTIFICATION)`.
 	const bool notification_active = remaining_ms_ > 0;
 
 	bool has_param_info_changed = true;
@@ -350,7 +350,11 @@ bool ParamPopupScene::attempt_display(const PluginParam& param, int32_t knob_pos
 }
 
 void ParamPopupScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) {
-	if (role != SurfaceRole::Main || remaining_ms_ == 0) {
+	if (role != SurfaceRole::Main) {
+		return;
+	}
+	frame_owed_ = false;
+	if (remaining_ms_ == 0) {
 		return;
 	}
 	deluge::ui::widgets::oled::notification(frame, shown_name(), shown_value());
@@ -408,6 +412,15 @@ void ParamPopupScene::tick(uint32_t dt_ms) {
 	}
 }
 
+void ParamPopupScene::cancel() {
+	has_pending_ = false;
+	pending_flush_remaining_ms_ = 0;
+	if (remaining_ms_ != 0) {
+		remaining_ms_ = 0;
+		frame_owed_ = true;
+	}
+}
+
 Result ParamPopupScene::after_render() {
 	Result r;
 	if (was_showing_ && remaining_ms_ == 0) {
@@ -418,6 +431,9 @@ Result ParamPopupScene::after_render() {
 }
 
 std::optional<uint32_t> ParamPopupScene::next_timer() const {
+	if (frame_owed_) {
+		return 0;
+	}
 	std::optional<uint32_t> next;
 	if (remaining_ms_ > 0) {
 		next = remaining_ms_;

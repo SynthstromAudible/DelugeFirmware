@@ -256,6 +256,8 @@ public:
 		ctx.ports.card_actions = &cards_;
 		sv::save_scene().open(ctx);
 		shell_.init(deluge::ui::shell::SceneId{sv::kSaveSceneKind, std::to_underlying(target_of(spec_.saves))});
+		// The rig takes the notices itself, recorded as they are pushed: its shell shows none.
+		shell_.set_owns_notices(false);
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {

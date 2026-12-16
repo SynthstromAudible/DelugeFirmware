@@ -75,7 +75,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
 #include "hid/display/display.h"
@@ -655,12 +654,7 @@ bool song_window_up(deluge::ui::scenes::context_menu::DescriptorId id) {
 	       && cm::context_menu_scene().descriptor_id() == id;
 }
 
-/// @brief The `View` and UI-mode state `OpenSongMidiLearn` moves, saved and put back by hand.
-///
-/// By hand rather than by calling `sessionView.exitMidiLearnMode()`: that reaches
-/// `View::endMIDILearn`, whose first statement can write the settings
-/// file (`FlashStorage::writeSettings`) and whose fourth calls `getRootUI()->midiLearnFlash()` -- a
-/// teardown that does more than undo.
+/// @brief The UI-mode state `OpenSongMidiLearn` moves, put back by hand, and the session's learn ended.
 ///
 /// `SessionView::gridModeActive` and `previousGridModeActive` are **private**
 /// (`origin/main:src/deluge/gui/views/session_view.h`, in the class), so neither can be saved here nor asserted below;
@@ -668,19 +662,12 @@ bool song_window_up(deluge::ui::scenes::context_menu::DescriptorId id) {
 /// left to be found.
 struct MidiLearnGuard {
 	uint32_t saved_ui_mode = currentUIMode;
-	bool saved_flash_on = view.midiLearnFlashOn;
-	MidiLearn saved_pressed = view.thingPressedForMidiLearn;
-	bool saved_should_save = view.shouldSaveSettingsAfterMidiLearn;
 	MidiLearnGuard(const MidiLearnGuard&) = delete;
 	MidiLearnGuard& operator=(const MidiLearnGuard&) = delete;
 	MidiLearnGuard() = default;
 	~MidiLearnGuard() {
 		// The session's learn, which the song menu's item arms on the session scene now.
 		deluge::ui::scenes::session::session_scene().exit_midi_learn();
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH); // armed by `View::midiLearnFlash`
-		view.shouldSaveSettingsAfterMidiLearn = saved_should_save;
-		view.thingPressedForMidiLearn = saved_pressed;
-		view.midiLearnFlashOn = saved_flash_on;
 		currentUIMode = saved_ui_mode;
 	}
 };

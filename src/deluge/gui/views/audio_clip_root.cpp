@@ -19,6 +19,7 @@
 /// @brief The audio clip view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/audio_clip_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
@@ -26,7 +27,6 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -42,9 +42,8 @@ void audioClipFocusRegained() {
 	if (clip != nullptr) {
 		clip->onAutomationClipView = false;
 	}
-	view.focusRegained();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, false);
-	view.setActiveModControllableTimelineCounter(clip);
+	deluge::gui::shell_host::focus_knobs_on(clip);
 }
 
 } // namespace

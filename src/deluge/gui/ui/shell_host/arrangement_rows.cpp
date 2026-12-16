@@ -3,11 +3,11 @@
 ///        and their instances as the arranger's render reads them, the extent and the zoom limit from the song's
 ///        instances.
 
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/view.h"
 #include "model/clip/clip.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/instrument.h"
@@ -200,7 +200,7 @@ public:
 		return currentSong != nullptr && currentSong->getAnyOutputsSoloingInArrangement();
 	}
 
-	[[nodiscard]] bool vu_meter() const override { return view.vuMeterShows(); }
+	[[nodiscard]] bool vu_meter() const override { return deluge::gui::ui::root_knobs::vu_meter_shows(); }
 };
 
 } // namespace

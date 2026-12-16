@@ -22,6 +22,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
+#include "util/notify.h"
 
 #include <span>
 #include <string>
@@ -86,7 +87,7 @@ public:
 		}
 		const Error error = edits::rangesFor(*sound, source, std::move(ranges));
 		if (error == Error::INSUFFICIENT_RAM) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 		}
 		return error == Error::NONE;
 	}

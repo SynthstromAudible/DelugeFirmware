@@ -13,12 +13,12 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/views/view.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
+#include "ui/controls/knob_math.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -199,8 +199,7 @@ inline std::array<int32_t, 2> shown_values(const ShownLane& lane, const std::vec
 inline std::string rings_misrendered(const ShownLane& lane, const std::array<int32_t, 2>& values) {
 	std::string wrong;
 	for (size_t knob = 0; knob < 2; ++knob) {
-		const int32_t level =
-		    lane.cable() ? view.convertPatchCableKnobPosToIndicatorLevel(values.at(knob)) : values.at(knob);
+		const int32_t level = lane.cable() ? deluge::ui::controls::fold_cable(values.at(knob)) : values.at(knob);
 		const int32_t ring = indicator_leds::knobIndicatorLevels[knob];
 		if (ring != level) {
 			wrong += std::format("knob indicator {} at {}, not {}; ", knob, ring, level);

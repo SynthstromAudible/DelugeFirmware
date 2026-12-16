@@ -19,6 +19,7 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "gui/views/instrument_clip_root.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -28,13 +29,13 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/randomize_drums.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -135,8 +136,7 @@ void InstrumentClipRootHooks::focus_regained() {
 	deluge::gui::ui::note_edit::set_silent(false);
 	// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
 	PadLEDs::clearTickSquares(false);
-	view.focusRegained();
-	view.setActiveModControllableTimelineCounter(getCurrentInstrumentClip());
+	deluge::gui::shell_host::focus_knobs_on(getCurrentInstrumentClip());
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
@@ -272,7 +272,7 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
                                             const deluge::storage::AcquireResult* acquired) {
-	const bool success = view.completeChangeOutputType(newOutputType, clip, doBlink, acquired);
+	const bool success = deluge::gui::shell_host::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
 	if (success) {
 		g_minder.InstrumentClipMinder::setLedStates();
 		redraw_scene();

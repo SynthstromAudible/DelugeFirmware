@@ -11,7 +11,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "io/midi/midi_device_manager.h"

@@ -1,8 +1,8 @@
 #include "gui/colour/pad_colour.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/view.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -14,6 +14,7 @@
 #include "model/song/song.h"
 #include "music/pitch.h"
 #include "playback/playback_handler.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 
@@ -21,6 +22,7 @@ namespace deluge::gui::shell_host {
 namespace {
 
 using deluge::ui::scenes::bind::PadColour;
+using deluge::ui::scenes::services::LearnKind;
 
 PadColour pad_colour(RGB c) {
 	return PadColour{.r = c.r, .g = c.g, .b = c.b};
@@ -43,11 +45,13 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	};
 	const deluge::music::Key& key = currentSong->project.scale.key;
 	const Drum* const selected = kit ? static_cast<Kit*>(clip.output)->selected_drum() : nullptr;
+	const deluge::ui::scenes::services::LearnTarget& held = deluge::gui::ui::sharedMidiLearn().pressed();
 	for (size_t y = 0; y < out.rows.size(); ++y) {
 		const auto display_y = static_cast<int32_t>(y);
 		NoteRow* row = clip.getNoteRowOnScreen(display_y, currentSong);
 		const int32_t pitch = clip.getYNoteFromYDisplay(display_y, currentSong);
 		Drum* const drum = row != nullptr ? row->drum : nullptr;
+		const std::optional<uint32_t> drum_id = drum != nullptr ? drum->id() : std::nullopt;
 		out.rows[y] = {
 		    .has_row = row != nullptr,
 		    .muted = row != nullptr && row->muted(),
@@ -59,13 +63,13 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .default_root = !kit && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
-		    .mute_learn_held = view.thingPressedForMidiLearn == MidiLearn::NOTEROW_MUTE && drum != nullptr
-		                       && &drum->muteMIDICommand == view.learnedThing,
+		    .mute_learn_held = held.kind == LearnKind::NOTEROW_MUTE && drum_id.has_value()
+		                       && held.mapping == project::MappingTarget{project::DrumMuteTarget{*drum_id}},
 		    .input_learned = kit ? drum != nullptr && drum->midiInput.containsSomething()
 		                         : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
-		    .input_learn_held = view.thingPressedForMidiLearn == MidiLearn::INSTRUMENT_INPUT
-		                        || (view.thingPressedForMidiLearn == MidiLearn::DRUM_INPUT && drum != nullptr
-		                            && &drum->midiInput == view.learnedThing),
+		    .input_learn_held = held.kind == LearnKind::INSTRUMENT_INPUT
+		                        || (held.kind == LearnKind::DRUM_INPUT && drum_id.has_value()
+		                            && held.mapping == project::MappingTarget{project::LaneInputTarget{*drum_id}}),
 		    .within_range = selecting_ranges && deluge::gui::ui::noteWithinCurrentRange(pitch),
 		};
 	}

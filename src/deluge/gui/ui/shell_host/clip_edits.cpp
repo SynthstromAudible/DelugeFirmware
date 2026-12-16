@@ -8,6 +8,7 @@
 ///        asks for is the clip root's (`redraw_clip_grid`).
 
 #include "base/notify/dirty_set.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "board_config.h"
@@ -20,7 +21,6 @@
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
@@ -52,6 +52,7 @@
 #include "project/topology/ids.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "util/notify.h"
 #include "util/synth_noise.h"
 
 #include <algorithm>
@@ -502,7 +503,7 @@ public:
 			return;
 		}
 		ic->affectEntire = on;
-		view.setActiveModControllableTimelineCounter(ic);
+		deluge::gui::shell_host::focus_knobs_on(ic);
 	}
 
 	void toggle_wrap_editing(project::ClipAddress clip, std::optional<project::RowAddress> row) override {
@@ -585,7 +586,7 @@ public:
 		const auto placed = [&](Error error,
 		                        const deluge::edits::AddNoteRow& add) -> std::optional<project::NoteRowAddress> {
 			if (error != Error::NONE || !add.id()) {
-				display->displayError(Error::INSUFFICIENT_RAM);
+				deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 				return std::nullopt;
 			}
 			if (lowest) {
@@ -648,8 +649,8 @@ public:
 			return false;
 		}
 		if (!ic->containsAnyNotes()) {
-			display->displayPopup(
-			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES));
+			(void)deluge::base::notify::notice_popup(
+			    deluge::l10n::String::STRING_FOR_AT_LEAST_ONE_ROW_NEEDS_TO_HAVE_NOTES, 0, false);
 			return false;
 		}
 		// One undo step, from the highest row down, keeping one row
@@ -671,7 +672,7 @@ public:
 		select_drum(nullptr, true);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
 		redraw_clip_grid();
-		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS));
+		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_DELETED_UNUSED_ROWS, 0, false);
 		return true;
 	}
 
@@ -733,7 +734,7 @@ public:
 		if (new_drum != old_drum) {
 			KitRowStep step{clip_of(row)};
 			if (step.apply(deluge::edits::SetNoteRowKitRow{row.clip, row.row, kit_row_of(new_drum)}) != Error::NONE) {
-				display->displayError(Error::BUG);
+				deluge::base::notify::notice(Error::BUG);
 				return std::nullopt;
 			}
 		}
@@ -787,7 +788,7 @@ private:
 			made = kit.drumWithId(std::to_underlying(*add.id()));
 		}
 		if (made == nullptr) {
-			display->displayError(Error::INSUFFICIENT_RAM);
+			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
 			return false;
 		}
 		show_drum_name(made);

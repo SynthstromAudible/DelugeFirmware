@@ -2,9 +2,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/preset_load_queries.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -23,6 +24,7 @@
 #include "processing/sound/sound_drum.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include "util/notify.h"
 #include "util/string.h"
 
 namespace deluge::gui {
@@ -132,7 +134,7 @@ bool PresetLoadSession::changeToCv() {
 	}
 	// A view that will not show the new instrument at once gets a word of confirmation.
 	if (getRootUI()->toClipMinder() == nullptr) {
-		display->displayPopup("Instrument switched to CV channel");
+		(void)deluge::base::notify::notice_popup("Instrument switched to CV channel", 0, false);
 	}
 	return true;
 }
@@ -403,20 +405,20 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 
 	if (clip_ != nullptr) {
 		// The model stack's timeline counter is the clip.
-		view.instrumentChanged(modelStack, newInstrument);
+		deluge::gui::shell_host::instrument_changed(modelStack, newInstrument);
 		if (rootShowsAuditionPads()) {
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 	}
 	else {
 		currentSong->instrumentSwapped(newInstrument);
-		view.setActiveModControllableTimelineCounter(newInstrument->getActiveClip());
+		deluge::gui::shell_host::focus_knobs_on(newInstrument->getActiveClip());
 	}
 
 	instrumentToReplace_ = newInstrument;
 	// The loaded preset's delays: types a file saved without worked out, reserves set, now it is in the song.
 	deluge::model::settleLoadedDelays(*currentSong);
-	display->removeWorkingAnimation();
+	deluge::base::notify::notice_clear_working();
 	return Error::NONE;
 }
 
@@ -492,7 +494,7 @@ Error PresetLoadSession::swapKitRow(const InstrumentLoadRequest& request, SoundD
 	deluge::model::settleLoadedDelays(*currentSong);
 	// The view may still have the old drum cached as its knobs' owner, and gold knobs turned while the browser is open
 	// go straight to it.
-	view.setActiveModControllableTimelineCounter(clip_);
+	deluge::gui::shell_host::focus_knobs_on(clip_);
 	return Error::NONE;
 }
 

@@ -2,13 +2,14 @@
 /// @brief The host's `SessionFacts`: the session clips, the grid's tracks, the sections and the resting screen, read
 ///        from the song and the transport as legacy's session view reads them.
 
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/services/global_controls.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -332,7 +333,17 @@ public:
 		return currentSong != nullptr ? currentSong->persistentView.songViewYScroll : 0;
 	}
 
-	[[nodiscard]] bool arm_flash_on() const override { return view.clipArmFlashOn; }
+	[[nodiscard]] bool any_armed() const override {
+		if (currentSong == nullptr) {
+			return false;
+		}
+		const auto& clips = currentSong->live.clips.session_clips;
+		return std::ranges::any_of(clips, [](const ::Clip* clip) { return clip->armState != ArmState::OFF; });
+	}
+
+	[[nodiscard]] bool arm_flash_on() const override {
+		return deluge::gui::ui::sharedGlobalControls().clip_arm_flash_on();
+	}
 
 	[[nodiscard]] project::TrackKind new_track_kind(std::optional<project::TrackKind> last) const override {
 		if (FlashStorage::defaultUseLastClipType && last) {

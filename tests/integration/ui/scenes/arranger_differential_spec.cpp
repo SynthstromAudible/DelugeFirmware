@@ -10,6 +10,7 @@
 /// transition's state, the transport's flags tick by tick, a stem export's screen) is in the frozen facts beside them
 /// (`support/arranger_facts.h`).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "project/lane_write_scope.h"
 #include "support/arranger_facts.h"
 #include "support/arranger_rig.h"
@@ -1750,7 +1751,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 		expect("back: " + auditioning()).to_equal(std::string{"back: true"});
 		expect(arranger.held_track().has_value()).to_equal(true);
 		// The view's focus puts the knobs on the song under a track's audition, as main's arranger does.
-		expect(std::holds_alternative<deluge::ui::controls::SongFocus>(view.knobFocus().owner))
+		expect(std::holds_alternative<deluge::ui::controls::SongFocus>(deluge::gui::shell_host::knob_focus().owner))
 		    .to_be_true("the knobs on the song under the carried hold");
 		// Back on the arranger, the hold's screen as legacy's arranger drew it for that hold: the kit's names, and its
 		// row's sidebar (status and audition pads).
@@ -1911,6 +1912,7 @@ describe arranger_differential("scenes/arranger: the arranger against legacy's f
 			                                   : std::format("held t{}", std::to_underlying(ar::track(tracks))));
 			expect(static_cast<int>(currentUIMode))
 			    .to_equal(static_cast<int>(let_go_first ? UI_MODE_NONE : UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+			(void)side.frame(++at); // the held track's names, drawn at the shell's tick
 			expect(screen() != before).to_equal(!let_go_first);
 			if (!let_go_first) {
 				(void)matrixDriver.padAction(kAudition, row, 0);

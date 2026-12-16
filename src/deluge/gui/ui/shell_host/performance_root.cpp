@@ -7,7 +7,9 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
@@ -15,7 +17,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -30,6 +31,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include <optional>
 #include <utility>
@@ -86,7 +88,7 @@ public:
 			// The meter's own state (whether it last showed), which its showing reads, kept as legacy's render keeps
 			// it.
 			std::optional<std::pair<int32_t, int32_t>> rows;
-			if (view.updateVUMeterShown() && arranger_vu_meter()) {
+			if (deluge::gui::ui::root_knobs::update_vu_meter_shown() && arranger_vu_meter()) {
 				vu_levels_ = deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
 				                                                .right = AudioEngine::approxRMSLevel.r};
 				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu_levels_->left),
@@ -99,7 +101,8 @@ public:
 			}
 			return;
 		}
-		if (view.knobFocus().vu_meter && (view.knobMode() == 0 || view.vuMeterRendered())) {
+		if (deluge::gui::shell_host::knob_focus().vu_meter
+		    && (deluge::gui::shell_host::knob_mode() == 0 || deluge::gui::ui::root_knobs::vu_rendered())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
 		}
@@ -151,7 +154,8 @@ public:
 
 	void open_menu() override {
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0,
+			                                         false);
 			return;
 		}
 		pending_ = Open::MENU;
@@ -208,7 +212,8 @@ private:
 	///         (`PerformanceView::padAction`'s guard), and not under a menu, which hands every pad on: a grid-mode
 	///         pad's transition there would wait for the menu to close.
 	[[nodiscard]] static bool sidebar_pads_taken() {
-		return !(view.knobFocus().vu_meter && view.knobMode() == 0) && getCurrentUI() == getRootUI();
+		return !(deluge::gui::shell_host::knob_focus().vu_meter && deluge::gui::shell_host::knob_mode() == 0)
+		       && getCurrentUI() == getRootUI();
 	}
 
 	enum class Open : uint8_t { NONE, CLIP, LEAVE, MENU, SESSION_GRID };

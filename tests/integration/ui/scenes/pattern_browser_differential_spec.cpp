@@ -309,6 +309,8 @@ public:
 		}
 		(void)openUI(&g_guest);
 		shell_.init(open_scene());
+		// The rig takes the notices itself, recorded as they are pushed: its shell shows none.
+		shell_.set_owns_notices(false);
 		settle(0);
 	}
 
@@ -368,6 +370,7 @@ public:
 			}
 		}
 		f.model = top == "none" ? closed_digest(spec_, song_) : browser_digest(top);
+		f.model = fx::without_view_leds(std::move(f.model));
 		f.popups = popups_and_errors(popups_.events());
 		popups_.clear();
 		return f;
@@ -912,9 +915,13 @@ describe pattern_browser_differential_body("the pattern and MIDI device browsers
 			if (!frames.has_value()) {
 				continue;
 			}
+			std::vector<diff::Frame> legacy_frames = *frames;
+			for (diff::Frame& frame : legacy_frames) {
+				frame.model = fx::without_view_leds(std::move(frame.model));
+			}
 			write_card();
 			SongScope song{spec};
-			diff::FrozenSide frozen{*frames};
+			diff::FrozenSide frozen{legacy_frames};
 			std::optional<diff::Divergence> d;
 			if (spec.opens == Opens::LoadMidi) {
 				MidiLoadSide scene{spec, song};

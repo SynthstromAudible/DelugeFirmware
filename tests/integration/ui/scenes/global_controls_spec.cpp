@@ -1,65 +1,52 @@
 /// @file
-/// @brief `services::GlobalControls` -- driven against the real legacy it ports,
-///        `Buttons::buttonAction` (`hid/buttons.cpp`) and `View::buttonAction`,
-///        on a real `Song` built by `support/song_fixture.h`.
+/// @brief `services::GlobalControls` -- the shell's global button service, driven on a real `Song` built by
+///        `support/song_fixture.h`.
 ///
-/// @par The oracle, and what "each side from its own sentinel" can mean here
+/// @par How the examples assert
 ///
-/// Transport is a **process singleton**: there is one `PlaybackHandler`, one `Buttons` module and
-/// one `AudioEngine::audioSampleTimer` in the address space, and no fixture can give legacy and
-/// the port one each -- unlike the gold-knob spec, which gives each side its own clip and
-/// its own `ParamManager`. So the discipline is applied in the shape that is available, and it is
-/// stated here rather than assumed:
+/// Transport is a **process singleton**: there is one `PlaybackHandler`, one `Buttons` module and one
+/// `AudioEngine::audioSampleTimer` in the address space, so the discipline is stated here rather than assumed:
 ///
-///   * **Each side establishes its own starting state**, explicitly, and each side asserts that
-///     reset took before it drives anything. Neither side's input is ever computed from the
-///     other's output.
-///   * **Legacy's answer is captured into a local before the port runs**, and the model is then
-///     *poisoned* with a value neither transition can produce -- `RecordingMode::ARRANGEMENT` for
-///     the transport, `false` for the metronome legacy just turned on, `0x5EED` for the BACK arm's
-///     cluster counter. If the port wrote nothing, the comparison sees the poison, not legacy's
-///     leftovers. That is the same device `mod_knobs_spec.cpp`'s `poke_legacy_indicator` uses, for
-///     the same reason -- the blindness of "the port stores nothing and the comparison silently passes".
-///   * **Both sides are asserted to have MOVED**, so a run where neither did cannot pass on
-///     equality alone.
+///   * **Each example establishes its own starting state**, explicitly, and asserts that the reset took before it
+///     drives anything.
+///   * **The model is poisoned with a value the transition cannot produce** where an example expects a write:
+///     `RecordingMode::ARRANGEMENT` for the transport, `false` for the metronome the service turns on, `0x5EED`
+///     for the BACK arm's cluster counter. If the service wrote nothing, the assertion sees the poison.
+///   * **The transport tail's examples also drive the firmware's own `Buttons::buttonAction`** (`hid/buttons.cpp`)
+///     from its own reset, capture what it produced, and compare the service against that capture. The arms that
+///     sit above the tail (SAVE, LOAD, SYNC_SCALING, BACK, SELECT_ENC, the metronome toggle) assert literal
+///     outcomes on the model and on the declared LEDs.
 ///
-/// @par What this spec counts as uncovered (oracle discipline)
+/// @par What this spec counts as uncovered
 ///
-///   * **The save and load browsers and the clear-song menu** (`View::buttonAction`'s SAVE and LOAD arms). The host
-///     opens them (`RootViews`; the clear-song menu through `gui::ui::openSongMenu`), so here the arm's decision is
-///     compared and the open is counted through `GlobalControls::song_opens(SongOpen)`, a tally per SITE so an
-///     assertion about one arm cannot be satisfied by another.
-///   * **The `THRESHOLD_RECORDING_MODE` popup arm** (`buttonAction` in `hid/buttons.cpp`). Not ported, and
-///     it is a behaviour difference rather than a missing call; there is no port-side state that
-///     could be driven into it.
-///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`views/view.cpp`). The note-editor test
-///     needs no port (`global_controls.h`); the fill adjustments name `instrumentClipView`, unported.
-///   * **`View::buttonAction`'s four MIDI-learn arms** (the `TAP_TEMPO` arm's learn half, the `LEARN` arm, and the
-///     `PLAY` and `RECORD` arms gated on `UI_MODE_MIDI_LEARN`, in `views/view.cpp`). `MidiLearn`'s; this spec asserts
-///     only that they are declined here, and that the transport arms they share a button with are correctly suppressed
-///     while learn is active.
-///   * **The dedicated undo/redo buttons** (`View::buttonAction`'s `undo` and `redo` arms). Dead code: they are inside
-///     `#ifdef undoButtonX` and `undoButtonX` is defined nowhere, so there is nothing
-///     to drive on either side.
-///   * **The UNDO-vs-REDO choice** in `View::buttonAction`'s BACK arm. `playbackHandler.slowRoutine()`
-///     there consumes the pending command inside the same call
-///     (`PlaybackHandler::slowRoutine`) and a spec cannot make `deluge_storage_fs_busy()`
-///     true, so both spellings read `NONE` by the time control returns. The arm's *body running*
-///     is covered; which of the two it chose is not. See the BACK example.
+///   * **The save and load browsers and the clear-song menu.** The host opens them (`RootViews`; the clear-song
+///     menu through `gui::ui::openSongMenu`), so the arm's decision is asserted and the open is counted through
+///     `GlobalControls::song_opens(SongOpen)`, a tally per SITE so an assertion about one arm cannot be satisfied
+///     by another.
+///   * **The `THRESHOLD_RECORDING_MODE` popup arm** (`buttonAction` in `hid/buttons.cpp`). A behaviour difference
+///     rather than a missing call; there is no service-side state that could be driven into it.
+///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`origin/main:src/deluge/gui/views/view.cpp`). The
+///     note-editor test needs no service (`global_controls.h`); the fill adjustments name `instrumentClipView`.
+///   * **The four MIDI-learn arms** (the `TAP_TEMPO` arm's learn half, the `LEARN` arm, and the `PLAY` and
+///     `RECORD` arms gated on `UI_MODE_MIDI_LEARN`). `MidiLearn`'s; this spec asserts only that they are declined
+///     here, and that the transport arms they share a button with are suppressed while learn is active.
+///   * **The dedicated undo/redo buttons.** Dead code on main: they are inside `#ifdef undoButtonX`, which is
+///     defined nowhere, so there is nothing to drive.
+///   * **The UNDO-vs-REDO choice** in the BACK arm. `playbackHandler.slowRoutine()` consumes the pending command
+///     inside the same call (`PlaybackHandler::slowRoutine`) and a spec cannot make `deluge_storage_fs_busy()`
+///     true, so both spellings read `NONE` by the time control returns. The arm's *body running* is covered;
+///     which of the two it chose is not. See the BACK example.
 ///
-/// @par Why a stub ROOT view, and not just any stub UI
+/// @par Why a stub ROOT UI, and not just any stub UI
 ///
-/// `Buttons::buttonAction` dereferences `getCurrentUI()` unconditionally (`hid/buttons.cpp`), and
-/// `getCurrentUI()` (`gui/ui/ui.cpp`) in a spec process with an empty stack returns `emptyStackUI`, a UI that
-/// acts on nothing; main's returns `lastUIBeforeNullifying`, which is null
-/// (`origin/main:src/deluge/gui/ui/ui.cpp`). `setRootUILowLevel` is the one door into the UI stack that
-/// runs no view's `opened()` -- `tables_3_spec.cpp` already drives it for the same reason.
+/// `Buttons::buttonAction` dereferences `getCurrentUI()` unconditionally (`hid/buttons.cpp`), and `getCurrentUI()`
+/// (`gui/ui/ui.cpp`) in a spec process with an empty stack returns `emptyStackUI`, a UI that acts on nothing.
+/// `setRootUILowLevel` is the one door into the UI stack that runs no view's `opened()` -- `tables_3_spec.cpp`
+/// drives it for the same reason. With the stub installed, `ActionLogger::allowedToDoReversion` (which asks
+/// `getCurrentUI() == getRootUI()`) is true, which the BACK example relies on.
 ///
-/// The stub must also **forward to `view.buttonAction`**, because `UI::buttonAction`'s base
-/// implementation does not (`gui/ui/ui.h`, `return ActionResult::NOT_DEALT_WITH`). See
-/// `StubUI`'s own @warning: `View::buttonAction` has exactly two callers in the tree, and the one
-/// that matters is `TimelineView::buttonAction`'s final `else`
-/// (`origin/main:src/deluge/gui/views/timeline_view.cpp`), which every root view inherits.
+/// The stub claims nothing, so `UI::buttonAction`'s base (`return ActionResult::NOT_DEALT_WITH`, `gui/ui/ui.h`)
+/// hands every button on to the transport tail in `Buttons::buttonAction`.
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -79,7 +66,6 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/view.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
@@ -124,10 +110,10 @@ using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
 
 /// `playback/playback_handler.cpp` defines this with no declaration in the header, as
-/// `gui/views/view.cpp` declares it.
+/// `origin/main:src/deluge/gui/views/view.cpp` declares it.
 extern GlobalMIDICommand pendingGlobalMIDICommand;
-/// The `int32_t` twin beside it in `playback/playback_handler.cpp`, which `views/view.cpp` mis-declares as a
-/// `GlobalMIDICommand`. Declared with the defining type here; see `global_controls.cpp`'s note.
+/// The `int32_t` twin beside it in `playback/playback_handler.cpp`, which `origin/main:src/deluge/gui/views/view.cpp`
+/// mis-declares as a `GlobalMIDICommand`. Declared with the defining type here; see `global_controls.cpp`'s note.
 extern int32_t pendingGlobalMIDICommandNumClustersWritten;
 
 namespace indicator_leds {
@@ -161,26 +147,13 @@ spec::QuietAudio& quiet_audio() {
 	return instance;
 }
 
-/// @brief A `UI` that stands in for a **root view**: it claims nothing of its own and forwards to
-///        `View::buttonAction`, which is the one thing that makes those arms reachable.
+/// @brief A `UI` that stands in for the current root UI: it claims no button, so `Buttons::buttonAction` runs its
+///        transport tail on every press.
 ///
-/// @warning `UI::buttonAction`'s base implementation is `return ActionResult::NOT_DEALT_WITH`
-///          (`gui/ui/ui.h`) -- it does **not** forward to `view`. `View::buttonAction` has
-///          exactly two callers in the whole tree: `TimelineView::buttonAction`'s final `else`
-///          (`origin/main:src/deluge/gui/views/timeline_view.cpp`) and `KeyboardScreen::buttonAction`
-///          (`origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.cpp`) -- and `grep "public RootUI"` finds exactly
-///          those two classes (`origin/main:src/deluge/gui/views/timeline_view.h`,
-///          `origin/main:src/deluge/gui/ui/keyboard/keyboard_screen.h`), so "the current UI is the root UI" IS the
-///          reachability rule rather than an approximation of it. With a menu open,
-///          main's `SoundEditor::buttonAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) ends by delegating to
-///          `currentMenuItem->buttonAction`, whose base
-///          (`origin/main:src/deluge/gui/menu_item/menu_item.h`) returns `NOT_DEALT_WITH`, and nothing on that path
-///          names `view` -- so legacy runs the tail and skips every `View::buttonAction` arm. The
-///          port gates the same way, on `Scene::is_root()`; `RootScene` below is the spec-local
-///          scene that declares it.
+/// The service gates its non-tail arms on `Scene::is_root()`; `RootScene` below is the spec-local scene that
+/// declares it.
 class StubUI final : public UI {
 public:
-	ActionResult buttonAction(deluge::hid::Button b, bool on) override { return view.buttonAction(b, on); }
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
 	UIType getUIType() override { return UIType::NONE; }
 };
@@ -238,7 +211,7 @@ deluge::hid::Button legacy_button(ButtonId b) {
 }
 
 /// @brief The port-side counterpart of `StubUI`: a scene that declares itself a **root** and claims
-///        nothing, so `GlobalControls`'s `View`-arm gate lets those arms through.
+///        nothing, so `GlobalControls`'s root gate lets the arms above the tail through.
 ///
 /// Spec-local rather than a registry scene, and that is the whole reason `Scene::is_root()` is a
 /// virtual rather than a stack-position rule: `scene_registry()`'s scenes are process singletons
@@ -677,8 +650,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: declines PLAY and RECORD while MIDI learn is active, and claims them otherwise", _ {
-		// `View::buttonAction`'s PLAY arm (`views/view.cpp`) and the RECORD arm after it -- both arms are
-		// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so under learn `View` claims the button and `hid/buttons.cpp` skips
+		// Main's PLAY arm and the RECORD arm after it (`origin/main:src/deluge/gui/views/view.cpp`) are both
+		// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so under learn they claim the button and `hid/buttons.cpp` skips
 		// the transport tail entirely. `MidiLearn` owns those arms; this service declines rather than swallowing them,
 		// so a future routed `MidiLearn` still gets them.
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -718,9 +691,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.lowering.shift()).to_be_false();
 	});
 
-	it("the root gate: View's arms need a root scene, and the Buttons tail never does", _ {
+	it("the root gate: the arms above the tail need a root scene, and the Buttons tail never does", _ {
 		// The two fallbacks have two reachability rules, and the service holds both --
-		// `Scene::is_root()`'s doc has the proof. `View::buttonAction` is reached only from a
+		// `Scene::is_root()`'s doc has the proof. The arms above the tail (`origin/main:src/deluge/gui/views/view.cpp`)
+		// are reached only from a
 		// `RootUI` (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 		// `KeyboardScreen::buttonAction`, and those two classes are the entire result of
 		// `grep "public RootUI"`); `Buttons::buttonAction`'s tail runs for any current UI that
@@ -739,9 +713,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press(ButtonId::Save, false, 40'000 + GlobalControls::kShortPressMs);
 		expect(rig.gc.holding_save()).to_be_false();
 
-		// Non-root -- a menu, a browser, the marker editor. Every `View::buttonAction` arm goes
-		// quiet, and the arm is no longer claimed either: legacy's non-root UI declines and the
-		// tail, which names no SAVE, declines too.
+		// Non-root -- a menu, a browser, the marker editor. Every arm above the tail goes quiet, and the
+		// arm is no longer claimed either: a non-root UI declines and the tail, which names no SAVE, declines too.
 		rig.root.root = false;
 		expect(rig.stack.input_top().is_root()).to_be_false();
 		const Result save_off_root = rig.press(ButtonId::Save, true, 41'000);
@@ -749,17 +722,12 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.holding_save()).to_be_false();
 		rig.press(ButtonId::Save, false, 41'010);
 
-		// And BACK, which is the arm that made the pre-gate divergence live: it is claimed unconditionally by
-		// `View::buttonAction`'s BACK arm (`views/view.cpp`), so an ungated service would fire undo/redo from inside
-		// any non-root scene that does not claim BACK for itself.
+		// And BACK: main's BACK arm (`origin/main:src/deluge/gui/views/view.cpp`) claims it unconditionally, so an
+		// ungated service would fire undo/redo from inside any non-root scene that does not claim BACK for itself.
 		//
-		// @warning The only thing that masked that before the gate was
-		//          `ActionLogger::allowedToDoReversion`
-		//          testing `getCurrentUI() == getRootUI()` for itself -- an undocumented legacy
-		//          global read that goes stale the moment the shell drives the device. This example
-		//          therefore drives the case where legacy WOULD allow reversion (the stub root UI
-		//          is installed, so `allowedToDoReversion()` is true) and asserts the PORT's own
-		//          gate is what refuses.
+		// `ActionLogger::allowedToDoReversion` tests `getCurrentUI() == getRootUI()` for itself, so it would
+		// refuse for the wrong reason if the stub root UI were not installed. With the stub installed it is true,
+		// and it is the service's own gate that refuses.
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
 		constexpr int32_t kPoison = 0x5EED;
 		pending_global_midi_clusters() = kPoison;
@@ -777,56 +745,38 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(playbackHandler.recording).to_equal(RecordingMode::NORMAL);
 	});
 
-	it("tap tempo / tempo encoder: toggles the metronome on shift+TAP_TEMPO, both sides", _ {
-		// `View::buttonAction`'s `TAP_TEMPO` arm (`views/view.cpp`): shift toggles the metronome.
+	it("tap tempo / tempo encoder: toggles the metronome on shift+TAP_TEMPO", _ {
+		// The arm's shift test: shift+TAP_TEMPO turns the metronome on, and `PlaybackHandler::setLedStates` lights
+		// the TAP_TEMPO LED with it, which the service declares rather than writes.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
 		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
-		Buttons::commandToggleShift(true);
-		expect(Buttons::isShiftButtonPressed()).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::TapTempo), true);
-		const bool legacy_result = playbackHandler.metronomeOn;
-		// The LED half of the same comparison, read out of legacy's own shadow array.
-		// `PlaybackHandler::toggleMetronomeStatus` calls `setLedStates()`, whose last line is
-		// `indicator_leds::setLedState(IndicatorLED::TAP_TEMPO, metronomeOn)` (`PlaybackHandler::setLedStates` in
-		// `playback/playback_handler.cpp`), and that writes `indicator_leds::ledStates` (`hid/led/indicator_leds.cpp`).
-		// This is the ONE LED in this service that legacy sets through a path a spec can drive end to end, so it is the
-		// one the LED mapping is proved on.
-		const bool legacy_led = indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::TAP_TEMPO)];
-		Buttons::commandToggleShift(false);
-		Buttons::clearShiftSticky();
-		expect(legacy_result).to_be_true();
-		expect(legacy_led).to_be_true();
-
-		// Poison both: a port that does nothing leaves these false, not true.
+		// Poison: a service that does nothing leaves the metronome off.
 		playbackHandler.metronomeOn = false;
-		indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::TAP_TEMPO)] = false;
 		expect(playbackHandler.metronomeOn).to_be_false();
 
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
-		expect(reset_transport(100'000)).to_be_true();
 		rig.press(ButtonId::Shift, true, 7'000);
 		expect(rig.lowering.shift()).to_be_true();
 		const Result r = rig.press(ButtonId::TapTempo, true, 7'005);
 		expect(r.handled).to_be_true();
 		expect(playbackHandler.metronomeOn).to_be_true();
-		expect(playbackHandler.metronomeOn).to_equal(legacy_result);
 
-		// The port declares the LED rather than writing it, so the comparison is the declaration
-		// resolved through `shell::led_is_on` against the bool legacy left in `ledStates`.
+		// The LED is the declaration resolved through `shell::led_is_on`.
 		deluge::ui::widgets::core::LedFrame f;
 		rig.gc.leds(f);
 		const std::optional<deluge::ui::widgets::core::LedState> tap = led_state(f, ButtonId::TapTempo);
 		expect(tap.has_value()).to_be_true();
-		expect(deluge::ui::shell::led_is_on(tap.value_or(deluge::ui::widgets::core::LedState{}), rig.now_ms)).to_equal(legacy_led);
+		expect(deluge::ui::shell::led_is_on(tap.value_or(deluge::ui::widgets::core::LedState{}), rig.now_ms)).to_be_true();
 		rig.press(ButtonId::Shift, false, 7'010);
+		playbackHandler.metronomeOn = false;
 	});
 
 	it("tap tempo / tempo encoder: does not tap tempo during a record count-in, but does toggle the metronome", _ {
-		// `View::buttonAction`'s tap-tempo arm admits both `UI_MODE_NONE` and `UI_MODE_RECORD_COUNT_IN`; the tap
+		// Main's tap-tempo arm (`origin/main:src/deluge/gui/views/view.cpp`)
+		// admits both `UI_MODE_NONE` and `UI_MODE_RECORD_COUNT_IN`; the tap
 		// itself admits only `UI_MODE_NONE`. Reading the braces: the shift test is inside the
 		// `if (on)`, which is inside the mode test -- so during a count-in the
 		// metronome toggle still runs and the tap does not.
@@ -890,8 +840,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("SAVE/LOAD decision: holds, then reaches the unported open on a short press", _ {
-		// `View::buttonAction`'s `SAVE` arm (`views/view.cpp`). The open itself is not ported; what is compared is
-		// every decision above it.
+		// Main's `SAVE` arm (`origin/main:src/deluge/gui/views/view.cpp`). The open itself is the host's; what is
+		// asserted is every decision above it.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		release_all_legacy_buttons();
 		GcRig rig;
@@ -933,7 +883,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(0));
 
 		// SYNTH held: the arm's four-button guard suppresses the whole body -- but the arm is still reported handled,
-		// because legacy still reaches the `DEALT_WITH` return at the end of `View::buttonAction`.
+		// because main's arm still reaches the `DEALT_WITH` return at its end.
 		rig.press(ButtonId::Synth, true, 13'000);
 		expect(rig.press(ButtonId::Save, true, 13'005).handled).to_be_true();
 		expect(rig.gc.holding_save()).to_be_false();
@@ -942,7 +892,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(0));
 	});
 
-	it("SAVE/LOAD decision: refuses to save while overdubs are pending, with legacy's own popup string", _ {
+	it("SAVE/LOAD decision: refuses to save while overdubs are pending, with the popup string", _ {
 		// The `SAVE` arm's `hasAnyPendingNextOverdubs()` popup.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		release_all_legacy_buttons();
@@ -982,33 +932,22 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.views.calls).to_equal(std::vector<std::string>{"clear song", "song loader"});
 	});
 
-	it("sync scaling: sets and clears the song's sync-scaling clip exactly as legacy does", _ {
-		// `View::buttonAction`'s `SYNC_SCALING` arm (`views/view.cpp`). The model write is
-		// `Song::setInputTickScaleClip`, and it is what both sides are compared on.
-		static spec::SongFixture legacy_fixture = spec::make_synth_song();
-		currentSong = legacy_fixture.song;
+	it("sync scaling: sets and clears the song's sync-scaling clip", _ {
+		// The arm's model write is `Song::setInputTickScaleClip`, and it is what is asserted. Without a clip minder on
+		// screen the arm takes its alert branch and writes nothing.
+		static spec::SongFixture fixture = spec::make_synth_song();
+		currentSong = fixture.song;
 		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		legacy_fixture.song->setInputTickScaleClip(nullptr);
-		expect(legacy_fixture.song->getSyncScalingClip()).to_be_null();
+		fixture.song->setInputTickScaleClip(nullptr);
+		expect(fixture.song->getSyncScalingClip()).to_be_null();
 
-		// Legacy needs a clip-minder current UI for the `toClipMinder()` test; `StubUI::toClipMinder()` is null,
-		// so legacy takes the alert arm instead. That arm IS the comparison here: it is the
-		// one `toClipMinder()` decision this spec can drive on both sides, and the two model writes
-		// below are driven on the port alone with `Song` asserted directly.
-		(void)Buttons::buttonAction(legacy_button(ButtonId::SyncScaling), true);
-		expect(legacy_fixture.song->getSyncScalingClip()).to_be_null(); // refused
-		(void)Buttons::buttonAction(legacy_button(ButtonId::SyncScaling), false);
-
-		release_all_legacy_buttons();
 		GcRig rig;
-		rig.gc.set_model(&legacy_fixture.song->project);
-		expect(reset_transport(100'000)).to_be_true();
-		// Same refusal, same reason, port side.
+		rig.gc.set_model(&fixture.song->project);
 		expect(rig.press(ButtonId::SyncScaling, true, 17'000).handled).to_be_true();
-		expect(legacy_fixture.song->getSyncScalingClip()).to_be_null();
+		expect(fixture.song->getSyncScalingClip()).to_be_null(); // refused
 		rig.press(ButtonId::SyncScaling, false, 17'005);
 
 		// Now with a clip minder on screen, the arm sets the clip and a second press
@@ -1018,16 +957,16 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.set_view_state(vs);
 		// The clip that minder has open, as the app tells the view state.
 		deluge::ui::scenes::services::view_state().set_current_view(
-		    deluge::gui::menuViewOf(legacy_fixture.song->getCurrentClip()));
+		    deluge::gui::menuViewOf(fixture.song->getCurrentClip()));
 		rig.press(ButtonId::SyncScaling, true, 18'000);
-		expect(legacy_fixture.song->getSyncScalingClip()).to_equal(legacy_fixture.song->getCurrentClip());
+		expect(fixture.song->getSyncScalingClip()).to_equal(fixture.song->getCurrentClip());
 		rig.press(ButtonId::SyncScaling, false, 18'005);
 		rig.press(ButtonId::SyncScaling, true, 19'000);
-		expect(legacy_fixture.song->getSyncScalingClip()).to_be_null();
+		expect(fixture.song->getSyncScalingClip()).to_be_null();
 		rig.press(ButtonId::SyncScaling, false, 19'005);
 	});
 
-	it("sync scaling: refuses while recording to the arrangement, with legacy's own popup string", _ {
+	it("sync scaling: refuses while recording to the arrangement, with the popup string", _ {
 		// The arm's `cant:` label.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		currentSong = fixture.song;
@@ -1051,7 +990,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		playbackHandler.recording = RecordingMode::OFF;
 	});
 
-	it("sync scaling: toggles fill mode when the community setting repurposes the button, both sides", _ {
+	it("sync scaling: toggles fill mode when the community setting repurposes the button", _ {
 		// The `Fill` branch's note-editor test and its final fill toggle. The two note-fill halves are not ported; this
 		// is the arm's "otherwise", which is.
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -1061,21 +1000,12 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::Fill);
 		fixture.song->changeFillMode(false);
-
-		(void)Buttons::buttonAction(legacy_button(ButtonId::SyncScaling), true);
-		const bool legacy_result = fixture.song->isFillModeActive();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::SyncScaling), false);
-		expect(legacy_result).to_be_true();
-
-		fixture.song->changeFillMode(false);
 		expect(fixture.song->isFillModeActive()).to_be_false();
 
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		rig.press(ButtonId::SyncScaling, true, 21'000);
 		expect(fixture.song->isFillModeActive()).to_be_true();
-		expect(fixture.song->isFillModeActive()).to_equal(legacy_result);
 		rig.press(ButtonId::SyncScaling, false, 21'005);
 		expect(fixture.song->isFillModeActive()).to_be_false();
 
@@ -1083,8 +1013,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
 	});
 
-	it("BACK undo/redo: runs the reversion arm exactly where legacy's live one does", _ {
-		// `View::buttonAction`'s BACK arm (`views/view.cpp`). The dedicated undo/redo arms are inside
+	it("BACK undo/redo: runs the reversion arm where reversion is allowed", _ {
+		// The dedicated undo/redo arms are inside
 		// `#ifdef undoButtonX`, which is defined nowhere, so `BACK` is the only live
 		// spelling and this is the whole of the port's undo/redo.
 		//
@@ -1095,7 +1025,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// BSP. So the UNDO-vs-REDO *choice* (the `isShiftButtonPressed()` ternary) is **uncovered here**: by the time
 		// control returns, both spellings read NONE. What IS observable is the
 		// `pendingGlobalMIDICommandNumClustersWritten` assignment, which nothing consumes -- so poisoning it and
-		// watching it come back 0 proves the arm's body ran on each side, and leaving it poisoned proves the
+		// watching it come back 0 proves the arm's body ran, and leaving it poisoned proves the
 		// `allowedToDoReversion()` guard held.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		currentSong = fixture.song;
@@ -1110,26 +1040,17 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		constexpr int32_t kPoison = 0x5EED;
 		pending_global_midi_clusters() = kPoison;
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Back), true);
-		const int32_t legacy_result = pending_global_midi_clusters();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Back), false);
-		expect(legacy_result).to_equal(0); // the BACK arm's write ran
-
-		// Re-poison, so a port that writes nothing cannot inherit legacy's zero.
-		pending_global_midi_clusters() = kPoison;
 		expect(pending_global_midi_clusters()).to_equal(kPoison);
 
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		const Result r = rig.press(ButtonId::Back, true, 22'000);
 		expect(r.handled).to_be_true();
-		expect(pending_global_midi_clusters()).to_equal(0);
-		expect(pending_global_midi_clusters()).to_equal(legacy_result);
+		expect(pending_global_midi_clusters()).to_equal(0); // the BACK arm's write ran
 		rig.press(ButtonId::Back, false, 22'005);
 
 		// And the `allowedToDoReversion()` guard: with no song it is false and the body is
-		// skipped, while the arm is still claimed (legacy reaches the `DEALT_WITH` return either way).
+		// skipped, while the arm is still claimed.
 		pending_global_midi_clusters() = kPoison;
 		Song* const saved = currentSong;
 		currentSong = nullptr;
@@ -1142,7 +1063,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("shift+SELECT_ENC: pushes the menu scene at the settings root", _ {
-		// `View::buttonAction`'s `SELECT_ENC` arm (`views/view.cpp`). `soundEditor.setup()`'s default `clip` is null
+		// Main's `SELECT_ENC` arm (`origin/main:src/deluge/gui/views/view.cpp`).
+		// `soundEditor.setup()`'s default `clip` is null
 		// (`SoundEditor::setup` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`) and shift is held by this arm's
 		// own condition, so main always lands on `settingsRootMenu` (`SoundEditor::setup`'s `else` arm).
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -1227,9 +1149,9 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		    {static_cast<uint8_t>(ButtonId::Play), false},        // `PlaybackHandler::setLedStates`
 		    {static_cast<uint8_t>(ButtonId::Record), false},      // `PlaybackHandler::setLedStates`
 		    {static_cast<uint8_t>(ButtonId::TapTempo), false},    // `PlaybackHandler::setLedStates`
-		    {static_cast<uint8_t>(ButtonId::SyncScaling), false}, // `View::setTimeBaseScaleLedState`
-		    {static_cast<uint8_t>(ButtonId::Save), false},        // `View::buttonAction`'s SAVE arm
-		    {static_cast<uint8_t>(ButtonId::Load), false},        // `View::buttonAction`'s LOAD arm
+		    {static_cast<uint8_t>(ButtonId::SyncScaling), false}, // `setTimeBaseScaleLedState`
+		    {static_cast<uint8_t>(ButtonId::Save), false},        // the SAVE arm's hold
+		    {static_cast<uint8_t>(ButtonId::Load), false},        // the LOAD arm's hold
 		};
 		expect(got).to_equal(want);
 	});
@@ -1265,14 +1187,15 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_state(f2, ButtonId::Record).has_value()).to_be_false();
 		playbackHandler.recording = RecordingMode::OFF;
 
-		// `View::setTimeBaseScaleLedState`: solid on when some clip is the sync-scaling clip and we are not in a
+		// Main's `setTimeBaseScaleLedState` (`origin/main:src/deluge/gui/views/view.cpp`):
+		// solid on when some clip is the sync-scaling clip and we are not in a
 		// clip minder.
 		fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
 		deluge::ui::widgets::core::LedFrame f3;
 		rig.gc.leds(f3);
 		expect(led_is(f3, ButtonId::SyncScaling, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 
-		// `View::setTimeBaseScaleLedState` (`views/view.cpp`): blinking once the clip minder showing it IS that clip.
+		// The same function: blinking once the clip minder showing it IS that clip.
 		GlobalControls::ViewState vs;
 		vs.current_ui_is_clip_minder = true;
 		rig.gc.set_view_state(vs);
@@ -1285,13 +1208,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("LEDs: blinks the CLIP_VIEW LED for the sync-scaling alert, then hands it back", _ {
-		// `View::buttonAction`'s `SYNC_SCALING` arm (`views/view.cpp`) calls `indicateAlertOnLed`, which is
+		// Main's `SYNC_SCALING` arm (`origin/main:src/deluge/gui/views/view.cpp`) calls `indicateAlertOnLed`, which is
 		// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`).
 		//
-		// **The duration is pinned against legacy's own countdown, not derived on paper.** `blinkLed` sets
+		// **The duration is pinned against the LED module's own countdown, not derived on paper.** `blinkLed` sets
 		// `blinksLeft = numBlinks * 2` == 6 and then runs `updateBlinkingLedStates` once at
 		// arm time, which decrements it -- so the fold-back when `blinksLeft` reaches 0 comes
-		// after FIVE further `kFastFlashTime` timeouts, not six. Driven here by stepping legacy's
+		// after FIVE further `kFastFlashTime` timeouts, not six. Driven here by stepping the module's
 		// `ledBlinkTimeout` until the blinker deactivates and counting the steps.
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, false);
 		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::CLIP_VIEW)).to_equal(255);
@@ -1334,14 +1257,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("time: flips the clip-arm phase on a QUIET tick, with no input at all", _ {
-		// `View::flashPlayEnable` arms `kFastFlashTime`;
-		// `View::flashPlayRoutine` toggles `clipArmFlashOn` when it fires. The
-		// port's `next_timer()`/`tick()` pair is that timer, and nothing below touches a
-		// button.
-		//
-		// NOTE: this is the *clip-arm* flash, not a Play-LED flash. `flashPlayRoutine` does not
-		// set `IndicatorLED::PLAY` -- the only time-driven thing in legacy that does is
-		// `View::midiLearnFlash`, which belongs to `MidiLearn`.
+		// The clip-arm flash, not a Play-LED flash: the phase armed clips blink at on the pads. Nothing below touches
+		// a button, and no clip is armed, so the flash runs only as far as the phase coming back off.
 		GcRig rig;
 		expect(rig.gc.clip_arm_flash_on()).to_be_false();
 		expect(rig.gc.next_timer().has_value()).to_be_false();
@@ -1355,25 +1272,22 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.clip_arm_flash_on()).to_be_false(); // not yet
 		rig.gc.tick(30'000 + GlobalControls::kClipArmFlashMs, 1);
 		expect(rig.gc.clip_arm_flash_on()).to_be_true(); // fired, with no input
+		// The phase is on, so one more step brings it back off, and then the flash stops: no clip is armed.
+		expect(rig.gc.next_timer().has_value()).to_be_true();
+		rig.gc.tick(30'000 + (2 * GlobalControls::kClipArmFlashMs), GlobalControls::kClipArmFlashMs);
+		expect(rig.gc.clip_arm_flash_on()).to_be_false();
 		expect(rig.gc.next_timer().has_value()).to_be_false();
 
-		// A second arm toggles it back -- legacy's re-arm lives in
-		// `SessionView::flashPlayRoutine`, which is
-		// view-side and not ported, so the caller arms it again.
-		rig.gc.flash_play_enable(30'100);
-		rig.gc.tick(30'160, 60);
-		expect(rig.gc.clip_arm_flash_on()).to_be_false();
-
-		// `View::flashPlayDisable` clears both.
+		// Disabling clears both.
 		rig.gc.flash_play_enable(30'200);
 		rig.gc.flash_play_disable();
 		expect(rig.gc.clip_arm_flash_on()).to_be_false();
 		expect(rig.gc.next_timer().has_value()).to_be_false();
 	});
 
-	it("time: does not postpone a flash already scheduled, and its toggle repaints the pads that read the phase", _ {
-		// `View::flashPlayEnable` arms only when `PLAY_ENABLE_FLASH` is not already set: a view that re-arms on every
-		// render must not push the flash back for ever.
+	it("time: does not postpone a flash already scheduled, and its steps repaint the pads that read the phase", _ {
+		// Enabling arms only when no step is scheduled: a caller that enables on every render must not push the
+		// flash back for ever.
 		GcRig rig;
 		expect(rig.gc.timer_repaints().grid).to_be_false();
 		rig.gc.tick(40'000, 0);
@@ -1381,18 +1295,87 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.tick(40'030, 30);
 		rig.gc.flash_play_enable(40'030);
 		expect(*rig.gc.next_timer()).to_equal(GlobalControls::kClipArmFlashMs - 30);
-		// The phase's readers are pad renderers (`View::flashPlayRoutine` asks the current UI for its sidebar), so the
-		// armed flash repaints the grid and nothing else.
+		// The phase's readers are pad renderers, so the running flash repaints the grid and nothing else.
 		expect(rig.gc.timer_repaints().grid).to_be_true();
 		expect(rig.gc.timer_repaints().oled).to_be_false();
 		rig.gc.tick(40'000 + GlobalControls::kClipArmFlashMs, 30);
 		expect(rig.gc.clip_arm_flash_on()).to_be_true();
+		expect(rig.gc.timer_repaints().grid).to_be_true(); // the step back off is still to come
+		rig.gc.tick(40'000 + (2 * GlobalControls::kClipArmFlashMs), GlobalControls::kClipArmFlashMs);
+		expect(rig.gc.clip_arm_flash_on()).to_be_false();
 		expect(rig.gc.timer_repaints().grid).to_be_false();
 	});
 
+	it("time: a clip's arming runs the flash while a clip is armed, and stops it with the phase off", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		currentSong = fixture.song;
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		deluge::base::notify::DirtySet arming;
+		arming.raise(deluge::base::notify::Dirty::ClipArming);
+
+		fixture.clip->armState = ArmState::ON_NORMAL;
+		rig.gc.on_model_changed(arming);
+		rig.gc.tick(50'000, 0);
+		expect(rig.gc.next_timer().has_value()).to_be_true();
+		// Armed, the flash goes on step after step.
+		rig.gc.tick(50'000 + GlobalControls::kClipArmFlashMs, GlobalControls::kClipArmFlashMs);
+		expect(rig.gc.clip_arm_flash_on()).to_be_true();
+		rig.gc.tick(50'000 + (2 * GlobalControls::kClipArmFlashMs), GlobalControls::kClipArmFlashMs);
+		expect(rig.gc.clip_arm_flash_on()).to_be_false();
+		expect(rig.gc.next_timer().has_value()).to_be_true();
+		rig.gc.tick(50'000 + (3 * GlobalControls::kClipArmFlashMs), GlobalControls::kClipArmFlashMs);
+		expect(rig.gc.clip_arm_flash_on()).to_be_true();
+
+		// A launch takes the arming: the flash stops at once, the phase off.
+		fixture.clip->armState = ArmState::OFF;
+		rig.gc.on_model_changed(arming);
+		rig.gc.tick(50'000 + (3 * GlobalControls::kClipArmFlashMs) + 1, 1);
+		expect(rig.gc.clip_arm_flash_on()).to_be_false();
+		expect(rig.gc.next_timer().has_value()).to_be_false();
+
+		// A fact that is not the arming leaves a running flash alone.
+		fixture.clip->armState = ArmState::ON_NORMAL;
+		rig.gc.on_model_changed(arming);
+		rig.gc.tick(51'000, 0);
+		deluge::base::notify::DirtySet other;
+		other.raise(deluge::base::notify::Dirty::Oled);
+		fixture.clip->armState = ArmState::OFF;
+		rig.gc.on_model_changed(other);
+		rig.gc.tick(51'001, 1);
+		expect(rig.gc.next_timer().has_value()).to_be_true();
+		rig.gc.flash_play_disable();
+	});
+
+	it("time: every write of a clip's arm state tells the flash, a pending overdub's included", _ {
+		static spec::SongFixture fixture = spec::make_synth_song();
+		currentSong = fixture.song;
+		GcRig rig;
+		rig.gc.set_model(&fixture.song->project);
+		fixture.clip->setArmState(ArmState::OFF);
+		(void)deluge::base::notify::dirty().drain();
+
+		// The overdub's arming is a write like any launch's: the fact it raises starts the flash.
+		fixture.clip->setArmState(ArmState::ON_NORMAL);
+		const deluge::base::notify::DirtySet armed = deluge::base::notify::dirty().drain();
+		expect(armed.has(deluge::base::notify::Dirty::ClipArming)).to_be_true();
+		rig.gc.on_model_changed(armed);
+		rig.gc.tick(60'000, 0);
+		expect(rig.gc.next_timer().has_value()).to_be_true();
+
+		// Writing the state it already holds changes nothing, and raises nothing.
+		fixture.clip->setArmState(ArmState::ON_NORMAL);
+		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::ClipArming)).to_be_false();
+
+		fixture.clip->setArmState(ArmState::OFF);
+		rig.gc.on_model_changed(deluge::base::notify::dirty().drain());
+		rig.gc.tick(60'001, 1);
+		expect(rig.gc.next_timer().has_value()).to_be_false();
+	});
+
 	it("time: blinks SYNC_SCALING on the shared normal phase, which the shell wakes for", _ {
-		// The blinking SYNC_SCALING LED (`View::setTimeBaseScaleLedState`, `blinkLed(SYNC_SCALING)`): declared on the phase every
-		// normal blink shares, whose toggles the shell wakes for (`shell::led_next_change`), so the service asks for
+		// The blinking SYNC_SCALING LED (main's `setTimeBaseScaleLedState`, `blinkLed(SYNC_SCALING)`): declared on the
+		// phase every normal blink shares, whose toggles the shell wakes for (`shell::led_next_change`), so the service asks for
 		// no timer of its own.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		currentSong = fixture.song;
@@ -1641,7 +1624,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		services::view_state().set_current_view(services::MenuView{});
 	});
 
-	it("on fakes: SAVE refuses while overdubs are pending, with legacy's own popup string, and opens nothing", _ {
+	it("on fakes: SAVE refuses while overdubs are pending, with the popup string, and opens nothing", _ {
 		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;

@@ -163,9 +163,7 @@ change, `note_activity` for controls it handled itself, and `set_screensaver_inh
 wake it, as in legacy.
 
 **`Notices`** drains `notify::notices()`: errors and text to `PopupScene`, console lines to
-`ConsoleScene`, the working animation to `WorkingScene`, notifications to `NotificationScene` -- or,
-with a `NotificationSink` installed, to legacy's own popup slot, so either queue consumer produces
-the same legacy call. Popup and banner share one slot and displace each other, as in legacy. Cancels
+`ConsoleScene`, the working animation to `WorkingScene`, notifications to `NotificationScene`. Popup and banner share one slot and displace each other, as in legacy. Cancels
 use `remove`, so a scene pushed above a popup survives it.
 
 ## The tick (`shell.h`)

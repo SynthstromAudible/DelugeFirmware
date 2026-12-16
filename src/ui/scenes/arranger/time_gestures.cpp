@@ -113,7 +113,7 @@ void ArrangerScene::show_zoom() const {
 	// The zoom as a note length a column, up until X is let go.
 	const music::NoteLengthName name = music::note_length_name(
 	    music::note_magnitude(r->navigation().x_zoom, model_->transport.input_tick_magnitude()), "-notes", true);
-	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .severity = base::notify::Notice::Severity::Warn};
+	base::notify::Notice n{.kind = base::notify::Notice::Kind::Text, .persistent = true};
 	const std::string_view text = name.view();
 	std::copy_n(text.data(), std::min(text.size(), sizeof(n.text) - 1), n.text);
 	(void)base::notify::notices().push(n);

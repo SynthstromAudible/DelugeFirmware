@@ -24,6 +24,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -39,7 +40,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -223,7 +223,7 @@ bool setupSampleChange(const char* first, const char* second, int32_t yDisplay) 
 	// clip view as root UI takes the whole process down.
 	changeRootUI(&sessionView);
 	currentSong->setCurrentClip(g_unClip);
-	view.setActiveModControllableTimelineCounter(g_unClip);
+	deluge::gui::shell_host::focus_knobs_on(g_unClip);
 
 	g_unClip->sampleHolder.filePath = first;
 	(void)g_unClip->sampleHolder.loadFile(false, false, true);

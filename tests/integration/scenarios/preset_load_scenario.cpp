@@ -25,6 +25,7 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "base/notify/notice_queue.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
@@ -48,7 +49,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
 #include "io/file.hpp"
@@ -1801,16 +1801,24 @@ std::vector<uint8_t> oledMainImage() {
 }
 
 /// Check pile-wrapped-twice made by turns: the third turn was made behind the pile's walk, and the landing on the
-/// in-song kit left the clip on the kit it had, its name on the OLED and no working notice left up.
+/// in-song kit left the clip on the kit it had, the screen naming it and no working notice left up.
 void checkNavWrapTurned(const std::string& name) {
 	const bool stayed = name == kNavWrapFrom && g_aqClip->output != g_navWrapOther;
 	// The notices the turn raised reach the display at the tick's drain, which may not have run yet.
 	drain_notifications();
-	const bool working = deluge::hid::display::OLED::isWorkingAnimationPresent();
-	// What the OLED shows, against what drawing the clip's own kit's name puts there.
+	const bool working = deluge::base::notify::working_up();
+	// The landing raised the output's change: a shell tick redraws the screen, which then stays as drawn, and the clip
+	// screen names the kit the clip stayed on, with no candidate of the walk left over.
+	auto& runtime = deluge::gui::ui::shellRuntime();
+	runtime.tick(runtime.nowMs(), getCurrentUI());
+	renderUIsForOled();
 	const std::vector<uint8_t> shown = oledMainImage();
-	view.displayOutputName(g_aqClip->output, false);
-	const bool nameShown = shown == oledMainImage();
+	renderUIsForOled();
+	const std::string screen_name{
+	    deluge::gui::shell_host::clip_screen().name(deluge::project::ClipAddress{.clip_id = g_aqClip->id()}).name};
+	const bool nameShown =
+	    shown == oledMainImage() && screen_name == kNavWrapFrom
+	    && deluge::gui::instrumentLoad.walk_candidate(static_cast<InstrumentClip*>(g_aqClip)) == nullptr;
 	printf("AQ-NAV-PILE turns=pile-wrapped-twice-turned before=%s name=%s want=%s third-behind-walk=%d oled-name=%d "
 	       "working=%d\n",
 	       g_aqNameBefore.c_str(), name.c_str(), kNavWrapFrom, g_navThirdBehindWalk ? 1 : 0, nameShown ? 1 : 0,

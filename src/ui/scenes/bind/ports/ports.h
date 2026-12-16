@@ -44,6 +44,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -66,6 +67,7 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
@@ -104,6 +106,7 @@ struct Ports {
 	PatternLoad* pattern_load{nullptr};           ///< the pattern loader, as the pattern load browser drives it
 	SongPreview* song_preview{nullptr};           ///< song preview pads, for the song browser
 	MidiFeedback* midi_feedback{nullptr};         ///< MIDI follow's feedback to a controller
+	PlayedAutomation* played_automation{nullptr}; ///< what played automation moved, shown
 	const Transport* transport{nullptr};          ///< the transport's state
 	TransportActions* transport_actions{nullptr}; ///< what the transport is asked to do
 	const Waveforms* waveforms{nullptr};          ///< the waveforms the scenes draw, by address
@@ -111,6 +114,7 @@ struct Ports {
 	Indicators* indicators{nullptr};              ///< the indicators a scene changes outside its frames
 	KnobHolds* knob_holds{nullptr};               ///< the gold knobs' encoders, as a centre holds them
 	ViewActions* view_actions{nullptr};           ///< the root view's actions
+	const ViewLeds* view_leds{nullptr};           ///< the root view's answers for its LEDs
 	RootViews* root_views{nullptr};               ///< what a root scene asks of the other root views and the menu
 	SessionMacros* macros{nullptr};               ///< the song's session macros
 	PerformanceParams* performance{nullptr};      ///< the song's FX params, as the performance view acts on them

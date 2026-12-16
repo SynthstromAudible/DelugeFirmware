@@ -16,6 +16,8 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/arranger_view.h"
 
 #include "base/divide.h"
@@ -24,8 +26,10 @@
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
+#include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -33,7 +37,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "gui/views/view.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
@@ -49,6 +52,7 @@
 #include "processing/audio_output.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/services/follow.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "util/pattern_load_open.h"
 
 #include <algorithm>
@@ -100,9 +104,8 @@ void pads_into_fade_store() {
 ///        arrangement, and an implode's fade ending on the scene's pads.
 void arranger_focus_regained() {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-	view.focusRegained();
 	if (!arranger_scene().held_instance()) {
-		view.setActiveModControllableTimelineCounter(currentSong);
+		deluge::gui::shell_host::focus_knobs_on(currentSong);
 	}
 	indicator_leds::setLedState(IndicatorLED::BACK, false);
 	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
@@ -145,7 +148,7 @@ void graphics_routine_following(bool follow) {
 		shown_tempo = tempo;
 	}
 	deluge::gui::shell_host::updateCompressorLeds();
-	view.potentiallyRenderAndSendVUMeter();
+	deluge::gui::ui::root_knobs::send_vu_meter_if_changed();
 	send_tick_squares(follow);
 	if (!arrangerIs(getCurrentUI()) || scene.holding_instance_alone()
 	    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
@@ -177,11 +180,14 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 		return;
 	}
 	if (output->type != OutputType::AUDIO) {
-		view.instrumentMidiLearnPadPressed(velocity != 0, static_cast<Instrument*>(output));
+		if (const std::optional<uint32_t> id = output->id()) {
+			deluge::gui::ui::sharedMidiLearn().thing_pressed(
+			    deluge::ui::scenes::services::LearnTarget::instrument_input(*id), velocity != 0);
+		}
 		return;
 	}
 	if (velocity != 0) {
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::context_menu::audioInputSelector.audioOutput = static_cast<AudioOutput*>(output);
 		deluge::gui::context_menu::audioInputSelector.setupAndCheckAvailability();
 		openUI(&deluge::gui::context_menu::audioInputSelector);
@@ -203,7 +209,8 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	if (held && held != before) {
 		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = deluge::gui::shell_host::output_for(*held)) {
-			view.displayOutputName(output);
+			deluge::gui::shell_host::blink_output_type(output->type, nullptr);
+			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 		}
 	}
 	else if (before && !held) {
@@ -267,6 +274,10 @@ void arrangerRowAuditionModeFollows(bool held) {
 
 bool arrangerRowAuditionModeHeld() {
 	return currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+}
+
+std::optional<deluge::project::TrackId> arrangerHeldTrack() {
+	return held_track_now();
 }
 
 void arrangerArmingModeFollows(bool arming) {
@@ -413,11 +424,11 @@ void arrangerPlaybackStartedWithScroll(int32_t x_scroll) {
 
 void arrangerExitSubModeWithoutAction() {
 	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		view.endKnobsStutter();
+		deluge::gui::shell_host::end_knobs_stutter();
 	}
 	arranger_scene().exit_sub_mode();
 	if (isUIModeActive(UI_MODE_MIDI_LEARN)) {
-		view.endMIDILearn();
+		deluge::gui::ui::sharedMidiLearn().end();
 	}
 }
 

@@ -9,6 +9,8 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -21,6 +23,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
@@ -38,7 +41,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -191,9 +193,14 @@ inline std::string legacy_leds() {
 	std::string out;
 	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
 		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
-		// the indicator on and off.
+		// the indicator on and off. AFFECT ENTIRE, SESSION and CLIP blink on the shell under every root view the knobs
+		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the frozen frames
+		// do not hold.
+		const bool view_led =
+		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
+		    && getCurrentUI() != &shellHostUI;
 		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255
-		                      || (g_digest_shell_blinks && button
+		                      || ((g_digest_shell_blinks || view_led) && button
 		                          && deluge::gui::ui::shellRuntime().shell().led_blinking(
 		                              static_cast<deluge::ui::widgets::core::LedId>(*button)));
 		if (indicator_leds::ledStates[static_cast<int32_t>(led)] || blinking) {
@@ -209,7 +216,8 @@ inline std::string legacy_leds() {
 		}
 	}
 	for (int32_t m = 0; m < 8; ++m) {
-		add(indicator_leds::modLed[m], std::format("m{}", m));
+		add(indicator_leds::modLed[m], std::format("m{}", m),
+		    static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + m));
 	}
 	return out;
 }
@@ -252,7 +260,7 @@ struct Rig {
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();
 		deluge::ui::scenes::spec::make_current(saved_song);
@@ -276,7 +284,7 @@ struct Rig {
 		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
-		view.setActiveModControllableTimelineCounter(f.song, false);
+		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
 	/// @brief @p old, a song this rig made and has replaced, freed as the app frees a replaced song: hundreds of cases
@@ -473,6 +481,8 @@ public:
 		(void)loads_.at(case_ms);
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
+		// The arm flash steps on each side's own ticks, which the two sides do not share: both show it at rest.
+		services_->controls->flash_play_disable();
 		shell_.boot();
 		shell_.tick(at_ms);
 		deluge::gui::shell_host::dispatchRootViewOpens();
@@ -595,6 +605,8 @@ public:
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// would hand it to the fresh scene (a tap into a clip, from a pad the last case let go).
 		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
+		// The scene side's services were the shared ones for its last case: the firmware reads its own.
+		deluge::gui::ui::installSharedServices(nullptr, nullptr, nullptr);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -603,7 +615,6 @@ public:
 		}
 		reset_legacy_leds();
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		uiTimerManager.unsetTimer(TimerName::MIDI_LEARN_FLASH);
 		currentUIMode = UI_MODE_NONE;
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -680,6 +691,8 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		auto& root = sessionView;
+		// The arm flash at rest, as the scene side shows it.
+		deluge::gui::ui::sharedGlobalControls().flash_play_disable();
 		if (session_is_root()) {
 			(void)root.timerCallback();
 		}

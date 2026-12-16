@@ -2,6 +2,7 @@
 /// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -9,7 +10,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/view.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +17,7 @@
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "util/note_editor_open.h"
+#include "util/notify.h"
 #include "util/sound_menu_open.h"
 
 namespace deluge::gui::shell_host {
@@ -31,7 +32,7 @@ void refresh_selection(Clip& clip, bool changed, bool send_midi_feedback) {
 	const bool affect_entire = static_cast<InstrumentClip&>(clip).affectEntire;
 	// With AFFECT ENTIRE on, the knobs control the whole kit, whichever row is selected.
 	if (!affect_entire && changed) {
-		view.setActiveModControllableTimelineCounter(&clip, send_midi_feedback);
+		deluge::gui::shell_host::focus_knobs_on(&clip, send_midi_feedback);
 	}
 	if (automation && !affect_entire && changed) {
 		// The automation overview lists the selected drum's params.
@@ -93,7 +94,7 @@ void apply_midi_drum_selections() {
 }
 
 void show_drum_name(Drum* drum) {
-	display->popupText(drum != nullptr ? drum->getDrumName().c_str() : "NONE");
+	own_note_popup(deluge::base::notify::notice_popup(drum != nullptr ? drum->getDrumName().c_str() : "NONE", 0, true));
 	// A MIDI or gate drum blinks its LED once
 	if (drum != nullptr && drum->type == DrumType::MIDI) {
 		indicator_leds::blinkLed(IndicatorLED::MIDI, 1, 1);

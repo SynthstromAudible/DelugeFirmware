@@ -3,13 +3,14 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
 #include "gui/ui/load/preset_load_queries.h"
+#include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -50,7 +51,6 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .availability = Availability::INSTRUMENT_UNUSED,
 		         .dirPath = getInstrumentFolder(request.outputType)};
 		return true;
-	case PresetConsumer::ViewChangeType:
 	case PresetConsumer::ViewChangeTypeMinder:
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType: {
@@ -149,7 +149,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		// on to the preset that replaced it.
 		const std::optional<uint32_t> defaultSynth =
 		    currentSong->blankPresetInstrument != nullptr ? currentSong->blankPresetInstrument->id() : std::nullopt;
-		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&view.knobFocus().owner);
+		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&deluge::gui::shell_host::knob_focus().owner);
 		const bool knobsOnDefault = knobs != nullptr && defaultSynth
 		                            && knobs->slot.kind == deluge::project::SlotAddress::Kind::OUTPUT
 		                            && knobs->slot.id == *defaultSynth;
@@ -157,7 +157,7 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 			break;
 		}
 		if (knobsOnDefault) {
-			view.setActiveModControllableTimelineCounter(acquired.instrument->getActiveClip());
+			deluge::gui::shell_host::focus_knobs_on(acquired.instrument->getActiveClip());
 		}
 		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
 		// starts on it does.
@@ -173,18 +173,16 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 	case PresetConsumer::ArrangerNavigate:
 		deluge::gui::shell_host::complete_track_preset(request, acquired);
 		break;
-	case PresetConsumer::ViewChangeType:
 	case PresetConsumer::ViewChangeTypeMinder:
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType:
-		// All four route through the same per-consumer completion changeOutputType()'s synchronous
-		// MIDI/CV arm also uses, so each caller's redraw/LED tail runs from exactly one place either
-		// way -- see View::completeChangeOutputTypeFor()'s doc.
-		(void)view.completeChangeOutputTypeFor(request.consumer, request.outputType, request.clip, request.doBlink,
-		                                       &acquired);
+		// The completion change_output_type's MIDI/CV arm runs too, so each caller's tail runs from one place.
+		(void)deluge::gui::shell_host::complete_change_output_type_for(request.consumer, request.outputType,
+		                                                               *request.clip, request.doBlink, &acquired);
 		break;
 	case PresetConsumer::ViewNavigateClipPreset:
-		view.completeNavigateThroughPresetsForInstrumentClip(request.offset, request.clip, request.doBlink, &acquired);
+		deluge::gui::shell_host::complete_navigate_presets_for_clip(request.offset, *request.clip, request.doBlink,
+		                                                            &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
 		deluge::gui::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);

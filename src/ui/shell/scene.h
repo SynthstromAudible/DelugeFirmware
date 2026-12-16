@@ -40,6 +40,13 @@ enum class SceneKind : uint8_t {
 	FirstApp = 16, ///< The first kind an application may register; application kinds run upwards.
 };
 
+/// @brief Whether @p kind is a scene the notices show (`Notices`): a popup, the banner, the console or the working
+///        animation.
+[[nodiscard]] constexpr bool is_notice_scene(SceneKind kind) {
+	return kind == SceneKind::Popup || kind == SceneKind::Notification || kind == SceneKind::Console
+	       || kind == SceneKind::Working;
+}
+
 /// @brief How many `SceneKind` values exist: the size of the registry and of the state-slot array.
 inline constexpr uint8_t kMaxSceneKinds = 48;
 /// @brief The deepest the scene stack can go.
@@ -576,6 +583,10 @@ public:
 	///
 	/// @return True to pass input through to the scene beneath; false (the default) to take it.
 	virtual bool input_transparent() const { return false; }
+	/// @brief Is this scene a popup in the panel's one popup slot (legacy's display has one: a popup, the notification
+	///        banner and the knob value popup each replace whichever held it)? `Notices` keeps only the newest stacked.
+	/// @return False (the default) for every other scene.
+	[[nodiscard]] virtual bool in_popup_slot() const { return false; }
 	/// @brief Does this scene's `f.select_pressed()` fire on Select's release rather than its press?
 	///
 	/// Legacy's sound editor acts on the release of a press nothing used up (`InputLowering::select_on_release`);

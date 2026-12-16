@@ -44,14 +44,14 @@ Error ConsequenceOverdubBegun::revert(TimeType time, ModelStack* modelStack) {
 		clip->stopAllNotesPlaying(&song); // MIDI-controlled auditioning, stuck notes
 		should_be_active_ = session.deletingClipWhichCouldBeAbandonedOverdub(clip);
 		clip->abortRecording();
-		clip->armState = ArmState::OFF;
+		clip->setArmState(ArmState::OFF);
 		if (clip->soloingInSessionMode) {
 			session.unsoloClip(clip);
 		}
 		return Error::NONE;
 	}
 	clip->activeIfNoSolo = false; // so it can be toggled on below
-	clip->armState = ArmState::OFF;
+	clip->setArmState(ArmState::OFF);
 	int32_t clipIndex = song.live.clips.session_clips.getIndexForClip(clip);
 	if (should_be_active_ && clipIndex >= 0
 	    && !(playbackHandler.playbackState && currentPlaybackMode == &arrangement)) {

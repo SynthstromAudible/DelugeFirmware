@@ -4,9 +4,9 @@
 /// @brief The song-building and transport helpers the learned-dispatch specs share: outputs with clips, a kit's rows,
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "gui/views/view.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -50,12 +50,12 @@ struct Transport {
 /// @brief The step-edit region [@p pos, @p pos + @p length) held on @p clip, for as long as it lives.
 struct HeldRegion {
 	HeldRegion(Clip& clip, uint32_t pos, uint32_t length) {
-		view.setActiveModControllableTimelineCounter(&clip, false);
-		view.setModRegion(pos, length);
+		deluge::gui::shell_host::focus_knobs_on(&clip, false);
+		deluge::gui::shell_host::set_mod_region(pos, length);
 	}
 	~HeldRegion() {
-		view.setModRegion();
-		view.releaseActiveModControllable();
+		deluge::gui::shell_host::set_mod_region();
+		deluge::gui::shell_host::release_knobs();
 	}
 	HeldRegion(const HeldRegion&) = delete;
 	HeldRegion& operator=(const HeldRegion&) = delete;

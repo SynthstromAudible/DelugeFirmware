@@ -83,10 +83,10 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	}
 
 	// `midi_learn` last. The four `View::buttonAction` arms it owns
-	// (`gui/views/view.cpp`) sit in the SAME `if`/`else if` chain as the arms `global_controls` owns, so their relative
-	// order is only observable if both could claim one event -- and `GlobalControls::view_button_action` answers
-	// `ViewArm::LearnOwns` for exactly those four, reporting them unhandled and suppressing its own
-	// tail for them. Last is what keeps that abstention live.
+	// (`origin/main:src/deluge/gui/views/view.cpp`) sit in the SAME `if`/`else if` chain as the arms `global_controls`
+	// owns, so their relative order is only observable if both could claim one event -- and
+	// `GlobalControls::view_button_action` answers `ViewArm::LearnOwns` for exactly those four, reporting them
+	// unhandled and suppressing its own tail for them. Last is what keeps that abstention live.
 	//
 	// It is also the order of a MIDI learn offer: the input-top scene (the menu, learning into its focused item) and
 	// then the song view's learn, as legacy's `SoundEditor` answers before `View` does.

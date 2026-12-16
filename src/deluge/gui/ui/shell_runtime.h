@@ -153,8 +153,8 @@ public:
 	/// @brief Run one shell tick for @p owner: the screensaver's legacy-side inhibitors, the acceleration clock, the
 	///        notice queue while @p owner is the current UI, then `Shell::tick`.
 	/// @param now_ms The clock now.
-	/// @param owner The `UI` whose notices the shell shows while it is the current UI (the guest), or null when the
-	///              legacy display shows them (a root view's tick, as under every legacy root view).
+	/// @param owner The `UI` ticking: the guest or a root view. The shell shows the notices while it is the current
+	///              UI; under a legacy UI over it they wait on the queue.
 	void tick(uint32_t now_ms, const ::UI* owner);
 	/// @brief Whether a tick is running now; a stack reset from inside one would pull the stack from under it.
 	[[nodiscard]] bool ticking() const { return ticking_; }
@@ -163,6 +163,22 @@ public:
 	///        sets it as it opens, and the guest keeps that scene across its own sessions only while that view is
 	///        still the root.
 	[[nodiscard]] const ::UI* rootHost() const { return root_host_; }
+	/// @brief Whether a root view's ticks draw the scenes the notices show (`Shell::set_draws_notice_popups`), and any
+	///        tick the notification banner (`Shell::set_draws_notification`); the guest's draw its other notices
+	///        always. A differential sets false: the legacy frames it compares drew a root view's popups and console,
+	///        and the banner, on a layer of their own, and it compares the popups apart from the frames.
+	void setRootNoticePopupsDrawn(bool drawn) { root_notice_popups_drawn_ = drawn; }
+	/// @brief Draw the notices' scenes as @p owner's frames do (`setRootNoticePopupsDrawn`): each tick, and as the
+	///        guest closes onto the root, whose frames follow before its next tick.
+	/// @param owner The guest or a root view.
+	void drawNoticePopupsFor(const ::UI* owner) {
+		shell_.set_draws_notice_popups(root_notice_popups_drawn_ || owner != root_host_);
+		shell_.set_draws_notification(root_notice_popups_drawn_);
+	}
+	/// @brief Show the notices while no UI is current (a song swap), as legacy's display kept showing its popups over
+	///        its last image: the shell draws only its notice scenes over the main panel's last frame
+	///        (`Shell::tick_notices`), and the frame goes straight to the panel.
+	void showNoticesWithNoUI();
 	/// @brief Record @p host as the root scene's root view, or null when none is.
 	/// @param host The root view.
 	void setRootHost(const ::UI* host) { root_host_ = host; }
@@ -272,6 +288,8 @@ private:
 	deluge::ui::shell::Shell shell_;
 	bool ticking_ = false;
 	const ::UI* root_host_ = nullptr;
+	/// `setRootNoticePopupsDrawn`.
+	bool root_notice_popups_drawn_ = true;
 };
 
 /// @brief The firmware's one shell runtime.

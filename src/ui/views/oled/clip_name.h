@@ -20,7 +20,7 @@ struct ClipNameScreen {
 	bool still = false;         ///< A clock runs: a name or line too wide stays at its start, as `main`'s do.
 };
 
-/// @brief `View::drawOutputNameFromDetails`' AUDIO arm with no blink: `output_name` with `name_empty` false (an
+/// @brief main's `View::drawOutputNameFromDetails`' AUDIO arm with no blink: `output_name` with `name_empty` false (an
 ///        unnamed audio output draws its type and an empty name, matching none of legacy's slot substitutions); then,
 ///        under a named output only, the clip's line 14 rows below the name, centred. A name or a line too wide for
 ///        the panel side-scrolls (legacy's side-scrollers 0 and 1), which reads the frame's clock and arms its gate.

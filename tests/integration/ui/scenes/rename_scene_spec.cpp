@@ -454,6 +454,40 @@ std::string interpolation_flash_lead_ms() {
 	return std::format("{}", static_cast<int32_t>(*at - deluge::gui::ui::shellRuntime().nowMs()));
 }
 
+/// @brief Whether CLIP blinks on the shell: the knobs declare it there (`ModKnobs::leds`), where legacy's view blinked
+///        it through the indicators' blinker.
+bool clip_blinks_on_shell() {
+	return deluge::gui::ui::shellRuntime().shell().led_blinking(
+	    static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::ButtonId::Clip));
+}
+
+/// @brief The normal-rate blink's state and the lead to its next flip, as `state@lead`: legacy's `ledBlinkState[0]` and
+///        `lead_ms(TimerName::LED_BLINK)`. While CLIP blinks on the shell they are read off the shell's phase as
+///        legacy's blinker would have run it here, where no UI timer fires: lit as it started, its first flip
+///        `kInitialFlashTime` after its last restart.
+std::string normal_blink() {
+	if (!clip_blinks_on_shell()) {
+		return std::format("{}@{}", indicator_leds::ledBlinkState[0] ? 1 : 0, lead_ms(TimerName::LED_BLINK));
+	}
+	const deluge::ui::widgets::core::BlinkPhase& phase =
+	    deluge::gui::ui::shellRuntime().shell().blink_phase(deluge::ui::widgets::core::BlinkRate::Normal);
+	return std::format(
+	    "{}@{}", phase.initially_on ? 1 : 0,
+	    static_cast<int32_t>(phase.origin_ms + kInitialFlashTime - deluge::gui::ui::shellRuntime().nowMs()));
+}
+
+/// @brief Whether the CLIP LED is lit now, as legacy's frames have it: a blink on the shell in its first phase, which
+///        is where legacy's blinker stays here.
+bool clip_lit() {
+	if (clip_blinks_on_shell()) {
+		return deluge::gui::ui::shellRuntime()
+		    .shell()
+		    .blink_phase(deluge::ui::widgets::core::BlinkRate::Normal)
+		    .initially_on;
+	}
+	return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CLIP_VIEW)];
+}
+
 /// @brief A MIDI clip's context for the CC rename over fake automation ports: clip 7, its MIDI owner, CC @p cc.
 struct CcPorts {
 	spec::FakeAutomationFacts facts;
@@ -522,18 +556,25 @@ std::string without_legacy_fields(std::string model) {
 	return model;
 }
 
-/// @brief The interpolation shortcut's next flash (`interp@`) as a case's frames compare it, in order: `run` while it
-///        flashes on the phase the view opened with (which each rig's open sets a few milliseconds apart), then its
-///        lead from the frame it started over at on, as the view's return from the rename restarts it.
-class InterpPhase {
+/// @brief A blink's lead to its next flip (`<field>...@lead`) as a case's frames compare it, in order: `run` while it
+///        runs on the phase the view opened with (which each rig's open sets a few milliseconds apart, and which the
+///        shell's millisecond clock and legacy's sample count round a millisecond apart once it is stale), then its
+///        lead from the frame it started over at on.
+class LeadPhase {
 public:
-	/// @return @p model with its `interp@` field so rewritten.
+	/// @param field The field's name with its leading space and `=` or `@` (` interp@`, ` blink=`).
+	explicit LeadPhase(std::string_view field) : field_(field) {}
+	/// @return @p model with the field's lead so rewritten.
 	std::string operator()(std::string model) {
-		const size_t at = model.find(" interp@");
+		const size_t at = model.find(field_);
 		if (at == std::string::npos) {
 			return model;
 		}
-		const size_t from = at + 8;
+		const size_t sign = model.find('@', at + 1);
+		if (sign == std::string::npos) {
+			return model;
+		}
+		const size_t from = sign + 1;
 		const size_t end = model.find(' ', from);
 		const std::string value = model.substr(from, end == std::string::npos ? std::string::npos : end - from);
 		if (value == "-") {
@@ -552,8 +593,18 @@ public:
 	}
 
 private:
+	std::string_view field_;
 	std::optional<int32_t> prev_;
 	bool restarted_ = false;
+};
+
+/// @brief The view's blink phases as a case's frames compare them (`LeadPhase`): the normal-rate LED blink, which CLIP
+///        runs on, and the interpolation shortcut's next flash, which the view's return from the rename restarts.
+struct ViewPhases {
+	LeadPhase blink{" blink="};
+	LeadPhase interp{" interp@"};
+	/// @return @p model with both leads so rewritten.
+	std::string operator()(std::string model) { return interp(blink(std::move(model))); }
 };
 
 /// @brief The automation view on a MIDI clip, live, CC 74 labelled first where the case says so; each frame's model
@@ -595,9 +646,8 @@ public:
 		}
 		// The phases the view's blinks run in: the normal-rate LED blink (its state and next flip), the interpolation
 		// shortcut's next flash on pad (0, 6), and the CLIP LED as that blink has it now.
-		out.model += std::format(" | blink={}@{} interp@{} clip={}", indicator_leds::ledBlinkState[0] ? 1 : 0,
-		                         lead_ms(TimerName::LED_BLINK), interpolation_flash_lead_ms(),
-		                         indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CLIP_VIEW)] ? 1 : 0);
+		out.model += std::format(" | blink={} interp@{} clip={}", normal_blink(), interpolation_flash_lead_ms(),
+		                         clip_lit() ? 1 : 0);
 		out.model = phase_(without_legacy_fields(std::move(out.model)));
 		return out;
 	}
@@ -605,7 +655,7 @@ public:
 private:
 	am::ShimSide side_;
 	bool labelled_;
-	InterpPhase phase_;
+	ViewPhases phase_;
 };
 
 /// @brief Where legacy's frozen frames are (`tests/golden/README.md`): recorded from the live `RenameMidiCCUI` over the
@@ -628,12 +678,12 @@ constexpr auto kLegacyRecorded = std::to_array<std::string_view>({
 });
 
 /// @brief The frozen frames for @p name, legacy's UI mode left out (`without_legacy_fields`) and the interpolation
-///        flash's phase read as `InterpPhase` reads it, or none when there is no such file or it does not decode.
+///        blinks' phases read as `ViewPhases` reads them, or none when there is no such file or it does not decode.
 std::optional<std::vector<diff::Frame>> frozen(std::string_view name) {
 	const std::optional<std::string> text = diff::read_file(oracle_dir() / diff::frozen_file_name(name));
 	std::optional<std::vector<diff::Frame>> frames = text ? diff::frozen_decode(*text) : std::nullopt;
 	if (frames) {
-		InterpPhase phase;
+		ViewPhases phase;
 		for (diff::Frame& frame : *frames) {
 			frame.model = phase(without_legacy_fields(std::move(frame.model)));
 		}
