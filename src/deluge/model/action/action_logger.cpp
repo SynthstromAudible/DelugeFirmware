@@ -50,6 +50,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
+#include <algorithm>
 #include <new>
 #include <string.h>
 
@@ -189,7 +190,10 @@ Action* ActionLogger::getNewAction(ActionType newActionType, ActionAddition addT
 		newAction->xZoomClip[BEFORE] = currentSong->xZoom[NAVIGATION_CLIP];
 
 		newAction->yScrollArranger[BEFORE] = currentSong->arrangementYScroll;
-		newAction->xScrollArranger[BEFORE] = currentSong->xScroll[NAVIGATION_ARRANGEMENT];
+		// An instance dragged left past the arrangement's start scrolls the arranger to before it until the pad is
+		// released, which scrolls back to the start (ArrangerView::setNoSubMode()). The scroll an undo or redo returns
+		// to is the one the arranger settles on, never before the start, where a pad would make an instance.
+		newAction->xScrollArranger[BEFORE] = std::max(currentSong->xScroll[NAVIGATION_ARRANGEMENT], int32_t{0});
 		newAction->xZoomArranger[BEFORE] = currentSong->xZoom[NAVIGATION_ARRANGEMENT];
 
 		newAction->modeNotes[BEFORE] = currentSong->key.modeNotes;
@@ -239,7 +243,7 @@ void ActionLogger::updateAction(Action* newAction) {
 	newAction->xZoomClip[AFTER] = currentSong->xZoom[NAVIGATION_CLIP];
 
 	newAction->yScrollArranger[AFTER] = currentSong->arrangementYScroll;
-	newAction->xScrollArranger[AFTER] = currentSong->xScroll[NAVIGATION_ARRANGEMENT];
+	newAction->xScrollArranger[AFTER] = std::max(currentSong->xScroll[NAVIGATION_ARRANGEMENT], int32_t{0});
 	newAction->xZoomArranger[AFTER] = currentSong->xZoom[NAVIGATION_ARRANGEMENT];
 
 	newAction->modeNotes[AFTER] = currentSong->key.modeNotes;
