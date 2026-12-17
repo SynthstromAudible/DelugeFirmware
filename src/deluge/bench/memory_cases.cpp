@@ -35,10 +35,23 @@ alignas(64) std::array<uint8_t, kBufferBytes> g_source{};
 alignas(64) std::array<uint8_t, kBufferBytes> g_dest{};
 
 constexpr std::size_t source_offset(Alignment a) {
-	return a == Alignment::ALIGNED ? 16 : 16 + 3;
+	return a == Alignment::MISALIGNED ? 16 + 3 : 16;
 }
 constexpr std::size_t dest_offset(Alignment a) {
-	return a == Alignment::ALIGNED ? 16 : 16 + 1;
+	return a == Alignment::MISALIGNED ? 16 + 1 : 16;
+}
+
+/// @brief Loads every cache line of the destination's @p bytes into L1 when @p A is RESIDENT: a load allocates the
+/// line, and the stores that follow hit it.
+template <Alignment A>
+void load_destination(std::size_t bytes) {
+	if constexpr (A == Alignment::RESIDENT) {
+		constexpr std::size_t kLineBytes = 32;
+		const volatile uint8_t* const dest = g_dest.data() + dest_offset(A);
+		for (std::size_t i = 0; i < bytes; i += kLineBytes) {
+			static_cast<void>(dest[i]);
+		}
+	}
 }
 
 void fill_source() {
@@ -52,6 +65,7 @@ void fill_source() {
 template <CopyRoutine Routine, std::size_t Bytes, Alignment A>
 void CopyCase<Routine, Bytes, A>::setup(std::size_t /*n*/) {
 	fill_source();
+	load_destination<A>(Bytes);
 }
 
 template <CopyRoutine Routine, std::size_t Bytes, Alignment A>
@@ -76,6 +90,7 @@ void OverlapCase<Routine, Bytes>::block(std::size_t n) {
 
 template <SetRoutine Routine, std::size_t Bytes, Alignment A>
 void SetCase<Routine, Bytes, A>::setup(std::size_t /*n*/) {
+	load_destination<A>(Bytes);
 }
 
 template <SetRoutine Routine, std::size_t Bytes, Alignment A>
@@ -122,6 +137,8 @@ DELUGE_MEMORY_SIZES(DELUGE_OVERLAP_CASES, std::memmove)
 template class CompareCase<std::strcmp, 8>;
 template class CompareCase<std::strcmp, 64>;
 template class CompareCase<std::strcmp, 256>;
+template class CopyCase<std::memcpy, 4096, Alignment::RESIDENT>;
+template class SetCase<std::memset, 4096, Alignment::RESIDENT>;
 
 #ifdef DELUGE_BENCH_MEMORY_CANDIDATES
 DELUGE_MEMORY_SIZES(DELUGE_COPY_CASES, bench_old_memcpy)
@@ -132,6 +149,8 @@ DELUGE_MEMORY_SIZES(DELUGE_SET_CASES, bench_newlib_memset)
 template class CompareCase<bench_old_strcmp, 8>;
 template class CompareCase<bench_old_strcmp, 64>;
 template class CompareCase<bench_old_strcmp, 256>;
+template class CopyCase<bench_old_memcpy, 4096, Alignment::RESIDENT>;
+template class SetCase<bench_old_memset, 4096, Alignment::RESIDENT>;
 #endif
 
 #undef DELUGE_OVERLAP_CASES

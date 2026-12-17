@@ -25,7 +25,10 @@
 /// @details A case's block(n) makes n calls, so its cycles per sample are cycles per call. Every call takes its
 /// pointers and its size through an empty `asm`, so the compiler can neither expand it inline nor fold it: each is a
 /// real call to the routine the case names. The buffers are SRAM, and each case works on the same bytes every call, so
-/// it times the routine with its data in the L1 cache.
+/// it times the routine with its data in the L1 cache. Except where the destination is RESIDENT, it is not certain to
+/// be: a store that misses the A9's L1 does not bring the line in, but goes out to the L2 and stalls the core. Which
+/// destination lines an earlier load happened to leave in L1 depends on the image's layout and on the cases before, and
+/// a 4 KB memset measured 665 or 1779 cycles for that alone. RESIDENT cases time the routine with every line a hit.
 ///
 /// The routines: the C library's, whichever runtimes the image links (case names `<routine>_lib_…`), and, in a memory
 /// bench image, the candidates in bench/candidates/: the Arm optimized-routines memset, memcpy and strcmp and the NEON
@@ -44,13 +47,14 @@ using CompareRoutine = int (*)(const char* a, const char* b);
 enum class Alignment : uint8_t {
 	ALIGNED,    ///< Both at 16.
 	MISALIGNED, ///< The source at 16 + 3, the destination at 16 + 1: neither word-aligned, nor aligned to each other.
+	RESIDENT,   ///< As ALIGNED, with every line of the destination loaded into L1 before the warm-up.
 };
 
 /// @brief `Routine(dst, src, Bytes)` between the two buffers, at @p A.
 template <CopyRoutine Routine, std::size_t Bytes, Alignment A>
 class CopyCase {
 public:
-	void setup(std::size_t n); ///< Fills the source.
+	void setup(std::size_t n); ///< Fills the source; loads the destination when @p A is RESIDENT.
 	void block(std::size_t n); ///< n calls.
 };
 
@@ -67,7 +71,7 @@ public:
 template <SetRoutine Routine, std::size_t Bytes, Alignment A>
 class SetCase {
 public:
-	void setup(std::size_t n); ///< Nothing to fill.
+	void setup(std::size_t n); ///< Loads the destination when @p A is RESIDENT.
 	void block(std::size_t n); ///< n calls.
 };
 
