@@ -104,7 +104,7 @@ struct OracleOwner : public ParamCollection {
 	void deleteAllAutomation(ModelStackWithParamCollection*) override {}
 	AutoParam* findAutoParam(int32_t) override { return nullptr; }
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId*, bool) override { return nullptr; }
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::None; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::None; }
 };
 
 ParamCollectionSummary g_oracleSummary{};

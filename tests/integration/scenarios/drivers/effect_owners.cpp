@@ -34,6 +34,7 @@
 #include "util/functions.h"
 
 #include "model/mod_controllable/filters/filter_config.h"
+#include "support/current_song.h"
 #include <cstdio>
 #include <new>
 #include <span>
@@ -195,7 +196,7 @@ int effect_owners_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	currentSong = song;
+	deluge::test::make_current(song);
 
 	ParamManagerForTimeline synthParams;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams);

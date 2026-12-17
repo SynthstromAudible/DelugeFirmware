@@ -19,6 +19,8 @@
 
 #include "model/topology/topology_generation.h"
 
+#include <source_location>
+
 class Song;
 
 namespace deluge::project {
@@ -43,8 +45,8 @@ namespace deluge::bridge {
 void refresh_topology(::Song& song);
 
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
-inline void mark_topology_dirty() noexcept {
-	model::note_topology_change();
+inline void mark_topology_dirty(std::source_location where = std::source_location::current()) noexcept {
+	model::note_topology_change(where);
 }
 
 /// @brief [task] At a publish point: refreshes @p song's topology when a change was noted since the last refresh, then
@@ -53,6 +55,17 @@ inline void mark_topology_dirty() noexcept {
 ///        never published.
 /// @param song The song to refresh.
 void refresh_topology_if_dirty(::Song& song);
+
+/// @brief [interaction] At the end of a write to the current song's lists (RecordOperation): refreshes the records
+///        and rebases the lanes when a change was noted, and publishes the snapshot, before the render resumes.
+/// @param song The current song.
+void publish_topology_at_operation_end(::Song& song);
+
+/// @brief [interaction] Before a swap makes @p song current: refreshes its records and publishes its snapshot and
+///        table into the incoming slots, so the render reads them from the swap's first block on.
+/// @param song The song a swap is about to make current.
+/// @return Whether both were published; on no room the swap's song has no snapshot until the next publish point.
+bool publish_incoming(::Song& song) noexcept;
 
 /// @brief [task] refresh_topology_if_dirty for the current song, if there is one.
 void refresh_topology_if_dirty();

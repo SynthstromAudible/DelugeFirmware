@@ -16,6 +16,7 @@
  */
 
 #include "processing/players/published_source.h"
+#include "memory/heaps.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
@@ -29,10 +30,17 @@ project::LaneView PublishedSource::lane(int32_t key) const {
 }
 
 int32_t PublishedSource::base(int32_t key) const {
-	if (const modulation::LaneSnapshot* published = collection_->published()) {
+	const modulation::LaneSnapshot* published = collection_->published();
+	if (published != nullptr) {
 		if (const std::optional<int32_t> value = published->base_value(key)) {
 			return *value;
 		}
+	}
+	if (memory::onRenderTier()) {
+		if (published == nullptr) {
+			modulation::noteRenderUnpublishedRead(); // a collection not yet published: the render reads no model
+		}
+		return 0;
 	}
 	if (const project::DocAutoParam* lane = collection_->findDocParamForKey(key)) {
 		return project::base_value(collection_->baselineOf(key), *lane, collection_->paramRange());
@@ -42,10 +50,6 @@ int32_t PublishedSource::base(int32_t key) const {
 
 project::ParamRange PublishedSource::range() const {
 	return collection_->paramRange();
-}
-
-bool PublishedSource::reads_model() const {
-	return modulation::snapshotToPlay(*collection_) == nullptr;
 }
 
 const modulation::LaneSnapshot* PublishedSource::snapshot() const {

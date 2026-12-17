@@ -168,8 +168,9 @@ public:
 	/// @param id A clip's id.
 	void note_clip_id(ClipId id);
 
-	/// @brief Takes @p other's tracks, clip lists and clips. This topology keeps minting above every instance, note row
-	///        and clip id it has held, @p other's included.
+	/// @brief Takes @p other's tracks, clip lists and clips; a track of @p other's equal to the one this topology holds
+	///        keeps the version held. This topology keeps minting above every instance, note row and clip id it has
+	///        held, @p other's included.
 	/// @param other The lists to take.
 	void assign_lists(Topology&& other);
 

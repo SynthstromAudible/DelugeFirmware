@@ -49,6 +49,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_target_tables_reference.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 #include "support/main_numbering.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
@@ -627,7 +628,7 @@ void checkKnobs(Checker& check) {
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
 	Song* previous = currentSong;
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline synthParams;
 	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams));
 	auto sound = [&](const char* name, Table table) {
@@ -650,7 +651,7 @@ void checkKnobs(Checker& check) {
 	}
 	synth->setupAsSample(&synthParams);
 	sound("sound knobs, sample", Table::SOUND_KNOBS_SAMPLE);
-	currentSong = previous;
+	deluge::test::make_current(previous);
 
 	checkChainKnobs(check);
 }

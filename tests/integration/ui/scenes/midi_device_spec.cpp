@@ -87,6 +87,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -130,7 +131,7 @@ spec::OracleTable& table() {
 
 /// @brief Point the app's current song at the fixture's, as a booted app's is while the page is open.
 void install_song(Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 }
 
 /// @brief The frozen values of (@p path, @p column) as a list, or one entry saying where a miss was looked for.
@@ -432,7 +433,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		// is the cable takes its default in every clip.
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		InstrumentClip* synth_clip = spec::detail::make_session_clip(f.song);
 		ParamManagerForTimeline params;
@@ -467,7 +468,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 		expect(recorded(deluge::project::OwnerId::instrument(*synth->id()), *synth_clip)).to_equal(std::optional{want});
 		expect(recorded(deluge::project::OwnerId::drum(*drum->id()), *f.clip)).to_equal(std::optional{want});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("writes each of the four per-device clock/relative/thru toggles to its own field, and only it", _ {

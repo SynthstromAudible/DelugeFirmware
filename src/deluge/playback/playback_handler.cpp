@@ -107,6 +107,7 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
 
 PlaybackHandler playbackHandler{};
 
@@ -1606,12 +1607,15 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	AudioEngine::killAllVoices(true);
 	Song* const outgoing = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
-	currentSong = preLoadedSong;
+	{
+		AudioExcludedSection section; // the render's song and its snapshot change together
+		currentSong = preLoadedSong;
+		deluge::model::promote_incoming(*currentSong);
+	}
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
 	// acts on it.
 	deluge::markSongChanged();
-	deluge::bridge::mark_topology_dirty();
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;
 	preLoadedSongIsComplete.store(false, std::memory_order_release);

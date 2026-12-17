@@ -60,6 +60,7 @@
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <array>
 #include <charconv>
@@ -112,7 +113,7 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }
@@ -1230,7 +1231,7 @@ int engine_settings_run(int argc, char** argv, Io driverIo) {
 	}
 
 	const OutputType type = kind == "KIT" ? OutputType::KIT : OutputType::SYNTH;
-	currentSong = freshSong();
+	deluge::test::make_current(freshSong());
 	Instrument* first = loadPreset(bytes, deluge::storage::formatOfPath(argv[1]), type, *currentSong);
 	if (first == nullptr) {
 		std::fprintf(io.err, "LOADFAIL\n");

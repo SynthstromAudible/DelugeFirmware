@@ -39,6 +39,7 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include "definitions_cxx.hpp"
@@ -89,10 +90,10 @@ struct Rig {
 		zoned->midiInput.channelOrZone = MIDI_CHANNEL_MPE_LOWER_ZONE;
 		plain->midiInput.cable = &a;
 		plain->midiInput.channelOrZone = 5;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		deluge::test::midi_settings::saved_now();
 	}
-	~Rig() { currentSong = saved_song; }
+	~Rig() { deluge::test::make_current(saved_song); }
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 

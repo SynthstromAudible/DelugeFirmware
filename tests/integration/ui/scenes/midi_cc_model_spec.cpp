@@ -62,6 +62,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/current_song.h"
 #include "support/lane_values.h"
 #include "support/spec_main.h"
 
@@ -173,7 +174,7 @@ struct KnobRig {
 	InstrumentClip* arranged = nullptr;
 
 	explicit KnobRig(int32_t cc) {
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		second = spec::detail::make_session_clip(f.song);
 		{
 			ParamManagerForTimeline params;
@@ -489,14 +490,14 @@ describe midi_cc_model(
 	    it(
 	        "loads a pre-V2.0 MIDI song and saves its CC lane fixed, as the fix-up in the clip read did", _ {
 		        Song* song = spec::load_song(kPreV2MidiSong);
-		        currentSong = song;
+		        deluge::test::make_current(song);
 		        std::vector<char> buffer(1 << 20);
 		        const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
 		        expect(length).to_be_greater_than(0L);
 		        const std::string text(buffer.data(), length > 0 ? static_cast<size_t>(length) : 0);
 		        // The save holds the lane as offsets from the track's CC baseline: read back, it plays the steps
 		        Song* again = spec::load_song(text, deluge::storage::DocumentFormat::JSON);
-		        currentSong = again;
+		        deluge::test::make_current(again);
 		        const auto values = [](const deluge::project::DocAutoParam& lane) {
 			        std::vector<int32_t> out;
 			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
@@ -517,7 +518,7 @@ describe midi_cc_model(
 			        }
 		        }
 		        expect(read).to_equal(values(deluge::project::decode_automation(kPreV2SavedLane, 384).value()));
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
 	        });
     });
 

@@ -131,6 +131,7 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 
@@ -555,7 +556,7 @@ std::vector<std::string> indicator_disagreements(KnobRig& rig, Song* song, const
                                                  const std::function<void(DirectCtx&)>& after_modes = {},
                                                  const knob_recorded::KnobIndicatorStep& after_recorded = {}) {
 	std::vector<std::string> found;
-	currentSong = song;
+	deluge::test::make_current(song);
 	const auto compare = [&](const std::string& at, const knob_recorded::KnobIndicatorStep& want) {
 		deluge::ui::widgets::core::LedFrame frame;
 		rig.knobs.leds(frame);
@@ -765,7 +766,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		constexpr int32_t kDelayMode = 3;
 		const auto centred_rig = [](KnobRig& rig, spec::SongFixture& f) {
 			seed_params(f.clip->paramManager, 0);
-			currentSong = f.song;
+			deluge::test::make_current(f.song);
 			rig.set_song(f.song);
 			rig.set_target_with_timeline(f.clip, false);
 			rig.knobs.set_mod_region();
@@ -906,7 +907,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// (`PatchedParamSet::shouldParamIndicateMiddleValue`), so a turn that lands on the centre blinks.
 		seed_params(clip->paramManager, 0);
 		constexpr int32_t kDelayMode = 3;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 
 		// Centre the lower knob, then the upper one, the four turns a few milliseconds apart: well inside one blink.
 		KnobRig rig;
@@ -937,14 +938,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				expect(static_cast<int>(port->levels[seg])).to_equal(static_cast<int>(kRecordedBlink[seg]));
 			}
 		}
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("writes a kit row's knob as the recorded View::modEncoderAction turn does", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		AudioEngine::audioSampleTimer = 0;
 		spec::SongFixture f = spec::make_kit_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
@@ -966,13 +967,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			// Recorded from `View::modEncoderAction` on a kit row, the same turn.
 			expect(sole_change(before, after)).to_equal("11=167772160");
 		}
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("keeps a kit chain's stutter through its reverb button, and ends it on another, as main's kit chain does", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_kit_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		f.clip->affectEntire = true;
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -990,7 +991,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
 		rig.knobs.mod_button_action(3, false);
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("writes an audio track's knob as the recorded View::modEncoderAction turn does", _ {
@@ -1000,7 +1001,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		seed_params(song.clip->paramManager, 0);
 		const std::vector<int32_t> before = param_snapshot(song.clip->paramManager);
 
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		KnobRig rig;
 		rig.set_song(song.song);
 		rig.set_target_with_timeline(song.clip, false);
@@ -1011,7 +1012,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const std::vector<int32_t> after = param_snapshot(song.clip->paramManager);
 		// Recorded from `View::modEncoderAction` on an audio clip, the same turn: main's pan at index 31, here 15.
 		expect(sole_change(before, after)).to_equal("15=167772160");
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("turns the song's compressor as the recorded View turn does, its view pushed in and cycled", _ {
@@ -1027,7 +1028,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// The compressor button, its upper knob pushed in to edit the compressor, the lower pushed twice to reach the
 		// release, then the lower turned.
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		song.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(deluge::project::SongAddress{}, 4);
 		KnobRig rig;
@@ -1052,13 +1053,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		if (recorded != nullptr) {
 			expect(recorded->compressor.release.raw()).to_equal(167772160);
 		}
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("does nothing on a CV track, whose knobs have no modes, as the recorded view does", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_cv_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -1068,14 +1069,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const Result r = rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
 		expect(r.handled).to_be_true();
 		expect(r.actions.size()).to_equal(size_t(0));
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("turns an arranger row with no clip from its backed-up value, as the recorded view does", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		AudioEngine::audioSampleTimer = 0;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		const auto row = [&](const char* name) {
 			ParamManagerForTimeline params;
 			auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
@@ -1104,14 +1105,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const std::vector<int32_t> port_after = param_snapshot(*port_params);
 		// Recorded from `View::modEncoderAction` on an arranger row with no clip: the turn from its backed-up value.
 		expect(sole_change(port_before, port_after)).to_equal("11=436207616");
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("marks the instrument edited where the recorded view's turn and push do, and only there", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		AudioEngine::audioSampleTimer = 0;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -1142,13 +1143,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		synth->editedByUser = false;
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 3), c.ctx);
 		expect(synth->editedByUser).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("leaves a MIDI knob's CC choice unentered outside a clip minder, so the next mod button is taken", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_midi_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -1161,13 +1162,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.mod_button_action(3, true);
 		rig.knobs.mod_button_action(3, false);
 		expect(rig.knobs.mode()).to_equal(3);
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("repaints every pad when a synth's note tails change with a turn", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* sound = static_cast<SoundInstrument*>(f.instrument);
 		// `modKnobModeFor(..., 2)` puts the knobs on the third mod button, whose lower knob is envelope 1's release;
 		// with sustain at its minimum, tails hold only while the decay is above the release.
@@ -1232,12 +1233,12 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(tails()).to_be_false();
 		expect(deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy).has(deluge::base::notify::Dirty::GridMain))
 		    .to_be_false();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("reads a synth's note tails from the clip a turn is in, not the clip its synth plays", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		InstrumentClip* other = spec::detail::make_session_clip(f.song);
 		ParamManagerForTimeline params;
@@ -1274,7 +1275,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(facts.allows_note_tails(slot, deluge::project::ClipAddress{f.clip->id()})).to_be_true();
 		expect(facts.allows_note_tails(slot, deluge::project::ClipAddress{other->id()})).to_be_false();
 		expect(facts.allows_note_tails(slot, std::nullopt)).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("leaves a MIDI CC select running when a mod button is pressed, and ends it on the release", _ {
@@ -1282,7 +1283,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView()); // the select starts only from a clip minder
 		spec::SongFixture f = spec::make_midi_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -1305,7 +1306,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(currentUIMode).to_equal(UI_MODE_NONE);
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("selects the CC its track's record names for the knob and mode, and ends on a release", _ {
@@ -1313,7 +1314,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView());
 		spec::SongFixture f = spec::make_midi_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
 		// The record names the CC; the engine's assignment agrees with it for every knob of every mode.
 		(void)deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*instrument->id()}, 1,
@@ -1341,7 +1342,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(sink.midi_cc_select(focus, 1, false)).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_HORIZONTAL_SCROLL);
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("draws the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
@@ -1364,7 +1365,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// One song per lane, with only that lane automated: a lane read in place of another reads no automation.
 		for (size_t automated = 0; automated < std::size(lanes); automated++) {
 			spec::SongFixture f = spec::make_midi_song();
-			currentSong = f.song;
+			deluge::test::make_current(f.song);
 			f.song->setCurrentClip(f.clip);
 			auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
 			for (const Lane& lane : lanes) {
@@ -1399,7 +1400,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			}
 		}
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("draws a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
@@ -1408,7 +1409,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		setRootUILowLevel(&instrumentClipRootView());
 		using Cc = deluge::project::ModKnobCc;
 		spec::SongFixture f = spec::make_midi_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		f.song->setCurrentClip(f.clip);
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
 		const deluge::project::TrackAddress track{*instrument->id()};
@@ -1440,7 +1441,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(sink.midi_cc_select(elsewhere, 0, true)).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_NONE);
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("ends a MIDI CC choice on its knob's release with LEARN held, or with another mode held over it", _ {
@@ -1449,7 +1450,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView());
 		spec::SongFixture f = spec::make_midi_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		{
 			KnobRig rig;
 			rig.set_song(f.song);
@@ -1469,7 +1470,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(sink.midi_cc_select(focus, 1, false)).to_be_false();
 		expect(currentUIMode).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
 		currentUIMode = UI_MODE_NONE;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("records a stutter-rate turn while recording, as it does any param's", _ {
@@ -1516,13 +1517,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		AudioEngine::audioSampleTimer = 0;
 		spec::SongFixture f = spec::make_kit_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		expect(row).not_().to_be_null("the drum's note row");
 		if (row == nullptr) {
-			currentSong = nullptr;
+			deluge::test::make_current(nullptr);
 			return;
 		}
 		f.clip->affectEntire = false;
@@ -1548,14 +1549,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(std::tuple{undid, undone, redid, rate()}).to_equal(std::tuple{true, before, true, turned});
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("records a drum's stutter-rate turn while recording", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		AudioEngine::audioSampleTimer = 0;
 		spec::SongFixture f = spec::make_kit_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = false;
@@ -1609,7 +1610,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		f.song->setCurrentClip(nullptr);
 		nullifyUIs();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("writes a region turn as a region in the record", _ {
@@ -1692,7 +1693,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("deletes the knob's automation on a shift+push, as one undo step", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*f.instrument->id()}, 0); // lower knob: pan
 		const deluge::project::ParamAddress pan{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
@@ -1730,7 +1731,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("shows neither a turn nor a delete the app refuses as done", _ {
@@ -1742,7 +1743,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.set_target_with_timeline(f.clip, false);
 		const std::vector<int32_t> before = param_snapshot(f.clip->paramManager);
 		Song* const saved = currentSong;
-		currentSong = nullptr; // the app's sink takes nothing for a song it does not play
+		deluge::test::make_current(nullptr); // the app's sink takes nothing for a song it does not play
 		DirectCtx plain{1000};
 		const Result turned = rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 5), plain.ctx);
 		struct ShiftCtx {
@@ -1756,7 +1757,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.button = ButtonId::ModEnc1;
 		push.on = true;
 		const Result deleted = rig.knobs.handle(push, shifted.ctx);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 		expect(turned.handled).to_be_true();
 		expect(turned.actions.size()).to_equal(size_t(0)); // no popup, no repaint
 		expect(deleted.actions.size()).to_equal(size_t(0)); // no "automation deleted"
@@ -1767,7 +1768,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*synth->id()}, 1); // upper knob: LPF frequency
 		// The clip the arrangement records into: the synth's active clip, recording from the session clip.
@@ -1819,7 +1820,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		expect(value_at(lpf_on(*recording))).not_().to_equal(recording_before);
 		expect(value_at(lpf_on(*f.clip))).to_equal(session_before);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("takes the non-existent-param arm without writing anything, as the recorded view does", _ {
@@ -2281,13 +2282,13 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// 6. A CV track in its clip: its knobs have an empty layout, yet it is a clip context, as legacy's is.
 		spec::SongFixture cv = spec::make_cv_song();
-		currentSong = cv.song;
+		deluge::test::make_current(cv.song);
 		rig.set_song(cv.song);
 		rig.set_target_with_timeline(cv.clip, false);
 		expect(std::holds_alternative<deluge::ui::scenes::bind::NoControlsFocus>(rig.knobs.focus().owner)).to_be_true();
 		expect(deluge::ui::scenes::services::is_clip_context(rig.knobs.focus())).to_equal(true);
 		deluge::gui::shell_host::release_knobs();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	context("a CV track's empty layout", _ {
@@ -2296,12 +2297,12 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			spec::SongFixture f = spec::make_cv_song();
 			KnobRig rig;
 			CvRig() {
-				currentSong = f.song;
+				deluge::test::make_current(f.song);
 				rig.set_song(f.song);
 				(void)rig.stack.push({SceneKind::FirstApp});
 				rig.set_target_with_timeline(f.clip, false);
 			}
-			~CvRig() { currentSong = nullptr; }
+			~CvRig() { deluge::test::make_current(nullptr); }
 		};
 
 		it("sends no MIDI-follow CC for a CV clip, where a synth's focus sends", _ {
@@ -2316,7 +2317,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			AudioEngine::audioSampleTimer = 987654;
 
 			const auto sent = [&](spec::SongFixture& f, bool region) {
-				currentSong = f.song;
+				deluge::test::make_current(f.song);
 				f.song->setCurrentClip(f.clip);
 				KnobRig rig;
 				rig.set_song(f.song);
@@ -2327,7 +2328,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 					rig.knobs.set_mod_region(96, 48);
 				}
 				const size_t count = stamped_ccs();
-				currentSong = nullptr;
+				deluge::test::make_current(nullptr);
 				return count;
 			};
 			spec::SongFixture synth = spec::make_synth_song();
@@ -2480,7 +2481,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("a mod button changes the knob owner's mode in its record: a track's and the song's", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -2501,7 +2502,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("a push cycles the filter knob and the record's view and controls follow", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -2537,7 +2538,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(push, plain.ctx);
 		expect(before).to_equal(uint8_t{0});                                  // low-pass
 		expect(f.song->project.master_effects.get()->filter_type).to_equal(uint8_t{1}); // high-pass
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("declares the eight mod LEDs exactly as View::setModLedStates writes them, in every mode", _ {
@@ -2549,7 +2550,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2584,7 +2585,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				}
 			}
 		}
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("declares AFFECT ENTIRE, CLIP and SESSION by where the knobs point, from the root view's answers, and sets them "
@@ -2617,7 +2618,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			return "undeclared";
 		};
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		FakeViewLeds leds;
 		deluge::ui::scenes::bind::Ports ports = deluge::gui::shell_host::host_ports();
 		ports.view_leds = &leds;
@@ -2674,7 +2675,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		leds.f.clip_shows_automation = false; // nothing of theirs blinks: no phase to start over
 		rig.knobs.on_model_changed(view_leds_changed);
 		expect(frame_of().restart_requested(BlinkRate::Normal).has_value()).to_be_false();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("blinks the volume mod LED when the VU meter is on, and only in the song context", _ {
@@ -2689,7 +2690,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// `itsTheSong` requires the knobs to point at a *song*, and a song's mod-knob mode lives in its record
 		// (`project.mod_knob_mode`).
 		spec::SongFixture pf = spec::make_synth_song();
-		currentSong = pf.song;
+		deluge::test::make_current(pf.song);
 		pf.song->persistentView.affectEntire = true; // so the SONG resolves a mod controllable (`Song::getActiveModOwner` in `song/song.cpp`)
 
 		KnobRig rig;
@@ -2718,7 +2719,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(rig.knobs.display_vu_meter()).to_be_true();
 		{
 			deluge::ui::widgets::core::LedFrame frame;
-			currentSong = pf.song;
+			deluge::test::make_current(pf.song);
 			rig.knobs.leds(frame);
 			const ModLed port = port_mod_led(frame, 0).value();
 			expect(port.blinking).to_be_true();
@@ -2732,27 +2733,27 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 		// Point the knobs at a CLIP instead: same meter flag, but `itsTheSong` is false, so the
 		// blink arm's first clause fails and the LED is merely on.
-		currentSong = pf.song;
+		deluge::test::make_current(pf.song);
 		rig.set_target_with_timeline(pf.clip, false);
 		expect(deluge::ui::scenes::services::is_clip_context(rig.knobs.focus())).to_be_true();
 		// The clip's `SoundInstrument` carries its own mod-knob mode, which is not the song's, so
 		// select button 0 on it. It was not already selected, so this is a plain selection and the
 		// meter flag -- the thing under test -- is untouched.
-		currentSong = pf.song;
+		deluge::test::make_current(pf.song);
 		rig.knobs.mod_button_action(0, true);
-		currentSong = pf.song;
+		deluge::test::make_current(pf.song);
 		rig.knobs.mod_button_action(0, false);
 		expect(rig.knobs.mode()).to_equal(0);
 		expect(rig.knobs.display_vu_meter()).to_be_true();
 		{
 			deluge::ui::widgets::core::LedFrame frame;
-			currentSong = pf.song;
+			deluge::test::make_current(pf.song);
 			rig.knobs.leds(frame);
 			const ModLed port = port_mod_led(frame, 0).value();
 			expect(port.lit).to_be_true();
 			expect(port.blinking).to_be_false(); // `itsTheSong` is false, so the blink arm cannot fire
 		}
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("turns every mod LED off in the automation editor, and declares no indicator there", _ {
@@ -2765,7 +2766,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -2805,7 +2806,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_view_state(state);
 		rig.knobs.mod_button_action(0, true);
 		expect(rig.knobs.mode()).to_equal(0);
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("levels both knob indicators exactly as the recorded View::setKnobIndicatorLevel does", _ {
@@ -2820,7 +2821,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -2830,7 +2831,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const auto found = indicator_disagreements(rig, f.song, "synth", knob_recorded::kSynth);
 		report_indicators(found);
 		expect(found.empty()).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("levels a kit row's, a kit's chain's and an audio track's indicators as the recorded view does", _ {
@@ -2838,7 +2839,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		std::vector<std::string> found;
 		{
 			spec::SongFixture kit = spec::make_kit_song();
-			currentSong = kit.song;
+			deluge::test::make_current(kit.song);
 			SoundDrum* drum = spec::add_drum<SoundDrum>(kit);
 			static_cast<Kit*>(kit.instrument)->select_drum(drum);
 			kit.clip->affectEntire = false;
@@ -2852,7 +2853,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		{
 			spec::SongFixture kit = spec::make_kit_song();
 			kit.clip->affectEntire = true;
-			currentSong = kit.song;
+			deluge::test::make_current(kit.song);
 			KnobRig rig;
 			expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 			rig.set_song(kit.song);
@@ -2862,7 +2863,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		{
 			spec::AudioSongFixture audio = spec::make_audio_clip_song();
-			currentSong = audio.song;
+			deluge::test::make_current(audio.song);
 			KnobRig rig;
 			expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 			rig.set_song(audio.song);
@@ -2872,14 +2873,14 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		report_indicators(found);
 		expect(found.empty()).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("levels the song's indicators as the recorded view does, its compressor view pushed in", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture song = spec::make_synth_song();
 		song.song->persistentView.affectEntire = true;
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		KnobRig rig;
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 		rig.set_song(song.song);
@@ -2898,7 +2899,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}, knob_recorded::kSongCompressor);
 		report_indicators(found);
 		expect(found.empty()).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("levels a MIDI track's indicators as the recorded view does, its CCs unassigned and assigned", _ {
@@ -2907,7 +2908,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		for (const bool assigned : {false, true}) {
 			spec::SongFixture midi = spec::make_midi_song();
 			// Mode 2's knobs send nothing: the knobs show them at their bipolar midpoint, which lights nothing.
-			currentSong = midi.song;
+			deluge::test::make_current(midi.song);
 			const deluge::project::TrackAddress track{*midi.instrument->id()};
 			(void)deluge::edits::modKnobCCFor(track, 4, {.kind = deluge::project::ModKnobCc::Kind::NONE});
 			(void)deluge::edits::modKnobCCFor(track, 5, {.kind = deluge::project::ModKnobCc::Kind::NONE});
@@ -2928,7 +2929,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		}
 		report_indicators(found);
 		expect(found.empty()).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("clears both indicator columns when the knobs point at nothing, as clearKnobIndicatorLevels does", _ {
@@ -2961,7 +2962,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// early return in legacy and outside `declare_indicators` here -- so this also pins that the two halves of
 		// `leds()` are gated separately.
 		spec::SongFixture f = spec::make_synth_song();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
@@ -2972,7 +2973,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).to_be_null();
 		expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper)).to_be_null();
 		expect(port_mod_led(frame, 0).has_value()).to_be_true();
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	it("handles a gold-knob push the way View::modEncoderButtonAction does", _ {
@@ -2983,7 +2984,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		InstrumentClip* port_clip = add_synth_clip(f.song, "MODPUSH");
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 
 		KnobRig rig;
 		rig.set_song(f.song);
@@ -3032,7 +3033,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const Result learn = rig.knobs.handle(push, learning.ctx);
 		expect(learn.handled).to_be_true();
 		expect(learn.actions.size()).to_equal(size_t(0)); // no popup: the shift arm never ran
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	});
 
 	context("over the ports' fakes", _ {

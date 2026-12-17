@@ -18,6 +18,7 @@
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
@@ -67,7 +68,7 @@ inline const menu::MenuContext& install_sound_context() {
 	static const menu::MenuContext ctx =
 	    spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false,
 	                 /*kit_global_fx=*/false);
-	currentSong = fixture.song;
+	deluge::test::make_current(fixture.song);
 	fixture.song->setCurrentClip(menu_engine(ctx, *fixture.song).clip);
 	return ctx;
 }

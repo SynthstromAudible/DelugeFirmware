@@ -369,11 +369,15 @@ void setupBlankSong() {
 
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
-	currentSong = preLoadedSong;
+	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
+	{
+		AudioExcludedSection section; // the render's song and its snapshot change together
+		currentSong = preLoadedSong;
+		deluge::model::promote_incoming(*currentSong);
+	}
 	preLoadedSong = nullptr;
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were for no song
 	deluge::markSongChanged();            // the index and the takeover states are the current song's
-	deluge::bridge::mark_topology_dirty();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 
@@ -820,8 +824,10 @@ void deleteOldSongBeforeLoadingNew() {
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song
-	// is built in the memory it gave back. currentSong stays null until the swap: the song loader reads the new song
-	// over many jobs, and every other job that runs between them must find no song, not the freed one.
+	// is built in the memory it gave back. Its model payloads are let go of as it is freed: they wait two render blocks
+	// more, for the reclaim job, which runs between the loader's jobs. currentSong stays null until the swap: the song
+	// loader reads the new song over many jobs, and every other job that runs between them must find no song, not the
+	// freed one.
 	Song* toDelete = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;

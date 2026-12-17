@@ -36,6 +36,7 @@
 #include "storage/value_tree_deserializer.h"
 
 #include "model/mod_controllable/filters/filter_config.h"
+#include "support/current_song.h"
 #include <charconv>
 #include <chrono>
 #include <cstdio>
@@ -82,7 +83,7 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

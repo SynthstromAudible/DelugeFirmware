@@ -133,7 +133,9 @@ A param's value is three layers, as #5425 has them: `clamp(baseline + clip offse
   copies it first when anything else holds it, then gives it a fresh id; `restore()` gives an undo record's version
   back; `clear_nodes()` empties a lane without copying. Every lane starts at one constant empty version
   (`kNoLaneNodes`). A lane swaps versions inside an edit guard, and a payload nothing holds any more goes to the host's
-  retire hook (`deluge_model_retire`), which frees it at once: the render keeps no view of a payload across blocks. A
+  retire hook (`deluge_model_retire`). On the interaction tier the app holds it by its own link
+  (`util/model_retire_queue.h`, no allocation whatever the burst) until the render has begun two blocks since, so a
+  render reading a published payload never sees it freed; other tiers free it at once. A
   recording's commit gives the working copy a version of its own, so the render never copies one. Publication knows an
   unchanged lane by its id (`PublishedLane::equals`).
 
@@ -334,13 +336,25 @@ instance's render reads them through its player ("The players" below); the rest 
 played values and the set's routing. Every lane read on the render -- the
 lane's next node, the value at a position, whether a param is automated -- goes through `ParamCollection::playedLane()`
 (or `ModelStackWithAutoParam::laneView()`), a read-only `project::LaneView`. A lane with no nodes is an empty view,
-base 0; every reader stops there. A lane being recorded plays its working copy instead ("Recording while playing"
-above). The interaction tier reads the model, a playhead move's section included: the render is held off for it, and
-the model is what the operation's end publishes.
+base 0; every reader stops there. On the render a lane is the published snapshot's, framed by the published baselines;
+a lane being recorded plays its working copy instead ("Recording while playing" above), in the same published frame,
+so a Track Link turn of its baseline moves it at the turn's publish. The interaction tier reads the model, a playhead
+move's section included: the render is held off for it, and the model is what the operation's end publishes.
 
-A collection not yet published is read in the model, where the collection keeps its lanes (`findDocParamForId`): no
-address is built and no store created, and a lane nothing holds is the unheld lane (no nodes, base 0, never written).
-That read is counted.
+The render reads no lane, base or baseline from the model. A collection's lanes and bases are published before a
+player binds it: a bind on the interaction tier publishes its manager's collections (`publishParamManager`) before it
+holds the render off. A collection the render meets with no snapshot plays nothing, base 0, and the read is counted
+(`renderUnpublishedReads`); so is a render read of the live baselines (`ParamCollection::baselineOf`).
+
+A runtime collection bound to the model finds its lanes there by id: it holds a `bridge::ParamStoreHandle` (the song,
+and the tree key of its slot or the song's master store, `model/project_bridge/param_store_handle.h`), not a pointer
+into the slot, and resolves it at each use: a `ParamSet`'s store, a MIDI collection's CC list, a cable set's depths
+and cables. On the interaction tier a handle keeps the slot its last lookup found while the stamp of the map it searched
+holds (`project::StampedMap`: every insert, erase, extract, clear, subscript or assignment renews it); the render
+looks it up each time. A slot erased and made again is the one it reads; a slot the model no longer holds reads as
+unbound, and a write then gives the set a store of its own. A player's bind on the interaction tier, outside an
+operation, publishes the collections it binds: one whose snapshot matches its lanes keeps it, one whose lanes moved
+where no walk reached them (held, or hibernating) takes them. A collection frames its lanes by its song's baselines, read at each use.
 
 The interaction tier publishes (`modulation/params/lane_publication.h`). Every path that hands out a collection's lane
 to write, or rebinds its store, marks the collection. The outermost `LaneOperation` -- an Edit applied, an undo or
@@ -373,7 +387,8 @@ The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, o
 the offline export loop (its recorded values, ticks and render, as `deluge_app_render`'s block holds them). A storage
 task that preempts an export block is not the render.
 
-Alpha counters: `renderModelReads` (a lane the render read in the model), `renderModelWrites` (a lane it wrote in the
+Alpha counters: `renderUnpublishedReads` (a lane, base or baseline the render read with nothing published, or in the
+model), `renderModelWrites` (a lane it wrote in the
 model), `staleLanes` and `publishFailures` (a snapshot that differed from its model after
 a publish, or could not be built), `laneRequestOverflows` (a request the full queue dropped), `publishedBytes` (the bytes
 published lanes hold, reported as `LANES-MEM` at each stop), `unheldLaneWrites` (a write found in the unheld lane at the
@@ -394,7 +409,7 @@ The render plays each sound-family instance from its player (`processing/players
 chain (a kit's FX and arp, an audio track's), and the song holds a `TrackPlayer` for its own params, the master's
 chain (`Song::track_player()`; `Song::reads()` gives it on the render). A player holds a `lane_play::PlayState` per param, in fixed arrays sized
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
-`playedLane()` gives them (the working copy while recording, the published snapshot, or in record mode the model's),
+`playedLane()` gives them (the working copy while recording, else the published snapshot's),
 bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
 Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ClipPlayer` for its active clip: a block per set
 it plays outside the sound family, each on its own schedule since a row may play from its own position. A block's

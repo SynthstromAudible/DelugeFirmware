@@ -22,6 +22,7 @@
 
 #include "cppspec.hpp"
 
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -56,7 +57,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 	it("plays its snapped note length moved by the param relative to where it began", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		f.song->setCurrentClip(f.clip);
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		{
@@ -85,7 +86,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		deluge::model::endStutter(&f.clip->paramManager);
 		exitUIMode(UI_MODE_AUDITIONING);
 		expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 

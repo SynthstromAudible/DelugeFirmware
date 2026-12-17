@@ -121,7 +121,10 @@ there too (see below). For the tracks the runtime still owns the list and the re
 `bridge::refresh_topology` rebuilds it at load and at each publish point after a structural change was marked
 (`bridge::mark_topology_dirty`), carrying each track's instances over by its id and reading each held clip's track
 from its output, since device replace and the arranger's drag of an audio instance still move a clip to another
-output without an Edit. The records name each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`)
+output without an Edit. A track the re-read finds equal to the one the records hold keeps its version
+(`Topology::assign_lists`), so a refresh copies no unchanged track and an undo's restored version stays the one it
+restored; a reader of a track (a kit's rows through `model::kit_rows_record`, an instance writer that finds nothing to
+change) copies nothing. The records name each payload by id in the older stores (`DocOutput`, `DocDrum`, `DocClip`)
 until its container moves it in.
 
 The clip lists are the records' (`Topology::session_clips`, `arrangement_only_clips` and `clips`), and the topology
@@ -148,22 +151,38 @@ A mark bumps a generation counter. Only an edit of order or contents marks: a re
 storage does not, since the interaction tier reserves on every pass.
 
 The render's view of the topology is `model::TopologySnapshot` (`src/deluge/model/topology/`): the tracks in order,
-each with its runtime output and its kit's drums, plus both clip lists, all as runtime pointers. It is
-built from the records on the interaction tier (`build_topology_snapshot`) and published with each refresh of the
-current song (`publish_topology`): an atomic swap, with the old snapshot handed to the engine's retire list so it
-outlives every block that read it. A publish that fails is tried again at the next publish point. Every
-`AudioEngine::retire` of a song, output, clip or drum withdraws the published snapshot first, so no snapshot outlives
-an object it names. The next publish point then publishes again.
+each with its runtime output, plus both clip lists, all as runtime pointers. It holds no drums: a kit's drums are the
+track table's (below). It is built from the records on the interaction tier (`build_topology_snapshot`) and published
+at the outermost end of every `model::RecordOperation` (`bridge::publish_topology_at_operation_end`), which refreshes
+the records from the runtime lists and rebases the lanes before it publishes; `Song::addOutput` is such an operation.
+The publish is an atomic swap, with the old snapshot handed to the engine's retire list so it outlives every block that
+read it. A publish that fails is tried again at the next publish point. Every `AudioEngine::retire` of a song, output,
+clip or drum withdraws the published snapshot first, so no snapshot outlives an object it names. The next publish
+point then publishes again.
 
-The render walks the snapshot where it only reads the output list: `Song::renderAudio`'s output loop (which offline
-stem export renders through too), `updateReverbParams`, `killAllVoices`' audio sweep and the session tick's arp pass,
-all through `model::for_each_output` (`src/deluge/model/topology/render_walk.h`). A walk takes the snapshot only when
-`model::render_topology` returns it: it is that song's, it reflects every noted change, and it holds every output and
-drum on the lists (an object with no id has no record). Otherwise it walks the lists, so an object the render itself
-creates, or a song swap the render makes, is walked from the lists until the next publish. The launch and tick walks
-over clips stay on the lists, since their loops change those lists as they go; they move with the clips. The kit
-render stays on its own lists too: it looks rows up in each clip's note-row order, which the snapshot
-does not hold.
+A song made current is published before the render sees it. Its loader, or the blank song's setup, builds the snapshot
+and the track table into incoming slots (`bridge::publish_incoming`); the swap that makes the song current
+(`doSongSwap`, `setupBlankSong`) promotes them with the render held off (`model::promote_incoming`), and the first
+publish point after it takes the refresh the incoming publish made. A preloaded song that is destroyed unswapped drops
+its incoming slots (`model::discard_incoming`). A swap that finds nothing incoming marks the topology changed, and host
+builds count it (`swaps_unpublished`).
+
+The model payloads a write lets go of (a record's version, a part) are freed once the render has begun two blocks since
+(`AudioEngine::retireModel`, `processing/engines/model_retire.h`), each held by its own link, so a block that read a
+published payload never sees it freed under it.
+
+The render walks only the snapshot where it reads the output list: `Song::renderAudio`'s output loop (which offline
+stem export renders through too), `updateReverbParams`, `killAllVoices`' audio sweep, the session tick's arp pass, the
+player walks and the arrangement's position queries, all through `model::for_each_output`
+(`src/deluge/model/topology/render_walk.h`). A walk takes the snapshot only when `model::render_topology` returns it:
+it is that song's, it reflects every noted change, and it holds every output on the list. With none the render visits nothing:
+it never walks the lists, and host builds count the walk as missing (`RenderWalkCounts::missing`), which fails the run
+(`TOPOLOGY-MISSING`). The interaction tier, which owns the lists, walks them instead (a retire with no spare withdraws
+the snapshot; a swap whose incoming publish failed has none), so ending playback or a recording still reaches every
+track. Two walks stay on the lists: the arrangement's move of the play position
+(`afterMoveToPos`), whose visits begin recordings that make clips, and `letGoOfSong`, which walks a retired song that
+nothing changes. The launch and tick walks over clips stay on the lists, since their loops change those lists as they
+go; they move with the clips.
 
 In host builds, a shadow check holds it to the render's own lists at every block start
 (`model::check_topology_shadow`). The check compares pointers and never follows one from the snapshot. It counts a
@@ -179,12 +198,14 @@ resumes, so the table is never behind the store; an operation spans the write on
 deletion (whose retire may wait on the render). A retire of a clip or output republishes it, as does a drum's when the
 table names the drum; a song's withdraws it; the job-end refresh republishes it for the outputs the list gained or
 lost. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
-through `model::kit_rows_of`, which reads the kit's rows and pool when the table does not hold the kit.
+through `model::kit_rows_of`: on the render, the published table's (`model::published_rows`; a kit the table does not
+hold has no rows there, counted by `kit_rows_missing`), on the interaction tier the kit's rows and pool.
 
 Both tiers read the instances through `model::instances_of` and `model::for_each_track`
-(`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output, or, for an output
-the table does not hold yet or a song with no table (one being loaded or saved while another plays), over the output's
-records, each clip found as it is read. Arrangement playback reads them so: the tick walks tracks with their instances,
+(`model/topology/render_instances.h`): a `model::InstanceList` over the table's track for the output. On the render
+that is the only source: an output the table does not hold has no instances there, counted as missing. The
+interaction tier reads an output the table does not hold yet, or a song with no table (one being loaded or saved while
+another plays), over the output's records, each clip found as it is read. Arrangement playback reads them so: the tick walks tracks with their instances,
 and the position queries (the instance playing at a position, where a clip will cut, whether it will loop, the moves
 of the play position, an arrangement clip picked or ended at a position) read `instances_of`. The script gate
 `render-instance-reads` keeps any file under `src/` from naming an output's instance list again. In host builds the

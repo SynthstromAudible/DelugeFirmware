@@ -36,6 +36,7 @@
 // drags in.
 #include "support/card_access.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/record_state.h"
@@ -90,7 +91,7 @@ struct Rig {
 			shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 		spec::settle_torn_down_take(); // a take ended with its screen keeps the next one out until it is freed
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
@@ -98,7 +99,7 @@ struct Rig {
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{}, ShellConfig{}) {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
-		currentSong = song.song;                // the app's ports resolve addresses in the current song
+		deluge::test::make_current(song.song);  // the app's ports resolve addresses in the current song
 		sound = deluge::model::effects_owner_of(deluge::model::owner_of(*song.instrument))->sound;
 		source = &sound->sourceResources[0];
 		deluge::test::set(sound->writeRecord().state(), "osc1/type",

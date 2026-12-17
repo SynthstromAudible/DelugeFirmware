@@ -126,6 +126,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include "synth/modulation/patch_source.h"
@@ -1463,7 +1464,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const CableDefaults defaults{cables().a, 5, 0x20000000, 7};
 		const uint32_t id = *fixture.instrument->id();
 
@@ -1479,7 +1480,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRange"))
 		    .to_equal(std::string{"7"});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on a kit row records the cable at that row and the row's bend range", _ {
@@ -1488,7 +1489,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		auto* const kit = static_cast<Kit*>(fixture.instrument);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const CableDefaults defaults{cables().b, 2, 0x10000000, 5};
@@ -1512,7 +1513,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn's velocity cable and bend range record no undo step", _ {
@@ -1520,7 +1521,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const CableDefaults defaults{cables().a, 4, 0x18000000, 6};
 		actionLogger.deleteAllLogs();
 
@@ -1535,7 +1536,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                               fixture.clip->id()))
 		    .to_equal(std::optional<int32_t>{0x18000000});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a drum-input learn records the row's bend range and velocity cable, and no undo step", _ {
@@ -1543,7 +1544,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const CableDefaults defaults{cables().b, 2, 0x10000000, 5};
@@ -1565,14 +1566,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on an MPE zone records the zone's bend ranges", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const uint8_t main_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_MAIN);
 		const uint8_t finger_before = zoneBendRange(cables().a.expression_config(), deluge::midi::Zone::Lower, BEND_RANGE_FINGER_LEVEL);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, 3);
@@ -1595,7 +1596,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Main, main_before);
 		cables().a.expression_config().expression(deluge::midi::Direction::In).set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, finger_before);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn makes a synth's expression set with a synth's bend defaults", _ {
@@ -1603,7 +1604,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		expect(FlashStorage::defaultBendRange[BEND_RANGE_MAIN])
 		    .not_().to_equal(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]);
 		expect(fixture.clip->paramManager.getExpressionParamSet()).to_be_null();
@@ -1622,7 +1623,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 			expect(static_cast<int32_t>(expression->bendRange(BEND_RANGE_FINGER_LEVEL)))
 			    .to_equal(static_cast<int32_t>(FlashStorage::defaultBendRange[BEND_RANGE_FINGER_LEVEL]));
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a kit row whose drum is learned to a CC takes no bend range when the drum is set on it", _ {
@@ -1632,7 +1633,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		deluge::midi::ExpressionInput& input = cables().a.expression_config().expression(deluge::midi::Direction::In);
 		const deluge::midi::ExpressionInput saved_input = input;
 		input.set_zone_bend_range(deluge::midi::Zone::Lower, deluge::midi::BendRangeKind::Member, 9);
@@ -1658,7 +1659,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 
 		slot = saved_slot;
 		input = saved_input;
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("a kit row learned from a CC takes no bend range", _ {
@@ -1667,7 +1668,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		const deluge::ui::scenes::menu::MenuContext ctx =
@@ -1701,14 +1702,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn writes the velocity cable into every clip of the track, the arrangement's own too", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		auto* synth = static_cast<SoundInstrument*>(fixture.instrument);
 		const auto clone_onto = [&](InstrumentClip* clip) {
 			ParamManagerForTimeline params;
@@ -1741,7 +1742,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		                         static_cast<const Clip*>(arranged)}) {
 			expect(recorded_velocity_cable(*fixture.song, owner, clip->id())).to_equal(std::optional<int32_t>{0x14000000});
 		}
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn on a kit row leaves the row's automated bend range alone", _ {
@@ -1749,7 +1750,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		static SoundDrum* drum = spec::add_drum<SoundDrum>(fixture);
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		fixture.song->setCurrentClip(fixture.clip);
 		deluge::ui::scenes::services::view_state().set_current_view(deluge::gui::menuViewOf(fixture.clip));
 		NoteRow* row = fixture.clip->getNoteRowForDrum(drum);
@@ -1783,14 +1784,14 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		}
 		fixture.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::services::view_state().set_current_view({});
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("an input learn leaves an automated bend range alone", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		give_active_clip(fixture);
 		Song* const saved = currentSong;
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		const uint32_t id = *fixture.instrument->id();
 		const deluge::project::ParamAddress bend{.owner = deluge::project::OwnerId::instrument(id),
 		                                         .space = deluge::project::ParamSpace::EXPRESSION,
@@ -1812,7 +1813,7 @@ describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 		expect(recorded_row(*fixture.song, deluge::project::SettingGroupId::CLIP_VALUES,
 		                    deluge::project::ClipAddress{fixture.clip->id()}, "bendRange"))
 		    .to_equal(before);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 });
 

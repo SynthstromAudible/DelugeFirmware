@@ -36,6 +36,7 @@
 #include "model/song/song.h"
 
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
 
@@ -76,7 +77,7 @@ int param_snapshot_bench_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	Song* song = new (mem) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	currentSong = song;
+	deluge::test::make_current(song);
 
 	auto* audioClip = new AudioClip(*song);
 	audioClip->setLoopLength(128);

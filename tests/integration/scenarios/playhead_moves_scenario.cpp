@@ -973,7 +973,7 @@ void runTick() {
 			// end
 			char snapshotLine[96];
 			snprintf(snapshotLine, sizeof(snapshotLine), "PM-SNAPSHOT model_reads=%u stale=%d lanes_bytes=%u\n",
-			         static_cast<unsigned>(deluge::modulation::renderModelReads), static_cast<int>(g_lanesStale),
+			         static_cast<unsigned>(deluge::modulation::renderUnpublishedReads), static_cast<int>(g_lanesStale),
 			         static_cast<unsigned>(deluge::modulation::publishedBytes.load(std::memory_order_relaxed)));
 			std::fputs(snapshotLine, stdout);
 		}
