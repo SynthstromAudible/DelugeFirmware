@@ -66,14 +66,55 @@ def printable(byte: int) -> bool:
     return 0x20 <= byte <= 0x7E
 
 
+def section_names(elf: str) -> set[str]:
+    """The names of @p elf's sections, read from its section headers (a little-endian ELF32 or ELF64)."""
+    data = Path(elf).read_bytes()
+    if data[:4] != b"\x7fELF" or data[5] != 1:
+        raise ValueError(f"{elf}: not a little-endian ELF")
+    wide = data[4] == 2
+    shoff, shentsize, shnum, shstrndx = (
+        struct.unpack_from("<Q10xHHH", data, 0x28)
+        if wide
+        else struct.unpack_from("<I10xHHH", data, 0x20)
+    )
+
+    def header(i: int) -> tuple[int, int, int]:
+        """Section @p i's name offset, file offset and size."""
+        at = shoff + i * shentsize
+        if wide:
+            name, offset, size = struct.unpack_from("<I20xQQ", data, at)
+        else:
+            name, offset, size = struct.unpack_from("<I12xII", data, at)
+        return name, offset, size
+
+    _, strings_at, strings_size = header(shstrndx)
+    strings = data[strings_at : strings_at + strings_size]
+    return {
+        strings[n : strings.index(b"\0", n)].decode()
+        for n, _, _ in map(header, range(shnum))
+    }
+
+
 def section(objcopy: str, elf: str, name: str) -> bytes:
-    """The raw bytes of section @p name in @p elf."""
-    with tempfile.NamedTemporaryFile() as out:
+    """The raw bytes of section @p name in @p elf, empty when @p elf has no such section.
+
+    `--dump-section` reads the one section and drops nothing, where `-O binary --only-section` drops every other
+    section, which llvm-objcopy refuses when the one kept links to a dropped one (`.sdram_exidx`, the unwind table
+    ordered by `.sdram_init`)."""
+    if name not in section_names(elf):
+        return b""
+    with tempfile.TemporaryDirectory() as work:
+        out = Path(work) / "section.bin"
         subprocess.run(
-            [objcopy, "-O", "binary", f"--only-section={name}", elf, out.name],
+            [
+                objcopy,
+                f"--dump-section={name}={out}",
+                elf,
+                str(Path(work) / "copy.elf"),
+            ],
             check=True,
         )
-        return Path(out.name).read_bytes()
+        return out.read_bytes()
 
 
 def sdram(objcopy: str, elf: str) -> bytes:

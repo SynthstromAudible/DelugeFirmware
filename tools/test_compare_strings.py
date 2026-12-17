@@ -492,15 +492,46 @@ class Sdram(unittest.TestCase):
 
 
 class Section(unittest.TestCase):
-    def test_it_asks_objcopy_for_one_section_as_binary(self):
-        with mock.patch.object(compare_strings.subprocess, "run") as run:
-            run.side_effect = lambda cmd, check: Path(cmd[-1]).write_bytes(b"bytes")
+    def test_it_asks_objcopy_to_dump_the_one_section(self):
+        def dump(cmd, check):
+            Path(cmd[1].split("=", 2)[2]).write_bytes(b"bytes")
+
+        with (
+            mock.patch.object(
+                compare_strings, "section_names", return_value={".rodata"}
+            ),
+            mock.patch.object(
+                compare_strings.subprocess, "run", side_effect=dump
+            ) as run,
+        ):
             self.assertEqual(
                 compare_strings.section("oc", "x.elf", ".rodata"), b"bytes"
             )
         cmd = run.call_args.args[0]
-        self.assertEqual(cmd[:4], ["oc", "-O", "binary", "--only-section=.rodata"])
-        self.assertEqual(cmd[4], "x.elf")
+        self.assertEqual(cmd[0], "oc")
+        self.assertTrue(cmd[1].startswith("--dump-section=.rodata="))
+        self.assertEqual(cmd[2], "x.elf")
+
+    def test_a_section_the_image_lacks_is_empty(self):
+        with (
+            mock.patch.object(
+                compare_strings, "section_names", return_value={".rodata"}
+            ),
+            mock.patch.object(compare_strings.subprocess, "run") as run,
+        ):
+            self.assertEqual(
+                compare_strings.section("oc", "x.elf", ".sdram_init_pack"), b""
+            )
+        run.assert_not_called()
+
+    def test_it_reads_a_real_images_section_names(self):
+        elf = (
+            Path(__file__).parent / "testdata" / "compare_codegen_tiny" / "unpacked.elf"
+        )
+        self.assertLessEqual(
+            {".rodata", ".sdram_init", ".sdram_exidx"},
+            compare_strings.section_names(str(elf)),
+        )
 
 
 class DefaultObjcopy(unittest.TestCase):

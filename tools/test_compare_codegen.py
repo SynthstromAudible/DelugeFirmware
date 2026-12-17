@@ -1213,6 +1213,29 @@ class DataRules(unittest.TestCase):
             ],
         )
 
+    def test_loaded_data_reads_an_unpacked_image(self):
+        # testdata/compare_codegen_tiny/unpacked.elf: .sdram_exidx is the linker's unwind table, linked to
+        # .sdram_init, as in the device image; its bytes are left out.
+        objcopy = shutil.which("llvm-objcopy")
+        self.assertIsNotNone(objcopy, "the test needs llvm-objcopy on PATH")
+        elf = os.path.join(
+            os.path.dirname(__file__),
+            "testdata",
+            "compare_codegen_tiny",
+            "unpacked.elf",
+        )
+        sections = subprocess.run(
+            ["llvm-readelf", "-SW", elf], capture_output=True, text=True, check=True
+        ).stdout
+        found = compare_codegen.loaded_data(objcopy, elf, sections)
+        self.assertEqual(
+            found,
+            [
+                (0x20002000, struct.pack("<I", 0x11111111)),
+                (0x0C000000, struct.pack("<HH", 0x4770, 0) + b"sdram text here!"),
+            ],
+        )
+
 
 class LiteralLoads(MainHarness, unittest.TestCase):
     """A pc-relative load names the literal it reads by its index in the function, as a branch names its target."""
