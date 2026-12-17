@@ -790,7 +790,7 @@ Result AutomationScene::open_cc_rename() {
 	return r;
 }
 
-Result AutomationScene::type_button(project::TrackKind kind, bool on, const UiContext& ctx) {
+Result AutomationScene::type_button(project::TrackKind kind, bool on) {
 	if (!context_.caps().type_buttons) {
 		return handled();
 	}
@@ -937,13 +937,13 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 	}
 	switch (event.button) {
 	case ButtonId::Synth:
-		return type_button(project::TrackKind::SYNTH, on, ctx);
+		return type_button(project::TrackKind::SYNTH, on);
 	case ButtonId::Kit:
-		return type_button(project::TrackKind::KIT, on, ctx);
+		return type_button(project::TrackKind::KIT, on);
 	case ButtonId::Midi:
-		return type_button(project::TrackKind::MIDI_OUT, on, ctx);
+		return type_button(project::TrackKind::MIDI_OUT, on);
 	case ButtonId::Cv:
-		return type_button(project::TrackKind::CV, on, ctx);
+		return type_button(project::TrackKind::CV, on);
 	case ButtonId::Scale:
 		return scale_button(on, ctx);
 	case ButtonId::Keyboard:

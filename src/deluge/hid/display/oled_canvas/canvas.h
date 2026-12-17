@@ -97,13 +97,13 @@ public:
 	}
 	void drawStringCentered(char const* string, int32_t startX, int32_t startY, int32_t textSpacingX,
 	                        int32_t textSpacingY, int32_t totalWidth) {
-		draw_string_centered(string, startX, startY, textSpacingX, textSpacingY, totalWidth);
+		draw_string_centered(string, startX, startY, textSpacingY, totalWidth);
 	}
 	/// Overload for the etl string buffers the menus build their values in. Trims into gfx's own
 	/// copy of the string, not in place; no caller depends on the source buffer being mutated.
 	void drawStringCentered(etl::istring& stringBuf, int32_t startX, int32_t startY, int32_t textSpacingX,
 	                        int32_t textSpacingY, int32_t totalWidth) {
-		draw_string_centered(stringBuf.c_str(), startX, startY, textSpacingX, textSpacingY, totalWidth);
+		draw_string_centered(stringBuf.c_str(), startX, startY, textSpacingY, totalWidth);
 	}
 	void drawStringCentredShrinkIfNecessary(char const* string, int32_t pixelY, int32_t textWidth, int32_t textHeight) {
 		draw_string_centred_shrink_if_necessary(string, pixelY, textWidth, textHeight);

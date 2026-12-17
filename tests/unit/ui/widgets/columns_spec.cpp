@@ -142,7 +142,7 @@ void drawBar(Canvas& image, int32_t slot_x, int32_t slot_y, float norm) {
 /// `Enumeration::renderInHorizontalMenu`. `Decimal`'s NUMBER-style arm is the same call with a
 /// formatted value.
 void drawEnum(Canvas& image, int32_t slot_x, int32_t slot_y, int32_t slot_w, const char* short_option) {
-	image.draw_string_centered(short_option, slot_x, slot_y + 2, 6, 9, slot_w);
+	image.draw_string_centered(short_option, slot_x, slot_y + 2, 9, slot_w);
 }
 
 /// `OLED::submenuArrowIconBold`, byte for byte, so the icon added to the gfx registry is checked
@@ -300,7 +300,7 @@ void renderMenuItems(Canvas& image, std::span<const Item> items, int32_t current
 		}
 
 		if (!item.relevant) {
-			image.draw_string_centered("-", current_x, base_y + 2, 9, 10, box_width);
+			image.draw_string_centered("-", current_x, base_y + 2, 10, box_width);
 		}
 		else {
 			renderInHorizontalMenu(image, item, current_x, base_y, box_width - 1);

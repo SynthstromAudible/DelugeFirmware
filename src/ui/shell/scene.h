@@ -416,14 +416,14 @@ public:
 	/// @brief Draw this scene's contents on one OLED surface.
 	/// @param role  Which surface is being drawn (`Main` on a single-panel board).
 	/// @param frame The root frame for that surface, already clipped to its visible region.
-	virtual void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) {}
+	virtual void render_oled([[maybe_unused]] SurfaceRole role, [[maybe_unused]] ui::widgets::oled::OledFrame& frame) {}
 	/// @brief Draw this scene's contents on the pad grid.
 	/// @param frame The root grid frame, spanning the main pads and the sidebar in one coordinate
 	///              space.
-	virtual void render_grid(ui::widgets::grid::GridFrame& frame) {}
+	virtual void render_grid([[maybe_unused]] ui::widgets::grid::GridFrame& frame) {}
 	/// @brief Declare this scene's LED and knob-indicator states for the tick.
 	/// @param frame The tick's LED declarations, to be composed and flushed by the shell.
-	virtual void leds(widgets::core::LedFrame& frame) {}
+	virtual void leds([[maybe_unused]] widgets::core::LedFrame& frame) {}
 	/// @}
 
 	/// @brief Navigation derived from what this tick's render observed.
@@ -457,7 +457,7 @@ public:
 	/// counts any disagreement in `ownership_audit()`.
 	/// @param event The event, in this tick's snapshot.
 	/// @return False by default: the scene reads every input in `handle()`.
-	virtual bool owns(const UiEvent& event) const { return false; }
+	[[nodiscard]] virtual bool owns([[maybe_unused]] const UiEvent& event) const { return false; }
 
 	/// @brief Does this scene pass the pads, shift and held Select to the scene beneath it?
 	///
@@ -474,7 +474,9 @@ public:
 	/// a busy render may hold back. A root scene answers true for those pads, and the host hands their presses to it
 	/// through `Shell::route_live_pad` while nothing waits ahead of them (`Shell::live_pad_open`).
 	/// @return False by default.
-	virtual bool claims_live_pad(uint8_t x, uint8_t y) const { return false; }
+	[[nodiscard]] virtual bool claims_live_pad([[maybe_unused]] uint8_t x, [[maybe_unused]] uint8_t y) const {
+		return false;
+	}
 
 	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
 	///
@@ -487,7 +489,7 @@ public:
 
 	/// @brief Advance any time-based state.
 	/// @param dt_ms Milliseconds since this scene was last ticked.
-	virtual void tick(uint32_t dt_ms) {}
+	virtual void tick([[maybe_unused]] uint32_t dt_ms) {}
 
 	/// @brief The shell's tick, with the clock it ran at: @p now_ms, and @p dt_ms since this scene's last tick (0 for a
 	///        scene pushed since). A scene that keeps its own clock from its inputs' times (`UiContext::now_ms`) and
@@ -503,7 +505,7 @@ public:
 	/// @brief Called when this scene is pushed or otherwise becomes the top.
 	/// @param id The id it was entered with; `id.arg` is the scene's instance argument.
 	/// @return False to refuse the entry, which rolls the push back and resumes the previous top.
-	virtual bool on_enter(const SceneId& id) { return true; }
+	virtual bool on_enter([[maybe_unused]] const SceneId& id) { return true; }
 	/// @brief Called when this scene leaves the stack.
 	virtual void on_exit() {}
 	/// @brief Called when this scene becomes the **input** top again because something above it
@@ -526,7 +528,7 @@ public:
 
 	/// @brief React to model changes published since the last tick.
 	/// @param dirty What changed.
-	virtual void on_model_changed(const base::notify::DirtySet& dirty) {}
+	virtual void on_model_changed([[maybe_unused]] const base::notify::DirtySet& dirty) {}
 
 	/// @name Composition
 	/// How the shell composes this scene with the ones beneath it.
@@ -554,7 +556,7 @@ public:
 	bool draws_pads() const { return pad_regions() != PadRegions::None; }
 	/// @brief Should the scene beneath still draw \p role, with this scene drawn over it?
 	/// @param role The surface in question.
-	virtual bool oled_transparent(SurfaceRole role) const { return false; }
+	[[nodiscard]] virtual bool oled_transparent([[maybe_unused]] SurfaceRole role) const { return false; }
 	/// @brief Where a scene that is transparent on \p role paints, on a panel of \p panel's size, in the panel's
 	///        coordinates: everything outside it is what lies beneath. A host whose view beneath is not a scene
 	///        (`gui/ui/shell_host_ui.h`'s guest over a legacy view) lets that view draw and copies only this rectangle
@@ -685,10 +687,10 @@ public:
 	/// @{
 	/// @brief Write whatever should survive being replaced as root into \p state.
 	/// @param state The scene's slot, to be filled in.
-	virtual void save_state(SceneState& state) const {}
+	virtual void save_state([[maybe_unused]] SceneState& state) const {}
 	/// @brief Read back what a previous `save_state` wrote.
 	/// @param state A slot this scene previously saved to.
-	virtual void restore_state(const SceneState& state) {}
+	virtual void restore_state([[maybe_unused]] const SceneState& state) {}
 	/// @}
 
 	/// @brief When this scene next needs a `tick()` even with no input.
