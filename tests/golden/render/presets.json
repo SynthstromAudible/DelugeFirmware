@@ -2687,11 +2687,29 @@
   "rms_db": -28.13,
   "sha256": "06abb1fb1f8dc4fb7ab739f1c84cc191acdb8dee5cb382f69f72fde96132f4d5"
  },
+ "stereo/ts_cache_clusters": {
+  "frames": 88200,
+  "peak": 245172224,
+  "rms_db": -24.14,
+  "sha256": "263c2f50b265b9689c6c1902708e0f472f7f54231b706f258260883b405c3ed0"
+ },
+ "stereo/ts_cache_clusters_unison": {
+  "frames": 88200,
+  "peak": 245151488,
+  "rms_db": -25.42,
+  "sha256": "8f062489e3b725cdfb40db0146f00e1e52c85a679626ec35ee885add673b240b"
+ },
+ "stereo/ts_cache_mono": {
+  "frames": 88200,
+  "peak": 245172224,
+  "rms_db": -23.28,
+  "sha256": "0ddabca09cc69673609d3f28d53b1bd70b2d1960bd132aca7173eb4833f9d8eb"
+ },
  "stereo/ts_cached_loop": {
   "frames": 88200,
   "peak": 245172224,
-  "rms_db": -22.99,
-  "sha256": "b6aaf0572afc580efe02982d0e754f38a0391483871c70c70e67e33188010fdb"
+  "rms_db": -23.11,
+  "sha256": "cbc912e1b26ff190ada5b752ef83a6dd451a2ad1a8372238bcf74bdec2171d4f"
  },
  "stereo/wavefold": {
   "frames": 88200,
