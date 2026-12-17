@@ -4,6 +4,7 @@
 #include "ui/gfx/grid/sine_table.h"
 #include <algorithm>
 #include <bit>
+#include <cstdlib>
 #include <cstring>
 
 namespace deluge::ui::gfx::grid {

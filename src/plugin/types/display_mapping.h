@@ -114,7 +114,7 @@ inline constexpr std::array<SyncType, 3> kSyncTypeChoices{SyncType::Even, SyncTy
 /// @param type A sync type.
 /// @return The index of @p type in kSyncTypeChoices; 0 for a type it does not hold.
 [[nodiscard]] constexpr int32_t sync_type_choice(SyncType type) {
-	const auto* const found = std::ranges::find(kSyncTypeChoices, type);
+	const auto found = std::ranges::find(kSyncTypeChoices, type);
 	return found == kSyncTypeChoices.end() ? 0 : static_cast<int32_t>(found - kSyncTypeChoices.begin());
 }
 

@@ -23,6 +23,7 @@
 #include "gui/l10n/strings.h"
 #include "util/misc.h"
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <span>

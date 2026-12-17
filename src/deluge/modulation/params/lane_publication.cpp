@@ -55,6 +55,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <exception>
 #include <span>
 
 namespace deluge::modulation {
