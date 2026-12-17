@@ -132,14 +132,21 @@ public:
 	bool pitchBendReceived(MIDICable& cable, uint8_t channel, uint8_t data1, uint8_t data2);
 	void selectEncoderAction(int8_t offset) override;
 	bool canSeeViewUnderneath() override { return true; }
-	bool setup(Clip* clip = nullptr, const MenuItem* item = nullptr, int32_t sourceIndex = 0);
+	/// What a kit's menu edits: the kit's global stuff, or its selected drum
+	enum class KitTarget {
+		/// AFFECT ENTIRE decides, as it is now - unless the sound editor is open, when it keeps what it edits
+		FROM_AFFECT_ENTIRE,
+		KIT,
+		DRUM,
+	};
+	bool setup(Clip* clip = nullptr, const MenuItem* item = nullptr, int32_t sourceIndex = 0,
+	           KitTarget kitTarget = KitTarget::FROM_AFFECT_ENTIRE);
 	void enterOrUpdateSoundEditor(bool on);
 	void blinkShortcut();
 	ActionResult potentialShortcutPadAction(int32_t x, int32_t y, bool on);
 	bool editingReverbSidechain();
 	MenuItem* getCurrentMenuItem();
 	bool inSettingsMenu();
-	bool setupKitGlobalFXMenu;
 	ActionResult exitUI() override { return exitCompletely(); };
 	ActionResult exitCompletely();
 	void goUpOneLevel();
@@ -186,6 +193,13 @@ public:
 	getCurrentHorizontalMenusChain(bool checkNavigationDepth = true);
 
 private:
+	/// Whether the open menu edits a kit's global stuff rather than its selected drum. Only setup() decides it,
+	/// so the menu shown and what it edits always agree
+	bool setupKitGlobalFXMenu;
+	/// Whether a kit's menu would edit the kit's global stuff: what the open menu edits, or, with the sound editor
+	/// closed, what AFFECT ENTIRE says
+	bool wouldEditKitAffectEntire();
+
 	/// Setup shortcut blinking by finding the given menu item in the provided item map
 	void setupShortcutsBlinkFromTable(MenuItem const* currentItem,
 	                                  MenuItem const* const items[kDisplayWidth][kDisplayHeight]);

@@ -269,6 +269,30 @@ void SampleBrowser::exitAndNeverDeleteDrum() {
 	close();
 }
 
+void SampleBrowser::exitToMenuHeadingTo() {
+	menu_item::HorizontalMenu* parentMenu = parentMenuHeadingTo;
+	MenuItem* menuItem = menuItemHeadingTo;
+	exitAndNeverDeleteDrum();
+	openMenuHeadingTo(parentMenu, menuItem);
+}
+
+void SampleBrowser::openMenuHeadingTo(menu_item::HorizontalMenu* parentMenu, MenuItem* menuItem) {
+	// A HorizontalMenuGroup can't be drawn as a vertical menu, so only go there if it'll render horizontally
+	if (menuItem != nullptr && parentMenu != nullptr
+	    && parentMenu->renderingStyle() == menu_item::Submenu::HORIZONTAL) {
+		if (isUIOpen(&soundEditor)) {
+			closeUI(&soundEditor);
+		}
+
+		parentMenu->focusChild(menuItem);
+		// The browser only opens from a sound's file selector, so this goes back to a drum's menu - or a synth's,
+		// for which this changes nothing. The sound editor was closed just above, so AFFECT ENTIRE would otherwise
+		// decide again, and might pick the kit's.
+		soundEditor.setup(getCurrentClip(), parentMenu, 0, SoundEditor::KitTarget::DRUM);
+		soundEditor.enterOrUpdateSoundEditor(true);
+	}
+}
+
 // Will "delete drum if possible".
 void SampleBrowser::exitAction() {
 	UI* redrawUI = nullptr;
@@ -1169,22 +1193,7 @@ doLoadAsSample:
 	}
 
 	if (!loadWithoutExiting) {
-		menu_item::HorizontalMenu* parentMenu = parentMenuHeadingTo;
-		MenuItem* menuItem = menuItemHeadingTo;
-		exitAndNeverDeleteDrum();
-
-		// A HorizontalMenuGroup can't be drawn as a vertical menu, so only go there if it'll render horizontally
-		if (menuItem != nullptr && parentMenu != nullptr
-		    && parentMenu->renderingStyle() == menu_item::Submenu::HORIZONTAL) {
-			if (isUIOpen(&soundEditor)) {
-				closeUI(&soundEditor);
-			}
-
-			parentMenu->focusChild(menuItem);
-			soundEditor.setup(getCurrentClip(), parentMenu);
-			soundEditor.enterOrUpdateSoundEditor(true);
-		}
-
+		exitToMenuHeadingTo();
 		uiNeedsRendering(&audioClipView);
 		display->removeWorkingAnimation();
 	}
