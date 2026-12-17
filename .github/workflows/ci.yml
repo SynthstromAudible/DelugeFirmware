@@ -43,12 +43,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The pre-commit hook's clang-format, which is also the dbt toolchain's (ATfE 23.1.0); it reads
+      # .clang-format-ignore itself.
       - name: clang-format (src)
-        uses: d-griet/clang-format-lint-action@99a106be2f3f1a92d9783ea7c744fde62d8ce1fa
-        with:
-          source: "./src"
-          extensions: "c,cpp,h,hpp"
-          clangFormatVersion: 19
+        run: |
+          pipx install clang-format==23.1.0
+          git ls-files -z -- 'src/*.c' 'src/*.cpp' 'src/*.h' 'src/*.hpp' | xargs -0 clang-format --dry-run -Werror
 
       - name: ruff format
         uses: astral-sh/ruff-action@v3
