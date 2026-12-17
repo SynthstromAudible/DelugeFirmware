@@ -237,6 +237,9 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
         "-mfloat-abi=hard",
         "-mthumb",
         "-mlittle-endian",
+        # The app's ARCH_FLAGS carry it, and the runtimes are built with it: the shim must not access memory
+        # unaligned either.
+        "-mno-unaligned-access",
         *runtime_compile,
         # __FILE__ names repo-relative paths, as the app's own objects do (CMakeLists.txt).
         f"-fmacro-prefix-map={root}/=",

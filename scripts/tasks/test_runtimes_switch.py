@@ -94,10 +94,6 @@ class CheckingTheSetting(unittest.TestCase):
         self.assertIn("gnu or llvm", r.stderr)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def arch_flags(toolchain_file: Path) -> list[str]:
     """The `set(ARCH_FLAGS ...)` list of the device toolchain file, one flag per entry."""
     text = toolchain_file.read_text()
@@ -133,3 +129,21 @@ class RuntimeFlags(unittest.TestCase):
                 "set(OTHER x)\nset(ARCH_FLAGS\n  --target=a\n  -mthumb\n)\nset(Y z)\n"
             )
             self.assertEqual(arch_flags(path), ["--target=a", "-mthumb"])
+
+    @unittest.skipUnless(
+        PACK_FLAGS.is_file(), "the toolchain pack has no llvm-runtimes/"
+    )
+    def test_shim_flags_carry_the_target_flags(self):
+        """sample_convert's build script compiles a device shim with DELUGE_DEVICE_CXXFLAGS; a shim built for another
+        target (one that may access memory unaligned, say) would disagree with the app it links into."""
+        target = arch_flags(ROOT / "scripts/cmake/CMakeToolchainDelugeClang.cmake")
+        for runtimes in ("llvm", "gnu"):
+            flags = task_build.device_cxx_env(ROOT, "Release", runtimes)[
+                "DELUGE_DEVICE_CXXFLAGS"
+            ].split()
+            with self.subTest(runtimes=runtimes):
+                self.assertEqual([flag for flag in flags if flag in target], target)
+
+
+if __name__ == "__main__":
+    unittest.main()
