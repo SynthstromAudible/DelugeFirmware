@@ -254,44 +254,7 @@ if(_dsp_bench_on)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "wfm")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "memory")
-        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MEMORY=1 DELUGE_BENCH_MEMORY_CANDIDATES=1)
-        # The memory list's candidates (bench/memory_cases.h): the strcmp in bench/candidates/, and newlib's memcpy
-        # and memset, whose code is taken here from the GNU runtimes' NEON hard-float libc.a and assembled back under
-        # names of their own. Neither object has a relocation in its code, so the bytes stand alone.
-        set(_newlib_dir ${CMAKE_CURRENT_BINARY_DIR}/bench_newlib)
-        set(_newlib_libc ${DELUGE_TOOLCHAIN_DIR}/arm-none-eabi-gcc/arm-none-eabi/lib/thumb/v7-a+simd/hard/libc.a)
-        file(MAKE_DIRECTORY ${_newlib_dir})
-        execute_process(COMMAND ${CMAKE_AR} x ${_newlib_libc} libc_a-memcpy.o libc_a-memset.o
-            WORKING_DIRECTORY ${_newlib_dir} COMMAND_ERROR_IS_FATAL ANY)
-        execute_process(COMMAND ${CMAKE_OBJCOPY} -O binary -j .text libc_a-memcpy.o memcpy.bin
-            WORKING_DIRECTORY ${_newlib_dir} COMMAND_ERROR_IS_FATAL ANY)
-        execute_process(COMMAND ${CMAKE_OBJCOPY} -O binary -j .text.memset libc_a-memset.o memset.bin
-            WORKING_DIRECTORY ${_newlib_dir} COMMAND_ERROR_IS_FATAL ANY)
-        file(WRITE ${_newlib_dir}/newlib_routines.S "\
-    .syntax unified
-    .text
-    .arm
-    .balign 64
-    .global bench_newlib_memcpy
-    .type bench_newlib_memcpy, %function
-bench_newlib_memcpy:
-    .incbin \"${_newlib_dir}/memcpy.bin\"
-    .size bench_newlib_memcpy, . - bench_newlib_memcpy
-    .thumb
-    .balign 8
-    .global bench_newlib_memset
-    .type bench_newlib_memset, %function
-    .thumb_func
-bench_newlib_memset:
-    .incbin \"${_newlib_dir}/memset.bin\"
-    .size bench_newlib_memset, . - bench_newlib_memset
-")
-        target_sources(deluge_app PRIVATE
-            ${CMAKE_CURRENT_LIST_DIR}/bench/candidates/strcmp.S
-            ${_newlib_dir}/newlib_routines.S)
-        # strcmp.S takes its macros from the device's own memory routines' asmdefs.h.
-        set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/bench/candidates/strcmp.S
-            PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/src/platform/mem)
+        target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MEMORY=1)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
 reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes or memory, \

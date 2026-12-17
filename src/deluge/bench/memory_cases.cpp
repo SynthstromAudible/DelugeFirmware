@@ -140,14 +140,6 @@ template class CompareCase<std::strcmp, 256>;
 template class CopyCase<std::memcpy, 4096, Alignment::RESIDENT>;
 template class SetCase<std::memset, 4096, Alignment::RESIDENT>;
 
-#ifdef DELUGE_BENCH_MEMORY_CANDIDATES
-DELUGE_MEMORY_SIZES(DELUGE_COPY_CASES, bench_newlib_memcpy)
-DELUGE_MEMORY_SIZES(DELUGE_SET_CASES, bench_newlib_memset)
-template class CompareCase<bench_old_strcmp, 8>;
-template class CompareCase<bench_old_strcmp, 64>;
-template class CompareCase<bench_old_strcmp, 256>;
-#endif
-
 #undef DELUGE_OVERLAP_CASES
 #undef DELUGE_SET_CASES
 #undef DELUGE_COPY_CASES

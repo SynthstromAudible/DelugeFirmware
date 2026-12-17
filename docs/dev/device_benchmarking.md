@@ -414,18 +414,16 @@ neither word-aligned nor aligned to each other, and `_r` aligned with every line
 first. The `_r` cases are the ones to compare routines with. A store that misses the A9's L1 does not bring its line
 in: it goes out to the L2 and stalls the core. So an `_a` case's time depends on which destination lines earlier code
 left in L1, and that changes with the image's layout and the cases before it. One 4 KB memset measured 665 cycles in
-one image and 1,779 in another. `_lib_` cases call the routines the image links. memcpy, memset and memmove are the firmware's own
-(`src/platform/mem`: the Arm optimized-routines memcpy and memset and a NEON memmove), under either runtime set and
-under every name the compilers call (`__aeabi_mem*` included). strcmp comes from the C library. A memory image also
-builds the candidates: the Arm optimized-routines strcmp (`_old_`, `src/deluge/bench/candidates/`) and newlib's
-memcpy and memset (`_newlib_`).
+one image and 1,779 in another. `_lib_` cases call the routines the image links. memcpy, memset and memmove are the
+firmware's own (`src/platform/mem`: the Arm optimized-routines memcpy and memset and a NEON memmove), under either
+runtime set and under every name the compilers call (`__aeabi_mem*` included). strcmp comes from the C library.
 
 `DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` lines in the capture's records):
 - rounding (`llround`, `lround`, `lroundf`) and text-to-integer conversion (`strtol`, `strtoll`, `atoi`) over fixed
   inputs;
 - float and double `to_chars`/`from_chars` over fixed inputs;
 - 2^19-value round-trip sweeps of float, double and integer text;
-- every memory and string routine, candidates included, over each alignment and the lengths around each power of two.
+- every memory and string routine over each alignment and the lengths around each power of two.
 
 Each sweep and check prints a `_failures` count, which must be 0. `tools/runtime_check_compare.py A.json B.json` compares two
 images' captures (one per runtime set). It fails on any `_failures` above 0, on any value that differs, and on any

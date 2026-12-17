@@ -31,9 +31,7 @@
 /// a 4 KB memset measured 665 or 1779 cycles for that alone. RESIDENT cases time the routine with every line a hit.
 ///
 /// The routines: the ones the image links (case names `<routine>_lib_…`): the firmware's own memcpy, memset and memmove
-/// (src/platform/mem) and the C library's strcmp; and, in a memory bench image, the candidates: the Arm
-/// optimized-routines strcmp (`_old_`, bench/candidates/) and newlib's memcpy and memset taken from the GNU runtimes
-/// (`_newlib_`).
+/// (src/platform/mem) and the C library's strcmp.
 namespace deluge::bench {
 
 /// @brief A copy routine's signature: memcpy's and memmove's.
@@ -84,12 +82,3 @@ public:
 };
 
 } // namespace deluge::bench
-
-#ifdef DELUGE_BENCH_MEMORY_CANDIDATES
-/// The candidates, under names of their own so that none displaces the routines the image links.
-extern "C" {
-int bench_old_strcmp(const char* a, const char* b);
-void* bench_newlib_memcpy(void* dst, const void* src, std::size_t bytes);
-void* bench_newlib_memset(void* dst, int value, std::size_t bytes);
-}
-#endif
