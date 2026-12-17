@@ -281,11 +281,18 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
 }
 
 /// Re-adds the C and C++ runtime the app needs, which rustc's `-nodefaultlibs` drops, grouped
-/// for their circular references. The unwind tables C++ unwinding needs are kept, in SDRAM
-/// (`linker/sdram_sections.x`).
+/// for their circular references: the runtimes the C++ tree was configured with
+/// (`DELUGE_RUNTIMES`, which `dbt build` passes). The unwind tables C++ unwinding needs are kept,
+/// in SDRAM (`linker/sdram_sections.x`).
 fn emit_runtime_link_args() {
+    println!("cargo:rerun-if-env-changed=DELUGE_RUNTIMES");
+    let runtimes = env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "gnu".into());
+    let libs: &[&str] = match runtimes.as_str() {
+        "gnu" => &["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"],
+        other => panic!("DELUGE_RUNTIMES={other} is not wired (gnu is)"),
+    };
     println!("cargo:rustc-link-arg=-Wl,--start-group");
-    for l in ["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"] {
+    for l in libs {
         println!("cargo:rustc-link-arg={l}");
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");

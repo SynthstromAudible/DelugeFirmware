@@ -21,7 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import build_identity
@@ -376,6 +376,19 @@ def bench_tree(build_dir: Path) -> bool:
     return False
 
 
+def runtimes_mismatch(configured: str, env: Mapping[str, str]) -> str | None:
+    """Why the build must stop when the environment's DELUGE_RUNTIMES disagrees with the tree's; None when it agrees
+    or is unset. The C++ objects are compiled against one set of runtime headers at configure, so the link must take
+    the same libraries."""
+    wanted = env.get("DELUGE_RUNTIMES")
+    if not wanted or wanted == configured:
+        return None
+    return (
+        f"DELUGE_RUNTIMES={wanted}, but this tree is configured for {configured}; "
+        f"./dbt configure -f --runtimes {wanted}"
+    )
+
+
 def check_tree_is_clang(build_dir: str) -> int:
     """Fail loudly if an existing build_dir was configured with a non-clang compiler.
 
@@ -458,6 +471,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(mismatch, file=sys.stderr)
             return 1
 
+    runtimes = util.configured_runtimes(Path(BUILD_DIR))
+    mismatch = runtimes_mismatch(runtimes, os.environ)
+    if mismatch:
+        print(mismatch, file=sys.stderr)
+        return 1
+
     # ── Step 1: build the C++ app objects (bitcode under Release) ────────────
     cmake_args = [
         "cmake",
@@ -508,6 +527,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         **os.environ,
         **device_cxx_env(root, config),
         **build_identity.identity_env(root, root / "build"),
+        # The link libraries (device.rs) and the sample-convert shim's flags follow the tree's runtimes.
+        "DELUGE_RUNTIMES": runtimes,
     }
     result = subprocess.run(cargo_args, cwd=root, env=env, check=False).returncode
     if result != 0 or args.clippy:

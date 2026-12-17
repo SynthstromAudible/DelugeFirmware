@@ -73,6 +73,17 @@ set(CMAKE_STRIP   ${DELUGE_LLVM_STRIP}    CACHE FILEPATH "Path to strip.")
 set(CMAKE_NM      ${DELUGE_LLVM_NM}       CACHE FILEPATH "Path to list symbols.")
 set(CMAKE_OBJDUMP ${DELUGE_LLVM_OBJDUMP}  CACHE FILEPATH "Path to dump objects.")
 
+# The device's C and C++ runtimes (cmake/deluge_runtimes.cmake). try_compile re-reads this file with only the
+# variables CMAKE_TRY_COMPILE_PLATFORM_VARIABLES names, so the setting is passed on there too.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_runtimes.cmake)
+set(DELUGE_RUNTIMES gnu CACHE STRING "The device's C and C++ runtimes: gnu (GCC's newlib, libgcc, libstdc++) or llvm (picolibc, libc++)")
+set_property(CACHE DELUGE_RUNTIMES PROPERTY STRINGS ${DELUGE_RUNTIMES_CHOICES})
+deluge_check_runtimes("${DELUGE_RUNTIMES}")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES DELUGE_RUNTIMES)
+if(DELUGE_RUNTIMES STREQUAL "llvm")
+  message(FATAL_ERROR "DELUGE_RUNTIMES=llvm is not wired yet")
+endif()
+
 # Static library: clang cannot drive a bare-metal link without the explicit
 # library paths, and deluge_app is an OBJECT library anyway.
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

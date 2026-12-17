@@ -418,6 +418,7 @@ fn device_tools(repo: &Path) -> DeviceTools {
         "DELUGE_DEVICE_CXX",
         "DELUGE_DEVICE_CXXFLAGS",
         "DELUGE_DEVICE_AR",
+        "DELUGE_RUNTIMES",
     ] {
         println!("cargo:rerun-if-env-changed={var}");
     }
@@ -430,7 +431,7 @@ fn device_tools(repo: &Path) -> DeviceTools {
         |var: &str, default: PathBuf| std::env::var_os(var).map(PathBuf::from).unwrap_or(default);
     let flags = match std::env::var("DELUGE_DEVICE_CXXFLAGS") {
         Ok(flags) => flags.split_whitespace().map(String::from).collect(),
-        Err(_) => default_device_flags(&toolchain.join("arm-none-eabi-gcc")),
+        Err(_) => default_device_flags(&toolchain, &device_runtimes()),
     };
     DeviceTools {
         cxx: from_env("DELUGE_DEVICE_CXX", bin.join("clang++")),
@@ -440,9 +441,23 @@ fn device_tools(repo: &Path) -> DeviceTools {
     }
 }
 
+/// The device runtimes the C++ tree was configured with (`DELUGE_RUNTIMES`, which `dbt build`
+/// passes): `gnu` (GCC's newlib and libstdc++) or `llvm` (picolibc and libc++).
+fn device_runtimes() -> String {
+    std::env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "gnu".into())
+}
+
+/// `ARM_ARCH_FLAGS` plus the sysroot of the configured runtimes under `toolchain`.
+fn default_device_flags(toolchain: &Path, runtimes: &str) -> Vec<String> {
+    match runtimes {
+        "gnu" => gnu_device_flags(&toolchain.join("arm-none-eabi-gcc")),
+        other => panic!("DELUGE_RUNTIMES={other} is not wired (gnu is)"),
+    }
+}
+
 /// `ARM_ARCH_FLAGS` plus the GCC sysroot under `gcc`: newlib and libstdc++, with the multilib's
 /// own `bits/c++config.h` (the fallback copy is soft-float).
-fn default_device_flags(gcc: &Path) -> Vec<String> {
+fn gnu_device_flags(gcc: &Path) -> Vec<String> {
     let sysroot = gcc.join("arm-none-eabi");
     let cxx_include = std::fs::read_dir(sysroot.join("include/c++"))
         .ok()
