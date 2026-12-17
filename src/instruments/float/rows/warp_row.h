@@ -27,7 +27,6 @@
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
-#include "synth/pool/blep_voice.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/stage.h"

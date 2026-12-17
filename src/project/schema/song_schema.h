@@ -17,6 +17,8 @@
 #include <array>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace song_detail {
 
 inline constexpr std::array kSongFields{

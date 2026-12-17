@@ -28,7 +28,6 @@
 
 #include <cstdint>
 #include <span>
-#include <type_traits>
 
 namespace deluge::synth {
 

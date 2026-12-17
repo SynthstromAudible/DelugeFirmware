@@ -18,7 +18,6 @@
 #pragma once
 
 #include "synth/matrix/matrix_block.h"
-#include "synth/matrix/program.h"
 
 #include <cstdint>
 #include <span>

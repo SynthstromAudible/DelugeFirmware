@@ -26,7 +26,6 @@
 #include "effects/params.h"
 
 #include <array>
-#include <cstdint>
 #include <span>
 
 namespace deluge::effects {

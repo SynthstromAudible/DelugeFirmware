@@ -21,7 +21,6 @@
 /// @brief The Deluge synth as a plugin: its state and codec, what its state makes of a sound (its config), and which
 /// parts of the state an edit changed.
 
-#include "effects/filter_slots.h"
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"

@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
@@ -38,7 +37,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <utility>
 
 namespace deluge::synth {
 

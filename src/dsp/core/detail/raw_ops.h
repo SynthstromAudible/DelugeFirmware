@@ -18,7 +18,6 @@
 #pragma once
 
 #include <bit>
-#include <cmath>
 #include <cstdint>
 #include <limits>
 #ifdef __ARM_FEATURE_DSP

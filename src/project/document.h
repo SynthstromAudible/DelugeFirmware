@@ -18,7 +18,6 @@
 #pragma once
 
 #include "project/arrangement.h"
-#include "project/arrangement_codec.h"
 #include "project/codec.h"
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"

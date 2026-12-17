@@ -17,7 +17,6 @@
 
 #include "synth/engines/ring_mod_engine.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/types.h" // std::span<dsp::Q<31>>
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h" // make_block_controls
 #include "synth/engines/dual_source_engine.h"
@@ -38,7 +37,6 @@
 #include <cstdint>
 #include <span>
 #include <type_traits>
-#include <utility>
 #include <variant>
 
 using namespace deluge;

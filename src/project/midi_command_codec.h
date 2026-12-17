@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "serialization/value.h"
 

@@ -22,7 +22,6 @@
 #include "dsp/core/sample.h"
 
 #include <array>
-#include <bit>
 #include <cassert>
 #include <cmath>
 #include <concepts>

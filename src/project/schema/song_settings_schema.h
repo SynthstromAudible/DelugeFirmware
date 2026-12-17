@@ -11,7 +11,6 @@
 #include "project/groove.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
-#include "project/schema/row_fields.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
 #include "serialization/schema/descriptor.h"
@@ -24,15 +23,15 @@
 
 #include <array>
 #include <charconv>
-#include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <optional>
 #include <string_view>
 #include <system_error>
 #include <utility>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace settings_detail {
 
 /// Writes @p value, a tree of maps, lists and scalars, through @p out.

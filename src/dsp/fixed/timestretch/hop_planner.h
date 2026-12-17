@@ -18,13 +18,11 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 
 #include <algorithm>
-#include <climits>
 #include <cstdint>
 #include <optional>
 #include <span>

@@ -16,7 +16,6 @@
  */
 
 #include "dsp/fixed/filter/filter_set.h"
-#include "dsp/core/buffer_view.h"
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo.h"

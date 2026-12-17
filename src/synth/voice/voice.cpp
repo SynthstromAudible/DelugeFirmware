@@ -35,9 +35,7 @@
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/engine_table.h"
 #include "synth/engines/pitch.h"
-#include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
-#include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/matrix/program.h"
 #include "synth/modulation/envelope.h"
@@ -65,8 +63,6 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
-#include <new>
-#include <optional>
 #include <span>
 #include <utility>
 

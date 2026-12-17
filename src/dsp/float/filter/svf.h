@@ -23,9 +23,7 @@
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>

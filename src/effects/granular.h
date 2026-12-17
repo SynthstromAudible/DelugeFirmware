@@ -25,7 +25,6 @@
 #include "effects/mod_fx.h" // RingAllocator
 #include "effects/words.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

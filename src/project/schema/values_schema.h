@@ -16,6 +16,8 @@
 #include <string_view>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace values_detail {
 
 /// A MIDI program, bank or sub-bank: 0..127, or kNoMidiProgram for none.

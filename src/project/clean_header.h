@@ -20,7 +20,6 @@
 /// @brief The clean documents' header: `{"deluge": {"kind", "schema", "firmware"}, "<kind>": body}`, shared by songs,
 ///        presets and the MIDI settings.
 
-#include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/traversal.h"

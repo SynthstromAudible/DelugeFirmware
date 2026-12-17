@@ -28,7 +28,6 @@
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/sync/resetter.h"
 #include "dsp/fixed/sync/sync_windower.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
 #include "dsp/fixed/sync/synced_phasor.h"

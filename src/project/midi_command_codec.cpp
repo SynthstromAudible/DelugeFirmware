@@ -21,7 +21,6 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>

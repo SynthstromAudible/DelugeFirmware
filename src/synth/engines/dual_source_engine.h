@@ -18,12 +18,11 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/noise/cong.h"
 #include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/sources/source.h"
 #include "synth/types/limits.h"
-#include "synth/voice/block_values.h"
+#include "synth/voice/block_values.h" // IWYU pragma: keep — the engine's blocks name it through the backend's aliases (B::SoundConfig, B::Levels, ...), which the engine does not see
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 #include <array>

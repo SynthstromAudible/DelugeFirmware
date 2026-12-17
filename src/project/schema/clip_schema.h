@@ -29,6 +29,8 @@
 
 namespace deluge::project::schema {
 
+namespace sch = deluge::serialization::schema;
+
 /// A sequence direction's words, by SequenceDirection: its own names.
 inline constexpr std::array kSequenceDirectionWords{
     to_string(SequenceDirection::FORWARD), to_string(SequenceDirection::REVERSE),

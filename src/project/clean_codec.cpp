@@ -13,14 +13,12 @@
 #include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/report.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <set>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>

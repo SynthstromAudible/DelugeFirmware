@@ -25,8 +25,6 @@
 #include <cstring>
 #include <expected>
 #include <functional>
-#include <new>
-#include <span>
 #include <type_traits>
 
 namespace deluge::project {

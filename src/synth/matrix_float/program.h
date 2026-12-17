@@ -22,7 +22,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 
 /// @file
 /// @brief The float mod matrix's compiled program: a layer's cables per scope, as structures of arrays, depth cables

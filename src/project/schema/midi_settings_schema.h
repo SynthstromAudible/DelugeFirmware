@@ -43,6 +43,8 @@
 #include <variant>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace midi_settings_detail {
 
 /// The words of the channels past 0 to 15, from kLowerZoneChannel up.

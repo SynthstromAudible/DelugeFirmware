@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
@@ -26,7 +25,6 @@
 
 #include <cstdint>
 #include <span>
-#include <vector>
 
 namespace deluge::project {
 

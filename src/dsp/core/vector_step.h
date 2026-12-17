@@ -19,13 +19,10 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/sample.h"
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
 #include <concepts>
 #include <cstddef>
-#include <cstdint>
-#include <type_traits>
 
 /// @file
 /// @brief The vectors a block loop steps, and how one step loads and stores them: the vocabulary of Mono's

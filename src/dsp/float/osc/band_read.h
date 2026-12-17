@@ -18,10 +18,8 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
-#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <cstddef>
 #include <cstdint>
 
 /// @file

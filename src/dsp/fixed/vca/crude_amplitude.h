@@ -21,7 +21,6 @@
 #include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
 #include <cstddef>
-#include <cstdint>
 #include <type_traits>
 
 namespace deluge::dsp::fixed {

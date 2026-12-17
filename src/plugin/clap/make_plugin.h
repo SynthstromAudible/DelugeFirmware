@@ -50,7 +50,6 @@
 #include <cctype>
 #include <charconv>
 #include <clap/stream.h>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>

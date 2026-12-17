@@ -22,7 +22,6 @@
 #include "dsp/fixed/pitch_shift/limits.h" // kInputRawBufferSize, kInputPercBufferSize, kPercBufferReductionMagnitude, kNumMovingAverages
 #include "dsp/fixed/pitch_shift/slope_follower.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

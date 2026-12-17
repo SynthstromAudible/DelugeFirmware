@@ -38,7 +38,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <utility>
 #include <variant>
 
 namespace deluge::synth {

@@ -22,7 +22,6 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/send_and_volume.h"
 
-#include <cstdint>
 #include <optional>
 #include <span>
 

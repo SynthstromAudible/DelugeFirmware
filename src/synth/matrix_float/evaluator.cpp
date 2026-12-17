@@ -19,10 +19,8 @@
 #include "synth/matrix_float/math.h"
 #include "synth/matrix_float/program.h"
 
-#include <algorithm>
 #include <cassert>
 #include <span>
-#include <utility>
 
 namespace deluge::synth::matrix_float {
 

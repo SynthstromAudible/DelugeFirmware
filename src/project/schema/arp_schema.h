@@ -29,6 +29,8 @@
 #include <utility>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace arp_detail {
 
 [[nodiscard]] consteval const plugin::SettingInfo& row(std::string_view path) {

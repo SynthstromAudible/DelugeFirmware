@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
-
 #include <cstdint>
 
 /// @file

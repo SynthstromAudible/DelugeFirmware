@@ -20,7 +20,6 @@
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/ramp.h"
-#include "dsp/core/types.h"
 #include <argon.hpp>
 #include <cstddef>
 #include <cstdint>

@@ -38,7 +38,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dx7/envelope_params.h"
 
 #include <array>

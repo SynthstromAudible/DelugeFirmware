@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "plugin/types/param.h"
 #include "project/controller_mapping.h"
 #include "project/midi_command.h"
 #include "project/model_memory.h"

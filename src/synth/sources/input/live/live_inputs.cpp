@@ -23,7 +23,6 @@
 #include "synth/types/osc_type.h"
 
 #include <memory>
-#include <new>
 #include <optional>
 #include <utility>
 

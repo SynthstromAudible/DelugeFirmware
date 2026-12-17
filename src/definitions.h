@@ -1,6 +1,5 @@
 #pragma once
-#include "base/panic.h"   // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
-#include "board_config.h" // board capabilities/layout (HAL-free)
+#include "base/panic.h" // IWYU pragma: export — freezeWithError + FREEZE_WITH_ERROR (src/base)
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

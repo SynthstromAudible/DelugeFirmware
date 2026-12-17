@@ -17,7 +17,6 @@
 
 #include "effects/filter.h"
 
-#include "dsp/core/buffer_view.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_modes.h"

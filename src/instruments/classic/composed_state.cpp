@@ -28,7 +28,6 @@
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

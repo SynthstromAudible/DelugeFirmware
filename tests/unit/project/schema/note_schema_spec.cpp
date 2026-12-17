@@ -1,5 +1,6 @@
 #include "argparse.hpp"
 #include "project/doc_note_row.h"
+#include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"

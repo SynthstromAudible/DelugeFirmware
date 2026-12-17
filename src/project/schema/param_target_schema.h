@@ -4,7 +4,6 @@
 /// @brief A param target's schema: its space as a word and its id as the number its owner's plugin pins it to.
 
 #include "project/param_address.h"
-#include "project/schema/row_fields.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
 
@@ -13,6 +12,8 @@
 #include <utility>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 
 /// The words of a param target's space, by ParamSpace.
 inline constexpr std::array<std::string_view, 4> kParamSpaceWords{"engine", "expression", "midiCc", "arp"};

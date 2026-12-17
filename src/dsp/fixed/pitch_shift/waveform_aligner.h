@@ -20,9 +20,7 @@
 #include "dsp/fixed/timestretch/waveform_search.h"
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
-#include <cstdlib>
 #include <optional>
 #include <type_traits>
 

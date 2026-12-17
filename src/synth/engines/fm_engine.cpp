@@ -20,7 +20,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/phasor.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine.h" // deluge::dsp::fixed::sine / sine_fm_operator
 #include "dsp/fixed/vca/pan.h"
@@ -41,7 +40,6 @@
 #include <array>
 #include <cstdint>
 #include <span>
-#include <utility>
 
 using namespace deluge;
 

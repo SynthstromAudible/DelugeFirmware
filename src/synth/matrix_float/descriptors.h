@@ -19,7 +19,6 @@
 #include "plugin/types/mod_space.h"
 #include "synth/matrix_float/math.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

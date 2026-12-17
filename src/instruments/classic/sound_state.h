@@ -18,7 +18,6 @@
 #pragma once
 
 #include "instruments/classic/composed_state.h"
-#include "instruments/classic/source_constants.h"
 #include "synth/sources/source_state.h" // IWYU pragma: export — the sound's state is composed of its sources' states
 
 namespace deluge::instruments::classic {

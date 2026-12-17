@@ -35,7 +35,6 @@
 #include "project/arp_codec.h"
 #include "project/audio_input.h"
 
-#include "plugin/types/plugin_id.h"
 #include "project/arrangement.h"
 #include "project/launch_style.h"
 #include "project/midi_command.h"
@@ -47,7 +46,6 @@
 #include "serialization/value.h"
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <cstdint>
 #include <expected>

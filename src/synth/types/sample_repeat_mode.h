@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include <cstdint>
-
 namespace deluge::synth {
 
 /// @brief How a sample source plays past its end.

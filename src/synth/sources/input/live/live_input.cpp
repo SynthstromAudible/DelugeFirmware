@@ -21,7 +21,6 @@
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 

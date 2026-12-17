@@ -34,7 +34,6 @@
 #include <clap/process.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>

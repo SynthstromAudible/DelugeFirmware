@@ -19,7 +19,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 
 #include <cstdint>

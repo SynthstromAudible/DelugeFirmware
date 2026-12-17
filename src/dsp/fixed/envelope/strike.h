@@ -36,7 +36,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/sample.h"
-#include "dsp/core/types.h"
 
 #include <cmath>
 #include <cstdint>

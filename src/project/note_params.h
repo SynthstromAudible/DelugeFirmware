@@ -2,7 +2,6 @@
 
 #include "project/iterance.h"
 #include "project/note_address.h"
-#include "project/note_probability.h"
 #include "project/topology/ids.h"
 
 #include <cstdint>

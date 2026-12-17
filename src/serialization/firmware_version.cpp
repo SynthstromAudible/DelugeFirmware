@@ -1,6 +1,5 @@
 #include "serialization/firmware_version.h"
 #include "serialization/semver.h"
-#include <cctype>
 #include <string_view>
 
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {

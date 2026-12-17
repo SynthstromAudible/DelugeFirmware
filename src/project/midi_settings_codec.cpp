@@ -25,7 +25,6 @@
 #include "serialization/schema/report.h"
 #include "serialization/value.h"
 
-#include <algorithm>
 #include <expected>
 #include <string>
 #include <string_view>

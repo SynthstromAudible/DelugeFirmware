@@ -39,7 +39,6 @@
 #include "dsp/core/control.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"
-#include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/envelope.h"
 #include "dsp/fixed/dx7/envelope_params.h"

@@ -33,7 +33,6 @@
 #include <cstdint>
 #include <span>
 #include <utility>
-#include <variant>
 
 namespace deluge::instruments::classic {
 namespace {

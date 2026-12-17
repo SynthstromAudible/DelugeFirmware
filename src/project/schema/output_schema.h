@@ -61,6 +61,8 @@ struct ListTraits<project::PartArray<V>> {
 
 namespace deluge::project::schema {
 
+namespace sch = deluge::serialization::schema;
+
 /// @brief One output of a document, as the output list walks it; @c drums is the document's drum map.
 struct OutputView {
 	SongDocument::OutputEntry* entry;

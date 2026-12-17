@@ -25,7 +25,6 @@
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
-#include "instruments/float/slot_edits.h"
 #include "instruments/float/state.h"
 #include "plugin/clap/effect_host.h"
 #include "plugin/events.h"
@@ -42,7 +41,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
