@@ -1205,7 +1205,7 @@ void prepareLeg() {
 			printf("SC-PROBE leg=import-multi prepared synthClip=%d type=%d\n", g_importSynthClip != nullptr ? 1 : 0,
 			       (g_importSynthClip != nullptr && g_importSynthClip->output != nullptr)
 			           ? static_cast<int>(g_importSynthClip->output->type)
-			           : -1);
+					   : -1);
 		});
 		break;
 	case Leg::ImportGate:
@@ -2574,7 +2574,7 @@ void checkLeg() {
 			for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
 				ranges += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.audioFile == sample
 				              ? 1
-				              : 0;
+							  : 0;
 			}
 			bound += ranges;
 			const uint32_t leases = sample != nullptr ? sample->leaseCount() : 0;
@@ -3117,7 +3117,7 @@ void runTick() {
 		          (g_leg == Leg::Stall || g_leg == Leg::RandomizeStall || g_leg == Leg::ImportStall
 		           || g_leg == Leg::PitchStall || g_leg == Leg::ShellSliceFail)
 		              ? kMaxStallTicks
-		              : kMaxLegTicks);
+					  : kMaxLegTicks);
 		g_step = Step::Wait;
 		break;
 	case Step::Wait:

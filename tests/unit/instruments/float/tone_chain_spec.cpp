@@ -81,7 +81,7 @@ template <class Row, class OldChain>
 	old.set_shared({std::get<0>(shared), sfp::SvfStage::Shared{}, sfp::AmpStage::Shared{}});
 	old.set_settings(
 	    {sfp::NoSettings{}, sfp::NoSettings{},
-	     sfp::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
+		 sfp::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
 	std::vector<uint32_t> voices;
 	std::vector<float> left(kBlocks * kBlock, 0.f);
 	std::vector<float> right(kBlocks * kBlock, 0.f);

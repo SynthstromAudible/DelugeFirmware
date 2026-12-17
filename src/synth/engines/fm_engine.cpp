@@ -795,9 +795,9 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 		while (true) {
 			const QVec<31> sine_value_vector =
 			    sine_of_core_phases(phase_word + increment_word + (phase_shift(fm_sample[0]) << 8),
-			                        phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
-			                        phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
-			                        phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
+				                    phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
+				                    phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
+				                    phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
 
 			// Rounded, as a held level is
 			add_into(this_sample, mul_doubling_r_sat(ramp.next(), sine_value_vector));
@@ -816,9 +816,9 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 		while (true) {
 			const QVec<31> sine_value_vector =
 			    sine_of_core_phases(phase_word + increment_word + (phase_shift(fm_sample[0]) << 8),
-			                        phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
-			                        phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
-			                        phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
+				                    phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
+				                    phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
+				                    phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
 
 			// A held level rounds
 			add_into(this_sample, mul_doubling_r_sat(sine_value_vector, as_floor<Q<30>>(amplitude_now)));

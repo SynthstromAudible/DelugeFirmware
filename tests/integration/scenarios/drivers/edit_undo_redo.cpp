@@ -658,7 +658,7 @@ void forEachLaneStack(Song* song, Visit&& visit) {
 					const PatchCable& cable = cables->patchCables[c];
 					agree(cables->getAutoParamFromId(
 					          owner->addParamCollectionAndId(cables, manager.getPatchCableSetSummary(),
-					                                         PatchCableSet::getParamId(cable.destination, cable.from)),
+							                                 PatchCableSet::getParamId(cable.destination, cable.from)),
 					          false),
 					      LaneCategory::Cable);
 				}
@@ -1182,7 +1182,7 @@ void songAutomationOnRenderTarget(Song* song) {
 	const deluge::project::ParamAddress volume = deluge::project::ParamAddress::of(
 	    deluge::project::OwnerId::song(),
 	    {deluge::project::ParamSpace::ENGINE,
-	     deluge::bridge::paramIdOf(song->paramManager.getUnpatchedParamSet()->getParamKind(), 0)});
+		 deluge::bridge::paramIdOf(song->paramManager.getUnpatchedParamSet()->getParamKind(), 0)});
 	players::AddressIndex::instance().mark_stale();
 	const deluge::bridge::OwnerLane* onRender = nullptr;
 	uint32_t allocations = 0;
@@ -2735,7 +2735,7 @@ void transposeScreenTarget(Song* song) {
 		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
 		const int32_t to =
 		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
-		                       : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+			                   : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
 		    + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -7391,7 +7391,7 @@ void stagedSnapshotTarget(Song* song) {
 	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
-	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+		                                                   deluge::model::owner_of(*clip->output), &clip->paramManager)
 	        ->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
 	ParamCollection& collection = *lane->paramCollection;
 	{
@@ -7600,7 +7600,7 @@ void playerSwitchTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(synth),
-		                                                   output->getActiveClip(), &manager)
+			                                               output->getActiveClip(), &manager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane)) {
 			const std::optional<int32_t> shown = deluge::gui::shell_host::host_ports().controls->param_value(*address);
@@ -7709,7 +7709,7 @@ void playerEventsTarget(Song* song) {
 				const std::optional<deluge::project::OwnerKey> owner =
 				    drum->id() ? std::optional{deluge::project::OwnerKey{
 				                     .owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = clip.id()}}
-				               : std::nullopt;
+					           : std::nullopt;
 				check(player.plays(row.paramManager) && player.sources().playing().owner == owner
 				          && drum->playedParams() == &row.paramManager,
 				      what);
@@ -8075,7 +8075,7 @@ void unplayedReactionsTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
 			break;
@@ -8244,7 +8244,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8313,7 +8313,7 @@ void overrideCarriesValueTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8399,7 +8399,7 @@ void newCableDepthPlaysTarget(Song* song) {
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::EditCable add =
 		    deluge::edits::EditCable::add(*deluge::edits::ownerAddressFor(*owner),
-		                                  {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+			                              {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
 		if (deluge::edits::apply(ctx, add) != Error::NONE) {
 			continue;
 		}
@@ -8407,7 +8407,7 @@ void newCableDepthPlaysTarget(Song* song) {
 		const int32_t at = cables.getPatchCableIndex(PatchSource::Random, cutoff);
 		ModelStackWithAutoParam* lane = cables.getAutoParamFromId(
 		    owner->addParamCollectionAndId(&cables, clip->paramManager.getPatchCableSetSummary(),
-		                                   PatchCableSet::getParamId(cutoff, PatchSource::Random)),
+			                               PatchCableSet::getParamId(cutoff, PatchSource::Random)),
 		    false);
 		const std::optional<deluge::project::ParamAddress> address =
 		    lane != nullptr && at != 255 ? deluge::edits::addressFor(*lane) : std::nullopt;
@@ -8675,7 +8675,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8948,7 +8948,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 		    type == OutputType::KIT ? params::Kind::UnpatchedGlobal : params::Kind::UnpatchedSound;
 		const deluge::project::ParamAddress rate =
 		    deluge::bridge::addressOf(deluge::project::OwnerId::instrument(*output->id()), kind,
-		                              params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
+			                          params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(*song, rate, memory);
 		check(lane != nullptr, "stutter-rate-detent-by-state: the owner's stutter-rate lane resolves");
@@ -9051,7 +9051,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			continue;
@@ -9396,7 +9396,7 @@ void playerShownTarget(Song* song) {
 		const int32_t shown = players::shownValue(*tempo);
 		check(song->track_player().plays(song->paramManager)
 		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
-		          : shown == deluge::players::shownValue(*tempo),
+				  : shown == deluge::players::shownValue(*tempo),
 		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
@@ -9824,7 +9824,7 @@ void basePublishedTarget(Song* song) {
 	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
-	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+		                                                   deluge::model::owner_of(*clip->output), &clip->paramManager)
 	        ->getUnpatchedAutoParamFromId(params::UNPATCHED_PORTAMENTO);
 	if (lane == nullptr || lane->autoParam == nullptr || lane->autoParam->isAutomated(*lane->doc())) {
 		std::fprintf(io.out, "# no-plain-portamento-for-base-published\n");
@@ -11327,7 +11327,7 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		}
 		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
 		    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
-		                                             deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
+			                                         deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
 		std::fprintf(io.out, "# target learned-cc-creates-lane\n");
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -11355,7 +11355,7 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		if (knobCc < kNumRealCCNumbers) {
 			const deluge::project::ParamAddress knob = deluge::project::ParamAddress::of(
 			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
-			                                             deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
+				                                         deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
 			deluge::edits::Context ctx{*song, song->project};
 			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
 			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
@@ -11405,7 +11405,7 @@ void followReachesLaneByAddressTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<MelodicInstrument*>(clip->output)
 		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
-		                                       setupModelStackWithTimelineCounter(memory, song, clip));
+			                                   setupModelStackWithTimelineCounter(memory, song, clip));
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",

@@ -114,7 +114,7 @@ Value flag(bool on) {
 Value choice(const SettingInfo& row, int64_t index) {
 	return index >= 0 && static_cast<size_t>(index) < row.choices.size()
 	           ? Value::make_text(std::string{row.choices[static_cast<size_t>(index)]})
-	           : Value::make_integer(index);
+			   : Value::make_integer(index);
 }
 
 /// @brief An INTEGER row's file form: the value as the device holds it, which the port reads unclamped, as the menu's
@@ -144,7 +144,7 @@ constexpr std::array<FlagHome, 27> kFlagHomes{{
     {.path = device_path::kAutomationShift, .value = &FlashStorage::automationShift},
     {.path = device_path::kAutomationNudgeNote, .value = &FlashStorage::automationNudgeNote},
     {.path = device_path::kAutomationNoAuditionShortcuts,
-     .value = &FlashStorage::automationDisableAuditionPadShortcuts},
+	 .value = &FlashStorage::automationDisableAuditionPadShortcuts},
     {.path = device_path::kTriggerInAutoStart, .value = &playbackHandler.analogClockInputAutoStart},
     {.path = device_path::kTempoMagnitudeMatching, .value = &playbackHandler.tempoMagnitudeMatchingEnabled},
     {.path = device_path::kUsbDirectMonitoring, .value = &usb_audio::directMonitoring},
@@ -265,7 +265,7 @@ uint8_t scale_code(int32_t index) {
 	}
 	return music::flash_code_of(static_cast<std::size_t>(index) == scales.size()
 	                                ? music::DefaultScale{music::RandomScale{}}
-	                                : music::DefaultScale{music::NoScale{}});
+									: music::DefaultScale{music::NoScale{}});
 }
 
 /// @brief The preset scale a `defaults/scales/disabled/<i>` path names, or nullopt.
@@ -493,7 +493,7 @@ std::optional<Value> load_pads_and_screen(const SettingInfo& row) {
 		// Any byte but V1's selects the current layout, as the shortcut lookups read it.
 		return choice(row, std::to_underlying(FlashStorage::shortcutsVersion == FlashStorage::kShortcutsVersion1
 		                                          ? ShortcutsVersion::V1
-		                                          : ShortcutsVersion::V3));
+												  : ShortcutsVersion::V3));
 	}
 	if (path == device_path::kPlayCursor) {
 		return choice(row, PadLEDs::flashCursor);

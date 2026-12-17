@@ -50,7 +50,7 @@ int32_t limit_mismatches(const Rows& rows) {
 		bad += limit(row.frames_to_hop, row.channels, row.chunk_offset, row.chunk_size, row.bytes_written_ahead)
 		               != row.frames
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

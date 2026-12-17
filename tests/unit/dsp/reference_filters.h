@@ -408,7 +408,7 @@ public:
 			       + multiply_32x32_rshift32_rounded(
 			           processed_resonance_,
 			           multiply_32x32_rshift32_rounded(moveability_negative,
-			                                           multiply_32x32_rshift32_rounded(moveability_, moveability_)))));
+					                                   multiply_32x32_rshift32_rounded(moveability_, moveability_)))));
 		}
 		else {
 			feedbacks_[2] = multiply_32x32_rshift32_rounded(divide_by_one_plus_tanned_, moveability_);

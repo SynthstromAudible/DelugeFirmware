@@ -211,7 +211,7 @@ struct Followed {
 		// First: projecting the store sets the follow channels, which this then overrides.
 		const project::ParamTarget target = project::engine_target(
 		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_LPF_FREQ),
-		                                    params::Kind::UnpatchedSound)
+			                                params::Kind::UnpatchedSound)
 		        .id.value);
 		deluge::test::midi_settings::follow_nothing();
 		deluge::test::midi_settings::follow_cc(cc, target);

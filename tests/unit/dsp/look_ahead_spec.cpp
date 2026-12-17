@@ -250,7 +250,7 @@ struct EnvelopeErrors {
 		    (same_bits(exact.index, ahead.index) && same_bits(exact.gate, ahead.gate)
 		     && same_bits(exact.release_gate, ahead.release_gate) && same_bits(exact.fade_gate, ahead.fade_gate))
 		        ? 0
-		        : 1;
+				: 1;
 		d.compared += n;
 		at += n;
 	}

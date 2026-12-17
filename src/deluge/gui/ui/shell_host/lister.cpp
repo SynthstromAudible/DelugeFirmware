@@ -260,7 +260,7 @@ ListerPoll HostLister::poll() {
 			// BY_PATH names a file: a missing folder means the file is not there either.
 			return fail(job.spec.step == ListingStep::BY_PATH && error == Error::FOLDER_DOESNT_EXIST
 			                ? Error::FILE_NOT_FOUND
-			                : error);
+							: error);
 		}
 		// The asked-for folder is missing: the default folder, and when that is missing too, the default folder made.
 		job.stage = deluge::string::caselessEquals(job.dir, fallback) ? Stage::Create : Stage::Default;

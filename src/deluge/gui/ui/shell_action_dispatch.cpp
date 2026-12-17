@@ -86,7 +86,7 @@ void openPerformanceView(PerformanceEditingMode mode) {
 	// `resetPerformanceView` guard ("cause that would reset param assignments to FX columns") does.
 	deluge::ui::scenes::performance::performance_scene().set_editing_mode(
 	    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
-	                                          : deluge::ui::scenes::performance::EditingMode::Param);
+		                                      : deluge::ui::scenes::performance::EditingMode::Param);
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 

@@ -160,7 +160,7 @@ public:
 		return (ctx_.root == MenuContext::Root::Settings || ctx_.root == MenuContext::Root::NoteEditor
 		        || ctx_.root == MenuContext::Root::NoteRowEditor)
 		           ? deluge::ui::shell::GridPadClaim::None
-		           : deluge::ui::shell::GridPadClaim::ShortcutsOnly;
+				   : deluge::ui::shell::GridPadClaim::ShortcutsOnly;
 	}
 	/// @brief False for every role: a menu covers the Main panel.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }

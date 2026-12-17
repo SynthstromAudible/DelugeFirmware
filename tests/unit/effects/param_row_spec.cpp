@@ -16,9 +16,9 @@ namespace {
 constexpr std::array<ParamInfo, 2> kTable{{
     row(ParamId{118}, params::kDelayRate),
     row(ParamId{49}, params::kDelayFeedback,
-        {.default_value = std::numeric_limits<int32_t>::min(),
-         .scope = ParamScope::PerVoice,
-         .extra_flags = ParamFlag::Smoothed}),
+	    {.default_value = std::numeric_limits<int32_t>::min(),
+	     .scope = ParamScope::PerVoice,
+	     .extra_flags = ParamFlag::Smoothed}),
 }};
 constexpr std::array<ParamId, 2> kIds{ParamId{118}, ParamId{49}};
 constexpr std::array<EffectParam, 2> kDelayPair{params::kDelayRate, params::kDelayFeedback};

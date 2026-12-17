@@ -81,14 +81,14 @@ ModelStackWithSoundFlags* modelStackFor(void* memory, ::Sound& sound, ::Song& so
 		ParamManager* params = deluge::bridge::held_params(&drum, nullptr);
 		return params != nullptr
 		           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &drum, clip, params)->addSoundFlags()
-		           : nullptr;
+				   : nullptr;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	Clip* clip = synth.getActiveClip();
 	ParamManager* params = clip != nullptr ? &clip->paramManager : deluge::bridge::held_params(&synth, nullptr);
 	return params != nullptr
 	           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &synth, clip, params)->addSoundFlags()
-	           : nullptr;
+			   : nullptr;
 }
 
 /// The settings @p from with the effect setting at @p path made @p text / @p number, as its menu sets it; nullopt when
@@ -299,7 +299,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		// Ranges are copied only when they may differ: a retyped slot's runtime reshaped its own
 		const bool rangesDiffer =
 		    retyped ? sound.sourceResources[s].heldRanges() != deluge::instruments::classic::source_ranges(after, id)
-		            : !deluge::instruments::classic::same_ranges(before, after, id);
+			        : !deluge::instruments::classic::same_ranges(before, after, id);
 		if (rangesDiffer) {
 			// A copy: applying them writes the sound's record, which `after` may be
 			const std::vector<synth::SourceRange> wanted = deluge::instruments::classic::source_ranges(after, id);
@@ -342,7 +342,7 @@ Error applyEffectSetting(deluge::model::EffectsOwner owner, std::string_view pat
 	}
 	const std::optional<deluge::effects::EffectStates> next =
 	    withEffectValue(owner.effects(), path, *deluge::serialization::text_of(&value),
-	                    deluge::serialization::int_of(&value).value_or(0));
+		                deluge::serialization::int_of(&value).value_or(0));
 	if (!next) {
 		return Error::UNSPECIFIED;
 	}

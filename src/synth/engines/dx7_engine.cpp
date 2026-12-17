@@ -41,7 +41,7 @@ void Dx7Engine::calculate_phase_increments(const EngineNote& note) {
 	const int32_t count = config.voicing.unison.count;
 	const std::optional<uint32_t> base =
 	    dx7.ever_active ? wave_phase_increment(note.note_code + config.voicing.transpose + dx7.transpose)
-	                    : std::nullopt;
+		                : std::nullopt;
 	if (!base.has_value()) { // Not sounding, or too high to render (above 22.05 kHz)
 		for (int32_t u = 0; u < count; u++) {
 			parts_[u].active = false;

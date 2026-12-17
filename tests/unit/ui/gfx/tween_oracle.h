@@ -174,7 +174,7 @@ inline void renderExplodeAnimation(const RGB imageStore[kDisplayHeight + 2][kTot
 						uint32_t intensityNow = (yIntensity[yOffset] * xIntensityArray[xSource][xOffset]) >> 16;
 						image[yNow][xNow] =
 						    drawSquare(imageStore[ySource + 1][xSource], static_cast<int32_t>(intensityNow),
-						               image[yNow][xNow], &occupancyMask[yNow][xNow], 64);
+							           image[yNow][xNow], &occupancyMask[yNow][xNow], 64);
 					}
 				}
 			}
@@ -240,12 +240,12 @@ inline void renderInstrumentClipCollapseAnimation(const RGB imageStore[kDisplayH
 			if (newRowPosition1Array[i] >= 0 && newRowPosition1Array[i] < kDisplayHeight) {
 				image[newRowPosition1Array[i]][col] =
 				    drawSquare(squareColours, intensity1, image[newRowPosition1Array[i]][col],
-				               &occupancyMask[newRowPosition1Array[i]][col], occupancyMaskStore[i][col]);
+					           &occupancyMask[newRowPosition1Array[i]][col], occupancyMaskStore[i][col]);
 			}
 			if (newRowPosition1Array[i] >= -1 && newRowPosition1Array[i] < kDisplayHeight - 1) {
 				image[newRowPosition1Array[i] + 1][col] =
 				    drawSquare(squareColours, intensity2, image[newRowPosition1Array[i] + 1][col],
-				               &occupancyMask[newRowPosition1Array[i] + 1][col], occupancyMaskStore[i][col]);
+					           &occupancyMask[newRowPosition1Array[i] + 1][col], occupancyMaskStore[i][col]);
 			}
 		}
 	}

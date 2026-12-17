@@ -1567,7 +1567,7 @@ AudioFile* AudioFileManager::buildAudioFileFromCard(const std::string& filePath,
 
 		AudioFile* audioFile =
 		    floatKind ? static_cast<AudioFile*>(new (audioFileMemory) deluge::storage::FloatWaveTable(*floatKind))
-		              : static_cast<AudioFile*>(new (audioFileMemory) WaveTable);
+			          : static_cast<AudioFile*>(new (audioFileMemory) WaveTable);
 		adoptAudioFileObject(audioFile); // resource-manager evictable object (before addReason)
 		audioFile->addReason();          // So it's protected while setting up.
 

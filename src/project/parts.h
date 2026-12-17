@@ -628,7 +628,7 @@ template <class T>
 	std::size_t bytes = std::apply(
 	    [&](const auto&... b) {
 		    return std::apply([&](const auto&... a) { return (parts_detail::changed_member_bytes(b, a) + ... + 0); },
-		                      after.parts());
+			                  after.parts());
 	    },
 	    before.parts());
 	return bytes == 0 ? 0 : bytes + sizeof(T);

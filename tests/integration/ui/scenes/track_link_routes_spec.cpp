@@ -92,9 +92,9 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value,
 	                            .clip = project::ClipAddress{clip->id()}};
 	return deluge::gui::shell_host::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route()},
-	     .where = where,
-	     .param_value = value,
-	     .polarity = polarity});
+		 .where = where,
+		 .param_value = value,
+		 .polarity = polarity});
 }
 
 project::DocParamManager* set_of(const Loaded& loaded, const Clip* clip) {

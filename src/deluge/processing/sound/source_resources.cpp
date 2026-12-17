@@ -153,7 +153,7 @@ MultiRange* SourceResources::getOrCreateFirstRange() {
 	if (ranges.empty()) {
 		MultiRange* newRange = ranges.insertMultiRange(
 		    0); // Default option - allowed e.g. for a new Sound where the current process is the Ranges get set up
-		        // before oscType is switched over to SAMPLE - but this can't happen for WAVETABLE so that's ok
+			    // before oscType is switched over to SAMPLE - but this can't happen for WAVETABLE so that's ok
 		if (!newRange) {
 			return nullptr;
 		}

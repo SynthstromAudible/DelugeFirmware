@@ -62,10 +62,10 @@ std::optional<deluge::project::ParamAddress> ownerAddressAt(::Song* song, Timeli
                                                             const deluge::model::LaneOwner& owner, NoteRow* row) {
 	return ownerAddressFor(
 	    deluge::bridge::LaneTarget{.song = song,
-	                               .timeline = timeline,
-	                               .note_row_id = row != nullptr && row->drum == nullptr ? row->y() : 0,
-	                               .note_row = row,
-	                               .owner = owner});
+		                           .timeline = timeline,
+		                           .note_row_id = row != nullptr && row->drum == nullptr ? row->y() : 0,
+		                           .note_row = row,
+		                           .owner = owner});
 }
 
 std::optional<deluge::project::ParamAddress> ownerAddressFor(const deluge::bridge::LaneTarget& lane) {

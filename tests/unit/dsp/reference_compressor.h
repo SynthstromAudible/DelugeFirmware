@@ -568,11 +568,11 @@ private:
 		for (const RawFrame sample : block) {
 			const int32_t l = deluge::dsp::wrapping_sub(
 			    sample.l, OnePole::step<OnePole::Mode::LOW_PASS>(detector, EmptyBlock{}, detector_l_,
-			                                                     deluge::dsp::Q<31>::from_raw(sample.l))
+				                                                 deluge::dsp::Q<31>::from_raw(sample.l))
 			                  .raw());
 			const int32_t r = deluge::dsp::wrapping_sub(
 			    sample.r, OnePole::step<OnePole::Mode::LOW_PASS>(detector, EmptyBlock{}, detector_r_,
-			                                                     deluge::dsp::Q<31>::from_raw(sample.r))
+				                                                 deluge::dsp::Q<31>::from_raw(sample.r))
 			                  .raw());
 			const uint32_t s = std::max(magnitude(l), magnitude(r));
 			sum += static_cast<int64_t>((static_cast<uint64_t>(s) * s) >> 32);

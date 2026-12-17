@@ -252,7 +252,7 @@ bool master(fx::ChainCore& c, fx::Filter& filter_, const fx::MasterChainInputs& 
 
 	const bool sent =
 	    process_reverb_send_and_volume(c, renderingBuffer, reverbBuffer, volumePostFX, in.post_reverb_volume.raw(),
-	                                   in.reverb_send.raw(), 0, false, in.fx.stereo);
+		                               in.reverb_send.raw(), 0, false, in.fx.stereo);
 
 	const std::optional<fx::MasterPostInputs> post = between(sent);
 	if (!post.has_value()) {

@@ -47,8 +47,8 @@ namespace deluge::ui::scenes::menu::nodes {
 // minimum is overridden.
 inline constexpr Node unison_detune = with_affect_entire(with_column_draw(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_DETUNE), Kind::Int,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/detune"}),
-               sid(deluge::l10n::String::STRING_FOR_UNISON_DETUNE_MENU_TITLE)),
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/detune"}),
+	           sid(deluge::l10n::String::STRING_FOR_UNISON_DETUNE_MENU_TITLE)),
     detune_draw));
 // Declared before `unison_count`, which chains to it: `with_select_chain` needs its address.
 //
@@ -60,7 +60,7 @@ inline constexpr Node unison_detune = with_affect_entire(with_column_draw(
 // the walk, not of this reordering, so the ids of the unison nodes do not follow their on-screen order.
 inline constexpr Node unison_spread = with_affect_entire(with_title(
     setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_STEREO_SPREAD), Kind::Int,
-                 {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/spread"}, Hint::Knob),
+	             {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/spread"}, Hint::Knob),
     sid(deluge::l10n::String::STRING_FOR_UNISON_STEREO_SPREAD_MENU_TITLE)));
 
 /// @brief `CountToStereoSpread::selectButtonPress()` (`origin/main:src/deluge/gui/menu_item/unison/count.h`): a select
@@ -76,8 +76,8 @@ inline const Node* unison_count_chain(const MenuContext&, const MenuState&) {
 inline constexpr Node unison_count = with_affect_entire(with_column_art(
     without_column_label(with_select_chain(
         with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_NUMBER), Kind::Int,
-                                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/num"}),
-                   sid(deluge::l10n::String::STRING_FOR_UNISON_NUMBER_MENU_TITLE)),
+		                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/num"}),
+		           sid(deluge::l10n::String::STRING_FOR_UNISON_NUMBER_MENU_TITLE)),
         unison_count_chain, kUnisonCountChain)),
     unison_count_art));
 

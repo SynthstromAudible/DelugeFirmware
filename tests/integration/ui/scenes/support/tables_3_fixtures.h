@@ -117,16 +117,16 @@ inline std::vector<TablesRoot>& roots() {
 			static_cast<Kit*>(midi_kit.instrument)->select_drum(midi_drum);
 			r.push_back(
 			    {"midi drum", &nodes::root_midi_drum,
-			     spec::ctx_of(*midi_kit.song, deluge::gui::menuViewOf(midi_kit.clip), 0, false, false, false, false),
-			     midi_kit.song});
+				 spec::ctx_of(*midi_kit.song, deluge::gui::menuViewOf(midi_kit.clip), 0, false, false, false, false),
+				 midi_kit.song});
 
 			static spec::SongFixture gate_kit = spec::make_kit_song();
 			static GateDrum* gate_drum = spec::add_drum<GateDrum>(gate_kit);
 			static_cast<Kit*>(gate_kit.instrument)->select_drum(gate_drum);
 			r.push_back(
 			    {"gate drum", &nodes::root_gate_drum,
-			     spec::ctx_of(*gate_kit.song, deluge::gui::menuViewOf(gate_kit.clip), 0, false, false, false, false),
-			     gate_kit.song});
+				 spec::ctx_of(*gate_kit.song, deluge::gui::menuViewOf(gate_kit.clip), 0, false, false, false, false),
+				 gate_kit.song});
 		}
 		{ // audio clip
 			static spec::AudioSongFixture audio = spec::make_audio_clip_song();

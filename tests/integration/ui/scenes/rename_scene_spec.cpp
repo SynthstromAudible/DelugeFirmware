@@ -539,17 +539,17 @@ const std::vector<CcCase>& cases() {
 	static const std::vector<CcCase> all{
 	    {.c = {.name = "cc74_opens_on_its_label", .steps = cc74_rename().s}, .labelled = true},
 	    {.c = {.name = "cc74_opens_empty_unlabelled",
-	           .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
+		       .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
 	    {.c = {.name = "cc74_typed_and_confirmed", .steps = cc74_rename().type("LPF").tap(ButtonId::SelectEnc).s},
-	     .labelled = true},
+		 .labelled = true},
 	    {.c = {.name = "cc74_typed_and_cancelled", .steps = cc74_rename().type("X").tap(ButtonId::Back).s},
-	     .labelled = true},
+		 .labelled = true},
 	    {.c = {.name = "pitch_bend_refuses", .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).s}},
 	    {.c = {.name = "pitch_bend_refused_then_waits",
-	           .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
+		       .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
 	    {.c = {.name = "cc74_opened_then_waits",
-	           .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
-	     .labelled = true},
+		       .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
+		 .labelled = true},
 	};
 	return all;
 }
@@ -559,7 +559,7 @@ MIDIInstrument* current_midi() {
 	Clip* const clip = getCurrentClip();
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<MIDIInstrument*>(clip->output)
-	           : nullptr;
+			   : nullptr;
 }
 
 /// @brief @p model without legacy's UI mode (`uimode=`), which the view's frames do not carry: the scene keeps its

@@ -240,7 +240,7 @@ template <auto... Ms, typename Next, typename... Rest>
 struct mode_product<ModeList<Ms...>, Next, Rest...> {
 	using type = typename concat_modes<
 	    typename prefix_modes<ChainMode<ModeList<Ms...>, Next, Rest...>, Ms,
-	                          typename mode_product<Next, Rest...>::type>::type...>::type; ///< Row-major product.
+		                      typename mode_product<Next, Rest...>::type>::type...>::type; ///< Row-major product.
 };
 
 /// @brief A chain's `Mode` and `Modes`, present only when some part is moded: a base, so that a chain of unmoded

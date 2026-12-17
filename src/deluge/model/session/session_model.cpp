@@ -761,10 +761,10 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 		edits::Context ctx{*currentSong, currentSong->project};
 		const std::expected<project::ClipId, Error> handed =
 		    edits::hand_in(ctx, *clip, model::ClipList::SESSION, 0,
-		                   edits::StepOpening{.type = ActionType::CLIP_EDIT,
-		                                      .addition = ActionAddition::NOT_ALLOWED,
-		                                      .break_history_without_step = true},
-		                   nullptr);
+			               edits::StepOpening{.type = ActionType::CLIP_EDIT,
+			                                  .addition = ActionAddition::NOT_ALLOWED,
+			                                  .break_history_without_step = true},
+			               nullptr);
 		if (!handed) {
 			return out_of_ram(); // the hand-in let go of the clip
 		}

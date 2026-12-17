@@ -73,25 +73,25 @@ std::vector<Pair> pairs() {
 	return {
 	    {"tap", {p(16, 7, true), p(16, 7, false)}, [](auto& a) { a.toggle(clip_at(7), false); }},
 	    {"shift_tap",
-	     {Step::press(ButtonId::Shift, true), p(16, 5, true), p(16, 5, false), Step::press(ButtonId::Shift, false)},
-	     [](auto& a) { a.toggle(clip_at(5), true); }},
+		 {Step::press(ButtonId::Shift, true), p(16, 5, true), p(16, 5, false), Step::press(ButtonId::Shift, false)},
+		 [](auto& a) { a.toggle(clip_at(5), true); }},
 	    {"solo",
-	     {Step::press(ButtonId::XEnc, true), p(16, 4, true), p(16, 4, false), Step::press(ButtonId::XEnc, false)},
-	     [](auto& a) { a.solo(clip_at(4), false); }},
+		 {Step::press(ButtonId::XEnc, true), p(16, 4, true), p(16, 4, false), Step::press(ButtonId::XEnc, false)},
+		 [](auto& a) { a.solo(clip_at(4), false); }},
 	    {"section", {p(17, 6, true), p(17, 6, false)}, [](auto& a) { a.arm_section(2); }},
 	    {"section_cycle",
-	     {Step::press(ButtonId::Shift, true), p(17, 0, true), p(17, 0, false), Step::press(ButtonId::Shift, false)},
-	     [](auto& a) { a.cycle_clip_section(clip_at(0)); }},
+		 {Step::press(ButtonId::Shift, true), p(17, 0, true), p(17, 0, false), Step::press(ButtonId::Shift, false)},
+		 [](auto& a) { a.cycle_clip_section(clip_at(0)); }},
 	    // With nothing queued, the next-section command arms a section only once the song has ticked; the rig's
 	    // transport has not, so legacy leaves the log as it was, and so must the port.
 	    {"next_section",
-	     {Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 1)},
-	     [](auto& a) { a.next_section_command(1); },
-	     false,
-	     false},
+		 {Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 1)},
+		 [](auto& a) { a.next_section_command(1); },
+		 false,
+		 false},
 	    {"repeats_til_launch",
-	     {p(16, 7, true), p(16, 7, false), Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 2)},
-	     [](auto& a) {
+		 {p(16, 7, true), p(16, 7, false), Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 2)},
+		 [](auto& a) {
 		     a.toggle(clip_at(7), false);
 		     a.next_section_command(2);
 	     }},

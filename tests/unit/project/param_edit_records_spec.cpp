@@ -102,7 +102,7 @@ std::string round_trip(const DocAutoParam& lane, const Kernel& kernel) {
 	if (!record) {
 		return after == before
 		           ? ""
-		           : "no record, but the lane changed: " + describe_lane(before) + " -> " + describe_lane(after);
+				   : "no record, but the lane changed: " + describe_lane(before) + " -> " + describe_lane(after);
 	}
 	if (!undoable(edited, *record)) {
 		return "undo refused";
@@ -127,16 +127,16 @@ std::vector<DocAutoParam> sample_lanes() {
 	    lane_of({}),
 	    lane_of({{.pos = 30, .offset = 5, .interpolated = false}}),
 	    lane_of({{.pos = 0, .offset = 1, .interpolated = false},
-	             {.pos = 24, .offset = 50, .interpolated = true},
-	             {.pos = 48, .offset = -20, .interpolated = true},
-	             {.pos = 72, .offset = 9, .interpolated = false}}),
+		         {.pos = 24, .offset = 50, .interpolated = true},
+		         {.pos = 48, .offset = -20, .interpolated = true},
+		         {.pos = 72, .offset = 9, .interpolated = false}}),
 	    lane_of({{.pos = 10, .offset = 7, .interpolated = true},
-	             {.pos = 11, .offset = 8, .interpolated = false},
-	             {.pos = 47, .offset = -3, .interpolated = false},
-	             {.pos = 95, .offset = 4, .interpolated = true}}),
+		         {.pos = 11, .offset = 8, .interpolated = false},
+		         {.pos = 47, .offset = -3, .interpolated = false},
+		         {.pos = 95, .offset = 4, .interpolated = true}}),
 	    lane_of({{.pos = 20, .offset = 3, .interpolated = false},
-	             {.pos = 96, .offset = 6, .interpolated = true},
-	             {.pos = 120, .offset = -6, .interpolated = false}}),
+		         {.pos = 96, .offset = 6, .interpolated = true},
+		         {.pos = 120, .offset = -6, .interpolated = false}}),
 	};
 }
 

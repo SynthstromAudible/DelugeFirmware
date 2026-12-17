@@ -118,7 +118,7 @@ describe kit_row_arp_ramp(
 		        // The row steps as NoteRow::processCurrentPos steps a gate drum's row: by ticks, not interpolating
 		        alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE]{};
 		        ModelStackWithNoteRow* stack = setupModelStackWithTimelineCounter(memory, song, clip)
-		                                           ->addNoteRow(clip->getNoteRowId(&row, 0), &row);
+				                                   ->addNoteRow(clip->getNoteRowId(&row, 0), &row);
 		        const auto step = [&](int32_t ticks) {
 			        (void)kit->playersFor(*clip, row)
 			            .advance(deluge::players::advanceAt(*stack, ticks, false, false, /*mayInterpolate=*/false));

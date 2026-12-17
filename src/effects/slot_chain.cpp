@@ -95,7 +95,7 @@ bool params_of(KindFactory factory, const clap_host_t* host, std::string_view ki
 		}
 		std::ignore =
 		    out.push({.offset = 0,
-		              .body = plugin::ParamValue{.id = plugin::ParamId{info.id}, .value = static_cast<float>(value)}});
+			          .body = plugin::ParamValue{.id = plugin::ParamId{info.id}, .value = static_cast<float>(value)}});
 	}
 	return true;
 }

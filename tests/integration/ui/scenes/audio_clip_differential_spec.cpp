@@ -302,9 +302,9 @@ std::vector<CaseRun> audio_clip_cases() {
 	std::vector<CaseRun> runs;
 	runs.push_back(
 	    {.c = scripted("scroll and zoom",
-	                   {turn(EncoderRole::Horizontal, +1), turn(EncoderRole::Horizontal, -1),
-	                    holding(ButtonId::XEnc, turn(EncoderRole::Horizontal, -1)), turn(EncoderRole::Horizontal, +2),
-	                    holding(ButtonId::XEnc, turn(EncoderRole::Horizontal, +1))})});
+		               {turn(EncoderRole::Horizontal, +1), turn(EncoderRole::Horizontal, -1),
+		                holding(ButtonId::XEnc, turn(EncoderRole::Horizontal, -1)), turn(EncoderRole::Horizontal, +2),
+		                holding(ButtonId::XEnc, turn(EncoderRole::Horizontal, +1))})});
 	runs.push_back({.c = scripted("markers and length",
 	                              {pad_tap(15, 4), pad_tap(6, 4), pad_tap(6, 4),
 	                               holding(ButtonId::Shift, turn(EncoderRole::Horizontal, +1)),

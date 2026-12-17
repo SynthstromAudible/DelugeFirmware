@@ -95,12 +95,12 @@ struct AudioClipHost {
 		FakeWaveforms::Entry entry{
 		    .at = at_clip(),
 		    .info = {.length_samples = kLength,
-		             .sample_rate = 44100,
-		             .channels = 1,
-		             .max_peak_from_zero = 1 << 28,
-		             .centre = 1 << 20,
-		             .span = 1 << 26,
-		             .identity = 9},
+			         .sample_rate = 44100,
+			         .channels = 1,
+			         .max_peak_from_zero = 1 << 28,
+			         .centre = 1 << 20,
+			         .span = 1 << 26,
+			         .identity = 9},
 		};
 		for (int32_t c = 0; c < deluge::ui::views::waveform::kColumns; c++) {
 			entry.peaks[static_cast<size_t>(c)] = {.min = -(c + 1) << 22, .max = (c + 1) << 23};

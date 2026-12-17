@@ -120,7 +120,7 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 	InstrumentClip* const clip = getCurrentInstrumentClip();
 	const std::optional<project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
 	    {.clip = project::ClipId{clip->id()},
-	     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+		 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row = made ? deluge::bridge::row_stack_at(memory, *currentSong, *made) : nullptr;
 	if (row == nullptr) {

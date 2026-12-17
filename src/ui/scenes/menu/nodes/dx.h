@@ -212,14 +212,14 @@ inline constexpr const Node* kDxOperatorParamsChainArray[] = {&dx_param};
 ///        `STRING_FOR_DX_OPERATOR_PARAMS` with the operator's number.
 inline constexpr Node dx_operator_params =
     with_select_chain(with_title(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxOperatorParams),
-                                 sid(deluge::l10n::String::STRING_FOR_DX_OPERATOR_PARAMS)),
-                      &dx_operator_params_chain, kDxOperatorParamsChainArray);
+	                             sid(deluge::l10n::String::STRING_FOR_DX_OPERATOR_PARAMS)),
+	                  &dx_operator_params_chain, kDxOperatorParamsChainArray);
 
 inline constexpr const Node* kDxGlobalParamsChainArray[] = {&dx_param, &dx_operator_params};
 /// @brief "DX7 parameters" -- `dxGlobalParams`.
 inline constexpr Node dx_global_params =
     with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxGlobalParams),
-                      &dx_global_params_chain, kDxGlobalParamsChainArray);
+	                  &dx_global_params_chain, kDxGlobalParamsChainArray);
 
 /// @brief "load DX7 .syx file" -- `dxBrowseMenu`.
 inline constexpr Node dx_browse = custom(sid(deluge::l10n::String::STRING_FOR_DX_BROWSER), &kDxBrowse);

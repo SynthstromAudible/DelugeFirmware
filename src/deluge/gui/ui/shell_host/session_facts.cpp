@@ -245,8 +245,8 @@ public:
 		using Mode = deluge::ui::scenes::bind::GridSettings::DefaultMode;
 		return deluge::ui::scenes::bind::GridSettings{
 		    .default_mode = FlashStorage::defaultGridActiveMode == GridDefaultActiveModeGreen  ? Mode::Launch
-		                    : FlashStorage::defaultGridActiveMode == GridDefaultActiveModeBlue ? Mode::Edit
-		                                                                                       : Mode::Selection,
+			                : FlashStorage::defaultGridActiveMode == GridDefaultActiveModeBlue ? Mode::Edit
+			                                                                                   : Mode::Selection,
 		    .green_selection = FlashStorage::gridAllowGreenSelection,
 		    .empty_pads_unarm = FlashStorage::gridEmptyPadsUnarm,
 		    .empty_pads_create_rec = FlashStorage::gridEmptyPadsCreateRec,

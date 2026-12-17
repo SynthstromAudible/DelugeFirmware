@@ -253,7 +253,7 @@ static_assert(kAudioClipCells[cell_index(0, 6)] == &n::audio_clip_interpolation)
 static_assert(kAudioClipCells[cell_index(1, 6)] == &n::audio_clip_interpolation);
 constexpr Cells kAudioClipV1Cells = with_cell(
     with_cell(with_cell(with_cell(kAudioClipCells, 0, 6, &n::audio_clip_waveform), 1, 6, &n::audio_clip_waveform), 0, 7,
-              &n::audio_clip_waveform_start),
+	          &n::audio_clip_waveform_start),
     1, 7, &n::audio_clip_waveform_start);
 /// @}
 
@@ -374,7 +374,7 @@ const Layers& layers_for(MenuContext::Root root, project::ShortcutsVersion versi
 	const Layers* by_root = version == project::ShortcutsVersion::V1 ? kByRootV1 : kByRootV3;
 	return i < static_cast<size_t>(MenuContext::Root::Count)
 	           ? by_root[i]
-	           : by_root[static_cast<size_t>(MenuContext::Root::Settings)];
+			   : by_root[static_cast<size_t>(MenuContext::Root::Settings)];
 }
 
 const Node* cell_of(const Cells& cells, uint8_t x, uint8_t y) {

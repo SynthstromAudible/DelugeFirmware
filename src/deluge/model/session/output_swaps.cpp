@@ -74,7 +74,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 	        [&](project::TrackKind, project::Channel c) {
 		        // MIDI keeps a channel for any clip in session, CV only for an active one.
 		        return midi ? song.doesNonAudioSlotHaveClipInSession(type, c.channel, c.suffix, ignoring)
-		                    : song.doesNonAudioSlotHaveActiveClipInSession(type, c.channel);
+				            : song.doesNonAudioSlotHaveActiveClipInSession(type, c.channel);
 	        },
 	    .taken =
 	        [&](project::TrackKind, project::Channel c) {

@@ -403,7 +403,7 @@ void AudioClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uin
 
 			guide.sequenceSyncStartedAtTick =
 			    playbackHandler.lastSwungTickActioned; // Must do this even if we're going to return due to time
-			                                           // stretching being active
+				                                       // stretching being active
 
 			// Obviously if no voiceSample yet, need to reset envelope for first usage. Otherwise,
 			// If the envelope's now releasing (e.g. from playback just being stopped and then restarted, e.g. by
@@ -846,7 +846,7 @@ justDontTimeStretch:
 				if (timeTilLoop < 1024) {
 					static_cast<AudioOutput*>(this->output)
 					    ->envelope.unconditional_release(Envelope::Stage::FastRelease,
-					                                     8192); // Let's make it extra fast?
+						                                 8192); // Let's make it extra fast?
 				}
 			}
 		}

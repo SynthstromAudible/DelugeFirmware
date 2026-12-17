@@ -50,15 +50,15 @@ constexpr clap_plugin_descriptor_t make_descriptor(const char* id, const char* n
 
 constexpr std::array<clap_plugin_descriptor_t, kKindIds.size()> kDescriptors{
     make_descriptor("deluge.fx.svf", "Deluge SVF", "A state-variable filter: low-pass, band-pass, high-pass, notch.",
-                    kFilterFeatures),
+	                kFilterFeatures),
     make_descriptor("deluge.fx.ladder", "Deluge Ladder", "A four-pole ladder filter, clean or driven.",
-                    kFilterFeatures),
+	                kFilterFeatures),
     make_descriptor("deluge.fx.string", "Deluge String", "A Karplus-Strong string excited by its input.",
-                    kResonatorFeatures),
+	                kResonatorFeatures),
     make_descriptor("deluge.fx.modal", "Deluge Modal", "A 64-mode resonator excited by its input.", kResonatorFeatures),
     make_descriptor("deluge.fx.sympathetic", "Deluge Sympathetic",
-                    "Eight sympathetic strings, tuned by a root and a set, ringing with everything played.",
-                    kResonatorFeatures),
+	                "Eight sympathetic strings, tuned by a root and a set, ringing with everything played.",
+	                kResonatorFeatures),
 };
 
 } // namespace

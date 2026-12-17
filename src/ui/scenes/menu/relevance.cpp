@@ -209,7 +209,7 @@ bool audio_source_is_specific(const MenuContext& ctx) {
 	const std::optional<deluge::serialization::Value> channel = deluge::project::read_setting(
 	    *ctx.model,
 	    deluge::project::SettingAddress{.group = deluge::project::SettingGroupId::AUDIO_INPUT,
-	                                    .owner = *ctx.addresses.track},
+		                                .owner = *ctx.addresses.track},
 	    "inputChannel");
 	return channel
 	       && channel->str() == deluge::project::kInputChannelWords[deluge::project::kInputChannelSpecificTrack];
@@ -223,7 +223,7 @@ bool audio_clip_has_sample(const MenuContext& ctx) {
 	const bind::Waveforms* w = ctx.ports.waveforms;
 	const std::optional<bind::WaveformInfo> info =
 	    w != nullptr ? w->info({.kind = bind::WaveformAddress::Kind::AUDIO_CLIP, .clip = *ctx.addresses.clip})
-	                 : std::nullopt;
+		             : std::nullopt;
 	return info && !info->recording;
 }
 

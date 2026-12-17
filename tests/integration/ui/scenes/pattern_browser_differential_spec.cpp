@@ -538,10 +538,10 @@ protected:
 		const bool drum_only = spec_.plays == Plays::Kit && !spec_.affect_entire;
 		deluge::gui::shell_host::bind_preset_save(
 		    {.kind = midi ? deluge::gui::save::DocumentKind::MidiDevice : deluge::gui::save::DocumentKind::Pattern,
-		     .output_type = song_.song.instrument->type,
-		     .instrument = song_.song.instrument,
-		     .clip = song_.song.clip,
-		     .selected_drum_only = drum_only});
+			 .output_type = song_.song.instrument->type,
+			 .instrument = song_.song.instrument,
+			 .clip = song_.song.clip,
+			 .selected_drum_only = drum_only});
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
@@ -845,15 +845,15 @@ struct MainFix {
 const std::vector<MainFix>& main_fixes() {
 	static const std::vector<MainFix> fixes = {
 	    MainFix{.name = "pattern_scroll_plain",
-	            .step = 0,
-	            .field = "pads",
-	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
-	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+		        .step = 0,
+		        .field = "pads",
+		        .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+		                 PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
 	    MainFix{.name = "pattern_back_top",
-	            .step = 0,
-	            .field = "pads",
-	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
-	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+		        .step = 0,
+		        .field = "pads",
+		        .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+		                 PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
 	};
 	return fixes;
 }

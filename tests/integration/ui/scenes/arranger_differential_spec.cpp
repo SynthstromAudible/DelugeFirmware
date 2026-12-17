@@ -635,9 +635,9 @@ std::vector<LedgerCase> cases() {
 	add("oled_scroll_popup", G::OLED, 137, Steps{}.turn(kX, 1).wait(100));
 	out.push_back(
 	    {.c = {.name = "oled_save_record", .steps = Steps{}.hold(H::Save).tap(H::Record).release(H::Save).wait(300).s},
-	     .group = G::OLED,
-	     .ledger_row = 60,
-	     .playing_only = true});
+		 .group = G::OLED,
+		 .ledger_row = 60,
+		 .playing_only = true});
 	out.back().c.mask = guest_keys();
 
 	// The quirks' drivers, recording what legacy does.
@@ -875,8 +875,8 @@ std::vector<LedgerCase> walks() {
 		const bool knobs = seed > 8;
 		out.push_back(
 		    {.c = {.name = std::format("walk {}{}", seed, knobs ? " knobs" : ""), .steps = walk(seed, 200, knobs)},
-		     .group = Group::WALK,
-		     .ledger_row = kLedgerWalk});
+			 .group = Group::WALK,
+			 .ledger_row = kLedgerWalk});
 	}
 	// Seed 9: a tempo change the graphics routine sees is drawn by the shell's tick in that frame, by legacy's drain
 	// only on the next. Compared up to RECORD's hold after it: the frozen frames open the arming view at once there, as

@@ -111,7 +111,7 @@ struct Ladder {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::G, &CoefficientsT::G4,      &CoefficientsT::beta, &CoefficientsT::k,
-		               &CoefficientsT::r, &CoefficientsT::in_gain, &CoefficientsT::w};
+			           &CoefficientsT::r, &CoefficientsT::in_gain, &CoefficientsT::w};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

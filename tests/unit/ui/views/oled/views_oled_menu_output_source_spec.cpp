@@ -22,12 +22,12 @@ namespace {
 
 const std::array<std::pair<const char*, MenuOutputSource>, 3> kCases{{
     {"track",
-     MenuOutputSource{.title = "RECORD FROM", .has_track = true, .empty = "No track", .type = "SYNTH", .name = "LEAD"}},
+	 MenuOutputSource{.title = "RECORD FROM", .has_track = true, .empty = "No track", .type = "SYNTH", .name = "LEAD"}},
     {"long_name", MenuOutputSource{.title = "RECORD FROM",
-                                   .has_track = true,
-                                   .empty = "No track",
-                                   .type = "KIT",
-                                   .name = "A VERY LONG TRACK NAME INDEED"}},
+	                               .has_track = true,
+	                               .empty = "No track",
+	                               .type = "KIT",
+	                               .name = "A VERY LONG TRACK NAME INDEED"}},
     {"no_track", MenuOutputSource{.title = "RECORD FROM", .has_track = false, .empty = "No track"}},
 }};
 

@@ -130,7 +130,7 @@ deluge::synth::VoiceBlock Sound::voiceBlock(const SoundVoice& voice) const {
 		    && !(static_cast<SampleHolderForVoice*>(holder)->loopEndPos && !voice.part.guides[s].noteOffReceived);
 		block.source_in_stereo[s] =
 		    SourceResources::renderInStereo(type, synth_.config().voicing.unison_spread,
-		                                    synth_.config().voicing.unison.count, static_cast<SampleHolder*>(holder));
+			                                synth_.config().voicing.unison.count, static_cast<SampleHolder*>(holder));
 	}
 	block.dx7_in_stereo = SourceResources::renderInStereo(OscType::Dx7, synth_.config().voicing.unison_spread,
 	                                                      synth_.config().voicing.unison.count, nullptr);

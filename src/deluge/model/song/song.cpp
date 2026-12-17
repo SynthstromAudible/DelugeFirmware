@@ -1845,7 +1845,7 @@ unknownTag:
 
 			else if (!strcmp(tagName,
 			                 "inArrangementView")) { // For V2.0 pre-beta songs. There'd be another way to detect
-				                                     // this...
+			                                         // this...
 				persistentView.lastClipInstanceEnteredStartPos = 0;
 				reader.exitTag("inArrangementView");
 			}
@@ -3016,7 +3016,7 @@ traverseClips:
 
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-				                    *modelStackWithParamCollection->paramManager);
+					                *modelStackWithParamCollection->paramManager);
 			}
 		}
 	}
@@ -3082,7 +3082,7 @@ traverseClips:
 
 		((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 		    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-		                    *modelStackWithParamCollection->paramManager);
+			                *modelStackWithParamCollection->paramManager);
 	}
 	if (!doingArrangementClips) {
 		doingArrangementClips = true;
@@ -3267,8 +3267,8 @@ void Song::grabVelocityToLevelFromMIDICableAndSetupPatchingForEverything(deluge:
 
 					ModelStackWithNoteRow* modelStackWithNoteRow =
 					    drum->lane() ? deluge::bridge::drum_stack_on(*modelStackWithTimelineCounter, *kit,
-					                                                 static_cast<InstrumentClip*>(clip), *drum->lane())
-					                 : nullptr;
+						                                             static_cast<InstrumentClip*>(clip), *drum->lane())
+						             : nullptr;
 					NoteRow* noteRow =
 					    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;
 					if (!noteRow) {
@@ -3651,7 +3651,7 @@ void Song::addOutput(Output* output, bool atStart) {
 void Song::deleteOutputThatIsInMainList(
     Output* output,
     bool stopAnyAuditioningFirst // Usually true, but if deleting while loading a Song due to invalid data, we don't
-                                 // want this, and it'd cause an error.
+	                             // want this, and it'd cause an error.
 ) {
 
 	removeOutputFromMainList(output, stopAnyAuditioningFirst);
@@ -3664,7 +3664,7 @@ void Song::deleteOutputThatIsInMainList(
 int32_t Song::removeOutputFromMainList(
     Output* output,
     bool stopAnyAuditioningFirst // Usually true, but if deleting while loading a Song due to invalid data, we don't
-                                 // want this, and it'd cause an error.
+	                             // want this, and it'd cause an error.
 ) {
 	bool wasSoloing = output->soloingInArrangementMode;
 	bool seenAnyOtherSoloing = false;
@@ -4922,7 +4922,7 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 					    return; // the trim leaves it
 				    }
 				    if (const std::optional<deluge::bridge::LaneTarget> target =
-				            deluge::edits::lane_target(*this, address)) {
+					        deluge::edits::lane_target(*this, address)) {
 					    action->recordParamChangeIfNotAlreadySnapshotted(*target, false);
 				    }
 			    });
@@ -4930,7 +4930,7 @@ void Song::clearArrangementBeyondPos(int32_t pos, Action* action) {
 		// The snapshots hold the undo: the kernels' own records are not kept
 		const std::array owners{
 		    deluge::edits::LaneOwnerSpan{.key = {.owner = deluge::project::OwnerId::song(), .clip_id = std::nullopt},
-		                                 .length = static_cast<int32_t>(getLoopLength())}};
+			                             .length = static_cast<int32_t>(getLoopLength())}};
 		(void)deluge::edits::trim_lanes(ctx, owners, static_cast<uint32_t>(std::max(pos, 0)));
 	}
 
@@ -5312,7 +5312,8 @@ Instrument* Song::changeOutputType(Instrument* oldInstrument, OutputType newOutp
 			return nullptr;
 		}
 
-gotAnInstrument: {}
+gotAnInstrument:
+		{}
 	}
 
 	// Synth or Kit: acquired by InstrumentLoad, and applied by applyChangeOutputType().

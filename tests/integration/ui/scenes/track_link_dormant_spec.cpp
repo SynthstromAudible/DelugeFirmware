@@ -189,7 +189,7 @@ std::optional<int64_t> held(const Loaded& loaded, uint32_t clip_id) {
 	const project::DocAutoParam* lane = loaded.song->project.resolveParam(address);
 	return lane != nullptr
 	           ? std::optional{project::clip_value(project::baseline_for(loaded.song->project, address), *lane)}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 } // namespace

@@ -81,7 +81,7 @@ ControlLayer control_layer(::Song& song, const ParamAddress& address, const Cont
 	::Clip* const clip = clip_of(song, address);
 	const ::TimelineCounter* const timeline =
 	    clip != nullptr ? static_cast<const ::TimelineCounter*>(clip)
-	                    : (address.owner.kind == project::OwnerId::Kind::SONG ? &song : nullptr);
+		                : (address.owner.kind == project::OwnerId::Kind::SONG ? &song : nullptr);
 	if (address.space == ParamSpace::EXPRESSION || address.space == ParamSpace::ARP || context.note_lock
 	    || context.performance || (timeline != nullptr && records_automation(*timeline))) {
 		return ControlLayer::Live;

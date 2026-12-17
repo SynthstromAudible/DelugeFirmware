@@ -378,5 +378,5 @@ describe setting_groups_owners("the owner setting groups", $ {
 int setting_groups_spec(int argc, char** const argv) {
 	return CppSpec::parse(argc, argv).add_specs(setting_groups_song, setting_groups_owners).exec().is_success()
 	           ? EXIT_SUCCESS
-	           : EXIT_FAILURE;
+			   : EXIT_FAILURE;
 }

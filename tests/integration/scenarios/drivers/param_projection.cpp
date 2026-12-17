@@ -471,8 +471,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                  effLen, c.reversed, c.cut);
 				int32_t domRet =
 				    deluge::project::homogenizeRegion(deluge::project::LaneFrame{}, doc, c.startPos, c.length,
-				                                      c.startValue, c.interpL, c.interpR, effLen, c.reversed,
-				                                      /*recordingLinearly=*/false, c.cut);
+					                                  c.startValue, c.interpL, c.interpR, effLen, c.reversed,
+					                                  /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "homogenizeRegion: return index matches engine oracle");
 				expectDocMatchesEngine(apDoc, doc, "homogenizeRegion: nodes match engine oracle");
 			}
@@ -1888,7 +1888,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 			}
 			int32_t firstI =
 			    ap.homogenizeRegion(deluge::bridge::target_of(*ms, std::nullopt), static_cast<int32_t>(pos),
-			                        static_cast<int32_t>(length), value, interpL, interpR, effLen, /*reversed=*/false);
+				                    static_cast<int32_t>(length), value, interpL, interpR, effLen, /*reversed=*/false);
 			if (firstI == -1) {
 				return std::nullopt;
 			}
@@ -1963,7 +1963,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 							auto expectedEffect =
 							    engineSetValueForRegion(ap, apDoc, ms, c.pos, c.length, c.value, effLen, c.interpL,
-							                            c.interpR, clockActive, livePos, reversed);
+								                        c.interpR, clockActive, livePos, reversed);
 							auto domRet = deluge::project::setValueForRegion(
 							    deluge::project::LaneFrame{}, doc, c.pos, c.length, c.value, effLen, c.interpL,
 							    c.interpR,
@@ -2042,7 +2042,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		    {192, {{0, 0, false}, {48, 500000000, true}}},               // leading stepped node then interp
 		    {384, {{0, kNeg, true}, {120, 0, true}, {300, kPos, true}}}, // three-node up-ramp
 		    {192,
-		     {{0, 0, true}, {96, 400000000, true}, {190, 0, true}}}, // node[0] interp: exercises the loop wrap-read
+			 {{0, 0, true}, {96, 400000000, true}, {190, 0, true}}}, // node[0] interp: exercises the loop wrap-read
 		};
 		const int32_t rshifts[] = {22, 25};
 		for (const auto& cfg : cfgs) {
@@ -2154,8 +2154,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 				                                       c.interpL, effLen, c.reversed, c.cut);
 				int32_t domRet =
 				    deluge::project::recordLiveValue(deluge::project::LaneFrame{}, doc, c.livePos, c.value,
-				                                     c.ticksToClear, c.doMPE, c.interpL, effLen, c.reversed,
-				                                     /*recordingLinearly=*/false, c.cut);
+					                                 c.ticksToClear, c.doMPE, c.interpL, effLen, c.reversed,
+					                                 /*recordingLinearly=*/false, c.cut);
 				check(engRet == domRet, "recordLiveValue: return index matches engine oracle");
 				check(base_value(0, apDoc) == base_value(0, doc), "recordLiveValue: current_value matches engine");
 				expectDocMatchesEngine(apDoc, doc, "recordLiveValue: nodes match engine oracle");

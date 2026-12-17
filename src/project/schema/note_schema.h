@@ -141,15 +141,15 @@ inline constexpr std::array kNoteFields{
     sch::scalar<&DocNote::velocity>("velocity", {.min = 1, .max = 127}),
     sch::scalar<&DocNote::lift>("lift", {.min = 1, .max = 127}),
     sch::scalar_with<&DocNote::probability>("probability", kProbabilityCodec,
-                                            {.min = 0, .max = kProbabilityValueCount}),
+	                                        {.min = 0, .max = kProbabilityValueCount}),
     sch::scalar_with<&DocNote::probability>("followsPrevious", kFollowPreviousCodec, {}),
     sch::scalar_with<&DocNote::iterance>("iteranceDivisor", kIteranceDivisorCodec,
-                                         {.min = 0, .max = kMaxIteranceDivisor}),
+	                                     {.min = 0, .max = kMaxIteranceDivisor}),
     sch::scalar_with<&DocNote::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF}),
     sch::scalar<&DocNote::fill>("fill", {.words = kFillWords}),
     sch::FieldDesc{.key = "anchor",
-                   .access = sch::kMemberAccess<&DocNote::anchor>,
-                   .shape = sch::OptionalShape{.ops = &kAnchorOptional, .value = &kAnchorValue}},
+	               .access = sch::kMemberAccess<&DocNote::anchor>,
+	               .shape = sch::OptionalShape{.ops = &kAnchorOptional, .value = &kAnchorValue}},
 };
 static_assert(sch::keys_unique(kNoteFields));
 

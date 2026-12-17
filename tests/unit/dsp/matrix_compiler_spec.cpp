@@ -97,7 +97,7 @@ int32_t mismatches(const Compiled& c) {
 				bad += (scope.read_source[a] == scope.read_source[b]
 				        && scope.read_conversion[a] == scope.read_conversion[b])
 				           ? 1
-				           : 0;
+						   : 0;
 			}
 		}
 	}

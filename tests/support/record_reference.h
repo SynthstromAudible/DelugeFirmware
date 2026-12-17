@@ -203,7 +203,7 @@ inline std::string cables_text(const in::SoundState& state) {
 				bits += in::cable_allowed(static_cast<in::PatchSource>(s), plugin::ParamId{static_cast<uint8_t>(d)},
 				                          state, drum)
 				            ? '1'
-				            : '0';
+							: '0';
 			}
 		}
 	}

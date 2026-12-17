@@ -44,7 +44,7 @@ static_assert(std::is_trivial_v<Q16x2<15>> && sizeof(Q16x2<15>) == 4);
 template <class A, class B>
 concept addable = requires(A a, B b) { a + b; };
 template <class A, class B>
-concept multipliable = requires(A a, B b) { a* b; };
+concept multipliable = requires(A a, B b) { a * b; };
 template <class A>
 concept shiftable = requires(A a) { a << 1; };
 template <class A>

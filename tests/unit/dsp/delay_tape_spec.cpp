@@ -445,7 +445,7 @@ const StutterRecord kNativePingPongReverseStutter{
     .strengths = 0xcbf29ce484222325ull,
     .storage = 0x2740adf293b06f72ull,
     .first = {183240686, 255635013, -148563784, -25217802, 56502658, 230800295, 261569099, -50052520, -70235371,
-              205965577, 134831071, -74887238, -196973399, 181130859, 8093043, -99721956},
+	          205965577, 134831071, -74887238, -196973399, 181130859, 8093043, -99721956},
     .turns = {275, 550}};
 const StutterRecord kFastForwardStutter{.recorded = 0x1e73d4c2347c287dull,
                                         .out = 0x470cf61d7e91ad99ull,

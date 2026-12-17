@@ -510,10 +510,10 @@ MasterFxRender renderMasterFx(deluge::model::LaneOwner master, ParamManager& par
 	const deluge::model::EffectsBinding& binding = *deluge::model::effects_owner_of(master)->binding;
 	const deluge::effects::Delay::State delayState =
 	    deluge::model::delayWorkingState(params, (*deluge::model::effects_owner_of(master)->core).delay(),
-	                                     binding.renderEffects().delay, false, true, conversions);
+		                                 binding.renderEffects().delay, false, true, conversions);
 	const deluge::effects::FxInputs fx =
 	    deluge::model::hostFxInputs(binding, deluge::model::activeModFXType(binding, params), params, delayState,
-	                                deluge::dsp::Q<31>{}, conversions);
+		                            deluge::dsp::Q<31>{}, conversions);
 	for (int32_t b = 0; b < kModFxBlocks; b++) {
 		StereoSample block[kRenderBlockFrames]{};
 		for (uint32_t i = 0; i < kRenderBlockFrames; i++) {
@@ -653,7 +653,7 @@ void turnParam(deluge::model::LaneOwner owner, TimelineCounter* clip, ParamManag
 int32_t delayFeedbackId(deluge::model::LaneOwner owner) {
 	return deluge::model::effects_owner_of(owner)->sound != nullptr
 	           ? static_cast<int32_t>(deluge::modulation::params::GLOBAL_DELAY_FEEDBACK)
-	           : static_cast<int32_t>(deluge::modulation::params::UNPATCHED_DELAY_AMOUNT);
+			   : static_cast<int32_t>(deluge::modulation::params::UNPATCHED_DELAY_AMOUNT);
 }
 
 /// @brief Turns @p owner's delay feedback to @p value as the gold knob does.
@@ -831,7 +831,7 @@ bool setupLeg() {
 		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Chorus))));
 		return (output->effectsOwner()->effects().mod_fx.type == ModFxType::Chorus)
 		           ? true
-		           : setupFailed("the audio track took no chorus");
+				   : setupFailed("the audio track took no chorus");
 	}
 	// A note row is deleted only from a kit clip (InstrumentClip::deleteNoteRow() treats the output as a Kit).
 	g_clip = (g_leg == Leg::Drum || g_leg == Leg::RowDel || g_leg == Leg::RenderSet || g_leg == Leg::RenderAlloc
@@ -858,7 +858,7 @@ bool setupLeg() {
 		return (g_clip->noteRows.insertNoteRowAtY(kRowNote) != nullptr
 		        && g_clip->noteRows.insertNoteRowAtY(kRowNote + 2) != nullptr)
 		           ? true
-		           : setupFailed("no memory for two note rows");
+				   : setupFailed("no memory for two note rows");
 	case Leg::RenderAlloc: {
 		// Notes on the drum's row every 24 ticks, so the drum starts and stops sounding on the render.
 		Drum* drum = g_kit->drum_at(0);
@@ -934,7 +934,7 @@ bool setupLeg() {
 		ModelStackWithTimelineCounter* ms = setupModelStackWithTimelineCounter(memory, currentSong, g_clip);
 		return (g_clip->changeOutputType(ms, OutputType::MIDI_OUT) != nullptr)
 		           ? true
-		           : setupFailed("the clip became no MIDI clip");
+				   : setupFailed("the clip became no MIDI clip");
 	}
 	case Leg::DrumDel: {
 		// A second drum, so the kit keeps one, and the first drum's volume turned: its automation store is in the
@@ -951,7 +951,7 @@ bool setupLeg() {
 		          deluge::modulation::params::LOCAL_VOLUME, 0x20000000);
 		return (backedStoresOf(deluge::project::OwnerId::drum(g_drum->id().value_or(0))) > 0)
 		           ? true
-		           : setupFailed("the drum's turned param left no store in the song's backed params");
+				   : setupFailed("the drum's turned param left no store in the song's backed params");
 	}
 	case Leg::Quantize:
 		g_row = rowFor(kRowNote, &g_rowIndex);
@@ -1818,7 +1818,7 @@ void editLeg() {
 		renderBlocks(20);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 0, currentSong->getInputTickMagnitude(),
-		                               playbackHandler.getTimePerInternalTickInverse()));
+			                           playbackHandler.getTimePerInternalTickInverse()));
 		const bool handed =
 		    stutter.begin(*g_kit->effectsOwner()->core, g_kit->effectsOwner()->effects().stutter, rate) == Error::NONE;
 		const bool second = handed && stutter.isStuttering(*g_kit->effectsOwner()->core)
@@ -1845,7 +1845,7 @@ void editLeg() {
 		seedStutterRate(*unpatched, 0);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 8, currentSong->getInputTickMagnitude(),
-		                               playbackHandler.getTimePerInternalTickInverse()));
+			                           playbackHandler.getTimePerInternalTickInverse()));
 		seedStutterRate(*unpatched, before);
 		const bool quantized = currentSong->live.master_channel.binding().effects().stutter.quantized
 		                       && g_kit->effectsOwner()->effects().stutter.use_song_stutter;
@@ -1991,7 +1991,7 @@ void printLine(bool aborted) {
 	char line[384];
 	const int n =
 	    snprintf(line, sizeof(line), "CG-%s unguarded=%u kinds=%s%s%s\n", legName(g_leg), static_cast<unsigned>(total),
-	             used ? kinds : "-", aborted ? " aborted=1 step=" : "", aborted ? (g_step ? g_step : "?") : "");
+		         used ? kinds : "-", aborted ? " aborted=1 step=" : "", aborted ? (g_step ? g_step : "?") : "");
 	fflush(stdout);
 	if (n > 0) {
 		(void)write(STDOUT_FILENO, line, static_cast<size_t>(std::min<int>(n, sizeof(line) - 1)));

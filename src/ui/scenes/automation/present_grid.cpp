@@ -271,8 +271,8 @@ void AutomationScene::render_grid(widgets::grid::GridFrame& frame) {
 	const uint32_t step = widgets::grid::blink_step(*blink_anchor_ms_, now);
 	views::grid::blink(
 	    frame, views::grid::BlinkPads{.plan = widgets::grid::exclusive_blink(pad->x, pad->y, kParamBlinkFrequency),
-	                                  .step = step,
-	                                  .fire = step != blink_fired_step_});
+		                              .step = step,
+		                              .fire = step != blink_fired_step_});
 	blink_fired_step_ = step;
 	frame.grid_gate().request_repaint_after(widgets::grid::ms_to_next_step(*blink_anchor_ms_, now), now);
 }

@@ -341,9 +341,9 @@ public:
 		Action* step = nullptr;
 		const Error error =
 		    arrangement.doUniqueCloneOnClipInstance(*output, id, instance->length, true, &step,
-		                                            edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
-		                                                               .addition = ActionAddition::NOT_ALLOWED,
-		                                                               .break_history_without_step = true});
+			                                        edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                                                           .addition = ActionAddition::NOT_ALLOWED,
+			                                                           .break_history_without_step = true});
 		if (error != Error::NONE) {
 			return refuse_error(error);
 		}
@@ -395,10 +395,10 @@ public:
 		Action* action = nullptr;
 		const std::expected<project::ClipId, Error> handed =
 		    edits::hand_in(ctx, *made, model::ClipList::ARRANGEMENT_ONLY, 0,
-		                   edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
-		                                      .addition = ActionAddition::NOT_ALLOWED,
-		                                      .break_history_without_step = true},
-		                   &action);
+			               edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                                  .addition = ActionAddition::NOT_ALLOWED,
+			                                  .break_history_without_step = true},
+			               &action);
 		if (!handed) {
 			return refuse_error(handed.error());
 		}

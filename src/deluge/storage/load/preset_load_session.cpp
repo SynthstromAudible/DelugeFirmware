@@ -167,7 +167,7 @@ void PresetLoadSession::revert() {
 	// The song's live instruments first.
 	Instrument* initialInstrument =
 	    currentSong->getInstrumentFromPresetSlot(initialOutputType_, initialChannel_, initialChannelSuffix_,
-	                                             initialName_.c_str(), initialDirPath_.c_str(), false, true);
+		                                         initialName_.c_str(), initialDirPath_.c_str(), false, true);
 
 	if (initialInstrument != nullptr) {
 		if (availabilityRequirement == Availability::INSTRUMENT_UNUSED) {

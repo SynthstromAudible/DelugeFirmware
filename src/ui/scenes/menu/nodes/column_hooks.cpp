@@ -466,10 +466,10 @@ std::optional<ui::widgets::oled::DrawColumn> graph(const MenuContext& ctx, int32
 	return ui::widgets::oled::DrawColumn{
 	    .shape = ui::widgets::oled::DrawColumn::Shape::FilterGraph,
 	    .filter = {.freq_raw = freq,
-	               .reso_raw = bindings::read(reso, ctx),
-	               .morph_raw = bindings::read(morph, ctx),
-	               .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::Svf,
-	               .hpf = hpf},
+		           .reso_raw = bindings::read(reso, ctx),
+		           .morph_raw = bindings::read(morph, ctx),
+		           .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::Svf,
+		           .hpf = hpf},
 	    .span_next = 1};
 }
 
@@ -672,7 +672,7 @@ ValueText mod_fx_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	const auto type = static_cast<size_t>(choice_of(mod_fx_type, ctx, bindings::read(mod_fx_type, ctx)));
 	return type < static_cast<size_t>(deluge::effects::kNumModFxTypes)
 	           ? put(deluge::l10n::mod_fx_name(static_cast<deluge::effects::ModFxType>(type)), out)
-	           : kValueTextFallback;
+			   : kValueTextFallback;
 }
 
 } // namespace deluge::ui::scenes::menu::nodes

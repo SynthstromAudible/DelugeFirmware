@@ -544,7 +544,7 @@ std::optional<ItemBlink> DxParamItem::own_blink(const MenuContext& ctx, const Me
 			const int32_t breakpoint = param - param % dx::kOperatorParams + 8;
 			const std::optional<dx::Pad> pad =
 			    patch ? dx::breakpoint_pad(patch->params[breakpoint], keyboard->scroll_offset, keyboard->row_interval)
-			          : std::nullopt;
+				      : std::nullopt;
 			// `setupShortcutBlink(x, y, 2)`, or the unset for a note off the grid.
 			return pad ? ItemBlink{.x = pad->x, .y = pad->y, .valid = true, .freq_mask = 2} : ItemBlink{};
 		}

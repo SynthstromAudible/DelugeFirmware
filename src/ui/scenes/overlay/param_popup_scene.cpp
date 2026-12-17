@@ -116,7 +116,7 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		const deluge::plugin::ParamId destination = deluge::instruments::classic::cable_root(id);
 		const std::optional<std::string_view> envelope_name =
 		    context.envelopes ? deluge::l10n::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
-		                      : std::nullopt;
+			                  : std::nullopt;
 		out.append(envelope_name    ? *envelope_name
 		           : context.filter ? deluge::l10n::patched_param_short_name(destination, context.filter->lpf_mode,
 		                                                                     context.filter->hpf_mode)

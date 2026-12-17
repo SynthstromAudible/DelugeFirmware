@@ -218,7 +218,7 @@ private:
 		Error error = Error::NONE;
 		const auto outcome =
 		    deluge::storage::decodeSongPreview(std::span<uint8_t>{g_previewPrefix.data(), length},
-		                                       StorageManager::documentIsJson(path_.c_str()), image, &error);
+			                                   StorageManager::documentIsJson(path_.c_str()), image, &error);
 		finish(outcome, error, image);
 	}
 

@@ -462,7 +462,7 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			int32_t sessionMuteIntensity = 65535 - muteBlendProgress;
 			PadLEDs::image[animatedRowGoingTo[0]][col] =
 			    drawSquare(clipMuteSquareColour, sessionMuteIntensity, PadLEDs::image[animatedRowGoingTo[0]][col],
-			               &occupancyMask[animatedRowGoingTo[0]][col]);
+				           &occupancyMask[animatedRowGoingTo[0]][col]);
 		}
 
 		for (int32_t i = 0; i < numAnimatedRows; i++) {
@@ -526,13 +526,13 @@ void renderInstrumentClipCollapseAnimation(int32_t xStart, int32_t xEndOverall, 
 			if (newRowPosition1Array[i] >= 0 && newRowPosition1Array[i] < kDisplayHeight) {
 				PadLEDs::image[newRowPosition1Array[i]][col] =
 				    drawSquare(squareColours, intensity1, PadLEDs::image[newRowPosition1Array[i]][col],
-				               &occupancyMask[newRowPosition1Array[i]][col]);
+					           &occupancyMask[newRowPosition1Array[i]][col]);
 			}
 
 			if (newRowPosition1Array[i] >= -1 && newRowPosition1Array[i] < kDisplayHeight - 1) {
 				PadLEDs::image[newRowPosition1Array[i] + 1][col] =
 				    drawSquare(squareColours, intensity2, PadLEDs::image[newRowPosition1Array[i] + 1][col],
-				               &occupancyMask[newRowPosition1Array[i] + 1][col]);
+					           &occupancyMask[newRowPosition1Array[i] + 1][col]);
 			}
 		}
 	}
@@ -1273,10 +1273,10 @@ void renderZoomWithProgress(int32_t inImageTimesBiggerThanNative, uint32_t inIma
 
 	uint32_t inImageTimesSmallerThanNative =
 	    4294967295u / inImageTimesBiggerThanNative; // How many squares of the zoomed-in image fit into each square of
-	                                                // our output image, at current zoom level
+		                                            // our output image, at current zoom level
 	uint32_t outImageTimesSmallerThanNative =
 	    4294967295u / outImageTimesBiggerThanNative; // How many squares of the zoomed-out image fit into each square of
-	                                                 // our output image, at current zoom level
+		                                             // our output image, at current zoom level
 
 	int32_t lastZoomPinSquareDone = 2147483647;
 

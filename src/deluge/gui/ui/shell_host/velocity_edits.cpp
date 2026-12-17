@@ -219,7 +219,7 @@ public:
 		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
 		return clip != nullptr && clip->output != nullptr
 		           ? static_cast<uint8_t>(static_cast<Instrument*>(clip->output)->defaultVelocity)
-		           : uint8_t{0};
+				   : uint8_t{0};
 	}
 
 	[[nodiscard]] std::string row_name(project::ClipAddress address,

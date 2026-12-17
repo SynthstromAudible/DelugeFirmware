@@ -73,13 +73,13 @@ effects::Delay::State delayWorkingState(const players::ParamReads& reads, effect
 	// The params' final values are the delay's words: its feedback Q31, its rate Q24.
 	dsp::Q<31> feedback = dsp::Q<31>::from_raw(
 	    conversions.delay_feedback(reads.unpatched(unpatchedIndex(host::chains::param::kDelayFeedback)),
-	                               [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); }));
+		                           [](int32_t word) { return effects::final_value(effects::Delay::kFeedback, word); }));
 	if (shouldLimitDelayFeedback) {
 		feedback = effects::Delay::limited_feedback(feedback);
 	}
 	const dsp::Q<24> rate = dsp::Q<24>::from_raw(
 	    conversions.delay_rate(reads.unpatched(unpatchedIndex(host::chains::param::kDelayRate)),
-	                           [](int32_t word) { return effects::final_value(effects::Delay::kRate, word); }));
+		                       [](int32_t word) { return effects::final_value(effects::Delay::kRate, word); }));
 	const uint32_t timePerTickInverse = playbackHandler.getTimePerInternalTickInverse(true);
 	return delay.begin_block(rate, feedback, settings, timePerTickInverse, soundComingIn);
 }
@@ -94,7 +94,7 @@ effects::FxInputs hostFxInputs(const EffectsBinding& binding, ModFxType activeTy
                                ChainConversions& conversions) {
 	const effects::ModFx::Params modFx =
 	    conversions.mod_fx(modFxWords(reads, host::chains::kModFxIds),
-	                       [](const effects::ModFx::Words& words) { return effects::ModFx::params_from(words); });
+		                   [](const effects::ModFx::Words& words) { return effects::ModFx::params_from(words); });
 	return {
 	    .settings = &binding.renderEffects(),
 	    .mod_fx_type = activeType,
@@ -128,7 +128,7 @@ effects::TrackChainInputs trackChainInputs(const TrackChannel& channel, const pl
 	// The send's final value is Q31
 	const auto reverbSendAmount = dsp::Q<31>::from_raw(
 	    effects::final_value(effects::Reverb::kSend,
-	                         reads.unpatched(unpatchedIndex(host::chains::param::kReverbAmount)), reverbAmountAdjust));
+		                     reads.unpatched(unpatchedIndex(host::chains::param::kReverbAmount)), reverbAmountAdjust));
 	const StutterInput stutter = stutterInput(channel.core(), reads, &paramManager);
 	const EffectsBinding& binding = channel.binding();
 
@@ -165,7 +165,7 @@ effects::MasterChainInputs masterChainInputs(Song& song, dsp::Q<27> volumePostFX
 	    effects::Reverb::kSend, reads.unpatched(unpatchedIndex(host::chains::param::kReverbAmount))));
 	return {
 	    .fx = hostFxInputs(binding, activeModFXType(binding, reads), reads, delay, scale_shr_floor<3>(reverbSendAmount),
-	                       master.conversions()),
+		                   master.conversions()),
 	    .volume_post_fx = volumePostFX,
 	    .post_reverb_volume = synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>(),
 	    .reverb_send = halve_floor(reverbSendAmount),

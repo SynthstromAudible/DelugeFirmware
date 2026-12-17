@@ -611,7 +611,7 @@ void ArpeggiatorBase::maybeSetupNewRatchet(ArpeggiatorSettings* settings) {
 	if (isRatcheting) {
 		ratchetNotesMultiplier =
 		    ratchet_doublings(settings->syncLevel,
-		                      getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kRatchetAmount)));
+			                  getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kRatchetAmount)));
 		ratchetNotesCount = 1 << ratchetNotesMultiplier;
 		if (ratchetNotesMultiplier == 0) {
 			// Ratchet probability evaluated to "no ratchet", so we update the status as if ratchet didn't happen
@@ -1682,7 +1682,7 @@ uint32_t ArpeggiatorSettings::getPhaseIncrement(deluge::dsp::Q<24> arpRate) {
 		phaseIncrement =
 		    playbackHandler
 		        .getTimePerInternalTickInverse(); // multiply_32x32_rshift32(playbackHandler.getTimePerInternalTickInverse(),
-		                                          // arpRate);
+				                                  // arpRate);
 		phaseIncrement >>= rightShiftAmount;
 
 		if (syncType == SYNC_TYPE_TRIPLET) {

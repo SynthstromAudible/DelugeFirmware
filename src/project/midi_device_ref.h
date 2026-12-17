@@ -71,7 +71,7 @@ static_assert(std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiD
                              MidiUsbUpstream>);
 static_assert(
     std::is_same_v<std::variant_alternative_t<std::to_underlying(MidiDeviceKind::UsbDownstream), MidiDeviceRef>,
-                   MidiUsbDownstream>);
+	               MidiUsbDownstream>);
 
 /// @brief The kind of @p device.
 [[nodiscard]] constexpr MidiDeviceKind kind_of(const MidiDeviceRef& device) {

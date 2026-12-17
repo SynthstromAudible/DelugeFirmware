@@ -148,7 +148,7 @@ void encode_knobs(const MappingTable& table, ControlsAddress owner, Value& eleme
 		knob.set("relative", Value::make_integer(entry.relative ? 1 : 0));
 		set_ref(knob, param.space == ParamSpace::ARP
 		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(param.id).info.file_name}
-		                  : naming->ref_of(param.id));
+						  : naming->ref_of(param.id));
 		if (entry.source.device) {
 			knob.set("device", encode_device(*entry.source.device));
 		}

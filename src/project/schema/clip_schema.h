@@ -165,13 +165,13 @@ inline constexpr std::array kSharedFields{
     clip_scalar<[](auto& view) -> auto& { return view.entry->arrangement_only; }>("arrangementOnly"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->name; }>("name"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->sequence_direction; }>("sequenceDirection",
-                                                                                   {.words = kSequenceDirectionWords}),
+	                                                                               {.words = kSequenceDirectionWords}),
     sch::record_at<ConstClipView, ClipView, [](auto& view) -> auto& { return view.clip->values; }>("values",
-                                                                                                   kClipValuesDesc),
+	                                                                                               kClipValuesDesc),
     clip_scalar<[](auto& view) -> auto& { return view.clip->loop_length; }>("loopLength"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->colour_offset; }>("colourOffset"),
     clip_scalar<[](auto& view) -> auto& { return view.clip->launch_style; }>("launchStyle",
-                                                                             {.words = kLaunchStyleWords}),
+	                                                                         {.words = kLaunchStyleWords}),
     clip_scalar<[](auto& view) -> auto& { return view.clip->section; }>("section"),
     sch::plugin_with("params", sch::kSelf, kClipParamsOps),
 };
@@ -188,13 +188,13 @@ inline constexpr std::array kAudioFields{
     clip_scalar<[](auto& view) -> auto& { return view.audio->transpose; }>("transpose"),
     clip_scalar<[](auto& view) -> auto& { return view.audio->cents; }>("cents"),
     clip_scalar<[](auto& view) -> auto& { return view.audio->interpolation_mode; }>("interpolationMode",
-                                                                                    {.words = kInterpolationWords}),
+	                                                                                {.words = kInterpolationWords}),
     clip_scalar<[](auto& view) -> auto& { return view.audio->pitch_and_speed_independent; }>(
         "pitchAndSpeedIndependent"),
     clip_scalar<[](auto& view) -> auto& { return view.audio->reversed; }>("reversed"),
     clip_scalar<[](auto& view) -> auto& { return view.audio->attack; }>("attack"),
     clip_scalar<[](auto& view) -> auto& { return view.audio->voice_priority; }>("voicePriority",
-                                                                                {.words = kClipVoicePriorityWords}),
+	                                                                            {.words = kClipVoicePriorityWords}),
     clip_scalar<[](auto& view) -> auto& { return view.audio->overdubs_should_clone; }>("overdubsShouldClone"),
 };
 

@@ -53,7 +53,7 @@ std::size_t partings(const std::vector<int32_t>& frequencies) {
 		                  || curved.divide_by_one_plus_tanned.raw() != reference.divide_by_one_plus_tanned
 		                  || curved.fc.raw() != reference.fc
 		              ? 1
-		              : 0;
+					  : 0;
 	}
 	return parted;
 }

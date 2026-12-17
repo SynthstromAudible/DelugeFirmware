@@ -91,7 +91,7 @@ struct SaturatingLoop {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::period, &CoefficientsT::loop_gain, &CoefficientsT::tap_gain,
-		               &CoefficientsT::period_glide, &CoefficientsT::gain_glide};
+			           &CoefficientsT::period_glide, &CoefficientsT::gain_glide};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

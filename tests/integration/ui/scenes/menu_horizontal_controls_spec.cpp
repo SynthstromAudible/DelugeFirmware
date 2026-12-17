@@ -183,8 +183,8 @@ const Node* chain_col_chain(const MenuContext&, const menu::MenuState&) {
 }
 constexpr Node chain_col =
     menu::with_select_chain(menu::int_item(sid(String::STRING_FOR_RESONANCE), get_chain_col, set_chain_col,
-                                           deluge::ui::widgets::oled::Range{0, 50, 1}),
-                            chain_col_chain, kChainColTargets);
+	                                       deluge::ui::widgets::oled::Range{0, 50, 1}),
+	                        chain_col_chain, kChainColTargets);
 
 // The range-dependent column: a real `bind.param` so `permission_for`/`ensure_first_range` have a
 // source to ask, exactly as `menu_scene_spec.cpp`'s own `transpose_leaf` is built.
@@ -229,7 +229,7 @@ constexpr Node fallback_col = menu::with_chain_falls_back_to_selection(menu::wit
     kFallbackChainTargets));
 constexpr Node null_chain_col =
     menu::with_select_chain(menu::enumeration(sid(String::STRING_FOR_TYPE), kEnumColNames, get_enum_col, set_enum_col),
-                            fallback_chain, kFallbackChainTargets);
+	                        fallback_chain, kFallbackChainTargets);
 constexpr const Node* kStayPageChildren[] = {&enum_col, &filler_col, &fallback_col, &null_chain_col};
 constexpr Node stay_page = menu::submenu(sid(String::STRING_FOR_VOICE), kStayPageChildren, menu::Layout::Horizontal);
 constexpr const Node* kStayParentChildren[] = {&stay_page};
@@ -241,10 +241,10 @@ bool never_relevant(const MenuContext&) {
 }
 constexpr Node fixed_hidden_a =
     menu::int_item(sid(String::STRING_FOR_FEEDBACK), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
 constexpr Node fixed_hidden_b =
     menu::int_item(sid(String::STRING_FOR_RESONANCE), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
+	               deluge::ui::widgets::oled::Range{0, 50, 1}, menu::Hint::None, never_relevant);
 constexpr const Node* kFixedChildren[] = {&enum_col,   &fixed_hidden_a, &toggle_col,
                                           &filler_col, &fixed_hidden_b, &chain_col};
 constexpr Node fixed_page =
@@ -264,7 +264,7 @@ constexpr Node group_page_b =
 /// A column that begins its own session from the horizontal page (`allowToBeginSessionFromHorizontalMenu`).
 constexpr Node session_plain_col = menu::with_allow_session_from_horizontal(
     menu::int_item(sid(String::STRING_FOR_RECORD_TO_SAMPLE), get_filler_col, set_filler_col,
-                   deluge::ui::widgets::oled::Range{0, 50, 1}));
+	               deluge::ui::widgets::oled::Range{0, 50, 1}));
 constexpr const Node* kSessionPageChildren[] = {&enum_col, &session_plain_col};
 constexpr Node session_page =
     menu::submenu(sid(String::STRING_FOR_SAMPLE_RECORDER), kSessionPageChildren, menu::Layout::Horizontal);

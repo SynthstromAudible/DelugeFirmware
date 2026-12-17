@@ -104,7 +104,7 @@ deluge::ui::controls::KnobFocus nonAudioDrumFocus(::Kit& kit, const ::Drum& drum
 	const bool gate = drum.type == DrumType::GATE;
 	return {.owner = deluge::ui::controls::NoControlsFocus{
 	            .kind = gate ? deluge::ui::controls::NoControlsFocus::Kind::GateDrum
-	                         : deluge::ui::controls::NoControlsFocus::Kind::MidiDrum,
+				             : deluge::ui::controls::NoControlsFocus::Kind::MidiDrum,
 	            .track = project::TrackAddress{*kit.id()},
 	            .drum = project::KitRowAddress{*kit.id(), *drum.id()},
 	            .clip_id = clip != nullptr ? std::optional{clip->id()} : std::nullopt}};

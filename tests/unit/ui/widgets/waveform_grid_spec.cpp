@@ -59,7 +59,7 @@ void legacy_draw_col_bar(std::array<RGB, 8>& column, int32_t min24, int32_t max2
 		int32_t valueHere = (colourAmount * colourAmount) >> 8;
 		column[y + (kDisplayHeight >> 1)] =
 		    rgb.has_value() ? rgb.value().transform([valueHere](auto channel) { return (valueHere * channel) >> 8; })
-		                    : RGB::monochrome(valueHere);
+			                : RGB::monochrome(valueHere);
 	}
 }
 

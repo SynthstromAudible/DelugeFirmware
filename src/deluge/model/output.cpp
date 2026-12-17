@@ -708,7 +708,8 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 
 			alternativeLongerLength = alternativeLaterEndPos - takePos;
 		}
-skipThat: {}
+skipThat:
+		{}
 		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
 		                                                  quantizedEndPos - takePos, alternativeLongerLength);
 

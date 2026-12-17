@@ -49,8 +49,8 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
 	const int32_t loop_length = stack.getLoopLength();
 	std::vector<LaneEntry> recorded =
 	    record_lanes(ctx, std::span{&*owner, 1},
-	                 [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
-	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		             [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
+		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 		                 if (address.space != project::ParamSpace::EXPRESSION
 		                     || address.id.value >= static_cast<uint32_t>(kNumExpressionDimensions)) {
 			                 return std::nullopt;
@@ -58,7 +58,7 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
 		                 const project::LaneFrame frame = lane_play(ctx.song, address).frame;
 		                 project::StolenNodes& nodes = stolen.dimensions()[address.id.value];
 		                 return steal ? project::steal_recorded(frame, lane, pos, distance, loop_length, &nodes)
-		                              : project::insert_stolen_recorded(frame, lane, pos, distance, loop_length, nodes);
+						              : project::insert_stolen_recorded(frame, lane, pos, distance, loop_length, nodes);
 	                 });
 	std::ranges::move(recorded, std::back_inserter(entries));
 	// The stolen nodes' positions are relative to the note; the put-back keeps those before its gap's end

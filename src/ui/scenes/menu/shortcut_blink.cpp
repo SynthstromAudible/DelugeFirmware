@@ -117,7 +117,7 @@ uint8_t source_answer(const MenuContext& ctx, const MenuState& state, const Node
 	if (item.bind.patch_destination.has_value()) {
 		return patching::source_is_patched(ctx, source, deluge::synth::CableTarget::param(*item.bind.patch_destination))
 		           ? 3
-		           : kNoBlink;
+				   : kNoBlink;
 	}
 	return kNoBlink;
 }

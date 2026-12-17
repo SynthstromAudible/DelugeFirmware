@@ -303,8 +303,8 @@ void MidiLearn::note_on_received(deluge::midi::DeviceId device, int32_t channel_
 			to->learn_global(
 			    *pressed_.global,
 			    bind::LearnedBinding{.device = known(ports_, device) ? std::optional{device} : std::nullopt,
-			                         .channel_or_zone = channel,
-			                         .note_or_cc = number});
+				                     .channel_or_zone = channel,
+				                     .note_or_cc = number});
 		}
 		return;
 	}

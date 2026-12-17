@@ -604,12 +604,12 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 					early.velocity = velocity;
 					deluge::channel::note_recording_change(
 					    {.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
-					     .clip = deluge::project::ClipId{id()},
-					     .y = static_cast<int16_t>(note),
-					     .record = true,
-					     .row_defaults = true,
-					     .still_active = still_active,
-					     .after = early});
+						 .clip = deluge::project::ClipId{id()},
+						 .y = static_cast<int16_t>(note),
+						 .record = true,
+						 .row_defaults = true,
+						 .still_active = still_active,
+						 .after = early});
 				}
 				else {
 					int32_t probability = noteRow->getDefaultProbability();
@@ -769,9 +769,9 @@ Error InstrumentClip::appendClip(ModelStackWithTimelineCounter* thisModelStack,
 
 	Error error =
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
-	                       [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
+		                   [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
 		                       return row.appendNoteRow(thisRow, otherRow, loopLength(), whichRepeatThisIs,
-		                                                otherInstrumentClip->loopLength());
+							                            otherInstrumentClip->loopLength());
 	                       });
 	if (error != Error::NONE) {
 		return error;
@@ -820,12 +820,12 @@ void InstrumentClip::forEachRepeatedManager(
 	int32_t whichRepeatThisIs = (uint32_t)offset / (uint32_t)otherLength;
 	Error error =
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
-	                       [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
+		                   [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
 		                       NoteRow* otherNoteRow = otherRow->getNoteRow();
 		                       if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
 		                           && otherNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			                       visit(row.paramManager, otherNoteRow->paramManager,
-			                             NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
+								         NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
 		                       }
 		                       return Error::NONE;
 	                       });
@@ -1108,8 +1108,8 @@ void InstrumentClip::sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack
 		    modelStackWithNoteRow->addOtherTwoThings(deluge::model::owner_of(*output), &paramManager);
 		((MelodicInstrument*)output)
 		    ->sendNote(modelStackWithThreeMainThings, true, pendingNoteOn->noteRow->getNoteCode(), mpeValues,
-		               MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
-		               pendingNoteOn->ticksLate);
+			           MIDI_CHANNEL_NONE, pendingNoteOn->velocity, pendingNoteOn->sampleSyncLength,
+			           pendingNoteOn->ticksLate);
 	}
 }
 
@@ -1841,7 +1841,7 @@ Error InstrumentClip::setInstrument(Instrument* newInstrument, Song* song, Param
 	return setAudioInstrument(
 	    newInstrument, song, false, newParamManager,
 	    favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here in
-	                                       // changeInstrumentPreset() after all Drums matched up
+		                                   // changeInstrumentPreset() after all Drums matched up
 }
 
 void InstrumentClip::prepareToEnterKitMode(Song* song) {
@@ -1955,8 +1955,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 	Error error =
 	    setInstrument(newInstrument, modelStack->song, newParamManager,
-	                  favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
-	                                                     // in changeInstrumentPreset() after all Drums matched up
+		              favourClipForCloningParamManager); // Tell it not to setup patching - this will happen back here
+		                                                 // in changeInstrumentPreset() after all Drums matched up
 	if (error != Error::NONE) {
 		FREEZE_WITH_ERROR("E039");
 		// The clip has left its old instrument and failed to take the new one. Past a resumed freeze the audio tick
@@ -2051,7 +2051,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 		assignDrumsToNoteRows(
 		    modelStack, true,
 		    numNoteRowsDeletedFromBottom); // If any unassigned Drums, give them to any NoteRows without a Drum - or
-		                                   // create them a new NoteRow. Sets up patching
+			                               // create them a new NoteRow. Sets up patching
 
 		// If changing from a kit to a kit, we may have ended up with 0 NoteRows. We do need to keep at least 1
 		if (noteRows.empty()) {
@@ -2485,8 +2485,8 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 
 	if (output->type == OutputType::MIDI_OUT) {
 		if (paramManager.containsAnyMainParamCollections()) { // Wouldn't this always be? Or is there some case where we
-			                                                  // might be calling this just after it's been created, and
-			                                                  // no paramManager yet?
+		                                                      // might be calling this just after it's been created, and
+		                                                      // no paramManager yet?
 			parkMidiLanes(&paramManager);
 		}
 	}
@@ -2498,7 +2498,7 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 				deleteEmptyNoteRowsAtEitherEnd(
 				    false, modelStack, false,
 				    keepNoteRowsWithMIDIInput); // Might call audio routine (?). Will back up ParamManagers for any
-				                                // NoteRows deleted with Drums
+					                            // NoteRows deleted with Drums
 				// That does not enforce keeping the last NoteRow. This is ok because we know if we're here that we're
 				// remaining a Kit
 			}
@@ -3217,7 +3217,7 @@ doReadBendRange:
 					alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    setupModelStackWithThreeMainThingsButNoNoteRow(modelStackMemory, song, owner, this,
-					                                                   &paramManager);
+						                                               &paramManager);
 
 					paramManager.trimToLength(loopLength(), modelStackWithThreeMainThings,
 					                          false); // oldLength actually has no consequence anyway
@@ -3459,7 +3459,8 @@ void InstrumentClip::prepNoteRowsForExitingKitMode(Song* song) {
 				chosenNoteRowIndex = i;
 				break;
 			}
-noteRowFailed: {}
+noteRowFailed:
+			{}
 		}
 	}
 
@@ -3680,7 +3681,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->paramManager)->addSoundFlags();
 	return noteRow->drum->allowNoteTails(
 	    modelStackWithSoundFlags); // Needs to survive a NULL noteRow, even if this generally wouldn't happen (it might
-	                               // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
+		                           // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
 }
 
 // What does this do exactly, again?
@@ -4207,7 +4208,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 	} discard_on_exit{*this};
 
 	if (!output) { // Would only have an output already if file from before V2.0.0 I think? So, this block normally does
-		           // apply.
+	               // apply.
 		const OutputType outputType = outputTypeWhileLoading;
 		const size_t outputTypeAsIdx = static_cast<size_t>(outputType);
 
@@ -4480,10 +4481,10 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 						at_start.pos = 0;
 						deluge::channel::note_recording_change(
 						    {.kind = RecordingChange::Kind::NOTE_DEFERRED,
-						     .clip = deluge::project::ClipId{newInstrumentClip->id()},
-						     .y = static_cast<int16_t>(thisNoteRow->y()),
-						     .record = false,
-						     .after = at_start});
+							 .clip = deluge::project::ClipId{newInstrumentClip->id()},
+							 .y = static_cast<int16_t>(thisNoteRow->y()),
+							 .record = false,
+							 .after = at_start});
 					}
 				}
 
@@ -4562,7 +4563,7 @@ ramError:
 	newInstrumentClip->setupForRecordingAsAutoOverdub(
 	    this, modelStack->song,
 	    newOverdubNature); // Hopefully fine - I've moved this to after setInstrument in March 2021, so we can override
-	                       // the new affectEntire default value set there.
+		                   // the new affectEntire default value set there.
 
 	alignas(ModelStackWithAutoParam) char modelStackMemoryNewClip[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* modelStackNewClip =
@@ -4903,7 +4904,7 @@ doHomogenize:
 #if ENABLE_SEQUENTIALITY_TESTS
 			mpeParams->docForParam(m)->nodes().testSequentiality(
 			    "E442"); // drbourbon got, when check was inside homogenizeRegion(). Now
-			             // trying to work out where that came from. March 2022.
+				         // trying to work out where that came from. March 2022.
 #endif
 
 			param->homogenizeRegion(deluge::bridge::target_of(*modelStackWithAutoParam, std::nullopt), quantizedPos,

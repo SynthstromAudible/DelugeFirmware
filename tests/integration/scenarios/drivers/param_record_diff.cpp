@@ -817,7 +817,7 @@ void clipCases(Song* song) {
 		return summary->paramCollection != nullptr
 		           ? summary->paramCollection->getAutoParamFromId(
 		                 owner->addParamCollectionAndId(summary->paramCollection, summary, 74), make)
-		           : nullptr;
+				   : nullptr;
 	};
 	if (midi != nullptr) {
 		cc = ccLane(true);

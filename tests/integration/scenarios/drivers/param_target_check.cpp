@@ -479,8 +479,8 @@ void checkMidiFollow(Checker& check) {
 		// Main's record names the param by its own kind: a sound's arp rate as patched
 		const int expected =
 		    unpatched ? controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::UnpatchedSound,
-		                            static_cast<int32_t>(main_id - params::UNPATCHED_START))
-		              : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::Patched, static_cast<int32_t>(main_id));
+			                        static_cast<int32_t>(main_id - params::UNPATCHED_START))
+			          : controlling(Table::FOLLOW_CC_TO_SOUND, params::Kind::Patched, static_cast<int32_t>(main_id));
 		std::optional<uint8_t> cc = follow.ccOf(OwnerPlugin::INSTRUMENT, target);
 		if (ccNumber(cc) != expected || ccNumber(cc) != cell.index) {
 			check.fail("follow sound CC", cell.cell, ccNumber(cc), cell.index);

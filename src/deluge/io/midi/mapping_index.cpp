@@ -191,7 +191,7 @@ void MappingIndex::rebuild(MappingSnapshot snapshot) {
 				    const Row* row = awake.row(target.drum_id);
 				    if (mapping.source.contains_something() && row != nullptr) {
 					    lanes_.push_back({row->kit, mapping.source.channel_or_zone,
-					                      std::is_same_v<T, project::DrumMuteTarget>, entryOf(mapping, row->ordinal)});
+						                  std::is_same_v<T, project::DrumMuteTarget>, entryOf(mapping, row->ordinal)});
 				    }
 			    }
 			    else {

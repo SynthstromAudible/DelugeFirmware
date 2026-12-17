@@ -131,7 +131,7 @@ protected:
 	[[nodiscard]] uint8_t highlighted(int32_t note) const {
 		return ctx_->facts != nullptr && note >= 0 && note < kHighestKeyboardNote
 		           ? ctx_->facts->highlighted_notes()[note]
-		           : 0;
+				   : 0;
 	}
 	[[nodiscard]] uint8_t norns(int32_t note) const {
 		return ctx_->facts != nullptr && note >= 0 && note < kHighestKeyboardNote ? ctx_->facts->norns_notes()[note]

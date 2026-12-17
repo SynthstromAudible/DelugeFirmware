@@ -52,7 +52,7 @@ std::vector<Drum*> played_drums(Kit& kit, InstrumentClip& clip) {
 	for (const ArpJustNoteCode& played : kit.arpeggiator.notesAsPlayed) {
 		drums.push_back(played.noteCode >= 0 && played.noteCode < std::ssize(clip.noteRows)
 		                    ? clip.noteRows[played.noteCode].drum
-		                    : nullptr);
+							: nullptr);
 	}
 	return drums;
 }

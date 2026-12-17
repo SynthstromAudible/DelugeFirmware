@@ -82,27 +82,27 @@ struct Case {
 
 const Case kCases[] = {
     {"overview",
-     {ValueEditor::Overview{.text = "Automation Overview"}},
-     [](Canvas& c, int32_t h, int32_t t) { main_screens::overview(c, h, t, "Automation Overview"); }},
+	 {ValueEditor::Overview{.text = "Automation Overview"}},
+	 [](Canvas& c, int32_t h, int32_t t) { main_screens::overview(c, h, t, "Automation Overview"); }},
     {"param",
-     {ValueEditor::Param{.name = "Pan", .status = "(Automated)", .value = {.left = "-12", .right = {}}}},
-     [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Pan", "(Automated)", -12, std::nullopt); }},
+	 {ValueEditor::Param{.name = "Pan", .status = "(Automated)", .value = {.left = "-12", .right = {}}}},
+	 [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Pan", "(Automated)", -12, std::nullopt); }},
     {"param_range",
-     {ValueEditor::Param{
+	 {ValueEditor::Param{
          .name = "LPF frequency", .status = "(Not Automated)", .value = {.left = "L: 7", .right = "R: 43"}}},
-     [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "LPF frequency", "(Not Automated)", 7, 43); }},
+	 [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "LPF frequency", "(Not Automated)", 7, 43); }},
     {"param_shrunk",
-     {ValueEditor::Param{
+	 {ValueEditor::Param{
          .name = "Envelope 2 -> LPF resonance", .status = "(Automated)", .value = {.left = "50", .right = {}}}},
-     [](Canvas& c, int32_t h, int32_t t) {
+	 [](Canvas& c, int32_t h, int32_t t) {
 	     main_screens::editor(c, h, t, "Envelope 2 -> LPF resonance", "(Automated)", 50, std::nullopt);
      }},
     {"note",
-     {ValueEditor::Note{.param = "Velocity", .note = "C3", .value = {.left = "64", .right = {}}}},
-     [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Velocity", "C3", 64, std::nullopt); }},
+	 {ValueEditor::Note{.param = "Velocity", .note = "C3", .value = {.left = "64", .right = {}}}},
+	 [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Velocity", "C3", 64, std::nullopt); }},
     {"note_range",
-     {ValueEditor::Note{.param = "Velocity", .note = "KICK", .value = {.left = "L: 20", .right = "R: 127"}}},
-     [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Velocity", "KICK", 20, 127); }},
+	 {ValueEditor::Note{.param = "Velocity", .note = "KICK", .value = {.left = "L: 20", .right = "R: 127"}}},
+	 [](Canvas& c, int32_t h, int32_t t) { main_screens::editor(c, h, t, "Velocity", "KICK", 20, 127); }},
 };
 
 /// @brief The screen against main's on @p R's panel, then against its golden.

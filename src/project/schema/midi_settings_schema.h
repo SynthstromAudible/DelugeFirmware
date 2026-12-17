@@ -173,7 +173,7 @@ inline constexpr std::array kMappingsFields{
 
 inline constexpr std::array kFollowChannelFields{
     sch::scalar_with<&FollowChannel::channel_or_zone>("channel", kChannelCodec,
-                                                      {.min = 0, .max = kUpperZoneChannel, .words = {}}),
+	                                                  {.min = 0, .max = kUpperZoneChannel, .words = {}}),
     sch::optional<&FollowChannel::device>("device", mapping_detail::kDevice),
 };
 inline constexpr sch::RecordDesc kFollowChannelDesc =

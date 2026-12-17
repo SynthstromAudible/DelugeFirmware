@@ -100,7 +100,7 @@ void encode_controls(const std::vector<ControllerMapping>& controls, const delug
 		}
 		set_ref(knob, mapping.target.space == ParamSpace::ARP
 		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(mapping.target.id).info.file_name}
-		                  : naming.ref_of(mapping.target.id));
+						  : naming.ref_of(mapping.target.id));
 		Value box = Value::make_map();
 		box.set("modKnob", std::move(knob));
 		modKnobs.append(std::move(box));

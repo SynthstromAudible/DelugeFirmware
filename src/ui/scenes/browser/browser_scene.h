@@ -430,7 +430,7 @@ public:
 		}
 		return pads_ != BrowserPads::Root || keyboard_visible_ || ctx_.root_is_keyboard
 		           ? deluge::ui::widgets::grid::GreyoutMask{0b10u, 0}
-		           : deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
+				   : deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
 	}
 
 	/// @name Observable state, for specs and for whoever wires this up.

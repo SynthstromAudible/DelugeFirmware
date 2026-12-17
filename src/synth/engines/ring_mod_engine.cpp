@@ -172,7 +172,7 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 		// NOLINTBEGIN(readability-suspicious-call-argument)
 		const synth::BlockControls controls =
 		    make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, source.pulse_width, /*apply_amplitude=*/false, synced,
-		                        osc_sync_pos, src0.phase_increment, source.retrigger_phase, cpu_direness);
+			                    osc_sync_pos, src0.phase_increment, source.retrigger_phase, cpu_direness);
 		// NOLINTEND(readability-suspicious-call-argument)
 		const std::span<dsp::Q<31>> out{scratch[s], static_cast<size_t>(num_samples)};
 		const std::span<dsp::Q<31>> sync_block = sync_scratch.first(static_cast<size_t>(num_samples));
@@ -183,11 +183,11 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 			    }
 			    else if constexpr (std::is_same_v<Held, SupersawSource>) {
 				    held.render_into(controls, source.phase_increment, source.wave_index_last,
-				                     source.wave_index_increment, out, sync_block);
+					                 source.wave_index_increment, out, sync_block);
 			    }
 			    else if constexpr (std::is_same_v<Held, WavetableSource>) {
 				    held.render_into(controls, source.wave_table, source.wave_index_last, source.wave_index_increment,
-				                     source.phase_increment, out, sync_block);
+					                 source.phase_increment, out, sync_block);
 			    }
 			    else {
 				    // No oscillator held (a mode change under a live voice): a silent wave

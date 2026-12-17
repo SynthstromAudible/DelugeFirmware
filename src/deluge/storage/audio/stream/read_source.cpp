@@ -18,7 +18,7 @@ std::expected<uint32_t, DelugeStatus> SampleStreamReadSource::read(uint32_t clus
 	uint32_t byte_offset = cluster_index << cluster_size_magnitude_;
 	const DelugeStatus status =
 	    deluge_sample_stream_read_at(stream_handle_, byte_offset, reinterpret_cast<uint8_t*>(dst.data()),
-	                                 static_cast<uint32_t>(dst.size()), &out_read);
+		                             static_cast<uint32_t>(dst.size()), &out_read);
 	if (status != DELUGE_OK) {
 		return std::unexpected(status);
 	}

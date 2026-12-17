@@ -305,7 +305,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
+		                                unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -505,8 +505,8 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			const size_t o = rng() % f.owners.size();
 			const deluge::project::ParamTarget param =
 			    f.ownerIsSound[o] ? (rng() % 2 ? knobParam(params::LOCAL_PAN) : knobParam(params::LOCAL_LPF_FREQ))
-			                      : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
-			                                  params::Kind::UnpatchedGlobal);
+				                  : knobParam(rng() % 2 ? params::UNPATCHED_DELAY_AMOUNT : params::UNPATCHED_LPF_FREQ,
+				                              params::Kind::UnpatchedGlobal);
 			mapping.target = deluge::project::OwnerParamTarget{f.owners[o], param};
 			break;
 		}
@@ -1018,7 +1018,7 @@ std::string cloneLeg(Stage& s) {
 	// projects it.
 	s.song.project.mappings.learn(
 	    Mapping{.source = {.channel_or_zone = 14, .note_or_cc = 30, .device = unknown},
-	            .target = deluge::project::OwnerParamTarget{
+		        .target = deluge::project::OwnerParamTarget{
 	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}});
 	std::string what;
 	refresh(what);
@@ -1557,7 +1557,7 @@ std::string drumKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
-	                                      knobParam(params::LOCAL_LPF_FREQ)},
+		                                  knobParam(params::LOCAL_LPF_FREQ)},
 	    30,
 	    [&] { return deluge::players::shownValue(*row->paramManager.getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
 }
@@ -1571,10 +1571,10 @@ std::string kitKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *s.kit.id()},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+		                                  knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    31, [&] {
 		    return deluge::players::shownValue(*c->kit->paramManager.getUnpatchedParamSet(),
-		                                       params::UNPATCHED_LPF_FREQ);
+			                                   params::UNPATCHED_LPF_FREQ);
 	    });
 }
 
@@ -1583,7 +1583,7 @@ std::string songKnobLeg(Stage& s) {
 	return ccMovesParam(
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
-	                                      knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
+		                                  knobParam(params::UNPATCHED_LPF_FREQ, params::Kind::UnpatchedGlobal)},
 	    32, [&] {
 		    return deluge::players::shownValue(*s.song.paramManager.getUnpatchedParamSet(), params::UNPATCHED_LPF_FREQ);
 	    });

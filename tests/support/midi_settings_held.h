@@ -107,10 +107,10 @@ inline void store_lower_members(deluge::midi::Device& device, deluge::midi::Dire
 	project::set_device(
 	    deluge::midi::settings::store(), *ref,
 	    project::MidiConnection{.send_clock = s.send_clock,
-	                            .receive_clock = s.receive_clock,
-	                            .thru = s.thru,
-	                            .relative = s.relative,
-	                            .velocity_to_level = s.velocity_to_level},
+		                        .receive_clock = s.receive_clock,
+		                        .thru = s.thru,
+		                        .relative = s.relative,
+		                        .velocity_to_level = s.velocity_to_level},
 	    project::MidiZones{.in = counts(deluge::midi::Direction::In), .out = counts(deluge::midi::Direction::Out)});
 }
 

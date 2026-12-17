@@ -314,8 +314,8 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (item->folder) {
 				(void)r.actions.push_back(
 				    Action{.kind = Action::Kind::Popup,
-				           .surface = SurfaceRole::Main,
-				           .popup_string = static_cast<uint16_t>(
+					       .surface = SurfaceRole::Main,
+					       .popup_string = static_cast<uint16_t>(
 				               deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
 				return r;
 			}
@@ -323,7 +323,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			(void)r.actions.push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
-			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Load:

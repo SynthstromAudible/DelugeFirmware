@@ -466,5 +466,5 @@ describe scenes_validate_rules("scenes::menu::validate_tree individual rules", $
 int validate_spec(int argc, char** const argv) {
 	return CppSpec::parse(argc, argv).add_specs(scenes_validate, scenes_validate_rules).exec().is_success()
 	           ? EXIT_SUCCESS
-	           : EXIT_FAILURE;
+			   : EXIT_FAILURE;
 }

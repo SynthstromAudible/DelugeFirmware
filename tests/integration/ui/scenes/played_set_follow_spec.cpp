@@ -117,7 +117,7 @@ describe played_set_follow(
 		        const ParamAddress clip{.owner = OwnerId::clip(f.clip->id())};
 		        for (const uint8_t cc : {uint8_t{106}, uint8_t{119}}) {
 			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No)
-			                   .has_value())
+					           .has_value())
 			            .to_equal(true);
 		        }
 		        MIDIParamCollection& ccs = *f.clip->paramManager.getMIDIParamCollection();
@@ -145,7 +145,7 @@ describe played_set_follow(
 		        set_base(patched, params::LOCAL_LPF_FREQ);
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
-		                                  PgmChangeSend::NEVER);
+				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
 		        expect(synth.player().plays(f.clip->paramManager)).to_equal(true);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kBase);
@@ -156,7 +156,7 @@ describe played_set_follow(
 		        // A stopped write to the resonance posts its value, taking the published bases first: the cutoff has
 		        // nodes, so it keeps its value
 		        deluge::players::postPlayed(patched, params::LOCAL_LPF_RESONANCE,
-		                                    deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_RESONANCE)).to_equal(1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
 		        synth.player().unbind();
@@ -176,7 +176,7 @@ describe played_set_follow(
 		        // Making it active binds the synth's player, on the interaction tier
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, clip),
-		                                  PgmChangeSend::NEVER);
+				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
 		        expect(patched.published()).not_().to_be_null();
 		        const int32_t bound = synth.player().patched(params::LOCAL_LPF_FREQ);
@@ -209,7 +209,7 @@ describe played_set_follow(
 		        }
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
-		                                  PgmChangeSend::NEVER);
+				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
 		        expect(patched.published()).not_().to_equal(before);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNewBase);

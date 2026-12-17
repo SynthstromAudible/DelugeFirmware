@@ -249,7 +249,7 @@ struct LegacyViewGuard {
 		}
 		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
 		    {.clip = deluge::project::ClipId{clip->id()},
-		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+			 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 		return made ? deluge::bridge::row_at(*currentSong, *made) : nullptr;
 	}
 

@@ -221,12 +221,12 @@ std::optional<deluge::project::ControlsAddress> controlsAddressOf(::Sound& sound
 		auto& drum = static_cast<SoundDrum&>(sound);
 		return drum.doc() != nullptr && drum.id()
 		           ? std::optional{deluge::project::ControlsAddress{Kind::DRUM, *drum.id()}}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	return synth.doc() != nullptr && synth.id()
 	           ? std::optional{deluge::project::ControlsAddress{Kind::OUTPUT, *synth.id()}}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 namespace {

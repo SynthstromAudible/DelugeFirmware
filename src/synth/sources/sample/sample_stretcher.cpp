@@ -285,12 +285,12 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 		if (old_totals) {
 			const std::optional<ts::Alignment> aligned = ts::align(
 			    frames, ts::AlignRequest{.start_frame = start,
-			                             .direction = m.direction,
-			                             .increment = m.increment,
-			                             .setup = setup,
-			                             .limit = ts::search_limit(plan.hop_frames, m.increment, facts.sample_rate),
-			                             .old_totals = *old_totals,
-			                             .older_phase = old.phase});
+				                         .direction = m.direction,
+				                         .increment = m.increment,
+				                         .setup = setup,
+				                         .limit = ts::search_limit(plan.hop_frames, m.increment, facts.sample_rate),
+				                         .old_totals = *old_totals,
+				                         .older_phase = old.phase});
 			if (aligned) {
 				start = ts::aligned_start(start, *aligned, m.direction, facts.length_frames);
 				start = ts::clamp_start(start, facts.start_marker_frame, m.direction, resident(start));

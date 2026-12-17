@@ -873,8 +873,8 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 		if (!scrollable_and_zoomable()) {
 			(void)r.actions.push_back(
 			    ShellAction{.kind = ShellAction::Kind::Popup,
-			                .surface = SurfaceRole::Main,
-			                .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
+				            .surface = SurfaceRole::Main,
+				            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
 			return r;
 		}
 		const auto old_length = static_cast<uint32_t>(loop_length());

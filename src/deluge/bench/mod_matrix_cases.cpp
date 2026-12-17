@@ -90,7 +90,7 @@ void build(MatrixRig& r) {
 		usable[r.cables.numPatchCables] = true;
 		r.cables.appendCable(
 		    {static_cast<PatchSource>(w.source), target,
-		     w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
+			 w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
 	if (r.cables.numUsablePatchCables != mm::kCables.size()) {

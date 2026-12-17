@@ -864,7 +864,7 @@ describe browser_choice_target(
 		        // the extension, kept the separator on the directory, or split at the FIRST slash passes at
 		        // least one literal above and fails this.
 		        for (const std::string_view path : {std::string_view{"SAMPLES/OSC_A/A1.WAV"},
-		                                            std::string_view{"SAMPLES/X.WAV"}, std::string_view{"A1.WAV"}}) {
+				                                    std::string_view{"SAMPLES/X.WAV"}, std::string_view{"A1.WAV"}}) {
 			        const std::optional<SampleClaimTarget> t = deluge::gui::ui::sampleClaimTargetFor(path);
 			        expect(t.has_value()).to_be_true();
 			        std::string rejoined{t.has_value() ? t->dir : std::string_view{}};
@@ -1031,7 +1031,7 @@ describe browser_choice_claim(
 		        deluge::gui::ui::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(0);
 		        for (int32_t pass = 0; pass < 64 && deluge::gui::instrumentLoad.currentTicket().generation != 0;
-		             pass++) {
+				     pass++) {
 			        deluge::gui::instrumentLoad.routine();
 		        }
 		        expect(deluge::gui::instrumentLoad.currentTicket().generation).to_equal(0U);
@@ -1261,15 +1261,15 @@ describe browser_choice_reroot(
 
 		        expect(menu_scene().reroot_to_scene_opener_page()).to_be_true();
 		        expect(deluge::base::notify::dirty()
-		                   .drain(deluge::base::notify::DirtyConsumer::Shell)
-		                   .has(deluge::base::notify::Dirty::Oled))
+				           .drain(deluge::base::notify::DirtyConsumer::Shell)
+				           .has(deluge::base::notify::Dirty::Oled))
 		            .to_be_true();
 
 		        // A refusal moves nothing and asks for nothing.
 		        expect(menu_scene().reroot_to_scene_opener_page()).to_be_false();
 		        expect(deluge::base::notify::dirty()
-		                   .drain(deluge::base::notify::DirtyConsumer::Shell)
-		                   .has(deluge::base::notify::Dirty::Oled))
+				           .drain(deluge::base::notify::DirtyConsumer::Shell)
+				           .has(deluge::base::notify::Dirty::Oled))
 		            .to_be_false();
 	        });
 
@@ -1866,7 +1866,7 @@ describe browser_choice_long_press(
 		        MenuContext ctx = r.model.ctx();
 		        ctx.range_index = -1; // several ranges, none chosen
 		        // Shift + (2,2), then KIT: the file column takes the focus with no picker
-		        // (`handleInstrumentButtonPress`'s `allowToBeginSessionFromHorizontalMenu` suppression).
+				// (`handleInstrumentButtonPress`'s `allowToBeginSessionFromHorizontalMenu` suppression).
 		        open_page_at(r, nodes::source_group, nodes::osc0_type, ctx);
 		        press_button(r.shell, r.clock, kKitButtonX, kKitButtonY, /*shift=*/false);
 		        r.step();

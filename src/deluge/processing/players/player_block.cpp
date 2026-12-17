@@ -128,7 +128,7 @@ project::lane_play::Recording recordingAt(const ModelStackWithNoteRow& stack) {
 	        playbackHandler.recording == RecordingMode::ARRANGEMENT && stack.getTimelineCounter() == stack.song,
 	    .ticks_to_clear = recording ? static_cast<int32_t>((uint16_t)lane_play::kSamplesToClearAfterRecord
 	                                                       / playbackHandler.getTimePerInternalTick())
-	                                : 0,
+		                            : 0,
 	    .cut_pos = recording ? stack.getPosAtWhichPlaybackWillCut() : 0,
 	};
 }

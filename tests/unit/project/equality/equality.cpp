@@ -400,7 +400,7 @@ serialization::Value param_members(const serialization::Value& root) {
 				          // A melodic row (one with a y) keeps its MPE expression in its own set, which the document
 				          // does not hold
 				          collect_members(row, std::format("{}.noteRows[{}].{}", at, r, row_kind), out,
-				                          row.is_map() && row.find("y") != nullptr ? "expressionData" : "");
+						                  row.is_map() && row.find("y") != nullptr ? "expressionData" : "");
 			          });
 		});
 	}

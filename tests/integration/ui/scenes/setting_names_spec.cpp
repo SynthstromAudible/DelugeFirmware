@@ -83,14 +83,14 @@ constexpr NoMenu kNoMenu[] = {
     {SettingGroupId::LANE, "name", "a text row: the rename UI edits it, and `editNameMenu` is an action, not a value"},
     {SettingGroupId::CLIP, "name", "a text row: the rename UI edits it, and `editNameMenu` is an action, not a value"},
     {SettingGroupId::INSTRUMENT_DEVICE, "channel",
-     "no menu item: the MIDI channel is set by the channel selector gesture"},
+	 "no menu item: the MIDI channel is set by the channel selector gesture"},
     {SettingGroupId::INSTRUMENT_DEVICE, "channelSuffix",
-     "no menu item: the channel selector gesture sets the suffix with the channel"},
+	 "no menu item: the channel selector gesture sets the suffix with the channel"},
     {SettingGroupId::INSTRUMENT_DEVICE, "ccLabels/", "text rows: the CC rename UI edits each label"},
     {SettingGroupId::TRACK, "bendRange",
-     "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
+	 "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
     {SettingGroupId::TRACK, "bendRangeMPE",
-     "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
+	 "no menu item: a MIDI bend-range message or a learn sets a clipless track's range (its clip's has the menu)"},
 };
 
 bool no_menu(SettingGroupId group, std::string_view path) {

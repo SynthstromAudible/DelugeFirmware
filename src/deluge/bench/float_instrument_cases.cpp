@@ -292,12 +292,12 @@ template <std::size_t kParts, InstrumentLoad kLoad>
 	if constexpr (kLoad == InstrumentLoad::SVF_SLOT) {
 		std::ignore = list.push(
 		    {.offset = 0,
-		     .body = plugin::ParamValue{.id = plugin::ParamId{ifp::slot_param_id(1, 1)}, .value = kSvfCutoff}});
+			 .body = plugin::ParamValue{.id = plugin::ParamId{ifp::slot_param_id(1, 1)}, .value = kSvfCutoff}});
 	}
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = list.push(
 		    {.offset = 0,
-		     .body = plugin::NoteOn{.note_id = static_cast<plugin::NoteId>(p), .key = static_cast<int16_t>(60 + p)}});
+			 .body = plugin::NoteOn{.note_id = static_cast<plugin::NoteId>(p), .key = static_cast<int16_t>(60 + p)}});
 	}
 	return list;
 }

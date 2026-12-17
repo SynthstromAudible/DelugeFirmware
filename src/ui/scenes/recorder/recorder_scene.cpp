@@ -274,8 +274,8 @@ bind::TakeTarget RecorderScene::take_target() const {
 	    .slot = *ctx_.addresses.slot,
 	    .source = source,
 	    .range = ctx_.ports.sound != nullptr ? ctx_.ports.sound->range_identity(*ctx_.addresses.slot, source,
-	                                                                            static_cast<uint16_t>(ctx_.range_index))
-	                                         : std::nullopt,
+		                                                                        static_cast<uint16_t>(ctx_.range_index))
+		                                     : std::nullopt,
 	};
 }
 

@@ -766,7 +766,7 @@ Sample* drawnSample(const char* path) {
 	                      .shown_waveform(deluge::gui::shell_host::waveform_identity(*sample))
 	                      .has_value()
 	           ? sample
-	           : nullptr;
+			   : nullptr;
 }
 
 /// Open the scenes browser on the boot song's first synth clip, as a user opens a source's file selector. Its own

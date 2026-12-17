@@ -3915,7 +3915,7 @@ describe browser_scene_reference_rows("browser_scene: the reference rows", $ {
     // clang-format on
 
     DELUGE_SPEC(browser_scene_spec, browser_descriptors, browser_composition, browser_open, browser_in_flight,
-                browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
-                browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
-                browser_scroll, browser_record_delete, browser_favourites, browser_present,
-                browser_scene_reference_rows)
+	            browser_navigation, browser_typing, browser_accept, browser_main_pixels, browser_goldens,
+	            browser_long_press, browser_slicer_doors, browser_preview, browser_pads, browser_keyboard,
+	            browser_scroll, browser_record_delete, browser_favourites, browser_present,
+	            browser_scene_reference_rows)

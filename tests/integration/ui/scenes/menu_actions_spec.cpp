@@ -217,8 +217,8 @@ struct Rig {
 		const bool song_root = &root == &nodes::root_song;
 		const MenuContext ctx =
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-		                 /*session_or_arranger_root=*/song_root,
-		                 /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+			             /*session_or_arranger_root=*/song_root,
+			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		shell.init(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -291,8 +291,8 @@ struct GuestRig {
 		const bool song_root = &root == &nodes::root_song;
 		const MenuContext ctx =
 		    spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
-		                 /*session_or_arranger_root=*/song_root,
-		                 /*session_view_root=*/song_root, /*kit_global_fx=*/false);
+			             /*session_or_arranger_root=*/song_root,
+			             /*session_view_root=*/song_root, /*kit_global_fx=*/false);
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
 		ui.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
@@ -406,7 +406,7 @@ void set_view_mode(PerformanceEditingMode mode) {
 	if (mode != PerformanceEditingMode::DISABLED) {
 		scene.set_editing_mode(mode == PerformanceEditingMode::VALUE
 		                           ? deluge::ui::scenes::performance::EditingMode::Value
-		                           : deluge::ui::scenes::performance::EditingMode::Param);
+								   : deluge::ui::scenes::performance::EditingMode::Param);
 	}
 }
 
@@ -415,7 +415,7 @@ void set_view_mode_keeping_root(PerformanceEditingMode mode) {
 	if (mode != PerformanceEditingMode::DISABLED) {
 		deluge::ui::scenes::performance::performance_scene().set_editing_mode(
 		    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
-		                                          : deluge::ui::scenes::performance::EditingMode::Param);
+			                                      : deluge::ui::scenes::performance::EditingMode::Param);
 	}
 }
 

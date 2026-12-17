@@ -168,7 +168,7 @@ int32_t next_recordable_index(const MenuContext& ctx, std::span<const bind::Trac
 		// same value.
 		return track_at(tracks, editing, start) != nullptr
 		           ? start
-		           : recordable_index(tracks, editing, editing ? recording_from_of(ctx, *editing) : std::nullopt);
+				   : recordable_index(tracks, editing, editing ? recording_from_of(ctx, *editing) : std::nullopt);
 	}
 
 	const auto num_outputs = static_cast<int32_t>(tracks.size());

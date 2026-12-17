@@ -340,9 +340,9 @@ std::vector<deluge::project::MidiBinding> largeBindings() {
 	for (int32_t i = 0; i < kLargeBindings; i++) {
 		bindings.push_back(deluge::project::MidiBinding{
 		    .control = deluge::project::MidiControl{.type = deluge::project::MidiControlType::Note,
-		                                            .channel = static_cast<uint8_t>(i / 128),
-		                                            .number = static_cast<uint8_t>(i % 128),
-		                                            .extras = {}},
+			                                        .channel = static_cast<uint8_t>(i / 128),
+			                                        .number = static_cast<uint8_t>(i % 128),
+			                                        .extras = {}},
 		    .target = deluge::project::CommandBindingTarget{.command = deluge::project::GlobalCommand::PLAY},
 		    .extras = {}});
 	}

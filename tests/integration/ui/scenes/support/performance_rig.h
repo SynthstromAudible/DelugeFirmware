@@ -457,7 +457,7 @@ public:
 	    : reseed_(reseed), popups_(popups),
 	      fake_(deluge::ui::shell::kDelugeBoard, deluge::ui::scenes::deluge_profile()),
 	      shell_(fake_, deluge::ui::scenes::deluge_profile(), reg_, deluge::ui::shell::Services{},
-	             deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
+		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::gui::shell_host::host_ports();
 		ports_.performance_layouts = &layouts_;
 		deluge::ui::scenes::performance::performance_scene().set_ports(&ports_);

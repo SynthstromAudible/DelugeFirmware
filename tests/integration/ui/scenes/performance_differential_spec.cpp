@@ -261,8 +261,8 @@ std::vector<LedgerCase> cases() {
 	}
 	out.push_back(
 	    {{.name = "two_pads", .steps = Steps{}.down(0, 3).down(0, 5).up(0, 5).up(0, 3).s, .mask = sidebar_open()},
-	     5,
-	     true});
+		 5,
+		 true});
 	out.push_back(
 	    {{.name = "stutter", .steps = Steps{}.down(15, 3).up(15, 3).pad(15, 6).s, .mask = sidebar_open()}, 6, true});
 	out.push_back({{.name = "held_turn",
@@ -305,12 +305,12 @@ std::vector<LedgerCase> cases() {
 	               true});
 	out.push_back(
 	    {{.name = "undo_two", .steps = Steps{}.pad(1, 4).pad(2, 4).tap(ButtonId::Back).s, .mask = undone_column(2)},
-	     11,
-	     true});
+		 11,
+		 true});
 	out.push_back(
 	    {{.name = "undo_held", .steps = Steps{}.down(0, 4).tap(ButtonId::Back).up(0, 4).s, .mask = undone_column(0)},
-	     11,
-	     true});
+		 11,
+		 true});
 	// Row S96: the session's sidebar under the view, the eight-clip song in each layout, stopped and playing.
 	for (const bool playing : {false, true}) {
 		const std::string run = playing ? "_playing" : "";
@@ -1110,7 +1110,7 @@ describe performance_layout_file(
 		        std::string bytes = "not a layout";
 		        expect(deluge::gui::shell_host::performance_layout_from_xml(
 		                   std::span{reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()})
-		                   .has_value())
+				           .has_value())
 		            .to_be_false();
 	        });
     });
@@ -1287,7 +1287,7 @@ describe performance_exits(
 	    it(
 	        "goes back to the arranger's automation view on KEYBOARD when the song came from it", _ {
 		        const Exit e = exit_through("exit_keyboard_automation", Steps{}.tap(ButtonId::Keyboard).s,
-		                                    from_arranger_automation);
+				                            from_arranger_automation);
 		        automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		        expect(e.shim_root).to_equal(e.legacy_root);
 		        expect(e.shim_root).to_equal(static_cast<int>(UIType::AUTOMATION));
@@ -1375,7 +1375,7 @@ describe performance_undo_follows(
 		        Played p{side};
 		        p.steps(Steps{}.pad(0, 3).tap(ButtonId::Back).s); // row 3 latched, then undone
 		        // The column follows the song onto the row its value is on (the low-pass frequency's default, row 7),
-		        // latched.
+				// latched.
 		        const std::optional<int8_t> lit = scene.state().press[0].row;
 		        expect(lit).to_equal(std::optional<int8_t>{7});
 		        expect(scene.state().press[0].latched).to_be_true();

@@ -146,9 +146,9 @@ inline constexpr std::array kDrumArpField{
 inline constexpr std::array kSoundDrumOwnFields{
     drum_scalar<[](auto& view) -> auto& { return view.drum->path; }>("folder"),
     sch::optional_at<ConstDrumView, DrumView, [](auto& view) -> auto& { return view.drum->instrument; }>("instrument",
-                                                                                                         kSlot),
+	                                                                                                     kSlot),
     sch::list_with("controls", sch::kProjectedAccess<ConstDrumView, DrumView, kDrumControls>,
-                   *sch::kList<std::vector<ControllerMapping>>, kControl),
+	               *sch::kList<std::vector<ControllerMapping>>, kControl),
 };
 inline constexpr std::array kChannelDrumFields{
     drum_scalar<[](auto& view) -> auto& { return view.drum->channel; }>("channel"),
@@ -269,7 +269,7 @@ inline constexpr std::array kPresetFields{
 };
 inline constexpr std::array kControlsField{
     sch::list_with("controls", sch::kProjectedAccess<ConstOutputView, OutputView, kControls>,
-                   *sch::kList<std::vector<ControllerMapping>>, kControl),
+	               *sch::kList<std::vector<ControllerMapping>>, kControl),
 };
 inline constexpr std::array kEffectsField{
     output_optional<[](auto& view) -> auto& { return payload_of(view.output->effects); }>("effects", kChain),
@@ -285,9 +285,9 @@ inline constexpr std::array kKitOwnFields{
 /// A melodic track's clipless bend ranges.
 inline constexpr std::array kBendRangeFields{
     output_optional<[](auto& view) -> auto& { return view.output->bend_range; }>("bendRange",
-                                                                                 values_detail::kBendRange),
+	                                                                             values_detail::kBendRange),
     output_optional<[](auto& view) -> auto& { return view.output->bend_range_mpe; }>("bendRangeMPE",
-                                                                                     values_detail::kBendRange),
+	                                                                                 values_detail::kBendRange),
 };
 inline constexpr std::array kAudioTrackOwnFields{
     output_scalar<[](auto& view) -> auto& { return payload_of(view.output->audio).audio_mode; }>(
@@ -309,9 +309,9 @@ inline constexpr std::array kMidiOwnFields{
     output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).hide_unlabeled_cc; }>(
         "hideUnlabeledCc"),
     sch::list_with("ccLabels", sch::kProjectedAccess<ConstOutputView, OutputView, kCcLabels>,
-                   *sch::kList<std::map<uint8_t, std::string>>, kCcLabel, "cc"),
+	               *sch::kList<std::map<uint8_t, std::string>>, kCcLabel, "cc"),
     sch::list_with("modKnobCcs", sch::kProjectedAccess<ConstOutputView, OutputView, kModKnobCcs>,
-                   *sch::kList<PartArray<ModKnobCc>>, kModKnobCc),
+	               *sch::kList<PartArray<ModKnobCc>>, kModKnobCc),
 };
 inline constexpr std::array kCvOwnFields{
     output_scalar<[](auto& view) -> auto& { return payload_of(view.output->device).channel; }>("channel"),

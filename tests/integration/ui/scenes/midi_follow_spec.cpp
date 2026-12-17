@@ -111,8 +111,8 @@ int32_t knobPosOf(Song& song, const ParamAddress& address) {
 	ModelStackWithAutoParam* stack = deluge::test::param_stack_exact(song, address, memory);
 	return stack != nullptr && stack->autoParam != nullptr
 	           ? deluge::modulation::params::knob_pos_for(stack->kind, stack->paramId,
-	                                                      deluge::players::shownValue(*stack))
-	           : INT32_MIN;
+			                                              deluge::players::shownValue(*stack))
+			   : INT32_MIN;
 }
 
 /// The knob position a control reads for the lane at @p address, stopped: its clip value under any automation (#5425's

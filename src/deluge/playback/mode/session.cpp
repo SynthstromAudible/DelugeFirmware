@@ -1523,7 +1523,7 @@ void Session::userWantsToArmClipsToStartOrSolo(uint8_t section, Clip* clip, bool
 		// for the longest Clip.
 		waitForClip = currentSong->getLongestActiveClipWithMultipleOrFactorLength(
 		    clip->loopLength()); // Allow it to return our same Clip if it wants - and if it's active, which could be
-		                         // what we want in the case of arming-to-solo if Clip already active
+			                     // what we want in the case of arming-to-solo if Clip already active
 
 		if (clip->launchStyle() == LaunchStyle::FILL) {
 			longestStartingClipLength = waitForClip->loopLength();
@@ -1745,7 +1745,7 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 	if (clip) {
 		if (clip->launchStyle() == LaunchStyle::DEFAULT || !doLateStart) {
 			if (!doLateStart && allowLateStart) { // Reminder - late start is never allowed for sections - just cos it's
-				                                  // not that useful, and tricky to implement
+			                                      // not that useful, and tricky to implement
 
 				// See if that given point was only just reached a few milliseconds ago - in which case we'll do a "late
 				// start"
@@ -1827,7 +1827,7 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 								thatClip->setArmState(thatClip->activeIfNoSolo
 								                          ? getSectionLaunchStopArmStateForActiveClip(
 								                                thatClip, outputsTakenBySectionLaunch)
-								                          : ArmState::OFF);
+														  : ArmState::OFF);
 							}
 						}
 
@@ -2425,7 +2425,7 @@ void Session::afterMoveToPos(int32_t newPos, bool doingComplete, int32_t buttonP
 			giveClipOpportunityToBeginLinearRecording(clip, c, buttonPressLatency);
 
 			if (clip->armState == ArmState::ON_NORMAL) { // Rohan: What's this for again? Auto arming of
-				                                         // sections? I think not linear recording...
+			                                             // sections? I think not linear recording...
 				distanceTilLaunchEvent = std::max(distanceTilLaunchEvent, clip->loopLength());
 			}
 
@@ -2933,7 +2933,7 @@ bool Session::deletingClipWhichCouldBeAbandonedOverdub(Clip* clip) {
 
 	bool shouldBeActiveWhileExistent =
 	    clip->activeIfNoSolo; // Yep, this works better (in some complex scenarios I tested) than calling
-	                          // isClipActive(), which would take soloing into account
+		                      // isClipActive(), which would take soloing into account
 
 	if (shouldBeActiveWhileExistent && !(playbackHandler.playbackState && currentPlaybackMode == &arrangement)) {
 		int32_t newClipIndex;

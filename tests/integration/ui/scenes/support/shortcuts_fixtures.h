@@ -67,7 +67,7 @@ inline const menu::MenuContext& install_sound_context() {
 	SongFixture& fixture = sound_fixture();
 	static const menu::MenuContext ctx =
 	    spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false,
-	                 /*kit_global_fx=*/false);
+		             /*kit_global_fx=*/false);
 	deluge::test::make_current(fixture.song);
 	fixture.song->setCurrentClip(menu_engine(ctx, *fixture.song).clip);
 	return ctx;

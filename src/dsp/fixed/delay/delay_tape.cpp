@@ -86,7 +86,7 @@ void DelayTape::setup_for_render(int32_t rate) {
 	const auto actual_spin_rate =
 	    std::max(static_cast<uint32_t>(static_cast<uint64_t>(static_cast<double>(static_cast<uint64_t>(rate) << 24)
 	                                                         / static_cast<double>(native_rate_))),
-	             kMinSpinRate);
+		         kMinSpinRate);
 	auto divide_by_rate =
 	    static_cast<uint32_t>(static_cast<double>(0xFFFFFFFF) / static_cast<double>(actual_spin_rate >> 8));
 

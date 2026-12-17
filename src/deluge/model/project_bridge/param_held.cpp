@@ -60,7 +60,7 @@ std::optional<project::OwnerId> ParamHolder::adopted() const {
 	if (const auto* output = std::get_if<::Output*>(&owner_)) {
 		return (*output)->doc() != nullptr && (*output)->id()
 		           ? std::optional{project::OwnerId::instrument(*(*output)->id())}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	const ::Drum* drum = std::get<::Drum*>(owner_);
 	return drum->doc() != nullptr && drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;

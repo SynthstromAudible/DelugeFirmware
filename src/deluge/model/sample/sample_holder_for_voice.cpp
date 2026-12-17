@@ -155,7 +155,7 @@ void SampleHolderForVoice::sampleBeenSet(bool reversed, bool manuallySelected) {
 			        || ((Sample*)audioFile)->fileLoopStartSamples < ((Sample*)audioFile)->fileLoopEndSamples)) {
 				loopStartPos =
 				    ((Sample*)audioFile)->fileLoopStartSamples; // If it's 0, that'll translate to meaning no loop start
-				                                                // pos, which is exactly what we want in that case
+					                                            // pos, which is exactly what we want in that case
 			}
 		}
 	}

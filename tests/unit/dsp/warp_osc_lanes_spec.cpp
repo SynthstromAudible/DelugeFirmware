@@ -274,7 +274,7 @@ struct Point {
 	return {
 	    .osc = {.frequency = frequency, .pulse_width = 0.05f + (0.9f * d), .position = d, .angle = (180.f * d) - 90.f},
 	    .slots = {{{.depth = d, .ratio = 1.f + (15.f * t), .wet = 1.f - d},
-	               {.depth = 1.f - d, .ratio = 16.f * d, .wet = d}}}};
+		           {.depth = 1.f - d, .ratio = 16.f * d, .wet = d}}}};
 }
 
 } // namespace

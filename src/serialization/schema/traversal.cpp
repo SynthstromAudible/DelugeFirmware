@@ -100,7 +100,7 @@ void encode_value(const FieldDesc& field, const void* member, Writer& out, const
 	               [&](const ListShape& shape) {
 		               out.begin_list();
 		               shape.ops->for_each(member,
-		                                   [&](const void* item) { encode_value(*shape.element, item, out, context); });
+					                       [&](const void* item) { encode_value(*shape.element, item, out, context); });
 		               out.end_list();
 	               },
 	               [&](const VariantShape& shape) { encode_variant(*shape.variant, member, out, context); },

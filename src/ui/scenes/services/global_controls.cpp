@@ -349,7 +349,7 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 
 	switch (button) {
 	case ButtonId::TapTempo: { // the TAP_TEMPO arm of `View::buttonAction`
-		                       // (`origin/main:src/deluge/gui/views/view.cpp`)
+	                           // (`origin/main:src/deluge/gui/views/view.cpp`)
 		if (mode == UiMode::MidiLearn) {
 			// The learn branch is learn work end to end -- `deleteMidiCommandOnRelease`,
 			// `endMidiLearnPressSession`, `learnedThing`. `MidiLearn`'s; see the class doc's

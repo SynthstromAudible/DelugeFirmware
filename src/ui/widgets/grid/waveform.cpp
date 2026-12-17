@@ -40,7 +40,7 @@ void draw_col_bar(GridFrame& f, int32_t x, int32_t min24, int32_t max24, int32_t
 		// than clamping it here -- see the header.
 		const RGB color =
 		    rgb.has_value() ? rgb.value().transform([value_here](auto channel) { return (value_here * channel) >> 8; })
-		                    : RGB::monochrome(value_here);
+			                : RGB::monochrome(value_here);
 
 		f.pad(x, y + half, color);
 	}

@@ -437,12 +437,12 @@ struct RouteRig {
 namespace mod_knobs_spec_nodes {
 inline constexpr deluge::ui::scenes::menu::Node res_col =
     deluge::ui::scenes::menu::param(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_RESONANCE),
-                                    deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
+	                                deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{
                                         static_cast<uint32_t>(deluge::modulation::params::LOCAL_LPF_RESONANCE)}));
 inline constexpr const deluge::ui::scenes::menu::Node* kResPageChildren[] = {&res_col};
 inline constexpr deluge::ui::scenes::menu::Node res_page =
     deluge::ui::scenes::menu::submenu(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_LPF), kResPageChildren,
-                                      deluge::ui::scenes::menu::Layout::Horizontal);
+	                                  deluge::ui::scenes::menu::Layout::Horizontal);
 inline constexpr const deluge::ui::scenes::menu::Node* kRoots[] = {&res_page};
 } // namespace mod_knobs_spec_nodes
 
@@ -616,7 +616,7 @@ struct FakeKnobs {
 		output.mod_knob_mode = 1;
 		output.controls.write() = {
 		    {.control = {.button = 1, .knob = 1},
-		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value)}};
 		fakes.host.midi_feedback.ccs.emplace_back(
 		    deluge::project::OwnerPlugin::INSTRUMENT,
 		    deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value), kLpfFrequencyCc);

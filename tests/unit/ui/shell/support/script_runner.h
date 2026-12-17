@@ -374,7 +374,7 @@ inline std::string state_text(const Shell& shell, FakeSurfaceSet& fake, bool& ov
 			deluge::harness::add_led_line(lines, led_name(id), true,
 			                              state.rate == deluge::ui::widgets::core::BlinkRate::Fast
 			                                  ? deluge::ui::widgets::core::kFastFlashTime
-			                                  : deluge::ui::widgets::core::kFlashTime);
+											  : deluge::ui::widgets::core::kFlashTime);
 			break;
 		}
 	}

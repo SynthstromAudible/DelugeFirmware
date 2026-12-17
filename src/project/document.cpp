@@ -344,10 +344,10 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 		if (plugins.instruments.decode != nullptr) {
 			record.instrument.write() =
 			    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-			                   .state = plugins.instruments.decode(*output.node, magnitude, firmware),
-			                   .routing = decode_routing(*output.node),
-			                   .tick_magnitude = magnitude,
-			                   .extras = {}};
+				               .state = plugins.instruments.decode(*output.node, magnitude, firmware),
+				               .routing = decode_routing(*output.node),
+				               .tick_magnitude = magnitude,
+				               .extras = {}};
 		}
 		if (const Value* arp = output.node->find("arpeggiator")) {
 			// A sound's element holds the arp's sync level relative to the song's tick magnitude.
@@ -386,10 +386,10 @@ std::optional<int64_t> decode_output(const NamedChild& output, Document& documen
 				if (plugins.instruments.decode != nullptr) {
 					drumRecord.instrument =
 					    InstrumentSlot{.plugin = std::string(deluge::plugin::kDelugeInstrument.name),
-					                   .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
-					                   .routing = decode_routing(*drum.node),
-					                   .tick_magnitude = magnitude,
-					                   .extras = {}};
+						               .state = plugins.instruments.decode(*drum.node, magnitude, firmware),
+						               .routing = decode_routing(*drum.node),
+						               .tick_magnitude = magnitude,
+						               .extras = {}};
 				}
 				if (const deluge::plugin::ParamNaming* naming = naming_of("sound", plugins)) {
 					drumRecord.controls = decode_controls(*drum.node, *naming);

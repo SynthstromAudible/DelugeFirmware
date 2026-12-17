@@ -182,7 +182,8 @@ moveBackOneDigit:
 	return;
 
 	// If we reached left of string, oh no, we can't move back any further. So move everything else instead.
-needExtraDigitOnLeft: {}
+needExtraDigitOnLeft:
+	{}
 	char* readPos = oldEndPos;
 	while (readPos >= leftmostDigitPos) {
 		*(readPos + 1) = *readPos;

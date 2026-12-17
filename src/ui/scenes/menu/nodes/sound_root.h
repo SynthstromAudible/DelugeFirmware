@@ -71,7 +71,7 @@ namespace deluge::ui::scenes::menu::nodes {
 // `PatchCables::selectButtonPress`).
 inline constexpr Node patch_cables =
     with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_MOD_MATRIX), &kPatchCablesItem), &patch_cables_chain,
-                      kPatchCablesChain);
+	                  kPatchCablesChain);
 
 inline constexpr const Node* kSoundRootChildren[] = {
     &sound_actions, &sound_master,

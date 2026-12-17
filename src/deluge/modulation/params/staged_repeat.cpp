@@ -124,7 +124,7 @@ void appendRepeat(uint32_t repeat, int32_t offset, ManagerWalk walk) {
 				    }
 				    if (project::DocAutoParam* lane = collection.laneToAppendTo(key)) {
 					    project::appendParam(collection.frameOf(key), *lane, *src, args.offset,
-					                         args.reverseThisRepeatWithLength, args.pingpongingGenerally);
+						                     args.reverseThisRepeatWithLength, args.pingpongingGenerally);
 				    }
 			    });
 			    markLanesChanged(collection);
@@ -225,8 +225,8 @@ void stageRepeats(TakeRepeats& repeats, ManagerWalk walk) {
 				             collection,
 				             [&](LaneVisit visit) {
 					             collection.forEachLaneAppended(other, otherSummary, args.offset,
-					                                            args.reverseThisRepeatWithLength,
-					                                            args.pingpongingGenerally, visit);
+								                                args.reverseThisRepeatWithLength,
+								                                args.pingpongingGenerally, visit);
 				             },
 				             sourcePublications);
 			         } catch (...) {

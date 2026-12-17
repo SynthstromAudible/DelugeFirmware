@@ -232,7 +232,7 @@ std::bitset<kNumParamsForPatching> PatchCableSet::followBaselines() {
 PatchCableSet* PatchCableSet::of(ParamCollection* collection) {
 	return collection != nullptr && collection->getParamKind() == deluge::modulation::params::Kind::PatchCable
 	           ? static_cast<PatchCableSet*>(collection)
-	           : nullptr;
+			   : nullptr;
 }
 
 std::bitset<kNumParamsForPatching> PatchCableSet::paramsOutOfStep() const {
@@ -408,7 +408,7 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 	// A cable the list now holds takes its derived lane with it
 	table.push_back(
 	    {.depth = id,
-	     .amount = derived != derivedDepths_.end() ? std::move(derived->amount) : deluge::project::DocAutoParam{}});
+		 .amount = derived != derivedDepths_.end() ? std::move(derived->amount) : deluge::project::DocAutoParam{}});
 	if (derived != derivedDepths_.end()) {
 		derivedDepths_.erase(derived);
 	}

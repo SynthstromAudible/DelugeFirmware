@@ -225,7 +225,7 @@ std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContex
 	const bool clipMinder = rootUIIsClipMinderScreen();
 	const menu::MenuContext kitGlobal =
 	    resolveContext(clipMinder ? getCurrentClip() : nullptr, open.source_index, getRootUI() == &performanceView,
-	                   !clipMinder, getRootUI() == &sessionView, /*kitGlobalFx=*/true);
+		               !clipMinder, getRootUI() == &sessionView, /*kitGlobalFx=*/true);
 	if (!kitGlobal.resolved || !kitGlobal.is_kit_global_fx) {
 		return std::nullopt;
 	}
@@ -379,7 +379,7 @@ bool editKitAffectEntire() {
 void clipShortcutsOverviewColours(RGB colours[kDisplayHeight][kDisplayWidth]) {
 	const menu::MenuContext ctx =
 	    resolveContext(getCurrentClip(), 0, /*performanceView=*/false,
-	                   /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
+		               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false, editKitAffectEntire());
 	const bool editingNothing = !ctx.resolved && !ctx.is_drum;
 	const bool askRelevance = ctx.root == menu::MenuContext::Root::Sound || ctx.root == menu::MenuContext::Root::Drum
 	                          || ctx.root == menu::MenuContext::Root::KitGlobalFx;

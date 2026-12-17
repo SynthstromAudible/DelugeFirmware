@@ -47,7 +47,7 @@ int32_t mismatches(const Rows& rows) {
 		        || s.crossfade_share.raw() != row.crossfade_share || s.crossfade_quarters != row.crossfade_quarters
 		        || s.jitter_share.raw() != row.jitter_share)
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

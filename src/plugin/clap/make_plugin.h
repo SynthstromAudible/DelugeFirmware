@@ -684,7 +684,7 @@ private:
 		        return end != text;
 	        },
 	    .flush = [](const clap_plugin_t* p, const clap_input_events_t* in,
-	                const clap_output_events_t* /*out*/) { self(p).flush(in); },
+		            const clap_output_events_t* /*out*/) { self(p).flush(in); },
 	};
 	static constexpr clap_plugin_state_t kState{
 	    .save = [](const clap_plugin_t* p, const clap_ostream_t* stream) { return self(p).save(stream); },
@@ -738,7 +738,7 @@ private:
 	        [](const clap_plugin_t* p) {
 		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::Tail
 		                   ? static_cast<uint32_t>(INT32_MAX)
-		                   : 0U;
+						   : 0U;
 	        },
 	};
 	static constexpr clap_plugin_note_ports_t kNotePorts{
@@ -781,7 +781,7 @@ private:
 		        return true;
 	        },
 	    .decode = [](const clap_plugin_t* p, const serialization::Value* in,
-	                 const CodecContext* context) { return self(p).decode(*in, *context); },
+		             const CodecContext* context) { return self(p).decode(*in, *context); },
 	};
 
 	clap_plugin_t plugin_{};

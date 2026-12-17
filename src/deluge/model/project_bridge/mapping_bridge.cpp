@@ -856,8 +856,8 @@ Error projectMapping(::Song& song, const deluge::project::MappingTarget& target)
 				    return Error::UNSPECIFIED;
 			    }
 			    projectCommand(mappings, target,
-			                   std::is_same_v<T, deluge::project::DrumMuteTarget> ? drum->muteMIDICommand
-			                                                                      : drum->midiInput);
+				               std::is_same_v<T, deluge::project::DrumMuteTarget> ? drum->muteMIDICommand
+				                                                                  : drum->midiInput);
 		    }
 		    else if constexpr (std::is_same_v<T, deluge::project::TrackInputTarget>) {
 			    Output* output = outputWithId(song, t.output_id);

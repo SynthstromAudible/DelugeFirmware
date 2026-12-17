@@ -118,7 +118,7 @@ Value withLeaf(const Value& tree, std::string_view path, const std::string& text
 	if (!done) {
 		out.set(std::string(head), slash == std::string_view::npos
 		                               ? Value::make_text(text)
-		                               : withLeaf(Value::make_map(), path.substr(slash + 1), text));
+									   : withLeaf(Value::make_map(), path.substr(slash + 1), text));
 	}
 	return out;
 }

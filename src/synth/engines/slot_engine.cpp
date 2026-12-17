@@ -40,8 +40,8 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source, SynthMod
 		// quarter of it, which the octave's run-time shift places
 		const auto phase_increment =
 		    static_cast<uint32_t>(mul(dsp::Q<30>::from_raw(noteIntervalTable[note_within_octave]),
-		                              dsp::Q<31>::from_raw(static_cast<int32_t>(source.neutral_phase_increment)))
-		                              .raw());
+			                          dsp::Q<31>::from_raw(static_cast<int32_t>(source.neutral_phase_increment)))
+			                          .raw());
 
 		int32_t shift_right_amount = 13 - octave;
 		if (shift_right_amount >= 0) {

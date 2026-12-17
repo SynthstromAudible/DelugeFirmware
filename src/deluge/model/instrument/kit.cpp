@@ -886,7 +886,7 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 		    channel_.bypassAdjustments(track_reads(kitReads), reverbAmountAdjust);
 		channel_.rendered_last_time =
 		    renderContent(modelStackWithTimelineCounter, output, nullptr, reverbBuffer, adjustments,
-		                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
+			              sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
@@ -901,8 +901,8 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 		                 .recorder = recorder},
 		                [&](const deluge::model::ContentBlock& c) {
 			                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
-			                                     *c.adjustments, c.side_chain_hit_pending,
-			                                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
+							                     *c.adjustments, c.side_chain_hit_pending,
+							                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
 		                });
 		if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 			track_player().tick_samples(static_cast<int32_t>(output.size()));
@@ -959,7 +959,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					    modelStackWithTimelineCounter
 					        ->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
@@ -975,7 +975,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
@@ -993,7 +993,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					    modelStackWithTimelineCounter
 					        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
 					                          kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn,
 					                          0, 0);
@@ -1154,7 +1154,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 				        thisNoteRow->paramManager.getPatchCableSetSummary());
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-				                    *modelStackWithParamCollection->paramManager);
+					                *modelStackWithParamCollection->paramManager);
 			}
 		}
 	}
@@ -1180,7 +1180,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-				                    *modelStackWithParamCollection->paramManager);
+					                *modelStackWithParamCollection->paramManager);
 			}
 		}
 	}
@@ -1201,7 +1201,7 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 				NoteRow* thisNoteRow = &(*noteRows)[i];
 
 				if (thisNoteRow->drum) { // In a perfect world we'd do this for every Drum, even any without NoteRows in
-					                     // new Clip, but meh this'll be fine
+				                         // new Clip, but meh this'll be fine
 
 					thisNoteRow->drum->noteRowAssignedTemp = true;
 					thisNoteRow->drum->earlyNoteVelocity = 0;
@@ -1263,9 +1263,9 @@ void Kit::bindDrum(SoundDrum& drum) {
 	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
 	const std::optional<deluge::project::OwnerKey> owner =
 	    drum.id() ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum.id()),
-	                                                        .clip_id = row != nullptr ? std::optional{activeClip->id()}
-	                                                                                  : std::nullopt}}
-	              : std::nullopt;
+		                                                    .clip_id = row != nullptr ? std::optional{activeClip->id()}
+		                                                                              : std::nullopt}}
+		          : std::nullopt;
 	deluge::players::bindTo(drum.player(), drumParams(drum), row != nullptr,
 	                        deluge::players::positionOf(activeClip, row), owner);
 	if (drum.player().bound()) {
@@ -1717,7 +1717,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::m
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
 			    thisDrum->lane() ? deluge::bridge::drum_stack_on(*modelStack, *this, instrumentClip, *thisDrum->lane())
-			                     : nullptr;
+				                 : nullptr;
 
 			NoteRow* thisNoteRow =
 			    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;

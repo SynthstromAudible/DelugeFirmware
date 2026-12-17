@@ -240,8 +240,8 @@ investigatePrevNode:
 	}
 	int32_t leftI =
 	    deluge::project::recordLiveValue({.baseline = event.baseline}, lane, livePos, event.value, event.ticksToClear,
-	                                     event.mpe, reversed || shouldInterpolateRegionStart, effectiveLength, reversed,
-	                                     event.recordingLinearly, event.posAtWhichPlaybackWillCut);
+		                                 event.mpe, reversed || shouldInterpolateRegionStart, effectiveLength, reversed,
+		                                 event.recordingLinearly, event.posAtWhichPlaybackWillCut);
 	if (leftI == -1) {
 		return;
 	}
@@ -259,7 +259,8 @@ investigatePrevNode:
 		deleteRedundantNodeInLinearRun({.baseline = event.baseline}, lane, prevI, effectiveLength,
 		                               event.backtrackingCouldLoopBack);
 
-skipThat: {}
+skipThat:
+		{}
 	}
 
 #if ENABLE_SEQUENTIALITY_TESTS
@@ -476,7 +477,7 @@ Error AutoParam::makeInterpolationGoodAgain(deluge::project::LaneFrame frame, de
 	// Forward to the DOM kernel; it returns false only on the INSUFFICIENT_RAM path.
 	return deluge::project::makeInterpolationGoodAgain(frame, doc, clipLength, quantizationRShift)
 	           ? Error::NONE
-	           : Error::INSUFFICIENT_RAM;
+			   : Error::INSUFFICIENT_RAM;
 }
 
 void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFrame frame,

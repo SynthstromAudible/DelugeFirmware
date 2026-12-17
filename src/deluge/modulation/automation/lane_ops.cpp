@@ -434,8 +434,8 @@ void clear_lane(const bridge::LaneTarget& lane, Action* action, std::optional<pr
 	if (record != nullptr) {
 		const int64_t clip_after =
 		    value_after   ? project::add_saturating(int64_t{*value_after}, -int64_t{frame.baseline})
-		    : keeps_shown ? project::add_saturating(int64_t{shownBefore}, -int64_t{frame.baseline})
-		                  : doc.clip_offset;
+			: keeps_shown ? project::add_saturating(int64_t{shownBefore}, -int64_t{frame.baseline})
+			              : doc.clip_offset;
 		*record = project::clear_recorded(doc, clip_after);
 	}
 	else {
@@ -952,10 +952,10 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 
 	lane.collection->notifyParamModifiedInSomeWay(
 	    as_notified(lane), deluge::model::LaneChange{.before = shownBefore,
-	                                                 .after = shown(lane),
-	                                                 .automation_changed = true,
-	                                                 .automated_before = automatedBefore,
-	                                                 .automated_now = is_automated(*bridge::doc_of(lane))});
+		                                             .after = shown(lane),
+		                                             .automation_changed = true,
+		                                             .automated_before = automatedBefore,
+		                                             .automated_now = is_automated(*bridge::doc_of(lane))});
 }
 
 void copy(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos,

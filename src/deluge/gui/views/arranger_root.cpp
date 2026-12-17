@@ -342,10 +342,10 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::arranger::Ar
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
                                                ArrangerRootHooks>
     arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-                 deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
-                                                 .knobs = UIModControllableContext::SONG,
-                                                 .clip_minder = false,
-                                                 .triplets = false}};
+	             deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+	                                             .knobs = UIModControllableContext::SONG,
+	                                             .clip_minder = false,
+	                                             .triplets = false}};
 
 void arrangerFrameUnderAnotherRoot() {
 	arrangerView.graphicsRoutine();

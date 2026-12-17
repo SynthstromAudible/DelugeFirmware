@@ -176,7 +176,7 @@ std::optional<Value> engineReverbValue(std::string_view path) {
 project::SettingGroupId trackGroupOf(std::string_view path) {
 	return path == "name" || path == "bendRange" || path == "bendRangeMPE" || path == "trackLink"
 	           ? SettingGroupId::TRACK
-	           : SettingGroupId::INSTRUMENT_DEVICE;
+			   : SettingGroupId::INSTRUMENT_DEVICE;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -843,7 +843,7 @@ Error projectSetting(::Song& song, const project::SettingAddress& address, std::
 		::Output* output = findOutput(song, std::get<project::TrackAddress>(address.owner).output_id);
 		return output != nullptr && output->type == OutputType::AUDIO
 		           ? applyAudioInputSetting(static_cast<::AudioOutput&>(*output), song, path, *value)
-		           : Error::UNSPECIFIED;
+				   : Error::UNSPECIFIED;
 	}
 	case SettingGroupId::CLIP_VALUES: {
 		auto* clip = static_cast<::InstrumentClip*>(
@@ -1047,7 +1047,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			const int32_t channel = std::max(0, util::to_underlying(audio.inputChannel));
 			return channel < std::ssize(project::kInputChannelWords)
 			           ? std::optional<Value>{Value::make_text(std::string{project::kInputChannelWords[channel]})}
-			           : std::nullopt;
+					   : std::nullopt;
 		}
 		if (path == "outputRecordingFrom") {
 			::Output* source = audio.getOutputRecordingFrom();
@@ -1075,7 +1075,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			const ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
 			return expression != nullptr
 			           ? Value::make_integer(expression->bendRange(main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL))
-			           : Value::make_integer(main ? 2 : 48); // the factory ranges, as the record's
+					   : Value::make_integer(main ? 2 : 48); // the factory ranges, as the record's
 		}
 		return std::nullopt;
 	}
