@@ -684,8 +684,9 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 			ticksTilNextNoteRowEvent = loopLength - lastProcessedPos;
 		}
 
-		// see if it's starting or ending - might be needed for iterance
-		bool ending = not currentPlaybackMode->willClipContinuePlayingAtEnd(modelStack);
+		// Whether this is the Clip's final loop, for LAST iterance. Only asked when a LAST note is due: in the final
+		// loop before a launch event, Session answers by checking every other Clip.
+		std::optional<bool> ending;
 		static PendingNoteOnList pendingNoteOnList; // Making this static, which it really should have always been,
 		                                            // actually didn't help max stack usage at all somehow...
 		pendingNoteOnList.count = 0;
@@ -844,7 +845,11 @@ doNewProbability:
 					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(
 					    pendingNoteOnList.pendingNoteOns[i].noteRowId, pendingNoteOnList.pendingNoteOns[i].noteRow);
 
-					conditionPassed = iterance.passesCheck(modelStackWithNoteRow->getRepeatCount(), ending);
+					if (iterance.needsEnding() && !ending.has_value()) {
+						ending = !currentPlaybackMode->willClipContinuePlayingAtEnd(modelStack);
+					}
+					conditionPassed =
+					    iterance.passesCheck(modelStackWithNoteRow->getRepeatCount(), ending.value_or(false));
 				}
 
 				// lastly, if after checking iteration we still have a note on
