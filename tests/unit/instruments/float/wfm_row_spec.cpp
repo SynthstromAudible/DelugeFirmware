@@ -303,8 +303,8 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		expect(back.phase_cells[2][2]).to_equal(true);
 		expect(back.position_cells[3][1]).to_equal(true);
 		expect(back.phase_cells[0][1]).to_equal(false);
-		auto bad = deluge::serialization::Value::makeMap();
-		bad.set("ops", deluge::serialization::Value::makeScalar(std::string{"no"}));
+		auto bad = deluge::serialization::Value::make_map();
+		bad.set("ops", deluge::serialization::Value::make_text(std::string{"no"}));
 		sfp::WfmSound kept;
 		expect(WfmRow::decode_sound(bad, kept)).to_equal(false);
 	});

@@ -24,6 +24,7 @@
 /// hold reads as that.
 
 #include "definitions_cxx.hpp"
+#include "project/baseline_names.h"
 #include "project/baselines.h"
 
 #include <cstdint>
@@ -38,12 +39,7 @@ class Song;
 
 namespace deluge::bridge {
 
-/// @brief Which baselines a track element holds.
-enum class BaselineHolder : uint8_t {
-	SOUND,  ///< a synth's or a sound drum's: patched and unpatched params, and cable routes
-	GLOBAL, ///< a kit's or an audio track's: its global effectable's params
-	MIDI,   ///< a MIDI track's: its CCs
-};
+using project::BaselineHolder;
 
 /// @brief The layers a song file being read saves: the baselines each track element read holds, by the element's
 /// holder (its Sound for a synth or sound drum, else its Output), until the load gives them to their owners

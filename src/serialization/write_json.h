@@ -8,8 +8,8 @@ namespace deluge::serialization {
 
 /// @brief Serialize @p document as JSON text.
 ///
-/// A Map becomes an object (entries in order, duplicate keys kept), an Array an array, TEXT scalars escaped strings,
-/// NUMBER and LITERAL scalars bare; one entry per line, tab-indented, with a trailing newline. parseJson() reads it
+/// A Map becomes an object (entries in order, duplicate keys kept), an Array an array, a text scalar an escaped string,
+/// a number, a bool and a null bare; one entry per line, tab-indented, with a trailing newline. parse_json() reads it
 /// back to an equal tree.
 /// @param document The tree to write.
 /// @return The JSON text.

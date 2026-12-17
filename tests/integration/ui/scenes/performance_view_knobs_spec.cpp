@@ -4,7 +4,6 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -31,8 +30,16 @@
 #include "support/current_song.h"
 #include "support/spec_main.h"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 

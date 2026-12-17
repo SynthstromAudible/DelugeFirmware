@@ -18,9 +18,11 @@
 #include "model/project_bridge/controls_bridge.h"
 
 #include "host/chains/naming.h"
+#include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
+#include "instruments/classic/route_key.h"
 #include "instruments/classic/state_rules.h"
 #include "io/debug/log.h"
 #include "model/drum/drum.h"
@@ -397,8 +399,16 @@ deluge::project::CodecPlugins codecPlugins() {
 	                                                                deluge::host::chains::kNaming};
 	return {.namings = namings,
 	        .chains = chainCodec(),
-	        .instruments = {
-	            .decode = &decodeInstrument, .encode = &encodeInstrument, .decode_cable_depths = &decodeCableDepths}};
+	        .instruments = {.decode = &decodeInstrument,
+	                        .encode = &encodeInstrument,
+	                        .decode_cable_depths = &decodeCableDepths,
+	                        .decode_cable_list = &decodeCableList,
+	                        .depth_of_cable = &depthOfCableWord,
+	                        .cable_of_depth = &cableWordIdOf,
+	                        .route_key = &deluge::instruments::classic::route_key,
+	                        .route_of_key = &deluge::instruments::classic::route_of_key,
+	                        .encode_cable_list = &deluge::instruments::classic::encode_cable_list,
+	                        .target_is_live = &deluge::instruments::classic::target_is_live}};
 }
 
 } // namespace deluge::bridge

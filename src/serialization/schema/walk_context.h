@@ -5,31 +5,53 @@
 
 #include "serialization/schema/report.h"
 
+#include <concepts>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::serialization::schema {
 
-/// @brief What a walk carries: the path to the value it is at, the report a decode builds, and a pointer to the
-/// caller's own data, which plugin nodes read (the codecs they decode through, for one).
+/// @brief A tag per type, so that a type-erased pointer can be handed back only as the type it was made from (a
+/// scalar field's member type, a walk's caller context).
+template <typename T>
+inline constexpr char kTypeTag = 0;
+
+/// @brief What a walk carries: the path to the value it is at, the report a decode builds, and the caller's own
+/// context, which plugin nodes read (the codecs they decode through, for one).
 class WalkContext {
 public:
-	/// @brief A context at the document's root.
-	/// @param user The caller's data, handed to plugin nodes as it is; null for none.
-	explicit WalkContext(const void* user = nullptr) : user_{user} {}
+	/// @brief A context at the document's root, with no caller context.
+	WalkContext() = default;
 
-	/// @brief The caller's data.
-	/// @return The pointer given at construction.
-	[[nodiscard]] const void* user() const { return user_; }
+	/// @brief A context at the document's root, carrying @p caller for plugin nodes.
+	/// @tparam C The caller context's type; caller<C>() hands it back.
+	/// @param caller The caller's context; it outlives the walk.
+	template <typename C>
+	requires(!std::same_as<C, WalkContext>)
+	explicit WalkContext(const C& caller) : caller_{&caller}, caller_type_{&kTypeTag<C>} {
+		static_assert(!std::is_pointer_v<C>, "pass the caller context itself, not its address");
+	}
+
+	/// @brief The caller's context, if it is a @p C.
+	/// @tparam C The type asked for.
+	/// @return The context given at construction; nullptr (the non-owning "absent") when there was none, or it was of
+	///         another type.
+	template <typename C>
+	[[nodiscard]] const C* caller() const {
+		return caller_type_ == &kTypeTag<C> ? static_cast<const C*>(caller_) : nullptr;
+	}
+
 	/// @brief Step into the value at @p key.
-	/// @param key The key.
-	void enter(std::string_view key) { path_.emplace_back(key); }
+	/// @param key The key; it outlives the step.
+	void enter(std::string_view key) { push(key); }
 	/// @brief Step into a list's item @p index.
 	/// @param index The item's index.
-	void enter(std::size_t index) { path_.push_back(std::to_string(index)); }
+	void enter(std::size_t index) { push(index); }
 	/// @brief Step back out of the value entered last.
 	void leave() { path_.pop_back(); }
 	/// @brief Where the walk is.
@@ -47,8 +69,23 @@ public:
 	[[nodiscard]] LoadReport take_report() && { return std::move(report_); }
 
 private:
-	const void* user_;
-	std::vector<std::string> path_;
+	const void* caller_{nullptr};      ///< erased; read only through caller<C>()
+	const char* caller_type_{nullptr}; ///< &kTypeTag<C> of the caller's type C
+	/// One step of the path: a key (a view of the descriptor's key or the reader's current key, both of which outlive
+	/// the step), or a list index.
+	using Step = std::variant<std::string_view, std::size_t>;
+	/// The depth the path is made room for at once, on its first step, so that a walk's steps allocate nothing more
+	/// below it and an encode, which takes none, nothing at all.
+	static constexpr std::size_t kDepth = 16;
+
+	void push(Step step) {
+		if (path_.capacity() == 0) {
+			path_.reserve(kDepth);
+		}
+		path_.push_back(step);
+	}
+
+	std::vector<Step> path_;
 	LoadReport report_;
 };
 

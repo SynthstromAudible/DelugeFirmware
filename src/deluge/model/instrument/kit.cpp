@@ -282,7 +282,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	Instrument::writeDataToFile(writer, clipForSavingOutputOnly, song);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::GLOBAL);
+		                               deluge::bridge::BaselineHolder::Kit);
 	}
 
 	ParamManager* paramManager;
@@ -511,7 +511,7 @@ doReadDrum:
 			reader.exitTag();
 		}
 		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
+		                                         deluge::bridge::BaselineHolder::Kit)) {}
 		else {
 			Error result = deluge::model::readEffectTag(reader, tagName, *effectsOwner(), &paramManager,
 			                                            readAutomationUpToPos, &defaultArpSettings, nullptr, song);

@@ -142,8 +142,8 @@ std::string canonical(const Outcome& o) {
 	     e.saturation.clipping_amount, int(e.mod_fx.type)});
 	add({e.delay.ping_pong, int(e.delay.type), int(e.delay.sync_type), int(e.delay.sync_level)});
 	add({e.stutter.use_song_stutter, e.stutter.quantized, e.stutter.reversed, e.stutter.ping_pong});
-	add({e.compressor.attack, e.compressor.release, e.compressor.threshold, e.compressor.ratio,
-	     e.compressor.sidechain_hpf, e.compressor.blend});
+	add({e.compressor.attack.raw(), e.compressor.release.raw(), e.compressor.threshold.raw(), e.compressor.ratio.raw(),
+	     e.compressor.sidechain_hpf.raw(), e.compressor.blend.raw()});
 	add({e.sidechain.attack, e.sidechain.release, int(e.sidechain.sync_type), int(e.sidechain.sync_level)});
 	add({o.filter_type, o.mod_fx_param, std::bit_cast<uint32_t>(o.room), std::bit_cast<uint32_t>(o.damping),
 	     o.stuttering});
@@ -332,7 +332,7 @@ std::string set_mod_fx(Side& side, std::string_view type, std::string_view view)
 		return "no chain";
 	}
 	deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::makeScalar(std::string{type}))
+	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::make_text(std::string{type}))
 	    || !sink.chain_view(*chain, "modFXCurrentParam", view)) {
 		return "sink refused " + std::string{type} + "/" + std::string{view};
 	}

@@ -480,6 +480,27 @@ RULES = [
     ),
     (
         "interaction-model-stacks",
+        ("src/deluge/storage/load/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
+        ("src/deluge/storage/save/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
+        ("src/deluge/storage/browse/**",),
+        "symbol",
+        INTERACTION_STACKS_RX,
+        "2026-12-09-p5-4a2c3b1-lanes-off-stacks-design.md",
+    ),
+    (
+        "interaction-model-stacks",
         (
             "src/deluge/model/**",
             "src/deluge/model/project_bridge/row_stack.*",
@@ -518,6 +539,27 @@ RULES = [
     ),
     (
         "interaction-cable-set-writes",
+        ("src/deluge/storage/load/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
+        ("src/deluge/storage/save/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
+        ("src/deluge/storage/browse/**",),
+        "symbol",
+        CABLE_SET_WRITES_RX,
+        "2026-12-09-p5-4a2c3b2-cable-work-design.md",
+    ),
+    (
+        "interaction-cable-set-writes",
         ("src/deluge/model/**",),
         "symbol",
         CABLE_SET_WRITES_RX,
@@ -543,6 +585,27 @@ RULES = [
         # count may only fall. The load's reads (the clip and instrument readers) are baseline entries, not exemptions.
         "interaction-cc-set-writes",
         ("src/deluge/gui/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        "interaction-cc-set-writes",
+        ("src/deluge/storage/load/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        "interaction-cc-set-writes",
+        ("src/deluge/storage/save/**",),
+        "symbol",
+        CC_SET_WRITES_RX,
+        "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
+    ),
+    (
+        "interaction-cc-set-writes",
+        ("src/deluge/storage/browse/**",),
         "symbol",
         CC_SET_WRITES_RX,
         "2026-12-10-p5-4a2c3b3-ccs-bend-ranges-design.md",
@@ -644,6 +707,18 @@ RULES = [
             "src/deluge/model/channel/**",
             "src/deluge/model/output.*",
         ),
+        "symbol",
+        (
+            r"(?:->|\.)\s*(?:armState|armedForRecording|activeIfNoSolo|soloingInSessionMode)\s*=(?!=)"
+            r"|\bsession\s*\.\s*(?:toggleClipStatus|soloClipAction|userWantsToUnsoloClip|armClipToStopAction"
+            r"|cancelArmingForClip|armClipLowLevel|unsoloClip|scheduleFillClip|userWantsToArmClipsToStartOrSolo"
+            r"|armClipToStartOrSoloUsingQuantization)\s*\("
+        ),
+        "2026-12-04-p5-3e1-clip-ids-design.md",
+    ),
+    (
+        "launch-by-pointer",
+        ("src/deluge/model/clip/row_colours.*",),
         "symbol",
         (
             r"(?:->|\.)\s*(?:armState|armedForRecording|activeIfNoSolo|soloingInSessionMode)\s*=(?!=)"
@@ -965,6 +1040,27 @@ RULES = [
         # file and may only fall, to none once the scene drives the screen.
         "host-drives-clip-root",
         ("src/deluge/gui/ui/shell_host/**",),
+        "symbol",
+        r"\binstrumentClip[A-Z]\w*\(",
+        "2026-12-13-instrument-clip-port.md",
+    ),
+    (
+        "host-drives-clip-root",
+        ("src/deluge/storage/load/song_actions.cpp",),
+        "symbol",
+        r"\binstrumentClip[A-Z]\w*\(",
+        "2026-12-13-instrument-clip-port.md",
+    ),
+    (
+        "host-drives-clip-root",
+        ("src/deluge/storage/browse/walks/**",),
+        "symbol",
+        r"\binstrumentClip[A-Z]\w*\(",
+        "2026-12-13-instrument-clip-port.md",
+    ),
+    (
+        "host-drives-clip-root",
+        ("src/deluge/model/session/**",),
         "symbol",
         r"\binstrumentClip[A-Z]\w*\(",
         "2026-12-13-instrument-clip-port.md",

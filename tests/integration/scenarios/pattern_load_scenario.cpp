@@ -37,7 +37,6 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
@@ -52,6 +51,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "storage/load/pattern_loader.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "util/string.h"

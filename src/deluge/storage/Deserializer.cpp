@@ -60,7 +60,7 @@ void XMLDeserializer::reset() {
 		currentReadBufferEndPos = Cluster::size;
 	}
 
-	song_firmware_version = FirmwareVersion{FirmwareVersion::Type::OFFICIAL, {}};
+	song_firmware_version = FirmwareVersion{FirmwareVersion::Type::Official, {}};
 
 	tagDepthFile = 0;
 	tagDepthCaller = 0;

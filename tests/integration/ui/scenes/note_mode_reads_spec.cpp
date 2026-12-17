@@ -29,7 +29,9 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_popup.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
@@ -76,7 +78,18 @@
 #include <utility>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include <optional>
+#include <span>
+#include <variant>
 
 using deluge::project::Iterance;
 
@@ -342,7 +355,7 @@ bool open_note_mode(SongFixture& fx, Root root) {
 void set_clip_direction(SongFixture& fx, SequenceDirection direction) {
 	deluge::edits::clipSettingFor(
 	    *fx.clip, "sequenceDirection",
-	    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+	    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 }
 
 /// @brief Row @p y's own play direction, set the way `NoteRow::setSequenceDirectionMode` is reached.

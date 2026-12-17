@@ -1,5 +1,5 @@
 // JSON round-trip fixture: exercises the JSON side of the record-first
-// deserializer end-to-end -- JsonSerializer output, parseJson, and ValueTreeDeserializer JSON mode. Run as the
+// deserializer end-to-end -- JsonSerializer output, parse_json, and ValueTreeDeserializer JSON mode. Run as the
 // json_roundtrip scenario (scenarios/drivers/driver.h):
 //
 //   json_roundtrip <song.XML|song.json>
@@ -7,11 +7,11 @@
 // For each song:
 //   1. load it via the XML or the JSON tree, as its file is written,
 //   2. save it to a JSON buffer via JsonSerializer  (jsonA),
-//   3. load jsonA via parseJson + ValueTreeDeserializer{Json} into a fresh Song,
+//   3. load jsonA via parse_json + ValueTreeDeserializer{Json} into a fresh Song,
 //   4. save that to a JSON buffer (jsonB),
 //   5. require jsonA == jsonB.
 //
-// A settled JSON fixed point proves parseJson + JSON-mode replay reproduce exactly what JsonSerializer
+// A settled JSON fixed point proves parse_json + JSON-mode replay reproduce exactly what JsonSerializer
 // wrote -- i.e. the JSON read path is faithful to the JSON write path. Exit: 0 = settled JSON round
 // trip; 1 = load error; 2 = usage/IO; 3 = JSON fixed-point mismatch.
 
@@ -77,12 +77,12 @@ static long saveJson(Song* song, char* out, uint32_t outCap) {
 	return deluge::scenarios::driver::endCapture(smJsonSerializer, out, outCap);
 }
 
-// Load a song from XML bytes via the Value tree (parseXml -> ValueTreeDeserializer{Xml}). `xml` must be
+// Load a song from XML bytes via the Value tree (parse_xml -> ValueTreeDeserializer{Xml}). `xml` must be
 // writable/outlive the call. Returns the Song or nullptr (code in *loadErr).
 static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 	Song* song = freshSong();
 	std::optional<deluge::storage::Value> tree =
-	    deluge::storage::parseXml(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)));
+	    deluge::storage::parse_xml(std::string_view(reinterpret_cast<const char*>(xml), static_cast<size_t>(xmlLen)));
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, deluge::storage::SourceFormat::Xml);
@@ -99,11 +99,11 @@ static Song* loadFromXml(char* xml, size_t xmlLen, Error* loadErr) {
 	return song;
 }
 
-// Load a song from JSON bytes via the Value tree (parseJson -> ValueTreeDeserializer{Json}).
+// Load a song from JSON bytes via the Value tree (parse_json -> ValueTreeDeserializer{Json}).
 static Song* loadFromJson(char* json, size_t jsonLen, Error* loadErr) {
 	Song* song = freshSong();
-	std::optional<deluge::storage::Value> tree =
-	    deluge::storage::parseJson(std::string_view(reinterpret_cast<const char*>(json), static_cast<size_t>(jsonLen)));
+	std::optional<deluge::storage::Value> tree = deluge::storage::parse_json(
+	    std::string_view(reinterpret_cast<const char*>(json), static_cast<size_t>(jsonLen)));
 	Error e = Error::FILE_CORRUPTED;
 	if (tree) {
 		deluge::storage::ValueTreeDeserializer adapter(*tree, deluge::storage::SourceFormat::Json);
@@ -172,14 +172,14 @@ int json_roundtrip_main(int argc, char** argv, Io driverIo) {
 	// The JSON save must be valid JSON. Then the Value JSON writer must reproduce its tree: parse jsonA, write it back
 	// with write_json, parse that, and require the same tree (scalar kinds included).
 	std::optional<deluge::serialization::Value> today =
-	    deluge::serialization::parseJson(std::string_view(jsonA, static_cast<size_t>(nA)));
+	    deluge::serialization::parse_json(std::string_view(jsonA, static_cast<size_t>(nA)));
 	if (!today) {
 		std::fprintf(io.err, "INVALID JSON: the song's JSON save does not parse\n");
 		return 3;
 	}
 	{
 		std::optional<deluge::serialization::Value> rewritten =
-		    deluge::serialization::parseJson(deluge::serialization::write_json(*today));
+		    deluge::serialization::parse_json(deluge::serialization::write_json(*today));
 		if (!rewritten || !(*rewritten == *today)) {
 			std::fprintf(io.err, "WRITER MISMATCH: write_json does not reproduce today's JSON tree\n");
 			return 3;

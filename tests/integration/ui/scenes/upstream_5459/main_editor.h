@@ -5,26 +5,34 @@
 ///        12 a column, scrolled to its start, its param editor open on one lane; the lanes they edit, and the lane's
 ///        values read back as `main`'s rows read them.
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "plugin/types/param.h"
 #include "project/edit_guard.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "support/automation_ledger.h"
 #include "support/automation_rig.h"
 #include "support/automation_view_check.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include <array>
 #include <cstdint>
 #include <format>

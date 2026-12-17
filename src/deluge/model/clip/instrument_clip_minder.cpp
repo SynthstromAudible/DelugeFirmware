@@ -16,12 +16,12 @@
  */
 
 #include "model/clip/instrument_clip_minder.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/preset_acquirer.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/output_swaps.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -43,21 +43,30 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
+#include "model/session/output_swaps.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "music/key.h"
 #include "music/scales.h"
 #include "playback/mode/arrangement.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
+#include "storage/load/preset_acquirer.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
+#include <cstdint>
 #include <cstring>
 #include <string.h>
+#include <string>
 
 using namespace deluge;
 
@@ -256,7 +265,7 @@ gotError:
 	setLedStates();
 
 	deluge::edits::trackSettingFor(*newInstrument, "name",
-	                               deluge::serialization::Value::makeScalar(std::string{newName}));
+	                               deluge::serialization::Value::make_text(std::string{newName}));
 
 	if (is_dx) {
 		// Site 11 of `gui/ui/menu_entry.cpp`'s table: "DX7 source" on the new FM synth.

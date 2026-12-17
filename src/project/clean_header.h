@@ -34,7 +34,7 @@ namespace deluge::project {
 
 /// @brief The schema revision this firmware's documents record. Every change to the schema bumps it; the schema-lock
 /// gate (tests/golden/schema/schema.lock.json) holds the two together.
-inline constexpr uint32_t kSchemaRevision = 11;
+inline constexpr uint32_t kSchemaRevision = 13;
 
 /// @brief The key of a clean document's header.
 inline constexpr std::string_view kCleanHeaderKey = "deluge";
@@ -59,14 +59,13 @@ clean_body(const serialization::Value& root, std::string_view kind, serializatio
 /// @param root The document.
 /// @param kind The kind it must be.
 /// @param schema The body's schema.
-/// @param user The caller's data for plugin nodes; null for none.
+/// @param walk The walk to read it in: its caller context is the plugin nodes'.
 /// @return The record and its report; or why it could not be read.
 template <typename R>
 [[nodiscard]] std::expected<serialization::schema::Loaded<R>, serialization::schema::LoadError>
 read_clean_document(const serialization::Value& root, std::string_view kind, serialization::schema::Schema<R> schema,
-                    const void* user = nullptr) {
+                    serialization::schema::WalkContext walk = {}) {
 	namespace sch = serialization::schema;
-	sch::WalkContext walk{user};
 	auto body = clean_body(root, kind, walk);
 	if (!body) {
 		return std::unexpected(std::move(body.error()));

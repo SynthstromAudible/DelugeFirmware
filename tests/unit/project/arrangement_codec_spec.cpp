@@ -14,12 +14,12 @@ using deluge::serialization::Value;
 
 namespace {
 Value saved(const Arrangement& arrangement, const MappingTable& mappings) {
-	auto song = Value::makeMap();
+	auto song = Value::make_map();
 	song.set("sections", encode_sections(arrangement, mappings));
 	song.set("sessionMacros", encode_macros(arrangement));
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", std::move(song));
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 
 Mapping launch(uint8_t section, uint8_t channel, uint8_t note, std::optional<MidiDeviceRef> device) {

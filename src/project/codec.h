@@ -32,6 +32,7 @@ enum class LoadError : uint8_t {
 	NOT_A_MAP,      ///< a record's node is not a Map
 	MISSING_SONG,   ///< the document holds no song
 	MISSING_PRESET, ///< the document holds no synth, kit or MIDI preset
+	OutOfMemory,    ///< a param set's automation could not be held
 };
 
 /// @brief What decoding a song needs to know about its document beyond each record's own keys.
@@ -51,7 +52,7 @@ using deluge::plugin::sync_level_to_file;
 /// @return The context; the default magnitude if @p song is not a map or names none.
 [[nodiscard]] inline DecodeContext decode_context(const serialization::Value& song) {
 	DecodeContext context;
-	if (song.isMap()) {
+	if (song.is_map()) {
 		if (auto magnitude = serialization::int_of(song.find("inputTickMagnitude"))) {
 			context.input_tick_magnitude = *magnitude;
 		}

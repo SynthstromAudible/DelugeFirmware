@@ -124,7 +124,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "effects/words.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -175,6 +174,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
+#include "storage/load/song_loader.h"
 #include "support/lane_values.h"
 #include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
@@ -451,7 +451,7 @@ void switchDelays(uint64_t block) {
 		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog;
 		deluge::edits::changeEffect(
 		    owner, "delay/type",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(
 		        analog ? deluge::effects::DelayType::Digital : deluge::effects::DelayType::Analog))));
 		g_tracksSwitched++;
 		printf("RS-DELAY-SWITCH block=%llu analog=%d\n", static_cast<unsigned long long>(block),
@@ -522,7 +522,7 @@ void readModFxSwitches() {
 /// @p block.
 void switchModFx(uint64_t block, const ModFxSwitch& switched) {
 	forEachModFxOwner(switched.owner, [&](deluge::model::LaneOwner owner, const std::string& name) {
-		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::makeScalar(switched.type));
+		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::make_text(switched.type));
 		g_tracksModFxSwitched++;
 		const std::string now(
 		    deluge::effects::to_string(deluge::model::effects_owner_of(owner)->effects().mod_fx.type));

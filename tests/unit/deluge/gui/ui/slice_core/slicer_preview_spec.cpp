@@ -16,7 +16,7 @@
  */
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/slice_core.h"
+#include "model/instrument/slice_core.h"
 
 #include "mock_display.h"
 #include "mock_slicer_env.h"

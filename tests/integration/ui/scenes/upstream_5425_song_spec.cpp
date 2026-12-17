@@ -468,7 +468,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 
 	it("reads a kit's and its rows' params", _ {
 		std::string xml = with_drum_ids(fixture("KIT_LAYERED.XML"));
-		// A clipless kit set whose curve the load must not read (an output's defaultParams are read to limit 0)
+		// A clipless kit set with a curve: an output's defaultParams are read as far as a sequence goes
 		const std::size_t kit_table = find_element(xml, "presetUnpatchedParams", find_element(xml, "kit"));
 		xml.insert(kit_table, "<defaultParams><layeredUnpatchedParams lpfFrequency=\"1:200000008000010010000000\" "
 		                      "/></defaultParams>\n\t\t\t");
@@ -524,7 +524,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(clipless->clip_offset + song->project.baselines.param(owner_of(*kit),
 			                                                             deluge::host::chains::param::kLpfFrequency))
 			    .to_equal(int64_t{0x20000000});
-			expect(clipless->nodes().size()).to_equal(std::size_t{0});
+			expect(clipless->nodes().size()).to_equal(std::size_t{1});
 		}
 	});
 
@@ -640,7 +640,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			for (int c = 0; c < 2; ++c) {
 				const std::size_t start = xml.find("<soundParams>", nth_element(xml, "instrumentClip", c));
 				const std::size_t end = xml.find("</soundParams>", start) + std::string_view{"</soundParams>"}.size();
-				const auto tree = deluge::serialization::parseXml(xml.substr(start, end - start));
+				const auto tree = deluge::serialization::parse_xml(xml.substr(start, end - start));
 				const project::ParamRead read{.naming = &classic::kNaming, .arp = std::nullopt, .up_to = kLength,
 				                              .plugins = nullptr};
 				project::DocParamManager store = project::new_store(read);

@@ -8,14 +8,19 @@
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
+#include "gui/ui/shell_host/velocity_edits.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
@@ -40,14 +45,21 @@
 #include "util/c_string.h" // snprintf
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -636,7 +648,7 @@ public:
 		}
 		deluge::edits::noteRowSettingFor(
 		    *target->row, *target->clip, "sequenceDirection",
-		    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+		    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 	}
 };
 

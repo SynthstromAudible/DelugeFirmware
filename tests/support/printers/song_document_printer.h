@@ -39,13 +39,14 @@
 /// a spec linked with others that print the same type must agree with them.
 namespace deluge::project {
 
-/// @brief Prints a clip's place in the song's clip order, e.g. `{id 3, audio 0, in_kit 0, arrangement_only 0}`.
+/// @brief Prints a clip's place in the song's clip order, e.g. `{id 3, track 1, audio 0, in_kit 0, arrangement_only
+/// 0}`.
 /// @param os The stream to print to.
 /// @param e The entry.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const SongDocument::ClipEntry& e) {
-	return os << std::format("{{id {}, audio {}, in_kit {}, arrangement_only {}}}", e.id, int{e.audio}, int{e.in_kit},
-	                         int{e.arrangement_only});
+	return os << std::format("{{id {}, track {}, audio {}, in_kit {}, arrangement_only {}}}", e.id, e.track,
+	                         int{e.audio}, int{e.in_kit}, int{e.arrangement_only});
 }
 
 /// @brief Prints a drum's place in its kit's order, e.g. `{id 7, element "sound"}`.

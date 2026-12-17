@@ -70,7 +70,7 @@ std::optional<Value> throughJsonText(ValueSerializer::Writes writes, Write write
 		write(static_cast<Serializer&>(json));
 	}
 	json.write(items ? "]" : "}");
-	return deluge::serialization::parseJson(
+	return deluge::serialization::parse_json(
 	    std::string_view(json.getBufferPtr(), static_cast<size_t>(json.bytesWritten())));
 }
 
@@ -104,23 +104,23 @@ int agree(const char* what, ValueSerializer::Writes writes, Write write) {
 
 /// 0 when the XML writer writes a Value as the attributes and elements the streaming calls would, else 3.
 int xmlWritesValues() {
-	auto osc = Value::makeMap();
-	osc.set("type", Value::makeScalar("sine"));
-	auto zone = Value::makeMap();
-	zone.set("startSamplePos", Value::makeNumber(0));
-	auto range = Value::makeMap();
-	range.set("fileName", Value::makeScalar("A.WAV"));
+	auto osc = Value::make_map();
+	osc.set("type", Value::make_text("sine"));
+	auto zone = Value::make_map();
+	zone.set("startSamplePos", Value::make_integer(0));
+	auto range = Value::make_map();
+	range.set("fileName", Value::make_text("A.WAV"));
 	range.set("zone", std::move(zone));
-	auto boxed = Value::makeMap();
+	auto boxed = Value::make_map();
 	boxed.set("sampleRange", std::move(range));
-	auto ranges = Value::makeArray();
+	auto ranges = Value::make_array();
 	ranges.append(std::move(boxed));
-	auto body = Value::makeMap();
+	auto body = Value::make_map();
 	body.set("osc1", std::move(osc));
 	body.set("sampleRanges", std::move(ranges));
-	auto head = Value::makeMap();
-	head.set("mode", Value::makeScalar("fm"));
-	head.set("name", Value::makeScalar(R"(say "hi" <now>)"));
+	auto head = Value::make_map();
+	head.set("mode", Value::make_text("fm"));
+	head.set("name", Value::make_text(R"(say "hi" <now>)"));
 
 	XMLSerializer xml;
 	xml.setMemoryBased();
@@ -134,11 +134,11 @@ int xmlWritesValues() {
 		xml.writeClosingTag("sound");
 	}
 	auto written =
-	    deluge::serialization::parseXml(std::string_view(xml.getBufferPtr(), static_cast<size_t>(xml.bytesWritten())));
+	    deluge::serialization::parse_xml(std::string_view(xml.getBufferPtr(), static_cast<size_t>(xml.bytesWritten())));
 	auto expected =
-	    deluge::serialization::parseXml(R"(<sound mode="fm" name="say &quot;hi&quot; &lt;now>">)"
-	                                    R"(<osc1 type="sine"/><sampleRanges><sampleRange fileName="A.WAV">)"
-	                                    R"(<zone startSamplePos="0"/></sampleRange></sampleRanges></sound>)");
+	    deluge::serialization::parse_xml(R"(<sound mode="fm" name="say &quot;hi&quot; &lt;now>">)"
+	                                     R"(<osc1 type="sine"/><sampleRanges><sampleRange fileName="A.WAV">)"
+	                                     R"(<zone startSamplePos="0"/></sampleRange></sampleRanges></sound>)");
 	if (!written || !expected) {
 		std::fprintf(io.err, "SERIALIZER DIFF: XML writeValue: %s does not parse\n",
 		             !written ? "what it wrote" : "the expected document");

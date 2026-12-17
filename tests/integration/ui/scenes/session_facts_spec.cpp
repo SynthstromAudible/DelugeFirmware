@@ -5,7 +5,7 @@
 #include "support/differential/differential.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_facts.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/audio_input_for.h"
@@ -23,7 +23,14 @@
 #include <variant>
 #include <vector>
 
+#include "definitions_cxx.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include <cstdint>
+#include <optional>
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

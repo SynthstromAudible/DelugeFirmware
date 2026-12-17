@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -117,6 +116,7 @@
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/byte_channel.h"
 #include "storage/flash_storage.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -1270,7 +1270,7 @@ weAreInArrangementEditorOrInClipInstance:
 	// Attributes end
 
 	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
-	auto members = deluge::serialization::Value::makeMap();
+	auto members = deluge::serialization::Value::make_map();
 	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
 	writer.writeValue(members);
 
@@ -1313,7 +1313,7 @@ weAreInArrangementEditorOrInClipInstance:
 	}
 	writer.writeArrayEnding("instruments");
 	{
-		auto members = deluge::serialization::Value::makeMap();
+		auto members = deluge::serialization::Value::make_map();
 		members.set("sections", deluge::project::encode_sections(project.arrangement, project.mappings));
 		writer.writeValue(members);
 	}
@@ -1365,7 +1365,7 @@ weAreInArrangementEditorOrInClipInstance:
 	{
 		deluge::serialization::Value macros = deluge::project::encode_macros(project.arrangement);
 		if (!macros.items().empty()) {
-			auto members = deluge::serialization::Value::makeMap();
+			auto members = deluge::serialization::Value::make_map();
 			members.set("sessionMacros", std::move(macros));
 			writer.writeValue(members);
 		}
@@ -1576,6 +1576,15 @@ void Song::adoptOutput(Output* output) {
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
 	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
+	if (output->type == OutputType::KIT && !readingFromFile_) {
+		// A preset kit's sound drums were adopted before their params were read, so their clipless sets bind now; a
+		// song's read binds every clipless set once its ids are final
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+			if (drum->type == DrumType::SOUND) {
+				deluge::bridge::bind_clipless(*this, drum);
+			}
+		}
+	}
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && doc()
@@ -1620,7 +1629,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "soundSources") {
 				for (const deluge::serialization::NamedChild& drum : deluge::serialization::children(value)) {
@@ -1633,7 +1642,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			take(highestDrumId(value));
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestDrumId(item));
 		}
@@ -1649,7 +1658,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "instruments") {
 				for (const deluge::serialization::NamedChild& output : deluge::serialization::children(value)) {
@@ -1664,7 +1673,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			}
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestOutputId(item));
 		}
@@ -1975,9 +1984,8 @@ setDirPathFirst:
 						((Instrument*)newOutput)->setDirPath(defaultDirPath);
 
 loadOutput:
-						error = newOutput->readFromFile(
-						    reader, this, nullptr,
-						    0); // If it finds any default params, it'll make a ParamManager and "back it up"
+						// Its clipless set, read as far as a sequence goes; a set it finds is made and backed
+						error = newOutput->readFromFile(reader, this, nullptr, kMaxSequenceLength);
 
 						if (error != Error::NONE) {
 							newOutput->~Output();
@@ -5146,10 +5154,10 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 		// Because these are just MIDI / CV instruments and we're changing them for all Clips, we can just change
 		// the existing Instrument object!
 		deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channel",
-		                               deluge::serialization::Value::makeNumber(newChannel));
+		                               deluge::serialization::Value::make_integer(newChannel));
 		if (outputType == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
-			                               deluge::serialization::Value::makeNumber(newChannelSuffix));
+			                               deluge::serialization::Value::make_integer(newChannelSuffix));
 		}
 	}
 

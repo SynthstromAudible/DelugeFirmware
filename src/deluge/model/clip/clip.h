@@ -19,7 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/sample/sample_controls.h"
@@ -30,6 +29,7 @@
 #include "project/doc_clip.h"
 #include "project/owner_plugin.h"
 #include "project/topology/topology.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/c_string.h"
 #include "util/render_model_writes.h"
 
@@ -258,7 +258,7 @@ public:
 		docClip_->loop_length = newLength;
 	}
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
-	static constexpr std::string_view kClipParamsKey = "params";
+	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
 	///        longer line up once its automation shifts. Not on the audio thread (it frees).
 	void forgetTimedMainKeys();

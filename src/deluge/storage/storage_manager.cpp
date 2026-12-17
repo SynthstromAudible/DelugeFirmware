@@ -327,7 +327,8 @@ Error StorageManager::parseInstrumentDocument(deluge::storage::TreeDocument& doc
 	document.reader().match('{'); // into the instrument's object: needed for JSON, a no-op in XML
 	Error error = Error::NONE;
 	try {
-		error = newInstrument->readFromFile(document.reader(), song, clip, 0);
+		// A preset's sets hold automation as far as a sequence goes, as the song's do
+		error = newInstrument->readFromFile(document.reader(), song, clip, kMaxSequenceLength);
 	} catch (deluge::exception) {
 		// operator new throws when memory runs out as the read grows a list (a kit's drums, their records): the read
 		// failed, and its instrument is deleted below (main #4996)
@@ -406,7 +407,7 @@ Error StorageManager::parseMidiDeviceDefinitionDocument(deluge::storage::TreeDoc
 	else if (updateFileName) {
 		// The record must hold the RESOLVED path this call computed, not just the native cache.
 		deluge::edits::trackSettingFor(*midiInstrument, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{fileName->c_str()}));
+		                               deluge::serialization::Value::make_text(std::string{fileName->c_str()}));
 	}
 
 	return Error::NONE;
@@ -438,7 +439,7 @@ Error StorageManager::parseSynthDrumDocument(deluge::storage::TreeDocument& docu
 	document.reader().match('{'); // into the preset's object: needed for JSON, a no-op in XML
 	Error error = Error::NONE;
 	try {
-		error = newDrum->readFromFile(document.reader(), song, clip, 0);
+		error = newDrum->readFromFile(document.reader(), song, clip, kMaxSequenceLength);
 	} catch (deluge::exception) {
 		// operator new throws when memory runs out as the read grows a list: the read failed, and its drum is deleted
 		// below (main #4996)

@@ -24,11 +24,13 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_root.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include <cstdint>
+#include <optional>
 
 namespace {
 

@@ -2,9 +2,12 @@
 // a param reads 0, and a route's polarity is kept with its amount.
 #include "model_hooks_for_tests.h"
 #include "project/baselines.h"
+#include "project/document.h"
+#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
 #include "project/song.h"
+#include "support/printers/param_state_printer.h"
 
 #include <array>
 #include <vector>
@@ -63,6 +66,60 @@ deluge::project::DocParamManager set_with(deluge::project::DocAutoParam volume, 
 	set.engine_params[0] =
 	    deluge::project::DocParamSet{.first = kVolume, .params = {std::move(volume), std::move(other)}};
 	return set;
+}
+/// A clip's own set, an audio clip's, on track 2: clip 20.
+constexpr uint32_t kAudioClip = 20;
+constexpr uint32_t kAudioTrack = 2;
+
+/// @brief Fills @p holder with the sets a load reads: an instrument's clipless set and one clip's set of it, an audio
+/// clip's own set, a route only the clipless set holds, and the song's own set, each read over baseline 0.
+template <class Holder>
+void fill_as_read(Holder& holder) {
+	deluge::project::DocParamManager clipless = set_with(offset_lane(100), offset_lane(7));
+	clipless.cables.push_back(DocCable{.depth = kCableDepth, .polarity = 0});
+	clipless.cable_depths.push_back(deluge::project::DocCableDepth{.depth = kCableDepth, .amount = offset_lane(5)});
+	holder.backed_params.by_owner[BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = std::nullopt}] =
+	    std::move(clipless);
+	holder.backed_params.by_owner[BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10}] =
+	    set_with(automated(300, 12), offset_lane(7));
+	holder.clip_params.by_id[kAudioClip] = set_with(offset_lane(50), offset_lane(0));
+	holder.master_params = set_with(offset_lane(77), offset_lane(-3));
+}
+
+/// @brief A live song holding fill_as_read()'s sets, its audio clip on its track.
+deluge::project::Song song_as_read() {
+	deluge::project::Song song;
+	fill_as_read(song);
+	song.topology.clips[deluge::project::ClipId{kAudioClip}] = {.id = deluge::project::ClipId{kAudioClip},
+	                                                            .track = deluge::project::TrackId{kAudioTrack}};
+	return song;
+}
+
+/// @brief A decoded document holding fill_as_read()'s sets, its audio clip on its track.
+deluge::project::SongDocument document_as_read() {
+	deluge::project::SongDocument document;
+	fill_as_read(document);
+	document.clip_order.push_back(
+	    {.id = kAudioClip, .track = kAudioTrack, .audio = true, .in_kit = false, .arrangement_only = false});
+	return document;
+}
+
+ParamId identity_word(ParamId id) {
+	return id;
+}
+
+/// @brief Instrument 1's table lacks kOtherParam; every other owner's names it.
+bool lacks_other_param(const deluge::project::Song& /*song*/, const OwnerId& owner, ParamId id) {
+	return owner != OwnerId::instrument(1) || id != kOtherParam;
+}
+
+/// @brief Runs the load's layer steps on @p holder, as a load does, inside a load's write scope.
+template <class Holder>
+void take_layers(Holder& holder) {
+	const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+	deluge::project::take_baselines(holder);
+	deluge::project::pin_lacking_routes(holder, &identity_word, &identity_word);
+	deluge::project::take_song_baselines(holder);
 }
 } // namespace
 
@@ -281,6 +338,74 @@ describe baselines("an owner's baselines", ${
 			expect(deluge::project::clip_value(0x5000, lane)).to_equal(int64_t{0x5000});
 			expect(deluge::project::node_value(0x5000, lane, lane.nodes()[0])).to_equal(int64_t{0x9000});
 		});
+	});
+	it("takes the same layers on a decoded document as on the live song", _ {
+		deluge::project::Song song = song_as_read();
+		deluge::project::SongDocument document = document_as_read();
+		take_layers(song);
+		take_layers(document);
+		expect(document.baselines).to_equal(song.baselines);
+		expect(document.backed_params).to_equal(song.backed_params);
+		expect(document.clip_params).to_equal(song.clip_params);
+		expect(document.master_params).to_equal(song.master_params);
+	});
+
+	it("takes each owner's baselines from its first set, a clip's over its track's, and the song's from its own", _ {
+		deluge::project::SongDocument document = document_as_read();
+		take_layers(document);
+		expect(document.baselines.param(OwnerId::instrument(1), kVolume)).to_equal(100);
+		expect(document.baselines.param(OwnerId::instrument(kAudioTrack), kVolume)).to_equal(50);
+		expect(document.baselines.param(OwnerId::song(), kVolume)).to_equal(77);
+		expect(document.baselines.route(OwnerId::instrument(1), kCableDepth))
+		    .to_equal(RouteBaseline{.amount = 5, .polarity = 0});
+		const auto& clip = document.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
+		expect(document.master_params.engine_params[0]->params[0].clip_offset).to_equal(int64_t{0});
+	});
+
+	it("takes no baseline for a slot the owner's table lacks, its lanes staying over 0", _ {
+		deluge::project::Song song = song_as_read();
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		deluge::project::take_baselines(song, {}, nullptr, &lacks_other_param);
+		expect(song.baselines.of(OwnerId::instrument(1))->params.contains(kOtherParam)).to_be_false();
+		expect(song.baselines.param(OwnerId::instrument(1), kVolume)).to_equal(100);
+		expect(song.baselines.of(OwnerId::instrument(kAudioTrack))->params.contains(kOtherParam)).to_be_true();
+		const auto& clip = song.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		expect(clip.engine_params[0]->params[0].clip_offset).to_equal(int64_t{200});
+		expect(clip.engine_params[0]->params[1].clip_offset).to_equal(int64_t{7});
+	});
+
+	it("pins the route a document's clip set lacks, at its baseline less", _ {
+		deluge::project::SongDocument document = document_as_read();
+		take_layers(document);
+		const auto& clip = document.backed_params.by_owner.at(BackedParamKey{.owner = OwnerId::instrument(1), .clip_id = 10});
+		expect(clip.cables).to_equal(std::vector<DocCable>{{.depth = kCableDepth, .polarity = 0}});
+		expect(clip.cable_depths.size()).to_equal(std::size_t{1});
+		expect(clip.cable_depths.front().amount.clip_offset).to_equal(int64_t{-5});
+	});
+
+	it("names a document's audio clip's baseline owner by the clip's track, and none for a clip on no track", _ {
+		deluge::project::SongDocument document = document_as_read();
+		document.clip_order.push_back({.id = 21, .track = 0, .audio = true, .in_kit = false, .arrangement_only = false});
+		expect(deluge::project::baseline_owner_of(document, {.owner = OwnerId::clip(kAudioClip), .clip_id = std::nullopt}))
+		    .to_equal(std::optional<OwnerId>{OwnerId::instrument(kAudioTrack)});
+		expect(deluge::project::baseline_owner_of(document, {.owner = OwnerId::clip(21), .clip_id = std::nullopt}))
+		    .to_equal(std::optional<OwnerId>{});
+	});
+
+	it("writes a document's layers inside a load's scope, and counts them outside any", _ {
+		deluge::project::SongDocument document = document_as_read(); // the fixture writes its lanes in no scope
+		deluge::project::reset_unscoped_record_writes();
+		deluge::project::reset_unscoped_lane_writes();
+		take_layers(document);
+		expect(deluge::project::unscoped_record_writes()).to_equal(0U);
+		expect(deluge::project::unscoped_lane_writes()).to_equal(0U);
+		deluge::project::SongDocument unscoped = document_as_read();
+		deluge::project::reset_unscoped_lane_writes();
+		deluge::project::take_baselines(unscoped);
+		expect(deluge::project::unscoped_record_writes()).to_be_greater_than(0U);
+		deluge::project::reset_unscoped_record_writes();
+		deluge::project::reset_unscoped_lane_writes();
 	});
 });
 // clang-format on

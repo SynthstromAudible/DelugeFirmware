@@ -65,12 +65,12 @@ uint8_t with_zone(uint8_t channel, const Value* zone) {
 
 /// The zone a channel of 16 or more writes as: the lower zone's, else the upper's.
 Value zone_text(uint8_t channel) {
-	return Value::makeScalar(channel == kLowerZone ? "lower" : "upper");
+	return Value::make_text(channel == kLowerZone ? "lower" : "upper");
 }
 
 /// A note command element (`channel` or `mpeZone`, `note`, `device`), or nullopt when it names no channel.
 std::optional<MidiCommand> note_command(const Value* node) {
-	if (node == nullptr || !node->isMap()) {
+	if (node == nullptr || !node->is_map()) {
 		return std::nullopt;
 	}
 	MidiCommand command;
@@ -92,14 +92,14 @@ std::optional<MidiCommand> note_command(const Value* node) {
 
 /// @p command as a note command element: a channel of 16 or more as a zone.
 Value note_element(const MidiCommand& command) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	if (command.channel_or_zone >= kLowerZone) {
 		map.set("mpeZone", zone_text(command.channel_or_zone));
 	}
 	else {
-		map.set("channel", Value::makeNumber(command.channel_or_zone));
+		map.set("channel", Value::make_integer(command.channel_or_zone));
 	}
-	map.set("note", Value::makeNumber(command.note_or_cc));
+	map.set("note", Value::make_integer(command.note_or_cc));
 	if (command.device) {
 		map.set("device", encode_device(*command.device));
 	}
@@ -130,29 +130,29 @@ void encode_knobs(const MappingTable& table, ControlsAddress owner, Value& eleme
 	if (naming == nullptr) {
 		return;
 	}
-	Value midiKnobs = Value::makeArray();
+	Value midiKnobs = Value::make_array();
 	for (const Mapping& entry : table.params_of(owner)) {
 		const ParamTarget& param = std::get<OwnerParamTarget>(entry.target).param;
 		if (param.space != ParamSpace::ENGINE && param.space != ParamSpace::ARP) {
 			continue; // the file names engine and arp params only
 		}
-		Value knob = Value::makeMap();
+		Value knob = Value::make_map();
 		const uint8_t channel = entry.source.channel_or_zone;
 		if (channel == kLowerZone || channel == kUpperZone) {
 			knob.set("mpeZone", zone_text(channel));
 		}
 		else {
-			knob.set("channel", Value::makeNumber(channel));
+			knob.set("channel", Value::make_integer(channel));
 		}
-		knob.set("ccNumber", Value::makeNumber(entry.source.note_or_cc));
-		knob.set("relative", Value::makeNumber(entry.relative ? 1 : 0));
+		knob.set("ccNumber", Value::make_integer(entry.source.note_or_cc));
+		knob.set("relative", Value::make_integer(entry.relative ? 1 : 0));
 		set_ref(knob, param.space == ParamSpace::ARP
 		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(param.id).info.file_name}
 		                  : naming->ref_of(param.id));
 		if (entry.source.device) {
 			knob.set("device", encode_device(*entry.source.device));
 		}
-		Value box = Value::makeMap();
+		Value box = Value::make_map();
 		box.set("midiKnob", std::move(knob));
 		midiKnobs.append(std::move(box));
 	}
@@ -185,7 +185,7 @@ void encode_track_input(const MappingTable& table, uint32_t output_id, Value& el
 		element.set("inputMPEZone", zone_text(channel));
 	}
 	else {
-		element.set("inputMidiChannel", Value::makeNumber(channel));
+		element.set("inputMidiChannel", Value::make_integer(channel));
 	}
 	if (entry->source.device) {
 		element.set("inputMidiDevice", encode_device(*entry->source.device));
@@ -198,7 +198,7 @@ std::vector<Mapping> decode_knobs(const Value& element, ControlsAddress owner,
                                   const deluge::plugin::ParamNaming& naming) {
 	std::vector<Mapping> knobs;
 	for (const Value* knob : serialization::elements_named(element, "midiKnob")) {
-		if (!knob->isMap()) {
+		if (!knob->is_map()) {
 			continue;
 		}
 		const deluge::plugin::ParamRef ref = ref_in(*knob);
@@ -231,7 +231,7 @@ std::vector<Mapping> decode_knobs(const Value& element, ControlsAddress owner,
 
 void decode_mappings(const Value& element, MappingOwner owner, MappingTable& table,
                      const deluge::plugin::ParamNaming* naming) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return;
 	}
 	if (const auto* controls = std::get_if<ControlsAddress>(&owner)) {
@@ -294,8 +294,8 @@ void encode_section_command(const MappingTable& table, uint8_t section, Value& n
 	if (entry == nullptr || !entry->source.contains_something()) {
 		return;
 	}
-	node.set("midiCommandChannel", Value::makeNumber(entry->source.channel_or_zone));
-	node.set("midiCommandNote", Value::makeNumber(entry->source.note_or_cc));
+	node.set("midiCommandChannel", Value::make_integer(entry->source.channel_or_zone));
+	node.set("midiCommandNote", Value::make_integer(entry->source.note_or_cc));
 	if (entry->source.device) {
 		node.set("midiCommandDevice", encode_device(*entry->source.device));
 	}

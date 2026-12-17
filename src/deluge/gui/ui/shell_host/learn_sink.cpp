@@ -1,4 +1,5 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/learn_sink.h"
+#include "gui/ui/shell_host/ports.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -20,6 +21,15 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 
+#include "midi/device_id.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "synth/types/limits.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include <cstdint>
 #include <optional>
 #include <utility>
 

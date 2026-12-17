@@ -4,7 +4,7 @@
 ///        rule `SourceResources::setOscType` applies to the legacy editor's range: only a reallocation moves it, by its
 ///        index, and a reallocation that had to clear the ranges starts again from range 0.
 
-#include "gui/ui/sound_target.h"
+#include "model/instrument/sound_target.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -54,7 +54,7 @@ struct SourceRig {
 		const RangesRetypeWatch watch{*source};
 		deluge::edits::settingFor(
 		    *sound, deluge::edits::oscSettingPath(0, "type"),
-		    deluge::serialization::Value::makeScalar(std::string{deluge::instruments::classic::to_string(type)}));
+		    deluge::serialization::Value::make_text(std::string{deluge::instruments::classic::to_string(type)}));
 		return watch.result();
 	}
 };

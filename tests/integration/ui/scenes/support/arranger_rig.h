@@ -25,12 +25,10 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/session_model.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
@@ -52,6 +50,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "modulation/automation/record_events.h"
@@ -62,6 +61,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -72,6 +72,12 @@
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

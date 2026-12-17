@@ -132,8 +132,8 @@ describe float_resonator("the float instrument's resonator layers", ${
 
 	it("refuses an exciter it doesn't know", _ {
 		sfp::ResonatorSound sound;
-		auto v = deluge::serialization::Value::makeMap();
-		v.set("exciter", deluge::serialization::Value::makeScalar(std::string{"bellows"}));
+		auto v = deluge::serialization::Value::make_map();
+		v.set("exciter", deluge::serialization::Value::make_text(std::string{"bellows"}));
 		expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
 	});
 
@@ -176,8 +176,8 @@ describe float_resonator("the float instrument's resonator layers", ${
 		for (const auto& [key, word] : {std::pair{"exciter", "burst"}, std::pair{"exciter", "particles"},
 		                                std::pair{"resonator", "firString"}}) {
 			sfp::ResonatorSound sound;
-			auto v = deluge::serialization::Value::makeMap();
-			v.set(key, deluge::serialization::Value::makeScalar(std::string{word}));
+			auto v = deluge::serialization::Value::make_map();
+			v.set(key, deluge::serialization::Value::make_text(std::string{word}));
 			expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
 		}
 	});

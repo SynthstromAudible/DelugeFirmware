@@ -86,9 +86,9 @@ std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t st
 	if (row.kind == deluge::plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const auto word = deluge::plugin::stored_text(row, stored, unused);
-		return word ? std::optional{Value::makeScalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{Value::make_text(std::string(*word))} : std::nullopt;
 	}
-	return Value::makeNumber(stored);
+	return Value::make_integer(stored);
 }
 
 /// SetEngineSetting::apply's phases on @p slot, as it runs them.

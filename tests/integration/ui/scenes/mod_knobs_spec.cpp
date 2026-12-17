@@ -1047,11 +1047,11 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// 167772160.
 		expect(rig.knobs.focus().comp.editing).to_be_true();
 		expect(rig.knobs.focus().comp.param).to_equal(uint8_t{2});
-		expect(song.song->live.master_channel.binding().effects().compressor.release).to_equal(167772160);
+		expect(song.song->live.master_channel.binding().effects().compressor.release.raw()).to_equal(167772160);
 		const auto* recorded = song.song->project.master_effects.get()->effects.as<deluge::effects::DelugeEffects>();
 		expect(recorded).not_().to_be_null("the master channel's effects");
 		if (recorded != nullptr) {
-			expect(recorded->compressor.release).to_equal(167772160);
+			expect(recorded->compressor.release.raw()).to_equal(167772160);
 		}
 		deluge::test::make_current(nullptr);
 	});

@@ -8,7 +8,7 @@
 /// each note a square long at the clip's zoom; pad row 2 shows a pitch with no row.
 
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -45,7 +45,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include <cstdint>
 
 namespace bind = deluge::ui::scenes::bind;
 namespace diff = deluge::ui::test::differential;

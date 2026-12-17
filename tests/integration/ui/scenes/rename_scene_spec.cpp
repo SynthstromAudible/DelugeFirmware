@@ -19,7 +19,8 @@
 #include "support/differential/frozen.h"
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
@@ -74,9 +75,22 @@
 #include <string>
 #include <string_view>
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <span>
+#include <utility>
+#include <vector>
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -1515,7 +1529,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		{
 			// Every other target takes the base `allowEmpty() == true`.
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::makeScalar("Verse"));
+			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::make_text("Verse"));
 			Rig r;
 			r.open_rename(context_of(f), TargetId::Clip);
 			r.tick(0);
@@ -1693,7 +1707,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		deluge::base::notify::dirty().drain();
 		{
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::makeScalar("Verse"));
+			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::make_text("Verse"));
 			Rig r;
 			r.open_menu(*menu::MenuScene::roots()[static_cast<size_t>(MenuContext::Root::Sound)],
 			            nodes::edit_clip_name, context_of(f));
@@ -1704,7 +1718,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		}
 		{
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::trackSettingFor(*f.instrument, "name", deluge::serialization::Value::makeScalar("Lead"));
+			deluge::edits::trackSettingFor(*f.instrument, "name", deluge::serialization::Value::make_text("Lead"));
 			Rig r;
 			r.open_menu(*menu::MenuScene::roots()[static_cast<size_t>(MenuContext::Root::Sound)],
 			            nodes::edit_track_name, context_of(f));

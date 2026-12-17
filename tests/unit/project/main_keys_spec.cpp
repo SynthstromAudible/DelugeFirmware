@@ -15,12 +15,12 @@ using deluge::serialization::schema::Extras;
 namespace {
 /// The element @p name at the root of the XML @p text.
 Value element(std::string_view text, std::string_view name) {
-	return *deluge::serialization::parseXml(text)->find(name);
+	return *deluge::serialization::parse_xml(text)->find(name);
 }
 std::string text_at(const Extras& kept, std::string_view key) {
 	for (const auto& [k, v] : kept.entries()) {
 		if (k == key) {
-			return v.isScalar() ? v.str() : std::string{"<not a scalar>"};
+			return v.is_scalar() ? v.str() : std::string{"<not a scalar>"};
 		}
 	}
 	return "<none>";
@@ -57,9 +57,9 @@ describe main_keys("main's keys next does not read", ${
 	});
 
 	it("keeps the last of a key written twice", _ {
-		auto section = Value::makeMap();
-		section.set("colour", Value::makeScalar("1"));
-		section.set("colour", Value::makeScalar("7"));
+		auto section = Value::make_map();
+		section.set("colour", Value::make_text("1"));
+		section.set("colour", Value::make_text("7"));
 		Extras kept;
 		keep_main_keys(section, MainKeyHome::Section, kept);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
@@ -77,22 +77,22 @@ describe main_keys("main's keys next does not read", ${
 		keep_main_keys(element(R"(<sampleRange rangeTopNote="60"><roundRobinAlternates><alternate fileName="a.wav"/><alternate fileName="b.wav"/></roundRobinAlternates></sampleRange>)", "sampleRange"),
 		               MainKeyHome::SampleRange, kept);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"roundRobinAlternates"});
-		expect(kept.entries()[0].second.isScalar()).to_equal(false);
+		expect(kept.entries()[0].second.is_scalar()).to_equal(false);
 	});
 
 	it("writes scalars as attributes and elements into the body, never over a key the piece holds", _ {
 		Extras kept;
-		kept.keep("colour", Value::makeScalar("5"));
-		kept.keep("roundRobinAlternates", Value::makeMap());
-		auto attributes = Value::makeMap();
-		auto body = Value::makeMap();
+		kept.keep("colour", Value::make_text("5"));
+		kept.keep("roundRobinAlternates", Value::make_map());
+		auto attributes = Value::make_map();
+		auto body = Value::make_map();
 		write_main_keys(kept, MainKeyHome::SampleRange, attributes, body);
 		expect(keys_of(attributes)).to_equal(std::vector<std::string>{});
 		expect(keys_of(body)).to_equal(std::vector<std::string>{"roundRobinAlternates"});
 
-		auto section_attributes = Value::makeMap();
-		section_attributes.set("colour", Value::makeScalar("9"));
-		auto section_body = Value::makeMap();
+		auto section_attributes = Value::make_map();
+		section_attributes.set("colour", Value::make_text("9"));
+		auto section_body = Value::make_map();
 		write_main_keys(kept, MainKeyHome::Section, section_attributes, section_body);
 		expect(keys_of(section_attributes)).to_equal(std::vector<std::string>{"colour"});
 		expect(section_attributes.find("colour")->str()).to_equal(std::string{"9"});
@@ -104,11 +104,11 @@ describe main_keys("main's keys next does not read", ${
 		keep_main_keys_at(element(R"(<osc1 type="sample" loopCrossfadeMs="200"/>)", "osc1"), MainKeyHome::Oscillator, "osc1", kept);
 		keep_main_keys_at(element(R"(<osc2 type="saw"/>)", "osc2"), MainKeyHome::Oscillator, "osc2", kept);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"osc1"});
-		auto attributes = Value::makeMap();
-		auto body = Value::makeMap();
+		auto attributes = Value::make_map();
+		auto body = Value::make_map();
 		write_main_keys_at(kept, MainKeyHome::Oscillator, "osc1", attributes, body);
 		expect(attributes.find("loopCrossfadeMs")->str()).to_equal(std::string{"200"});
-		auto none = Value::makeMap();
+		auto none = Value::make_map();
 		write_main_keys_at(kept, MainKeyHome::Oscillator, "osc2", none, body);
 		expect(keys_of(none)).to_equal(std::vector<std::string>{});
 	});
@@ -137,16 +137,16 @@ describe main_keys("main's keys next does not read", ${
 
 	it("drops a home's positional keys and keeps the rest", _ {
 		Extras kept;
-		kept.keep("noteLocks", Value::makeScalar("00000001"));
-		kept.keep("lockParams", Value::makeMap());
-		kept.keep("colour", Value::makeScalar("1"));
+		kept.keep("noteLocks", Value::make_text("00000001"));
+		kept.keep("lockParams", Value::make_map());
+		kept.keep("colour", Value::make_text("1"));
 		drop_positional(kept, MainKeyHome::NoteRow);
 		expect(keys_of(kept)).to_equal(std::vector<std::string>{"colour"});
 	});
 
 	it("frees its store when the last entry is erased", _ {
 		Extras kept;
-		kept.keep("colour", Value::makeScalar("1"));
+		kept.keep("colour", Value::make_text("1"));
 		expect(kept.erase("colour")).to_equal(true);
 		expect(kept.empty()).to_equal(true);
 		expect(kept.erase("colour")).to_equal(false);
@@ -164,28 +164,28 @@ describe main_keys("main's keys next does not read", ${
 		keep_sound_keys(sound, kept);
 
 		const auto range = [](const char* top) {
-			auto map = Value::makeMap();
+			auto map = Value::make_map();
 			if (top != nullptr) {
-				map.set("rangeTopNote", Value::makeScalar(top));
+				map.set("rangeTopNote", Value::make_text(top));
 			}
-			map.set("fileName", Value::makeScalar("a.wav"));
-			auto zone = Value::makeMap();
-			zone.set("startSamplePos", Value::makeScalar("0"));
+			map.set("fileName", Value::make_text("a.wav"));
+			auto zone = Value::make_map();
+			zone.set("startSamplePos", Value::make_text("0"));
 			map.set("zone", std::move(zone));
-			auto box = Value::makeMap();
+			auto box = Value::make_map();
 			box.set("sampleRange", std::move(map));
 			return box;
 		};
-		auto osc1 = Value::makeMap();
-		osc1.set("type", Value::makeScalar("sample"));
-		auto ranges = Value::makeArray();
+		auto osc1 = Value::make_map();
+		osc1.set("type", Value::make_text("sample"));
+		auto ranges = Value::make_array();
 		ranges.append(range("60"));
 		ranges.append(range(nullptr));
 		osc1.set("sampleRanges", std::move(ranges));
-		auto body = Value::makeMap();
+		auto body = Value::make_map();
 		body.set("osc1", std::move(osc1));
-		body.set("osc2", Value::makeMap());
-		body.set("modulator1", Value::makeMap());
+		body.set("osc2", Value::make_map());
+		body.set("modulator1", Value::make_map());
 		write_sound_keys(kept, body);
 
 		const Value& written = *body.find("osc1");
@@ -205,15 +205,15 @@ describe main_keys("main's keys next does not read", ${
 		const Value sound = element(R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange><zone/></sampleRange></sampleRanges></osc1></sound>)", "sound");
 		Extras kept;
 		keep_sound_keys(sound, kept);
-		auto moved = Value::makeMap();
-		moved.set("rangeTopNote", Value::makeScalar("62"));
-		auto box = Value::makeMap();
+		auto moved = Value::make_map();
+		moved.set("rangeTopNote", Value::make_text("62"));
+		auto box = Value::make_map();
 		box.set("sampleRange", std::move(moved));
-		auto ranges = Value::makeArray();
+		auto ranges = Value::make_array();
 		ranges.append(std::move(box));
-		auto osc1 = Value::makeMap();
+		auto osc1 = Value::make_map();
 		osc1.set("sampleRanges", std::move(ranges));
-		auto body = Value::makeMap();
+		auto body = Value::make_map();
 		body.set("osc1", std::move(osc1));
 		write_sound_keys(kept, body);
 		expect(body.find("osc1")->find("sampleRanges")->items()[0].find("sampleRange")->find("variantVolume")).to_be_null();
@@ -223,10 +223,10 @@ describe main_keys("main's keys next does not read", ${
 		const Value sound = element(R"(<sound><osc1 type="sample" fileName="a.wav" velocityRangeMin="5" rrMode="1"><zone startSamplePos="0"/></osc1></sound>)", "sound");
 		Extras kept;
 		keep_sound_keys(sound, kept);
-		auto osc1 = Value::makeMap();
-		osc1.set("fileName", Value::makeScalar("a.wav"));
-		osc1.set("zone", Value::makeMap());
-		auto body = Value::makeMap();
+		auto osc1 = Value::make_map();
+		osc1.set("fileName", Value::make_text("a.wav"));
+		osc1.set("zone", Value::make_map());
+		auto body = Value::make_map();
 		body.set("osc1", std::move(osc1));
 		write_sound_keys(kept, body);
 		expect(keys_of(*body.find("osc1"))).to_equal(std::vector<std::string>{"fileName", "velocityRangeMin", "rrMode", "zone"});
@@ -235,10 +235,10 @@ describe main_keys("main's keys next does not read", ${
 		const Value sound = element(R"(<sound distortionMode="1" polyphonic="poly"><defaultParams saturation="0x20000000" volume="0x10000000"/></sound>)", "sound");
 		Extras kept;
 		keep_sound_keys(sound, kept);
-		auto attributes = Value::makeMap();
+		auto attributes = Value::make_map();
 		write_main_keys(kept, MainKeyHome::Effects, attributes, attributes);
 		expect(keys_of(attributes)).to_equal(std::vector<std::string>{"distortionMode"});
-		auto params = Value::makeMap();
+		auto params = Value::make_map();
 		write_main_keys_at(kept, MainKeyHome::Params, "defaultParams", params, params);
 		expect(keys_of(params)).to_equal(std::vector<std::string>{"saturation"});
 	});
@@ -247,7 +247,7 @@ describe main_keys("main's keys next does not read", ${
 		const Value clip = element(R"(<params saturation="0x10000000"/>)", "params");
 		Extras kept;
 		keep_main_keys_at(clip, MainKeyHome::Params, "params", kept);
-		kept.keep("other", Value::makeScalar("1"));
+		kept.keep("other", Value::make_text("1"));
 		drop_positional_at(kept, MainKeyHome::Params, "params");
 		expect(kept.holds("params")).to_equal(false);
 		expect(kept.holds("other")).to_equal(true);
@@ -265,20 +265,20 @@ describe main_keys("main's keys next does not read", ${
 	context("a sample range's kept keys follow its span", _ {
 		const char* two_ranges = R"(<sound><osc1 type="sample"><sampleRanges><sampleRange rangeTopNote="60" variantVolume="40"><zone/></sampleRange><sampleRange variantVolume="30"><zone/></sampleRange></sampleRanges></osc1></sound>)";
 		const auto written = [](std::initializer_list<const char*> tops) {
-			auto ranges = Value::makeArray();
+			auto ranges = Value::make_array();
 			for (const char* top : tops) {
-				auto map = Value::makeMap();
+				auto map = Value::make_map();
 				if (top != nullptr) {
-					map.set("rangeTopNote", Value::makeScalar(top));
+					map.set("rangeTopNote", Value::make_text(top));
 				}
-				map.set("zone", Value::makeMap());
-				auto box = Value::makeMap();
+				map.set("zone", Value::make_map());
+				auto box = Value::make_map();
 				box.set("sampleRange", std::move(map));
 				ranges.append(std::move(box));
 			}
-			auto osc1 = Value::makeMap();
+			auto osc1 = Value::make_map();
 			osc1.set("sampleRanges", std::move(ranges));
-			auto body = Value::makeMap();
+			auto body = Value::make_map();
 			body.set("osc1", std::move(osc1));
 			return body;
 		};

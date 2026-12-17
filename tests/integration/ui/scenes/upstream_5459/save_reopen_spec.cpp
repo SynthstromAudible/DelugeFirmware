@@ -11,6 +11,7 @@
 #include <array>
 #include <string>
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "support/current_song.h"
 #include "support/spec_main.h"
 

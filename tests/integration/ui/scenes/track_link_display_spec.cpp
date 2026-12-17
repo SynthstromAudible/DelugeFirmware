@@ -2,8 +2,8 @@
 // MIDI Follow) shows the track's baseline, automated or playing; unlinked, the value playing, else the clip value. A
 // route or CC the clip lacks shows the value a turn edits, its baseline, and showing it makes nothing.
 
+#include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -30,9 +30,19 @@
 
 #include "support/spec_main.h"
 
+#include "definitions_cxx.hpp"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/param_automation.h"
+#include "project/record_store.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace deluge::ui::scenes;

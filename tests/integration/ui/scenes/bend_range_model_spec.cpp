@@ -3,8 +3,8 @@
 // element only when one was set, read back, and carried by the track's set to its first clip. A range never set writes
 // nothing.
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "memory/general_memory_allocator.h"
@@ -34,6 +34,14 @@
 #include "support/current_song.h"
 #include "support/spec_main.h"
 
+#include "definitions_cxx.hpp"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>

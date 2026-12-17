@@ -29,7 +29,8 @@ ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {
 
 std::optional<deluge::serialization::Value> ValueSerializer::finish() {
 	write(closing());
-	auto tree = deluge::serialization::parseJson(std::string_view(getBufferPtr(), static_cast<size_t>(bytesWritten())));
+	auto tree =
+	    deluge::serialization::parse_json(std::string_view(getBufferPtr(), static_cast<size_t>(bytesWritten())));
 	reset();
 	write(opening());
 	return tree;

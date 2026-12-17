@@ -109,7 +109,7 @@ void read_anchors(const Value& row_element, std::vector<DocNote>& notes) {
 /// last of @p notes, whichever form held it).
 void read_list(const Value& list, std::vector<DocNote>& notes) {
 	for (const Value* element : serialization::elements_named(list, "note")) {
-		if (!element->isMap()) {
+		if (!element->is_map()) {
 			continue;
 		}
 		const int32_t min_pos = notes.empty() ? 0 : notes.back().pos + notes.back().length;
@@ -143,7 +143,7 @@ void normalise_notes(std::vector<DocNote>& notes) {
 
 std::vector<DocNote> decode_notes(const Value& row_element, const FirmwareVersion& firmware) {
 	std::vector<DocNote> notes;
-	if (!row_element.isMap()) {
+	if (!row_element.is_map()) {
 		return notes;
 	}
 	const Value* lift_form = firmware < kSplitProbabilitySince ? row_element.find("noteDataWithLift") : nullptr;

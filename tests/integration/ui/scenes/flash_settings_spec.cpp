@@ -2,12 +2,13 @@
 /// @brief Settings that live in `FlashStorage` and what reads them: flash byte 60's shortcut layout, the pad colours
 ///        and the default-range draws.
 
-#include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
 #include "libdeluge/flash.h"
 #include "storage/flash_storage.h"
 #include "support/host_flash.h"
 #include "support/printers/rgb_printer.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "util/functions.h"
 #include "util/synth_noise.h"

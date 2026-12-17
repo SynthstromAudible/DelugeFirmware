@@ -63,7 +63,10 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/drum_creator.h"
+#include "gui/ui/shell_host/keyboard_columns.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
@@ -125,10 +128,32 @@
 #include <optional>
 #include <string>
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/words.h"
+#include "modulation/action/action_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "synth/types/synth_mode.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/target.h"
 #include "unit/ui/widgets/support/frames.h"
+#include "util/misc.h"
+#include <span>
+#include <utility>
+#include <variant>
 
 /// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads
 ///       these (`hid/buttons.cpp`) and the header does not export them.

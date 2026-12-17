@@ -46,7 +46,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_layouts.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -64,13 +64,22 @@
 #include "storage/byte_channel.h"
 #include "ui/scenes/performance/performance_state.h"
 
+#include "plugin/types/param.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "serialization/schema/extras.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
@@ -381,7 +390,7 @@ int32_t kitRootOnCard() {
 		return -1;
 	}
 	const auto root =
-	    deluge::serialization::parseJson(std::string_view{reinterpret_cast<const char*>(text.data()), text.size()});
+	    deluge::serialization::parse_json(std::string_view{reinterpret_cast<const char*>(text.data()), text.size()});
 	if (!root.has_value()) {
 		return -1;
 	}

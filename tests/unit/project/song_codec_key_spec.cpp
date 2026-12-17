@@ -25,9 +25,9 @@ namespace {
 
 /// @brief The song read back from @p encoded, written as JSON and parsed again: what a save and load see.
 Value as_song(const Value& encoded) {
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", encoded);
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 
 /// @brief @p song decoded from @p source into a song's settings that already hold a key the decode must not keep.

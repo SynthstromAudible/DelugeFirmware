@@ -3,7 +3,7 @@
 ///        runs, the boot-time inline path otherwise; the file's tags, its row values offset by 64, its hold status.
 
 #include "ui/scenes/bind/ports/performance_layouts.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_layouts.h"
 #include "host/chains/params.h"
 #include "io/file.hpp"
 #include "storage/byte_channel.h"
@@ -13,7 +13,10 @@
 
 #include "definitions_cxx.hpp"
 
+#include "base/error.h"
+#include <cstdint>
 #include <cstring>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>

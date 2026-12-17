@@ -648,13 +648,9 @@ namespace {
 
 /// The compressor setting's stored value, by its path.
 int32_t comp_value(std::string_view path, const effects::EffectStates& fx) {
-	const effects::CompressorState& c = fx.compressor;
-	return path == "audioCompressor/thresh"    ? c.threshold
-	       : path == "audioCompressor/ratio"   ? c.ratio
-	       : path == "audioCompressor/attack"  ? c.attack
-	       : path == "audioCompressor/release" ? c.release
-	       : path == "audioCompressor/compHPF" ? c.sidechain_hpf
-	                                           : c.blend;
+	const std::string_view word = path.substr(path.find('/') + 1);
+	return effects::compressor_knob(fx.compressor, word)
+	    .raw(); // a setting's word: the knob's position is its high byte
 }
 
 } // namespace
@@ -667,7 +663,11 @@ CompTurn comp_turn(const bind::CompArm& arm, const effects::EffectStates& effect
 	const int32_t knob = std::clamp(comp_knob_pos(arm, effects) + offset, -64, 64);
 	// The top of the knob's travel saturates to the whole Q31 range.
 	const int32_t stored = knob == 64 ? std::numeric_limits<int32_t>::max() : (knob + 64) << 24;
-	CompTurn out{.path = arm.path, .value = serialization::Value::makeNumber(stored), .knob_pos = knob};
+	CompTurn out{.path = arm.path,
+	             .value = serialization::Value::make_integer(stored),
+	             .title = {},
+	             .value_text = {},
+	             .knob_pos = knob};
 	int32_t shown = 0;
 	const char* unit = "";
 	if (arm.path == "audioCompressor/thresh") {

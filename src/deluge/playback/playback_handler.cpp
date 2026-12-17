@@ -20,9 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/reversion.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
@@ -52,6 +49,7 @@
 #include "memory/general_memory_allocator.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/reversion.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -91,6 +89,8 @@
 #include "processing/stem_export/stem_export.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "util/cfunctions.h"
 #include "util/etl_string.h"
@@ -2286,7 +2286,7 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
 	deluge::edits::songSettingFor("swingInterval",
-	                              deluge::serialization::Value::makeNumber(wrapSwingIntervalSyncLevel(
+	                              deluge::serialization::Value::make_integer(wrapSwingIntervalSyncLevel(
 	                                  deluge::plugin::index_of(currentSong->project.groove.swing_interval) + offset)));
 	commandDisplaySwingInterval();
 }

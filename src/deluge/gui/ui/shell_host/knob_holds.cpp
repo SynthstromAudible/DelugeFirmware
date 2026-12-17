@@ -1,5 +1,7 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/knob_holds.h"
 #include "hid/encoders.h"
+#include "ui/scenes/bind/ports/knob_holds.h"
+#include <cstdint>
 
 namespace deluge::gui::shell_host {
 namespace {

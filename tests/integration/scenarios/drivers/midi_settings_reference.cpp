@@ -63,7 +63,6 @@
 namespace {
 
 using deluge::scenarios::driver::Io;
-using deluge::serialization::ScalarKind;
 using deluge::serialization::Value;
 
 constexpr int kUsage = 255;
@@ -152,14 +151,14 @@ TagParams tag_params(const std::string& tag) {
 
 /// Each tag's params, for the tags that name any.
 Value params_json() {
-	Value params = Value::makeMap();
-	const Value none = Value::makeScalar("null", ScalarKind::LITERAL);
+	Value params = Value::make_map();
+	const Value none = Value::make_null();
 	for (const std::string& tag : follow_tags()) {
 		const TagParams found = tag_params(tag);
 		if (!found.sound && !found.global) {
 			continue;
 		}
-		Value both = Value::makeMap();
+		Value both = Value::make_map();
 		both.set("sound", found.sound ? deluge::scenarios::midi_settings::param_json(*found.sound,
 		                                                                             deluge::project::ParamScope::Sound)
 		                              : none);
@@ -175,14 +174,14 @@ Value params_json() {
 /// device (any hosted device's are the same).
 Value factory_devices_json() {
 	using namespace deluge::project;
-	Value devices = Value::makeArray();
+	Value devices = Value::make_array();
 	for (const MidiDeviceRef& device :
 	     {MidiDeviceRef{MidiDin{}}, MidiDeviceRef{MidiUsbUpstream{.port = 1}},
 	      MidiDeviceRef{MidiUsbUpstream{.port = 2}}, MidiDeviceRef{MidiUsbUpstream{.port = 3}},
 	      MidiDeviceRef{MidiUsbDownstream{.name = "hosted", .vendor_id = 0, .product_id = 0, .port = std::nullopt}}}) {
 		const Value file = encode_midi_device(deluge::midi::settings::factory_device(device), "reference");
 		const Value* body = file.find("midiDevice");
-		devices.append(body != nullptr ? *body : Value::makeMap());
+		devices.append(body != nullptr ? *body : Value::make_map());
 	}
 	return devices;
 }
@@ -190,12 +189,12 @@ Value factory_devices_json() {
 /// The header a settings document of @p kind is written with.
 Value header_of(const Value& document) {
 	const Value* header = document.find("deluge");
-	return header != nullptr ? *header : Value::makeMap();
+	return header != nullptr ? *header : Value::make_map();
 }
 
 Value reference_json() {
-	Value reference = Value::makeMap();
-	Value schema = Value::makeMap();
+	Value reference = Value::make_map();
+	Value schema = Value::make_map();
 	schema.set("midiDevice", header_of(deluge::project::encode_midi_device({}, "reference")));
 	schema.set("midiMappings", header_of(deluge::project::encode_midi_mappings({}, "reference")));
 	schema.set("midiFollow", header_of(deluge::project::encode_midi_follow({}, "reference")));
@@ -203,12 +202,12 @@ Value reference_json() {
 	const Value factory = deluge::project::encode_midi_mappings(factoryFollowMappings(), "reference");
 	const Value* body = factory.find("midiMappings");
 	const Value* bindings = body != nullptr ? body->find("bindings") : nullptr;
-	reference.set("factory", bindings != nullptr ? *bindings : Value::makeArray());
+	reference.set("factory", bindings != nullptr ? *bindings : Value::make_array());
 	reference.set("params", params_json());
 	reference.set("devices", factory_devices_json());
 	const Value follow = deluge::project::encode_midi_follow({}, "reference");
 	const Value* follow_body = follow.find("midiFollow");
-	reference.set("followDefaults", follow_body != nullptr ? *follow_body : Value::makeMap());
+	reference.set("followDefaults", follow_body != nullptr ? *follow_body : Value::make_map());
 	return reference;
 }
 
@@ -225,7 +224,7 @@ template <typename Decode>
 auto decode_file(const std::filesystem::path& path, Decode decode, Io io) {
 	using Loaded = decltype(decode(std::declval<const Value&>())->value);
 	const std::optional<std::string> text = read_file(path);
-	const std::optional<Value> document = text ? deluge::serialization::parseJson(*text) : std::nullopt;
+	const std::optional<Value> document = text ? deluge::serialization::parse_json(*text) : std::nullopt;
 	if (!document) {
 		return std::optional<Loaded>{};
 	}
@@ -288,15 +287,15 @@ deluge::project::MidiSettings load_folder(const std::filesystem::path& midi, Io 
 std::optional<std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount>>
 read_slots(const std::string& text, Io io) {
 	std::array<deluge::project::LegacySlot, deluge::project::kGlobalCommandCount> slots{};
-	const std::optional<Value> list = deluge::serialization::parseJson(text);
-	if (!list || !list->isArray()) {
+	const std::optional<Value> list = deluge::serialization::parse_json(text);
+	if (!list || !list->is_array()) {
 		std::fprintf(io.err, "slots: not a JSON array\n");
 		return std::nullopt;
 	}
 	for (const Value& slot : list->items()) {
 		const auto number = [&](std::string_view key) {
 			const Value* v = slot.find(key);
-			return v != nullptr && v->isScalar() ? std::strtoll(v->str().c_str(), nullptr, 10) : 0LL;
+			return v != nullptr && v->is_scalar() ? std::strtoll(v->str().c_str(), nullptr, 10) : 0LL;
 		};
 		const int64_t index = number("slot");
 		if (index < 0 || index >= static_cast<int64_t>(slots.size())) {

@@ -24,7 +24,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
@@ -36,6 +35,7 @@
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_probability.h"
+#include "storage/load/randomize_drums.h"
 
 #include "support/differential/differential.h"
 #include "support/global_guest_menu.h"
@@ -55,6 +55,7 @@
 #include <optional>
 #include <variant>
 
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "support/spec_main.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.

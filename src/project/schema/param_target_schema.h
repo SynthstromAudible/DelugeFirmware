@@ -28,6 +28,6 @@ static_assert(sch::keys_unique(kParamTargetFields));
 
 /// @brief A param target: an identity, so its record is closed.
 inline constexpr sch::RecordDesc kParamTargetDesc =
-    sch::closed_record("paramTarget", param_target_detail::kParamTargetFields);
+    sch::closed_record<param_target_detail::kParamTargetFields>("paramTarget");
 
 } // namespace deluge::project::schema

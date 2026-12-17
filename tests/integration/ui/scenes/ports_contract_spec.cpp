@@ -14,7 +14,9 @@
 #include "ui/views/waveform/view.h"
 
 #include "gui/colour/pad_colour.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/audio_facts.h"
+#include "gui/ui/shell_host/take_actions.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/waveform/waveform_renderer.h"
@@ -77,8 +79,38 @@
 
 #include "cppspec.hpp"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "memory/heaps.h"
+#include "midi/device_id.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/features.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "serialization/semver.h"
 #include "support/current_song.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/views/waveform/peaks.h"
+#include <cstdint>
+#include <span>
 
 using namespace deluge::ui::scenes;
 

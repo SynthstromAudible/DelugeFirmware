@@ -124,7 +124,7 @@ void renderBlocks(int32_t count) {
 }
 
 void setting(size_t s, std::string_view path, std::string_view text) {
-	deluge::edits::settingFor(*g_synths[s].sound, path, Value::makeScalar(std::string(text)));
+	deluge::edits::settingFor(*g_synths[s].sound, path, Value::make_text(std::string(text)));
 }
 
 void silenceAll() {
@@ -403,7 +403,7 @@ int32_t factsCase(Io io) {
 		for (const PolyphonyMode mode : {PolyphonyMode::Mono, PolyphonyMode::Legato, PolyphonyMode::Poly}) {
 			sound.killAllVoices();
 			deluge::edits::settingFor(sound, "polyphonic",
-			                          Value::makeScalar(std::string(deluge::instruments::classic::to_string(mode))));
+			                          Value::make_text(std::string(deluge::instruments::classic::to_string(mode))));
 			for (const int32_t note : {60, 64}) {
 				const deluge::instruments::classic::SoundState record = sound.state();
 				const std::string voices = voicesOf(sound);

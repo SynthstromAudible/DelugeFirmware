@@ -110,11 +110,11 @@ int source_memory_main(int /*argc*/, char** /*argv*/, Io io) {
 		return 0;
 	}
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetEngineSetting away{*address, "osc1/type", Value::makeScalar("saw")};
+	deluge::edits::SetEngineSetting away{*address, "osc1/type", Value::make_text("saw")};
 	(void)deluge::edits::apply(ctx, away);
 	synth.loadAllAudioFiles(true);
 	report(io, "away", synth);
-	deluge::edits::SetEngineSetting back{*address, "osc1/type", Value::makeScalar("sample")};
+	deluge::edits::SetEngineSetting back{*address, "osc1/type", Value::make_text("sample")};
 	(void)deluge::edits::apply(ctx, back);
 	synth.loadAllAudioFiles(true);
 	report(io, "back", synth);

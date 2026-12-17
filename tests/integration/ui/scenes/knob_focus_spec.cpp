@@ -4,7 +4,6 @@
 // as it was.
 
 #include "board_controls.hpp"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -19,6 +18,7 @@
 #include "modulation/automation/lane_ops.h"
 #include "project/edit_keep_alive.h"
 #include "project/lane_write_scope.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -77,14 +77,39 @@
 
 #include "base/notify/dirty_set.h"
 #include "cppspec.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/track_audition.h"
 
 #include "support/spec_main.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include <array>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
+#include <variant>
+#include <vector>
 
 using namespace deluge;
 

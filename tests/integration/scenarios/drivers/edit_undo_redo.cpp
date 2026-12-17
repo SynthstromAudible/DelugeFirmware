@@ -12,11 +12,15 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT base_value(0, *doc()) (undo does not restore the store scalar).
 
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_writes.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/output_swaps.h"
-#include "gui/ui/shell_host/session_model.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -99,6 +103,8 @@
 #include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
+#include "model/session/output_swaps.h"
+#include "model/session/session_model.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
@@ -164,16 +170,61 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "instruments/classic/params.h"
+#include "model/action/step_owner.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "modulation/action/action_type.h"
+#include "music/key.h"
+#include "music/pitch.h"
+#include "music/pitch_class_set.h"
+#include "music/western/accidental_display.h"
 #include "playback/mode/arrangement.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
+#include "project/arp_record.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/drum_type.h"
+#include "project/edit_guard.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/launch_style.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/schema/extras.h"
+#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
+#include "synth/types/synth_mode.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <variant>
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {
@@ -199,8 +250,8 @@ namespace {
 
 // A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
 void keepMainSaturationLane(Clip& clip) {
-	auto params = deluge::serialization::Value::makeMap();
-	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	auto params = deluge::serialization::Value::make_map();
+	params.set("saturation", deluge::serialization::Value::make_text("0x10000000"));
 	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
 }
 
@@ -3922,7 +3973,7 @@ void mainNoteLocksTarget(Song* song) {
 				continue;
 			}
 			rows++;
-			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::makeScalar("0x0000000000000001"));
+			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::make_text("0x0000000000000001"));
 			row.forgetStaleMainKeys();
 			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
 			Note& first = row.notes[0];

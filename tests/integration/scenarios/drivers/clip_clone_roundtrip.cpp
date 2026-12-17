@@ -56,8 +56,8 @@ Io io{};
 
 // A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
 void keepMainSaturationLane(Clip& clip) {
-	auto params = deluge::serialization::Value::makeMap();
-	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	auto params = deluge::serialization::Value::make_map();
+	params.set("saturation", deluge::serialization::Value::make_text("0x10000000"));
 	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
 }
 

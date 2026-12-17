@@ -759,7 +759,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		Song* const saved = currentSong;
 		deluge::test::make_current(f.song);
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		const bool had_none = deluge::ui::scenes::spec::first_ranges(slot).empty();
 
@@ -784,7 +784,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(deluge::ui::scenes::spec::first_ranges(slot).size()).to_equal(size_t{1});
 		expect(deluge::harness::soundIncoherence(*sound, *f.song)).to_equal(std::string{});
 		// The range is the one a source makes for itself, as legacy's getOrCreateFirstRange leaves it.
-		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound->getOrCreateFirstRange(1);
 		const std::vector<deluge::synth::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
 		const std::vector<deluge::synth::SourceRange> first =
@@ -982,7 +982,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		voice->head().phase = deluge::dsp::UQ<24>::from_raw(0x5EED); // a re-seat takes the voice off the sample, which loses this
 
 		deluge::edits::audioClipSettingFor(*r.f.clip, "endSamplePos",
-		                                   deluge::serialization::Value::makeNumber(kSampleLength - 100));
+		                                   deluge::serialization::Value::make_integer(kSampleLength - 100));
 		expect(r.recorded()).to_equal(r.played());
 		expect(r.f.clip->voiceSample).to_equal(voice);
 		expect(voice->phase().raw()).to_equal(0x5EEDU);

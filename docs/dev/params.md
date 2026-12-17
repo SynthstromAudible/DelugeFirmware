@@ -202,8 +202,27 @@ derived cable's lane is the set's own, offset 0; the model and a song's save hol
 edit of a derived route's strength makes it the clip's (`bridge::cable_lane_at`). A preset writes every cable the clip
 plays. Before `"paramLayers": 2` (and in #5425's files and songs saved before layers) a clip played without a route it
 lacked, so a load of those pins each such route at clip value 0, a cable at offset minus the route's baseline
-(`project::pin_lacking_routes`), and the song sounds as saved. A MIDI clip sends only the CCs it holds. The clean codec (`src/project` song codec) carries no params, so neither its schema
-nor its version moves.
+(`project::pin_lacking_routes`), and the song sounds as saved. A MIDI clip sends only the CCs it holds.
+
+The decoded document (`project::decode_song`) holds the same layers as the engine's load: each owner's baselines, and
+each set's lanes as offsets from them. The load's layer steps (taking each owner's baselines, pinning the routes a clip
+lacks) are written once over any param holder (`project/param_holder.h`), so the engine's song and the document run
+the same code. The document writes a layered save the way the firmware does: `project::encode_set` (`project/param_encode.h`)
+walks a set's layout (`plugin::SetMember`) for both, and the equality check compares a layered save's param members
+with what the document writes back.
+
+The clean format (`src/project/schema/param_schema.h`, schema revision 13) carries the same state on the records that
+own it: the song's `params` (its master chain's set, at its values: a clean load takes the song's baselines
+again, as from any file), each output's and sound drum's `baselines` and
+`ownParams` (its clipless set), each clip's `params` (an audio or MIDI clip's own set, a synth or kit clip's over its
+track) and each kit row's `params` (its drum's set in the clip, on the drum's first row). A set names its lanes by
+their params' file names and its cables and their depths by route key; a lane is the layered JSON's map, an unheld one
+left out, except that every cable depth and CC a set has is written (which ones it has is its structure). A baseline
+table is a closed record of `params`, `routes` and `ccs`: a param or CC at zero is left out, a held route is written
+even at amount 0 (an empty entry), and a route's polarity only when unipolar. A clean load refuses a number that is
+not whole at its path; it drops, noting each, a lane holding a value beyond 2^52 and a MIDI lane naming no real CC
+(0–119, or the unassigned lane); and it keeps a lane name its plugin does not know in the set's extras, to write it
+back.
 
 ## Recording while playing
 

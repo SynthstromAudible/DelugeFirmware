@@ -250,13 +250,13 @@ describe knob_records("the knob records, by Edit", ${
 			}
 		}
 
-		deluge::serialization::Value knob = deluge::serialization::Value::makeMap();
-		knob.set("cc", deluge::serialization::Value::makeNumber(1));
-		deluge::serialization::Value box = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value knob = deluge::serialization::Value::make_map();
+		knob.set("cc", deluge::serialization::Value::make_integer(1));
+		deluge::serialization::Value box = deluge::serialization::Value::make_map();
 		box.set("modKnob", std::move(knob));
-		deluge::serialization::Value knobs = deluge::serialization::Value::makeArray();
+		deluge::serialization::Value knobs = deluge::serialization::Value::make_array();
 		knobs.append(std::move(box));
-		deluge::serialization::Value element = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value element = deluge::serialization::Value::make_map();
 		element.set("modKnobs", std::move(knobs));
 		deluge::project::DocOutput decoded = deluge::project::new_output("midiChannel");
 		expect(deluge::project::decode_identity(element, "midiChannel", decoded).has_value()).to_be_true();
@@ -292,7 +292,7 @@ describe knob_records("the knob records, by Edit", ${
 		if (midi != nullptr && midi->doc() != nullptr) {
 			deluge::test::make_current(song);
 			expect(midi->doc()->mod_knob_ccs.empty()).to_be_true();
-			deluge::edits::trackSettingFor(*midi, "collapseMpe", deluge::serialization::Value::makeNumber(0));
+			deluge::edits::trackSettingFor(*midi, "collapseMpe", deluge::serialization::Value::make_integer(0));
 			expect(midi->editedByUser).to_be_true();
 			expect(midi->doc()->mod_knob_ccs.size()).to_equal(midi->modKnobCCAssignments.size());
 		}

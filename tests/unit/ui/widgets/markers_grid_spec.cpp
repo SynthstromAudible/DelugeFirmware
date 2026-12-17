@@ -41,7 +41,7 @@ constexpr int32_t kNumMarkerTypes = 4;
 
 // Main's four marker colours, in MarkerType order (`SampleMarkerEditor::renderMarkerInCol`,
 // `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`). Spelled out here rather than reached through
-// `gui/colour/colour.h` so the spec pins the values as well as the arithmetic.
+// `ui/gfx/grid/palette.h` so the spec pins the values as well as the arithmetic.
 const std::array<RGB, kNumMarkerTypes> kMarkerColours{
     RGB{0, 255, 0},   // START -- colours::green
     RGB{0, 255, 255}, // LOOP_START -- colours::cyan

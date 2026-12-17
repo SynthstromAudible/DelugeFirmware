@@ -19,7 +19,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
@@ -52,6 +52,8 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/profiles/deluge.h"
 
+#include "board_config.h"
+#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

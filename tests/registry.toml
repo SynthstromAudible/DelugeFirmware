@@ -2921,6 +2921,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "tests/unit/control/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
+         "tests/fixtures/layered_saves/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
@@ -2932,8 +2933,8 @@ paths = ["src/dsp/**", "tests/unit/dsp/**"]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
 [area.ui-browser]
-paths = ["src/deluge/gui/ui/browser/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/gui/ui/load/**",
-         "src/deluge/gui/ui/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
+paths = ["src/deluge/storage/browse/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/storage/load/**",
+         "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
 paths = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/integration/ui/**",
          "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
@@ -2967,4 +2968,4 @@ paths = ["CMakeLists.txt", "**/CMakeLists.txt", "Cargo.toml", "Cargo.lock", "**/
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
          "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
-         "tests/support/cmake/**"]
+         "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]

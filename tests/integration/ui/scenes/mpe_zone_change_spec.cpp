@@ -18,7 +18,7 @@
 // An MPE configuration message (RPN 6) received through the engine: it switches a zone on from off (fix 1), and a
 // zone change releases exactly the notes held on the channels whose owner changed, leaving or joining (fix 2).
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -42,7 +42,12 @@
 #include "support/current_song.h"
 #include "support/spec_main.h"
 
+#include "definitions_cxx.hpp"
+#include "midi/device_id.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 using namespace CppSpec;
 using deluge::midi::Message;

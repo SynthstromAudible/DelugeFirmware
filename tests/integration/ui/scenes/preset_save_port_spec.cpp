@@ -6,15 +6,15 @@
 #include "project/lane_write_scope.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_save_seam.h"
-#include "gui/ui/save/document_saver.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_save_seam.h"
+#include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 
 #include "cppspec.hpp"
@@ -23,7 +23,13 @@
 #include <optional>
 #include <string>
 
+#include "definitions_cxx.hpp"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/preset_save.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include <expected>
+#include <string_view>
 
 namespace {
 
@@ -127,7 +133,7 @@ describe preset_save_port("the host's preset saver", $ {
 		Song* const saved = currentSong;
 		fx::make_current(kit.song);
 		SoundDrum* const drum = fx::add_drum<SoundDrum>(kit);
-		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(std::string{"KICK"}));
+		deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(std::string{"KICK"}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			drum->set_path("SYNTHS/DRUMS");

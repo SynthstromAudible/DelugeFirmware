@@ -4,7 +4,8 @@
 
 #include "support/arranger_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/transport_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "model/action/action_logger.h"
@@ -33,7 +34,23 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/action/step_owner.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/record_store.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include <cstdint>
+#include <expected>
 
 namespace ar = deluge::ui::test::arranger;
 using deluge::ui::scenes::bind::EditRefusal;

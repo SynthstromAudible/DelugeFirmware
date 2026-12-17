@@ -26,9 +26,12 @@
 #include "project/lane_write_scope.h"
 
 #include "host/chains/element_names.h"
+#include "host/chains/naming.h"
 #include "host/chains/params.h"
+#include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/baseline_codec.h"
+#include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/auto_param.h"
@@ -39,6 +42,7 @@
 #include "project/edit_guard.h"
 #include "project/expression_names.h"
 #include "project/param_automation.h"
+#include "project/param_encode.h"
 #include "project/param_layers.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
@@ -61,6 +65,61 @@ namespace params = deluge::modulation::params;
 
 // --- Generic serialization ---
 
+namespace {
+
+/// @brief The instrument codec the layered writers hand a sound's cables to.
+const deluge::project::InstrumentCodec& instrumentCodec() {
+	static const deluge::project::CodecPlugins plugins = codecPlugins();
+	return plugins.instruments;
+}
+
+void writeBoxedCable(Serializer& out, const deluge::serialization::Value& item);
+
+/// @brief Write @p members (encode_set's and its kin's) into the element @p out has open: a run of plain members as
+/// they are, a cable list's items each boxed on its line, as every file writes them.
+void writeMembers(Serializer& out, const deluge::serialization::Value& members) {
+	using deluge::serialization::Value;
+	Value run = Value::make_map();
+	const auto flush = [&] {
+		if (!run.entries().empty()) {
+			out.writeValue(run);
+			run = Value::make_map();
+		}
+	};
+	for (const auto& [name, value] : members.entries()) {
+		if (value.is_array() && (name == "patchCables" || name == "depthControlledBy")) {
+			flush();
+			out.writeArrayStart(name.c_str());
+			for (const Value& item : value.items()) {
+				writeBoxedCable(out, item);
+			}
+			out.writeArrayEnding(name.c_str());
+			continue;
+		}
+		run.set(name, value);
+	}
+	flush();
+}
+
+void writeBoxedCable(Serializer& out, const deluge::serialization::Value& item) {
+	const deluge::serialization::Value* cable = item.find("patchCable");
+	if (cable == nullptr) {
+		return;
+	}
+	out.writeOpeningTagBeginning("patchCable", true);
+	writeMembers(out, *cable);
+	out.closeTag(true);
+}
+
+static_assert(deluge::project::kNoCc == CC_NUMBER_NONE, "a MIDI clip's `none` CC is the runtime's");
+
+/// @brief Whether @p target is live in the synth mode @p mode points at.
+bool liveInMode(const void* mode, ParamId target) {
+	return deluge::instruments::classic::target_is_live(*static_cast<const deluge::synth::SynthMode*>(mode), target);
+}
+
+} // namespace
+
 void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutomation,
                        const int32_t* valueForOverride) {
 	// The model's encoding; an override replaces the base only of an automated param.
@@ -79,7 +138,7 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 	// What a preset holds of it: its value written, or (left out) the value it holds now, which a load leaves
 	deluge::save::record_param(out, doc, id, deluge::project::base_value(deluge::project::kUnownedBaseline, param));
 	// containsSomething(neutral=0): automated, or currentValue != 0 (as an unsigned compare).
-	if (onlyIfContainsSomething && !out.writesLayers() && param.nodes().empty()
+	if (onlyIfContainsSomething && param.nodes().empty()
 	    && static_cast<uint32_t>(deluge::project::base_value(deluge::project::kUnownedBaseline, param)) == 0u) {
 		return;
 	}
@@ -88,17 +147,7 @@ void writeDocParamAsAttribute(const DocParamSet& doc, char const* name, ParamId 
 }
 
 void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane, bool writeAutomation,
-                     const int32_t* valueForOverride, bool always) {
-	if (out.writesLayers()) {
-		// A lane is its offset from its owner's baseline and its nodes' offsets; one that holds neither is no entry.
-		// An override is a value a live control holds for an automated param, which a layer saves as its clip's.
-		if (always || held(lane)) {
-			deluge::serialization::Value member = deluge::serialization::Value::makeMap();
-			member.set(name, encode_layered_lane(lane, writeAutomation));
-			out.writeValue(member);
-		}
-		return;
-	}
+                     const int32_t* valueForOverride) {
 	out.insertCommaIfNeeded();
 	out.write("\n");
 	out.printIndents();
@@ -169,6 +218,19 @@ bool docContainsSomething(const DocAutoParam& param, uint32_t neutral) {
 
 void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
                                               const int32_t* ovr, const DocParamSet* arp) {
+	if (out.writesLayers()) {
+		// The shared layered encoder writes the whole element here, its groups too: the tags' writer adds none
+		DocParamManager set;
+		set.engine_params[0] = unpatched;
+		if (arp != nullptr) {
+			set.arp = *arp;
+		}
+		writeMembers(out, encode_set(set, {.naming = &deluge::host::chains::kNaming,
+		                                   .with_nodes = writeAutomation,
+		                                   .live = {},
+		                                   .instruments = nullptr}));
+		return;
+	}
 	// Byte-for-byte what main's `GlobalEffectable::writeParamAttributesToFile` writes (the file format). The flat
 	// global attrs wrap the shared effects attrs; pitchAdjust and sidechainCompressorVolume are written only when they
 	// contain something (with their own neutral values), the rest unconditionally.
@@ -187,9 +249,7 @@ void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Seri
 	else {
 		leftOut(gp::kPitchAdjust);
 	}
-	// A layered save reads an absent lane back as offset 0, not as the volume's "off" (its minimum): it writes it
-	// always
-	if (out.writesLayers() || docContainsSomething(*unpatched.find(gp::kSidechainCompressorVolume), 0x80000000u)) {
+	if (docContainsSomething(*unpatched.find(gp::kSidechainCompressorVolume), 0x80000000u)) {
 		writeDocParamAsAttribute(unpatched, "sidechainCompressorVolume", gp::kSidechainCompressorVolume, out,
 		                         writeAutomation, false, ovr);
 	}
@@ -214,6 +274,9 @@ void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Seri
 
 void serializeGlobalEffectableParamTags(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
                                         const int32_t* ovr) {
+	if (out.writesLayers()) {
+		return; // serializeGlobalEffectableParamAttributes wrote them
+	}
 	// Byte-for-byte what main's `GlobalEffectable::writeParamTagsToFile` writes: the <delay>/<lpf>/<hpf>
 	// groups, then the shared effects tags (<equalizer>).
 	writeDocParamGroup(out, "delay", host::chains::kElementNames, unpatched, writeAutomation, ovr);
@@ -226,6 +289,19 @@ namespace {} // namespace
 
 bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, bool mustWriteOpeningTagEndFirst,
                                bool writeAutomation) {
+	if (out.writesLayers()) {
+		std::optional<deluge::serialization::Value> element = encode_expression_data(expression, writeAutomation);
+		if (!element) {
+			return false;
+		}
+		if (mustWriteOpeningTagEndFirst) {
+			out.writeOpeningTagEnd();
+		}
+		deluge::serialization::Value member = deluge::serialization::Value::make_map();
+		member.set("expressionData", std::move(*element));
+		out.writeValue(member);
+		return true;
+	}
 	// Byte-for-byte reproduction of ExpressionParamSet::writeToFile.
 	bool writtenAnyYet = false;
 	for (const plugin::ParamElementName& a : project::kExpressionWrittenNames) {
@@ -252,6 +328,26 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
                           std::span<const deluge::synth::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
                           const DocParamSet* arp, deluge::synth::SynthMode mode) {
+	if (out.writesLayers()) {
+		// The shared layered encoder, over a set of these lanes whose cable list names each cable by its word
+		DocParamManager set;
+		set.engine_params[0] = patched;
+		set.engine_params[1] = unpatched;
+		for (const deluge::synth::CableRecord& cable : cables) {
+			set.cables.push_back({.depth = cableWordIdOf(cable_depth(cable.source, cable.target)),
+			                      .polarity = static_cast<uint8_t>(cable.polarity)});
+		}
+		set.cable_depths = cableDepths;
+		if (arp != nullptr) {
+			set.arp = *arp;
+		}
+		const SetEncode how{.naming = &classic::kNaming,
+		                    .with_nodes = writeAutomation,
+		                    .live = {.is_live = &liveInMode, .data = &mode},
+		                    .instruments = &instrumentCodec()};
+		writeMembers(out, encode_set(set, how));
+		return;
+	}
 	// Byte-for-byte reproduction of Sound::writeParamsToFile. Two unpatched flat attrs lead, then the
 	// patched flat attrs; the pitchAdjust family is onlyIfContainsSomething; the shared effects
 	// attrs sit before the community attrs (lpfMorph/hpfMorph/waveFold).
@@ -367,15 +463,13 @@ const DocAutoParam& laneOf(const std::vector<DocCableDepth>& lanes, const deluge
 } // namespace
 
 namespace {
-/// @brief A route's strength lane as @p out writes it: in a layered save, as held; else (a preset) at the strength
-/// heard, a route playing within ±2^30 however far past its layers reach (#5425's APresetSavesARoutesStrengthAsHeard).
-DocAutoParam heardStrength(const Serializer& out, const DocAutoParam& amount) {
+/// @brief A route's strength lane as a preset writes it: at the strength heard, a route playing within ±2^30 however
+/// far past its layers reach (#5425's APresetSavesARoutesStrengthAsHeard).
+DocAutoParam heardStrength(const DocAutoParam& amount) {
 	DocAutoParam heard = amount;
-	if (!out.writesLayers()) {
-		deluge::project::set_base(
-		    heard, deluge::project::kUnownedBaseline,
-		    deluge::project::base_value(deluge::project::kUnownedBaseline, amount, deluge::project::kCableDepthRange));
-	}
+	deluge::project::set_base(
+	    heard, deluge::project::kUnownedBaseline,
+	    deluge::project::base_value(deluge::project::kUnownedBaseline, amount, deluge::project::kCableDepthRange));
 	return heard;
 }
 } // namespace
@@ -413,9 +507,8 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		}
 		else {
 			out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(cable.polarity)).data());
-			// A cable is structure: its amount is written held or not, as a reader keeps a cable only with one
-			const DocAutoParam amount = heardStrength(out, laneOf(cableDepths, cables[cable.record]));
-			writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
+			const DocAutoParam amount = heardStrength(laneOf(cableDepths, cables[cable.record]));
+			writeLaneMember(out, "amount", amount, writeAutomation);
 			const int32_t written = deluge::project::base_value(deluge::project::kUnownedBaseline, amount);
 			loadsAsNothing = written == 0;
 			deluge::save::record_route(out, depthIdOf(cables[cable.record]),
@@ -430,8 +523,8 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				out.writeOpeningTagBeginning("patchCable", true);
 				out.writeAttribute("source", sourceToString(d.source));
 				out.writeAttribute("polarity", polarityToString(static_cast<Polarity>(d.polarity)).data());
-				const DocAutoParam amount = heardStrength(out, laneOf(cableDepths, cables[d.record]));
-				writeLaneMember(out, "amount", amount, writeAutomation, nullptr, true);
+				const DocAutoParam amount = heardStrength(laneOf(cableDepths, cables[d.record]));
+				writeLaneMember(out, "amount", amount, writeAutomation);
 				deluge::save::record_route(
 				    out, depthIdOf(cables[d.record]),
 				    {.amount =
@@ -453,6 +546,32 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 	// Byte-for-byte reproduction of MIDIParamCollection::writeToFile. Early-out matches the engine's
 	// `if (!params.empty())`; each param emits a <cc> tag (number, or "none" for CC_NUMBER_NONE) and a <value>
 	// leaf. writeDocAutoParam writes exactly what AutoParam::writeToFile does (the "0x…" hex + automation nodes).
+	if (out.writesLayers()) {
+		// The shared layered encoder's element, in the tags its `param` entries have always been written with
+		const std::optional<deluge::serialization::Value> element = encode_midi_params(midiParams, writeAutomation);
+		if (!element) {
+			return;
+		}
+		out.writeOpeningTag("midiParams");
+		for (const auto& [key, param] : element->entries()) {
+			out.writeOpeningTag(key.c_str());
+			const deluge::serialization::Value* cc = param.find("cc");
+			if (const std::optional<int64_t> number = cc->as_integer()) {
+				out.writeTag("cc", static_cast<int32_t>(*number));
+			}
+			else {
+				out.writeTag("cc", cc->str().c_str());
+			}
+			if (const deluge::serialization::Value* value = param.find("value")) {
+				deluge::serialization::Value member = deluge::serialization::Value::make_map();
+				member.set("value", *value);
+				out.writeValue(member);
+			}
+			out.writeClosingTag(key.c_str());
+		}
+		out.writeClosingTag("midiParams");
+		return;
+	}
 	if (midiParams.empty()) {
 		return;
 	}
@@ -468,15 +587,9 @@ void serializeMidiParams(const std::vector<DocMidiParam>& midiParams, Serializer
 		}
 		// <value> is a text-content element (its hex is written incrementally): an element in XML,
 		// a string in JSON (writeOpeningTag would make it an invalid object box {0x…} in JSON).
-		if (out.writesLayers()) {
-			// The CC entry stays (it is structure); its value only while held
-			writeLaneMember(out, "value", mp.param, writeAutomation);
-		}
-		else {
-			out.writeOpeningTextTag("value");
-			writeDocAutoParam(mp.param, out, writeAutomation);
-			out.writeClosingTextTag("value");
-		}
+		out.writeOpeningTextTag("value");
+		writeDocAutoParam(mp.param, out, writeAutomation);
+		out.writeClosingTextTag("value");
 		out.writeClosingTag("param");
 	}
 	out.writeClosingTag("midiParams");

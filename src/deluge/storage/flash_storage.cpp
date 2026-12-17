@@ -480,7 +480,7 @@ void readSettings() {
 	FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
 
 	// If no settings were previously saved, get out
-	if (firmwareType == FirmwareVersion::Type::UNKNOWN) {
+	if (firmwareType == FirmwareVersion::Type::Unknown) {
 		D_PRINTLN("flash settings: none saved, defaults");
 		resetSettings();
 		return;
@@ -488,7 +488,7 @@ void readSettings() {
 	D_PRINTLN("flash settings: read, firmware type %d version %d.%d.%d", static_cast<int>(firmwareType),
 	          buffer[VERSION_MAJOR], buffer[VERSION_MINOR], buffer[VERSION_PATCH]);
 
-	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::COMMUNITY)
+	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::Community)
 	                                   ? FirmwareVersion(firmwareType, {0, 0, 0})
 	                                   : FirmwareVersion::community({
 	                                         .major = buffer[VERSION_MAJOR],
@@ -731,7 +731,7 @@ void readSettings() {
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the
 	// values themselves (a zeroed byte 126 is indistinguishable from a genuine "channel 1").
-	if (savedVersion.type() == FirmwareVersion::Type::COMMUNITY
+	if (savedVersion.type() == FirmwareVersion::Type::Community
 	    && savedVersion >= kFirstVersionWithLegacyMidiFollowBlock && savedVersion < kFirstVersionWithMidiFollowXML
 	    && areLegacyMidiFollowSettingsValid(buffer)) {
 		midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)].channelOrZone = buffer[126];
@@ -767,7 +767,7 @@ void readSettings() {
 
 	midiEngine.midiSelectKitRow = buffer[147];
 
-	if (savedVersion.type() != FirmwareVersion::Type::COMMUNITY) {
+	if (savedVersion.type() != FirmwareVersion::Type::Community) {
 		resetAutomationSettings();
 	}
 	else {

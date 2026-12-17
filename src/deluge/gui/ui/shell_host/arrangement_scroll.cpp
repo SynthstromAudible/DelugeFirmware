@@ -2,14 +2,16 @@
 /// @brief The host's `ArrangementScroll`: the song's arrangement navigation and follow mode, written through the same
 ///        functions by every writer, so each write has one copy.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/views/arranger_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
+#include <cstdint>
 
 namespace deluge::gui::shell_host {
 
