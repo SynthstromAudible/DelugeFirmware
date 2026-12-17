@@ -15,3 +15,5 @@ The hardware is built around a Renesas RZ/A1L processor with an Arm® Cortex®-A
 * To learn about the toolchain, application, and to start working on the code continue with: [Getting Started with Deluge Development](https://delugecommunity.com/development/deluge/getting_started/)
 * Please also visit the [Synthstrom Forum](https://forums.synthstrom.com/) and the community [Discord](https://discord.gg/BnRcyFSgaT) to interact with other users and the developers
 * You can donate to the project using the [Synthstrom Patreon](https://www.patreon.com/Synthstrom)
+
+testity test
