@@ -52,9 +52,12 @@ list(GET DELUGE_CXX_INCLUDE_DIRS 0 DELUGE_CXX_INCLUDE)
 file(GLOB DELUGE_GCC_LIB_DIRS ${ARM_TOOLCHAIN_ROOT}/lib/gcc/arm-none-eabi/*)
 list(GET DELUGE_GCC_LIB_DIRS 0 DELUGE_GCC_LIB)
 
-# Host clang; ATfE's clang once the toolchain ships one.
-find_program(DELUGE_CLANG   NAMES clang   REQUIRED)
-find_program(DELUGE_CLANGXX NAMES clang++ REQUIRED)
+# clang from DELUGE_LLVM_ROOT's install when that is set, else PATH's (cmake/deluge_llvm_tools.cmake). Only the
+# compiler changes with it: the sysroot, assembler and binutils below are the same either way.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_llvm_tools.cmake)
+deluge_find_llvm_tool(DELUGE_CLANG   clang)
+deluge_find_llvm_tool(DELUGE_CLANGXX clang++)
+deluge_report_llvm_root()
 
 set(CMAKE_C_COMPILER   ${DELUGE_CLANG}   CACHE FILEPATH "Path to C Compiler.")
 set(CMAKE_CXX_COMPILER ${DELUGE_CLANGXX} CACHE FILEPATH "Path to C++ Compiler.")
