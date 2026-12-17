@@ -18,7 +18,7 @@ pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     emit_measurement_floor(&build_dir);
     let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
-    emit_runtime_link_args();
+    emit_runtime_link_args(&build_dir);
     emit_size_link_args();
 }
 
@@ -59,32 +59,10 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
     println!("cargo:rerun-if-changed=linker/sdram_sections.x");
 }
 
-/// The memory routines' names (`src/platform/mem`). Rust's `compiler_builtins` defines each weakly, and the linker
-/// pulls no archive member for a symbol a weak definition already satisfies, so each is forced: the archive's strong
-/// definition then replaces the weak one.
-const MEMORY_ROUTINE_ROOTS: [&str; 15] = [
-    "memcpy",
-    "memset",
-    "memmove",
-    "__aeabi_memcpy",
-    "__aeabi_memcpy4",
-    "__aeabi_memcpy8",
-    "__aeabi_memmove",
-    "__aeabi_memmove4",
-    "__aeabi_memmove8",
-    "__aeabi_memset",
-    "__aeabi_memset4",
-    "__aeabi_memset8",
-    "__aeabi_memclr",
-    "__aeabi_memclr4",
-    "__aeabi_memclr8",
-];
-
 /// Forces the device entry points that no strong reference would pull into the link.
 fn emit_forced_link_roots() {
     force_link_roots(&SAMPLE_STREAM_ROOTS);
     force_link_roots(&EFATFS_ROOTS);
-    force_link_roots(&MEMORY_ROUTINE_ROOTS);
 }
 
 /// Resolves the CMake build dir, build config and archiver for the device link, each overridable
@@ -148,14 +126,20 @@ fn emit_measurement_floor(build_dir: &Path) {
 
 /// Whether the C++ tree at `build_dir` was configured with the CMake option `name` on.
 fn cmake_option(build_dir: &Path, name: &str) -> bool {
+    cmake_value(build_dir, name).is_some_and(|value| cmake_true(&value))
+}
+
+/// The value of the cache entry `name` (`NAME:TYPE=value`) of the C++ tree at `build_dir`.
+fn cmake_value(build_dir: &Path, name: &str) -> Option<String> {
     let cache = build_dir.join("CMakeCache.txt");
     println!("cargo:rerun-if-changed={}", cache.display());
-    fs::read_to_string(&cache).is_ok_and(|text| {
-        text.lines()
-            .filter_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
-            .filter_map(|rest| rest.split_once('=').map(|(_, value)| value))
-            .any(cmake_true)
-    })
+    let text = fs::read_to_string(&cache).ok()?;
+    text.lines()
+        .filter_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
+        .find_map(|rest| {
+            rest.split_once('=')
+                .map(|(_, value)| value.trim().to_owned())
+        })
 }
 
 /// CMake's true constants: `1`, `ON`, `YES`, `TRUE`, `Y`, case-insensitive.
@@ -276,9 +260,8 @@ fn is_sdram_source(entries: &[String], source: &str) -> bool {
 /// Emits the app archive and its static libraries as one `--start-group`, because the references
 /// are mutual: the C++ app calls the `deluge_*` services, and this crate calls `deluge_app_init`.
 fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
-    let deps: [(&str, &str); 27] = [
+    let deps: [(&str, &str); 26] = [
         ("printf", "libeyalroz_printf.a"),
-        ("src/platform/mem", "libdeluge_platform_mem.a"),
         ("src/dsp", "libdeluge-dsp-fixed.a"),
         ("src/dsp", "libdeluge-dsp-float.a"),
         ("src/instruments/float", "libdeluge_instruments_float.a"),
@@ -306,6 +289,20 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
         ("src/deluge/gui/l10n", "libdeluge_l10n.a"),
     ];
 
+    // The memory routines (`src/platform/mem`) go in whole. Rust's compiler_builtins defines memcpy, memset,
+    // memmove and the run-time ABI's __aeabi_mem* weakly, and a linker extracts no archive member for a name a
+    // definition it has already loaded satisfies, weak or not. A loaded object's strong definition always wins over
+    // a weak one, whatever the order of the inputs. task-build.py's staging checks the image's.
+    let memory = build_dir
+        .join("src/platform/mem")
+        .join(cfg)
+        .join("libdeluge_platform_mem.a");
+    assert!(memory.is_file(), "missing dep archive {}", memory.display());
+    println!("cargo:rerun-if-changed={}", memory.display());
+    println!("cargo:rustc-link-arg=-Wl,--whole-archive");
+    println!("cargo:rustc-link-arg={}", memory.display());
+    println!("cargo:rustc-link-arg=-Wl,--no-whole-archive");
+
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for archive in app_archives {
         println!("cargo:rustc-link-arg={}", archive.display());
@@ -322,11 +319,10 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
 
 /// Re-adds the C and C++ runtime the app needs, which rustc's `-nodefaultlibs` drops, grouped
 /// for their circular references: the runtimes the C++ tree was configured with
-/// (`DELUGE_RUNTIMES`, which `dbt build` passes). The unwind tables C++ unwinding needs are kept,
+/// (`link_runtimes`). The unwind tables C++ unwinding needs are kept,
 /// in SDRAM (`linker/sdram_sections.x`).
-fn emit_runtime_link_args() {
-    println!("cargo:rerun-if-env-changed=DELUGE_RUNTIMES");
-    let runtimes = env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "gnu".into());
+fn emit_runtime_link_args(build_dir: &Path) {
+    let runtimes = link_runtimes(build_dir);
     let libs: &[&str] = match runtimes.as_str() {
         "gnu" => &["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"],
         "llvm" => &[
@@ -345,6 +341,27 @@ fn emit_runtime_link_args() {
         println!("cargo:rustc-link-arg={l}");
     }
     println!("cargo:rustc-link-arg=-Wl,--end-group");
+}
+
+/// The runtimes the C++ tree at `build_dir` was configured with (its `DELUGE_RUNTIMES` cache entry; `llvm`, the
+/// default, for a tree without one). `DELUGE_RUNTIMES` in the environment, which `dbt build` passes, must agree: the
+/// objects were compiled against the cache's set's headers.
+///
+/// # Panics
+///
+/// If the environment names other runtimes than the tree's.
+fn link_runtimes(build_dir: &Path) -> String {
+    println!("cargo:rerun-if-env-changed=DELUGE_RUNTIMES");
+    let configured = cmake_value(build_dir, "DELUGE_RUNTIMES").unwrap_or_else(|| "llvm".into());
+    if let Ok(wanted) = env::var("DELUGE_RUNTIMES") {
+        assert!(
+            wanted == configured,
+            "DELUGE_RUNTIMES={wanted}, but the tree at {} is configured for {configured}; \
+             ./dbt configure -f --runtimes {wanted}",
+            build_dir.display()
+        );
+    }
+    configured
 }
 
 /// Link options that shrink the image, which must fit in on-chip SRAM (docs/dev/image_size.md).

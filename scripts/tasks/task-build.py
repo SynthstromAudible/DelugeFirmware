@@ -26,6 +26,7 @@ from pathlib import Path
 
 import build_identity
 import llvm_root
+import memory_routines
 import stage_uf2
 import util
 import zero_sections
@@ -327,6 +328,11 @@ def stage_artifacts(root: Path, config: str) -> int:
     except zero_sections.ZeroSectionError as e:
         print(f"stage: {e}", file=sys.stderr)
         return 1
+    try:
+        memory_routines.check(staging, nm)
+    except memory_routines.MemoryRoutineError as e:
+        print(f"stage: {e}", file=sys.stderr)
+        return 1
 
     staging.replace(elf)
 
@@ -530,6 +536,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     result = util.run(cmake_args)
     if result != 0:
         return result
+    # Step 1 reconfigures a tree whose CMake inputs changed, and a cache that lacked DELUGE_RUNTIMES then takes the
+    # default: the link must follow what the objects were just compiled against.
+    runtimes = util.configured_runtimes(Path(BUILD_DIR))
+    mismatch = runtimes_mismatch(runtimes, os.environ)
+    if mismatch:
+        print(mismatch, file=sys.stderr)
+        return 1
 
     # ── Step 2: archive the C++ objects + link the Rust firmware with lld ────
     # -Zbuild-std because the target is a JSON spec with no prebuilt core; the

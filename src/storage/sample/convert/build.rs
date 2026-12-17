@@ -442,9 +442,10 @@ fn device_tools(repo: &Path) -> DeviceTools {
 }
 
 /// The device runtimes the C++ tree was configured with (`DELUGE_RUNTIMES`, which `dbt build`
-/// passes): `gnu` (GCC's newlib and libstdc++) or `llvm` (picolibc and libc++).
+/// passes): `gnu` (GCC's newlib and libstdc++) or `llvm` (picolibc and libc++), the default when
+/// it is unset.
 fn device_runtimes() -> String {
-    std::env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "gnu".into())
+    std::env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "llvm".into())
 }
 
 /// `ARM_ARCH_FLAGS` plus the sysroot of the configured runtimes under `toolchain`.
