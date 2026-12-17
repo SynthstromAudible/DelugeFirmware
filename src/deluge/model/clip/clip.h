@@ -258,7 +258,7 @@ public:
 		docClip_->loop_length = newLength;
 	}
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
-	static constexpr std::string_view kClipParamsKey = "params";
+	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
 	///        longer line up once its automation shifts. Not on the audio thread (it frees).
 	void forgetTimedMainKeys();

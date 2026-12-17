@@ -65,7 +65,7 @@ struct MainKey {
 };
 
 /// The name a clip's own param set's main keys are kept under in its record's extras.
-inline constexpr std::string_view kClipParamsKey = "params";
+inline constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 
 /// @brief Every main key next keeps. A port deletes its rows.
 inline constexpr std::array kMainKeys{

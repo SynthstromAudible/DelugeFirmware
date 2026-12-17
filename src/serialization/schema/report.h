@@ -21,6 +21,7 @@ struct LoadNote {
 		SchemaRevisionDiffers, ///< a document of another schema revision, read best-effort
 		TooManyItems,          ///< an item past the end of a fixed-size list, dropped
 		UnknownKindDropped,    ///< an item or optional value naming a kind no alternative has, dropped
+		ValueDropped,          ///< a number past what a document holds exactly (2^52), dropped with what holds it
 	};
 	Kind kind;
 	std::string path;

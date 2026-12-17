@@ -24,6 +24,8 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/shared.h"
+#include "serialization/schema/extras.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +87,13 @@ public:
 	}
 	/// @return Which state of its nodes the lane holds: its version's id.
 	[[nodiscard]] NodeStateId node_state() const { return version_->id; }
+
+	/// @brief Whether @p a and @p b hold the same values: their offsets, node references and nodes. Which version
+	/// holds the nodes, and its node-state id, are not the lane's value.
+	friend bool operator==(const DocAutoParam& a, const DocAutoParam& b) {
+		return a.clip_offset == b.clip_offset && a.absolute_nodes == b.absolute_nodes
+		       && std::ranges::equal(a.nodes(), b.nodes());
+	}
 	/// @return The lane's version, shared.
 	[[nodiscard]] LaneVersion version() const { return version_; }
 	/// @brief The lane holds @p version, its nodes and id. For undo records only.
@@ -216,6 +225,8 @@ struct DocParamSet {
 	deluge::plugin::ParamId first{};
 	std::vector<DocAutoParam> params;
 
+	bool operator==(const DocParamSet&) const = default;
+
 	/// @brief The lane for @p id, or nullptr when this set does not hold it.
 	/// @param id The param id.
 	/// @return The lane, or nullptr.
@@ -243,6 +254,7 @@ struct DocParamSet {
 struct DocCableDepth {
 	deluge::plugin::ParamId depth{};
 	DocAutoParam amount;
+	bool operator==(const DocCableDepth&) const = default;
 };
 
 /// @brief One patch cable of a clip's patching: its depth's id (which names its source and destination; the lane of
@@ -259,6 +271,7 @@ struct DocCable {
 struct DocMidiParam {
 	uint8_t cc{};
 	DocAutoParam param;
+	bool operator==(const DocMidiParam&) const = default;
 };
 
 /// @brief How many runs of ids an engine's params are stored in.
@@ -279,20 +292,26 @@ struct DocParamManager {
 	/// The clip's cables in the order the routing compile leaves them (the order a save walks): its patching.
 	std::vector<DocCable> cables;
 	std::vector<DocMidiParam> midi_params;
+	/// What a clean document's set held that this firmware does not name (a lane of a later param), kept to be
+	/// written back.
+	serialization::schema::Extras extras;
+
+	bool operator==(const DocParamManager&) const = default;
 
 	/// @brief The lane of the engine param @p id (a param in a block, or a cable's depth), or nullptr when none holds
 	/// it.
 	/// @param id The engine param id.
 	/// @return The lane, or nullptr.
-	[[nodiscard]] DocAutoParam* findEngineParam(deluge::plugin::ParamId id) {
-		for (std::optional<DocParamSet>& block : engine_params) {
+	[[nodiscard]] auto findEngineParam(this auto& self, deluge::plugin::ParamId id)
+	    -> decltype(&self.cable_depths.front().amount) {
+		for (auto& block : self.engine_params) {
 			if (block) {
-				if (DocAutoParam* lane = block->find(id)) {
+				if (auto* lane = block->find(id)) {
 					return lane;
 				}
 			}
 		}
-		for (DocCableDepth& lane : cable_depths) {
+		for (auto& lane : self.cable_depths) {
 			if (lane.depth == id) {
 				return &lane.amount;
 			}

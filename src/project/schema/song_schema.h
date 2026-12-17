@@ -8,6 +8,7 @@
 #include "project/schema/clip_schema.h"
 #include "project/schema/mapping_schema.h"
 #include "project/schema/output_schema.h"
+#include "project/schema/param_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_settings_schema.h"
 
@@ -24,6 +25,7 @@ inline constexpr std::array kSongFields{
     sch::record<&SongDocument::reverb>("reverb", kReverbDesc),
     sch::record<&SongDocument::arrangement>("arrangement", kArrangementDesc),
     sch::plugin<&SongDocument::master_effects>("masterEffects", kMasterChainOps),
+    sch::plugin_with("params", sch::kSelf, kSongParamsOps),
     kOutputsField,
     kClipsField,
     mapping_list<&SongDocument::mappings>(),

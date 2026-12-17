@@ -112,4 +112,16 @@ struct EncodedCable {
 /// @param records The clip's cables in the order the save walks them (their `amount` is not read).
 [[nodiscard]] std::vector<EncodedCable> encode_cables(std::span<const CableState> records);
 
+/// @brief The `patchCables` array a layered sound element holds for a set's cables: one boxed `patchCable` item per
+/// route as encode_cables nests them, each naming its source and destination (`none` for one no param has) and holding
+/// its polarity and `amount`, or `absent` for a route with no cable of its own, and the items of the cables controlling
+/// its depth under `depthControlledBy`. The three spans run in step, one entry per cable.
+/// @param depths     Each cable's depth id.
+/// @param polarities Each cable's polarity, a Polarity's value.
+/// @param amounts    Each cable's depth lane as the file writes it.
+/// @return The array, empty for no cables.
+[[nodiscard]] serialization::Value encode_cable_list(std::span<const plugin::ParamId> depths,
+                                                     std::span<const uint8_t> polarities,
+                                                     std::span<const serialization::Value> amounts);
+
 } // namespace deluge::instruments::classic

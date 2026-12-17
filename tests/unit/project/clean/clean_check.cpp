@@ -3,12 +3,16 @@
 #include "controls_test_plugins.h"
 #include "instruments/classic/deluge_synth.h"
 #include "project/clean_codec.h"
+#include "project/main_keys.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <ranges>
+#include <string_view>
 
 namespace deluge::project {
 namespace {
@@ -62,10 +66,28 @@ void differences(const Value& a, const Value& b, const std::string& path, std::v
 	}
 }
 
-/// The clamped paths of @p report, or the first note of any other kind.
+/// Whether @p note is of a main key a record keeps (project/main_keys.h): a key the firmware's own save writes that
+/// the schema does not know yet, kept by design.
+bool kept_main_key(const sch::LoadNote& note) {
+	const std::string_view path = note.path;
+	const std::string_view key = path.substr(path.rfind('/') + 1);
+	// A main key is kept on the record that owns it, never inside its param state
+	constexpr std::array kParamStateSegments{std::string_view{"params"}, std::string_view{"ownParams"},
+	                                         std::string_view{"baselines"}};
+	const bool in_param_state = std::ranges::any_of(std::views::split(path, '/'), [&](const auto& segment) {
+		return std::ranges::contains(kParamStateSegments, std::string_view{segment.begin(), segment.end()});
+	});
+	return note.kind == sch::LoadNote::Kind::UnknownKeyKept && !in_param_state
+	       && (key == kClipParamsKey || std::ranges::contains(kMainKeys, key, &MainKey::key));
+}
+
+/// The clamped paths of @p report, or the first note of any other kind but a kept main key's.
 std::expected<std::vector<std::string>, std::string> clamped_in(const sch::LoadReport& report) {
 	std::vector<std::string> clamped;
 	for (const sch::LoadNote& note : report.notes) {
+		if (kept_main_key(note)) {
+			continue;
+		}
 		if (note.kind != sch::LoadNote::Kind::Clamped) {
 			return std::unexpected("its clean load noted something other than a clamp at " + note.path);
 		}
@@ -118,7 +140,8 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 	}
 	const std::string text = serialization::write_json(rewrote);
 	auto again = decode(*serialization::parse_json(text));
-	if (!again || !again->report.empty() || serialization::write_json(encode(again->value)) != text) {
+	if (!again || !std::ranges::all_of(again->report.notes, kept_main_key)
+	    || serialization::write_json(encode(again->value)) != text) {
 		return std::unexpected("a second clean save does not read back the same");
 	}
 	return {};

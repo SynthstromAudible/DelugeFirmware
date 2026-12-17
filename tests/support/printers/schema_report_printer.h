@@ -79,6 +79,8 @@ inline std::string_view name_of(LoadNote::Kind kind) {
 		return "TooManyItems";
 	case LoadNote::Kind::UnknownKindDropped:
 		return "UnknownKindDropped";
+	case LoadNote::Kind::ValueDropped:
+		return "ValueDropped";
 	}
 	return "?";
 }

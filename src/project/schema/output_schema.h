@@ -9,6 +9,7 @@
 #include "project/midi_command.h"
 #include "project/parts.h"
 #include "project/schema/arp_schema.h"
+#include "project/schema/param_schema.h"
 #include "project/schema/param_target_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/values_schema.h"
@@ -54,22 +55,30 @@ struct OutputView {
 	SongDocument::OutputEntry* entry;
 	DocOutput* output;
 	std::map<uint32_t, DocDrum>* drums;
+	BackedParams* sets;   ///< the document's clipless and clip sets, which its own and its drums' are read into
+	Baselines* baselines; ///< the document's baselines, which its own and its drums' are read into
 };
 /// @brief One output of a document, as the output list reads it.
 struct ConstOutputView {
 	const SongDocument::OutputEntry* entry;
 	const DocOutput* output;
 	const std::map<uint32_t, DocDrum>* drums;
+	const BackedParams* sets;
+	const Baselines* baselines;
 };
 /// @brief One drum of a kit, as the drum list walks it.
 struct DrumView {
 	SongDocument::DrumEntry* entry;
 	DocDrum* drum;
+	BackedParams* sets;
+	Baselines* baselines;
 };
 /// @brief One drum of a kit, as the drum list reads it.
 struct ConstDrumView {
 	const SongDocument::DrumEntry* entry;
 	const DocDrum* drum;
+	const BackedParams* sets;
+	const Baselines* baselines;
 };
 
 inline constexpr std::array<std::string_view, 3> kAudioTrackModeWords{"player", "sampler", "looper"};
@@ -148,7 +157,13 @@ inline constexpr std::array kNoteDrumFields{
     drum_scalar<[](auto& view) -> auto& { return view.drum->note; }>("note", {.min = 0, .max = 127}),
 };
 
-inline constexpr auto kSoundDrumFields = sch::join(kDrumCommonFields, kSoundDrumOwnFields, kDrumArpField);
+/// A sound drum's param state, read after its id (a plugin field is read after the record's other keys).
+inline constexpr std::array kSoundDrumParamFields{
+    sch::plugin_with("baselines", sch::kSelf, kDrumBaselinesOps),
+    sch::plugin_with("ownParams", sch::kSelf, kDrumParamsOps),
+};
+inline constexpr auto kSoundDrumFields =
+    sch::join(kDrumCommonFields, kSoundDrumOwnFields, kDrumArpField, kSoundDrumParamFields);
 inline constexpr auto kMidiDrumFields =
     sch::join(kDrumCommonFields, kChannelDrumFields, kNoteDrumFields, kDrumArpField);
 inline constexpr auto kGateDrumFields = sch::join(kDrumCommonFields, kChannelDrumFields, kDrumArpField);
@@ -183,7 +198,8 @@ inline constexpr std::array kDrumTypes{DrumType::SOUND, DrumType::MIDI, DrumType
 
 inline void for_each_drum(const ConstOutputView& kit, sch::FunctionRef<void(const ConstDrumView&)> visit) {
 	for (const SongDocument::DrumEntry& entry : kit.entry->drums) {
-		const ConstDrumView view{&entry, &kit.drums->at(entry.id)};
+		const ConstDrumView view{
+		    .entry = &entry, .drum = &kit.drums->at(entry.id), .sets = kit.sets, .baselines = kit.baselines};
 		visit(view);
 	}
 }
@@ -197,7 +213,7 @@ inline sch::Appended append_drum(OutputView& kit, std::size_t /*index*/, std::si
                                  sch::FunctionRef<void(DrumView&)> fill) {
 	SongDocument::DrumEntry entry{.element = std::string{kDrumAlternatives[kind].word}};
 	DocDrum drum{.drum_type = kDrumTypes[kind]};
-	DrumView view{&entry, &drum};
+	DrumView view{.entry = &entry, .drum = &drum, .sets = kit.sets, .baselines = kit.baselines};
 	fill(view);
 	if (kit.drums->contains(entry.id)) {
 		return sch::Appended::DuplicateId;
@@ -303,12 +319,19 @@ inline constexpr std::array kCvOwnFields{
         "cv2Source", {.words = kCvModeWords}),
 };
 
+/// An output's param state, read after its id (a plugin field is read after the record's other keys).
+inline constexpr std::array kParamStateFields{
+    sch::plugin_with("baselines", sch::kSelf, kOutputBaselinesOps),
+    sch::plugin_with("ownParams", sch::kSelf, kOutputParamsOps),
+};
 inline constexpr auto kSoundFields =
-    sch::join(kCommonFields, kPresetFields, kSoundOwnFields, kControlsField, kBendRangeFields);
+    sch::join(kCommonFields, kPresetFields, kSoundOwnFields, kControlsField, kBendRangeFields, kParamStateFields);
 inline constexpr auto kKitFields =
-    sch::join(kCommonFields, kPresetFields, kControlsField, kEffectsField, kKitOwnFields);
-inline constexpr auto kAudioTrackFields = sch::join(kCommonFields, kAudioTrackOwnFields, kControlsField, kEffectsField);
-inline constexpr auto kMidiFields = sch::join(kCommonFields, kPresetFields, kMidiOwnFields, kBendRangeFields);
+    sch::join(kCommonFields, kPresetFields, kControlsField, kEffectsField, kKitOwnFields, kParamStateFields);
+inline constexpr auto kAudioTrackFields =
+    sch::join(kCommonFields, kAudioTrackOwnFields, kControlsField, kEffectsField, kParamStateFields);
+inline constexpr auto kMidiFields =
+    sch::join(kCommonFields, kPresetFields, kMidiOwnFields, kBendRangeFields, kParamStateFields);
 inline constexpr auto kCvFields = sch::join(kCommonFields, kPresetFields, kCvOwnFields, kBendRangeFields);
 static_assert(sch::keys_unique(kSoundFields) && sch::keys_unique(kKitFields) && sch::keys_unique(kAudioTrackFields)
               && sch::keys_unique(kMidiFields) && sch::keys_unique(kCvFields));
@@ -362,7 +385,8 @@ template <typename Document, std::size_t Capacity = std::numeric_limits<std::siz
 struct OutputList {
 	static void for_each(const Document& document, sch::FunctionRef<void(const ConstOutputView&)> visit) {
 		for (const SongDocument::OutputEntry& entry : document.output_order) {
-			const ConstOutputView view{&entry, &document.outputs.at(entry.id), &document.drums};
+			const ConstOutputView view{&entry, &document.outputs.at(entry.id), &document.drums, &document.backed_params,
+			                           &document.baselines};
 			visit(view);
 		}
 	}
@@ -379,7 +403,7 @@ struct OutputList {
 		SongDocument::OutputEntry entry{
 		    .id = 0, .element = std::string{output_detail::kOutputAlternatives[kind].word}, .drums = {}};
 		DocOutput output = new_output(entry.element);
-		OutputView view{&entry, &output, &document.drums};
+		OutputView view{&entry, &output, &document.drums, &document.backed_params, &document.baselines};
 		fill(view);
 		if (document.outputs.contains(entry.id)) {
 			return sch::Appended::DuplicateId;

@@ -5,9 +5,12 @@
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/route_key.h"
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "serialization/tree.h"
+
+#include <string>
 
 #include <utility>
 
@@ -29,21 +32,54 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 	}
 }
 
+/// A cable's amount, as the app's bridge reads it (cable_bridge's amountOf): a layered lane (our JSON), #5425's layered
+/// string (its clip value over no baseline), or a value as the firmware has always saved it.
+inline DocAutoParam amount_of(const serialization::Value& leaf, int32_t up_to) {
+	if (leaf.is_map()) {
+		return decode_layered_lane(leaf, up_to).value_or(DocAutoParam{});
+	}
+	if (const std::string* text = serialization::text_of(&leaf); text != nullptr && is_layered_string(*text)) {
+		auto layered = decode_layered_string(*text, up_to);
+		if (!layered) {
+			return {};
+		}
+		DocAutoParam lane;
+		lane.clip_offset = layered->clip_value;
+		lane.write_nodes() = std::move(layered->nodes);
+		return lane;
+	}
+	return decode_automation(leaf, up_to).value_or(DocAutoParam{});
+}
+
+/// Whether a cable's amount holds something, as the app's bridge judges it (cable_bridge's containsSomething).
+inline bool holds_something(const serialization::Value& leaf, int32_t up_to) {
+	if (leaf.is_map()) {
+		return true;
+	}
+	const DocAutoParam amount = amount_of(leaf, up_to);
+	return !amount.nodes().empty() || amount.clip_offset != 0;
+}
+
 /// The lanes of a sound's cables' depths, as the app's bridge reads them (cable_bridge's decodeCableDepths).
 inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value& patchCables, int32_t up_to) {
-	const auto lane = [up_to](const serialization::Value& leaf) {
-		return decode_automation(leaf, up_to).value_or(DocAutoParam{});
-	};
-	const std::vector<instruments::classic::CableState> cables =
-	    instruments::classic::decode_cables(patchCables, [&](const serialization::Value& leaf) {
-		    const DocAutoParam amount = lane(leaf);
-		    return !amount.nodes().empty() || base_value(0, amount) != 0;
-	    });
+	const std::vector<instruments::classic::CableState> cables = instruments::classic::decode_cables(
+	    patchCables, [up_to](const serialization::Value& leaf) { return holds_something(leaf, up_to); });
 	std::vector<DocCableDepth> lanes;
 	for (const instruments::classic::CableDepthLeaf& leaf : instruments::classic::depth_leaves(cables)) {
-		lanes.push_back({.depth = leaf.depth, .amount = lane(*leaf.amount)});
+		lanes.push_back({.depth = leaf.depth, .amount = amount_of(*leaf.amount, up_to)});
 	}
 	return lanes;
+}
+
+/// The cables of a sound, as the app's bridge keeps them (cable_bridge's decodeCableList).
+inline std::vector<DocCable> decode_cable_list(const serialization::Value& patchCables, int32_t up_to) {
+	const instruments::classic::DecodedCables decoded = instruments::classic::decode_cable_set(
+	    patchCables, [up_to](const serialization::Value& leaf) { return holds_something(leaf, up_to); });
+	std::vector<DocCable> cables;
+	for (const instruments::classic::CableState& state : decoded.cables) {
+		cables.push_back({.depth = state.depth(), .polarity = static_cast<uint8_t>(state.polarity)});
+	}
+	return cables;
 }
 
 } // namespace detail
@@ -53,7 +89,12 @@ inline std::vector<DocCableDepth> decode_cable_depths(const serialization::Value
 inline InstrumentCodec test_instrument_codec() {
 	return InstrumentCodec{.decode = &detail::decode_instrument,
 	                       .encode = &detail::encode_instrument,
-	                       .decode_cable_depths = &detail::decode_cable_depths};
+	                       .decode_cable_depths = &detail::decode_cable_depths,
+	                       .decode_cable_list = &detail::decode_cable_list,
+	                       .route_key = &instruments::classic::route_key,
+	                       .route_of_key = &instruments::classic::route_of_key,
+	                       .encode_cable_list = &instruments::classic::encode_cable_list,
+	                       .target_is_live = &instruments::classic::target_is_live};
 }
 
 } // namespace deluge::project::test
