@@ -430,10 +430,21 @@ activenessDetermined:
 		}
 	}
 
-	// The physical engine's exciters strike or pluck again (a fresh voice's start so anyway, on its first render), and
-	// its resonators ring on
-	if (synth_mode::usesPhysicalModels(sound.synthMode) && resetEnvelopes) {
-		physical_.retrigger();
+	// Prepare physical storage after source activity and base pitch are known; rendering must not grow it.
+	if (synth_mode::usesPhysicalModels(sound.synthMode)) {
+		PhysicalVoiceMemory::SourceRequests requests{};
+		for (int32_t s = 0; s < kNumSources; s++) {
+			const VoiceUnisonPartSource& source = unisonParts[0].sources[s];
+			requests[s].stringSelected = sound.analogWarpTypes[s] == AnalogWarpType::STRING;
+			if (source.active) {
+				requests[s].active = true;
+				requests[s].baseIncrement = source.phaseIncrementStoredValue;
+			}
+		}
+		physical_.prepare(requests);
+		if (resetEnvelopes) {
+			physical_.retrigger();
+		}
 	}
 
 	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
@@ -1326,7 +1337,7 @@ skipAutoRelease: {}
 	int32_t amplitudeL, amplitudeR;
 	bool doPanning;
 
-	bool analogOverwritesOscBuffer = false;
+	bool overwriteOscBuffer = false;
 
 	// two first indicies are reserved in case we need stereo for unison spread
 	oscBuffer = spareRenderingBuffer[0];
@@ -1366,7 +1377,7 @@ skipAutoRelease: {}
 		memset(oscBuffer, 0, channels * numSamples * sizeof(int32_t));
 	}
 	else {
-		analogOverwritesOscBuffer = true;
+		overwriteOscBuffer = true;
 	}
 
 	// Even if first rendering into a local Voice buffer, we'll very often still just do panning at the Sound level
@@ -1727,7 +1738,7 @@ skipUnisonPart: { } break; }
 		if (stereoUnison) {
 			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
 		}
-		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
+		renderVirtualAnalog(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
 		                    sourceAmplitudesNow, sourceAmplitudes, modulatorsActive, firstRender);
 		break;
 
@@ -1735,8 +1746,8 @@ skipUnisonPart: { } break; }
 		if (stereoUnison) {
 			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
 		}
-		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, analogOverwritesOscBuffer, overallPitchAdjust,
-		               sourceAmplitudesNow, sourceAmplitudes, firstRender);
+		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
+		               sourceAmplitudesNow, sourceAmplitudes);
 		break;
 	}
 

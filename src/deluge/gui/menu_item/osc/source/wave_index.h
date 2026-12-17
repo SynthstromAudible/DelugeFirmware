@@ -37,21 +37,21 @@ public:
 	      analog_title_(l10n::String::STRING_FOR_OSC_COLOUR_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
+		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_COLOUR) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingSoundWithWarpers() ? analog_title_.title() : FormattedTitle::title();
 	}
 
 	int32_t getFinalValue() override {
 		if (oneWay()) {
 			return computeFinalValueForHalfPrecisionMenuItem(this->getValue());
 		}
-		return editingAnalogSound() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
+		return editingSoundWithWarpers() ? computeFinalValueForPan(this->getValue()) : PatchedParam::getFinalValue();
 	}
 
 	void readCurrentValue() override {
-		if (!editingAnalogSound()) {
+		if (!editingSoundWithWarpers()) {
 			PatchedParam::readCurrentValue();
 			return;
 		}
@@ -64,13 +64,13 @@ public:
 		if (oneWay()) {
 			return 0;
 		}
-		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+		return editingSoundWithWarpers() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
 		if (oneWay()) {
 			return kMaxMenuValue;
 		}
-		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
+		return editingSoundWithWarpers() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
@@ -80,7 +80,7 @@ public:
 			return false;
 		}
 		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
-			// A pluck's and noise's brightness; a strike has none (voice_physical.cpp's exciterFor())
+			// A pluck's and noise's brightness; a strike has none (physical_exciter_mapping.h)
 			return source.oscType != OscType::SINE;
 		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
@@ -94,7 +94,7 @@ public:
 	}
 
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
-		return editingAnalogSound() && !oneWay() ? PAN : SLIDER;
+		return editingSoundWithWarpers() && !oneWay() ? PAN : SLIDER;
 	}
 
 private:

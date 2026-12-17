@@ -30,10 +30,10 @@ public:
 	      analog_title_(l10n::String::STRING_FOR_MOD_SHAPE_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
+		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingSoundWithWarpers() ? analog_title_.title() : FormattedTitle::title();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 

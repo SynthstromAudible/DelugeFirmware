@@ -33,31 +33,31 @@ public:
 	      analog_title_(l10n::String::STRING_FOR_OSC_TIMBRE_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_TIMBRE) : PatchedParam::getName();
+		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_TIMBRE) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingSoundWithWarpers() ? analog_title_.title() : FormattedTitle::title();
 	}
 
 	int32_t getFinalValue() override {
-		return editingAnalogSound() ? computeFinalValueForPan(this->getValue())
-		                            : computeFinalValueForHalfPrecisionMenuItem(this->getValue());
+		return editingSoundWithWarpers() ? computeFinalValueForPan(this->getValue())
+		                                 : computeFinalValueForHalfPrecisionMenuItem(this->getValue());
 	}
 
 	void readCurrentValue() override {
 		const int32_t value = getControlValue();
-		this->setValue(editingAnalogSound() ? computeCurrentValueForPan(value)
-		                                    : computeCurrentValueForHalfPrecisionMenuItem(value));
+		this->setValue(editingSoundWithWarpers() ? computeCurrentValueForPan(value)
+		                                         : computeCurrentValueForHalfPrecisionMenuItem(value));
 	}
 
 	[[nodiscard]] int32_t getMinValue() const override {
-		return editingAnalogSound() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
+		return editingSoundWithWarpers() ? kMinMenuRelativeValue : PatchedParam::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
-		return editingAnalogSound() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
+		return editingSoundWithWarpers() ? kMaxMenuRelativeValue : PatchedParam::getMaxValue();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override {
-		return editingAnalogSound() ? PAN : PatchedParam::getRenderingStyle();
+		return editingSoundWithWarpers() ? PAN : PatchedParam::getRenderingStyle();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
@@ -83,7 +83,7 @@ public:
 	}
 
 	void renderInHorizontalMenu(const SlotPosition& slot) override {
-		if (editingAnalogSound()) { // a timbre, not a pulse: drawn as the bipolar value it is
+		if (editingSoundWithWarpers()) { // a timbre, not a pulse: drawn as the bipolar value it is
 			PatchedParam::renderInHorizontalMenu(slot);
 			return;
 		}

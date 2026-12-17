@@ -25,9 +25,8 @@
 /// DSP headers.
 namespace deluge::dsp::fixed::physical {
 
-/// A string's delay line: kStringLength floats, a ring, with copies of its ends past them, so a read of the few
-/// samples the taps want is one contiguous run of memory wherever it falls (string.h). The reads reach 3 samples
-/// before the ring and 7 after it; the copies are written four at a time, so their room has 4 more each side
+/// A string's delay line is a kStringLength-sample ring. The taps read up to 3 samples before and 7 after it; the
+/// four-sample copies need kStringFront and kStringBack guard samples around the ring (string.h).
 inline constexpr size_t kStringLength = 2048;
 inline constexpr size_t kStringFront = 8; ///< Room before the ring, for copies of its end
 inline constexpr size_t kStringBack = 12; ///< Room after it, for copies of its start
@@ -39,22 +38,11 @@ inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 inline constexpr size_t kMinStringPeriod = 5;
 /// From this period up, eight at once (string.h): 4.9 kHz and below
 inline constexpr size_t kMinWideStringPeriod = 9;
-/// A string struck or plucked along its length (string.h's comb_excitation()) keeps its excitation's last samples in
-/// its own line, this far ahead of where the string writes: in the stretch the string has finished with and won't
-/// write again until it gets there. Three things bound it, with a block's 128 samples (and 3 more, a vector's) written
-/// ahead at once and the taps reaching a period and 3 back:
-/// - the string mustn't write over a sample before it's read, kCombMaxDelay later: the string writes up to 7 past
-///   where it's at, so the delay is at most kCombOffset − 8;
-/// - the samples kept mustn't land where the taps are still to read: kCombOffset + period + 134 < 2048, so the comb
-///   is left off past kCombMaxPeriod (below about 35 Hz);
-/// - the middle of the string, a delay of half a period, wants 0.5 · period ≤ kCombMaxDelay: every position for
-///   periods up to 1264, the nearer the middle the more it's held back between there and kCombMaxPeriod.
-///
-/// Once the comb's left off, what it kept stays in the line until the string writes over it: up to kCombOffset + 2
-/// past where the string had got to at the end of the comb's last block (whose n samples it keeps four at a time). e
-/// samples later the taps' furthest read, a whole period + 2 back, is a lap behind that only while the whole period
-/// is under kCombClearPeriod + e, so it's held there till then (ResonatorState::since_comb): a note bent or glided
-/// below 31.4 Hz just after a strike or pluck along its string gets there up to 637 samples (14 ms) late
+/// Comb bounds, independent of the string's ring guards:
+/// - kCombMaxDelay keeps writes ahead of samples the string has yet to read.
+/// - kCombMaxPeriod keeps the copied history away from the taps' unread ring samples.
+/// - A strike position's delay is also capped at kCombMaxDelay.
+/// After the comb stops, since_comb keeps its history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
 inline constexpr uint32_t kCombMaxPeriod = 1272;
@@ -85,6 +73,8 @@ struct ExciterState {
 	uint32_t position;
 	/// The colour lowpass's last output
 	float lowpass;
+	/// Which of the eight independent random lanes supplies the next sample (exciter.h)
+	uint8_t noise_index;
 };
 
 /// What a resonator keeps between blocks. A string's samples are in its delay line, held apart (they're big)
@@ -95,14 +85,17 @@ struct ResonatorState {
 	/// A string's excitation coming back out (string.h): this much from every sample (the line's full scale 1) ...
 	float cancel;
 	float cancel_left; ///< ... for this many samples more
-	/// Its loudest sample lately (full scale 1): each block's, or the last's less a sixteenth if that's louder. Held
-	/// across blocks because a block can fall between a bright string's passes, and a low mode's peaks
+	/// Its recent peak (full scale 1): each block's loudest sample, or the last less (15/16)^(n/32) over n samples if
+	/// that's louder. Held across blocks because a block can fall between a bright string's passes, and a low mode's
+	/// peaks
 	float level;
 	/// Its loudest level while it was being excited, since it was last struck: it's quiet relative to this
 	float struck;
 	/// Its level fell far enough below how loud it was struck, with nothing coming in: it's skipped until it's
 	/// excited again
 	bool quiet;
+	/// True only while the whole string line is zeroed and no string sample has been written to it
+	bool line_fresh;
 	/// A string's comb (string.h's comb_excitation()) has kept every sample of its excitation since it last cleared
 	/// what came before. Unset whenever a block goes by without the comb, so the next one starts from silence
 	bool comb_primed;
@@ -116,10 +109,48 @@ struct ResonatorState {
 	uint32_t since_comb;
 };
 
+/// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.
+struct CoefficientCache {
+	enum class Kind : uint8_t { NONE, STRING, MODAL };
+
+	struct String {
+		float period_input;
+		float damping;
+		float tone;
+		float taps[4];
+		uint32_t period;
+		float period_samples;
+	};
+
+	struct Modal {
+		uint32_t increment;
+		float damping;
+		float structure;
+		float position;
+		float bandwidth;
+		uint8_t family;
+		bool recurrence_valid;
+		bool weights_valid;
+		alignas(16) float a1[kNumModes];
+		alignas(16) float minus_a2[kNumModes];
+		alignas(16) float b[kNumModes];
+	};
+
+	union Payload {
+		String string;
+		Modal modal;
+		constexpr Payload() : string{} {}
+	};
+
+	Kind kind = Kind::NONE;
+	Payload payload{};
+};
+
 /// A source: an exciter and the resonator it drives
 struct SourceState {
 	ExciterState exciter;
 	ResonatorState resonator;
+	CoefficientCache coefficients;
 
 	/// A source about to sound for the first time. @p seed keeps sources' noise apart
 	static constexpr SourceState starting(uint32_t seed) {
@@ -128,6 +159,7 @@ struct SourceState {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
 		state.resonator.quiet = true;
+		state.resonator.line_fresh = true;
 		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
 		return state;
 	}

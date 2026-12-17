@@ -17,21 +17,21 @@
 #pragma once
 
 #include "dsp/fixed/osc/analog/part.h"
-#include "model/voice/virtual_analog_controls.h"
+#include "model/voice/paired_source_controls.h"
 #include <argon.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
 /// @file
-/// @brief A virtual analog voice's params into the engine's setups for a block, four at a time.
+/// @brief Paired sources' params converted into engine setups for a block, four at a time.
 ///
 /// Every voice does this every block for all four units, so it's written as a few vectors with no branches on what's
 /// in use: a param's final values for both units of a kind sit side by side (PatchedParam's order), so they load,
 /// convert, scale and store as one. Reading only what was in use, a float at a time, cost several times as much as
 /// reading everything this way. Apart from the voice so that it can be checked on its own
 /// (tests/spec/va_glue_spec.cpp).
-namespace virtual_analog_setup {
+namespace paired_source_setup {
 using deluge::dsp::fixed::analog::BlockParams;
 using deluge::dsp::fixed::analog::OscillatorSetup;
 using deluge::dsp::fixed::analog::WarperSetup;
@@ -68,6 +68,49 @@ struct ParamRows {
 	const int32_t* warperTimbres; ///< Modulator 1's pulse width, modulator 2's
 };
 
+struct ParamValues {
+	Argon<float> oscillators;
+	Argon<float> shapes;
+	Argon<float> warpers;
+};
+
+struct PairedSourceParams {
+	float timbre;
+	float colour;
+	float shape;
+};
+
+struct PairedSourceEndpoints {
+	std::array<PairedSourceParams, 2> oscillators;
+	std::array<PairedSourceParams, 2> warpers;
+};
+
+/// Convert each final parameter row once, in vectors shared by virtual-analog ramps and physical endpoints.
+[[gnu::always_inline]] inline ParamValues convertParamRows(const ParamRows& values, const PairedSourceBlock& block) {
+	const Argon<float> oscillators = Argon<int32_t>::Load(values.oscillators).ConvertTo<float, 30>();
+	const Argon<float> shapes =
+	    (Argon<int32_t>::Load(values.shapes).ConvertTo<float>() * Argon<float>::Load(block.shapeScales.data()))
+	        .Min(Argon<float>{1.f});
+	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
+	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
+	const Argon<float> warpers = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
+	return {.oscillators = oscillators, .shapes = shapes, .warpers = warpers};
+}
+
+/// Physical sources only use the current parameters, not their ramps across the block.
+[[gnu::always_inline]] inline PairedSourceEndpoints sourceEndpoints(const ParamRows& values,
+                                                                    const PairedSourceBlock& block) {
+	ParamValues converted = convertParamRows(values, block);
+	PairedSourceEndpoints result{};
+	result.oscillators[0] = {converted.oscillators.GetLane<0>(), converted.oscillators.GetLane<2>(),
+	                         converted.shapes.GetLane<2>()};
+	result.oscillators[1] = {converted.oscillators.GetLane<1>(), converted.oscillators.GetLane<3>(),
+	                         converted.shapes.GetLane<3>()};
+	result.warpers[0] = {converted.warpers.GetLane<0>(), converted.warpers.GetLane<2>(), converted.shapes.GetLane<0>()};
+	result.warpers[1] = {converted.warpers.GetLane<1>(), converted.warpers.GetLane<3>(), converted.shapes.GetLane<1>()};
+	return result;
+}
+
 /// @p pairs, two ramps as (start, end, start, end), into @p first and @p second
 [[gnu::always_inline]] inline void storeRamps(Argon<float> pairs, BlockParams::Ramp& first, BlockParams::Ramp& second) {
 	pairs.GetLow().StoreTo(&first.start);
@@ -80,8 +123,8 @@ struct ParamRows {
 ///
 /// All of them, whatever's in use: a unit that comes into use then ramps from what its params were the block before,
 /// with nothing to keep about which were read when.
-[[gnu::always_inline]] inline void rampParams(const ParamRows& values, const VirtualAnalogBlock& block,
-                                              VirtualAnalogControls& last, bool first,
+[[gnu::always_inline]] inline void rampParams(const ParamRows& values, const PairedSourceBlock& block,
+                                              PairedSourceControls& last, bool first,
                                               std::array<OscillatorSetup, 2>& oscillators,
                                               std::array<WarperSetup, 2>& warpers) {
 	// Each row as (unit 1's start, its end, unit 2's start, its end) for the row's first param, and the same for its
@@ -92,30 +135,16 @@ struct ParamRows {
 		return from.ZipWith(now);
 	};
 
-	// Pulse width's and wave index's final values are hybrid params', ±2^30 at their menus' ends. In this mode their
-	// menus are the bipolar timbre and colour (osc::PulseWidth, osc::source::WaveIndex), so −1 to 1 with 0 in the
-	// middle: where a pulse width or wave index of 0, the usual, lands. (A sine's colour menu is the upper half, so 0
-	// to 1: SineCore takes what's below as 0)
-	const Argon<float> oscillatorsNow = Argon<int32_t>::Load(values.oscillators).ConvertTo<float, 30>();
-	const auto oscillatorRamps = ramps(last.oscillators, oscillatorsNow);
+	const ParamValues current = convertParamRows(values, block);
+	const auto oscillatorRamps = ramps(last.oscillators, current.oscillators);
 	storeRamps(oscillatorRamps[0], oscillators[0].params.timbre, oscillators[1].params.timbre);
 	storeRamps(oscillatorRamps[1], oscillators[0].params.colour, oscillators[1].params.colour);
 
-	// A shape goes 0 to 1 across its menu, and no further however it's patched (the block's scales have 0 for an
-	// oscillator whose core doesn't use its shape)
-	const Argon<float> shapesNow =
-	    (Argon<int32_t>::Load(values.shapes).ConvertTo<float>() * Argon<float>::Load(block.shapeScales.data()))
-	        .Min(Argon<float>{1.f});
-	const auto shapeRamps = ramps(last.shapes, shapesNow);
+	const auto shapeRamps = ramps(last.shapes, current.shapes);
 	storeRamps(shapeRamps[0], warpers[0].params.shape, warpers[1].params.shape);
 	storeRamps(shapeRamps[1], oscillators[0].params.shape, oscillators[1].params.shape);
 
-	// A warper's ratio is its ratio setting times its pitch's patching (a factor, 2^24 for none), and its colour its
-	// level (warperLevelScale()). Both are in the block's scales
-	const Argon<int32_t> warperValues{ArgonHalf<int32_t>::Load(values.warperPitches),
-	                                  ArgonHalf<int32_t>::Load(values.warperLevels)};
-	const Argon<float> warpersNow = warperValues.ConvertTo<float>() * Argon<float>::Load(block.warperScales.data());
-	const auto warperRamps = ramps(last.warpers, warpersNow);
+	const auto warperRamps = ramps(last.warpers, current.warpers);
 	storeRamps(warperRamps[0], warpers[0].ratio, warpers[1].ratio);
 	storeRamps(warperRamps[1], warpers[0].params.colour, warpers[1].params.colour);
 
@@ -133,13 +162,21 @@ struct ParamRows {
 /// Both oscillators' gains for a block into @p oscillators, ramped from the sources' amplitudes at its start (@p from)
 /// to those at its end (@p to). An amplitude is the gain the engine mixes at doubled: a wave at full scale (±1) comes
 /// out at half the amplitude, the level the subtractive mode's saw has
-[[gnu::always_inline]] inline void rampGains(const int32_t* from, const int32_t* to,
-                                             std::array<OscillatorSetup, 2>& oscillators) {
+[[gnu::always_inline]] inline std::array<BlockParams::Ramp, 2> sourceGainRamps(const int32_t* from, const int32_t* to) {
 	// Halved as they're converted (one fraction bit): source 1's start, source 2's, source 1's end, source 2's
 	const Argon<float> gains =
 	    Argon<int32_t>{ArgonHalf<int32_t>::Load(from), ArgonHalf<int32_t>::Load(to)}.ConvertTo<float, 1>();
 	const Argon<float> ends{gains.GetHigh(), gains.GetLow()}; // each end in its start's lane
-	storeRamps(gains.ZipWith(ends)[0], oscillators[0].gain, oscillators[1].gain);
+	std::array<BlockParams::Ramp, 2> result{};
+	storeRamps(gains.ZipWith(ends)[0], result[0], result[1]);
+	return result;
 }
 
-} // namespace virtual_analog_setup
+[[gnu::always_inline]] inline void rampGains(const int32_t* from, const int32_t* to,
+                                             std::array<OscillatorSetup, 2>& oscillators) {
+	const auto gains = sourceGainRamps(from, to);
+	oscillators[0].gain = gains[0];
+	oscillators[1].gain = gains[1];
+}
+
+} // namespace paired_source_setup

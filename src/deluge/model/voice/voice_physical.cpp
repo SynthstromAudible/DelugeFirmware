@@ -17,7 +17,7 @@
 
 /// @file
 /// @brief SynthMode::PHYSICAL's voice glue: the physical engine (src/dsp/fixed/osc/physical) driven from the same
-/// params as the complex mode's (voice_virtual_analog.cpp), ramped by the same code (virtual_analog_setup.h), so its
+/// params as the complex mode's (voice_virtual_analog.cpp), converted by paired_source_setup, so its
 /// menus take the same names: each source is an exciter, on the oscillator type pad, driving a resonator, on the
 /// modulator's warp type.
 ///
@@ -39,7 +39,8 @@
 #include "dsp/core/buffer_view.h"
 #include "dsp/fixed/osc/physical/part.h"
 #include "dsp/stereo_pan.h"
-#include "model/voice/virtual_analog_setup.h"
+#include "model/voice/paired_source_setup.h"
+#include "model/voice/physical_exciter_mapping.h"
 #include "model/voice/voice.h"
 #include "processing/sound/sound.h"
 #include <cstring>
@@ -51,19 +52,17 @@ namespace params = deluge::modulation::params;
 // Named rather than anonymous, in case this file joins a unity build
 namespace physical_internal {
 using namespace deluge::dsp::fixed::physical;
-using namespace virtual_analog_setup;
+using namespace paired_source_setup;
 
 /// The exciter an osc type plays as (the osc type menu only offers these three in this mode)
-Exciter exciterFor(OscType type) {
-	switch (type) {
-	case OscType::SINE:
-		return Exciter::STRIKE;
-	case OscType::SQUARE:
-	case OscType::ANALOG_SQUARE:
-		return Exciter::NOISE;
-	default:
-		return Exciter::PLUCK;
-	}
+constexpr Exciter exciterFor(OscType type) {
+	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::PLUCK)
+	              == static_cast<uint8_t>(Exciter::PLUCK));
+	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::STRIKE)
+	              == static_cast<uint8_t>(Exciter::STRIKE));
+	static_assert(static_cast<uint8_t>(deluge::model::voice::PhysicalExciterKind::NOISE)
+	              == static_cast<uint8_t>(Exciter::NOISE));
+	return static_cast<Exciter>(deluge::model::voice::physicalExciterFor(type));
 }
 
 /// The resonator a warp type plays as: the complex mode's are off here
@@ -91,9 +90,9 @@ Scratch scratch;
 
 } // namespace physical_internal
 
-VirtualAnalogBlock physicalBlock(const Sound& sound) {
+PairedSourceBlock physicalBlock(const Sound& sound) {
 	using namespace physical_internal;
-	VirtualAnalogBlock block{
+	PairedSourceBlock block{
 	    .models = {util::to_underlying(exciterFor(sound.sources[0].oscType)),
 	               util::to_underlying(exciterFor(sound.sources[1].oscType))},
 	    .warpTypes = {},
@@ -118,29 +117,27 @@ VirtualAnalogBlock physicalBlock(const Sound& sound) {
 
 void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
                            bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
-                           const int32_t* amplitudesAtEnd, bool firstRender) {
+                           const int32_t* amplitudesAtEnd) {
 	using namespace physical_internal;
-	const VirtualAnalogBlock& block = sound.analogBlock; // set up once for all the sound's voices (physicalBlock())
+	const PairedSourceBlock& block = sound.pairedSourceBlock; // set up once for all voices (physicalBlock())
 
-	// What's the same for every unison part, as the complex mode works it out: each unit's params, ramped across
-	// the block, and each exciter's gain
-	std::array<deluge::dsp::fixed::analog::OscillatorSetup, 2> oscillators;
-	std::array<deluge::dsp::fixed::analog::WarperSetup, 2> warpers;
-	rampParams({.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
-	            .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
-	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
-	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]},
-	           block, virtualAnalogLastTime, firstRender, oscillators, warpers);
-	rampGains(amplitudes, amplitudesAtEnd, oscillators);
+	const ParamRows rows{.oscillators = &paramFinalValues[params::LOCAL_OSC_A_PHASE_WIDTH],
+	                     .shapes = &paramFinalValues[params::LOCAL_MODULATOR_0_FEEDBACK],
+	                     .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
+	                     .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME]};
+	const PairedSourceEndpoints endpoints = sourceEndpoints(rows, block);
+	const auto gains = sourceGainRamps(amplitudes, amplitudesAtEnd);
 	std::array<SourceSetup, kNumSources> setups;
 	for (int32_t s = 0; s < kNumSources; s++) {
+		const PairedSourceParams& exciter = endpoints.oscillators[s];
+		const PairedSourceParams& resonator = endpoints.warpers[s];
 		setups[s] = {
 		    .exciter = static_cast<Exciter>(block.models[s]),
 		    .resonator = static_cast<Resonator>(block.warpTypes[0][s]),
 		    .increment = 0,
-		    .exciter_params = oscillators[s].params,
-		    .resonator_params = warpers[s].params,
-		    .gain = oscillators[s].gain,
+		    .exciter_params = {exciter.timbre, exciter.colour, exciter.shape},
+		    .resonator_params = {resonator.timbre, resonator.colour, resonator.shape},
+		    .gain = gains[s],
 		    .state = nullptr,
 		    .line = nullptr,
 		};
@@ -154,8 +151,8 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 	using deluge::dsp::fixed::physical::Output;
 	Output output = (stereoUnison || overwrite) ? Output::REPLACE : Output::ADD;
 
-	// Parts there wasn't the memory for are left out
-	const int32_t numParts = std::min<int32_t>(physical_.reserve(sound.numUnison), sound.numUnison);
+	// Parts there wasn't the memory for at note-on are left out
+	const int32_t numParts = std::min<int32_t>(physical_.partCount(), sound.numUnison);
 	if (numParts == 0 && overwrite && !stereoUnison) [[unlikely]] {
 		std::memset(oscBuffer, 0, numSamples * sizeof(int32_t));
 	}
@@ -164,6 +161,14 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 		VoiceUnisonPart& part = unisonParts[u];
 		for (int32_t s = 0; s < kNumSources; s++) {
 			VoiceUnisonPartSource& source = part.sources[s];
+			SourceSetup& setup = setups[s];
+			if (!source.active) {
+				setup.increment = 0;
+				setup.state = nullptr;
+				setup.line = nullptr;
+				continue;
+			}
+			physical_.selectString(u, s, setup.resonator == Resonator::STRING);
 			uint32_t increment = source.phaseIncrementStoredValue;
 			// adjustPitch() is a call, so skipped when there's nothing to adjust (as usual)
 			auto adjust = [&](int32_t adjustment) {
@@ -171,9 +176,14 @@ void Voice::renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSa
 			};
 			const bool inRange = increment < 0x80000000u && adjust(overallPitchAdjust)
 			                     && adjust(paramFinalValues[params::LOCAL_OSC_A_PITCH_ADJUST + s]);
-			SourceSetup& setup = setups[s];
-			setup.increment = inRange ? increment : 0;
-			setup.state = source.active ? &physical_.source(u, s) : nullptr;
+			if (!inRange) {
+				setup.increment = 0;
+				setup.state = nullptr;
+				setup.line = nullptr;
+				continue;
+			}
+			setup.increment = increment;
+			setup.state = &physical_.source(u, s);
 			setup.line = setup.resonator == Resonator::STRING ? physical_.line(u, s) : nullptr;
 		}
 

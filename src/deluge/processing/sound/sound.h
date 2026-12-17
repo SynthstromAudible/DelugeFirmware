@@ -21,7 +21,7 @@
 #include "model/clip/deferred_note_ons.h"
 #include "model/mod_controllable/mod_controllable_audio.h"
 #include "model/sample/sample_recorder.h"
-#include "model/voice/virtual_analog_controls.h"
+#include "model/voice/paired_source_controls.h"
 #include "model/voiced.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/envelope_curve.h"
@@ -172,8 +172,8 @@ public:
 	/// SynthMode::VIRTUAL_ANALOG: each modulator's pitch as a ratio of its target's, in hundredths (warpRatio()). 0
 	/// until it's set (older saves): then it's the modulator's transpose as a ratio
 	std::array<int32_t, kNumModulators> analogWarpRatios{0, 0};
-	/// SynthMode::VIRTUAL_ANALOG: what its voices share this block, set as it starts rendering them
-	VirtualAnalogBlock analogBlock{};
+	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: the paired-source controls shared by voices this block
+	PairedSourceBlock pairedSourceBlock{};
 
 	int32_t volumeNeutralValueForUnison{0};
 

@@ -43,7 +43,7 @@
 /// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
 ///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
 /// - Under FM a warper's level gives the same phase swing as that FM mode modulator's; under ring it's the depth, the
-///   same square law, full at the top of its menu (virtual_analog_setup::warperLevelScale()).
+///   same square law, full at the top of its menu (paired_source_setup::warperLevelScale()).
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/buffer_view.h"
@@ -51,7 +51,7 @@
 #include "dsp/fixed/osc/analog/part.h"
 #include "dsp/oscillators/basic_waves.h"
 #include "dsp/stereo_pan.h"
-#include "model/voice/virtual_analog_setup.h"
+#include "model/voice/paired_source_setup.h"
 #include "model/voice/voice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -63,7 +63,7 @@ namespace params = deluge::modulation::params;
 // Named rather than anonymous, in case this file joins a unity build
 namespace virtual_analog_internal {
 using namespace deluge::dsp::fixed::analog;
-using namespace virtual_analog_setup;
+using namespace paired_source_setup;
 
 /// The core an osc type plays as (the osc type menu only offers these three in this mode)
 Model modelFor(OscType type) {
@@ -115,10 +115,10 @@ Scratch scratch;
 
 } // namespace virtual_analog_internal
 
-VirtualAnalogBlock virtualAnalogBlock(const Sound& sound) {
+PairedSourceBlock pairedSourceBlock(const Sound& sound) {
 	using namespace virtual_analog_internal;
 	const std::array<Model, kNumSources> models{modelFor(sound.sources[0].oscType), modelFor(sound.sources[1].oscType)};
-	VirtualAnalogBlock block{
+	PairedSourceBlock block{
 	    .models = {util::to_underlying(models[0]), util::to_underlying(models[1])},
 	    .warpTypes = {},
 	    // The subtractive mode's rule for band limiting: low notes, and more of them the busier the CPU, go without.
@@ -148,7 +148,7 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
                                 bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
                                 const int32_t* amplitudesAtEnd, const bool* modulatorsActive, bool firstRender) {
 	using namespace virtual_analog_internal;
-	const VirtualAnalogBlock& block = sound.analogBlock; // set up once for all the sound's voices
+	const PairedSourceBlock& block = sound.pairedSourceBlock; // set up once for all the sound's voices
 
 	// What's the same for every unison part: each unit's params and gain, ramped across the block, and its type. The
 	// pitch, band limiting and state come per part, below
@@ -159,7 +159,7 @@ void Voice::renderVirtualAnalog(const Sound& sound, int32_t* oscBuffer, int32_t 
 	            .warperPitches = &paramFinalValues[params::LOCAL_MODULATOR_0_PITCH_ADJUST],
 	            .warperLevels = &paramFinalValues[params::LOCAL_MODULATOR_0_VOLUME],
 	            .warperTimbres = &paramFinalValues[params::LOCAL_MODULATOR_0_PHASE_WIDTH]},
-	           block, virtualAnalogLastTime, firstRender, setups, warpers);
+	           block, pairedSourceControls, firstRender, setups, warpers);
 	rampGains(amplitudes, amplitudesAtEnd, setups);
 	for (int32_t i = 0; i < 2; i++) {
 		setups[i].model = static_cast<Model>(block.models[i]);
