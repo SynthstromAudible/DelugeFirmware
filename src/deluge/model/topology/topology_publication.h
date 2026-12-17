@@ -63,6 +63,11 @@ void promote_incoming_topology(const ::Song& song) noexcept;
 /// @param song The song now current.
 void promote_incoming(const ::Song& song) noexcept;
 
+/// @brief [interaction] Retires the snapshot and table a swap moved out, if any: a publish point that adopts the swap
+///        publishes nothing new, so nothing else would.
+/// @throws The allocator's exception when there is no room on the retire list.
+void retire_swapped_out_publications();
+
 /// @brief [interaction] Retires the incoming snapshot and table: their song will not be swapped in.
 void discard_incoming() noexcept;
 
@@ -103,6 +108,12 @@ void check_topology_shadow(const ::Song& song) noexcept;
 [[nodiscard]] TopologyShadowCounts topology_shadow_counts() noexcept;
 /// @brief Swaps that found no incoming snapshot for their song.
 [[nodiscard]] uint32_t swaps_unpublished() noexcept;
+/// @brief Whether a snapshot or a table waits in the incoming slots.
+[[nodiscard]] bool incoming_held() noexcept;
+/// @brief Whether a snapshot or a table a swap moved out waits for the interaction tier to retire it.
+[[nodiscard]] bool swapped_out_held() noexcept;
+/// @brief Snapshots and tables a swap let go of unretired: the slot still held an earlier swap's.
+[[nodiscard]] uint32_t swaps_let_go() noexcept;
 /// @brief Snapshots built while the records named an output or drum twice, or missed one: never published.
 [[nodiscard]] uint32_t incomplete_publishes() noexcept;
 /// @brief The sites of the newest noted change at each mismatch seen, each once ("file:line ..."), or empty.

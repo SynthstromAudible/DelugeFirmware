@@ -158,6 +158,7 @@ void refresh_topology_if_dirty(::Song& song) {
 		// Swapped in: its records were refreshed, and its snapshot and table published, before the swap
 		refreshed_generation = incoming_generation;
 		incoming_song = nullptr;
+		model::retire_swapped_out_publications(); // the outgoing song's, which nothing below may replace
 	}
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
@@ -193,17 +194,23 @@ void publish_topology_at_operation_end(::Song& song) {
 }
 
 bool publish_incoming(::Song& song) noexcept {
+	// What an earlier publish left incoming is another song's, or this one's out of date: a swap must never promote it
+	const auto failed = [] {
+		incoming_song = nullptr;
+		model::discard_incoming();
+		return false;
+	};
 	try {
 		refresh_topology(song);
 		const uint32_t generation = model::topology_generation();
 		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
-			return false;
+			return failed();
 		}
 		incoming_song = &song;
 		incoming_generation = generation;
 		return true;
 	} catch (...) {
-		return false;
+		return failed();
 	}
 }
 

@@ -92,9 +92,19 @@ void clear_published_tracks() noexcept;
 /// @return The rows' drums; empty when the table does not hold the kit.
 [[nodiscard]] std::span<Drum* const> published_rows(const ::Song& song, const ::Kit& kit) noexcept;
 
+/// @brief [interaction] Retires the table a swap moved out, if any.
+/// @throws The allocator's exception when there is no room on the retire list.
+void retire_swapped_out_tracks();
+
 #ifdef DELUGE_HOST
 /// @brief Render reads of a kit the published table did not hold.
 [[nodiscard]] uint32_t kit_rows_missing() noexcept;
+/// @brief Whether a table waits in the incoming slot.
+[[nodiscard]] bool incoming_tracks_held() noexcept;
+/// @brief Whether a table a swap moved out waits for the interaction tier to retire it.
+[[nodiscard]] bool swapped_out_tracks_held() noexcept;
+/// @brief Tables a swap let go of unretired: the slot still held an earlier swap's.
+[[nodiscard]] uint32_t track_swaps_let_go() noexcept;
 #endif
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier

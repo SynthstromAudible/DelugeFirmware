@@ -137,6 +137,9 @@ namespace {
 
 /// The table of a song a swap is about to make current; the swap moves it into the slot.
 std::atomic<TrackTable*> g_incoming{nullptr};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_track_swaps_let_go{0};
+#endif
 /// The table a swap moved out of the slot, for the interaction tier to retire.
 std::atomic<TrackTable*> g_swapped_out{nullptr};
 
@@ -199,7 +202,28 @@ void promote_incoming_tracks(const ::Song& song) noexcept {
 	TrackTable* none = nullptr;
 	if (old != nullptr && !g_swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
 		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
+#ifdef DELUGE_HOST
+		g_track_swaps_let_go.fetch_add(1, std::memory_order_relaxed);
+#endif
 	}
+}
+
+#ifdef DELUGE_HOST
+bool incoming_tracks_held() noexcept {
+	return g_incoming.load(std::memory_order_acquire) != nullptr;
+}
+
+bool swapped_out_tracks_held() noexcept {
+	return g_swapped_out.load(std::memory_order_acquire) != nullptr;
+}
+
+uint32_t track_swaps_let_go() noexcept {
+	return g_track_swaps_let_go.load(std::memory_order_relaxed);
+}
+#endif
+
+void retire_swapped_out_tracks() {
+	retire_swapped_out();
 }
 
 bool published_tracks_name(const Drum* drum) noexcept {

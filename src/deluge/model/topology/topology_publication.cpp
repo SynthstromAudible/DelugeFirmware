@@ -65,6 +65,7 @@ std::atomic<uint32_t> incoming_gen{0};
 std::atomic<TopologySnapshot*> swapped_out{nullptr};
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_swaps_unpublished{0};
+std::atomic<uint32_t> g_swaps_let_go{0};
 #endif
 
 /// [interaction] Retires the snapshot a swap moved out, if any.
@@ -186,7 +187,15 @@ void promote_incoming_topology(const ::Song& song) noexcept {
 	TopologySnapshot* none = nullptr;
 	if (old != nullptr && !swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
 		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
+#ifdef DELUGE_HOST
+		g_swaps_let_go.fetch_add(1, std::memory_order_relaxed);
+#endif
 	}
+}
+
+void retire_swapped_out_publications() {
+	retire_swapped_out();
+	retire_swapped_out_tracks();
 }
 
 void promote_incoming(const ::Song& song) noexcept {
@@ -206,6 +215,18 @@ void discard_incoming() noexcept {
 #ifdef DELUGE_HOST
 uint32_t swaps_unpublished() noexcept {
 	return g_swaps_unpublished.load(std::memory_order_relaxed);
+}
+
+bool incoming_held() noexcept {
+	return incoming.load(std::memory_order_acquire) != nullptr || incoming_tracks_held();
+}
+
+bool swapped_out_held() noexcept {
+	return swapped_out.load(std::memory_order_acquire) != nullptr || swapped_out_tracks_held();
+}
+
+uint32_t swaps_let_go() noexcept {
+	return g_swaps_let_go.load(std::memory_order_relaxed) + track_swaps_let_go();
 }
 #endif
 
