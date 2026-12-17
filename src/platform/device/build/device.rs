@@ -78,9 +78,9 @@ fn emit_forced_link_roots() {
 ///
 /// The build dir defaults to `build/`, the tree `dbt build` configures.
 ///
-/// The archiver defaults to `arm-none-eabi-ar`, right for Debug's plain ELF objects. LTO builds
-/// must pass an LTO-aware one (`llvm-ar`, which `dbt build` sets): GNU `ar` cannot index bitcode,
-/// and the linker then silently pulls in nothing.
+/// The archiver defaults to the dbt toolchain's `llvm-ar`. `dbt build` passes the one that matches
+/// the compiler (`DELUGE_LLVM_ROOT`'s when set): an archiver that cannot read the compiler's bitcode
+/// writes an empty index, and the linker then silently pulls in nothing.
 fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
     println!("cargo:rerun-if-env-changed=DELUGE_BUILD_DIR");
     println!("cargo:rerun-if-env-changed=DELUGE_BUILD_CONFIG");
@@ -98,7 +98,7 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
             env::var_os("DBT_TOOLCHAIN_PATH")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| repo_root.to_path_buf())
-                .join("toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-ar")
+                .join("toolchain/current/atfe/bin/llvm-ar")
         });
     (build_dir, cfg, ar)
 }
@@ -189,7 +189,7 @@ fn archive_app_objects(
             .arg(&archive)
             .args(&objs)
             .status()
-            .expect("run arm-none-eabi-ar");
+            .expect("run the device archiver");
         assert!(
             status.success(),
             "archiving deluge_app objects into {name} failed"

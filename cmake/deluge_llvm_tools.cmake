@@ -1,26 +1,29 @@
-# Which LLVM tools the device build runs. DELUGE_LLVM_ROOT (an LLVM install, e.g. tools/llvm_dev.py's) replaces
-# them wholesale: with it set, every tool comes from its bin/ and from nowhere else, so a build never mixes two
-# compilers. Unset, they come from PATH.
+# Which LLVM tools the device build runs: the dbt toolchain's (Arm Toolchain for Embedded, `atfe/bin`), or, when
+# DELUGE_LLVM_ROOT names an LLVM install (e.g. tools/llvm_dev.py's), that install's. With DELUGE_LLVM_ROOT set, every
+# tool comes from its bin/ and from nowhere else, so a build never mixes two compilers.
 
-# deluge_find_llvm_tool(<var> <name>): sets <var> to the tool's path, or stops configure naming where it looked.
-function(deluge_find_llvm_tool var name)
+# deluge_find_llvm_tool(<var> <name> <toolchain bin>): sets <var> to the tool's path, or stops configure naming where it
+# looked.
+function(deluge_find_llvm_tool var name toolchain_bin)
   if(NOT "$ENV{DELUGE_LLVM_ROOT}" STREQUAL "")
     set(bin "$ENV{DELUGE_LLVM_ROOT}/bin")
-    find_program(found NAMES ${name} PATHS "${bin}" NO_DEFAULT_PATH NO_CACHE)
-    if(NOT found)
-      message(FATAL_ERROR "DELUGE_LLVM_ROOT is set, but ${bin} has no ${name}")
-    endif()
+    set(why "DELUGE_LLVM_ROOT is set, but ")
   else()
-    find_program(found NAMES ${name} NO_CACHE REQUIRED)
+    set(bin "${toolchain_bin}")
+    set(why "")
+  endif()
+  find_program(found NAMES ${name} PATHS "${bin}" NO_DEFAULT_PATH NO_CACHE)
+  if(NOT found)
+    message(FATAL_ERROR "${why}${bin} has no ${name}")
   endif()
   set(${var} "${found}" PARENT_SCOPE)
 endfunction()
 
-# deluge_report_llvm_root(): says at configure time where the LLVM tools come from and, for a deluge-dev install,
-# which upstream base and how many fix branches it carries.
-function(deluge_report_llvm_root)
+# deluge_report_llvm_root(<toolchain bin>): says at configure time where the LLVM tools come from and, for a deluge-dev
+# install, which upstream base and how many fix branches it carries.
+function(deluge_report_llvm_root toolchain_bin)
   if("$ENV{DELUGE_LLVM_ROOT}" STREQUAL "")
-    message(STATUS "LLVM tools: PATH")
+    message(STATUS "LLVM tools: ${toolchain_bin} (dbt toolchain)")
     return()
   endif()
   message(STATUS "LLVM tools: $ENV{DELUGE_LLVM_ROOT}/bin")

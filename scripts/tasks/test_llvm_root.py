@@ -2,7 +2,7 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Tests for llvm_root.py: which clang++ and llvm-ar the device build runs, and when a build tree can't be reused."""
+"""Tests for llvm_root.py: which LLVM tools the device build runs, and when a build tree can't be reused."""
 
 from __future__ import annotations
 
@@ -25,35 +25,35 @@ class Tools(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.tmp = Path(self.tmp_dir.name)
+        # The dbt toolchain's ATfE bin/, the default, and a PATH clang that must never be taken.
+        self.pack = self.tmp / "pack"
+        self.in_pack = stub(self.pack, "clang++")
         self.on_path = stub(self.tmp / "path", "clang++")
+        self.env = {"PATH": str(self.on_path.parent)}
 
     def tearDown(self):
         self.tmp_dir.cleanup()
 
-    def test_path_s_tool_without_a_root(self):
-        env = {"PATH": str(self.on_path.parent)}
-        self.assertEqual(llvm_root.llvm_tool("clang++", env), str(self.on_path))
+    def test_the_toolchain_s_tool_without_a_root(self):
+        self.assertEqual(
+            llvm_root.llvm_tool("clang++", self.pack, self.env), str(self.in_pack)
+        )
 
-    def test_the_root_s_tool_over_path_s(self):
+    def test_the_root_s_tool_over_the_toolchain_s(self):
         mine = stub(self.tmp / "llvm" / "bin", "clang++")
-        env = {
-            "PATH": str(self.on_path.parent),
-            "DELUGE_LLVM_ROOT": str(self.tmp / "llvm"),
-        }
-        self.assertEqual(llvm_root.llvm_tool("clang++", env), str(mine))
+        env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "llvm")}
+        self.assertEqual(llvm_root.llvm_tool("clang++", self.pack, env), str(mine))
 
     def test_a_root_without_the_tool_is_an_error_naming_it(self):
-        env = {
-            "PATH": str(self.on_path.parent),
-            "DELUGE_LLVM_ROOT": str(self.tmp / "none"),
-        }
+        env = {**self.env, "DELUGE_LLVM_ROOT": str(self.tmp / "none")}
         with self.assertRaises(SystemExit) as caught:
-            llvm_root.llvm_tool("llvm-ar", env)
+            llvm_root.llvm_tool("llvm-ar", self.pack, env)
         self.assertIn(str(self.tmp / "none" / "bin" / "llvm-ar"), str(caught.exception))
 
-    def test_a_tool_missing_from_path_is_an_error(self):
-        with self.assertRaises(SystemExit):
-            llvm_root.llvm_tool("llvm-ar", {"PATH": str(self.on_path.parent)})
+    def test_a_tool_missing_from_the_toolchain_is_an_error_naming_it(self):
+        with self.assertRaises(SystemExit) as caught:
+            llvm_root.llvm_tool("llvm-ar", self.pack, self.env)
+        self.assertIn(str(self.pack / "llvm-ar"), str(caught.exception))
 
 
 class TreeReuse(unittest.TestCase):

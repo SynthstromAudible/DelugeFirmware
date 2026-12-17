@@ -2,7 +2,7 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Which LLVM tools the device build runs: DELUGE_LLVM_ROOT's install when that is set, else PATH's.
+"""Which LLVM tools the device build runs: DELUGE_LLVM_ROOT's install when that is set, else the dbt toolchain's.
 
 The Python half of cmake/deluge_llvm_tools.cmake: the cargo/lld link and the device shim must use the compiler that
 built the C++ objects, so both halves resolve tools the same way.
@@ -11,26 +11,24 @@ built the C++ objects, so both halves resolve tools the same way.
 from __future__ import annotations
 
 import os
-import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
 ENV = "DELUGE_LLVM_ROOT"
 
 
-def llvm_tool(name: str, env: Mapping[str, str] | None = None) -> str:
-    """The absolute path of the LLVM tool `name`; exits with a message when it isn't there."""
+def llvm_tool(
+    name: str, toolchain_bin: Path, env: Mapping[str, str] | None = None
+) -> str:
+    """The absolute path of the LLVM tool `name`, from DELUGE_LLVM_ROOT's bin/ when that is set, else from
+    `toolchain_bin` (the dbt toolchain's atfe/bin); exits with a message when it isn't there."""
     env = os.environ if env is None else env
     root = env.get(ENV)
-    if root:
-        path = Path(root) / "bin" / name
-        if not (path.is_file() and os.access(path, os.X_OK)):
-            raise SystemExit(f"{ENV} is set, but {path} is not an executable")
-        return str(path)
-    found = shutil.which(name, path=env.get("PATH"))
-    if found is None:
-        raise SystemExit(f"{name} not found on PATH (or set {ENV} to an LLVM install)")
-    return found
+    path = Path(root) / "bin" / name if root else Path(toolchain_bin) / name
+    if not (path.is_file() and os.access(path, os.X_OK)):
+        why = f"{ENV} is set, but " if root else ""
+        raise SystemExit(f"{why}{path} is not an executable")
+    return str(path)
 
 
 def tree_compiler_mismatch(build_dir: str | Path, clangxx: str) -> str | None:
