@@ -43,7 +43,9 @@ The gate reports a file whose includes break the order, and `--fix` moves them. 
 
     scripts/check_includes.py --fix path/to/file.cpp
 
-edits the file and formats it with the clang-format hook. `--fix` with no files fixes the whole tree; `--no-remove`
+edits the file and formats it with the clang-format hook. A removal the file does not compile without (include-cleaner
+misses an enumerator of an opaquely declared enum, a conversion to a forward-declared base, a type named through a
+template's alias) stays, marked keep with the compiler's error as its reason. `--fix` with no files fixes the whole tree; `--no-remove`
 only inserts.
 
 ## Pragmas

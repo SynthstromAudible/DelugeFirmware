@@ -387,6 +387,30 @@ class RealEngine(unittest.TestCase):
                 en.judge(root, "src/a.cpp", e, ("vector",), "c++").removals, ()
             )
 
+    def test_syntax_errors_compiles_a_text_as_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src" / "b.h").write_text("struct B { int x; };\n")
+            e = {
+                "directory": d,
+                "file": str(root / "src" / "a.cpp"),
+                "arguments": [
+                    "clang++",
+                    "-std=c++23",
+                    "-MD",
+                    "-c",
+                    str(root / "src" / "a.cpp"),
+                ],
+            }
+            good = b'#include "b.h"\nint f(B b) { return b.x; }\n'
+            bad = b"struct B;\nint f(B& b) { return b.x; }\n"
+            self.assertEqual(en.syntax_errors(root, "src/a.cpp", e, "c++", good), ())
+            errors = en.syntax_errors(root, "src/a.cpp", e, "c++", bad)
+            self.assertEqual(len(errors), 1)
+            self.assertIn("incomplete type", errors[0])
+            self.assertEqual(sorted(p.name for p in root.rglob("*.d")), [])
+
     def test_resolves_a_standard_header_and_refuses_a_missing_one(self):
         e = {
             "directory": "/",
@@ -529,6 +553,52 @@ class Editing(unittest.TestCase):
     def test_a_removal_whose_text_moved_is_refused(self):
         with self.assertRaises(ValueError):
             ed.apply(TEXT, (en.Removal('#include "zzz.h"', 15, 15),), ())
+
+
+class Settling(unittest.TestCase):
+    """Removals the file does not compile without go back, each kept with the error it caused."""
+
+    ORIGINAL = b'#include "a.h"\n#include "b.h"\n#include "c.h"\n\nint x;\n'
+    A = en.Removal('#include "a.h"', 0, 15)
+    B = en.Removal('#include "b.h"', 15, 15)
+    C = en.Removal('#include "c.h"', 30, 15)
+
+    @staticmethod
+    def needs_b(text: bytes) -> dict[str, tuple[str, ...]]:
+        """device fails without b.h; host compiles either way."""
+        ok = b'"b.h"' in text
+        return {
+            "device": ()
+            if ok
+            else (
+                "x.cpp:5:1: error: incomplete type 'B' named in nested name specifier",
+            ),
+            "host": (),
+        }
+
+    def test_a_file_that_still_compiles_keeps_every_removal(self):
+        out, kept = ed.settle(self.ORIGINAL, (self.A, self.C), (), self.needs_b)
+        self.assertEqual(out, b'#include "b.h"\n\nint x;\n')
+        self.assertEqual(kept, [])
+
+    def test_a_removal_it_does_not_compile_without_is_kept_with_its_error(self):
+        out, kept = ed.settle(self.ORIGINAL, (self.A, self.B, self.C), (), self.needs_b)
+        self.assertEqual(
+            out,
+            b"#include \"b.h\" // IWYU pragma: keep \xe2\x80\x94 device: incomplete type 'B' named in nested name "
+            b"specifier\n\nint x;\n",
+        )
+        self.assertEqual([r.line for r, _ in kept], ['#include "b.h"'])
+
+    def test_a_config_that_failed_before_does_not_count(self):
+        def always_broken(text: bytes) -> dict[str, tuple[str, ...]]:
+            return {"device": ("x.cpp:1:1: error: something else",)}
+
+        out, kept = ed.settle(
+            self.ORIGINAL, (self.A, self.B, self.C), (), always_broken
+        )
+        self.assertEqual(out, b"\nint x;\n")
+        self.assertEqual(kept, [])
 
 
 class Reaching(RepoCase):
@@ -691,6 +761,31 @@ class Driving(RepoCase):
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class FixingAFile(RepoCase):
+    def test_a_removal_a_config_needs_is_kept_and_the_rest_go(self):
+        self.repo.plant("src/lib/a.cpp", '#include "b.h"\n#include "c.h"\nint x;\n')
+
+        def errors(repo, rel, e, language, text):
+            return (
+                () if b'"b.h"' in text else ("a.cpp:3:1: error: unknown type name 'B'",)
+            )
+
+        kept = ci.fix_file(
+            self.repo.root,
+            "src/lib/a.cpp",
+            (en.Removal('#include "b.h"', 0, 15), en.Removal('#include "c.h"', 15, 15)),
+            (),
+            "c++",
+            [("device", {})],
+            errors=errors,
+        )
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(
+            (self.repo.root / "src/lib/a.cpp").read_text(),
+            "#include \"b.h\" // IWYU pragma: keep — device: unknown type name 'B'\nint x;\n",
+        )
 
 
 class Ordering(unittest.TestCase):

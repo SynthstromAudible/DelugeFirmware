@@ -7,7 +7,9 @@ then formats what changed with the pinned clang-format hook."""
 
 from __future__ import annotations
 
+import re
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 from includes_engine import Insertion, Removal
@@ -47,3 +49,60 @@ def format_files(repo: Path, rel_paths: list[str]) -> None:
     # 1 means the hook rewrote files, which is what was asked.
     if result.returncode not in (0, 1):
         raise RuntimeError(f"clang-format hook failed:\n{result.stdout}{result.stderr}")
+
+
+# A compiler diagnostic's location and check name, around its message.
+DIAGNOSTIC = re.compile(r"^.*?:\d+:\d+: (?:fatal )?error: (.*?)(?: \[[\w.-]+\])?$")
+REASON_LIMIT = 110
+
+
+def _reason(config: str, error: str) -> str:
+    match = DIAGNOSTIC.match(error)
+    message = (match.group(1) if match else error).strip()
+    reason = f"{config}: {message}"
+    return reason if len(reason) <= REASON_LIMIT else reason[: REASON_LIMIT - 1] + "…"
+
+
+def settle(
+    original: bytes,
+    remove: tuple[Removal, ...],
+    insert: tuple[Insertion, ...],
+    errors_of: Callable[[bytes], dict[str, tuple[str, ...]]],
+) -> tuple[bytes, list[tuple[Removal, str]]]:
+    """@p original with @p remove and @p insert applied, except the removals it does not compile without: include-cleaner
+    misses some uses (an enumerator of an opaquely declared enum, a conversion to a forward-declared base), and the
+    compiler does not. @p errors_of gives a text's errors under each config that judges the file; a config whose errors
+    @p original already had does not count. Each removal is tried in turn on top of the ones that held; one that breaks a
+    config stays, marked keep with the error it caused. Returns the text and the removals kept, with their reasons."""
+    out = apply(original, remove, insert)
+    if not remove:
+        return out, []
+    before = errors_of(original)
+
+    def broken(text: bytes) -> tuple[str, str] | None:
+        return next(
+            (
+                (config, errors[0])
+                for config, errors in errors_of(text).items()
+                if errors and not before.get(config)
+            ),
+            None,
+        )
+
+    if broken(out) is None:
+        return out, []
+    removed: list[Removal] = []
+    kept: list[tuple[Removal, str]] = []
+    for r in remove:
+        failure = broken(apply(original, (*removed, r), insert))
+        if failure is None:
+            removed.append(r)
+        else:
+            kept.append((r, _reason(*failure)))
+    text = apply(original, tuple(removed), insert).decode()
+    for r, reason in kept:
+        include = r.line.split("//", 1)[0].rstrip()
+        text = text.replace(
+            r.line + "\n", f"{include} // IWYU pragma: keep — {reason}\n", 1
+        )
+    return text.encode(), kept

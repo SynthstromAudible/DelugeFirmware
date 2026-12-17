@@ -46,6 +46,61 @@ REPO = Path(__file__).resolve().parent.parent
 COMPILER_DEFAULTS = {"CC": "clang", "CXX": "clang++"}
 
 
+def judging_entries(
+    repo: Path,
+    layers: check_layers.Config,
+    cfg: includes_scope.IncludesConfig,
+    entries: dict[str, list[dict]],
+    rel_path: str,
+    includers: dict[str, set[str]] | None = None,
+) -> tuple[str, list[tuple[str, dict]], bool]:
+    """@p rel_path's language, each config that judges it with the entry it is compiled with, and, for a header,
+    whether any config uses it at all."""
+    header = includes_scope.is_header(rel_path)
+    c = includes_scope.is_c(cfg, rel_path, includers)
+    judging: list[tuple[str, dict]] = []
+    entered = False
+    for build in cfg.configs:
+        config_entries = entries.get(build.name) or []
+        if not config_entries:
+            continue
+        if header:
+            e = includes_scope.header_entry(
+                config_entries, layers, repo, rel_path, c=c, includers=includers
+            )
+            if e is not None:
+                entered = True
+        else:
+            e = includes_scope.source_entry(config_entries, layers, repo, rel_path)
+        if e is not None:
+            judging.append((build.name, e))
+    return ("c" if c else "c++"), judging, entered
+
+
+def fix_file(
+    repo: Path,
+    rel_path: str,
+    remove: tuple[includes_engine.Removal, ...],
+    insert: tuple[includes_engine.Insertion, ...],
+    language: str,
+    judging: list[tuple[str, dict]],
+    errors=includes_engine.syntax_errors,
+) -> list[tuple[includes_engine.Removal, str]]:
+    """Applies @p rel_path's edits, keeping (with the error it caused) each removal a judging config does not compile
+    without; returns the removals kept."""
+    path = repo / rel_path
+    text, kept = includes_edit.settle(
+        path.read_bytes(),
+        remove,
+        insert,
+        lambda candidate: {
+            name: errors(repo, rel_path, e, language, candidate) for name, e in judging
+        },
+    )
+    path.write_bytes(text)
+    return kept
+
+
 def judge_file(
     repo: Path,
     layers: check_layers.Config,
@@ -59,36 +114,22 @@ def judge_file(
     """@p rel_path's combined outcome across the configs that judge it, and its own findings: a source no config
     builds, a source with compiler errors, a header that compiles standalone under no config."""
     header = includes_scope.is_header(rel_path)
-    c = includes_scope.is_c(cfg, rel_path, includers)
-    language = "c" if c else "c++"
+    language, judging, entered = judging_entries(
+        repo, layers, cfg, entries, rel_path, includers
+    )
     judged: dict[str, includes_engine.Judgement] = {}
     used: dict[str, dict] = {}
     findings: list[str] = []
-    entered = False
-    for build in cfg.configs:
-        config_entries = entries.get(build.name) or []
-        if not config_entries:
-            continue
-        if header:
-            e = includes_scope.header_entry(
-                config_entries, layers, repo, rel_path, c=c, includers=includers
-            )
-            if e is None:
-                continue
-            entered = True
-        else:
-            e = includes_scope.source_entry(config_entries, layers, repo, rel_path)
-            if e is None:
-                continue
+    for name, e in judging:
         verdict = judge(repo, rel_path, e, cfg.ignore_headers, language)
         if verdict.errors:
             if not header:
                 findings += [
-                    f"{rel_path} ({build.name}): {error}" for error in verdict.errors
+                    f"{rel_path} ({name}): {error}" for error in verdict.errors
                 ]
             continue
-        judged[build.name] = verdict
-        used[build.name] = e
+        judged[name] = verdict
+        used[name] = e
     if not judged and not findings:
         findings.append(
             (
@@ -209,22 +250,35 @@ def main(argv: list[str] | None = None) -> int:
         results = list(pool.map(one, files))
 
     edited: list[str] = []
+    to_fix: list[tuple[str, includes_rules.Outcome, tuple]] = []
     for rel, outcome, own in results:
         findings += own
         findings += [f"{rel}: {message}" for message in outcome.hand]
         remove = () if options.no_remove else outcome.remove
         if options.fix and (remove or outcome.insert):
-            path = REPO / rel
-            path.write_bytes(
-                includes_edit.apply(path.read_bytes(), remove, outcome.insert)
-            )
-            edited.append(rel)
+            to_fix.append((rel, outcome, remove))
             continue
         findings += [f"{rel}: -{r.line}" for r in remove]
         findings += [
             f"{rel}: +{i.header} ({', '.join(outcome.wanted_by[i.header])})"
             for i in outcome.insert
         ]
+
+    def fix_one(item) -> tuple[str, int]:
+        rel, outcome, remove = item
+        language, judging, _ = judging_entries(REPO, layers, cfg, entries, rel, graph)
+        kept = fix_file(REPO, rel, remove, outcome.insert, language, judging)
+        return rel, len(kept)
+
+    with ThreadPoolExecutor(max_workers=options.jobs) as pool:
+        fixed = list(pool.map(fix_one, to_fix))
+    edited += [rel for rel, _ in fixed]
+    kept_total = sum(n for _, n in fixed)
+    if kept_total:
+        print(
+            f"check_includes: kept {kept_total} removal(s) the compiler needs, each marked keep with its error",
+            file=sys.stderr,
+        )
     for rel in files:
         path = REPO / rel
         text = path.read_text(errors="replace")

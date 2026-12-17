@@ -199,3 +199,40 @@ def resolves(entry: dict, including: Path, header: str, language: str) -> bool:
         header,
         language,
     )
+
+
+# Flags that would write a dependency file beside the build's own.
+DEPENDENCY_FLAGS = frozenset({"-MD", "-MMD"})
+
+
+def syntax_errors(
+    repo: Path, rel_path: str, entry: dict, language: str, text: bytes
+) -> tuple[str, ...]:
+    """The errors of @p text compiled, syntax only, as @p rel_path under @p entry's flags (a header standalone)."""
+    flags = [
+        f
+        for f in for_language(compile_args(entry), language)
+        if f not in DEPENDENCY_FLAGS
+    ]
+    kind = f"{language}-header" if is_header(rel_path) else language
+    result = subprocess.run(
+        [
+            _compiler(entry),
+            *flags,
+            "-fsyntax-only",
+            "-x",
+            kind,
+            "-iquote",
+            str((repo / rel_path).parent),
+            "-",
+        ],
+        input=text,
+        cwd=entry["directory"],
+        capture_output=True,
+        check=False,
+    )
+    return tuple(
+        line
+        for line in result.stderr.decode(errors="replace").splitlines()
+        if ": error: " in line or ": fatal error: " in line
+    )
