@@ -289,8 +289,17 @@ fn emit_runtime_link_args() {
     let runtimes = env::var("DELUGE_RUNTIMES").unwrap_or_else(|_| "gnu".into());
     let libs: &[&str] = match runtimes.as_str() {
         "gnu" => &["-lstdc++", "-lsupc++", "-lc", "-lm", "-lgcc", "-lnosys"],
-        other => panic!("DELUGE_RUNTIMES={other} is not wired (gnu is)"),
+        "llvm" => &[
+            "-lc++",
+            "-lc++abi",
+            "-lunwind",
+            "-lc",
+            "-lm",
+            "-lclang_rt.builtins",
+        ],
+        other => panic!("DELUGE_RUNTIMES is '{other}': it must be gnu or llvm"),
     };
+    println!("cargo::rustc-cfg=deluge_runtimes=\"{runtimes}\"");
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     for l in libs {
         println!("cargo:rustc-link-arg={l}");

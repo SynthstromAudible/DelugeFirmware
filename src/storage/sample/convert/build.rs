@@ -451,8 +451,18 @@ fn device_runtimes() -> String {
 fn default_device_flags(toolchain: &Path, runtimes: &str) -> Vec<String> {
     match runtimes {
         "gnu" => gnu_device_flags(&toolchain.join("arm-none-eabi-gcc")),
-        other => panic!("DELUGE_RUNTIMES={other} is not wired (gnu is)"),
+        "llvm" => llvm_device_flags(&toolchain.join("llvm-runtimes")),
+        other => panic!("DELUGE_RUNTIMES is '{other}': it must be gnu or llvm"),
     }
+}
+
+/// `ARM_ARCH_FLAGS` plus the toolchain's `llvm-runtimes` sysroot: picolibc and libc++, built for
+/// these flags and installed flat.
+fn llvm_device_flags(sysroot: &Path) -> Vec<String> {
+    let mut flags: Vec<String> = ARM_ARCH_FLAGS.iter().map(|s| s.to_string()).collect();
+    flags.push("-stdlib=libc++".into());
+    flags.push(format!("--sysroot={}", sysroot.display()));
+    flags
 }
 
 /// `ARM_ARCH_FLAGS` plus the GCC sysroot under `gcc`: newlib and libstdc++, with the multilib's

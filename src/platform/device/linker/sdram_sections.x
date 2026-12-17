@@ -102,10 +102,18 @@ SECTIONS {
         *libdeluge_app_gui.a:*(.text .text.*)
         /* The UI's strings code (gui/l10n), a library of its own, built without LTO for the same reason. */
         *libdeluge_l10n.a:*(.text .text.*)
-        /* libstdc++'s float to text and back (Ryu's and fast_float's tables among them, ~150 KB), which only
-         * the settings and project documents' load and save reach, through the schema walk's real scalars. */
+        /* The C++ library's float to text and back (Ryu's and fast_float's or llvm-libc's tables among them,
+         * ~150 KB), which only the settings and project documents' load and save reach, through the schema
+         * walk's real scalars. libstdc++'s (DELUGE_RUNTIMES=gnu), then libc++'s (llvm). libc++'s charconv.cpp
+         * also holds the integer to-text that std::to_string reaches from the audio tier: only its float
+         * parts and their tables move. */
         *libstdc++.a:floating_to_chars.o(.text .text.* .rodata .rodata.*)
         *libstdc++.a:floating_from_chars.o(.text .text.* .rodata .rodata.*)
+        *libc++.a:charconv.cpp.obj(.text.*_chars* .text.*__llvm_libc_common_utils* .text.*__parse_exponent*)
+        *libc++.a:charconv.cpp.obj(.rodata.*__llvm_libc_common_utils* .rodata.*_General_precision_tables*)
+        *libc++.a:d2s.cpp.obj(.text .text.* .rodata .rodata.*)
+        *libc++.a:d2fixed.cpp.obj(.text .text.* .rodata .rodata.*)
+        *libc++.a:f2s.cpp.obj(.text .text.* .rodata .rodata.*)
         __sdram_text_end = .;
         /* The placed libraries' read-only and initialised data, their vtables among them. */
         /* BEGIN placement data */

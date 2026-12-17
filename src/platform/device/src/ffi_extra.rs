@@ -1,19 +1,20 @@
-//! Link symbols outside the libdeluge headers: the device's C-runtime shims (`_sbrk`, `_fini`),
-//! which glibc provides on host, the device's replacements for libstdc++'s failure reporters, and
-//! the host app's stand-ins for the linker-script boundary symbols `rza1-rt's link.x` provides on the device.
+//! Link symbols outside the libdeluge headers: the device's C-runtime shims (`_sbrk`, `_fini`,
+//! `_exit`), which glibc provides on host, the device's replacements for the C++ library's failure
+//! reporters, and the host app's stand-ins for the linker-script boundary symbols `rza1-rt's link.x`
+//! provides on the device. Which shims the device needs depends on its runtimes, `cfg(deluge_runtimes)`.
 #![allow(non_upper_case_globals, unused_variables)]
 
 // newlib's malloc, which libgcc's emulated TLS needs (e.g. the C++ exception runtime's
 // `__cxa_eh_globals`), calls `_sbrk`; -lnosys's version always fails. This one serves a dedicated
 // SDRAM heap, keeping the tight SRAM heap free.
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", deluge_runtimes = "gnu"))]
 #[unsafe(link_section = ".sdram_bss")]
 static mut NEWLIB_HEAP: [u8; 1024 * 1024] = [0; 1024 * 1024];
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", deluge_runtimes = "gnu"))]
 static NEWLIB_BRK: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 /// Moves newlib's heap break by `incr`; returns the previous break, or `(void*)-1` on exhaustion.
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", deluge_runtimes = "gnu"))]
 #[unsafe(no_mangle)]
 pub extern "C" fn _sbrk(incr: isize) -> *mut core::ffi::c_void {
     use core::sync::atomic::Ordering;
@@ -33,13 +34,41 @@ pub extern "C" fn _sbrk(incr: isize) -> *mut core::ffi::c_void {
 #[unsafe(no_mangle)]
 pub extern "C" fn _fini() {}
 
+/// picolibc's `abort` (through `raise`) ends the program with `_exit`. There is nothing to return
+/// to: report through the panic handler.
+#[cfg(all(target_os = "none", deluge_runtimes = "llvm"))]
+#[unsafe(no_mangle)]
+pub extern "C" fn _exit(status: core::ffi::c_int) -> ! {
+    panic!("C runtime _exit({status})");
+}
+
+/// Reports a C++ runtime failure through the panic handler: libc++'s
+/// `std::__libcpp_verbose_abort` formats its message and calls this (src/deluge/memory/verbose_abort.cpp).
+///
+/// # Safety
+///
+/// `message` is null or a NUL-terminated string.
+#[cfg(all(target_os = "none", deluge_runtimes = "llvm"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deluge_runtime_abort(message: *const core::ffi::c_char) -> ! {
+    let text = if message.is_null() {
+        "?"
+    } else {
+        // SAFETY: the caller passes a NUL-terminated string.
+        unsafe { core::ffi::CStr::from_ptr(message) }
+            .to_str()
+            .unwrap_or("?")
+    };
+    panic!("libc++: {text}");
+}
+
 /// Replaces libstdc++'s default terminate handler, `__gnu_cxx::__verbose_terminate_handler`.
 ///
 /// The stock handler demangles the active exception's type name and writes it to stderr, which
 /// links libiberty's demangler and newlib's stdio (about 36 KB of SRAM) only to print to a stream
 /// nothing reads. Panicking instead reports through the panic handler: RTT plus the fault pattern
 /// on the pads.
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", deluge_runtimes = "gnu"))]
 #[unsafe(export_name = "_ZN9__gnu_cxx27__verbose_terminate_handlerEv")]
 pub extern "C" fn verbose_terminate_handler() -> ! {
     panic!("C++ std::terminate");
@@ -54,7 +83,7 @@ pub extern "C" fn verbose_terminate_handler() -> ! {
 /// # Safety
 ///
 /// Each non-null pointer must be a NUL-terminated string, as libstdc++ passes.
-#[cfg(target_os = "none")]
+#[cfg(all(target_os = "none", deluge_runtimes = "gnu"))]
 #[unsafe(export_name = "_ZSt21__glibcxx_assert_failPKciS0_S0_")]
 pub unsafe extern "C" fn glibcxx_assert_fail(
     file: *const core::ffi::c_char,
