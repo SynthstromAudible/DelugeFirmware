@@ -475,13 +475,23 @@ describe param_schema("the param state in the clean format", ${
 		expect(write_json(*sound_output(again).find("ownParams"))).to_equal(write_json(*sound_output(*parse_json(planted)).find("ownParams")));
 	});
 
-	it("fails a MIDI lane naming a CC past the real ones", _ {
+	it("drops a MIDI lane naming a CC past the real ones, and notes it", _ {
 		std::string text = written(layered_song());
 		const std::size_t cc = text.find(R"("cc": 74)", text.find(R"("midi")"));
 		text.replace(cc, std::string_view{R"("cc": 74)"}.size(), R"("cc": 125)");
 		const auto back = decode_clean(*parse_json(text), plugins());
-		expect(back).not_().to_have_value();
-		expect(back.error().path).to_equal(std::string{"song/outputs/0/ownParams/midi/0"});
+		expect(back).to_have_value();
+		const DocParamManager* set =
+		    back.has_value() ? back->value.backed_params.find(OwnerId::instrument(1), std::nullopt) : nullptr;
+		expect(set).not_().to_be_null();
+		if (set != nullptr) {
+			expect(set->midi_params.size()).to_equal(std::size_t{1}); // the CC 1 lane stays
+			expect(set->midi_params.front().cc).to_equal(uint8_t{1});
+		}
+		if (back.has_value()) {
+			expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
+			    {.kind = sch::LoadNote::Kind::ValueDropped, .path = "song/outputs/0/ownParams/midi/0/cc"}});
+		}
 	});
 });
 // clang-format on

@@ -463,13 +463,23 @@ template <typename Named>
 		cursor.enter(i);
 		const Value& item = node.items()[i];
 		const Value* cc_node = item.is_map() ? item.find(kCcKey) : nullptr;
-		// A lane is a real CC's (below the channel-mode numbers) or the clip's unassigned lane
-		const std::optional<int64_t> cc = cc_node != nullptr ? bounded(*cc_node, 0, kNoCc) : std::nullopt;
-		if (!cc || (*cc >= kNumRealCcNumbers && *cc != kNoCc)) {
+		if (cc_node == nullptr) {
 			return false;
 		}
+		const auto [kind, cc] = number_of(*cc_node);
+		if (kind == Number::NotWhole) {
+			cursor.enter(kCcKey);
+			return false;
+		}
+		// A lane is a real CC's (below the channel-mode numbers) or the clip's unassigned lane; one naming no such CC
+		// is no lane the clip can hold, so it is dropped, as the engine's reader drops it
+		if (kind == Number::TooLarge || cc < 0 || (cc >= kNumRealCcNumbers && cc != kNoCc)) {
+			cursor.note_at(kCcKey, LoadNote::Kind::ValueDropped);
+			cursor.leave();
+			continue;
+		}
 		note_unknown_fields(item, {kCcKey, kLaneKey}, cursor);
-		DocMidiParam& lane = set.midi_params.emplace_back(DocMidiParam{.cc = static_cast<uint8_t>(*cc), .param = {}});
+		DocMidiParam& lane = set.midi_params.emplace_back(DocMidiParam{.cc = static_cast<uint8_t>(cc), .param = {}});
 		if (const Value* lane_node = item.find(kLaneKey)) {
 			cursor.enter(kLaneKey);
 			if (read_lane(*lane_node, lane.param, cursor) == LaneRead::Bad) {
