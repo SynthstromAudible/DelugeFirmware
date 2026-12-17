@@ -42,21 +42,28 @@ std::expected<char*, std::errc> to_chars(char* first, char* last, float value, i
 
 namespace deluge::string {
 std::string fromInt(int32_t number, size_t min_num_digits) {
-	// Convert number to string
-	std::string result = std::to_string(number);
+	// The digits are formatted here rather than by std::to_string: the recorder's file naming reaches this from the
+	// audio tier, and the C++ library's formatting helpers may be linked from code that runs in SDRAM.
+	const bool negative = number < 0;
+	uint32_t magnitude = negative ? 0U - static_cast<uint32_t>(number) : static_cast<uint32_t>(number);
+	std::array<char, 10> reversed{}; // UINT32_MAX has ten digits
+	size_t count = 0;
+	do {
+		reversed[count++] = static_cast<char>('0' + (magnitude % 10));
+		magnitude /= 10;
+	} while (magnitude != 0);
 
-	if (result.size() < min_num_digits) {
-		result.reserve(min_num_digits);
+	std::string result;
+	result.reserve(1 + std::max(count, min_num_digits));
+	if (negative) {
+		result.push_back('-');
 	}
-
-	// Add leading zeros if needed
-	if (result[0] != '-' && result.size() < min_num_digits) {
-		result.insert(result.begin(), min_num_digits - result.size(), '0');
+	if (count < min_num_digits) {
+		result.append(min_num_digits - count, '0');
 	}
-	else if (result[0] == '-' && result.size() - 1 < min_num_digits) {
-		result.insert(result.begin() + 1, min_num_digits - (result.size() - 1), '0');
+	while (count != 0) {
+		result.push_back(reversed[--count]);
 	}
-
 	return result;
 }
 
