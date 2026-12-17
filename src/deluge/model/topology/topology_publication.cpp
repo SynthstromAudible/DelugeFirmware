@@ -254,6 +254,10 @@ uint32_t published_generation() noexcept {
 	return published_gen.load(std::memory_order_acquire);
 }
 
+Output* first_listed_output(const ::Song& song) noexcept {
+	return song.live.media.first_output;
+}
+
 const TopologySnapshot* render_topology(const ::Song& song) noexcept {
 	// Every change to the lists is published before the render runs again: its song's newest snapshot is the lists
 	const TopologySnapshot* snapshot = published_topology();

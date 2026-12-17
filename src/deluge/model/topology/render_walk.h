@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "memory/heaps.h"
 #include "model/output.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
@@ -49,8 +50,14 @@ void discount_deliberate_changed_walk() noexcept;
 
 #endif
 
+/// @brief [interaction] The first output of @p song's lists, which the interaction tier owns.
+/// @param song The song.
+/// @return The output, or nullptr when the song has none.
+[[nodiscard]] Output* first_listed_output(const ::Song& song) noexcept;
+
 /// @brief [audio] [interaction] Visits @p song's outputs in order: its published snapshot's tracks. With none (a song
-///        not yet published) it visits nothing, which host builds count as missing.
+///        not yet published, a retire with no spare, a swap whose publish failed) the render visits nothing, which host
+///        builds count as missing, and the interaction tier, which owns the lists, walks them.
 ///
 /// The visitor must not change the song's lists: the walk would not see the change. Host builds count a change noted
 /// during a walk, and the harness fails on one.
@@ -69,6 +76,12 @@ void for_each_output(const ::Song& song, Visit&& visit) {
 #ifdef DELUGE_HOST
 		note_render_walk(true, topology_generation() != generation);
 #endif
+		return;
+	}
+	if (!memory::onRenderTier()) {
+		for (Output* output = first_listed_output(song); output != nullptr; output = output->next) {
+			std::invoke(visit, *output);
+		}
 		return;
 	}
 #ifdef DELUGE_HOST
