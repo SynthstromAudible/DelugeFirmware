@@ -26,7 +26,6 @@
 #define LIBDELUGE_FLASH_H
 
 #include "abi.h"
-#include "types.h"
 #include <stdint.h>
 
 #ifdef __cplusplus

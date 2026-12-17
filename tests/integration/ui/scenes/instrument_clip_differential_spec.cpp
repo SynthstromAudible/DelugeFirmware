@@ -5,7 +5,6 @@
 /// and runs with the song stopped and again playing against the legacy view's frames, frozen in
 /// `tests/golden/ui/instrument_clip_oracle/` from upstream `main`'s view.
 
-#include "matchers/numeric/be_between.hpp"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/instrument_clip_ledger.h"

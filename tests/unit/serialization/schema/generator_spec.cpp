@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "serialization/value.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"

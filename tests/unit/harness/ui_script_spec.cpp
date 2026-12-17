@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "harness/snapshot.h"
 #include "harness/ui_script.h"
 

@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "support/frames.h"
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/font.h"

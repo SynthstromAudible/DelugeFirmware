@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "project/clip_values.h"
 #include "project/schema/values_schema.h"
 #include "serialization/parse_json.h"

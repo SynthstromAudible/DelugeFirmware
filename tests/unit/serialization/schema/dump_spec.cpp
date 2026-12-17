@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "serialization/parse_json.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/dump.h"

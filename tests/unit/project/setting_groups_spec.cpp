@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "music/scales.h"
 #include "plugin/types/setting.h"
 #include "project/arp_codec.h"

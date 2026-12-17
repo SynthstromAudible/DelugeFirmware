@@ -25,7 +25,7 @@
 #define LIBDELUGE_MIDI_IO_H
 
 #include "abi.h"
-#include "types.h"
+#include "types.h" // IWYU pragma: keep — the ABI's bool and fixed-width types, under C as well as C++
 #include <stdint.h>
 
 #ifdef __cplusplus

@@ -9,7 +9,6 @@
 /// tree that breaks four rules at once, and one that breaks none -- with the shortcut lookup the
 /// `ShortcutToNothing` rule sweeps supplied by `tests/unit/ui/scenes/menu/support/fake_shortcuts.h`.
 
-#include "argparse.hpp"
 #include "base/fixed_vector.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"

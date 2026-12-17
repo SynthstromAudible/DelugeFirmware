@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "support/golden_update.h"
 
 #include <algorithm>

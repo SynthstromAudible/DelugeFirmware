@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "plugin/types/sync.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"

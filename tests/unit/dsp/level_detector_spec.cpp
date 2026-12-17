@@ -1,6 +1,5 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/float/dynamics/level_detector.h"
-#include "matchers/numeric/be_between.hpp"
 #include "raw_frame.h"
 #include "reference_level_follower.h"
 

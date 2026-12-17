@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "project/arp_record.h"
 #include "project/schema/arp_schema.h"
 #include "serialization/parse_json.h"

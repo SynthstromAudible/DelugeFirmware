@@ -1,4 +1,3 @@
-#include "argparse.hpp"
 #include "project/arrangement.h"
 #include "project/schema/arrangement_schema.h"
 #include "serialization/parse_json.h"

@@ -128,5 +128,17 @@ regex = "/compare"
 reason = "a defaulted operator<=> needs <compare>, which the engine does not see; it is kept by hand"
 
 [[ignore]]
+regex = "cppspec-src/include/.*"
+reason = "CppSpec, whose public interface is <cppspec.hpp> (its umbrella does not yet mark its includes exported); specs include it by hand"
+
+[[ignore]]
+regex = "support/printers/.*"
+reason = "the specs' printers: operator<< that CppSpec calls inside its templates, which the engine does not see; specs include them by hand"
+
+[[ignore]]
 regex = "argon(/.*)?\\.hpp"
 reason = "Argon, whose public interface is <argon.hpp> (the layers allow nothing else); code includes it by hand"
+
+[[facade]]
+header = "include/libdeluge/libdeluge.h"
+reason = "the libdeluge umbrella: bindgen generates the Rust bindings from it, and C users take the whole ABI from it"
