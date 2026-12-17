@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import build_identity
+import llvm_root
 import stage_uf2
 import util
 import zero_sections
@@ -195,15 +196,12 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         # bits/c++config.h is per-multilib, and the fallback copy is soft-float.
         f"-isystem{cxx_inc[0]}/arm-none-eabi/{MULTILIB}",
     ]
-    # Absolute paths, not bare names: the build scripts check is_file() on these.
-    clangxx = shutil.which("clang++")
-    if clangxx is None:
-        raise SystemExit("clang++ not found on PATH (needed for the device shim)")
+    # Absolute paths, not bare names: the build scripts check is_file() on these. Resolved as the toolchain file
+    # resolves clang (DELUGE_LLVM_ROOT, else PATH), so the link uses the compiler that built the objects.
+    clangxx = llvm_root.llvm_tool("clang++")
     # GNU ar cannot index LLVM bitcode: it would write an archive whose symbol
     # index is empty for every member, and the linker would pull in none of them.
-    llvm_ar = shutil.which("llvm-ar")
-    if llvm_ar is None:
-        raise SystemExit("llvm-ar not found on PATH (GNU ar cannot index bitcode)")
+    llvm_ar = llvm_root.llvm_tool("llvm-ar")
 
     # The clang/lld device link's flags, emitted here rather than hardcoded in
     # .cargo/config.toml, because the toolchain/sysroot paths are per-checkout
@@ -466,6 +464,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         result = check_tree_is_clang(BUILD_DIR)
         if result != 0:
             return result
+        mismatch = llvm_root.tree_compiler_mismatch(
+            BUILD_DIR, llvm_root.llvm_tool("clang++")
+        )
+        if mismatch:
+            print(mismatch, file=sys.stderr)
+            return 1
 
     # ── Step 1: build the C++ app objects (bitcode under Release) ────────────
     cmake_args = [
