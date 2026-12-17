@@ -119,7 +119,7 @@ inline constexpr sch::OptionalOps kAnchorOptional =
 inline constexpr sch::ScalarCodec kAnchorCodec =
     sch::scalar_codec_of<&note_detail::write_anchor, &note_detail::read_anchor>("integer");
 inline constexpr sch::FieldDesc kAnchorValue =
-    sch::value_with<music::AnchorMarker>(kAnchorCodec, {.min = -128, .max = 127});
+    sch::value_with<music::AnchorMarker>(kAnchorCodec, {.min = -128, .max = 127, .words = {}});
 
 inline constexpr sch::ScalarCodec kProbabilityCodec =
     sch::scalar_codec_of<&note_detail::write_probability, &note_detail::read_probability>("integer");
@@ -136,16 +136,16 @@ namespace note_detail {
 inline constexpr int64_t kMaxIteranceDivisor = 8;
 
 inline constexpr std::array kNoteFields{
-    sch::scalar<&DocNote::pos>("pos", {.min = 0, .max = kMaxSequenceLength}),
-    sch::scalar<&DocNote::length>("length", {.min = 1, .max = kMaxSequenceLength}),
-    sch::scalar<&DocNote::velocity>("velocity", {.min = 1, .max = 127}),
-    sch::scalar<&DocNote::lift>("lift", {.min = 1, .max = 127}),
+    sch::scalar<&DocNote::pos>("pos", {.min = 0, .max = kMaxSequenceLength, .words = {}}),
+    sch::scalar<&DocNote::length>("length", {.min = 1, .max = kMaxSequenceLength, .words = {}}),
+    sch::scalar<&DocNote::velocity>("velocity", {.min = 1, .max = 127, .words = {}}),
+    sch::scalar<&DocNote::lift>("lift", {.min = 1, .max = 127, .words = {}}),
     sch::scalar_with<&DocNote::probability>("probability", kProbabilityCodec,
-	                                        {.min = 0, .max = kProbabilityValueCount}),
+	                                        {.min = 0, .max = kProbabilityValueCount, .words = {}}),
     sch::scalar_with<&DocNote::probability>("followsPrevious", kFollowPreviousCodec, {}),
     sch::scalar_with<&DocNote::iterance>("iteranceDivisor", kIteranceDivisorCodec,
-	                                     {.min = 0, .max = kMaxIteranceDivisor}),
-    sch::scalar_with<&DocNote::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF}),
+	                                     {.min = 0, .max = kMaxIteranceDivisor, .words = {}}),
+    sch::scalar_with<&DocNote::iterance>("iteranceSteps", kIteranceStepsCodec, {.min = 0, .max = 0xFF, .words = {}}),
     sch::scalar<&DocNote::fill>("fill", {.words = kFillWords}),
     sch::FieldDesc{.key = "anchor",
 	               .access = sch::kMemberAccess<&DocNote::anchor>,

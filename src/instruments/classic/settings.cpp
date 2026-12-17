@@ -271,22 +271,22 @@ constexpr int32_t kFreeRunning = -1;
 	            .kind = Choice,                                                                                        \
 	            .choices = kOscTypes,                                                                                  \
 	            .default_value = std::to_underlying(OscType::Square),                                                  \
-	            .extras = &kOscTypeExtras[n - 1]},                                                                     \
+	            .extras = &kOscTypeExtras[(n) - 1]},                                                                   \
 	    SettingInfo{.path = "osc" #n "/transpose",                                                                     \
 		            .min = -kTransposeRange,                                                                           \
 		            .max = kTransposeRange,                                                                            \
 		            .units = plugin::SettingUnits::Cents,                                                              \
-		            .extras = &kOscTransposeExtras[n - 1]},                                                            \
+		            .extras = &kOscTransposeExtras[(n) - 1]},                                                          \
 	    SettingInfo{.path = "osc" #n "/cents",                                                                         \
 		            .min = -kCentsRange,                                                                               \
 		            .max = kCentsRange,                                                                                \
 		            .units = plugin::SettingUnits::Cents,                                                              \
-		            .extras = &kOscCentsExtras[n - 1]},                                                                \
+		            .extras = &kOscCentsExtras[(n) - 1]},                                                              \
 	    SettingInfo{.path = "osc" #n "/retrigPhase",                                                                   \
 		            .min = kPhaseMin,                                                                                  \
 		            .max = kPhaseMax,                                                                                  \
 		            .default_value = kFreeRunning,                                                                     \
-		            .extras = &kOscPhaseExtras[n - 1]},                                                                \
+		            .extras = &kOscPhaseExtras[(n) - 1]},                                                              \
 	    SettingInfo{.path = "osc" #n "/loopMode",                                                                      \
 		            .kind = Choice,                                                                                    \
 		            .choices = kLoopModes,                                                                             \
@@ -321,7 +321,7 @@ constexpr std::array kLfoSyncExtras{lfo_sync_extras("lfo1/syncType"), lfo_sync_e
 		            .min = 0,                                                                                          \
 		            .max = plugin::kMaxSyncLevel,                                                                      \
 		            .units = plugin::SettingUnits::SyncLevel,                                                          \
-		            .extras = &kLfoSyncExtras[n - 1]},                                                                 \
+		            .extras = &kLfoSyncExtras[(n) - 1]},                                                               \
 	    SettingInfo {                                                                                                  \
 		.path = "lfo" #n "/syncType", .kind = Choice, .choices = kSyncTypes                                            \
 	}
@@ -356,9 +356,9 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 	SettingInfo{.path = "modulator" #n "/transpose",                                                                   \
 	            .min = -kTransposeRange,                                                                               \
 	            .max = kTransposeRange,                                                                                \
-	            .default_value = kDefaultModulatorTranspose[n - 1],                                                    \
+	            .default_value = kDefaultModulatorTranspose[(n) - 1],                                                  \
 	            .units = plugin::SettingUnits::Cents,                                                                  \
-	            .extras = &kModulatorTransposeExtras[n - 1]},                                                          \
+	            .extras = &kModulatorTransposeExtras[(n) - 1]},                                                        \
 	    SettingInfo{.path = "modulator" #n "/cents",                                                                   \
 		            .min = -kCentsRange,                                                                               \
 		            .max = kCentsRange,                                                                                \
@@ -366,7 +366,7 @@ constexpr std::array<plugin::SettingDescriptorExtras, 4> kEnvelopeFollowExtras{{
 		            .extras = &kFmExtras},                                                                             \
 	    SettingInfo {                                                                                                  \
 		.path = "modulator" #n "/retrigPhase", .min = kPhaseMin, .max = kPhaseMax,                                     \
-		.extras = &kModulatorPhaseExtras[n - 1]                                                                        \
+		.extras = &kModulatorPhaseExtras[(n) - 1]                                                                      \
 	}
 
 constexpr std::array kRows{

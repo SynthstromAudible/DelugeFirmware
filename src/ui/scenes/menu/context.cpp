@@ -112,7 +112,9 @@ bool ensure_first_range(MenuContext& ctx) {
 		// holds. A refusal is that call's INSUFFICIENT_RAM, which legacy answers with `MenuPermission::NO`.
 		const std::array<synth::SourceRange, 1> first{
 		    synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-			                   .zone = {.end = deluge::instruments::classic::kUnsetEndPos}}};
+			                   .file_path = {},
+			                   .zone = {.end = deluge::instruments::classic::kUnsetEndPos},
+			                   .tuning = {}}};
 		if (ctx.ports.sound_writes == nullptr
 		    || !ctx.ports.sound_writes->write_ranges(*ctx.addresses.slot, static_cast<uint8_t>(ctx.source_index), first,
 		                                             {})) {

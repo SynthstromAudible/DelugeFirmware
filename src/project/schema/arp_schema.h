@@ -149,7 +149,7 @@ struct GeneratedBox {
 inline constexpr std::array kGeneratedField{
     sch::FieldDesc{.key = "generated",
 	               .access = sch::kMemberAccess<&ArpRecord::generated>,
-	               .shape = sch::OptionalShape{&GeneratedBox::kOps, &kGeneratedValue}}};
+	               .shape = sch::OptionalShape{.ops = &GeneratedBox::kOps, .value = &kGeneratedValue}}};
 
 inline constexpr auto kFields =
     sch::join(kSettingFields, host_fields(std::make_index_sequence<plugin::kArpHostRows.size()>{}), kGeneratedField);

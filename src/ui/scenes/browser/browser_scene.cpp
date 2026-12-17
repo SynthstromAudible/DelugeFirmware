@@ -1096,7 +1096,8 @@ Result BrowserScene::after_render() {
 			if (std::exchange(slice_from_shift_, false)) {
 				base::notify::notice_text("SLICER");
 			}
-			(void)r.actions.push_back(Action{.kind = Action::Kind::Push, .id = SceneId{slicing::kSlicerSceneKind, 0}});
+			(void)r.actions.push_back(
+			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = slicing::kSlicerSceneKind, .arg = 0}});
 		}
 		slice_from_shift_ = false;
 		return r;
@@ -1296,8 +1297,8 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			context_menu::context_menu_scene().open(ctx_);
 			(void)r.actions.push_back(
 			    Action{.kind = Action::Kind::Push,
-				       .id = SceneId{context_menu::kContextMenuSceneKind,
-				                     static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
+				       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+				                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
 			return r;
 		}
 		if (event.button == ButtonId::Back) {
@@ -1426,10 +1427,11 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 	if (id_ == BrowserId::Sample && showing_preview_ && nav_identity_ != 0 && (xenc_held_ || view_.zoomed_in())) {
 		// `SampleBrowser::horizontalEncoderAction`: X_ENC held zooms, and zoomed in a turn scrolls, with no other
 		// mode up. Either draws the waveform over whatever the pads showed.
-		const std::optional<views::waveform::WaveformView> moved =
-		    holding_ || backspace_due_ms_.has_value() ? std::nullopt
-			: xenc_held_                              ? view_.zoomed(delta, {}, std::nullopt, false)
-			                                          : view_.scrolled(delta, false, std::nullopt);
+		std::optional<views::waveform::WaveformView> moved;
+		if (!holding_ && !backspace_due_ms_.has_value()) {
+			moved =
+			    xenc_held_ ? view_.zoomed(delta, {}, std::nullopt, false) : view_.scrolled(delta, false, std::nullopt);
+		}
 		if (moved) {
 			view_ = *moved;
 			pads_ = BrowserPads::Waveform;
@@ -1486,7 +1488,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 			recorder::recorder_scene().open(ctx_);
 			(void)r.actions.push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBrowserSceneKind});
 			(void)r.actions.push_back(
-			    Action{.kind = Action::Kind::Push, .id = SceneId{recorder::kRecorderSceneKind, 0}});
+			    Action{.kind = Action::Kind::Push, .id = SceneId{.kind = recorder::kRecorderSceneKind, .arg = 0}});
 		}
 		return r;
 	}
@@ -1511,9 +1513,10 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 			return r;
 		}
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(Action{.kind = Action::Kind::Push,
-		                                 .id = SceneId{context_menu::kContextMenuSceneKind,
-		                                               static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
+		(void)r.actions.push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+			                     .arg = static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
 		return r;
 	}
 	case ButtonId::Keyboard:
@@ -1614,8 +1617,9 @@ Result BrowserScene::long_press() {
 	};
 	const auto menu = [&r, this](context_menu::DescriptorId id) {
 		context_menu::context_menu_scene().open(ctx_);
-		(void)r.actions.push_back(Action{
-		    .kind = Action::Kind::Push, .id = SceneId{context_menu::kContextMenuSceneKind, static_cast<uint16_t>(id)}});
+		(void)r.actions.push_back(
+		    Action{.kind = Action::Kind::Push,
+			       .id = SceneId{.kind = context_menu::kContextMenuSceneKind, .arg = static_cast<uint16_t>(id)}});
 		return r;
 	};
 	if (ctx_.is_audio_clip) {

@@ -645,7 +645,8 @@ void SessionScene::pulse_step() {
 			                                                        .active = c.active,
 			                                                        .soloing = c.soloing || c.armed_to_solo,
 			                                                        .armed = c.armed,
-			                                                        .any_soloing = f->any_soloing()});
+			                                                        .any_soloing = f->any_soloing(),
+			                                                        .pulse = std::nullopt});
 		const bool full = clip == track;
 		const int32_t ceiling = full ? kMaxProgressFull : kMaxProgressDim;
 		const int32_t step = (full ? kBlendOffsetFull : kBlendOffsetDim) * (pulse_forward_ ? 1 : -1);
