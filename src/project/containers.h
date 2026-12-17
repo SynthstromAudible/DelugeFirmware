@@ -43,12 +43,34 @@ inline uint32_t next_map_stamp() noexcept {
 /// @brief A model_map with a stamp that every change to which entries it holds renews: an insert, an erase, an extract,
 ///        a clear, a subscript (which may insert) and an assignment. A reader that kept a pointer to an entry looks it
 ///        up again only when the stamp has moved; a find, a walk or a write to a value keeps it. A copy takes a stamp
-///        of its own.
+///        of its own. The map is held privately: only the members here change it, so no change bypasses the stamp.
 template <class Key, class T, class Compare = std::less<Key>>
-class StampedMap : public model_map<Key, T, Compare> {
+class StampedMap : private model_map<Key, T, Compare> {
 	using base = model_map<Key, T, Compare>;
 
 public:
+	using typename base::const_iterator;
+	using typename base::iterator;
+	using typename base::key_type;
+	using typename base::mapped_type;
+	using typename base::node_type;
+	using typename base::size_type;
+	using typename base::value_type;
+
+	using base::at;
+	using base::begin;
+	using base::cbegin;
+	using base::cend;
+	using base::contains;
+	using base::count;
+	using base::empty;
+	using base::end;
+	using base::equal_range;
+	using base::find;
+	using base::lower_bound;
+	using base::size;
+	using base::upper_bound;
+
 	StampedMap() = default;
 	StampedMap(const StampedMap& other) : base(other) {}
 	StampedMap(StampedMap&& other) noexcept : base(std::move(other)) { other.renew(); }
@@ -64,6 +86,10 @@ public:
 		return *this;
 	}
 	~StampedMap() = default;
+
+	friend bool operator==(const StampedMap& a, const StampedMap& b) {
+		return static_cast<const base&>(a) == static_cast<const base&>(b);
+	}
 
 	/// @brief The stamp of the map's last change to which entries it holds.
 	[[nodiscard]] uint32_t stamp() const { return stamp_; }

@@ -3,6 +3,7 @@
 #include "project/containers.h"
 
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 #include "support/spec_main.h"
@@ -77,6 +78,11 @@ describe stamped_map_spec_body("project::StampedMap", ${
 		const Map copy = map;
 		expect(copy.stamp()).not_().to_equal(map.stamp());
 		expect(copy.find(2U)->second).to_equal(20);
+	});
+
+	it("gives no way to change its entries that passes the stamp by", _ {
+		// A std::map reference reaches emplace_hint, merge and std::erase_if, none of which renews the stamp
+		expect(std::is_convertible_v<Map&, deluge::project::model_map<uint32_t, int32_t>&>).to_equal(false);
 	});
 });
 // clang-format on
