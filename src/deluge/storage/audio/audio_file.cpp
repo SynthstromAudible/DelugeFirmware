@@ -25,6 +25,7 @@
 #include "storage/audio/audio_file_reader.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/misc.h"
+#include <charconv>
 #include <cstring>
 
 #include <algorithm>
@@ -271,9 +272,10 @@ doSetupWaveTable:
 
 				if ((*(uint32_t*)data & 0x00FFFFFF) == charsToIntegerConstant('<', '!', '>', 0)) {
 					fileExplicitlySpecifiesSelfAsWaveTable = true;
-					int32_t number = memToUIntOrError(&data[3], &data[7]);
-
-					if (number >= 1) {
+					// Parse the digits up to the first non-digit: memToUIntOrError() rejects the whole field if any
+					// byte is non-numeric, which fails on valid 1–3-digit cycle sizes like "<!>128 ".
+					int32_t number = 0;
+					if (std::from_chars(&data[3], &data[7], number).ec == std::errc{} && number >= 1) {
 						waveTableCycleSize = number;
 						D_PRINTLN("clm tag num samples per cycle:  %d", waveTableCycleSize);
 					}
@@ -543,9 +545,11 @@ void AudioFile::steal(char const* errorCode) {
 
 	int32_t i = audioFileManager.audioFiles.searchForExactObject(this);
 	if (i < 0) {
+		if (!audioFileManager.forgetPreviewWaveTable(this)) {
 #if ALPHA_OR_BETA_VERSION
-		display->displayPopup(errorCode); // Jensg still getting.
+			display->displayPopup(errorCode); // Jensg still getting.
 #endif
+		}
 	}
 	else {
 		audioFileManager.audioFiles.removeElement(i);

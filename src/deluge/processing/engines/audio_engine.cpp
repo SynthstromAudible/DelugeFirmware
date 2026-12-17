@@ -32,6 +32,7 @@
 #include "gui/ui/browser/sample_browser.h"
 #include "gui/ui/load/load_song_ui.h"
 #include "gui/ui/slicer.h"
+#include "gui/ui/sound_editor.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
@@ -49,7 +50,9 @@
 #include "model/song/song.h"
 #include "model/voice/voice.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/envelope.h"
+#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/patch/unipolar_cable.h"
 #include "processing/audio_output.h"
@@ -59,12 +62,15 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "processing/source.h"
 #include "processing/stem_export/stem_export.h"
 #include "scheduler_api.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
+#include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
+#include "storage/wave_table/wave_table.h"
 #include "timers_interrupts/timers_interrupts.h"
 #include "util/functions.h"
 #include "util/misc.h"
@@ -72,6 +78,7 @@
 #include <arm_neon.h>
 #include <array>
 #include <bits/ranges_algo.h>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <etl/vector.h>
@@ -272,6 +279,19 @@ int32_t timeLastPopup{0};
 
 SoundDrum* sampleForPreview;
 ParamManagerForTimeline* paramManagerForSamplePreview;
+
+// Wavetable browse-preview ping-pong state.
+constexpr uint32_t kPreviewWavetableHalfPeriodSamples = kSampleRate * 2; // 2 s per direction
+constexpr float kPreviewWavetableDwellFraction = 0.4f;                   // hold each integer slice for 40% of segment
+uint32_t previewWavetablePhaseSamples = 0;
+// Manual scrub: when active, renderSamplePreview() holds previewWavetableSlicePos instead of running the ping-pong. Set
+// by SampleBrowser's vertical encoder; cleared on stopAnyPreviewing (file change).
+bool previewWavetableManualActive = false;
+// The WaveTable being previewed (nullptr when not previewing one) and the slice it's at, for the LED renderer in
+// SampleBrowser. Set by previewSample(), cleared by stopAnyPreviewing(); the position advances in
+// renderSamplePreview().
+WaveTable* previewWavetableHandle = nullptr;
+float previewWavetableSlicePos = 0.0f;
 
 // Placement-new targets, so they need the objects' alignment (Sound is 8-aligned, and the compiler uses aligned stores)
 PLACE_SDRAM_BSS alignas(
@@ -1480,12 +1500,75 @@ void renderReverb(size_t numSamples) {
 	}
 	logAction("Reverb complete");
 }
+// Smooth ping-pong with per-slice dwell. tri ∈ [0, 1] sweeps linearly up and down; this pulls it toward integer
+// slice positions for the first kPreviewWavetableDwellFraction of each unit segment, then smoothsteps from one
+// slice to the next over the remainder. Returns a position in [0, numCycles - 1].
+static float shapedPingPongPosition(uint32_t phase, int32_t numCycles) {
+	if (numCycles <= 1) {
+		return 0.0f;
+	}
+	uint32_t fullPeriod = 2u * kPreviewWavetableHalfPeriodSamples;
+	uint32_t inPeriod = phase % fullPeriod;
+	float tri;
+	if (inPeriod < kPreviewWavetableHalfPeriodSamples) {
+		tri = (float)inPeriod / (float)kPreviewWavetableHalfPeriodSamples;
+	}
+	else {
+		tri = 2.0f - (float)inPeriod / (float)kPreviewWavetableHalfPeriodSamples;
+	}
+	float continuousPos = tri * (float)(numCycles - 1);
+	int32_t segInt = (int32_t)continuousPos; // continuousPos ≥ 0, so truncation == floor
+	float seg = (float)segInt;
+	float frac = continuousPos - seg;
+	float shaped;
+	if (frac < kPreviewWavetableDwellFraction) {
+		shaped = 0.0f;
+	}
+	else {
+		float t = (frac - kPreviewWavetableDwellFraction) / (1.0f - kPreviewWavetableDwellFraction);
+		shaped = t * t * (3.0f - 2.0f * t); // smoothstep
+	}
+	float pos = seg + shaped;
+	if (pos > (float)(numCycles - 1)) {
+		pos = (float)(numCycles - 1);
+	}
+	return pos;
+}
+
 void renderSamplePreview(size_t numSamples) { // Previewing sample
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
 	if (getCurrentUI() == &sampleBrowser || getCurrentUI() == &gui::context_menu::sample_browser::kit
 	    || getCurrentUI() == &gui::context_menu::sample_browser::synth || getCurrentUI() == &slicer) {
+
+		// Drive the wave-index parameter for ping-pong wavetable preview.
+		if (WaveTable* waveTable = previewWavetableHandle; waveTable != nullptr) {
+			int32_t numCycles = waveTable->numCycles;
+			if (numCycles > 1) {
+				float pos = previewWavetableManualActive
+				                ? previewWavetableSlicePos
+				                : shapedPingPongPosition(previewWavetablePhaseSamples, numCycles);
+				// Map pos ∈ [0, numCycles-1] to the patched-param value such that Voice's waveIndex
+				// (sourceWaveIndexLastTime + 2^30) sweeps the table from cycle 0 to cycle numCycles-1.
+				// Derivation: WaveTable::render expects waveIndex ∈ [0, 2^31] to span the cycle range.
+				float normalised = pos / (float)(numCycles - 1); // [0, 1]
+				int64_t paramValue = (int64_t)(normalised * 2147483647.0f) - 1073741824;
+				// setCurrentValueBasicForSetup skips the param LPF and change-notify path; that's deliberate —
+				// shapedPingPongPosition is already a continuous curve and our update granularity (one render
+				// window, ~3ms) is below audible zipper threshold for this param.
+				paramManagerForSamplePreview->getPatchedParamSet()
+				    ->params[params::LOCAL_OSC_A_WAVE_INDEX]
+				    .setCurrentValueBasicForSetup((int32_t)paramValue);
+				// Force paramFinalValues to be re-derived. Without this, the per-window performPatching()
+				// would skip this param since nothing in the patcher's "sources changed" mask flips.
+				sampleForPreview->recalculatePatchingToParam(params::LOCAL_OSC_A_WAVE_INDEX,
+				                                             paramManagerForSamplePreview);
+				// Publish for the LED preview renderer.
+				previewWavetableSlicePos = pos;
+			}
+			previewWavetablePhaseSamples += (uint32_t)numSamples;
+		}
 
 		char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithThreeMainThings* modelStack = setupModelStackWithThreeMainThingsButNoNoteRow(
@@ -2078,17 +2161,112 @@ PreviewVolume PreviewVolume::neutral() {
 	};
 }
 
-void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySound, PreviewVolume const& volume) {
-	stopAnyPreviewing();
-	MultisampleRange* range = (MultisampleRange*)sampleForPreview->sources[0].getOrCreateFirstRange();
-	if (!range) {
+// Switch the preview drum's oscillator between sample and wavetable preview. Resets the wave-index param so the
+// ping-pong driver in renderSamplePreview() starts at slice 0.
+static void configurePreviewSoundForMode(bool asWavetable) {
+	OscType wanted = asWavetable ? OscType::WAVETABLE : OscType::SAMPLE;
+	if (sampleForPreview->sources[0].oscType != wanted) {
+		// Source::setOscType() repoints soundEditor.currentMultiRange at whichever Source it's called on, which would
+		// make the browser load the selected file into the preview drum instead of the edited instrument.
+		MultiRange* savedMultiRange = soundEditor.currentMultiRange;
+		int32_t savedMultiRangeIndex = soundEditor.currentMultiRangeIndex;
+		sampleForPreview->sources[0].setOscType(wanted);
+		soundEditor.currentMultiRange = savedMultiRange;
+		soundEditor.currentMultiRangeIndex = savedMultiRangeIndex;
+	}
+	if (asWavetable) {
+		// renderSamplePreview() overwrites this each block while the preview runs.
+		paramManagerForSamplePreview->getPatchedParamSet()
+		    ->params[params::LOCAL_OSC_A_WAVE_INDEX]
+		    .setCurrentValueBasicForSetup(0);
+	}
+}
+
+// Pitch the wavetable preview so one stored cycle plays in exactly cycleSize output samples (i.e. the file would
+// sound the same as if it were played as raw PCM at the engine's native sample rate). At kNoteForDrum (60) the
+// wavetable would otherwise render at C4 = 261.63 Hz regardless of cycle length, which is many octaves above
+// the file's "intended" pitch.
+static void applyWavetablePitchForNativeRate(WaveTable* waveTable) {
+	if (waveTable == nullptr || waveTable->bands.getNumElements() == 0) {
 		return;
 	}
-	range->sampleHolder.filePath.set(path);
-	Error error = range->sampleHolder.loadFile(false, true, true, CLUSTER_LOAD_IMMEDIATELY, filePointer);
+	auto* band = (WaveTableBand*)waveTable->bands.getElementAddress(0);
+	int32_t cycleSize = band->cycleSizeNoDuplicates;
+	if (cycleSize <= 0) {
+		return;
+	}
+	// freq at note 60 = 440 * 2^((60 - 69) / 12) ≈ 261.6256 Hz. Target freq = kSampleRate / cycleSize.
+	constexpr float kFreqAtNoteForDrum = 261.6255653005986f;
+	float totalCents = 1200.0f * std::log2((float)kSampleRate / ((float)cycleSize * kFreqAtNoteForDrum));
+	int32_t totalCentsRounded = (int32_t)std::lround(totalCents);
+	int32_t transpose =
+	    totalCentsRounded / 100; // truncates toward zero, which is what we want for cents in (-100, 100)
+	int32_t cents = totalCentsRounded - transpose * 100;
+	sampleForPreview->sources[0].transpose = (int16_t)transpose;
+	sampleForPreview->sources[0].setCents(cents);
+}
+
+// Gets the WaveTable to preview: one the song already has, or a single-band fastPreview one. Like Select, rejects
+// the files it would load as samples instead.
+static WaveTable* getPreviewWavetable(String* path, FilePointer* filePointer, Error* error) {
+	bool makeWaveTableWorkAtAllCosts = soundEditor.currentSound != nullptr
+	                                   && synth_mode::limitsToRingmoddableOscTypes(soundEditor.currentSound->synthMode);
+	return (WaveTable*)audioFileManager.getAudioFileFromFilename(*path, true, error, filePointer,
+	                                                             AudioFileType::WAVETABLE, makeWaveTableWorkAtAllCosts,
+	                                                             /*fastPreview=*/true);
+}
+
+void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySound, PreviewVolume const& volume,
+                   bool asWavetable) {
+	stopAnyPreviewing();
+
+	configurePreviewSoundForMode(asWavetable);
+
+	Error error = Error::NONE;
+	if (asWavetable) {
+		MultiWaveTableRange* range = (MultiWaveTableRange*)sampleForPreview->sources[0].getOrCreateFirstRange();
+		if (!range) {
+			return;
+		}
+		AudioFileHolder* holder = &range->waveTableHolder;
+		holder->filePath.set(path);
+		WaveTable* wt = getPreviewWavetable(path, filePointer, &error);
+		if (wt != nullptr) {
+			holder->setAudioFile(wt);
+		}
+		else if (error == Error::FILE_NOT_LOADABLE_AS_WAVETABLE
+		         || error == Error::FILE_NOT_LOADABLE_AS_WAVETABLE_BECAUSE_STEREO) {
+			// Fall back to sample preview — file isn't wavetable-shaped.
+			configurePreviewSoundForMode(false);
+			MultisampleRange* sampleRange = (MultisampleRange*)sampleForPreview->sources[0].getOrCreateFirstRange();
+			if (!sampleRange) {
+				return;
+			}
+			sampleRange->sampleHolder.filePath.set(path);
+			error = sampleRange->sampleHolder.loadFile(false, true, true, CLUSTER_LOAD_IMMEDIATELY, filePointer);
+			asWavetable = false;
+		}
+	}
+	else {
+		MultisampleRange* range = (MultisampleRange*)sampleForPreview->sources[0].getOrCreateFirstRange();
+		if (!range) {
+			return;
+		}
+		range->sampleHolder.filePath.set(path);
+		error = range->sampleHolder.loadFile(false, true, true, CLUSTER_LOAD_IMMEDIATELY, filePointer);
+	}
 
 	if (error != Error::NONE) {
 		display->displayError(error); // Rare, shouldn't cause later problems.
+	}
+
+	previewWavetablePhaseSamples = 0;
+	if (asWavetable && error == Error::NONE) {
+		auto* range = (MultiWaveTableRange*)sampleForPreview->sources[0].ranges.getElement(0);
+		auto* wt = (WaveTable*)range->waveTableHolder.audioFile;
+		applyWavetablePitchForNativeRate(wt);
+		previewWavetableHandle = wt;
+		previewWavetableSlicePos = 0.0f;
 	}
 
 	if (shouldActuallySound) {
@@ -2121,9 +2299,31 @@ void previewSample(String* path, FilePointer* filePointer, bool shouldActuallySo
 void stopAnyPreviewing() {
 	sampleForPreview->killAllVoices();
 	if (sampleForPreview->sources[0].ranges.getNumElements()) {
-		MultisampleRange* range = (MultisampleRange*)sampleForPreview->sources[0].ranges.getElement(0);
-		range->sampleHolder.setAudioFile(nullptr);
+		MultiRange* range = (MultiRange*)sampleForPreview->sources[0].ranges.getElement(0);
+		range->getAudioFileHolder()->setAudioFile(nullptr);
 	}
+	previewWavetablePhaseSamples = 0;
+	previewWavetableHandle = nullptr;
+	previewWavetableSlicePos = 0.0f;
+	previewWavetableManualActive = false;
+	// Reset any pitch offset applied by applyWavetablePitchForNativeRate so the next sample preview is not detuned.
+	sampleForPreview->sources[0].transpose = 0;
+	sampleForPreview->sources[0].setCents(0);
+}
+
+void setPreviewWavetableManualSlicePos(float pos) {
+	previewWavetableManualActive = true;
+	previewWavetableSlicePos = pos;
+}
+
+WaveTable* getPreviewWavetableState(float* slicePos) {
+	if (previewWavetableHandle == nullptr) {
+		return nullptr;
+	}
+	if (slicePos != nullptr) {
+		*slicePos = previewWavetableSlicePos;
+	}
+	return previewWavetableHandle;
 }
 
 void getReverbParamsFromSong(Song* song) {
