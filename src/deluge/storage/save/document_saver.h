@@ -14,8 +14,6 @@
 /// the serialiser the song's document uses.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_save_seam.h"
 #include "io/stall_bound.h"
 #include "storage/readback_check.h"
 #include "storage/readback_policy.h"

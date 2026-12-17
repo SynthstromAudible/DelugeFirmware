@@ -12,7 +12,6 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/scale_change_request.h"

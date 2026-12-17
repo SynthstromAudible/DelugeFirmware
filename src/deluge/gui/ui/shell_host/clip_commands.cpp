@@ -10,7 +10,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/clip_commands.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_note_mode.h"
 
 #include "board_config.h"

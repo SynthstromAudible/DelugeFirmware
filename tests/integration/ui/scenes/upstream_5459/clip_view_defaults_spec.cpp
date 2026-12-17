@@ -3,7 +3,6 @@
 ///        2516a216c): the clip view's shift, clear and nudge move or clear the notes and, by default, not the
 ///        automation the editor drew.
 
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"

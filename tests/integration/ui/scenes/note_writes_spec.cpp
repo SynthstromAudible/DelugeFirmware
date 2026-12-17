@@ -11,7 +11,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/model_stack.h"
 #include "modulation/action/action_type.h"
 #include "project/iterance.h"

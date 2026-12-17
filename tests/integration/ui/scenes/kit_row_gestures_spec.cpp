@@ -12,7 +12,6 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"

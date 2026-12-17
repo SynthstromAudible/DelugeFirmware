@@ -20,7 +20,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/midi_devices.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"

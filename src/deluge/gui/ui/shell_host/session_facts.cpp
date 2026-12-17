@@ -6,7 +6,6 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"

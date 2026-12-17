@@ -4,7 +4,6 @@
 // reverb recomputes after a write to the cable it copies, the sidechain's to its send.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/sound_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"

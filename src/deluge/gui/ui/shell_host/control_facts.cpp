@@ -1,6 +1,5 @@
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"

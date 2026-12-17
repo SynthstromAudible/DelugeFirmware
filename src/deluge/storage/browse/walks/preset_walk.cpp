@@ -19,7 +19,7 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/walks/walk_listing.h"
+#include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
 
 #include <algorithm>

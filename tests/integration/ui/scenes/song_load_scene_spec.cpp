@@ -10,7 +10,6 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"

@@ -5,7 +5,6 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "base/error.h"
 #include "gui/ui/shell_host/performance_layouts.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "host/chains/params.h"
 #include "io/file.hpp"
 #include "plugin/types/param.h"

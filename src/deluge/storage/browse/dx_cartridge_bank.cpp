@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/browser/dx_cartridge_bank.h"
+#include "storage/browse/dx_cartridge_bank.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
@@ -30,7 +30,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
-#include "storage/browse/dx_cartridge_bank.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/try.h"

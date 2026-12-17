@@ -19,7 +19,6 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "ui/scenes/bind/ports/song_actions.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "memory/heaps.h"

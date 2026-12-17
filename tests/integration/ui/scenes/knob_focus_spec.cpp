@@ -7,7 +7,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -91,7 +90,6 @@
 #include "support/take_instance.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "base/error.h"
 #include "board_layout.hpp"

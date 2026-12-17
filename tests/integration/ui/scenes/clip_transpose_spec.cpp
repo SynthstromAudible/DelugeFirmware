@@ -9,7 +9,6 @@
 
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"

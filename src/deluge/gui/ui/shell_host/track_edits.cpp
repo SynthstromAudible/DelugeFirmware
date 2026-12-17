@@ -10,7 +10,6 @@
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/track_audition.h"
 #include "model/topology/topology_snapshot.h"
 #include "project/clip_address.h"
@@ -21,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"

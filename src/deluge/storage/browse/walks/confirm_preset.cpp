@@ -18,7 +18,7 @@
 #include "storage/browse/walks/confirm_preset.h"
 
 #include "base/error.h"
-#include "gui/ui/shell_host/walks/walk_listing.h"
+#include "storage/browse/walks/walk_listing.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/functions.h" // getInstrumentFolder

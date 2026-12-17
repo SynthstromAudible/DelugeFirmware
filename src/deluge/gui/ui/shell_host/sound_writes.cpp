@@ -1,9 +1,7 @@
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "base/error.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host/sound_writes.h"
 #include "hid/display/display.h"

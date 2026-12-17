@@ -1,11 +1,8 @@
-#include "gui/ui/save/document_saver.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/document_save_seam.h"
-#include "gui/ui/save/save_job.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_save_seam.h"
 
-#include "gui/ui/save/song_saver.h"
 #include "hid/display/display.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"

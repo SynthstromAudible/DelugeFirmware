@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/browser/folder_import.h"
+#include "storage/browse/folder_import.h"
 #include "base/error.h"
 #include "base/panic.h"
 #include "definitions.h"
@@ -23,15 +23,12 @@
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
-#include "storage/browse/folder_import.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/browser/sample_claim.h"
-#include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/debug/log.h"

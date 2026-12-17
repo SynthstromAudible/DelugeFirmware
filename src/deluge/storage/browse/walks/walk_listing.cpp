@@ -2,7 +2,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "ui/scenes/bind/ports/lister.h"

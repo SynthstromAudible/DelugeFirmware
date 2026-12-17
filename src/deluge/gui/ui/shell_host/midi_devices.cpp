@@ -1,6 +1,5 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "gui/ui/shell_host/midi_devices.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "io/midi/device_registry.h"

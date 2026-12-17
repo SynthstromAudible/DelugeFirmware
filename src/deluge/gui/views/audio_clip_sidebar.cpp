@@ -22,7 +22,6 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/session_macros.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"

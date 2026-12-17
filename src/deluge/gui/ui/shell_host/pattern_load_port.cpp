@@ -3,10 +3,8 @@
 ///        clip as the clip view shows it.
 
 #include "base/error.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"

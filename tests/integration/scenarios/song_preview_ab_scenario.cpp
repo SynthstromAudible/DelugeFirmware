@@ -72,9 +72,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
-#include "gui/ui/shell_host/output_swaps.h"    // the clip's two acquisition gestures
 #include "gui/ui/shell_host/session_edits.h"
-#include "gui/ui/shell_host/shell_host.h"         // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives

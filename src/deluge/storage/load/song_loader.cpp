@@ -19,12 +19,12 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/cancel_result.h"
 #include "hid/button.h"
 #include "libdeluge/scheduler.h"
 #include "memory/heaps.h"
 #include "model/fx/chain_params.h"
 #include "runtime/app_loop.h"
+#include "storage/load/cancel_result.h"
 #include "util/c_string.h"
 #include <atomic>
 #include <cstddef>

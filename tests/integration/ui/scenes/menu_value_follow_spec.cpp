@@ -9,7 +9,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/params.h"

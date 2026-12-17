@@ -8,7 +8,6 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/drum_creator.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"

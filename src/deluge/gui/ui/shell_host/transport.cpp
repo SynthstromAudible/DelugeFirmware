@@ -1,5 +1,4 @@
 #include "ui/scenes/bind/ports/transport.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/transport.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"

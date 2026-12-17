@@ -26,7 +26,6 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "board_layout.hpp"
-#include "gui/ui/sound_target.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
@@ -132,6 +131,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "memory/heaps.h"
+#include "model/instrument/sound_target.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/param_kind.h"
 #include "project/controller_mapping.h"

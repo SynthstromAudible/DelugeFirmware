@@ -4,7 +4,6 @@
 ///        pasting, deleting, the clip's length, choosing the param, cables, kits, MIDI and the arrangement), each a leg
 ///        named as `main`'s row, checking what the scene then shows (`automation_view::misrendered`) as the row does.
 
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"

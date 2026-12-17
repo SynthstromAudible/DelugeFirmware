@@ -1,7 +1,5 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/sound_facts.h"
 #include "instruments/classic/sound_state.h"
 #include "model/clip/instrument_clip.h"

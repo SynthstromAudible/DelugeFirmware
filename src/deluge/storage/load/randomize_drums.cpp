@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/views/randomize_drums.h"
+#include "storage/load/randomize_drums.h"
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
@@ -23,7 +23,6 @@
 #include "libdeluge/channel.h"
 #include "libdeluge/types.h"
 #include "model/edits/setting_edit.h"
-#include "storage/load/randomize_drums.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 #include "libdeluge/file_directory.h"

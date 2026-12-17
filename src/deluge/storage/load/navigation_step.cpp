@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/load/navigation_step.h"
 #include "storage/load/navigation_step.h"
 #include <cstdint>
 #include <span>

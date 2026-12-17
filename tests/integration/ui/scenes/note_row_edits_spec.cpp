@@ -12,7 +12,6 @@
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "modulation/action/action_type.h"
 #include "music/key.h"
 #include "project/clip_address.h"

@@ -1,5 +1,4 @@
 #include "cppspec.hpp"
-#include "gui/colour/rgb.h"
 #include "ui/gfx/grid/rgb.h"
 #include "unit/ui/gfx/support/golden.h"
 

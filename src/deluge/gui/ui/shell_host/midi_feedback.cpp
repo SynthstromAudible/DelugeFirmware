@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/midi_feedback.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "playback/playback_handler.h"

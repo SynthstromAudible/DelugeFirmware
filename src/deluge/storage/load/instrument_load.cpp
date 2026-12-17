@@ -15,14 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/load/instrument_load.h"
-#include "base/error.h"
-#include "gui/ui/load/cancel_result.h"
-#include "gui/ui/load/preset_acquirer.h"
-#include "gui/ui/load/preset_load_session.h"
-#include "gui/ui/shell_host/walks/walk_listing.h"
-#include "model/project_bridge/param_held.h"
 #include "storage/load/instrument_load.h"
+#include "base/error.h"
+#include "model/project_bridge/param_held.h"
+#include "storage/browse/walks/walk_listing.h"
+#include "storage/load/cancel_result.h"
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/preset_load_session.h"
 

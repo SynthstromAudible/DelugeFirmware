@@ -10,7 +10,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/root_views.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
 #include "synth/modulation/cable.h"

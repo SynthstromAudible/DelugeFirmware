@@ -29,7 +29,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "io/file.hpp"

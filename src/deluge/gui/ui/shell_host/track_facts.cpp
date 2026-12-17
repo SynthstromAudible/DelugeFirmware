@@ -3,7 +3,6 @@
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/track_facts.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

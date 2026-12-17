@@ -12,7 +12,6 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
 #include "base/fixed_vector.h"

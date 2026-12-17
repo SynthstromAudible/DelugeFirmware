@@ -3,7 +3,6 @@
 ///        AutomationViewTests at 2516a216c): CLIP goes to the clip view and back to the editor on the same param, and a
 ///        save and a load keep the lane and the clip's chosen param.
 
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/clip/clip.h"

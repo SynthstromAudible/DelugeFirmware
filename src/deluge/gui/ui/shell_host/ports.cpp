@@ -46,7 +46,6 @@
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/session_facts.h"
 #include "gui/ui/shell_host/session_macros.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/shell_host/sound_facts.h"
 #include "gui/ui/shell_host/sound_writes.h"

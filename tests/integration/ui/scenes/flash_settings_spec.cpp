@@ -3,7 +3,6 @@
 ///        and the default-range draws.
 
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "gui/colour/pad_colour.h"
 #include "libdeluge/flash.h"
 #include "libdeluge/usb.h"

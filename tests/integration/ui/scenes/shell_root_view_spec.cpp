@@ -10,7 +10,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "hid/button.h"

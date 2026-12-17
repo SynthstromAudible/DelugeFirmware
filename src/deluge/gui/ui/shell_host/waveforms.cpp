@@ -2,7 +2,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/clip/audio_clip.h"

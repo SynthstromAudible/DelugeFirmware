@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/save/document_jobs.h"
 #include "model/project_bridge/param_held.h"
 #include "storage/save_dispatch.h"
 #include "support/popup_capture.h"
@@ -26,6 +25,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+#include "storage/save/document_jobs.h"
 #include "support/spec_main.h"
 
 namespace {

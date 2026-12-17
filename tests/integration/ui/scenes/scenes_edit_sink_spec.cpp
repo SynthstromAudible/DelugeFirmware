@@ -34,7 +34,6 @@
 
 #include "effects/settings.h"
 #include "gui/ui/shell_host/edit_sink.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"

@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/slice_core.h"
+#include "model/instrument/slice_core.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_root.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -30,7 +29,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
-#include "model/instrument/slice_core.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"

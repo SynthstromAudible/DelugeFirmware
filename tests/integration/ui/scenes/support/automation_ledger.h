@@ -21,7 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/mapping_index.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"

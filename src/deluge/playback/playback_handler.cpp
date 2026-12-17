@@ -25,8 +25,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/reversion.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"

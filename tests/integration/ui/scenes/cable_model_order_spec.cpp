@@ -2,7 +2,6 @@
 // rewrites with the compile's order (P5-4a2c3b2, decisions 2 and 3).
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/sound_facts.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"

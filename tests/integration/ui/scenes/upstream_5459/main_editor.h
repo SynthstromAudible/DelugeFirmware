@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"

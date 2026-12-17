@@ -82,9 +82,6 @@
 #include "ui/widgets/grid/keyboard.h"
 
 #include "gui/l10n/l10n.h"
-#include "gui/ui/browser/folder_import.h"
-#include "gui/ui/browser/sample_claim.h"
-#include "gui/ui/browser/sample_preview.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"

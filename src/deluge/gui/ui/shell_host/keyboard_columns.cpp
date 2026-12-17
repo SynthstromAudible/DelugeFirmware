@@ -4,7 +4,6 @@
 
 #include "gui/ui/shell_host/keyboard_columns.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/algorithms.h"

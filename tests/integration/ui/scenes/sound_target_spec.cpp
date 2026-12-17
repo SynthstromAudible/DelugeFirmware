@@ -4,7 +4,6 @@
 ///        rule `SourceResources::setOscType` applies to the legacy editor's range: only a reallocation moves it, by its
 ///        index, and a reallocation that had to clear the ranges starts again from range 0.
 
-#include "gui/ui/sound_target.h"
 #include "instruments/classic/words.h"
 #include "model/instrument/sound_target.h"
 #include "model/lane_owner.h"

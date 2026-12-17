@@ -18,7 +18,6 @@
 #include "hid/encoder_input.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"

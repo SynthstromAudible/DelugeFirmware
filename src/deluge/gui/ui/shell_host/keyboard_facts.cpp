@@ -4,7 +4,6 @@
 
 #include "gui/ui/shell_host/keyboard_facts.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_runtime.h"
 

@@ -18,7 +18,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
 #include "project/note_params.h"

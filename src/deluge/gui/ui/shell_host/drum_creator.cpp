@@ -23,7 +23,6 @@
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/note_edits.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
@@ -34,7 +33,6 @@
 #include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"

@@ -9,7 +9,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/bind/ports/lister.h"

@@ -6,9 +6,7 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
-#include "gui/ui/load/cancel_result.h"
 #include "gui/ui/shell_host/lister.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -25,6 +23,7 @@
 
 #include "base/error.h"
 #include "board_layout.hpp"
+#include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
 #include "storage/load/preset_load_session.h"

@@ -14,12 +14,10 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "gui/ui/save/song_saver.h"
+#include "storage/save/song_saver.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
-#include "gui/ui/load/song_browser_seams.h"
-#include "gui/ui/save/save_job.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
@@ -45,7 +43,6 @@
 #include "storage/readback_check.h"
 #include "storage/readback_policy.h"
 #include "storage/save/save_job.h"
-#include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"

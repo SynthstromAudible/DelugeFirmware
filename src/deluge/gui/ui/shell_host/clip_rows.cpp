@@ -4,7 +4,6 @@
 #include "gui/ui/shell_host/clip_rows.h"
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"

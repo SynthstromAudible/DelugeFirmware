@@ -5,7 +5,6 @@
 
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/clip_array.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"

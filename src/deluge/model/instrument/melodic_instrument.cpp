@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/shell_host/keyboard_facts.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"

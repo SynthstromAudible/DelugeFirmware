@@ -20,7 +20,6 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h"
 #include "project/iterance.h"

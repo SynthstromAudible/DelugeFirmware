@@ -3,7 +3,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_writes.h"
 #include "gui/ui/shell_host/ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 

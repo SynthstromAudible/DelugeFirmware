@@ -10,7 +10,6 @@
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/launch_actions.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"

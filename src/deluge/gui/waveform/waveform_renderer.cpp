@@ -18,7 +18,6 @@
 #include "gui/waveform/waveform_renderer.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "io/debug/log.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"

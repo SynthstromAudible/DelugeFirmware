@@ -112,7 +112,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/take_actions.h"
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
