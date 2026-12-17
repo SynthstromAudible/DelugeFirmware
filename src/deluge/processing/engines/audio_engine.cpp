@@ -413,6 +413,9 @@ void routineWithClusterLoading(bool mayProcessUserActionsBetween) {
 		logAction("call runRoutine() from routineWithClusterLoading()");
 		runRoutine();
 	}
+
+	// The routine above may have queued MIDI for USB devices - keep it going out on time
+	MidiEngine::serviceUSBWhileBusy();
 }
 
 void runRoutine() {

@@ -71,6 +71,8 @@ public:
 	void sendCC(MIDISource source, int32_t channel, int32_t cc, int32_t value, int32_t filter);
 	bool checkIncomingSerialMidi();
 	static void check_incoming_usb();
+	/// Lets USB-host MIDI output keep flowing from code that can't yield to the scheduler, like song loading
+	static void serviceUSBWhileBusy();
 	void checkIncomingUsbMidi();
 
 	void checkIncomingUsbSysex(uint8_t const* message, int32_t ip, int32_t d, int32_t cable);
