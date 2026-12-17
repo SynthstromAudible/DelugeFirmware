@@ -16,6 +16,10 @@ uint32_t getSystemTicks() {
 double getSystemTime() {
 	return 0;
 }
+int8_t addOnceTask(TaskHandle /*task*/, uint8_t /*priority*/, double /*timeToWait*/, const char* /*name*/,
+                   ResourceID /*resources*/) {
+	unbuiltFirmware();
+}
 void runTask(TaskID /*id*/) {
 	unbuiltFirmware();
 }
