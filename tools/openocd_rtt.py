@@ -65,7 +65,7 @@ class OpenOcd:
 
 
 def rtt_address_from_elf(elf: str) -> int | None:
-    nm = shutil.which("arm-none-eabi-nm")
+    nm = shutil.which("llvm-nm") or shutil.which("arm-none-eabi-nm")
     if not nm:
         return None
     out = subprocess.run([nm, elf], capture_output=True, text=True, check=False).stdout
@@ -114,7 +114,7 @@ def main() -> int:
         addr = rtt_address_from_elf(args.elf)
     if addr is None:
         ap.error(
-            "no control block address: pass the ELF (with arm-none-eabi-nm on PATH) or --address"
+            "no control block address: pass the ELF (with llvm-nm on PATH) or --address"
         )
 
     try:

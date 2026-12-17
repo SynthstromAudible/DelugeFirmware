@@ -626,7 +626,7 @@ ceiling yet (section 6, step 1).
 ### On the device
 
 Measured on the device images of the rewrite's last code commit and of its branch point (`tools/bench_image.py
---no-bench`, the DSP bench off), with `arm-none-eabi-nm -S -C` and the section headers.
+--no-bench`, the DSP bench off), with `llvm-nm -S -C` and the section headers.
 - **Placement.** Every function of the stretcher set and the read-head set below is in `.text`, and their tables and the
   port's vtable in `.rodata`: on-chip SRAM, none in the GUI archive's SDRAM code or a size-optimised source. As before,
   what keeps them there is their homes, the DSP library and `deluge_synth`, not `[[gnu::hot]]`

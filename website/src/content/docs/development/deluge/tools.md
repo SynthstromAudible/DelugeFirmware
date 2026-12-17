@@ -101,7 +101,7 @@ files (e.g. before and after your change) using:
 Without `--baseline` it downloads the latest daily build of the branch your HEAD is based on (nightly for `main`,
 beta for `release/1.3`) and compares against that.
 
-This uses `arm-none-eabi-readelf -WS` under the hood to break down the `text`, `rodata`, `data`, and `bss` sections
+This uses `llvm-readelf -WS` under the hood to break down the `text`, `rodata`, `data`, and `bss` sections
 separately for internal RAM (addresses starting with `0x20`) and external SDRAM (addresses starting with `0x0C`),
 and prints old/new/diff tables for each. It also explicitly reports the internal heap size (the free space between
 the end of statically allocated internal RAM and the start of the program stack) and the external heap size (the
@@ -131,7 +131,7 @@ For example, after posting a picture, the Deluge Crash Reader might output a mes
 
 Thanks for the image @username!, try running
 I couldn't find a recent matching commit for `0x714a`
-`arm-none-eabi-addr2line -Capife build/Release/deluge.elf 0x200a2f5b 0x200f3100 0x200fe6c1 0x2006dfe7 `
+`llvm-addr2line -Capife build/Release/deluge.elf 0x200a2f5b 0x200f3100 0x200fe6c1 0x2006dfe7 `
 
 Then run the command that Deluge Crash Reader Bot outputs. This outputs the latest stack trace before hard crashing.
 (If you're on Windows and using VS Code, try running `.\dbt.cmd shell` first in your terminal.)

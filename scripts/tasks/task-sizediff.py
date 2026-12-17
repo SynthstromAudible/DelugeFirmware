@@ -78,13 +78,17 @@ def main() -> int:
 
     # Get the size of the old and new binaries using the size command
     old_size = (
-        util.run_get_output(["arm-none-eabi-size", ".cache/sizediff/deluge_old.elf"])
+        util.run_get_output(
+            [util.toolchain_llvm_tool("llvm-size"), ".cache/sizediff/deluge_old.elf"]
+        )
         .split("\n")[1]
         .split("\t")[3]
         .strip()
     )
     new_size = (
-        util.run_get_output(["arm-none-eabi-size", ".cache/sizediff/deluge_new.elf"])
+        util.run_get_output(
+            [util.toolchain_llvm_tool("llvm-size"), ".cache/sizediff/deluge_new.elf"]
+        )
         .split("\n")[1]
         .split("\t")[3]
         .strip()
