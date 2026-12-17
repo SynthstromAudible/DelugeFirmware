@@ -873,11 +873,11 @@ void leg_mcm_snapshot() {
 	    "MCM-SNAPSHOT",
 	    {static_cast<uint8_t>(device != nullptr
 	                              ? device->expression_config().zones(deluge::midi::Direction::In).lower_last_member()
-	                              : 0xFF),
-	     static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
-	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
-	                                            : 0xFF),
-	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
+								  : 0xFF),
+		 static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
+		 static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
+		                                        : 0xFF),
+		 static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
 	    {5, 1, 5, 0});
 	if (device != nullptr) {
 		deluge::test::set_zones(*device, deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
@@ -899,7 +899,7 @@ void leg_bend_snapshot() {
 	      {static_cast<uint8_t>(
 	          device != nullptr
 	              ? device->expression_config().expression(deluge::midi::Direction::In).channel_bend_range(2)
-	              : 0xFF)},
+				  : 0xFF)},
 	      {48});
 	if (device != nullptr) {
 		device->expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was

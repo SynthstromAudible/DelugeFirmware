@@ -602,8 +602,8 @@ void SampleRecorder::finalizePrologueOnce() {
 			hadCardError = true;
 		}
 		else { // No error
-			   // Having just created a new cluster, there'll be one more completed one to write
-			   // The drain phase writes these one per tick; nothing to do here but let it.
+		       // Having just created a new cluster, there'll be one more completed one to write
+		       // The drain phase writes these one per tick; nothing to do here but let it.
 		}
 	}
 }

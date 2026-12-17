@@ -445,7 +445,7 @@ template <class R, class Layer>
 		      serialization::Value::make_text(std::string{mf::kSourceNames[std::to_underlying(cable.source)]}));
 		v.set("target", serialization::Value::make_text(slot_param(cable.target) && !cable.to_depth
 		                                                    ? detail::slot_target_name(layer.slots, cable.target)
-		                                                    : std::string{detail::target_name<R>(cable)}));
+															: std::string{detail::target_name<R>(cable)}));
 		v.set("slot", serialization::Value::make_text(std::string{detail::kDepthNames[cable.slot]}));
 		v.set("polarity",
 		      serialization::Value::make_text(std::string{detail::kPolarityNames[std::to_underlying(cable.polarity)]}));

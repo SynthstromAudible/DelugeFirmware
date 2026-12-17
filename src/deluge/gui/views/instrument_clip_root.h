@@ -85,7 +85,7 @@ struct InstrumentClipRootHooks : deluge::gui::ui::RootHooks {
 /// @brief The instrument clip scene as a legacy root view.
 using InstrumentClipRootView =
     deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene,
-                                   deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
+	                               deluge::gui::ui::NoLegacyMembers, InstrumentClipRootHooks>;
 
 /// @name The view itself
 /// @{

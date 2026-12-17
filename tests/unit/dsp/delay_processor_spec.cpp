@@ -179,81 +179,81 @@ std::ostream& operator<<(std::ostream& out, const Record& r) {
 /// Native rate, digital clipping, straight feedback.
 const Record kDigital{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
-                0x450a68dfa62f573full, 0x6fb7d688c349c7d0ull, 0x14ade03d2f3afc35ull, 0x8656d581c3c43bdbull,
-                0xa34ebf198af13b0cull, 0x532b717c8c4c54e1ull, 0x4e511d3169515e72ull, 0xca07e2e205d946d9ull,
-                0x5acc26d0b3921ce6ull, 0xd647f72bb6b2a8ddull, 0x9bf1aad818b0449full, 0x354e301e3126f06eull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
+	            0x450a68dfa62f573full, 0x6fb7d688c349c7d0ull, 0x14ade03d2f3afc35ull, 0x8656d581c3c43bdbull,
+	            0xa34ebf198af13b0cull, 0x532b717c8c4c54e1ull, 0x4e511d3169515e72ull, 0xca07e2e205d946d9ull,
+	            0x5acc26d0b3921ce6ull, 0xd647f72bb6b2a8ddull, 0x9bf1aad818b0449full, 0x354e301e3126f06eull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     .window = {237400466, -369128011, -121391697, 122321056, -77652223, -325660197, 100380100, 165779771, 144073171,
-               -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
+	           -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
 
 /// The analog impulse response then tanh at a sound's drive (8).
 const Record kAnalog8{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x2eec036bdc7f2b51ull, 0xae18fc4c798adf6cull,
-                0x78aaff7bb64975b0ull, 0xae5a3cc63078fcd5ull, 0x57968cebb6c03265ull, 0x0bf205924a76fc22ull,
-                0x6e76ee022f1dac30ull, 0x181eec8b07946a8dull, 0x872eaf9990cdcc61ull, 0xd652150026401416ull,
-                0x3b985ba641213225ull, 0xc92a3c4bc95db864ull, 0x400afed860e2ff4cull, 0x6b46c6cd6c2902a8ull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x2eec036bdc7f2b51ull, 0xae18fc4c798adf6cull,
+	            0x78aaff7bb64975b0ull, 0xae5a3cc63078fcd5ull, 0x57968cebb6c03265ull, 0x0bf205924a76fc22ull,
+	            0x6e76ee022f1dac30ull, 0x181eec8b07946a8dull, 0x872eaf9990cdcc61ull, 0xd652150026401416ull,
+	            0x3b985ba641213225ull, 0xc92a3c4bc95db864ull, 0x400afed860e2ff4cull, 0x6b46c6cd6c2902a8ull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     .window = {235376430, -247185354, 30448642, 33191130, -175190415, -222974235, 156334437, 57284088, -49347434,
-               -198149327, -253383429, 82823344, 79850382, -171504059, -123473617, 109646236}};
+	           -198149327, -253383429, 82823344, 79850382, -171504059, -123473617, 109646236}};
 
 /// The analog impulse response then tanh at a host chain's drive (5).
 const Record kAnalog5{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x6dfb5c89c66906a9ull, 0x81ecee2b8171e02bull,
-                0x54bb65dda231b60cull, 0xa220e113f92603bdull, 0x5c490a24d4492176ull, 0x33510c232d7bcb7cull,
-                0xa9fb4eff209f1233ull, 0x616518c160872ba7ull, 0x48f86766eea735d3ull, 0xfc1cb7c4cb365ee0ull,
-                0xdc412c49be2fa79bull, 0x75d7cf2ab9ed2766ull, 0x788321edf0ab261dull, 0x06db37b38e38056dull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x6dfb5c89c66906a9ull, 0x81ecee2b8171e02bull,
+	            0x54bb65dda231b60cull, 0xa220e113f92603bdull, 0x5c490a24d4492176ull, 0x33510c232d7bcb7cull,
+	            0xa9fb4eff209f1233ull, 0x616518c160872ba7ull, 0x48f86766eea735d3ull, 0xfc1cb7c4cb365ee0ull,
+	            0xdc412c49be2fa79bull, 0x75d7cf2ab9ed2766ull, 0x788321edf0ab261dull, 0x06db37b38e38056dull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     .window = {235376402, -247185358, 30448614, 33190998, -175190607, -222974495, 156333030, 57277907, -49358068,
-               -198149628, -253383467, 82823195, 79856833, -171494701, -123355048, 109664405}};
+	           -198149628, -253383467, 82823195, 79856833, -171494701, -123355048, 109664405}};
 
 /// Ping-pong, the engine rendering in stereo: the channels cross.
 const Record kPingPongStereo{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x5f690aee2320e3d8ull, 0xa6401f8b0a8581f5ull,
-                0x5352911348d936d9ull, 0x24789d86079651b6ull, 0x08b424bd88f79912ull, 0xcf489f952c314496ull,
-                0x99512312b6c29df4ull, 0x84cb9742694fd235ull, 0xffc359156c867b9full, 0x111c3d6c603f3293ull,
-                0x28984f3fcbc499aaull, 0xc4b9da65b46c4c6dull, 0x7a610ff6fc1712b3ull, 0xed18846f4253286dull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x5f690aee2320e3d8ull, 0xa6401f8b0a8581f5ull,
+	            0x5352911348d936d9ull, 0x24789d86079651b6ull, 0x08b424bd88f79912ull, 0xcf489f952c314496ull,
+	            0x99512312b6c29df4ull, 0x84cb9742694fd235ull, 0xffc359156c867b9full, 0x111c3d6c603f3293ull,
+	            0x28984f3fcbc499aaull, 0xc4b9da65b46c4c6dull, 0x7a610ff6fc1712b3ull, 0xed18846f4253286dull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     .window = {235378193, -307198561, 30311751, 2089517, -174754691, -225507202, 157049779, 83753118, -48016663,
-               -143871349, -253083105, 165361236, 78721365, -263519240, -126345076, 247012181}};
+	           -143871349, -253083105, 165361236, 78721365, -263519240, -126345076, 247012181}};
 
 /// Ping-pong, the engine rendering in mono: straight feedback, the same as kDigital.
 const Record kPingPongMono{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
-                0x450a68dfa62f573full, 0x6fb7d688c349c7d0ull, 0x14ade03d2f3afc35ull, 0x8656d581c3c43bdbull,
-                0xa34ebf198af13b0cull, 0x532b717c8c4c54e1ull, 0x4e511d3169515e72ull, 0xca07e2e205d946d9ull,
-                0x5acc26d0b3921ce6ull, 0xd647f72bb6b2a8ddull, 0x9bf1aad818b0449full, 0x354e301e3126f06eull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
+	            0x450a68dfa62f573full, 0x6fb7d688c349c7d0ull, 0x14ade03d2f3afc35ull, 0x8656d581c3c43bdbull,
+	            0xa34ebf198af13b0cull, 0x532b717c8c4c54e1ull, 0x4e511d3169515e72ull, 0xca07e2e205d946d9ull,
+	            0x5acc26d0b3921ce6ull, 0xd647f72bb6b2a8ddull, 0x9bf1aad818b0449full, 0x354e301e3126f06eull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
     .window = {237400466, -369128011, -121391697, 122321056, -77652223, -325660197, 100380100, 165779771, 144073171,
-               -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
+	           -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
 
 /// The rate rising to 1.5x, then 2.5x (a 204-sample secondary tape, swapped in after block 14), then below
 /// half (a 4096-sample secondary tape, still growing at the end).
 const Record kRateChange{
     .digests = {0x3699dd083fe6160bull, 0x0c7a52609b4a3c1cull, 0x7ac286bcd0601e3bull, 0x2f26d69d4a448dc2ull,
-                0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
-                0xdee69ce5701ac1efull, 0x2c580e0c74db7821ull, 0xe2e13b57448f253cull, 0x61a72420f441c269ull,
-                0xac3cf2cb19071b1full, 0xe6379158e1a40061ull, 0x11c0168595550187ull, 0x130922d8e5c9cc8full,
-                0xe14636d87369d475ull, 0x89e5ab89e24492f6ull, 0x9487915ca0dc5703ull, 0x1460020f9ab77e4eull},
+	            0xb8d77da63e641723ull, 0x9628030da502db50ull, 0x4fb782fa3d27d2c7ull, 0xf60bde04a5ccf71dull,
+	            0xdee69ce5701ac1efull, 0x2c580e0c74db7821ull, 0xe2e13b57448f253cull, 0x61a72420f441c269ull,
+	            0xac3cf2cb19071b1full, 0xe6379158e1a40061ull, 0x11c0168595550187ull, 0x130922d8e5c9cc8full,
+	            0xe14636d87369d475ull, 0x89e5ab89e24492f6ull, 0x9487915ca0dc5703ull, 0x1460020f9ab77e4eull},
     .wrapped = {0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0},
     .primary_size = {0, 0, 0, 0, 0, 512, 512, 512, 512, 512, 512, 512, 512, 512, 204, 204, 204, 204, 204, 204},
     .secondary_size = {512, 512, 512, 512, 512, 0, 0, 0, 0, 0, 0, 0, 204, 204, 0, 0, 4096, 4096, 4096, 4096},
     .window = {237400466, -369128011, -121391697, 122321056, -77652223, -325660197, 100380100, 165779771, 144073171,
-               -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
+	           -282210574, -214811799, 209220301, -36750750, -238779129, 6971038, 252642670}};
 
 /// doubleSpeedSecondary, per block: the secondary tape's read-head steps (100 on the native 256-sample tape that starts
 /// the delay, 200 on the 2048-sample tape grown at half the rate, 100 on the 1024-sample tape that follows its swap),

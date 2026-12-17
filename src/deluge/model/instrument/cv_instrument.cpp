@@ -202,7 +202,7 @@ void CVInstrument::sendMonophonicExpressionEvent(int32_t dimension) {
 	// The poly and mono Q31 expression summed saturating, at the CV's 16 bits (Q15)
 	int32_t new_value =
 	    as_floor<deluge::dsp::Q<15>>(add_sat(deluge::dsp::Q<31>::from_raw(lastCombinedPolyExpression[dimension]),
-	                                         deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
+		                                     deluge::dsp::Q<31>::from_raw(lastMonoExpression[dimension])))
 	        .raw();
 	switch (cvmode[1]) {
 

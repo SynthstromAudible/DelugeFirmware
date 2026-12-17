@@ -184,7 +184,7 @@ void ArrangerScene::press_time(project::TrackId track, uint8_t x, uint8_t y, con
 		const std::optional<project::ClipId> clip = clip_for_new_instance(track);
 		const int32_t length =
 		    clip ? clip_length(*clip).value_or(0)
-		         : static_cast<int32_t>(gfx::grid::increase_magnitude(
+			     : static_cast<int32_t>(gfx::grid::increase_magnitude(
 		               kDefaultInstanceLength, model_ != nullptr ? model_->transport.inside_world_tick_magnitude : 0));
 		const std::expected<project::InstanceId, bind::EditRefusal> added =
 		    e->add_instance({.track = track, .pos = start}, clip, length);

@@ -11,10 +11,6 @@ Two steps:
 cargo does not track the C++ sources, so step 1 runs every time; editing a .cpp and running only
 cargo would link stale objects.
 
-The GCC tree (`dbt configure --toolchain gcc`, `build-gcc/`) cannot feed this link: GCC mangles
-`int32_t` as `long` where clang mangles it as `int`, so a GCC object's references do not resolve
-against clang ones.
-
 NOTE: CMake produces only library targets — there is no standalone C++-only `deluge` executable
 target to build against.
 """
@@ -128,6 +124,12 @@ def toolchain_dir(root: Path) -> Path:
     return Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root) / "toolchain/current"
 
 
+def atfe_bin(root: Path) -> Path:
+    """The toolchain's LLVM tools (Arm Toolchain for Embedded): the device build's, unless DELUGE_LLVM_ROOT replaces
+    them, and always the ones that read the finished image."""
+    return toolchain_dir(root) / "atfe/bin"
+
+
 def toolchain_remap_flags(root: Path) -> list[str]:
     """The `-fmacro-prefix-map` for a toolchain kept outside the repo (DBT_TOOLCHAIN_PATH), else nothing."""
     tc_root = toolchain_dir(root).parent.parent
@@ -197,11 +199,11 @@ def device_cxx_env(root: Path, config: str) -> dict[str, str]:
         f"-isystem{cxx_inc[0]}/arm-none-eabi/{MULTILIB}",
     ]
     # Absolute paths, not bare names: the build scripts check is_file() on these. Resolved as the toolchain file
-    # resolves clang (DELUGE_LLVM_ROOT, else PATH), so the link uses the compiler that built the objects.
-    clangxx = llvm_root.llvm_tool("clang++")
-    # GNU ar cannot index LLVM bitcode: it would write an archive whose symbol
-    # index is empty for every member, and the linker would pull in none of them.
-    llvm_ar = llvm_root.llvm_tool("llvm-ar")
+    # resolves clang (DELUGE_LLVM_ROOT, else the toolchain's), so the link uses the compiler that built the objects.
+    clangxx = llvm_root.llvm_tool("clang++", atfe_bin(root))
+    # The archiver must read the compiler's bitcode to index it: one that cannot writes an archive whose symbol
+    # index is empty for every member, and the linker then pulls in none of them.
+    llvm_ar = llvm_root.llvm_tool("llvm-ar", atfe_bin(root))
 
     # The clang/lld device link's flags, emitted here rather than hardcoded in
     # .cargo/config.toml, because the toolchain/sysroot paths are per-checkout
@@ -282,12 +284,12 @@ def stage_artifacts(root: Path, config: str) -> int:
     staging = out_dir / "deluge.elf.staging"
     shutil.copy2(src_elf, staging)
 
-    gcc_bin = toolchain_dir(root) / "arm-none-eabi-gcc/bin"
-    objcopy = gcc_bin / "arm-none-eabi-objcopy"
-    nm = gcc_bin / "arm-none-eabi-nm"
+    llvm_bin = atfe_bin(root)
+    objcopy = llvm_bin / "llvm-objcopy"
+    nm = llvm_bin / "llvm-nm"
 
     try:
-        zero_sections.check(staging, gcc_bin / "arm-none-eabi-readelf", objcopy, nm)
+        zero_sections.check(staging, llvm_bin / "llvm-readelf", objcopy, nm)
     except zero_sections.ZeroSectionError as e:
         print(f"stage: {e}", file=sys.stderr)
         return 1
@@ -295,26 +297,13 @@ def stage_artifacts(root: Path, config: str) -> int:
     staging.replace(elf)
 
     # Code the boot runs before it has restarted SDRAM, or the audio, streaming and interrupt tiers run, must stay in SRAM
-    # (tools/check_placement.py). llvm-tools has no readelf or c++filt; the gcc toolchain's read the same ELF and
-    # demangle Rust's v0 names.
-    llvm_bin = next(
-        toolchain_dir(root).glob(
-            "rust/rustup/toolchains/*/lib/rustlib/*/bin/llvm-objdump"
-        ),
-        None,
-    )
-    if llvm_bin is None:
-        print(
-            "stage: no llvm-tools in the toolchain for the placement check",
-            file=sys.stderr,
-        )
-        return 1
+    # (tools/check_placement.py).
     tools = {
-        "objdump": llvm_bin,
-        "nm": llvm_bin.with_name("llvm-nm"),
-        "objcopy": llvm_bin.with_name("llvm-objcopy"),
-        "readelf": gcc_bin / "arm-none-eabi-readelf",
-        "cxxfilt": gcc_bin / "arm-none-eabi-c++filt",
+        "objdump": llvm_bin / "llvm-objdump",
+        "nm": nm,
+        "objcopy": objcopy,
+        "readelf": llvm_bin / "llvm-readelf",
+        "cxxfilt": llvm_bin / "llvm-cxxfilt",
     }
     placement = subprocess.run(
         [
@@ -455,9 +444,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # Via task-configure so the generator, cross-configs and compile_commands
     # export stay identical to `dbt configure` (which clang-tidy CI relies on).
     if not os.path.exists(BUILD_DIR):
-        result = importlib.import_module("task-configure").main(
-            ["--toolchain", "clang"]
-        )
+        result = importlib.import_module("task-configure").main([])
         if result != 0:
             return result
     else:
@@ -465,7 +452,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if result != 0:
             return result
         mismatch = llvm_root.tree_compiler_mismatch(
-            BUILD_DIR, llvm_root.llvm_tool("clang++")
+            BUILD_DIR, llvm_root.llvm_tool("clang++", atfe_bin(root))
         )
         if mismatch:
             print(mismatch, file=sys.stderr)

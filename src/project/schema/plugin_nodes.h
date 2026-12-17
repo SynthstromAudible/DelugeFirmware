@@ -81,7 +81,7 @@ void write_chain(const FxChain& chain, sch::Writer& out, const CleanContext& con
 /// @brief An instrument slot's state (the member is the InstrumentSlot).
 inline constexpr sch::PluginOps kInstrumentStateOps =
     sch::plugin_ops_of<&instrument_has_state, &write_instrument_state, &read_instrument_state>("deluge.instrument",
-                                                                                               kInstrumentStateVersion);
+	                                                                                           kInstrumentStateVersion);
 /// @brief A kit's or audio track's chain (the member is the FxChain).
 inline constexpr sch::PluginOps kTrackChainOps =
     sch::plugin_ops_of<&chain_has_state, &write_chain, &read_track_chain>("deluge.effects/track", kChainStateVersion);

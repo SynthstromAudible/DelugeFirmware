@@ -512,7 +512,7 @@ void Clip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos, boo
 
 	currentlyPlayingReversed =
 	    (sequenceDirectionMode == SequenceDirection::REVERSE // Syncing pingponging with repeatCount is particularly
-	                                                         // important for when resuming after
+		                                                     // important for when resuming after
 	     || (sequenceDirectionMode == SequenceDirection::PINGPONG
 	         && (repeatCount & 1))); // recording a clone of this Clip from session to arranger.
 
@@ -832,7 +832,7 @@ void Clip::prepareForDestruction(ModelStackWithTimelineCounter* modelStack,
 	}
 
 	if (oldOutput) { // One case where there won't be an Output is if the song is being deleted because it wasn't able
-		             // to be completely loaded
+	                 // to be completely loaded
 
 		if (instrumentRemovalInstruction == InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED) {
 			modelStack->song->deleteOrHibernateOutputIfNoClips(oldOutput);

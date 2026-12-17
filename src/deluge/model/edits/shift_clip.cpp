@@ -38,7 +38,7 @@ std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
 		                                  [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
 		                                      project::DocAutoParam& lane) {
 			                                  return shift_lane_recorded(owner, address, lane, shiftAmount_,
-			                                                             shiftAutomation_, shiftSequenceAndMPE_);
+											                             shiftAutomation_, shiftSequenceAndMPE_);
 		                                  }),
 		                     LaneDirection::Undo};
 	}

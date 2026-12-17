@@ -485,5 +485,5 @@ int routing_spec(int argc, char** const argv) {
 	               .exec()
 	               .is_success()
 	           ? EXIT_SUCCESS
-	           : EXIT_FAILURE;
+			   : EXIT_FAILURE;
 }

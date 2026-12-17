@@ -101,7 +101,7 @@ namespace {
 /// reports (commit "test", clean).
 const deluge::serialization::DisplayVersion kTestFirmwareVersion =
     deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-                                           deluge::serialization::kIsRelease, "test", false);
+	                                       deluge::serialization::kIsRelease, "test", false);
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 

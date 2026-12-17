@@ -1,12 +1,10 @@
 cmake_minimum_required(VERSION 3.27)
 cmake_policy(SET CMP0135 NEW)
 
-# Default to the GCC toolchain, but let -DCMAKE_TOOLCHAIN_FILE=... win. An
-# unconditional set() here shadows the cache variable the command line creates,
-# so an alternative toolchain (e.g. the clang prototype) was silently ignored
-# and the build fell back to GCC while appearing to succeed.
+# Default to the device toolchain, but let -DCMAKE_TOOLCHAIN_FILE=... win: an unconditional set() here would shadow
+# the cache variable the command line creates.
 if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/scripts/cmake/CMakeToolchainDeluge.cmake)
+    set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/scripts/cmake/CMakeToolchainDelugeClang.cmake)
 endif()
 
 project(Deluge
@@ -261,8 +259,7 @@ add_compile_options(
         $<$<AND:$<CONFIG:RELEASE,RELWITHDEBINFO>,$<CXX_COMPILER_ID:GNU>>:-fdevirtualize-at-ltrans>
 
     # COMPILE_LANGUAGE guard: CXX_COMPILER_ID is true whatever language is being
-    # compiled, and assembly goes through arm-none-eabi-gcc, which rejects
-    # -flto=thin.
+    # compiled, and hand-written assembly has no bitcode to make.
         $<$<AND:$<CONFIG:RELEASE,RELWITHDEBINFO>,$<CXX_COMPILER_ID:Clang>,$<COMPILE_LANGUAGE:C,CXX>>:-flto=thin>
     -ffunction-sections
     -fdata-sections

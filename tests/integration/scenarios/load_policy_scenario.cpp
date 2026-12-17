@@ -549,7 +549,7 @@ bool runOneAsync(bool holderLayer) {
 		}
 		error =
 		    g_holder.loadFile(/*reversed=*/false, /*manuallySelected=*/true, /*mayActuallyReadFile=*/true,
-		                      CLUSTER_ENQUEUE, /*makeWaveTableWorkAtAllCosts=*/false, AsyncLoadMode::AsyncOrBlocking);
+			                  CLUSTER_ENQUEUE, /*makeWaveTableWorkAtAllCosts=*/false, AsyncLoadMode::AsyncOrBlocking);
 		file = g_holder.audioFile;
 	}
 	else {
@@ -622,7 +622,7 @@ void runWaveTablePins() {
 		Error error = Error::NONE;
 		AudioFile* file =
 		    audioFileManager.getAudioFileFromFilename(path, /*mayReadCard=*/true, &error, AudioFileType::WAVETABLE,
-		                                              /*makeWaveTableWorkAtAllCosts=*/true);
+			                                          /*makeWaveTableWorkAtAllCosts=*/true);
 		auto* table =
 		    (file != nullptr && file->type == AudioFileType::WAVETABLE) ? static_cast<WaveTable*>(file) : nullptr;
 		const deluge::dsp::fixed::WaveTableData view =

@@ -106,8 +106,8 @@ struct Bore {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::period,        &CoefficientsT::reflection, &CoefficientsT::drive_pole,
-		               &CoefficientsT::junction_pole, &CoefficientsT::junction_k, &CoefficientsT::far_a1,
-		               &CoefficientsT::far_a2,        &CoefficientsT::far_gain,   &CoefficientsT::glide};
+			           &CoefficientsT::junction_pole, &CoefficientsT::junction_k, &CoefficientsT::far_a1,
+			           &CoefficientsT::far_a2,        &CoefficientsT::far_gain,   &CoefficientsT::glide};
 	};
 	using Coefficients = CoefficientsT<f32>;
 
@@ -127,7 +127,7 @@ struct Bore {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&StateT::period,  &StateT::drive,   &StateT::junction, &StateT::far_z1,  &StateT::far_z2,
-		               &StateT::a_index, &StateT::b_index, &StateT::a_filled, &StateT::b_filled};
+			           &StateT::a_index, &StateT::b_index, &StateT::a_filled, &StateT::b_filled};
 	};
 	using State = StateT<f32>;
 

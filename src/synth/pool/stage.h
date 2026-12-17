@@ -108,8 +108,8 @@ concept starts_parts =
 template <class S>
 concept has_lines =
     requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
-             const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::span<dsp::f32> io,
-             const Lines& lines) { S::render_block(shared, coefficients, block, state, io, lines); };
+	         const S::template BlockT<dsp::f32>& block, S::template StateT<dsp::f32>& state, std::span<dsp::f32> io,
+	         const Lines& lines) { S::render_block(shared, coefficients, block, state, io, lines); };
 
 /// @brief One stage of a pool's chain.
 /// @details `Shared` is the sound's code-path choices (modes, shapes, the rate, table views), the same for every lane
@@ -158,7 +158,7 @@ template <class S>
 template <class S>
 concept has_release =
     requires(const S::Shared& shared, const S::template CoefficientsT<dsp::f32>& coefficients,
-             S::template StateT<dsp::f32>& state, uint32_t at) { S::release(shared, coefficients, state, at); };
+	         S::template StateT<dsp::f32>& state, uint32_t at) { S::release(shared, coefficients, state, at); };
 /// @brief A stage that says when its part has finished sounding.
 template <class S>
 concept has_finished = requires(const S::template StateT<dsp::f32>& state) {

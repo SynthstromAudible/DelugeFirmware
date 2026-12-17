@@ -58,7 +58,7 @@ std::size_t start_mismatches(const Rows& rows) {
 	for (const auto& row : rows) {
 		bad += SourcePosition::from_play_byte(row.play_byte, row.data_start, row.bytes_per_frame).raw() == row.position
 		           ? 0
-		           : 1;
+				   : 1;
 	}
 	return bad;
 }

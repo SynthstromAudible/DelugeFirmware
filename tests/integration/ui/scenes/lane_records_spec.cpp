@@ -374,10 +374,10 @@ Error move_notes(spec::SongFixture& f, std::initializer_list<Move> moves) {
 		}
 		held.push_back(
 		    {.from = *address,
-		     .pos = move.pos,
-		     .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(move.to)},
-		     .length = std::nullopt,
-		     .expression = {}});
+			 .pos = move.pos,
+			 .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(move.to)},
+			 .length = std::nullopt,
+			 .expression = {}});
 	}
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(held)};

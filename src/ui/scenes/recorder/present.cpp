@@ -47,7 +47,7 @@ views::oled::RecorderStatus RecorderScene::present_status(int32_t width) const {
 	const float right = t.channels == 2 ? level.right : level.left;
 	widgets::oled::ThresholdMeter m{
 	    .level_end_x = {widgets::oled::threshold_meter_x(level.left, width),
-	                    widgets::oled::threshold_meter_x(right, width)},
+		                widgets::oled::threshold_meter_x(right, width)},
 	    .threshold_x = widgets::oled::threshold_meter_x(t.threshold_level, width),
 	    .recording = t.capturing,
 	};

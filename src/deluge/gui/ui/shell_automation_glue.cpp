@@ -406,7 +406,7 @@ const ::Sound* automation_sound_of(const ::Clip& clip, bool affect_entire) {
 		::Drum* const drum = static_cast<::Kit*>(output)->selected_drum();
 		return drum != nullptr && drum->type == DrumType::SOUND
 		           ? &deluge::model::sound_of(deluge::model::owner_of(*drum))
-		           : nullptr;
+				   : nullptr;
 	}
 	return nullptr;
 }
@@ -491,7 +491,7 @@ void select_automation_param(const project::PluginParam& param, bool clip_minder
 		// `getS`).
 		clip->lastSelectedPatchSource =
 		    cable ? deluge::synth::CableTarget{static_cast<uint32_t>(runtime->index)}.bottom_source()
-		          : PatchSource::None;
+			      : PatchSource::None;
 		clip->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
 		clip->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;
 		clip->lastSelectedParamArrayPosition = position;

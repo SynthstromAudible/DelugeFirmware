@@ -650,7 +650,7 @@ std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const No
 		const std::optional<uint32_t> output = clip.output->id();
 		return output
 		           ? std::optional{project::OwnerKey{.owner = project::OwnerId::instrument(*output), .clip_id = clipId}}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	return project::OwnerKey{.owner = project::OwnerId::clip(clipId)};
 }

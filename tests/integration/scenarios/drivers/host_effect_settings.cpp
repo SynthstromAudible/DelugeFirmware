@@ -101,7 +101,7 @@ std::vector<HostOwner> hostOwners(Song& song) {
 		if ((output->type == OutputType::KIT || output->type == OutputType::AUDIO) && output->id()) {
 			owners.push_back(
 			    {.address = {.kind = ChainAddress::Kind::OUTPUT, .id = *output->id()},
-			     .name = (output->type == OutputType::KIT ? "kit " : "audio ") + std::to_string(*output->id())});
+				 .name = (output->type == OutputType::KIT ? "kit " : "audio ") + std::to_string(*output->id())});
 		}
 	}
 	owners.push_back({.address = {.kind = ChainAddress::Kind::SONG}, .name = "master"});

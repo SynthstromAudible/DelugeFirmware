@@ -137,8 +137,8 @@ int xmlWritesValues() {
 	    deluge::serialization::parse_xml(std::string_view(xml.getBufferPtr(), static_cast<size_t>(xml.bytesWritten())));
 	auto expected =
 	    deluge::serialization::parse_xml(R"(<sound mode="fm" name="say &quot;hi&quot; &lt;now>">)"
-	                                     R"(<osc1 type="sine"/><sampleRanges><sampleRange fileName="A.WAV">)"
-	                                     R"(<zone startSamplePos="0"/></sampleRange></sampleRanges></sound>)");
+		                                 R"(<osc1 type="sine"/><sampleRanges><sampleRange fileName="A.WAV">)"
+		                                 R"(<zone startSamplePos="0"/></sampleRange></sampleRanges></sound>)");
 	if (!written || !expected) {
 		std::fprintf(io.err, "SERIALIZER DIFF: XML writeValue: %s does not parse\n",
 		             !written ? "what it wrote" : "the expected document");

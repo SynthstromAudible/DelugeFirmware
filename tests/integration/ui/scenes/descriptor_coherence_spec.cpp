@@ -238,14 +238,14 @@ struct Undriven {
 const std::vector<Undriven>& undriven_rows() {
 	static const std::vector<Undriven> list{
 	    {"deviceDefinitionFileName", RANGE | READ | WRITE,
-	     "the row is the definition file's name (text); the node is a checkbox of whether a file is linked, and "
-	     "toggling it opens the file browser"},
+		 "the row is the definition file's name (text); the node is a checkbox of whether a file is linked, and "
+		 "toggling it opens the file browser"},
 	    {"mode", RANGE | READ | WRITE,
-	     "one menu item lists the audio sources over two rows, the mode and the input channel, so no menu value is one "
-	     "row's value"},
+		 "one menu item lists the audio sources over two rows, the mode and the input channel, so no menu value is one "
+		 "row's value"},
 	    {"inputChannel", RANGE | READ | WRITE, "as mode: the item's list spans the mode row too"},
 	    {"outputRecordingFrom", RANGE | READ | WRITE,
-	     "the menu lists the song's other tracks by position, where the row holds a track's durable id"},
+		 "the menu lists the song's other tracks by position, where the row holds a track's durable id"},
 	};
 	return list;
 }
@@ -566,16 +566,16 @@ struct Subtree {
 const std::vector<Subtree>& subtrees() {
 	static const std::vector<Subtree> list{
 	    {&nodes::note_editor_root,
-	     "the selected note's property, edited as an offset over every note under a zoomed-out square: no row"},
+		 "the selected note's property, edited as an offset over every note under a zoomed-out square: no row"},
 	    {&nodes::note_row_editor_root, "the selected note row's property, edited as an offset over its notes: no row"},
 	    {&nodes::song_threshold_recording, "the song's recording threshold mode: a runtime field seeded from "
-	                                       "FlashStorage when the song is made, and not saved: no row"},
+		                                   "FlashStorage when the song is made, and not saved: no row"},
 	    {&nodes::voice_usage, "a readout of the voices sounding, which the scene samples: no row"},
 	    {&nodes::vibrato,
-	     "the strength of one patch cable (LFO 1 to pitch), which the sound's cable list holds: no row"},
+		 "the strength of one patch cable (LFO 1 to pitch), which the sound's cable list holds: no row"},
 	    {&nodes::sidechain_volume,
-	     "the strength of one patch cable (sidechain to volume), which the sound's cable list "
-	     "holds: no row"},
+		 "the strength of one patch cable (sidechain to volume), which the sound's cable list "
+		 "holds: no row"},
 	};
 	return list;
 }

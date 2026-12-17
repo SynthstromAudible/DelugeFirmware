@@ -199,11 +199,11 @@ void write_row_params(const ConstRowView& view, sch::Writer& out, const CleanCon
 /// song's baselines again, as from any file.
 inline constexpr sch::PluginOps kSongParamsOps =
     sch::plugin_ops_of<&song_params_held, &write_song_params, &read_song_params>("deluge.params/song",
-                                                                                 kParamStateVersion);
+	                                                                             kParamStateVersion);
 /// @brief An output's clipless set.
 inline constexpr sch::PluginOps kOutputParamsOps =
     sch::plugin_ops_of<&output_params_held, &write_output_params, &read_output_params>("deluge.params/output",
-                                                                                       kParamStateVersion);
+	                                                                                   kParamStateVersion);
 /// @brief An output's baselines.
 inline constexpr sch::PluginOps kOutputBaselinesOps =
     sch::plugin_ops_of<&output_baselines_held, &write_output_baselines, &read_output_baselines>(
@@ -211,15 +211,15 @@ inline constexpr sch::PluginOps kOutputBaselinesOps =
 /// @brief A sound drum's clipless set.
 inline constexpr sch::PluginOps kDrumParamsOps =
     sch::plugin_ops_of<&drum_params_held, &write_drum_params, &read_drum_params>("deluge.params/drum",
-                                                                                 kParamStateVersion);
+	                                                                             kParamStateVersion);
 /// @brief A sound drum's baselines.
 inline constexpr sch::PluginOps kDrumBaselinesOps =
     sch::plugin_ops_of<&drum_baselines_held, &write_drum_baselines, &read_drum_baselines>("deluge.baselines/drum",
-                                                                                          kParamStateVersion);
+	                                                                                      kParamStateVersion);
 /// @brief A clip's set: an audio or MIDI clip's own, a synth or kit clip's over its track.
 inline constexpr sch::PluginOps kClipParamsOps =
     sch::plugin_ops_of<&clip_params_held, &write_clip_params, &read_clip_params>("deluge.params/clip",
-                                                                                 kParamStateVersion);
+	                                                                             kParamStateVersion);
 /// @brief A kit row's set: its drum's in the row's clip, on the first row of the drum.
 inline constexpr sch::PluginOps kRowParamsOps =
     sch::plugin_ops_of<&row_params_held, &write_row_params, &read_row_params>("deluge.params/row", kParamStateVersion);

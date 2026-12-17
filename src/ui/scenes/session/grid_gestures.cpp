@@ -642,10 +642,10 @@ void SessionScene::pulse_step() {
 		const RGB track = RGB::fromHue(c.output_hue);
 		const RGB clip =
 		    widgets::grid::grid_cell_colour(widgets::grid::GridCell{.track_hue = c.output_hue,
-		                                                            .active = c.active,
-		                                                            .soloing = c.soloing || c.armed_to_solo,
-		                                                            .armed = c.armed,
-		                                                            .any_soloing = f->any_soloing()});
+			                                                        .active = c.active,
+			                                                        .soloing = c.soloing || c.armed_to_solo,
+			                                                        .armed = c.armed,
+			                                                        .any_soloing = f->any_soloing()});
 		const bool full = clip == track;
 		const int32_t ceiling = full ? kMaxProgressFull : kMaxProgressDim;
 		const int32_t step = (full ? kBlendOffsetFull : kBlendOffsetDim) * (pulse_forward_ ? 1 : -1);

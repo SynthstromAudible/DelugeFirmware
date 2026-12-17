@@ -440,7 +440,7 @@ void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const S
 	MIDIParamCollection* ccs = clip.paramManager.getMIDIParamCollection();
 	const std::vector<deluge::project::DocMidiParam> held =
 	    ccs != nullptr ? deluge::bridge::toDocMidiParams(*ccs, deluge::bridge::CopyFrame::UNOWNED)
-	                   : std::vector<deluge::project::DocMidiParam>{};
+		               : std::vector<deluge::project::DocMidiParam>{};
 	const std::optional<deluge::project::OwnerId> owner = deluge::bridge::baselineOwnerOf(*this);
 	// A preset records what it writes of the track, which its save makes the baselines
 	const deluge::save::WrittenScope written{writer, clip.paramManager, {}};
@@ -535,7 +535,7 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 	if (!strcmp(tagName, "modKnobs")) {
 		readModKnobAssignmentsFromFile(
 		    reader, kMaxSequenceLength); // Not really ideal, but we don't know the number and can't easily get
-		                                 // it. I think it'd only be relevant for pre-V2.0 song file... maybe?
+			                             // it. I think it'd only be relevant for pre-V2.0 song file... maybe?
 	}
 	else if (!strcmp(tagName, "polyToMonoConversion")) {
 		// A JSON tree reader descends into the object only on match('{'); without it the loop would read on into
@@ -969,7 +969,7 @@ void MIDIInstrument::offerReceivedNote(ModelStackWithTimelineCounter* modelStack
 		// thru!
 		if (doingMidiThru && type == OutputType::MIDI_OUT
 		    && receivedChannel == getChannel()) { // We'll just say don't do anything to midi-thru if any MPE in the
-			                                      // picture, for now
+		                                          // picture, for now
 			*doingMidiThru = false;
 		}
 	}

@@ -74,9 +74,9 @@ inline constexpr Node master_transpose = with_column_name(
     with_patch_chain(with_learn_param(
         with_title(with_decimal_places(
                        setting_item(sid(deluge::l10n::String::STRING_FOR_MASTER_TRANSPOSE), Kind::Decimal,
-                                    {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "transpose"}),
+					                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "transpose"}),
                        2),
-                   sid(deluge::l10n::String::STRING_FOR_MASTER_TRAN_MENU_TITLE)),
+		           sid(deluge::l10n::String::STRING_FOR_MASTER_TRAN_MENU_TITLE)),
         sound_param(deluge::instruments::classic::param::kPitch))),
     sid(deluge::l10n::String::STRING_FOR_TRANSPOSE));
 
@@ -86,8 +86,8 @@ inline constexpr Node master_transpose = with_column_name(
 // picker like every other cable-strength page (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
 inline constexpr Node vibrato = fixed_cable_column(
     with_value_text(with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_VIBRATO), &kVibratoItem),
-                                      &patch_cable_strength_chain, kPatchCableStrengthChain),
-                    cable_strength_text),
+	                                  &patch_cable_strength_chain, kPatchCableStrengthChain),
+	                cable_strength_text),
     vibrato_strength);
 
 inline constexpr const Node* kMasterChildren[] = {&synth_mode, &master_volume, &master_pan, &master_transpose,

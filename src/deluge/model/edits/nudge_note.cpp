@@ -53,17 +53,17 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 		std::vector<LaneEntry> recorded = record_lanes(
 		    ctx, std::span{&owner, 1},
 		    [&](const LaneOwnerSpan& span, const project::ParamAddress& address,
-		        project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+			    project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 			    if (lane.nodes().empty()) {
 				    return std::nullopt;
 			    }
 			    if (row_level && distanceTilNext != 0 && address.space == project::ParamSpace::EXPRESSION) {
 				    return nudgeMPE_ ? project::region_move_recorded(lane, intendedPos_, distanceTilNext, offset_,
-				                                                     span.length)
-				                     : std::nullopt;
+					                                                 span.length)
+					                 : std::nullopt;
 			    }
 			    return nudgeAutomation_ ? project::nudge_recorded(lane, intendedPos_, offset_, span.length)
-			                            : std::nullopt;
+				                        : std::nullopt;
 		    });
 		std::ranges::move(recorded, std::back_inserter(entries));
 	};

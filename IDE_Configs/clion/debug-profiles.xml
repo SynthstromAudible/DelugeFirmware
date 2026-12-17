@@ -34,7 +34,7 @@
           </device>
           <gdb>
             <option name="customConnectionScript" value="echo Connecting to target...\n&#10;$GDBTargetCommand$&#10;set mem inaccessible-by-default off&#10;mon swd_scan&#10;att 1&#10;echo Connected to target!\n" />
-            <option name="executable" value="arm-none-eabi-gdb" />
+            <option name="executable" value="gdb-multiarch" />
             <option name="gdbRemoteString" value="/dev/cu.usbmodem98B72AB21" />
             <option name="liveWatchesEnabled" value="true" />
             <option name="useCustomConnectionScript" value="true" />

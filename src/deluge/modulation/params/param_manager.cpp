@@ -293,7 +293,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 	// First, allocate the memories
 	ParamCollectionSummary
 	    newSummaries[PARAM_COLLECTIONS_STORAGE_NUM]; // Temporary separate storage, so we can clone from self (when this
-	                                                 // function is called from beenCloned()).
+		                                             // function is called from beenCloned()).
 
 	ParamCollectionSummary* __restrict__ newSummary = newSummaries;
 	ParamCollectionSummary const* otherSummary =

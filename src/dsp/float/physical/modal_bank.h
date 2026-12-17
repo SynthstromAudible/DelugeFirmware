@@ -93,7 +93,7 @@ struct ModalBank {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::frequency, &CoefficientsT::q, &CoefficientsT::target_left,
-		               &CoefficientsT::target_right, &CoefficientsT::active};
+			           &CoefficientsT::target_right, &CoefficientsT::active};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

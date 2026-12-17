@@ -84,7 +84,7 @@ int32_t analysis_mismatches(int32_t split) {
 		bad += (st.follower.last != want.follower.last || st.follower.poles != want.follower.poles
 		        || st.previous_slope != want.previous_slope || pixels != pixels_of(row.pixels_after))
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

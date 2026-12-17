@@ -315,7 +315,7 @@ Error apply_clip_length(Context& ctx, ReversibleEdit& edit, project::ClipId clip
 	                                          : ActionAddition::ALLOWED;
 	const StepOpening opening =
 	    pasting ? StepOpening{.type = ActionType::PATTERN_PASTE, .addition = paste_addition}
-	            : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};
+		        : StepOpening{.type = type, .addition = ActionAddition::ALLOWED, .join_same_scope_only = true};
 	return apply(ctx, edit, opening, step);
 }
 

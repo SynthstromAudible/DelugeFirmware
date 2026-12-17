@@ -324,9 +324,9 @@ const deluge::project::MidiMappings& factoryFollowMappings() {
 		for (const FactoryFollow& entry : kFactoryFollow) {
 			factory.bindings.push_back(deluge::project::MidiBinding{
 			    .control = deluge::project::MidiControl{.type = deluge::project::MidiControlType::Cc,
-			                                            .channel = deluge::project::kFollowChannel,
-			                                            .number = entry.cc,
-			                                            .extras = {}},
+				                                        .channel = deluge::project::kFollowChannel,
+				                                        .number = entry.cc,
+				                                        .extras = {}},
 			    .target = deluge::project::ParamBindingTarget{.param = entry.target, .scope = entry.scope},
 			    .extras = {}});
 		}
@@ -920,12 +920,12 @@ void MidiFollow::handleReceivedCC(deluge::midi::GroupRef from, Clip* clip, int32
 	}
 	const std::optional<int32_t> newKnobPos = deluge::ui::controls::move_by_cc(
 	    {.address = *address,
-	     .info = facts.param_info(deluge::ui::controls::follow_plugin(focus), address->target()),
-	     .value = *currentValue,
-	     .region = region,
-	     .cc_value = static_cast<uint8_t>(ccValue),
-	     .cable_relative = from.device().settings().relative,
-	     .follows_playing = true},
+		 .info = facts.param_info(deluge::ui::controls::follow_plugin(focus), address->target()),
+		 .value = *currentValue,
+		 .region = region,
+		 .cc_value = static_cast<uint8_t>(ccValue),
+		 .cable_relative = from.device().settings().relative,
+		 .follows_playing = true},
 	    state, facts, sink);
 	if (state.previous) {
 		previousKnobPos[ccNumber] = *state.previous;

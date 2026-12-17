@@ -117,7 +117,7 @@ constexpr uint32_t cc_of_expression(uint32_t dimension) {
 	::Clip* const clip = owner.kind == OwnerId::Kind::CLIP ? clip_of(owner, std::nullopt) : nullptr;
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<::MIDIInstrument*>(clip->output)
-	           : nullptr;
+			   : nullptr;
 }
 
 /// The address of @p owner itself, naming no param.
@@ -326,8 +326,8 @@ public:
 		const project::PluginParam param{.plugin = plugin_of(address), .target = lane_address(address).target()};
 		bind::LaneFacts out{
 		    .shape = bind::is_cable(param)     ? bind::LaneShape::CableDepth
-		             : bind::is_bipolar(param) ? bind::LaneShape::Bipolar
-		                                       : bind::LaneShape::Unipolar,
+			         : bind::is_bipolar(param) ? bind::LaneShape::Bipolar
+			                                   : bind::LaneShape::Unipolar,
 		    .automated = lane && automated(*lane),
 		    .midi_range = midi_of(address.owner) != nullptr,
 		    .effective_length = effective_length(address, lane),
@@ -376,7 +376,7 @@ public:
 		const std::optional<bridge::LaneTarget> lane = lane_of(address);
 		const std::optional<int32_t> value =
 		    lane ? deluge::model::control_value(*currentSong, lane_address(address), {.follows_playing = true})
-		         : std::nullopt;
+			     : std::nullopt;
 		if (!value) {
 			return absent_knob(address);
 		}

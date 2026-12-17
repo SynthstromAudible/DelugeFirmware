@@ -263,7 +263,7 @@ struct LoopPlan {
 	if (request.loop) {
 		const LoopPlan lp =
 		    loop_crossfade(*request.loop, request.position_frames, request.combined, request.ratio, request.increment,
-		                   request.shape.min_width, request.direction, request.length_frames);
+			               request.shape.min_width, request.direction, request.length_frames);
 		if (lp.kind == LoopPlan::Kind::CROSSFADE) {
 			return {.kind = HopPlan::Kind::LOOP_CROSSFADE,
 			        .start_frame = lp.start_frame,

@@ -110,7 +110,7 @@ void keep_values(DocParamManager& set, const DocBaselines& before, const DocBase
 	for (DocCableDepth& depth : set.cable_depths) {
 		depth.amount.clip_offset =
 		    add_saturating(depth.amount.clip_offset,
-		                   int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
+			               int64_t{route_amount(before, depth.depth)} - int64_t{route_amount(after, depth.depth)});
 	}
 	for (DocMidiParam& cc : set.midi_params) {
 		cc.param.clip_offset =

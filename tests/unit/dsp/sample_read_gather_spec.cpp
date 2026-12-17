@@ -142,7 +142,7 @@ std::string compare(uint32_t inc, int32_t kernel, int32_t outputs, bool step_fir
 	Collect got;
 	const GatherPos end =
 	    sinc_gather<Channels>(f.staging, GatherPos{.newest = kStageTaps - kHistoryTaps, .phase = phase}, inc, kernel,
-	                          outputs, step_first, got);
+		                      outputs, step_first, got);
 	const std::string where = std::to_string(Channels) + " channels, inc " + std::to_string(inc) + ", kernel "
 	                          + std::to_string(kernel) + ", outputs " + std::to_string(outputs)
 	                          + (step_first ? ", step first" : "");

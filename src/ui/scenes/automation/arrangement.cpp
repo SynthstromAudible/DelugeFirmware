@@ -103,7 +103,7 @@ Result AutomationScene::track_pad(const UiEvent& event, const UiContext& ctx) {
 	    .y = event.y,
 	    .kind = found != tracks.end() ? found->kind : project::TrackKind::SYNTH,
 	    .screen = ports_->automation_arrangement != nullptr ? ports_->automation_arrangement->track_screen(*track)
-	                                                        : bind::TrackScreen{},
+		                                                    : bind::TrackScreen{},
 	    .pressed_ms = ctx.now_ms,
 	};
 	audition->begin_audition(*track);

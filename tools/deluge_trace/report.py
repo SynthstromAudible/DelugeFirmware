@@ -11,7 +11,7 @@ one block (no branch inside) is timed per iteration exactly, and the spread of t
 tail, or two modes) is what shows a stall that comes and goes.
 
 Input: a capture directory with decode.txt (trc_pkt_lister -decode output) and meta.json (its ranges),
-and the ELF, disassembled with llvm-objdump (or the toolchain's arm-none-eabi-objdump).
+and the ELF, disassembled with llvm-objdump (PATH's, or the toolchain's).
 Output: report.md and report.json in the capture directory, and the Markdown on stdout.
 """
 
@@ -38,7 +38,7 @@ OBJDUMP_CANDIDATES = (
     "llvm-objdump",
     str(
         Path(os.environ.get("DBT_TOOLCHAIN_PATH") or REPO)
-        / "toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-objdump"
+        / "toolchain/current/atfe/bin/llvm-objdump"
     ),
 )
 

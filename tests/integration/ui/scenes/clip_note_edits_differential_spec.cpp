@@ -966,16 +966,16 @@ std::vector<MainFix> main_fixes() {
 	    // The length run's return (step 5) keeps its step: two steps, the newest the length edit, where legacy had
 	    // cancelled it back to the placed note's one.
 	    MainFix{.name = "rows_length_run_returns_then_back",
-	            .step = 5,
-	            .legacy = "undo=1 last=",
-	            .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT))},
+		        .step = 5,
+		        .legacy = "undo=1 last=",
+		        .live = std::format("undo=2 last={}", static_cast<int32_t>(ActionType::NOTEROW_LENGTH_EDIT))},
 	    // The key nudge's redo (step 7) puts the scroll back with the rows, so the notes are on screen where the nudge
 	    // left them (pad rows 3, 5 and 7); legacy left the scroll where undo had put it, every note off the screen.
 	    MainFix{.name = "transpose_key_undo_redo scale_synth",
-	            .step = 7,
-	            .legacy = "[r1 y=10 p74 ",
-	            .live = "[r1 y=3 p74 ",
-	            .field = "pads"},
+		        .step = 7,
+		        .legacy = "[r1 y=10 p74 ",
+		        .live = "[r1 y=3 p74 ",
+		        .field = "pads"},
 	    // A menu open over the clip: main changes these rows' pads and asks no repaint of them, so the device keeps
 	    // their old pads until something redraws them; the scene repaints the rows it changes.
 	    MainFix{.name = "walk 1 synth", .step = 64, .legacy = "stale=00/40", .live = "stale=00/00"},

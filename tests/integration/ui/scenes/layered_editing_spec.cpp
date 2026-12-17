@@ -192,7 +192,7 @@ int32_t value_at(Song& song, const project::ParamAddress& address, uint32_t pos)
 	const project::DocAutoParam* lane = lane_at(song, address);
 	return lane != nullptr
 	           ? project::getValueAtPos({.baseline = project::baseline_for(song.project, address)}, *lane, pos, kLoop)
-	           : 0;
+			   : 0;
 }
 
 /// Apply SetClipValue as a control's write does: in the parameter-change step, joining an open one.
@@ -266,8 +266,8 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value) {
 	                            .clip = project::ClipAddress{clip->id()}};
 	return deluge::gui::shell_host::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
-	     .where = where,
-	     .param_value = value});
+		 .where = where,
+		 .param_value = value});
 }
 
 /// The route's cable menu set to @p value on @p clip.
@@ -276,9 +276,9 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 	                            .clip = project::ClipAddress{clip->id()}};
 	return deluge::gui::shell_host::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route_of(loaded, clip).id},
-	     .where = where,
-	     .param_value = value,
-	     .polarity = deluge::instruments::classic::Polarity::Bipolar});
+		 .where = where,
+		 .param_value = value,
+		 .polarity = deluge::instruments::classic::Polarity::Bipolar});
 }
 
 void link(Song& song, const Output& output, bool on = true) {

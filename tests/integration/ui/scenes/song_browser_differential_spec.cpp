@@ -141,10 +141,10 @@ public:
 		for (const seams::SongSaveAnswer a : spec_.saves) {
 			save_.answers.push_back(a == seams::SongSaveAnswer::Saved
 			                            ? bind::SaveOutcome{.result = bind::SaveResult::Saved}
-			                        : a == seams::SongSaveAnswer::Exists
-			                            ? bind::SaveOutcome{.result = bind::SaveResult::Exists}
-			                            : bind::SaveOutcome{.result = bind::SaveResult::Failed,
-			                                                .error = static_cast<int16_t>(Error::WRITE_FAIL)});
+									: a == seams::SongSaveAnswer::Exists
+										? bind::SaveOutcome{.result = bind::SaveResult::Exists}
+										: bind::SaveOutcome{.result = bind::SaveResult::Failed,
+										                    .error = static_cast<int16_t>(Error::WRITE_FAIL)});
 		}
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.lister = &deluge::gui::shell_host::lister();

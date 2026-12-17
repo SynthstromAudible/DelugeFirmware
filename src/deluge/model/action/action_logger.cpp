@@ -624,7 +624,7 @@ otherOption:
 			if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 				currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] =
 				    action->xScrollArranger[time]; // Have to do this if we didn't do the actual scroll animation yet
-				                                   // some scrolling happened
+					                               // some scrolling happened
 			}
 		}
 
@@ -634,7 +634,7 @@ otherOption:
 		else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
 			currentSong->persistentView.xScroll[NAVIGATION_CLIP] =
 			    action->xScrollClip[time]; // Have to do this if we didn't do the actual scroll animation yet some
-			                               // scrolling happened
+				                           // scrolling happened
 		}
 
 		if (whichAnimation == Animation::ZOOM) {

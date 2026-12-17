@@ -113,7 +113,7 @@ inline constexpr std::array<plugin::RemotePage, 8> kDevicePages{{
     detail::knob_page(2, 0, param::kEnv1Release, param::kEnv1Attack),
     detail::knob_page(3, 0, param::kDelayFeedback, param::kDelayRate),
     detail::knob_page(4, 0, param::kReverbAmount,
-                      *cable_depth_id(PatchSource::Sidechain, param::kVolumePostReverbSend)),
+	                  *cable_depth_id(PatchSource::Sidechain, param::kVolumePostReverbSend)),
     detail::knob_page(5, 0, *cable_depth_id(PatchSource::LfoGlobal1, param::kPitch), param::kLfo1Rate),
     detail::knob_page(6, 0, param::kPortamento, param::kStutterRate),
     detail::knob_page(7, 0, param::kBitcrushAmount, param::kSampleRateReduction),
@@ -177,26 +177,26 @@ inline constexpr std::array kModulator1Volume{param::kModulator1Volume};
 ///        with the cutoff on the lower knob stays. Delete them (and give FM a modulator page) when FM gains filters.
 inline constexpr std::array kIntoFm{
     KnobRemap{.lower_from = detail::kLpfResonance,
-              .upper_from = detail::kFilterUppers,
-              .lower_to = param::kModulator2Volume,
-              .upper_to = param::kModulator1Volume},
+	          .upper_from = detail::kFilterUppers,
+	          .lower_to = param::kModulator2Volume,
+	          .upper_to = param::kModulator1Volume},
     KnobRemap{.lower_from = detail::kHpfResonance,
-              .upper_from = detail::kFilterUppers,
-              .lower_to = param::kModulator2Volume,
-              .upper_to = param::kModulator1Volume},
+	          .upper_from = detail::kFilterUppers,
+	          .lower_to = param::kModulator2Volume,
+	          .upper_to = param::kModulator1Volume},
     KnobRemap{.lower_from = detail::kBass,
-              .upper_from = detail::kFilterUppers,
-              .lower_to = param::kModulator2Volume,
-              .upper_to = param::kModulator1Volume},
+	          .upper_from = detail::kFilterUppers,
+	          .lower_to = param::kModulator2Volume,
+	          .upper_to = param::kModulator1Volume},
 };
 
 /// @brief The rows applied leaving FM: the modulators' volumes, on any button, go back to the low-pass filter. A
 ///        high-pass or EQ pair that went into FM comes back as the low-pass pair.
 inline constexpr std::array kOutOfFm{
     KnobRemap{.lower_from = detail::kModulator2Volume,
-              .upper_from = detail::kModulator1Volume,
-              .lower_to = param::kLpfResonance,
-              .upper_to = param::kLpfFrequency},
+	          .upper_from = detail::kModulator1Volume,
+	          .lower_to = param::kLpfResonance,
+	          .upper_to = param::kLpfFrequency},
 };
 
 /// @brief @p knobs after a change from @p from to @p to: kIntoFm going into FM, kOutOfFm leaving it, and into or out of

@@ -457,9 +457,9 @@ private:
 			}
 			CopiedRow& copied =
 			    notes_.rows.emplace_back(CopiedRow{.notes = NoteRun(static_cast<size_t>(past - first)),
-			                                       .y_display = static_cast<int16_t>(y_display),
-			                                       .y_note = static_cast<int16_t>(row.y()),
-			                                       .accidental_offset = static_cast<int8_t>(accidental_offset)});
+				                                   .y_display = static_cast<int16_t>(y_display),
+				                                   .y_note = static_cast<int16_t>(row.y()),
+				                                   .accidental_offset = static_cast<int8_t>(accidental_offset)});
 			std::span<Note> out = copied.notes.notes();
 			for (int32_t n = first; n < past; n++) {
 				const Note& source = row.notes[n];

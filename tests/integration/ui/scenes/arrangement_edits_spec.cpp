@@ -79,7 +79,7 @@ std::optional<deluge::bridge::LaneTarget> song_volume() {
 	    .owner = deluge::project::OwnerId::song(),
 	    .space = deluge::project::ParamSpace::ENGINE,
 	    .id = deluge::bridge::paramIdOf(deluge::modulation::params::Kind::UnpatchedGlobal,
-	                                    deluge::modulation::params::UNPATCHED_VOLUME)};
+		                                deluge::modulation::params::UNPATCHED_VOLUME)};
 	return deluge::bridge::lane_exact(*currentSong, volume);
 }
 

@@ -81,8 +81,8 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 	const auto at = [&](project::LaneView lane, int32_t base) {
 		return lane.empty() || !collection.positioned()
 		           ? base
-		           : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
-		                                    collection.lastPlayedLength(), collection.lastPlayedReversed());
+				   : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
+				                            collection.lastPlayedLength(), collection.lastPlayedReversed());
 	};
 	// The model's lane, else the published one (a set whose model holds no store of its own); the render reads only
 	// the published one

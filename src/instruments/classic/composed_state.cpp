@@ -217,10 +217,10 @@ SlotMemory remember(const SourceState& kept, const synth::Retrigger& retrigger) 
 	SlotMemory memory{
 	    .parked = std::nullopt,
 	    .playback = {.repeat_mode = kept.repeat_mode,
-	                 .time_stretch_amount = kept.time_stretch_amount,
-	                 .interpolation = kept.interpolation_mode,
-	                 .pitch_and_speed_independent = kept.pitch_and_speed_independent,
-	                 .reversed = kept.reversed},
+		             .time_stretch_amount = kept.time_stretch_amount,
+		             .interpolation = kept.interpolation_mode,
+		             .pitch_and_speed_independent = kept.pitch_and_speed_independent,
+		             .reversed = kept.reversed},
 	    .ranges = {},
 	    .sample_pitch = {.tuning = {.transpose = kept.transpose, .cents = kept.cents}, .retrigger = retrigger}};
 	memory.ranges.reserve(kept.ranges.size());
@@ -307,10 +307,10 @@ Dx7FileState dx7_file_of(const synth::Dx7State& dx7) {
 std::pair<ComposedState, Recall> compose(const FlatSoundState& f) {
 	ComposedState state{
 	    .voicing = {.polyphony = f.polyphonic,
-	                .max_voices = f.max_voice_count,
-	                .priority = f.voice_priority,
-	                .master = {.transpose = f.transpose, .cents = f.cents},
-	                .unison = {.count = f.num_unison, .detune = f.unison_detune, .spread = f.unison_stereo_spread}},
+		            .max_voices = f.max_voice_count,
+		            .priority = f.voice_priority,
+		            .master = {.transpose = f.transpose, .cents = f.cents},
+		            .unison = {.count = f.num_unison, .detune = f.unison_detune, .spread = f.unison_stereo_spread}},
 	    .engine = synth::SubtractiveState{},
 	    .instrument_lfos = {lfo_from_flat(f, 0), lfo_from_flat(f, 2)},
 	    .voice_lfos = {lfo_from_flat(f, 1), lfo_from_flat(f, 3)},

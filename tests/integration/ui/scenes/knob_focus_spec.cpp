@@ -181,9 +181,9 @@ void learnAndSendVolume(const spec::SongFixture& f, uint8_t value) {
 bool volumeAutomated(const spec::SongFixture& f) {
 	const deluge::project::DocAutoParam* param =
 	    f.song->project.resolveParam({.owner = project::OwnerId::instrument(*f.instrument->id()),
-	                                  .space = project::ParamSpace::ENGINE,
-	                                  .id = deluge::instruments::classic::param::kVolume,
-	                                  .clip_id = f.clip->id()});
+		                              .space = project::ParamSpace::ENGINE,
+		                              .id = deluge::instruments::classic::param::kVolume,
+		                              .clip_id = f.clip->id()});
 	return param != nullptr && !param->nodes().empty();
 }
 

@@ -179,7 +179,7 @@ inline sch::Appended append_mapping(MappingTable& table, std::size_t /*index*/, 
 /// @brief The list ops of a mapping table: each mapping read back is restored as written.
 inline constexpr sch::ListOps kMappingListOps =
     sch::list_ops_of<&mapping_detail::for_each_mapping, &mapping_detail::clear_mappings,
-                     &mapping_detail::append_mapping>();
+	                 &mapping_detail::append_mapping>();
 /// @brief A mapping table's item.
 inline constexpr sch::FieldDesc kMappingItem = sch::value_record(kMappingDesc);
 

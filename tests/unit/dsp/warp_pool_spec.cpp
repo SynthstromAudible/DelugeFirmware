@@ -166,7 +166,7 @@ template <const WarpStage::Shared& kShared>
 struct VoiceHarness : pool_harness::Harness<Pool, kBlock> {
 	VoiceHarness()
 	    : pool_harness::Harness<Pool, kBlock>{voice_sound<kShared>(), voice_controls<kShared>,
-	                                          static_cast<f32>(kBlock)} {
+		                                      static_cast<f32>(kBlock)} {
 		set_settings(voice_settings());
 	}
 };

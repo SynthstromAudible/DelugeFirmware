@@ -203,7 +203,7 @@ void UITimerManager::workOutNextEventTime() {
 		if (timer.active) {
 			timeTilNextEvent =
 			    std::min(static_cast<int32_t>(timer.triggerTime) - static_cast<int32_t>(AudioEngine::audioSampleTimer),
-			             timeTilNextEvent);
+				         timeTilNextEvent);
 		}
 	}
 

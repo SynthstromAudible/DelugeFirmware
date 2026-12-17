@@ -62,7 +62,7 @@ bool isParamQuantizedStutter(Kind kind, int32_t paramID, const deluge::model::Ef
 	return isParamStutter(kind, paramID) && owner != nullptr
 	       && (owner->effects().stutter.use_song_stutter
 	               ? currentSong->live.master_channel.binding().effects().stutter.quantized
-	               : owner->effects().stutter.quantized);
+				   : owner->effects().stutter.quantized);
 }
 
 char const* getPatchedParamShortName(ParamType type) {

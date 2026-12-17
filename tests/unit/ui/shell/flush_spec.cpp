@@ -110,7 +110,7 @@ public:
 		}
 		(void)frame.set(kPlayLed, play_override.value_or(deluge::ui::widgets::core::LedState{
 		                              play_on ? deluge::ui::widgets::core::LedState::Kind::On
-		                                      : deluge::ui::widgets::core::LedState::Kind::Off,
+									          : deluge::ui::widgets::core::LedState::Kind::Off,
 		                              0, 0}));
 		if (declare_indicator) {
 			(void)frame.indicator(deluge::ui::widgets::core::IndicatorId::Upper, indicator);

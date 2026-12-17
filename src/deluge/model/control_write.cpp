@@ -257,7 +257,7 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes().begin(), lane->nodes().end())};
 	const int64_t offset =
 	    project::wide_value_at_pos(offsets, static_cast<uint32_t>(timing.live_pos),
-	                               timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);
+		                           timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);
 	const int64_t target = sent - offset;
 	const bool route = address.space == project::ParamSpace::ENGINE && instruments::classic::is_cable_depth(address.id);
 	return route ? project::clamp_to(project::kCableDepthRange, target) : target;

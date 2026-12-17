@@ -324,8 +324,8 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	using deluge::ui::controls::Resolution;
 	const deluge::model::ControlSource source =
 	    resolution == Resolution::Learned  ? deluge::model::ControlSource::Learned
-	    : resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
-	                                       : deluge::model::ControlSource::Knob;
+		: resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
+		                                   : deluge::model::ControlSource::Knob;
 	if (deluge::model::control_write(
 	        *currentSong, {.address = address, .value = value, .source = source},
 	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos})

@@ -12,6 +12,7 @@ Gate compare-strings-selftest:
 from __future__ import annotations
 
 import struct
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -76,7 +77,7 @@ def pack(raw: bytes, claimed: int | None = None) -> bytes:
 
 def sections(**by_name: bytes):
     """A stand-in for section() serving @p by_name (keys without the leading dot)."""
-    return lambda objcopy, elf, name: by_name.get(name.lstrip("."), b"")
+    return lambda elf, name: by_name.get(name.lstrip("."), b"")
 
 
 class Strings(unittest.TestCase):
@@ -103,7 +104,7 @@ class Strings(unittest.TestCase):
                 create=True,
             ),
         ):
-            return strings("objcopy", "x.elf")
+            return strings("x.elf")
 
     # A string with no NUL after it, then a pointer whose two low bytes print (`E2`, `E3`: 0x20013245, 0x20013345)
     # to the start of a string elsewhere in the section, then a byte that does not.
@@ -469,7 +470,7 @@ class Sdram(unittest.TestCase):
         with mock.patch.object(
             compare_strings, "section", sections(sdram_init_pack=blob)
         ):
-            return sdram("objcopy", "x.elf")
+            return sdram("x.elf")
 
     def test_a_valid_pack_inflates(self):
         self.assertEqual(self.read(pack(b"hello there")), b"hello there")
@@ -484,36 +485,71 @@ class Sdram(unittest.TestCase):
             "section",
             sections(sdram_init=b"code and data", sdram_exidx=b"|unwind"),
         ):
-            self.assertEqual(sdram("objcopy", "x.elf"), b"code and data|unwind")
+            self.assertEqual(sdram("x.elf"), b"code and data|unwind")
 
     def test_a_length_mismatch_raises(self):
         with self.assertRaises(ValueError):
             self.read(pack(b"hello there", claimed=5))
 
 
+def elf32(sections: list[tuple[str, int, bytes, int]]) -> bytes:
+    """A little-endian ELF32 file holding @p sections, each (name, sh_type, bytes, sh_link), after the null section
+    and before the section-name table."""
+    names = b"\0" + b"".join(n.encode() + b"\0" for n, *_ in sections) + b".shstrtab\0"
+    body = bytearray(52)
+    headers = [struct.pack("<10I", *([0] * 10))]
+    name_at = 1
+    for name, kind, content, link in sections:
+        offset = len(body)
+        body += content
+        size = len(content)
+        headers.append(
+            struct.pack("<10I", name_at, kind, 2, 0, offset, size, link, 0, 1, 0)
+        )
+        name_at += len(name) + 1
+    headers.append(
+        struct.pack("<10I", name_at, 3, 0, 0, len(body), len(names), 0, 0, 1, 0)
+    )
+    body += names
+    shoff = len(body)
+    body += b"".join(headers)
+    struct.pack_into("<4s", body, 0, b"\x7fELF")
+    struct.pack_into("<I", body, 0x20, shoff)
+    struct.pack_into("<HHH", body, 0x2E, 40, len(headers), len(headers) - 1)
+    return bytes(body)
+
+
 class Section(unittest.TestCase):
-    def test_it_asks_objcopy_for_one_section_as_binary(self):
-        with mock.patch.object(compare_strings.subprocess, "run") as run:
-            run.side_effect = lambda cmd, check: Path(cmd[-1]).write_bytes(b"bytes")
-            self.assertEqual(
-                compare_strings.section("oc", "x.elf", ".rodata"), b"bytes"
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.elf = str(Path(self.tmp_dir.name) / "x.elf")
+        Path(self.elf).write_bytes(
+            elf32(
+                [
+                    (".rodata", 1, b"read-only", 0),
+                    (".bss", 8, b"", 0),
+                    (".sdram_init", 1, b"code and data", 0),
+                    # SHF_LINK_ORDER on .sdram_init, which llvm-objcopy refuses to extract alone.
+                    (".sdram_exidx", 0x70000001, b"unwind", 3),
+                ]
             )
-        cmd = run.call_args.args[0]
-        self.assertEqual(cmd[:4], ["oc", "-O", "binary", "--only-section=.rodata"])
-        self.assertEqual(cmd[4], "x.elf")
+        )
 
+    def tearDown(self):
+        self.tmp_dir.cleanup()
 
-class DefaultObjcopy(unittest.TestCase):
-    def test_the_default_is_llvm_objcopy(self):
-        with (
-            mock.patch.object(
-                compare_strings.sys, "argv", ["compare_strings.py", "a.elf", "b.elf"]
-            ),
-            mock.patch.object(compare_strings, "strings", return_value=[]) as read,
-            mock.patch("builtins.print"),
-        ):
-            compare_strings.main()
-        self.assertEqual(read.call_args.args[0], "llvm-objcopy")
+    def test_it_reads_a_section_s_bytes(self):
+        self.assertEqual(compare_strings.section(self.elf, ".rodata"), b"read-only")
+
+    def test_it_reads_a_section_another_links_to(self):
+        self.assertEqual(compare_strings.section(self.elf, ".sdram_exidx"), b"unwind")
+
+    def test_a_nobits_or_absent_section_has_no_bytes(self):
+        self.assertEqual(compare_strings.section(self.elf, ".bss"), b"")
+        self.assertEqual(compare_strings.section(self.elf, ".nowhere"), b"")
+
+    def test_sdram_joins_the_two_loaded_sections(self):
+        self.assertEqual(sdram(self.elf), b"code and dataunwind")
 
 
 if __name__ == "__main__":

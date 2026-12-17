@@ -67,19 +67,19 @@ constexpr Chord kMajor{
     .name = "M",
     .interval_bits = degrees({kRoot, kMaj3, kP5}),
     .voicings = {{voicing({kRoot, kMaj3, kP5}), voicing({kRoot, kOct + kMaj3, kP5}),
-                  voicing({kRoot, kOct + kMaj3, kP5, -kOct})}},
+	              voicing({kRoot, kOct + kMaj3, kP5, -kOct})}},
 };
 constexpr Chord kMinor{
     .name = "-",
     .interval_bits = degrees({kRoot, kMin3, kP5}),
     .voicings = {{voicing({kRoot, kMin3, kP5}), voicing({kRoot, kOct + kMin3, kP5}),
-                  voicing({kRoot, kOct + kMin3, kP5, -kOct})}},
+	              voicing({kRoot, kOct + kMin3, kP5, -kOct})}},
 };
 constexpr Chord kDim{
     .name = "DIM",
     .interval_bits = degrees({kRoot, kMin3, kDim5}),
     .voicings = {{voicing({kRoot, kMin3, kDim5}), voicing({kRoot, kOct + kMin3, kDim5}),
-                  voicing({kRoot, kOct + kMin3, kDim5, -kOct})}},
+	              voicing({kRoot, kOct + kMin3, kDim5, -kOct})}},
 };
 constexpr Chord kFullDim{
     .name = "FULLDIM",
@@ -90,74 +90,74 @@ constexpr Chord kAug{
     .name = "AUG",
     .interval_bits = degrees({kRoot, kMin3, kAug5}),
     .voicings = {{voicing({kRoot, kMin3, kAug5}), voicing({kRoot, kOct + kMin3, kAug5}),
-                  voicing({kRoot, kOct + kMin3, kAug5, -kOct})}},
+	              voicing({kRoot, kOct + kMin3, kAug5, -kOct})}},
 };
 constexpr Chord kSus2{
     .name = "SUS2",
     .interval_bits = degrees({kRoot, kMaj2, kP5}),
     .voicings = {{voicing({kRoot, kMaj2, kP5}), voicing({kRoot, kMaj2 + kOct, kP5}),
-                  voicing({kRoot, kMaj2 + kOct, kP5, -kOct})}},
+	              voicing({kRoot, kMaj2 + kOct, kP5, -kOct})}},
 };
 constexpr Chord kSus4{
     .name = "SUS4",
     .interval_bits = degrees({kRoot, kP4, kP5}),
     .voicings = {{voicing({kRoot, kP4, kP5}), voicing({kRoot, kP4 + kOct, kP5}),
-                  voicing({kRoot, kP4 + kOct, kP5, -kOct})}},
+	              voicing({kRoot, kP4 + kOct, kP5, -kOct})}},
 };
 constexpr Chord k7{
     .name = "7",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMin7}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMin7}), voicing({kRoot, kMaj3 + kOct, kP5, kMin7}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct})}},
 };
 constexpr Chord k7Sus4{
     .name = "7SUS4",
     .interval_bits = degrees({kRoot, kP4, kP5, kMin7}),
     .voicings = {{voicing({kRoot, kP4, kP5, kMin7}), voicing({kRoot, kP4 + kOct, kP5, kMin7}),
-                  voicing({kRoot, kP4 + kOct, kP5, kMin7 + kOct})}},
+	              voicing({kRoot, kP4 + kOct, kP5, kMin7 + kOct})}},
 };
 constexpr Chord k7Sus2{
     .name = "7SUS2",
     .interval_bits = degrees({kRoot, kMaj2, kP5, kMin7}),
     .voicings = {{voicing({kRoot, kMaj2, kP5, kMin7}), voicing({kRoot, kMaj2 + kOct, kP5, kMin7}),
-                  voicing({kRoot, kMaj2 + kOct, kP5, kMin7 + kOct})}},
+	              voicing({kRoot, kMaj2 + kOct, kP5, kMin7 + kOct})}},
 };
 constexpr Chord kM7{
     .name = "M7",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMaj7}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMaj7}), voicing({kRoot, kMaj3 + kOct, kP5, kMaj7}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct})}},
 };
 constexpr Chord kMinor7{
     .name = "-7",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMin7}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMin7}), voicing({kRoot, kMin3 + kOct, kP5, kMin7}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct})}},
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct})}},
 };
 constexpr Chord kMinor2{
     .name = "-2",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMaj2}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMaj2}), voicing({kRoot, kMin3 + kOct, kP5, kMaj2}),
-                  voicing({kRoot, kMin3 + kOct, kP5 + kOct, kMaj2})}},
+	              voicing({kRoot, kMin3 + kOct, kP5 + kOct, kMaj2})}},
 };
 constexpr Chord kMinor4{
     .name = "-4",
     .interval_bits = degrees({kRoot, kMin3, kP5, kP4}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kP4}), voicing({kRoot, kMin3 + kOct, kP5, kP4}),
-                  voicing({kRoot, kMin3 + kOct, kP5 + kOct, kP4})}},
+	              voicing({kRoot, kMin3 + kOct, kP5 + kOct, kP4})}},
 };
 constexpr Chord kMinorMaj7{
     .name = "-M7",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMaj7}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMaj7}), voicing({kRoot, kMin3 + kOct, kP5, kMaj7}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMaj7 + kOct})}},
+	              voicing({kRoot, kMin3 + kOct, kP5, kMaj7 + kOct})}},
 };
 constexpr Chord kMinor7b5{
     .name = "-7\x81"
             "5",
     .interval_bits = degrees({kRoot, kMin3, kDim5, kMin7}),
     .voicings = {{voicing({kRoot, kMin3, kDim5, kMin7}), voicing({kRoot, kMin3 + kOct, kDim5, kMin7}),
-                  voicing({kRoot, kMin3 + kOct, kDim5, kMin7 + kOct})}},
+	              voicing({kRoot, kMin3 + kOct, kDim5, kMin7 + kOct})}},
 };
 constexpr Chord kMinor9b5{
     .name = "-9\x81"
@@ -176,70 +176,70 @@ constexpr Chord k9{
     .name = "9",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMin7, kMaj2}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMin7, kMaj9}), voicing({kRoot, kMaj3 + kOct, kP5, kMin7, kMaj9}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9})}},
 };
 constexpr Chord kM9{
     .name = "M9",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMaj7, kMaj2}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMaj7, kMaj9}), voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9})}},
 };
 constexpr Chord kMinor9{
     .name = "-9",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMin7, kMaj2}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMin7, kMaj9}), voicing({kRoot, kMin3 + kOct, kP5, kMin7, kMaj9}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9})}},
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9})}},
 };
 constexpr Chord k11{
     .name = "11",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMin7, kMaj2, kP4}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMin7, kMaj9, kP11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7, kMaj9, kP11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7, kMaj9, kP11}),
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11})}},
 };
 constexpr Chord kM11{
     .name = "M11",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMaj7, kMaj2, kP4}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMaj7, kMaj9, kP11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kP11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kP11})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kP11}),
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kP11})}},
 };
 constexpr Chord kMinor11{
     .name = "-11",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMin7, kMaj2, kP4}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMin7, kMaj9, kP11}),
-                  voicing({kRoot, kP4, kMin7, kMin3 + kOct, kP5 + kOct}, "SO WHAT"),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7, kMaj9, kP11}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11})}},
+	              voicing({kRoot, kP4, kMin7, kMin3 + kOct, kP5 + kOct}, "SO WHAT"),
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7, kMaj9, kP11}),
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11})}},
 };
 // The 11th is often left out of 13th chords, where it clashes with the major 3rd (or played sharp).
 constexpr Chord k13{
     .name = "13",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMin7, kMaj2, kMaj6}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMin7, kMaj9, kMaj13}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7, kMaj9, kMaj13}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9, kMaj13})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7, kMaj9, kMaj13}),
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMin7 + kOct, kMaj9, kMaj13})}},
 };
 constexpr Chord kM13{
     .name = "M13",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMaj7, kMaj2, kMaj6}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMaj7, kMaj9, kMaj13}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kMaj13}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kMaj13})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kMaj13}),
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kMaj13})}},
 };
 constexpr Chord kM13Sharp11{
     .name = "M13#11",
     .interval_bits = degrees({kRoot, kMaj3, kP5, kMaj7, kMaj2, kMaj6, kAug4}),
     .voicings = {{voicing({kRoot, kMaj3, kP5, kMaj7, kMaj9, kMaj13, kAug11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kMaj13, kAug11}),
-                  voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kMaj13, kAug11})}},
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7, kMaj9, kMaj13, kAug11}),
+	              voicing({kRoot, kMaj3 + kOct, kP5, kMaj7 + kOct, kMaj9, kMaj13, kAug11})}},
 };
 constexpr Chord kMinor13{
     .name = "-13",
     .interval_bits = degrees({kRoot, kMin3, kP5, kMin7, kMaj2, kP4, kMaj6}),
     .voicings = {{voicing({kRoot, kMin3, kP5, kMin7, kMaj9, kP11, kMaj13}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7, kMaj9, kP11, kMaj13}),
-                  voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11, kMaj13})}},
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7, kMaj9, kP11, kMaj13}),
+	              voicing({kRoot, kMin3 + kOct, kP5, kMin7 + kOct, kMaj9, kP11, kMaj13})}},
 };
 constexpr Chord k6{
     .name = "6",

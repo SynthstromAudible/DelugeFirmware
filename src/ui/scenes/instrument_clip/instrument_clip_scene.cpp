@@ -388,9 +388,9 @@ void InstrumentClipScene::compute_tick_square(uint32_t now_ms) {
 	const int32_t before_scroll = timeline_.x_scroll;
 	const timeline::TimelineState::TickSquare t =
 	    timeline_.tick_square(screen->live_pos, {.recording_linearly = screen->recording,
-	                                             .ui_idle = idle,
-	                                             .clip_unarmed = screen->unarmed,
-	                                             .max_length = screen->max_length});
+		                                         .ui_idle = idle,
+		                                         .clip_unarmed = screen->unarmed,
+		                                         .max_length = screen->max_length});
 	if (t.scrolled) {
 		follow_linear_recording(before_scroll, idle);
 	}

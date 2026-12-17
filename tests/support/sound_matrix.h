@@ -160,8 +160,8 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	set(sample, "osc1/loopMode", "1"); // ONCE
 	sample =
 	    with_ranges(std::move(sample), SourceId::A,
-	                {synth::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
-	                 synth::SourceRange{.top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
+		            {synth::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
+		             synth::SourceRange{.top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
 	states.emplace_back("ranged sample", sample);
 
 	DxPatchState patch{.engine_mode = 2, .random_detune = 5};

@@ -228,12 +228,12 @@ struct Recorder {
 		    FloatParam{.id = ParamId{3}, .name = "three", .min = -1.f, .max = 1.f, .default_value = 0.f},
 		    FloatParam{.id = ParamId{9}, .name = "nine", .min = 0.f, .max = 10.f, .default_value = 2.f},
 		    FloatParam{.id = ParamId{12},
-		               .name = "kind",
-		               .min = 0.f,
-		               .max = 2.f,
-		               .default_value = 0.f,
-		               .flags = ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting,
-		               .choices = kKinds},
+			           .name = "kind",
+			           .min = 0.f,
+			           .max = 2.f,
+			           .default_value = 0.f,
+			           .flags = ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting,
+			           .choices = kKinds},
 		};
 		return kParams;
 	}

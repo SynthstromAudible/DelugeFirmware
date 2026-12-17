@@ -71,11 +71,11 @@ public:
 		    kResonatorParams[3],
 		    kResonatorParams[4],
 		    plugin::FloatParam{.id = kSpread,
-		                       .name = "spread",
-		                       .min = 0.f,
-		                       .max = 1.f,
-		                       .default_value = 1.f,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "spread",
+			                   .min = 0.f,
+			                   .max = 1.f,
+			                   .default_value = 1.f,
+			                   .scope = plugin::ModScope::Layer},
 		    kDryWet,
 		};
 		return kParams;

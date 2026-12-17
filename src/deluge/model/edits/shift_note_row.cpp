@@ -32,7 +32,7 @@ std::expected<Inverse, Error> ShiftNoteRow::apply(Context& ctx) {
 		                                  [&](const LaneOwnerSpan& lanes_owner, const project::ParamAddress& address,
 		                                      project::DocAutoParam& lane) {
 			                                  return shift_lane_recorded(lanes_owner, address, lane, shiftAmount_,
-			                                                             shiftAutomation_, shiftSequenceAndMPE_);
+											                             shiftAutomation_, shiftSequenceAndMPE_);
 		                                  }),
 		                     LaneDirection::Undo};
 	}

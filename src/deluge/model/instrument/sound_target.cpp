@@ -133,7 +133,7 @@ std::optional<deluge::bridge::LaneTarget> patchedLaneFor(const SoundTarget& targ
 	return deluge::bridge::lane_exact(
 	    *currentSong,
 	    deluge::project::ParamAddress::of(owner->owner, deluge::project::engine_target(static_cast<uint32_t>(paramId)),
-	                                      owner->clip_id));
+		                                  owner->clip_id));
 }
 
 void resetSilentOscVolume(const SoundTarget& target) {

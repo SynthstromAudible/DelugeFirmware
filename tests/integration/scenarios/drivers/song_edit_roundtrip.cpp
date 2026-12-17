@@ -753,7 +753,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 							midiIdSeen++;
 							deluge::project::ParamAddress addr =
 							    deluge::bridge::addressOf(deluge::project::OwnerId::clip(clip->id()),
-							                              params::Kind::Midi, midi->params[i].cc, std::nullopt);
+								                          params::Kind::Midi, midi->params[i].cc, std::nullopt);
 							midiIdOk += (song->project.resolveParam(addr) == midi->docForParam(i)) ? 1 : 0;
 						}
 					}
@@ -1406,7 +1406,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 					int32_t cc = midi->params[i].cc;
 					deluge::project::ParamAddress addr =
 					    deluge::bridge::addressOf(deluge::project::OwnerId::clip(*clipId),
-					                              deluge::modulation::params::Kind::Midi, cc, std::nullopt);
+						                          deluge::modulation::params::Kind::Midi, cc, std::nullopt);
 					if (reloaded->project.resolveParam(addr) != midi->docForParam(i)) {
 						std::fprintf(io.err, "S4c FAIL: MIDI doc() != bound store (mis-keyed cc)\n");
 						return 3;

@@ -135,107 +135,107 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"a subtractive synth", Where::SYNTH, kSoundFamilies, [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
 	    {"an FM synth", Where::SYNTH_FM, kSoundFamilies, [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
 	    {"a ring-mod synth", Where::SYNTH_RINGMOD, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
+		 [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
 	    {"a mono synth", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_word(*spec::menu_engine(c, s).sound, "polyphonic", "mono");
 	     }},
 	    {"a legato synth", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_word(*spec::menu_engine(c, s).sound, "polyphonic", "legato");
 	     }},
 	    {"a synth playing samples with no file", Where::SYNTH_SAMPLE, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
+		 [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
 	    {"a synth playing a sample and a wavetable", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Wavetable);
 	     }},
 	    {"a synth playing wavetables", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Wavetable, OscType::Sine);
 	     }},
 	    {"a synth playing the inputs", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::InputL, OscType::InputStereo);
 	     }},
 	    {"a synth playing the right input", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::InputR, OscType::Square);
 	     }},
 	    {"a synth with its own stutter", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_song_stutter(c, s, false);
 	     }},
 	    // main's DX7 on oscillator 1 beside a saw; here the DX7 is the sound's engine, the saw parked on oscillator 2.
 	    {"a synth with a DX7", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Square, OscType::Saw);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "dx7");
 	     }},
 	    {"a synth with its arp on", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_arp(c, s, "arp");
 	     }},
 	    {"a synth with other LFO waves", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_word(*spec::menu_engine(c, s).sound, "lfo1/type",
-		              deluge::instruments::classic::to_string(LFOType::Sine));
+			          deluge::instruments::classic::to_string(LFOType::Sine));
 		     set_word(*spec::menu_engine(c, s).sound, "lfo2/type",
-		              deluge::instruments::classic::to_string(LFOType::RandomWalk));
+			          deluge::instruments::classic::to_string(LFOType::RandomWalk));
 		     set_word(*spec::menu_engine(c, s).sound, "lfo3/type",
-		              deluge::instruments::classic::to_string(LFOType::Warbler));
+			          deluge::instruments::classic::to_string(LFOType::Warbler));
 	     }},
 	    {"an FM synth whose first oscillator holds a sample", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"an FM synth whose oscillators hold wavetables", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Wavetable, OscType::Wavetable);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"a synth playing loaded samples", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Sample);
 		     load_file(c, s, 0);
 		     load_file(c, s, 1);
 	     }},
 	    {"a synth playing a loaded wavetable and a sample with no file", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Wavetable, OscType::Sample);
 		     load_file(c, s, 0);
 	     }},
 	    {"a synth with a loaded file on a square oscillator", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Wavetable);
 		     load_file(c, s, 0);
 		     osc_types(c, s, OscType::Square, OscType::Wavetable);
 	     }},
 	    {"an FM synth whose oscillators hold a loaded wavetable and an empty one", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Wavetable, OscType::Wavetable);
 		     load_file(c, s, 1);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"an FM synth whose first oscillator holds a loaded sample", Where::SYNTH, kSoundFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     load_file(c, s, 0);
@@ -243,101 +243,101 @@ inline const std::vector<Fixture>& fixtures() {
 	     }},
 	    {"a kit's sound row", Where::KIT_LANE, kLaneFamilies, [](const MenuContext& c, Song& s) { plain_sound(c, s); }},
 	    {"a kit's sound row with its own stutter", Where::KIT_LANE, kLaneFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_song_stutter(c, s, false);
 	     }},
 	    {"a kit's sound row playing a loaded sample", Where::KIT_LANE, kLaneFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     osc_types(c, s, OscType::Sample, OscType::Square);
 		     load_file(c, s, 0);
 	     }},
 	    {"a kit's sound row in FM", Where::KIT_LANE, kLaneFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_word(*spec::menu_engine(c, s).sound, "mode", "fm");
 	     }},
 	    {"a kit's sound row with its arp on", Where::KIT_LANE, kLaneFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_sound(c, s);
 		     set_arp(c, s, "arp");
 	     }},
 	    {"a kit's MIDI row", Where::MIDI_DRUM, kNonSoundLaneFamilies,
-	     [](const MenuContext& c, Song& s) { set_arp(c, s, "off"); }},
+		 [](const MenuContext& c, Song& s) { set_arp(c, s, "off"); }},
 	    {"a kit's MIDI row with its arp on", Where::MIDI_DRUM, kNonSoundLaneFamilies,
-	     [](const MenuContext& c, Song& s) { set_arp(c, s, "arp"); }},
+		 [](const MenuContext& c, Song& s) { set_arp(c, s, "arp"); }},
 	    {"a kit's gate row", Where::GATE_DRUM, kNonSoundLaneFamilies,
-	     [](const MenuContext& c, Song& s) { set_arp(c, s, "off"); }},
+		 [](const MenuContext& c, Song& s) { set_arp(c, s, "off"); }},
 	    {"a kit's gate row with its arp on", Where::GATE_DRUM, kNonSoundLaneFamilies,
-	     [](const MenuContext& c, Song& s) { set_arp(c, s, "arp"); }},
+		 [](const MenuContext& c, Song& s) { set_arp(c, s, "arp"); }},
 	    {"the whole kit", Where::KIT, kWholeKitFamilies, [](const MenuContext& c, Song& s) { plain_kit(c, s, "off"); }},
 	    {"the whole kit with its arp on", Where::KIT, kWholeKitFamilies,
-	     [](const MenuContext& c, Song& s) { plain_kit(c, s, "arp"); }},
+		 [](const MenuContext& c, Song& s) { plain_kit(c, s, "arp"); }},
 	    {"the whole kit with its own stutter", Where::KIT, kWholeKitFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     plain_kit(c, s, "off");
 		     set_song_stutter(c, s, false);
 	     }},
 	    // Legacy reads the selected row's kind on the whole kit; the descriptor reads the kit's.
 	    {"the whole kit with a gate row selected", Where::KIT_GATE_ROW, kWholeKitFamilies,
-	     [](const MenuContext& c, Song& s) { plain_kit(c, s, "off"); }},
+		 [](const MenuContext& c, Song& s) { plain_kit(c, s, "off"); }},
 	    {"the whole kit with a gate row selected and its arp on", Where::KIT_GATE_ROW, kWholeKitFamilies,
-	     [](const MenuContext& c, Song& s) { plain_kit(c, s, "arp"); }},
+		 [](const MenuContext& c, Song& s) { plain_kit(c, s, "arp"); }},
 	    {"a MIDI track", Where::MIDI_CLIP, kNonAudioTrackFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     set_arp(c, s, "off");
 		     set_cv_channel(c, s, 0);
 	     }},
 	    {"a MIDI track with its arp on", Where::MIDI_CLIP, kNonAudioTrackFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     set_arp(c, s, "arp");
 		     set_cv_channel(c, s, 0);
 	     }},
 	    // Channel 3 is stored as the word a CV track stores for both its channels: only a CV track offers a second
 	    // channel's source.
 	    {"a MIDI track on channel 3", Where::MIDI_CLIP, kNonAudioTrackFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     set_arp(c, s, "off");
 		     set_cv_channel(c, s, both);
 	     }},
 	    {"a CV track on both channels", Where::CV_CLIP, kNonAudioTrackFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     set_arp(c, s, "off");
 		     set_cv_channel(c, s, both);
 	     }},
 	    {"a CV track on one channel with its arp on", Where::CV_CLIP, kNonAudioTrackFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     set_arp(c, s, "arp");
 		     set_cv_channel(c, s, one);
 	     }},
 	    {"an audio clip", Where::AUDIO_CLIP, kAudioFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::make_text("left"));
+			                                     "inputChannel", Value::make_text("left"));
 	     }},
 	    {"an audio clip recording another track", Where::AUDIO_CLIP, kAudioFamilies,
-	     [](const MenuContext& c, Song& s) {
+		 [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::make_text("specificTrack"));
+			                                     "inputChannel", Value::make_text("specificTrack"));
 	     }},
 	    {"the song with the freeverb", Where::SONG, kSongFamilies,
-	     [](const MenuContext&, Song&) {
+		 [](const MenuContext&, Song&) {
 		     set_song("reverb/model", 0);
 		     set_song("reverb/compressor/volume", -1);
 	     }},
 	    {"the song with the mutable reverb, ducking at a set volume", Where::SONG, kSongFamilies,
-	     [](const MenuContext&, Song&) {
+		 [](const MenuContext&, Song&) {
 		     set_song("reverb/model", 1);
 		     set_song("reverb/compressor/volume", 0);
 	     }},
 	    {"the song with its reverb ducking automatic, as the menu writes it", Where::SONG, kSongFamilies,
-	     [](const MenuContext&, Song&) {
+		 [](const MenuContext&, Song&) {
 		     set_song("reverb/model", 1);
 		     set_song("reverb/compressor/volume", -21474836);
 	     }},
 	    {"the song with the digital reverb", Where::SONG, kSongFamilies,
-	     [](const MenuContext&, Song&) {
+		 [](const MenuContext&, Song&) {
 		     set_song("reverb/model", 2);
 		     set_song("reverb/compressor/volume", -1);
 	     }},

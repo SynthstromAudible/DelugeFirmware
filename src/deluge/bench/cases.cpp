@@ -278,8 +278,8 @@ void SyncedPulseCase::block(std::size_t n) {
 	constexpr auto kBandSelect = static_cast<uint32_t>(uint64_t{kAudibleIncrement} * 3 / 5);
 	dsp::fixed::SyncedOscillator<dsp::fixed::PulseOscillator> synced{
 	    {.table = dsp::fixed::square_bandlimited_table().select(kBandSelect),
-	     .increment = kIncrement,
-	     .phase_offset = kPhaseOffset},
+		 .increment = kIncrement,
+		 .phase_offset = kPhaseOffset},
 	    phase,
 	    kIncrement,
 	    dsp::fixed::Resetter{master_.phase(), master_.increment()},

@@ -155,34 +155,34 @@ std::span<const SettingInfo> song_table() {
 	static const std::vector<SettingInfo> rows = [] {
 		std::vector<SettingInfo> out{
 		    integer("reverb/roomSize", 0, INT32_MAX, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
-		            &kFloatFractionExtras),
+			        &kFloatFractionExtras),
 		    integer("reverb/dampening", 0, INT32_MAX, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
-		            &kFloatFractionExtras),
+			        &kFloatFractionExtras),
 		    integer("reverb/width", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kFloatFractionExtras),
 		    integer("reverb/hpf", 0, INT32_MAX, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
 		    integer("reverb/lpf", 0, INT32_MAX, INT32_MAX, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
 		    SettingInfo{.path = "reverb/pan",
-		                .kind = SettingKind::Integer,
-		                .min = INT32_MIN,
-		                .max = INT32_MAX,
-		                .extras = &kPanExtras},
+			            .kind = SettingKind::Integer,
+			            .min = INT32_MIN,
+			            .max = INT32_MAX,
+			            .extras = &kPanExtras},
 		    integer("reverb/model", 0, 2, 1),
 		    SettingInfo{.path = "reverb/compressor/attack",
-		                .kind = SettingKind::Integer,
-		                .min = 0,
-		                .max = INT32_MAX,
-		                .extras = &kReverbSidechainAttackExtras},
+			            .kind = SettingKind::Integer,
+			            .min = 0,
+			            .max = INT32_MAX,
+			            .extras = &kReverbSidechainAttackExtras},
 		    SettingInfo{.path = "reverb/compressor/release",
-		                .kind = SettingKind::Integer,
-		                .min = 0,
-		                .max = INT32_MAX,
-		                .extras = &kReverbSidechainReleaseExtras},
+			            .kind = SettingKind::Integer,
+			            .min = 0,
+			            .max = INT32_MAX,
+			            .extras = &kReverbSidechainReleaseExtras},
 		    // The volume (with -1 = automatic) truncates onto its menu; its menu keeps that mapping.
 		    integer("reverb/compressor/volume", INT32_MIN, INT32_MAX),
 		    integer("reverb/compressor/shape", INT32_MIN, INT32_MAX, -601295438, {}, SettingUnits::None,
-		            &kReverbSidechainShapeExtras),
+			        &kReverbSidechainShapeExtras),
 		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel,
-		            &kReverbSidechainSyncExtras),
+			        &kReverbSidechainSyncExtras),
 		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel),
 		    // A clip's durable id; -1 = none.
 		    integer("syncScalingClip", -1, INT32_MAX, -1),
@@ -324,7 +324,7 @@ constexpr SettingInfo kTrackTable[] = {
     // A melodic track's ranges while it has no clip (its expression set carries them to its first clip).
     integer("bendRange", 0, kMaxBendRange, kTrackBendRangeDefault, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
     integer("bendRangeMPE", 0, kMaxBendRange, kTrackBendRangeMpeDefault, {}, SettingUnits::Semitones,
-            &kOnMelodicTrackExtras),
+	        &kOnMelodicTrackExtras),
     // Track Link: the track's controls edit its baselines, every clip following.
     boolean("trackLink"),
 };
@@ -517,17 +517,17 @@ constexpr plugin::SettingDescriptorExtras kNoteForDrumExtras{
 constexpr SettingInfo kSoundRoutingTable[] = {
     SettingInfo{.path = "sideChainSend", .min = 0, .max = SoundRouting::kFullSend, .extras = &kSendExtras},
     SettingInfo{.path = "midiOutput/channel",
-                .kind = plugin::SettingKind::Choice,
-                .choices = kMidiChannels,
-                .default_value = kNoMidiChannel,
-                .extras = &kMidiChannelExtras},
+	            .kind = plugin::SettingKind::Choice,
+	            .choices = kMidiChannels,
+	            .default_value = kNoMidiChannel,
+	            .extras = &kMidiChannelExtras},
     // An unset note (255, outside the row) reads as none: its menu shows kUnsetDrumNoteShownAs, and no menu value
     // stores it.
     SettingInfo{.path = "midiOutput/noteForDrum",
-                .min = 0,
-                .max = 127,
-                .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
-                .extras = &kNoteForDrumExtras},
+	            .min = 0,
+	            .max = 127,
+	            .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
+	            .extras = &kNoteForDrumExtras},
 };
 static_assert(plugin::conditions_are_valid(kSoundRoutingTable));
 static_assert(plugin::mappings_are_valid(kSoundRoutingTable));
@@ -673,9 +673,9 @@ void write_audio_input(DocOutput& o, std::string_view path, const Value& value) 
 constexpr SettingInfo kClipTable[] = {
     text("name"),
     SettingInfo{.path = "sequenceDirection",
-                .kind = SettingKind::Choice,
-                .choices = kClipDirectionChoices,
-                .extras = &kOnDirectedClipExtras},
+	            .kind = SettingKind::Choice,
+	            .choices = kClipDirectionChoices,
+	            .extras = &kOnDirectedClipExtras},
 };
 static_assert(plugin::conditions_are_valid(kClipTable));
 static_assert(plugin::mappings_are_valid(kClipTable));
@@ -686,7 +686,7 @@ constexpr SettingInfo kClipValuesTable[] = {
     integer("midiPGM", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::None, &kOnMidiExtras),
     integer("bendRange", 0, kMaxBendRange, kDefaultBendRange, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
     integer("bendRangeMPE", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::Semitones,
-            &kOnMelodicTrackExtras),
+	        &kOnMelodicTrackExtras),
 };
 static_assert(plugin::conditions_are_valid(kClipValuesTable));
 static_assert(plugin::mappings_are_valid(kClipValuesTable));
@@ -707,20 +707,20 @@ constexpr SettingInfo kAudioClipTable[] = {
     integer("startSamplePos", 0, INT32_MAX),
     integer("endSamplePos", 0, INT32_MAX),
     SettingInfo{.path = "transpose",
-                .kind = SettingKind::Integer,
-                .min = -96,
-                .max = 96,
-                .units = SettingUnits::Cents,
-                .extras = &kTransposeExtras},
+	            .kind = SettingKind::Integer,
+	            .min = -96,
+	            .max = 96,
+	            .units = SettingUnits::Cents,
+	            .extras = &kTransposeExtras},
     integer("cents", -50, 50, 0, {}, SettingUnits::Cents),
     SettingInfo{.path = "linearInterpolation", .kind = SettingKind::Bool, .extras = &kInterpolationExtras},
     boolean("pitchSpeedIndependent", 1),
     boolean("reversed"),
     integer("attack", INT32_MIN, INT32_MAX, INT32_MIN, {}, SettingUnits::None, &kStandardExtras),
     SettingInfo{.path = "priority",
-                .kind = SettingKind::Choice,
-                .choices = plugin::kVoicePriorityWords,
-                .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
+	            .kind = SettingKind::Choice,
+	            .choices = plugin::kVoicePriorityWords,
+	            .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
     boolean("overdubsShouldCloneAudioTrack", 1),
 };
 static_assert(plugin::conditions_are_valid(kAudioClipTable));

@@ -45,7 +45,7 @@ namespace deluge::model {
 
 TrackChannel::TrackChannel()
     : chain_{kModFxRingAllocator, kGranularAllocator, delayArena(),
-             synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
+	         synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 
@@ -96,14 +96,14 @@ TrackChannel::~TrackChannel() {
 	rendered_last_time = rendered;
 	effects::Delay::State delay =
 	    delayWorkingState(reads, core().delay(), binding_.renderEffects().delay, block.should_limit_delay_feedback,
-	                      rendered_last_time, conversions_);
+		                  rendered_last_time, conversions_);
 	if (block.output_type == OutputType::AUDIO) {
 		delay.analog_saturation = 5;
 	}
 
 	const effects::TrackChainInputs in =
 	    trackChainInputs(*this, reads, paramManager, adjustments.volume(), block.reverb_amount_adjust,
-	                     block.side_chain_hit_pending, delay, block.output_type, conversions_);
+		                 block.side_chain_hit_pending, delay, block.output_type, conversions_);
 	effects::TrackBlock levels = chain_.begin_block(in, output.size());
 
 	checkStack("delay");

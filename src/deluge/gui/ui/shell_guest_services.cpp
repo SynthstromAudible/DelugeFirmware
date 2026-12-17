@@ -628,7 +628,7 @@ void wireShellGuestServices() {
 	// The clip the views have open, which the global buttons and MIDI learn ask about.
 	deluge::ui::scenes::services::view_state().set_current_view(
 	    currentSong != nullptr ? deluge::gui::menuViewOf(currentSong->getCurrentClip())
-	                           : deluge::ui::scenes::services::MenuView{});
+		                       : deluge::ui::scenes::services::MenuView{});
 
 	setViewStates(services);
 

@@ -38,8 +38,7 @@ contains renamed text compares equal to the same string with the new text. That 
 paths and crate names. Each string is rewritten in one pass: at every position the first matching rename wins, and
 its output is not renamed again.
 
-Usage: tools/compare_strings.py OLD.elf NEW.elf [--rename OLD=NEW ...] [--objcopy llvm-objcopy]
-                                [--readelf PATH] [--nm PATH]
+Usage: tools/compare_strings.py OLD.elf NEW.elf [--rename OLD=NEW ...] [--readelf PATH] [--nm PATH]
 """
 
 from __future__ import annotations
@@ -51,7 +50,6 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
 import zlib
 from pathlib import Path
 
@@ -66,24 +64,43 @@ def printable(byte: int) -> bool:
     return 0x20 <= byte <= 0x7E
 
 
-def section(objcopy: str, elf: str, name: str) -> bytes:
-    """The raw bytes of section @p name in @p elf."""
-    with tempfile.NamedTemporaryFile() as out:
-        subprocess.run(
-            [objcopy, "-O", "binary", f"--only-section={name}", elf, out.name],
-            check=True,
+# ELF32 section header type of a section with no bytes in the file (.bss).
+SHT_NOBITS = 8
+
+
+def section(elf: str, name: str) -> bytes:
+    """The raw bytes of section @p name in the little-endian ELF32 file @p elf; empty when it has none in the file (a
+    NOBITS section) or there is no such section. Read here rather than by objcopy: llvm-objcopy refuses to extract a
+    section another one links to (`.sdram_exidx`, which `.sdram_init` names)."""
+    data = Path(elf).read_bytes()
+    shoff, shentsize, shnum, shstrndx = (
+        struct.unpack_from("<I", data, 0x20)[0],
+        *struct.unpack_from("<HHH", data, 0x2E),
+    )
+
+    def header(i: int) -> tuple[int, int, int, int]:
+        name_at, kind, _flags, _addr, offset, size = struct.unpack_from(
+            "<IIIIII", data, shoff + i * shentsize
         )
-        return Path(out.name).read_bytes()
+        return name_at, kind, offset, size
+
+    _, _, names_at, _ = header(shstrndx)
+    for i in range(shnum):
+        name_at, kind, offset, size = header(i)
+        start = names_at + name_at
+        if data[start : data.index(b"\0", start)].decode() == name:
+            return b"" if kind == SHT_NOBITS else data[offset : offset + size]
+    return b""
 
 
-def sdram(objcopy: str, elf: str) -> bytes:
+def sdram(elf: str) -> bytes:
     """The SDRAM content the boot runs with: `.sdram_init` then `.sdram_exidx`, as an image that loads them
     carries them.
     An older image carries them deflated in `.sdram_init_pack` instead (two little-endian words, inflated size and
     deflated size, then the deflated bytes), and that is read when it is there.
 
     Raises ValueError when neither form holds any bytes, or when a pack's length disagrees with its header."""
-    pack = section(objcopy, elf, ".sdram_init_pack")
+    pack = section(elf, ".sdram_init_pack")
     if len(pack) >= 8:
         raw, deflated = struct.unpack("<II", pack[:8])
         data = zlib.decompress(pack[8 : 8 + deflated])
@@ -92,7 +109,7 @@ def sdram(objcopy: str, elf: str) -> bytes:
                 f"{elf}: .sdram_init_pack inflates to {len(data)} B, its header says {raw}"
             )
         return data
-    data = section(objcopy, elf, ".sdram_init") + section(objcopy, elf, ".sdram_exidx")
+    data = section(elf, ".sdram_init") + section(elf, ".sdram_exidx")
     if not data:
         raise ValueError(f"{elf}: neither .sdram_init nor .sdram_init_pack holds bytes")
     return data
@@ -234,21 +251,19 @@ def runs(
     return found
 
 
-def strings(
-    objcopy: str, elf: str, readelf: str = "llvm-readelf", nm: str = "llvm-nm"
-) -> list[str]:
+def strings(elf: str, readelf: str = "llvm-readelf", nm: str = "llvm-nm") -> list[str]:
     """Every printable run in the loaded data of @p elf (runs()), each loaded where layout() says, with the pointers in
     its data objects masked (unpointered())."""
     at, ranges = layout(readelf, elf)
     objects = data_objects(nm, elf)
-    content = sdram(objcopy, elf)
+    content = sdram(elf)
     if content and ".sdram_init" in at:
         ranges = [*ranges, (at[".sdram_init"], at[".sdram_init"] + len(content))]
     # A symbol at no loaded address (`__fini_array_start` at 0, `IRQ_MODE`, a stack size) is no pointer's target.
     targets = {
         t for t in pointer_targets(nm, elf) if any(lo <= t < hi for lo, hi in ranges)
     }
-    blobs = [(section(objcopy, elf, s), at.get(s)) for s in SECTIONS] + [
+    blobs = [(section(elf, s), at.get(s)) for s in SECTIONS] + [
         (content, at.get(".sdram_init"))
     ]
 
@@ -309,10 +324,6 @@ def main() -> int:
         default=[],
         help="OLD=NEW, applied to the first image's strings in order",
     )
-    p.add_argument(
-        "--objcopy",
-        default="llvm-objcopy",
-    )
     p.add_argument("--readelf", default="llvm-readelf")
     p.add_argument("--nm", default="llvm-nm")
     a = p.parse_args()
@@ -323,8 +334,8 @@ def main() -> int:
             p.error(f"--rename wants OLD=NEW, got {spec!r}")
         renames.append((old, new))
     gone, came = diff_strings(
-        strings(a.objcopy, a.old, a.readelf, a.nm),
-        strings(a.objcopy, a.new, a.readelf, a.nm),
+        strings(a.old, a.readelf, a.nm),
+        strings(a.new, a.readelf, a.nm),
         renames,
     )
     for s in gone:

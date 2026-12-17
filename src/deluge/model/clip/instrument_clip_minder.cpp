@@ -344,8 +344,8 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			using deluge::ui::scenes::bind::PatternPaste;
 			(void)screen.open_pattern_load(
 			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
-			    : Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
-			                                                                     : PatternPaste::Plain);
+				: Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
+				                                                                 : PatternPaste::Plain);
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			screen.end_hold();

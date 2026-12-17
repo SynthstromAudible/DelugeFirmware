@@ -251,7 +251,7 @@ void PlaybackHandler::slowRoutine() {
 			// it -- see deluge::gui::Reversion.
 			(void)deluge::gui::reversion.request(command == GlobalMIDICommand::REDO
 			                                         ? deluge::gui::Reversion::Direction::Redo
-			                                         : deluge::gui::Reversion::Direction::Undo);
+													 : deluge::gui::Reversion::Direction::Undo);
 		}
 	}
 }
@@ -2608,8 +2608,8 @@ void PlaybackHandler::getTempoParamsFromTimePer(uint64_t timePer, int32_t* magni
 float PlaybackHandler::getTempoBPMAtArrangementPos(int32_t pos) {
 	const std::optional<deluge::bridge::LaneTarget> tempo =
 	    deluge::bridge::lane_exact(*currentSong, {.owner = deluge::project::OwnerId::song(),
-	                                              .space = deluge::project::ParamSpace::ENGINE,
-	                                              .id = deluge::host::chains::param::kTempo});
+		                                          .space = deluge::project::ParamSpace::ENGINE,
+		                                          .id = deluge::host::chains::param::kTempo});
 	if (tempo && tempo->auto_param != nullptr) {
 		return deluge::players::valuePossiblyAtPos(*tempo, pos) / 100.0f; // what plays, or the lane at pos
 	}

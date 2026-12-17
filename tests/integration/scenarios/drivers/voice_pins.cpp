@@ -146,7 +146,7 @@ void listVoices(std::string_view kase, int32_t step) {
 				const SoundVoice& voice = *voices[i];
 				g_lines.push_back(
 				    std::format("{} {} {} {} {} {} {:08x}", kase, step, synth.name, i, voice.kernel.note_code(),
-				                std::to_underlying(voice.kernel.envelope(0).stage()), ratingOf(*synth.sound, voice)));
+					            std::to_underlying(voice.kernel.envelope(0).stage()), ratingOf(*synth.sound, voice)));
 			}
 		});
 	}
@@ -316,7 +316,7 @@ void readersCase() {
 		}
 		g_lines.push_back(newest == nullptr
 		                      ? std::format("readers {} none", step)
-		                      : std::format("readers {} {} {}", step, newestSynth->name, newest->kernel.note_code()));
+							  : std::format("readers {} {} {}", step, newestSynth->name, newest->kernel.note_code()));
 	}
 }
 

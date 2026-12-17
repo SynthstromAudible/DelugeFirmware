@@ -219,7 +219,7 @@ struct RecordingNotePads {
 void open_menu_node(Song& song, InstrumentClip* clip, const Node& node) {
 	const MenuContext ctx =
 	    spec::ctx_of(song, deluge::gui::menuViewOf(clip), 0, false, /*session_or_arranger_root=*/false,
-	                 /*session_view_root=*/false, /*kit_global_fx=*/false);
+		             /*session_view_root=*/false, /*kit_global_fx=*/false);
 	menu_scene().open(node, ctx);
 }
 

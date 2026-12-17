@@ -294,7 +294,7 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 	// The render's rate with no cable or modulation on it.
 	const int32_t value =
 	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
-	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
+		      : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
 	// The final value is the rate's Q24 word; the tape's shape takes the word back.
 	const deluge::dsp::Q<24> rate = deluge::effects::synced_delay_rate(deluge::dsp::Q<24>::from_raw(userRate), settings,

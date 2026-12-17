@@ -226,7 +226,7 @@ struct Checker {
 		    && deluge::ui::scenes::spec::main_numbering::arp_id_of_patched(info.id.value).has_value();
 		const deluge::plugin::ParamFlags flags =
 		    destination_only ? reference_predicates::flagsOf(kind, index) | deluge::plugin::ParamFlag::DestinationOnly
-		                     : reference_predicates::flagsOf(kind, index);
+			                 : reference_predicates::flagsOf(kind, index);
 		if (info.flags != flags) {
 			std::fprintf(io.err, "%s %u: flags %#x, the runtime's predicates give %#x\n", table, info.id.value,
 			             info.flags.bits, flags.bits);

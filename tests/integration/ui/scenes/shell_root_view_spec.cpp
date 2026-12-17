@@ -119,10 +119,10 @@ struct CountingFocusHooks : deluge::gui::ui::RootHooks {
 
 ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers, CountingFocusHooks>
     testAudioClipRoot{&audio_clip_scene, deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-                      deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
-                                                      .knobs = UIModControllableContext::CLIP,
-                                                      .clip_minder = true,
-                                                      .triplets = false}};
+	                  deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP,
+	                                                  .knobs = UIModControllableContext::CLIP,
+	                                                  .clip_minder = true,
+	                                                  .triplets = false}};
 
 namespace hooks_guard {
 

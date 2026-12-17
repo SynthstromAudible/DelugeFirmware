@@ -114,8 +114,8 @@ using EventChain = std::tuple<BlepStage, pool_fake::Countdown, SvfStage, AmpStag
 using EventPool = OwnedPool<EventChain, 16, kBlock>;
 using StagedEventPool =
     OwnedPool<std::tuple<pool_harness::BlockOnly<BlepStage>, pool_harness::BlockOnly<pool_fake::Countdown>,
-                         pool_harness::BlockOnly<SvfStage>, pool_harness::BlockOnly<AmpStage>>,
-              16, kBlock>;
+	                     pool_harness::BlockOnly<SvfStage>, pool_harness::BlockOnly<AmpStage>>,
+	          16, kBlock>;
 constexpr auto kEventControls = [](const auto& part, EventPool::Blocks& blocks) {
 	const BlepVoiceControls c = controls_for(part.on);
 	std::get<0>(blocks) = BlepStage::block({.frequency = c.frequency, .width = c.width});

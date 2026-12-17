@@ -528,8 +528,8 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 				deluge::save::record_route(
 				    out, depthIdOf(cables[d.record]),
 				    {.amount =
-				         loadsAsNothing ? 0 : deluge::project::base_value(deluge::project::kUnownedBaseline, amount),
-				     .polarity = static_cast<uint8_t>(d.polarity)});
+					     loadsAsNothing ? 0 : deluge::project::base_value(deluge::project::kUnownedBaseline, amount),
+					 .polarity = static_cast<uint8_t>(d.polarity)});
 				out.closeTag(true);
 			}
 			out.writeArrayEnding("depthControlledBy");
@@ -699,8 +699,8 @@ bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched,
 	return readNamedParams(in, tagName, classic::kElementNames,
 	                       [&](ParamId id) {
 		                       readLiveParam(in, isPatched(id) ? patched : unpatched,
-		                                     isPatched(id) ? patchedSummary : unpatchedSummary, id,
-		                                     readAutomationUpToPos);
+							                 isPatched(id) ? patchedSummary : unpatchedSummary, id,
+							                 readAutomationUpToPos);
 	                       })
 	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
 		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);

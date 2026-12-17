@@ -1007,7 +1007,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-	                                                       deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
 	        ->getPatchedAutoParamFromId(id);
 	deluge::edits::Context context{*currentSong, currentSong->project};
 	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*lane), turn.value, 0, 0,
@@ -1064,7 +1064,7 @@ void editSource(uint64_t block) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-	                                                       deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
 	        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 	const int32_t eighth = clip->loopLength() / 8;
 	deluge::edits::Context context{*currentSong, currentSong->project};

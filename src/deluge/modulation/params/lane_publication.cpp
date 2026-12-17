@@ -622,7 +622,7 @@ int32_t LanePublication::stagedLeft(Song& song) {
 		left += (collection.staged_.load(std::memory_order_relaxed) != nullptr
 		         || collection.superseded_.load(std::memory_order_relaxed) != nullptr)
 		            ? 1
-		            : 0;
+					: 0;
 	});
 	return left;
 }

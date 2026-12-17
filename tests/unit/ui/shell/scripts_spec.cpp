@@ -65,7 +65,7 @@ public:
 			deluge::ui::widgets::oled::text(
 			    frame, {0, b.h - 10, b.w, 10}, n,
 			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
-			                                         deluge::ui::widgets::oled::Align::Centre});
+				                                     deluge::ui::widgets::oled::Align::Centre});
 		}
 	}
 

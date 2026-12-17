@@ -139,7 +139,7 @@ std::optional<std::string> sample_path(const menu::MenuContext& ctx) {
 	    *state, static_cast<deluge::instruments::classic::SourceId>(ctx.source_index));
 	return static_cast<size_t>(ctx.range_index) < ranges.size()
 	           ? std::optional{ranges[static_cast<size_t>(ctx.range_index)].file_path}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 bool sample_can(const menu::MenuContext& ctx) {
@@ -414,8 +414,8 @@ bool BrowserScene::on_enter(const SceneId& id) {
 
 	browse_.begin(
 	    FileBrowse::Config{.kinds = descriptor(id_).kinds,
-	                       .allow_folders_sharing_name_with_file = descriptor(id_).allow_folders_sharing_name_with_file,
-	                       .interpret_note_names = descriptor(id_).interpret_note_names});
+		                   .allow_folders_sharing_name_with_file = descriptor(id_).allow_folders_sharing_name_with_file,
+		                   .interpret_note_names = descriptor(id_).interpret_note_names});
 	kb_ = deluge::ui::widgets::grid::TextKeyboardState{};
 	resp_ = {};
 	reveal_press_.reset();
@@ -947,7 +947,7 @@ void BrowserScene::render_waveform(deluge::ui::widgets::grid::GridFrame& f) {
 	    deluge::ui::gfx::grid::Rect{0, 0, main_cols, f.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
 		    if (wf) {
 			    deluge::ui::views::grid::waveform(main, present_waveform(*wf, main_cols),
-			                                      deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
+				                                  deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 		    }
 	    });
 	for (int32_t y = 0; y < rows; y++) {
@@ -1296,8 +1296,8 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			context_menu::context_menu_scene().open(ctx_);
 			(void)r.actions.push_back(
 			    Action{.kind = Action::Kind::Push,
-			           .id = SceneId{context_menu::kContextMenuSceneKind,
-			                         static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
+				       .id = SceneId{context_menu::kContextMenuSceneKind,
+				                     static_cast<uint16_t>(context_menu::DescriptorId::DeleteFile)}});
 			return r;
 		}
 		if (event.button == ButtonId::Back) {
@@ -1428,8 +1428,8 @@ Result BrowserScene::horizontal_turn(int32_t delta) {
 		// mode up. Either draws the waveform over whatever the pads showed.
 		const std::optional<views::waveform::WaveformView> moved =
 		    holding_ || backspace_due_ms_.has_value() ? std::nullopt
-		    : xenc_held_                              ? view_.zoomed(delta, {}, std::nullopt, false)
-		                                              : view_.scrolled(delta, false, std::nullopt);
+			: xenc_held_                              ? view_.zoomed(delta, {}, std::nullopt, false)
+			                                          : view_.scrolled(delta, false, std::nullopt);
 		if (moved) {
 			view_ = *moved;
 			pads_ = BrowserPads::Waveform;
@@ -1506,8 +1506,8 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 		if (ctx_.ports.card_actions == nullptr || !ctx_.ports.card_actions->release_sample_file(path)) {
 			(void)r.actions.push_back(
 			    Action{.kind = Action::Kind::Popup,
-			           .surface = SurfaceRole::Main,
-			           .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
+				       .surface = SurfaceRole::Main,
+				       .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
 			return r;
 		}
 		context_menu::context_menu_scene().open(ctx_);

@@ -90,6 +90,17 @@ def find_cmd_with_fallback(cmd: str, fallback: str | None = None):
         return fallback
 
 
+def toolchain_llvm_tool(name: str) -> str:
+    """The dbt toolchain's LLVM tool `name` (Arm Toolchain for Embedded's bin/): DBT_TOOLCHAIN_PATH's toolchain when
+    that is set (a worktree shares its clone's), else the checkout's."""
+    exe = ".exe" if os.name == "nt" else ""
+    current = (
+        Path(os.environ.get("DBT_TOOLCHAIN_PATH") or get_git_root())
+        / "toolchain/current"
+    )
+    return str(current / "atfe/bin" / f"{name}{exe}")
+
+
 def absolute_path_str(path: str):
     return str(Path(path).absolute())
 

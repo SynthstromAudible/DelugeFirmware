@@ -185,7 +185,7 @@ std::optional<ParamAddress> made_cable(spec::SongFixture& synth, PatchSource sou
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* cable =
 	    legacy_cable(*synth.song, synth.clip, static_cast<SoundInstrument*>(synth.instrument),
-	                 &synth.clip->paramManager, 0, nullptr, source, destination, true, memory);
+		             &synth.clip->paramManager, 0, nullptr, source, destination, true, memory);
 	return cable != nullptr && cable->autoParam != nullptr ? deluge::edits::addressFor(*cable) : std::nullopt;
 }
 

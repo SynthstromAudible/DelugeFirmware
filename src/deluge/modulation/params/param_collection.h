@@ -146,7 +146,7 @@ public:
 	virtual ModelStackWithAutoParam* getAutoParamFromId(
 	    ModelStackWithParamId* modelStack,
 	    bool allowCreation = false) = 0; // You must not pass this any child class of ModelStackWithThreeMoreThings
-	                                     // (wait why again?). May return NULL
+		                                 // (wait why again?). May return NULL
 
 	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
 	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.

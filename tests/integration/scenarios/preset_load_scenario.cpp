@@ -871,7 +871,7 @@ bool openLeg() {
 	g_listingTier.open();
 	const bool opened =
 	    (g_leg == Leg::Row ? deluge::gui::ui::openSynthToKitRowBrowser(*instrument, *instrumentClip, drum, *row)
-	                       : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
+		                   : deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, instrumentClip))
 	    && presetBrowser().is_open();
 	printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0, presetBrowserOnTop() ? 1 : 0,
 	       g_outputsBefore);
@@ -2615,7 +2615,7 @@ void runAcquireTick() {
 		startWait("an acquisition ending", (g_leg == Leg::AqStall || g_leg == Leg::AqSlotStall
 		                                    || g_leg == Leg::AqNavStall || g_leg == Leg::AqChangeStall)
 		                                       ? kMaxStallTicks
-		                                       : kMaxLegTicks);
+											   : kMaxLegTicks);
 		if (!actAcquire()) {
 			nextLeg();
 			break;
@@ -3099,7 +3099,7 @@ void runTick() {
 		// scroll-load still in flight would otherwise land after the leg's own load.
 		switch (g_wait.poll(!(g_leg == Leg::Supersede
 		                          ? markTier().sampleLoads == g_heavyLoadsBefore
-		                          : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
+								  : g_leg != Leg::MidiDef && deluge::gui::shell_host::preset_load().in_flight()))) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:

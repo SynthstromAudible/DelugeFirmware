@@ -57,9 +57,9 @@ NM = (
     Path(os.environ.get("DBT_TOOLCHAIN_PATH") or REPO)
     / "toolchain"
     / "current"
-    / "arm-none-eabi-gcc"
+    / "atfe"
     / "bin"
-    / "arm-none-eabi-nm"
+    / "llvm-nm"
 )
 # src/deluge/memory/memory_report.h's kStackPaint.
 STACK_PAINT = 0x57ACC0DE

@@ -265,7 +265,7 @@ notRecording:
 						    modelStack->addTimelineCounter(thisClip);
 
 						if (posIncrement) { // If posIncrement is 0, it means this is the very first tick of playback,
-							                // in which case this has just been set up already. But otherwise...
+						                    // in which case this has just been set up already. But otherwise...
 							thisClip->activeIfNoSolo = true;
 							thisClip->setPos(modelStackWithTimelineCounter, 0);
 							// Rohan: used to call assertActiveness(), but that's actually
@@ -668,7 +668,7 @@ int32_t Arrangement::getPosAtWhichClipWillCut(ModelStackWithTimelineCounter cons
 		else {
 			if (cutPos < clip->loopLength()
 			    && cutPos <= clip->getLivePos()) { // We first check that cutPos is less than the loopLength, so as not
-				                                   // to waste time on the calculations in getLivePos if not necessary
+			                                       // to waste time on the calculations in getLivePos if not necessary
 				cutPos = 2147483647;
 			}
 		}

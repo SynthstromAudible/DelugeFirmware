@@ -77,11 +77,11 @@ public:
 		(void)deluge::model::control_write(
 		    *currentSong,
 		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->param_id),
-		     .value = value,
-		     .source = deluge::model::ControlSource::Performance},
+			 .value = value,
+			 .source = deluge::model::ControlSource::Performance},
 		    {.region_length = static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
-		     .performance = true,
-		     .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
+			 .performance = true,
+			 .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
 		return true;
 	}
 

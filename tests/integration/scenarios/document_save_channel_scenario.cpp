@@ -154,9 +154,9 @@ public:
 		        .dirPath = "SYNTHS",
 		    },
 		    {.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
-		     .output_type = instrument->type,
-		     .instrument = instrument,
-		     .clip = getCurrentClip()},
+			 .output_type = instrument->type,
+			 .instrument = instrument,
+			 .clip = getCurrentClip()},
 		    &heard);
 	}
 	/// Start a save through the save browser's preset port, which the scene saves through.

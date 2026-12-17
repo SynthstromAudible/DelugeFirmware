@@ -67,7 +67,7 @@ bool aligns_as_the_old_hop_end(uint32_t seed, std::size_t& moved, std::size_t& p
 			const ps::Alignment got = ps::WaveformAligner::align(*history, search, old_totals, latest);
 			const auto want =
 			    reference_align(*history, static_cast<int32_t>(start), start_offset, length, size, search.direction,
-			                    search.directions_searched, shifted ? 25137421 : (1 << 24), old_totals, latest);
+				                search.directions_searched, shifted ? 25137421 : (1 << 24), old_totals, latest);
 			if (got.offset != want.best_offset || got.phase != want.additional_osc_pos) {
 				return false;
 			}

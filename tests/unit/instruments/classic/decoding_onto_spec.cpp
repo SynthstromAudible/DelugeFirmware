@@ -199,7 +199,7 @@ SoundState sampled() {
 	state = with_ranges(
 	    std::move(state), SourceId::A,
 	    {SourceRange{.top_note = 60, .file_path = "SAMPLES/LOW.WAV", .zone = {.start = 10, .end = 900}},
-	     SourceRange{.top_note = 32767, .file_path = "SAMPLES/HIGH.WAV", .zone = {.start = 0, .end = 700}}});
+		 SourceRange{.top_note = 32767, .file_path = "SAMPLES/HIGH.WAV", .zone = {.start = 0, .end = 700}}});
 	deluge::test::set(state, "osc1/retrigPhase", "12345");
 	state = deluge::test::with_kind(state, SourceId::B, OscType::Saw);
 	state =

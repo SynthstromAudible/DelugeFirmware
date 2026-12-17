@@ -132,7 +132,7 @@ bool loop_matches(const Row& row, bool low_level_loop, int32_t& misses) {
 	std::vector<std::byte> cache(static_cast<std::size_t>(row.frames) * 6 + 64);
 	const bool reading =
 	    ReadHead::read(state, chunks, bounds, output, row.frames, Increment::from_raw(row.increment), row.width,
-	                   row.kernel, row.cache ? cache.data() : nullptr, staging, direction(row.direction));
+		               row.kernel, row.cache ? cache.data() : nullptr, staging, direction(row.direction));
 	misses += chunks.misses();
 	return reading == row.reading_after && same_words(out, row.out_after) && same(state, row.after, src);
 }

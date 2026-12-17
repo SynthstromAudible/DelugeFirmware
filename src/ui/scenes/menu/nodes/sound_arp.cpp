@@ -34,7 +34,7 @@ namespace deluge::ui::scenes::menu::nodes {
 int32_t get_arp_preset(const MenuContext& ctx) {
 	const std::optional<project::SettingAddress> address =
 	    ctx.ports.tracks != nullptr ? bind::setting_address(arp_row("arpeggiator/preset"), ctx.addresses)
-	                                : std::nullopt;
+		                            : std::nullopt;
 	return address ? static_cast<int32_t>(ctx.ports.tracks->arp_preset(*address)) : 0;
 }
 void set_arp_preset(const MenuContext& ctx, int32_t value) {

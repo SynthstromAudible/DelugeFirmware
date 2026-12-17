@@ -58,7 +58,7 @@ int32_t hop_length_mismatches(const Rows& rows) {
 		bad += (l.hop_frames != row.hop_frames || l.crossfade_frames != row.crossfade
 		        || l.ramp.increment != row.ramp_increment)
 		           ? 1
-		           : 0;
+				   : 0;
 	}
 	return bad;
 }

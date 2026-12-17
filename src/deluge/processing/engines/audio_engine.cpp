@@ -613,7 +613,7 @@ void init() {
 
 	((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 	    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-	                    *modelStackWithParamCollection->paramManager);
+		                *modelStackWithParamCollection->paramManager);
 	sampleForPreview->performInitialPatching(
 	    sampleForPreview->matrixBlock(*paramManagerForSamplePreview, Sound::PresetGather::ALL));
 
@@ -1217,7 +1217,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 					          (int32_t)st.loader_depth_polls,
 					          (int32_t)(st.loader_depth_polls != 0u
 					                        ? (st.loader_depth_total * 100u) / st.loader_depth_polls
-					                        : 0u),
+											: 0u),
 					          (int32_t)st.loader_depth_max, (int32_t)st.scan_resident_calls,
 					          (int32_t)st.scan_resident_slots, (int32_t)st.scan_ptr_calls, (int32_t)st.scan_ptr_slots);
 				}
@@ -1521,7 +1521,7 @@ void renderReverb(size_t numSamples) {
 	const deluge::dsp::Q<31> reverbOutputVolume =
 	    // The engine's pending hit is a Q31 word.
 	    reverb.return_level(numSamples, deluge::dsp::Q<31>::from_raw(sideChainHitPending), reverbSidechainSettings,
-	                        tickInverse);
+		                    tickInverse);
 
 	// Run the reverb for 12 seconds after anything was last sent to it, and after that for as long as its own output
 	// is still audible. Not the whole mix's level, which includes the dry sound, and so kept a reverb nothing sends to
@@ -1901,9 +1901,9 @@ static uint32_t outputStage(DelugeStereoSample* out, uint32_t produced, uint32_t
 			// The codec's input ring holds raw Q31 words
 			const StereoSample monitored =
 			    deluge::dsp::fixed::output_monitor_fold(monitorFold,
-			                                            {.l = deluge::dsp::Q<31>::from_raw(inputReadPos[0]),
-			                                             .r = deluge::dsp::Q<31>::from_raw(inputReadPos[1])},
-			                                            AUDIO_OUTPUT_GAIN_DOUBLINGS);
+				                                        {.l = deluge::dsp::Q<31>::from_raw(inputReadPos[0]),
+				                                         .r = deluge::dsp::Q<31>::from_raw(inputReadPos[1])},
+				                                        AUDIO_OUTPUT_GAIN_DOUBLINGS);
 			lAdjusted = deluge::dsp::wrapping_add(lAdjusted, monitored.l.raw()); // the output words, raw
 			rAdjusted = deluge::dsp::wrapping_add(rAdjusted, monitored.r.raw());
 
@@ -2062,7 +2062,7 @@ void updateReverbParams() {
 		const deluge::players::ManagerReads songParams{currentSong->paramManager}; // the song's track player plays them
 		deluge::model::ReverbCandidate best{
 		    .amount = currentSong->reads(songParams)
-		                  .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
+			              .unpatched(deluge::bridge::unpatchedIndex(deluge::host::chains::param::kReverbAmount))};
 		deluge::model::for_each_output(*currentSong, [&](Output& output) { best = output.reverbCandidate(best); });
 
 		deluge::effects::ReturnDuck duck{};
@@ -2091,8 +2091,8 @@ void registerSideChainHit(int32_t strength) {
 PreviewVolume PreviewVolume::neutral() {
 	return {
 	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::kParams,
-	                                               deluge::instruments::classic::param::kVolumePostFX)
-	                        ->default_value,
+		                                           deluge::instruments::classic::param::kVolumePostFX)
+		                    ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
 	    .velocityCablePolarity = PatchCable::getDefaultPolarity(PatchSource::Velocity),

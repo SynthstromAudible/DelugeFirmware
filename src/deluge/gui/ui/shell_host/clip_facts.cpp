@@ -78,7 +78,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .mute_learn_held = held.kind == LearnKind::NOTEROW_MUTE && drum_id.has_value()
 		                       && held.mapping == project::MappingTarget{project::DrumMuteTarget{*drum_id}},
 		    .input_learned = kit ? drum != nullptr && drum->midiInput.containsSomething()
-		                         : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
+			                     : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
 		    .input_learn_held = held.kind == LearnKind::INSTRUMENT_INPUT
 		                        || (held.kind == LearnKind::DRUM_INPUT && drum_id.has_value()
 		                            && held.mapping == project::MappingTarget{project::LaneInputTarget{*drum_id}}),

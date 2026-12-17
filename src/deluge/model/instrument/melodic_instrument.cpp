@@ -648,7 +648,7 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 			ArpNote* arpNote = &arpeggiator.notes[n];
 			if (arpNote->inputCharacteristics[util::to_underlying(whichCharacteristic)]
 			    == channelOrNoteNumber) { // If we're actually identifying by MIDICharacteristic::Note, we could
-				                          // do a much faster search,
+			                              // do a much faster search,
 				// but let's not bother - that's only done when we're receiving MIDI polyphonic aftertouch
 				// messages, and there's hardly much to search through.
 				ModelStackWithNoteRow* modelStackWithNoteRow =
@@ -656,7 +656,7 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 				        ->getNoteRowForYNote(
 				            arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
 				            modelStack); // No need to create - it should already exist if they're recording a
-				                         // note here.
+							             // note here.
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (noteRow) {
 					bool success = noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, newValue,

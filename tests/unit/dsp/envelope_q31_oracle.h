@@ -264,7 +264,7 @@ inline EnvelopeQ31Oracle::StepOutcome EnvelopeQ31Oracle::step_release(uint32_t r
 	// The release table's curve (its interpolation is Q31) times the level the release started from
 	current_level_ =
 	    mul_as_wrap<Q<31>>(Q<31>::from_raw(kLinearTableInterpolator.interpolate(stage_position_, 23, release_table)),
-	                       level_at_stage_entry_);
+		                   level_at_stage_entry_);
 	return StepOutcome::EMIT_LEVEL;
 }
 

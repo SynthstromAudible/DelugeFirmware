@@ -307,7 +307,7 @@ deluge::project::ParamTarget knobParam(int32_t p, std::optional<params::Kind> un
 	    deluge::synth::CableTarget::param(unpatchedKind ? params::UNPATCHED_START + p : p);
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(deluge::modulation::knobTargetOf(descriptor),
-	                                    unpatchedKind.value_or(params::Kind::UnpatchedSound))
+		                                unpatchedKind.value_or(params::Kind::UnpatchedSound))
 	        .id.value);
 }
 
@@ -385,16 +385,16 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 	                          .target = deluge::project::LaneInputTarget{rowId}};
 	std::vector<Mapping> learned{
 	    {.source = {.channel_or_zone = 17, .note_or_cc = 74},
-	     .target = deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *synth->id()},
-	                                                 knobParam(params::LOCAL_PAN)}},
+		 .target = deluge::project::OwnerParamTarget{{ControlsAddress::Kind::OUTPUT, *synth->id()},
+		                                             knobParam(params::LOCAL_PAN)}},
 	    {.source = {.channel_or_zone = 4, .note_or_cc = 21},
-	     .target = deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
-	                                                 knobParam(params::UNPATCHED_DELAY_AMOUNT,
-	                                                           params::Kind::UnpatchedGlobal)}},
+		 .target = deluge::project::OwnerParamTarget{{ControlsAddress::Kind::SONG, 0},
+		                                             knobParam(params::UNPATCHED_DELAY_AMOUNT,
+		                                                       params::Kind::UnpatchedGlobal)}},
 	    {.source = {.channel_or_zone = 3,
-	                .note_or_cc = 36,
-	                .device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}}},
-	     .target = deluge::project::TrackInputTarget{*kit->id()}},
+		            .note_or_cc = 36,
+		            .device = MidiDeviceRef{deluge::project::MidiUsbUpstream{.port = 2}}},
+		 .target = deluge::project::TrackInputTarget{*kit->id()}},
 	    {.source = {.channel_or_zone = 2, .note_or_cc = 40}, .target = deluge::project::ClipMuteTarget{clip->id()}},
 	    {.source = {.channel_or_zone = 9, .note_or_cc = 36}, .target = deluge::project::DrumMuteTarget{rowId}},
 	    absentInput,

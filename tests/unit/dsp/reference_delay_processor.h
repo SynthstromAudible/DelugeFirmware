@@ -126,8 +126,8 @@ protected:
 	void configure(const DelayBlock& settings) {
 		feedback_.configure(FeedbackChain::Settings{
 		    FeedbackShaper::Settings{.feedback = settings.feedback,
-		                             .analog = settings.analog,
-		                             .drive = static_cast<uint32_t>(settings.analog_saturation)},
+			                         .analog = settings.analog,
+			                         .drive = static_cast<uint32_t>(settings.analog_saturation)},
 		    ShiftTracker<11>::Settings{},
 		});
 	}

@@ -860,7 +860,7 @@ private:
 			    [&] {
 				    if constexpr (has_release<Stages>) {
 					    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients), std::get<I>(lane.state),
-					                    at);
+						                at);
 				    }
 			    }(),
 			    ...);
@@ -1320,7 +1320,7 @@ private:
 				    if constexpr (has_release<Stages>) {
 					    if (part.released) {
 						    Stages::release(std::get<I>(shared_), std::get<I>(lane.coefficients),
-						                    std::get<I>(lane.state), part.release_due ? part.release_at : 0);
+							                std::get<I>(lane.state), part.release_due ? part.release_at : 0);
 					    }
 				    }
 			    }(),
@@ -1566,11 +1566,11 @@ private:
 				    if constexpr (has_lines<Stage<I>>) {
 					    assert(lines_.base != nullptr);
 					    Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients),
-					                           std::get<I>(bank.block), std::get<I>(bank.state), io, lines_);
+						                       std::get<I>(bank.block), std::get<I>(bank.state), io, lines_);
 				    }
 				    else {
 					    Stage<I>::render_block(std::get<I>(shared), std::get<I>(bank.coefficients),
-					                           std::get<I>(bank.block), std::get<I>(bank.state), io);
+						                       std::get<I>(bank.block), std::get<I>(bank.state), io);
 				    }
 			    }(),
 			    ...);
@@ -1597,7 +1597,7 @@ private:
 		constexpr std::size_t kF = kFusedFrom;
 		const auto prepared =
 		    std::tuple{Stage<kF + J>::begin(std::get<kF + J>(shared), std::get<kF + J>(bank.coefficients),
-		                                    std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
+			                                std::get<kF + J>(bank.block), std::get<kF + J>(bank.state), n)...};
 		with_steppers(
 		    shared, std::index_sequence<kF + J...>{}, [&](const auto&... steppers) __attribute__((always_inline)) {
 			    using Steppers = std::tuple<std::remove_cvref_t<decltype(steppers)>...>;
@@ -1627,9 +1627,9 @@ private:
 				    if (run_left[K] == 0) {
 					    run_left[K] =
 					        Stage<kF + K>::run_length(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
-					                                  std::get<kF + K>(bank.state), n - i);
+							                          std::get<kF + K>(bank.state), n - i);
 					    Stage<kF + K>::prepare_run(std::get<kF + K>(shared), std::get<kF + K>(bank.coefficients),
-					                               std::get<kF + K>(bank.state), run_left[K]);
+						                           std::get<kF + K>(bank.state), run_left[K]);
 					    if constexpr (K >= kP) {
 						    std::tuple_element_t<K, Steppers>::look_run(
 						        std::get<K>(looks), std::get<kF + K>(bank.coefficients), std::get<kF + K>(bank.state));
@@ -1642,8 +1642,8 @@ private:
 				        [&] {
 					        if constexpr (J >= kFrom && J < kTo) {
 						        x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
-						                                      std::get<kF + J>(bank.block), std::get<J>(prepared),
-						                                      std::get<J>(looped), x);
+								                              std::get<kF + J>(bank.block), std::get<J>(prepared),
+								                              std::get<J>(looped), x);
 					        }
 				        }(),
 				        ...);
@@ -1662,9 +1662,9 @@ private:
 							    x = bank.buffer[i];
 						    }
 						    ((x = steppers.template step<V>(std::get<kF + J>(bank.coefficients),
-						                                    std::get<kF + J>(bank.block), std::get<J>(prepared),
-						                                    std::get<J>(looped), x)),
-						     ...);
+							                                std::get<kF + J>(bank.block), std::get<J>(prepared),
+							                                std::get<J>(looped), x)),
+							 ...);
 						    sink(i, x);
 					    }
 				    };

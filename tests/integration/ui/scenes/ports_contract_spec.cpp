@@ -125,7 +125,7 @@ namespace {
 /// reports (commit "test", clean).
 const deluge::serialization::DisplayVersion kTestFirmwareVersion =
     deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-                                           deluge::serialization::kIsRelease, "test", false);
+	                                       deluge::serialization::kIsRelease, "test", false);
 
 constexpr size_t kClusterSize = 32768;
 constexpr int32_t kNumClusters = 32;

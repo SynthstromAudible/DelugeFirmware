@@ -68,7 +68,7 @@ std::size_t clamp_shift_mismatches() {
 			bad += scale_shl_clamp_then_shift(Q<31>::from_raw(x), n).raw()
 			               != lshift_and_saturate_unknown(x, static_cast<uint8_t>(n))
 			           ? 1
-			           : 0;
+					   : 0;
 		}
 	}
 	return bad;

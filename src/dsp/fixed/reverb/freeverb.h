@@ -322,7 +322,7 @@ private:
 
 			// One frame per vector, to step the four filter stores frame by frame
 			transpose(a, b, d0, d1);
-			auto step = [&] [[gnu::always_inline]] (Vec & x) {
+			auto step = [&] [[gnu::always_inline]] (Vec& x) {
 				const Vec stored = as_wrap<Vec>(add_wrap(mul_r(x, damp2), mul_doubling_r_sat(half_store, c.damp1)));
 				half_store = as_floor<HalfVec>(stored);
 				x = as_wrap<Vec>(mul_doubling_r_sat(half_store, c.feedback));

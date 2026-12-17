@@ -173,7 +173,7 @@ void unlinkInline(void*) {
 	shellFileDeleteDone(pendingDelete(), removed.has_value() ? FileDeleteOutcome::Removed
 	                                     : removed.error() == deluge::io::Status::NOT_FOUND
 	                                         ? FileDeleteOutcome::Missing
-	                                         : FileDeleteOutcome::Failed);
+											 : FileDeleteOutcome::Failed);
 }
 
 /// @brief The shipped deleter: `DeleteFile::acceptCurrentOption`'s removal, through the card's byte channel.
@@ -345,9 +345,9 @@ void requestMidiDefinitionLoad(std::string_view path) {
 	}
 	const deluge::gui::LoadTicket ticket = deluge::gui::instrumentLoad.request(
 	    {.commit = true,
-	     .completion = midiDefinitionLoaded,
-	     .kind = deluge::gui::InstrumentLoadRequest::Kind::MidiDefinition,
-	     .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
+		 .completion = midiDefinitionLoaded,
+		 .kind = deluge::gui::InstrumentLoadRequest::Kind::MidiDefinition,
+		 .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
 	if (ticket.generation == 0) {
 		// Refused: no completion will answer.
 		answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = false});

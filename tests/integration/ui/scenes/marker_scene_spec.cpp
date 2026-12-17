@@ -197,8 +197,8 @@ struct DirectEvents {
 		const deluge::ui::shell::UiContext ctx{held, pads, shift, false, 0, deluge_profile()};
 		return marker_scene().handle(
 		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-		                               .encoder = deluge::ui::widgets::core::EncoderRole::Horizontal,
-		                               .delta = static_cast<int8_t>(delta)},
+			                           .encoder = deluge::ui::widgets::core::EncoderRole::Horizontal,
+			                           .delta = static_cast<int8_t>(delta)},
 		    ctx);
 	}
 };
@@ -296,7 +296,7 @@ bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::option
 	const bind::Waveforms& host = *deluge::gui::shell_host::host_ports().waveforms;
 	const int64_t whole =
 	    deluge::base::ceil_div(static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
-	                           deluge::ui::views::waveform::kColumns);
+		                       deluge::ui::views::waveform::kColumns);
 	const deluge::ui::views::waveform::PeakRead read =
 	    host.peaks(at, {.scroll = 0, .zoom = std::max<int64_t>(1, whole)});
 	bind::test::FakeWaveforms::Entry entry{.at = at, .info = host.info(at).value_or(bind::WaveformInfo{})};
@@ -375,8 +375,8 @@ struct FakeMarkerRig {
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-		                                .file_path = "SAMPLES/a.wav",
-		                                .zone = {.start = 0, .end = 1000}}}));
+			                            .file_path = "SAMPLES/a.wav",
+			                            .zone = {.start = 0, .end = 1000}}}));
 		fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip).end_pos = 1000;
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;

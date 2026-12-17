@@ -32,17 +32,17 @@ namespace {
 constexpr std::array<PatternLoadDescriptor, std::to_underlying(bind::PatternRow::Count)> kDescriptors{{
     // `LoadPatternUI::opened`, by the clip: title and folder; the MIDI plug in two pieces (`setupForLoadingPattern`).
     {.title = "Load Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/MELODIC"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/MELODIC"},
     {.title = "Load Kit Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/RHYTHMIC/KIT"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/RHYTHMIC/KIT"},
     {.title = "Load Drum Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/RHYTHMIC/DRUM"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/RHYTHMIC/DRUM"},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(bind::PatternRow::Count), "one descriptor per row");
 
@@ -291,7 +291,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			(void)r.actions.push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
-			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Load:

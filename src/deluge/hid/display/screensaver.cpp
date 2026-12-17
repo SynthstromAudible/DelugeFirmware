@@ -221,7 +221,7 @@ void Screensaver::settingsChanged() {
 	deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(
 	    FlashStorage::screensaverMode == ScreensaverMode::OFF
 	        ? 0u
-	        : static_cast<uint32_t>(FlashStorage::screensaverTimeoutMinutes) * kMillisecondsPerMinute);
+			: static_cast<uint32_t>(FlashStorage::screensaverTimeoutMinutes) * kMillisecondsPerMinute);
 
 	if (active_) {
 		active_ = false;

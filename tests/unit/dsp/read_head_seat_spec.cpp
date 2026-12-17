@@ -80,7 +80,7 @@ Tally seat_mismatches() {
 			const ReadHead::State want = state_of(row.after, src);
 			t.bad += std::get<ReadHead::Reading>(state.cursor).frame == std::get<ReadHead::Reading>(want.cursor).frame
 			             ? 0
-			             : 1;
+						 : 1;
 			t.bad += chunks.held() == std::optional<int32_t>(row.after.chunk_index) ? 0 : 1;
 		}
 		t.misses += chunks.misses();

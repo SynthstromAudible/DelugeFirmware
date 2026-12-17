@@ -428,17 +428,17 @@ constexpr auto kNamed = std::to_array<diff::NamedDifference>({
     // A type change's blink lights SCALE for the held clip in scale mode (`b9`) until the clip becomes a kit:
     // legacy's blink read a null clip and put KEYBOARD, SCALE and CROSS SCREEN out whatever the clip showed.
     {.run = "type_change (stopped) (root view)",
-     .step = 2,
-     .field = "model",
-     .legacy = "b3 b6* ",
-     .scene = "b3 b6* b9 ",
-     .lingers = true},
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "b3 b6* ",
+	 .scene = "b3 b6* b9 ",
+	 .lingers = true},
     {.run = "type_change (playing) (root view)",
-     .step = 2,
-     .field = "model",
-     .legacy = "b3 b6* ",
-     .scene = "b3 b6* b9 ",
-     .lingers = true},
+	 .step = 2,
+	 .field = "model",
+	 .legacy = "b3 b6* ",
+	 .scene = "b3 b6* b9 ",
+	 .lingers = true},
 });
 
 /// @brief @p frames without the LEDs (the model's `leds=` part), which only the root view's shell compares.

@@ -66,10 +66,10 @@ inline constexpr Node bend_range_main = setting_item(sid(deluge::l10n::String::S
 /// not here.)
 inline constexpr Node bend_range_per_finger =
     setting_item(sid(deluge::l10n::String::STRING_FOR_POLY_FINGER_MPE), Kind::Int,
-                 {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                  .path = "bendRangeMPE",
-                  .group = deluge::project::SettingGroupId::CLIP_VALUES},
-                 Hint::Knob);
+	             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	              .path = "bendRangeMPE",
+	              .group = deluge::project::SettingGroupId::CLIP_VALUES},
+	             Hint::Knob);
 
 inline constexpr const Node* kBendChildren[] = {&bend_range_main, &bend_range_per_finger};
 inline constexpr Node bend =

@@ -9,14 +9,13 @@
       "macFrameworkPath": [
         "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks"
       ],
-      "compilerPath": "${workspaceFolder}/toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-gcc",
+      "compilerPath": "${workspaceFolder}/toolchain/current/atfe/bin/clang",
       "compilerArgs": [
         "-mcpu=cortex-a9",
-        "-marm",
-        "-mthumb-interwork",
+        "--target=armv7a-none-eabihf",
         "-mlittle-endian",
         "-mfloat-abi=hard",
-        "-mfpu=neon",
+        "-mfpu=neon-fp16",
         "-DHAVE_OLED=1"
       ],
       "cStandard": "gnu23",
@@ -34,14 +33,13 @@
         "src/**",
         "${default}"
       ],
-      "compilerPath": "${workspaceFolder}/toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-gcc",
+      "compilerPath": "${workspaceFolder}/toolchain/current/atfe/bin/clang",
       "compilerArgs": [
         "-mcpu=cortex-a9",
-        "-marm",
-        "-mthumb-interwork",
+        "--target=armv7a-none-eabihf",
         "-mlittle-endian",
         "-mfloat-abi=hard",
-        "-mfpu=neon",
+        "-mfpu=neon-fp16",
         "-DHAVE_OLED=1"
       ],
       "cStandard": "gnu23",
@@ -59,14 +57,13 @@
           "src/**",
           "${default}"
         ],
-        "compilerPath": "${workspaceFolder}/toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-gcc",
+        "compilerPath": "${workspaceFolder}/toolchain/current/atfe/bin/clang",
         "compilerArgs": [
           "-mcpu=cortex-a9",
-          "-marm",
-          "-mthumb-interwork",
+          "--target=armv7a-none-eabihf",
           "-mlittle-endian",
           "-mfloat-abi=hard",
-          "-mfpu=neon",
+          "-mfpu=neon-fp16",
           "-DHAVE_OLED=1"
         ],
         "cStandard": "gnu23",

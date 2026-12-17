@@ -25,7 +25,7 @@ using Kind = PerformanceDisplay::Kind;
 const std::array<std::pair<const char*, PerformanceDisplay>, 5> kCases{{
     {"view", PerformanceDisplay{.kind = Kind::View, .title = "PERFORMANCE"}},
     {"editing_value",
-     PerformanceDisplay{.kind = Kind::Editing, .title = "PERFORMANCE", .mode = "VALUE", .editor = "EDITOR"}},
+	 PerformanceDisplay{.kind = Kind::Editing, .title = "PERFORMANCE", .mode = "VALUE", .editor = "EDITOR"}},
     {"fx", PerformanceDisplay{.kind = Kind::Fx, .name = "LPF FREQUENCY", .value = "-14"}},
     {"fx_stutter", PerformanceDisplay{.kind = Kind::Fx, .name = "STUTTER", .value = "16ths"}},
     {"fx_name", PerformanceDisplay{.kind = Kind::FxName, .name = "REVERB AMOUNT"}},

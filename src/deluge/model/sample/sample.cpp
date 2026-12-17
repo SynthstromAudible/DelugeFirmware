@@ -500,7 +500,7 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 		// idea.
 		if ((percCacheZone->endPos - startPosSamples) * playDirection
 		    >= -2048) { // -2048 helps massively. Not sure if we can go lower. Also tested -4096 - same result. Not
-			            // fine-tuned beyond that
+		                // fine-tuned beyond that
 
 			// Reset startPosSamples back to the zone endPos, which may have been a bit further back. That's the place
 			// where we're guaranteed that there's still a perc cache Cluster (I think? Or unless it's the first sample
@@ -710,7 +710,7 @@ doLoading:
 			// Bytes and samples are the same for the dest Cluster
 			int32_t samplesLeftThisDestCluster =
 			    reversed ? (posWithinPercClusterBig + 1)
-			             : ((Cluster::size << kPercBufferReductionMagnitude) - posWithinPercClusterBig);
+				         : ((Cluster::size << kPercBufferReductionMagnitude) - posWithinPercClusterBig);
 			numSamplesThisClusterReadWrite = std::min(numSamplesThisClusterReadWrite, samplesLeftThisDestCluster);
 		}
 
@@ -765,7 +765,7 @@ doLoading:
 
 	percCacheZone->samplesAtStartWhichShouldBeReplaced =
 	    std::max<int32_t>(2048, // 2048 is fairly arbitrary
-	                      (percCacheZone->endPos - percCacheZone->startPos) * playDirection);
+		                  (percCacheZone->endPos - percCacheZone->startPos) * playDirection);
 
 	// If we connected up to another, later zone...
 	if (willHitNextElement) {
@@ -1402,7 +1402,7 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 		float fundamentalIndexHere;
 		int32_t strengthHere =
 		    investigateFundamentalPitch(i, (kPitchDetectWindowSize >> 1), fftHeights, (uint64_t*)fftOutput,
-		                                floatIndexTable, &fundamentalIndexHere, lengthDoublings, doPrimeTest);
+			                            floatIndexTable, &fundamentalIndexHere, lengthDoublings, doPrimeTest);
 
 #if PITCH_DETECT_DEBUG_LEVEL
 		if (PITCH_DETECT_DEBUG_LEVEL >= 2 || strengthHere > bestStrength) {

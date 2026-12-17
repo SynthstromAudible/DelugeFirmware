@@ -179,15 +179,15 @@ std::vector<CopyRow> output_rows() {
 	return {
 	    {"identity.name", [](Output& o) { o.setName("other"); }, [](Output& o) { return o.name; }},
 	    {"identity.colour", [](Output& o) { o.setColour(static_cast<int16_t>(o.colour + 7)); },
-	     [](Output& o) { return str(o.colour); }},
+		 [](Output& o) { return str(o.colour); }},
 	    {"arrangement.muted", [](Output& o) { o.setMutedInArrangement(!o.mutedInArrangementMode); },
-	     [](Output& o) { return str(o.mutedInArrangementMode); }},
+		 [](Output& o) { return str(o.mutedInArrangementMode); }},
 	    {"arrangement.soloing", [](Output& o) { o.setSoloingInArrangement(!o.soloingInArrangementMode); },
-	     [](Output& o) { return str(o.soloingInArrangementMode); }},
+		 [](Output& o) { return str(o.soloingInArrangementMode); }},
 	    {"arrangement.armed", [](Output& o) { o.setArmedForRecording(!o.armedForRecording); },
-	     [](Output& o) { return str(o.armedForRecording); }},
+		 [](Output& o) { return str(o.armedForRecording); }},
 	    {"mod_knob_mode", [](Output& o) { o.setModKnobMode(static_cast<uint8_t>((o.modKnobMode + 1) % 8)); },
-	     [](Output& o) { return str(o.modKnobMode); }},
+		 [](Output& o) { return str(o.modKnobMode); }},
 	};
 }
 

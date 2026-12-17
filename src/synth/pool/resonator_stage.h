@@ -120,8 +120,8 @@ struct ResonatorStage {
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
 		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,
-		               &BlockT::position,        &BlockT::structure,     &BlockT::character,
-		               &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
+			           &BlockT::position,        &BlockT::structure,     &BlockT::character,
+			           &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
 	};
 	template <class V>
 	struct StateT {

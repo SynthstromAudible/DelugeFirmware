@@ -266,7 +266,7 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	{
 		const std::vector<f32> wide =
 		    render({.rate = warp::Rate::X2, .modes = {warp::Mode::FOLD, warp::Mode::OFF}, .osc = osc, .slots = slots},
-		           kN, signal, master);
+			       kN, signal, master);
 		warp::Decimator<f32> d;
 		std::vector<f32> y(kN / 2);
 		d.decimate(wide, y);

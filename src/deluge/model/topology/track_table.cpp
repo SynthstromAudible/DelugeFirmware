@@ -127,9 +127,9 @@ namespace {
 		for (const project::Instance& instance : record->instances) {
 			track.views.push_back(
 			    InstanceView{.id = instance.id,
-			                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
-			                 .pos = instance.pos,
-			                 .length = instance.length});
+				             .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
+				             .pos = instance.pos,
+				             .length = instance.length});
 		}
 	}
 	return table;

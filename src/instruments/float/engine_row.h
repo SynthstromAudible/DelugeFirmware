@@ -69,10 +69,10 @@ struct RowContext {
 template <class R>
 concept float_engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,
-             std::span<const dsp::Pack<float, 2>> pair_values, std::span<const dsp::Pack<float, 4>> bank_values,
-             std::span<const PartInput, 1> part, std::span<const PartInput, 2> pair, std::span<const PartInput, 4> bank,
-             const RowContext& context, R::Blocks& blocks, R::template BlocksT<dsp::Pack<float, 2>>& pair_blocks,
-             R::template BlocksT<dsp::Pack<float, 4>>& bank_blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
+	         std::span<const dsp::Pack<float, 2>> pair_values, std::span<const dsp::Pack<float, 4>> bank_values,
+	         std::span<const PartInput, 1> part, std::span<const PartInput, 2> pair, std::span<const PartInput, 4> bank,
+	         const RowContext& context, R::Blocks& blocks, R::template BlocksT<dsp::Pack<float, 2>>& pair_blocks,
+	         R::template BlocksT<dsp::Pack<float, 4>>& bank_blocks, plugin::ParamId id, const dsp::fp::Program& amp) {
 	    typename R::Chain;
 	    { R::kName } -> std::convertible_to<std::string_view>;
 	    { R::params() } -> std::same_as<std::span<const plugin::FloatParam>>;

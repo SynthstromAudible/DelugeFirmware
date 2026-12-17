@@ -56,7 +56,7 @@ void clip_sidebar(::Clip& clip, RGB (*image)[kDisplayWidth + kSideBarWidth],
 ClipFrame automation_frame(project::ClipAddress /*clip*/, FrameUse use) {
 	::Clip& clip = *getCurrentClip();
 	RGB(*const image)[kDisplayWidth + kSideBarWidth] = &PadLEDs::imageStore[1];
-	uint8_t(*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
+	uint8_t (*const occupancy)[kDisplayWidth + kSideBarWidth] = &PadLEDs::occupancyMaskStore[1];
 	switch (use) {
 	case FrameUse::EXPLODE:
 		clip_context();

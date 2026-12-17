@@ -119,7 +119,7 @@ OLD::f beside a moved NEW::f reads both as one name, so they keep their raw name
 Usage:
     tools/compare_codegen.py BASE.elf NEW.elf [--rename OLD=NEW ...]
                              [--objdump llvm-objdump] [--nm llvm-nm] [--readelf llvm-readelf]
-                             [--cxxfilt llvm-cxxfilt] [--objcopy llvm-objcopy] [--show N] [--diff NAME ...]
+                             [--cxxfilt llvm-cxxfilt] [--show N] [--diff NAME ...]
 """
 
 from __future__ import annotations
@@ -127,23 +127,15 @@ from __future__ import annotations
 import argparse
 import bisect
 import difflib
-import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
 
-# GNU c++filt from the dbt toolchain, which reads some names llvm-cxxfilt cannot.
-GNU_CXXFILT = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)),
-    "..",
-    "toolchain",
-    "current",
-    "arm-none-eabi-gcc",
-    "bin",
-    "arm-none-eabi-c++filt",
-)
+# GNU c++filt (the host's binutils), which reads some names llvm-cxxfilt cannot. Itanium mangling is the same on
+# every target, so the host's demangles the device's names.
+GNU_CXXFILT = "c++filt"
 HEADER = re.compile(r"^([0-9a-f]+) <(.+)>:$")
 INSN = re.compile(r"^\s*([0-9a-f]+):\s+(.*)$")
 ANNOTATION = re.compile(r"\s*@.*$")
@@ -1155,7 +1147,7 @@ def arm_code(mapping: str):
     return arm
 
 
-def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, bytes]]:
+def loaded_data(elf: str, sections_text: str) -> list[tuple[int, bytes]]:
     """The loaded, non-executable content of @p elf (`readelf -SW` in @p sections_text) as (address, bytes): each
     PROGBITS section with the A flag and without X, and the SDRAM content (compare_strings.sdram(): the loaded
     `.sdram_init`, or an older image's inflated `.sdram_init_pack`) at `.sdram_init`'s address."""
@@ -1179,7 +1171,7 @@ def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, b
         if name == ".sdram_exidx":
             sdram_exidx = address
         if kind in POINTER_ARRAYS and int(m.group(4), 16):
-            found.append((address, compare_strings.section(objcopy, elf, name), name))
+            found.append((address, compare_strings.section(elf, name), name))
         if (
             kind == "PROGBITS"
             and "A" in flags
@@ -1189,9 +1181,9 @@ def loaded_data(objcopy: str, elf: str, sections_text: str) -> list[tuple[int, b
         ):
             if name == ".sdram_init":
                 continue
-            found.append((address, compare_strings.section(objcopy, elf, name)))
+            found.append((address, compare_strings.section(elf, name)))
     if sdram_at is not None:
-        content = compare_strings.sdram(objcopy, elf)
+        content = compare_strings.sdram(elf)
         if sdram_exidx is not None and sdram_at <= sdram_exidx < sdram_at + len(
             content
         ):
@@ -1447,12 +1439,9 @@ def main() -> int:
     parser.add_argument("--readelf", default="llvm-readelf")
     parser.add_argument("--cxxfilt", default="llvm-cxxfilt")
     parser.add_argument(
-        "--objcopy", default="llvm-objcopy", help="the objcopy that reads loaded data"
-    )
-    parser.add_argument(
         "--gnu-cxxfilt",
         default=GNU_CXXFILT,
-        help="GNU c++filt, for the names llvm-cxxfilt cannot read (default: the dbt toolchain's)",
+        help="GNU c++filt, for the names llvm-cxxfilt cannot read (default: PATH's; skipped when absent)",
     )
     parser.add_argument(
         "--rename",
@@ -1501,7 +1490,7 @@ def main() -> int:
     for (which, nm, sections, mapping, sections_text), twins_moved, side in zip(
         read, (frozenset(), moved), "!?"
     ):
-        datas.append(loaded_data(args.objcopy, which, sections_text))
+        datas.append(loaded_data(which, sections_text))
         nm, disassembly = number_twins(
             nm,
             disassemble(args.objdump, which, nm),

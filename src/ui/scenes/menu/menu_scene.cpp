@@ -1278,7 +1278,7 @@ Result MenuScene::after_render_navigation() {
 			if (address && ctx_.ports.writes != nullptr && ctx_.ports.writes->delete_automation(*address)) {
 				(void)r.actions.push_back(
 				    Action{.kind = Action::Kind::Popup,
-				           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
+					       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
 				repaint = true;
 			}
 		}

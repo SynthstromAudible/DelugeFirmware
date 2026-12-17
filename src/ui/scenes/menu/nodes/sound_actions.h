@@ -94,10 +94,10 @@ bool track_link_relevant(const MenuContext& ctx);
 /// @brief Track Link (#5425's `track_link_menu`): the track's controls edit its baselines, every clip following.
 inline constexpr Node kTrackLink =
     with_relevant(setting_item(sid(deluge::l10n::String::STRING_FOR_TRACK_LINK), Kind::Toggle,
-                               {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                .path = "trackLink",
-                                .group = deluge::project::SettingGroupId::TRACK}),
-                  track_link_relevant);
+	                           {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                            .path = "trackLink",
+	                            .group = deluge::project::SettingGroupId::TRACK}),
+	              track_link_relevant);
 
 inline constexpr const Node* kActionsChildren[] = {&edit_name, &sample0_recorder, &sample1_recorder, &kResetParamValues,
                                                    &kTrackLink};
@@ -105,23 +105,23 @@ inline constexpr Node sound_actions = submenu(sid(deluge::l10n::String::STRING_F
 
 inline constexpr Node sequence_direction =
     with_column_art(dynamic_enumeration(sid(deluge::l10n::String::STRING_FOR_PLAY_DIRECTION), sequence_direction_names,
-                                        get_sequence_direction, set_sequence_direction),
-                    sequence_direction_art);
+	                                    get_sequence_direction, set_sequence_direction),
+	                sequence_direction_art);
 
 // `OutputMidiChannel::getMinValue`/`getMaxValue` (`origin/main:src/deluge/gui/menu_item/midi/sound/channel.h`) and
 // `OutputMidiNoteForDrum`'s (`origin/main:src/deluge/gui/menu_item/midi/sound/note_for_drum.h`). The channel's
 // `drawInteger` names 0 Off (the l10n string, `off_at_zero_text`); the note draws a plain number.
 inline constexpr Node output_midi_channel =
     with_leaf_text(with_affect_entire(setting_item(sid(deluge::l10n::String::STRING_FOR_CHANNEL), Kind::Int,
-                                                   {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                                    .path = "midiOutput/channel",
-                                                    .group = deluge::project::SettingGroupId::SOUND_ROUTING})),
-                   off_at_zero_text);
+	                                               {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                                .path = "midiOutput/channel",
+	                                                .group = deluge::project::SettingGroupId::SOUND_ROUTING})),
+	               off_at_zero_text);
 inline constexpr Node output_midi_note =
     with_affect_entire(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE), Kind::Int,
-                                    {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                     .path = "midiOutput/noteForDrum",
-                                     .group = deluge::project::SettingGroupId::SOUND_ROUTING}));
+	                                {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                 .path = "midiOutput/noteForDrum",
+	                                 .group = deluge::project::SettingGroupId::SOUND_ROUTING}));
 
 inline constexpr const Node* kOutputMidiChildren[] = {&output_midi_channel, &output_midi_note};
 inline constexpr Node output_midi = submenu(sid(deluge::l10n::String::STRING_FOR_MIDI), kOutputMidiChildren);

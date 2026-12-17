@@ -501,7 +501,7 @@ size_t names(const Node& node, const MenuContext& ctx, std::span<std::string_vie
 			    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CHOICE_UNAVAILABLE), mark_scratch);
 			const int written =
 			    snprintf(unavailable_text[i].data(), unavailable_text[i].size(), "%.*s (%.*s)",
-			             static_cast<int>(name.size()), name.data(), static_cast<int>(mark.size()), mark.data());
+				         static_cast<int>(name.size()), name.data(), static_cast<int>(mark.size()), mark.data());
 			out[i] = std::string_view(unavailable_text[i].data(), std::min(static_cast<size_t>(std::max(written, 0)),
 			                                                               unavailable_text[i].size() - 1));
 		}
@@ -532,7 +532,7 @@ std::optional<deluge::project::ControlsAddress> controls_owner(const MenuContext
 	if (const auto& chain = ctx.addresses.chain) {
 		return chain->kind == deluge::project::ChainAddress::Kind::SONG
 		           ? deluge::project::ControlsAddress{.kind = Kind::SONG}
-		           : deluge::project::ControlsAddress{.kind = Kind::OUTPUT, .id = chain->id};
+				   : deluge::project::ControlsAddress{.kind = Kind::OUTPUT, .id = chain->id};
 	}
 	return std::nullopt;
 }

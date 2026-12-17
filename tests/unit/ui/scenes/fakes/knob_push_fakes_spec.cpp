@@ -69,9 +69,9 @@ struct Rig {
 		// A new sound's delay knobs: the rate on the upper knob, the feedback on the lower.
 		output.controls.write() = {
 		    {.control = {.button = kDelayButton, .knob = kUpperKnob},
-		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
+			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
 		    {.control = {.button = kDelayButton, .knob = 0},
-		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayFeedback.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayFeedback.value)}};
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;

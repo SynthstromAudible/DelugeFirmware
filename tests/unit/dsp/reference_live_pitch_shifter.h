@@ -1012,14 +1012,14 @@ inline void ReferenceLivePitchShifter::hop_end(int32_t phase_increment, Referenc
 	    + ((length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages) >> 1);
 	averages_end_offset_from_head =
 	    std::min(averages_end_offset_from_head,
-	             max_offset_from_head); // And make sure it's not beyond the end of the existent data
+		         max_offset_from_head); // And make sure it's not beyond the end of the existent data
 
 	// We now know the length of the *total* moving-averages region, so divide down to get the length of *each*
 	// moving-average region If commenting out this next line, must make sure we still don't search back before we
 	// started writing to buffer
 	length_per_moving_average =
 	    std::min(length_per_moving_average,
-	             averages_end_offset_from_head >> 1); // / TimeStretch::Crossfade::kNumMovingAverages
+		         averages_end_offset_from_head >> 1); // / TimeStretch::Crossfade::kNumMovingAverages
 
 	int32_t averages_start_offset_from_head =
 	    averages_end_offset_from_head - (length_per_moving_average * TimeStretch::Crossfade::kNumMovingAverages);

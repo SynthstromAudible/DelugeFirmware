@@ -42,13 +42,13 @@ Error PasteParamAutomation::apply(Context& ctx) {
 		deluge::modulation::postLaneCommand(
 		    *lane,
 		    {.kind = deluge::modulation::LaneCommand::Kind::PASTE,
-		     .pos = startPos_,
-		     .endPos = endPos_,
-		     .loopLength = loopLength,
-		     .scale = scaleFactor_,
-		     .isPatchCable = isPatchCable,
-		     .pasted = {.width = copied_->width,
-		                .nodes = std::vector<ParamNode>(copied_->nodes, copied_->nodes + copied_->numNodes)}},
+			 .pos = startPos_,
+			 .endPos = endPos_,
+			 .loopLength = loopLength,
+			 .scale = scaleFactor_,
+			 .isPatchCable = isPatchCable,
+			 .pasted = {.width = copied_->width,
+			            .nodes = std::vector<ParamNode>(copied_->nodes, copied_->nodes + copied_->numNodes)}},
 		    static_cast<size_t>(copied_->numNodes) + 2);
 	}
 	settleCableDepth(*lane);

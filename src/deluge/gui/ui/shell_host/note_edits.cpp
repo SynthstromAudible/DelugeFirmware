@@ -277,7 +277,7 @@ void set_press_value(note_edit::Press& press, project::NoteParam param, const de
 	case project::NoteParam::PROBABILITY:
 		press.probability = static_cast<uint8_t>(
 		    turn.latch_others && !press.blurred && static_cast<int32_t>(press.pos) != turn.leftmost ? turn.value | 128
-		                                                                                            : turn.value);
+			                                                                                        : turn.value);
 		return;
 	case project::NoteParam::ITERANCE:
 		press.iterance = project::Iterance::from_packed(turn.value);

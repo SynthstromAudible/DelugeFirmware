@@ -164,8 +164,8 @@ bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool s
 
 		const SourceRenderResult result =
 		    render_part(block, u, s, stereo_buffer, source_amplitude, amplitude_increment, phase_increment, do_osc_sync,
-		                sync_pos, sync_increments, wave_index_increment, stereo_unison, unison_pan_amplitudes.left,
-		                unison_pan_amplitudes.right);
+			            sync_pos, sync_increments, wave_index_increment, stereo_unison, unison_pan_amplitudes.left,
+			            unison_pan_amplitudes.right);
 		if (result == SourceRenderResult::Unassign) {
 			unison_part_became_inactive = true;
 			slot.unassign(false);
@@ -205,8 +205,8 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	    .phase_increment = phase_increment,
 	    .sync = sync,
 	    .controls = make_block_controls(source_amplitude, amplitude_increment, pulse_width, /*apply_amplitude=*/true,
-	                                    do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
-	                                    osc_retrigger_phase, cfg.cpu_direness),
+		                                do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
+		                                osc_retrigger_phase, cfg.cpu_direness),
 	    .stereo_scratch = block.stereo_scratch,
 	    .sync_scratch = block.sync_scratch.data(),
 	    .noise = block.noise,

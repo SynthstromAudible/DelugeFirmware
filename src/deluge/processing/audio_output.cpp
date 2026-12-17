@@ -106,7 +106,7 @@ std::optional<int8_t> recordedChannel(AudioInputChannel channel) {
 	const int32_t value = std::max(0, util::to_underlying(channel));
 	return value < static_cast<int32_t>(std::size(deluge::project::kInputChannelWords))
 	           ? std::optional<int8_t>{static_cast<int8_t>(value)}
-	           : std::nullopt;
+			   : std::nullopt;
 }
 
 /// @brief The `outputRecordingIndex` saved for @p source: -1 when there is none or it isn't in @p song, since
@@ -225,8 +225,8 @@ void AudioOutput::renderOutput(ModelStack* modelStack, std::span<StereoSample> o
 	                 .recorder = recorder},
 	                [&](const deluge::model::ContentBlock& c) {
 		                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
-		                                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
-		                                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
+						                     *c.adjustments, c.side_chain_hit_pending, c.should_limit_delay_feedback,
+						                     c.is_clip_active, deluge::dsp::q<30>(0.125), deluge::dsp::q<30>(0.125));
 	                });
 	if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 		track_player().tick_samples(static_cast<int32_t>(output.size()));
@@ -281,7 +281,7 @@ bool AudioOutput::renderContent(ModelStackWithTimelineCounter* modelStack, std::
 			// its octaves at Q26
 			int32_t attack =
 			    deluge::dsp::fixed::exp_curve(deluge::dsp::Q<31>::from_raw(attackNeutralValue),
-			                                  deluge::dsp::Q<26>::from_raw(-(activeAudioClip.attack() / 4)))
+				                              deluge::dsp::Q<26>::from_raw(-(activeAudioClip.attack() / 4)))
 			        .raw();
 
 renderEnvelope:

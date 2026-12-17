@@ -473,7 +473,7 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return host::chains::kParamBlock.contains(id)
 		           ? std::string{l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)}
-		           : std::string{};
+				   : std::string{};
 	}
 	if (!instruments::classic::runtime_slot(id)) {
 		return {};
@@ -724,9 +724,9 @@ bool apply_push(bind::WriteSink& sink, ui::controls::Sink& controls, const bind:
 		taken &= sound != nullptr
 		         && controls.write_controls(
 		             project::ControlsAddress{.kind = sound->slot.kind == project::SlotAddress::Kind::DRUM
-		                                                  ? project::ControlsAddress::Kind::DRUM
-		                                                  : project::ControlsAddress::Kind::OUTPUT,
-		                                      .id = sound->slot.id},
+					                                      ? project::ControlsAddress::Kind::DRUM
+					                                      : project::ControlsAddress::Kind::OUTPUT,
+					                          .id = sound->slot.id},
 		             *push.controls);
 	}
 	if (push.stutter) {

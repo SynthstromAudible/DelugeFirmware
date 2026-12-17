@@ -236,7 +236,7 @@ Clip* Instrument::createNewClipForArrangementRecording(ModelStack* modelStack) {
 	newInstrumentClip->setInstrument(this, modelStackWithTimelineCounter->song, &newParamManager);
 	newInstrumentClip->setupAsNewKitClipIfNecessary(
 	    modelStackWithTimelineCounter); // Fix added Sept 2020 to stop Kits from screwing up when recording in Arranger.
-	                                    // Michael B discovered. Also could cause E314
+		                                // Michael B discovered. Also could cause E314
 
 	return newInstrumentClip;
 }

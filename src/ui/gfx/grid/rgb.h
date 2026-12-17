@@ -313,11 +313,11 @@ private:
 	static constexpr float s = 0.8414f;
 	static constexpr uint32_t RMat[4][4] = {
 	    {(uint32_t)(c * deluge::ui::gfx::grid::detail::kOneQ15), 0,
-	     (uint32_t)(s* deluge::ui::gfx::grid::detail::kOneQ15), 0},
-	    {(uint32_t)(s * deluge::ui::gfx::grid::detail::kOneQ15), (uint32_t)(c* deluge::ui::gfx::grid::detail::kOneQ15),
-	     0, 0},
-	    {0, (uint32_t)(s* deluge::ui::gfx::grid::detail::kOneQ15),
-	     (uint32_t)(c* deluge::ui::gfx::grid::detail::kOneQ15), 0},
+		 (uint32_t)(s * deluge::ui::gfx::grid::detail::kOneQ15), 0},
+	    {(uint32_t)(s * deluge::ui::gfx::grid::detail::kOneQ15), (uint32_t)(c * deluge::ui::gfx::grid::detail::kOneQ15),
+		 0, 0},
+	    {0, (uint32_t)(s * deluge::ui::gfx::grid::detail::kOneQ15),
+		 (uint32_t)(c * deluge::ui::gfx::grid::detail::kOneQ15), 0},
 	    {0, 0, 0, deluge::ui::gfx::grid::detail::kOneQ15},
 	};
 

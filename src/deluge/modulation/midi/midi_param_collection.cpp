@@ -402,7 +402,7 @@ void MIDIParamCollection::writeToFile(Serializer& writer) {
 	// bound tree entry when bound).
 	deluge::bridge::serializeMidiParams(
 	    deluge::bridge::toDocMidiParams(*this, writer.writesLayers() ? deluge::bridge::CopyFrame::KEPT
-	                                                                 : deluge::bridge::CopyFrame::UNOWNED),
+		                                                             : deluge::bridge::CopyFrame::UNOWNED),
 	    writer, true);
 }
 

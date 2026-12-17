@@ -447,7 +447,7 @@ void commit_instance_copies(::Song& song) {
 		// An entry still waiting for its clip keeps the copy until a commit can apply it
 		const bool waiting =
 		    std::ranges::any_of(std::span{slot.payload.entries, slot.payload.count},
-		                        [](const TakeEntry& entry) { return !entry.applied && !entry.removed; });
+			                    [](const TakeEntry& entry) { return !entry.applied && !entry.removed; });
 		if (ended && !waiting) {
 			(void)g_table.release([&](const Table::Slot& candidate) { return &candidate == &slot; },
 			                      [](InstanceCopy&, bool) {});

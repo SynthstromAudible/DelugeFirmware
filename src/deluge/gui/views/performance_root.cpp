@@ -55,7 +55,7 @@ void performanceFocusRegained() {
 UIType PerformanceRootHooks::context_type() {
 	return currentSong != nullptr && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1
 	           ? UIType::ARRANGER
-	           : UIType::SESSION;
+			   : UIType::SESSION;
 }
 
 void PerformanceRootHooks::mod_encoder_turned() {
@@ -94,11 +94,11 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::performance:
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
                                                deluge::gui::ui::NoLegacyMembers, PerformanceRootHooks>
     performanceView{&deluge::ui::scenes::performance::performance_scene,
-                    deluge::ui::scenes::performance::kPerformanceSceneKind,
-                    deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
-                                                    .knobs = UIModControllableContext::SONG,
-                                                    .clip_minder = false,
-                                                    .triplets = true}};
+	                deluge::ui::scenes::performance::kPerformanceSceneKind,
+	                deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE,
+	                                                .knobs = UIModControllableContext::SONG,
+	                                                .clip_minder = false,
+	                                                .triplets = true}};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (getRootUI() != &performanceView) {

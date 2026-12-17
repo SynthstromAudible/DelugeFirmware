@@ -785,10 +785,10 @@ std::vector<LedgerCase> cases() {
 	// and every explode frame, the first included, drawn from it.
 	out.push_back(
 	    {.c = {.name = "qn7_grid_audio_on_automation", .steps = back(Steps{}.pad(17, 6).pad(1, 7).idle(600)).s},
-	     .group = G::TRANSITIONS,
-	     .song = K::SYNTH,
-	     .start = S::SESSION_GRID,
-	     .prepare = audio_on_automation});
+		 .group = G::TRANSITIONS,
+		 .song = K::SYNTH,
+		 .start = S::SESSION_GRID,
+		 .prepare = audio_on_automation});
 
 	// An empty pitch's note-row editor opened, each leaf read, and left with BACK. The editor's entry makes the pitch's
 	// row, as main's does; the digest's row count shows the reads make no other.
@@ -821,9 +821,9 @@ std::vector<LedgerCase> cases() {
 	// is taken down for a fresh one; the digest's `sel` says which row the new song starts with selected.
 	out.push_back(
 	    {.c = {.name = "qn6_selection_into_next_song", .steps = Steps{}.pad(kAudition, 3).swap_song().idle(200).s},
-	     .group = G::QN,
-	     .song = K::SYNTH,
-	     .pending = true});
+		 .group = G::QN,
+		 .song = K::SYNTH,
+		 .pending = true});
 	// The automation view's "menu view": SHIFT + the LPF shortcut opens its page, then CLIP on it, so the sound menu
 	// lies over the automation view's LPF editor and its grid pads are the view's. A param pad held while the audition
 	// ends: legacy asks whether the automation view is the current UI (it is not; the menu is), and removes the popup.

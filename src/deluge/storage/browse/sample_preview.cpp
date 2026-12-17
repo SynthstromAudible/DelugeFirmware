@@ -66,7 +66,7 @@ AudioEngine::PreviewVolume targetPreviewVolume(const PreviewSound& target) {
 	if (velocityCable != nullptr) {
 		previewVolume.velocityCableDepth =
 		    deluge::players::shownValue(*target.params->getPatchCableSet(),
-		                                PatchCableSet::getParamId(velocityCable->destination, velocityCable->from));
+			                            PatchCableSet::getParamId(velocityCable->destination, velocityCable->from));
 		previewVolume.velocityCablePolarity = velocityCable->polarity;
 	}
 	else {

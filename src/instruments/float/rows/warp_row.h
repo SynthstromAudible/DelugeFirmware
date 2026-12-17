@@ -121,7 +121,7 @@ struct WarpRow {
 	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& sound, std::size_t k) {
 		return k < sound.osc.size() && sound.osc[k].shape == dsp::fp::warp::Shape::WAVETABLE_2D
 		           ? plugin::ResourceKind::FloatWavetable2D
-		           : plugin::ResourceKind::FloatWavetable;
+				   : plugin::ResourceKind::FloatWavetable;
 	}
 	/// @return The render rate @p sound 's oscillators read at: 2 when a slot runs at 2×, else 1.
 	[[nodiscard]] static uint32_t table_rate(const Sound& sound, std::size_t /*k*/) {

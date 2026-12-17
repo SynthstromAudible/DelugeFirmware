@@ -317,8 +317,8 @@ inline deluge::project::InstanceId arrange(Song& song, Output& output, Clip* cli
 	deluge::edits::AddInstance add{
 	    track,
 	    {.clip = clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt,
-	     .pos = pos,
-	     .length = length}};
+		 .pos = pos,
+		 .length = length}};
 	const Error error = deluge::edits::apply(ctx, add, nullptr);
 	if (error != Error::NONE || !add.added()) {
 		fixture_failure(std::format("the instance at {} on track {} was refused", pos, std::to_underlying(track)));

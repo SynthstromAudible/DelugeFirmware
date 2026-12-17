@@ -120,7 +120,7 @@ bool ModKnobs::owner_stutter_quantized() const {
 	const bind::TrackFacts* const tracks = port_of(ports_, &Ports::tracks);
 	const effects::EffectStates* song =
 	    tracks != nullptr ? tracks->chain_effects(project::ChainAddress{.kind = project::ChainAddress::Kind::SONG})
-	                      : nullptr;
+		                  : nullptr;
 	return fx != nullptr && song != nullptr && stutter_quantized(*fx, *song);
 }
 
@@ -563,11 +563,11 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	const ui::controls::SectionResult section = ui::controls::resolve_section(
 	    focus_, static_cast<uint8_t>(mode()), which_button, on,
 	    {.root_is_performance = view_.root_is_performance,
-	     .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
-	     .root_is_clip_minder = view_.root_is_clip_minder,
-	     .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
-	                                                          facts != nullptr ? bind::app_page_sources(*facts, board_)
-	                                                                           : bind::app_turn_sources(board_))});
+		 .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
+		 .root_is_clip_minder = view_.root_is_clip_minder,
+		 .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
+		                                                      facts != nullptr ? bind::app_page_sources(*facts, board_)
+		                                                                       : bind::app_turn_sources(board_))});
 	if (on && !section.taken) {
 		return;
 	}
@@ -758,7 +758,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 	if (const auto* comp = std::get_if<bind::CompArm>(&assignment.target)) {
 		const effects::EffectStates* fx =
 		    tracks != nullptr ? tracks->chain_effects(project::ChainAddress{.kind = project::ChainAddress::Kind::SONG})
-		                      : nullptr;
+			                  : nullptr;
 		out.non_existent_param = true;
 		out.non_existent_knob_pos = fx != nullptr ? comp_knob_pos(*comp, *fx) : -64;
 		return out;

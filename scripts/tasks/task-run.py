@@ -96,7 +96,10 @@ def find_elf(config):
 
 
 def find_objcopy():
-    for cand in ("arm-none-eabi-objcopy", os.environ.get("CMAKE_OBJCOPY")):
+    for cand in (
+        util.toolchain_llvm_tool("llvm-objcopy"),
+        os.environ.get("CMAKE_OBJCOPY"),
+    ):
         if cand and shutil.which(cand):
             return shutil.which(cand)
     return None
@@ -108,9 +111,7 @@ def strip_for_upload(elf):
     # run.rs::strip_for_upload: strip a sibling copy, fall back to the original.
     objcopy = find_objcopy()
     if not objcopy:
-        util.note(
-            "WARNING: arm-none-eabi-objcopy not found; sending the unstripped ELF."
-        )
+        util.note("WARNING: llvm-objcopy not found; sending the unstripped ELF.")
         return elf
     out = elf + ".stripped"
     subprocess.check_call([objcopy, "--strip-all", elf, out])

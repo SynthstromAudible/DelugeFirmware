@@ -1310,7 +1310,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 					nextIndexToCopyFrom =
 					    searchTerms[(screenIndex << 1) + 1]; // Skip any Notes that'll get deleted (only now that we
-					                                         // know we actually have nudged a Note)
+						                                     // know we actually have nudged a Note)
 
 					int32_t maxLength;
 
@@ -1671,7 +1671,7 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 			int32_t ticksTilEnd = effectiveLength - lastProcessedPosIfIndependent;
 			if (ticksTilEnd <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio)
-				                    // Clip length is shortened,
+			                        // Clip length is shortened,
 				// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed
 				// since we last processed, so there might be a big jump forward and we end up past the loop
 				// point.
@@ -2102,7 +2102,7 @@ bool NoteRow::check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, S
 	       && (output)->allowNoteTails(
 	           modelStack
 	               ->addOtherTwoThings(deluge::model::owner_of(*((Clip*)modelStack->getTimelineCounter())->output),
-	                                   &modelStack->getTimelineCounter()->paramManager)
+				                       &modelStack->getTimelineCounter()->paramManager)
 	               ->addSoundFlags());
 }
 // Note may be NULL if it's a note-off, in which case you don't get lift-velocity
@@ -2160,7 +2160,7 @@ storePendingNoteOn:
 					    &modelStack->getTimelineCounter()->paramManager);
 					((MelodicInstrument*)output)
 					    ->sendNote(modelStackWithThreeMainThings, true, getNoteCode(), mpeValues, MIDI_CHANNEL_NONE,
-					               thisNote->velocity, thisNote->length, ticksLate, samplesLate);
+						           thisNote->velocity, thisNote->length, ticksLate, samplesLate);
 				}
 			}
 		}
@@ -2318,7 +2318,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		// that setting now is best.
 		setSequenceDirectionModeRaw((clip->sequenceDirectionMode == SequenceDirection::REVERSE)
 		                                ? SequenceDirection::FORWARD
-		                                : SequenceDirection::OBEY_PARENT);
+										: SequenceDirection::OBEY_PARENT);
 	}
 
 	int32_t numNotesBefore = std::ssize(notes);
@@ -2997,7 +2997,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 	if (expressionParams && forKit) {
 		writer.writeAttribute("bendRange", docNoteRow_ != nullptr && docNoteRow_->bend_range
 		                                       ? *docNoteRow_->bend_range
-		                                       : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
+											   : expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}
 
 	bool closedOurTagYet = false;
@@ -3803,7 +3803,7 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 
 	ModelStackWithAutoParam* modelStackWithAutoParam =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(mpeParams, mpeParamsSummary,
-	                                                                       expressionDimension, param);
+		                                                                   expressionDimension, param);
 
 	// Notes held for editing on this row take the value over their span; else it is recorded as the song plays
 	std::optional<deluge::project::NoteRowAddress> row;

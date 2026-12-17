@@ -196,7 +196,7 @@ void PerformanceScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	auto* const arranger = over_arranger() ? &deluge::ui::scenes::arranger::arranger_scene() : nullptr;
 	const deluge::ui::scenes::arranger::ArrangerScene::TypeLeds type =
 	    arranger != nullptr ? arranger->type_leds_under_performance()
-	                        : deluge::ui::scenes::arranger::ArrangerScene::TypeLeds{};
+		                    : deluge::ui::scenes::arranger::ArrangerScene::TypeLeds{};
 	const std::optional<deluge::project::TrackKind> held_kind = type.blinking;
 	(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), type.shown ? kOff : editing ? kBlink : kOn);
 	(void)frame.set(static_cast<LedId>(ButtonId::Back), editing ? kBlink : kOff);

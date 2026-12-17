@@ -219,10 +219,10 @@ void InstrumentClipScene::hold_square(uint8_t x, uint8_t y, const HeldRow& at, c
 	}
 	ports_->note_holds->hold(
 	    {.notes = {.row = at.row, .pos = blurred ? hold.start : hold.first, .length = blurred ? hold.width : 0},
-	     .first_note = hold.first,
-	     .width = hold.width,
-	     .y = y,
-	     .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
+		 .first_note = hold.first,
+		 .width = hold.width,
+		 .y = y,
+		 .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
 }
 
 void InstrumentClipScene::edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end) {

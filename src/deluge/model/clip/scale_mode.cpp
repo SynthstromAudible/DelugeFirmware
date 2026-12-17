@@ -61,7 +61,7 @@ int32_t change_root_note(InstrumentClip& clip, Song& song, int32_t root, int32_t
 	const int32_t pitch = clip.getYNoteFromYVisual(visual, &song);
 	(void)deluge::edits::change_scale(
 	    song, deluge::edits::scale::ChangeRoot{.root = static_cast<int16_t>(root),
-	                                           .clip_keeping_scroll = project::ClipAddress{.clip_id = clip.id()}});
+		                                       .clip_keeping_scroll = project::ClipAddress{.clip_id = clip.id()}});
 	const int32_t change = clip.getYVisualFromYNote(pitch, &song) - visual;
 	clip.yScroll += change;
 	return change;

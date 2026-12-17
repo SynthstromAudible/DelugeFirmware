@@ -83,7 +83,7 @@ inline void seed_osc_case(Sound& sound, Song& song, Sample* sample, const OscCas
 		SourceResources& s = sound.sourceResources[i];
 		sound.writeRecord().state() =
 		    deluge::test::with_kind(sound.state(), static_cast<deluge::instruments::classic::SourceId>(i),
-		                            i == which ? c.osc_type : OscType::Square);
+			                        i == which ? c.osc_type : OscType::Square);
 		sound.deriveConfig();
 		auto* range = static_cast<MultisampleRange*>(sound.getOrCreateFirstRange(i));
 		range->sampleHolder.audioFile = (i == which && c.load_file) ? sample : nullptr;

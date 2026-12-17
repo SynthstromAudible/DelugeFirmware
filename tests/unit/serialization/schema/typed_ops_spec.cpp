@@ -178,8 +178,8 @@ inline constexpr FieldDesc kNumberValue = value_scalar<int32_t>();
 inline constexpr std::array kTypedFields{
     scalar_with<&Gadget::code>("code", kCodeCodec, {}),
     FieldDesc{.key = "spare",
-              .access = kMemberAccess<&Gadget::spare>,
-              .shape = OptionalShape{.ops = &kSpareOps, .value = &kNumberValue}},
+	          .access = kMemberAccess<&Gadget::spare>,
+	          .shape = OptionalShape{.ops = &kSpareOps, .value = &kNumberValue}},
     list_with("numbers", kMemberAccess<&Gadget::numbers>, kNumberOps, kNumberValue),
     variant<&Gadget::shape>("shape", kShapeKinds),
     plugin<&Gadget::state>("state", kStateOps),
@@ -251,8 +251,8 @@ inline constexpr VariantDesc kShapeKinds{
 inline constexpr std::array kFields{
     scalar_with<&Gadget::code>("code", kCodeCodec, {}),
     FieldDesc{.key = "spare",
-              .access = kMemberAccess<&Gadget::spare>,
-              .shape = OptionalShape{.ops = &kSpareOps, .value = &kNumberValue}},
+	          .access = kMemberAccess<&Gadget::spare>,
+	          .shape = OptionalShape{.ops = &kSpareOps, .value = &kNumberValue}},
     list_with("numbers", kMemberAccess<&Gadget::numbers>, kNumberOps, kNumberValue),
     variant<&Gadget::shape>("shape", kShapeKinds),
     plugin<&Gadget::state>("state", kStateOps),

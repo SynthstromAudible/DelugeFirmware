@@ -124,18 +124,18 @@ public:
 	static std::span<const FloatParam> params() {
 		static constexpr std::array<FloatParam, 2> kParams{
 		    FloatParam{.id = kGain,
-		               .name = "gain",
-		               .min = 0.f,
-		               .max = 2.f,
-		               .default_value = 1.f,
-		               .space = ModSpace::Level,
-		               .scope = ModScope::Layer},
+			           .name = "gain",
+			           .min = 0.f,
+			           .max = 2.f,
+			           .default_value = 1.f,
+			           .space = ModSpace::Level,
+			           .scope = ModScope::Layer},
 		    FloatParam{.id = kDryWetParam,
-		               .name = "dry/wet",
-		               .min = 0.f,
-		               .max = 1.f,
-		               .default_value = 1.f,
-		               .scope = ModScope::Layer},
+			           .name = "dry/wet",
+			           .min = 0.f,
+			           .max = 1.f,
+			           .default_value = 1.f,
+			           .scope = ModScope::Layer},
 		};
 		return kParams;
 	}
@@ -223,11 +223,11 @@ public:
 	static std::span<const FloatParam> params() {
 		static constexpr std::array<FloatParam, 1> kParams{
 		    FloatParam{.id = kDryWetParam,
-		               .name = "dry/wet",
-		               .min = 0.f,
-		               .max = 1.f,
-		               .default_value = 1.f,
-		               .scope = ModScope::Layer},
+			           .name = "dry/wet",
+			           .min = 0.f,
+			           .max = 1.f,
+			           .default_value = 1.f,
+			           .scope = ModScope::Layer},
 		};
 		return kParams;
 	}

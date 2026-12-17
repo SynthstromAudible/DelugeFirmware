@@ -356,7 +356,7 @@ struct SlotBlockT {
 	// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name set_lane requires.
 	static constexpr auto fields =
 	    std::tuple{&SlotBlockT::depth,   &SlotBlockT::a,         &SlotBlockT::b,  &SlotBlockT::c,
-	               &SlotBlockT::k_whole, &SlotBlockT::ratio_inc, &SlotBlockT::wet};
+		           &SlotBlockT::k_whole, &SlotBlockT::ratio_inc, &SlotBlockT::wet};
 };
 
 /// @brief An oscillator's block values over V: its increment, pulse width, table band and slots.
