@@ -284,7 +284,7 @@ CI's default seeds stop at 200.
 
 ## Status
 
-As of 16 December 2026.
+As of 17 December 2026.
 
 ### What this branch holds
 
@@ -303,8 +303,14 @@ and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16) and #5485 (1)
 7. #5486's tests and fixes: finding 6, AFFECT ENTIRE pressed with a drum's route shown; finding 17, a clip changed to
    another output type in the song view; and hardening, a parameter's lookup finding nothing outside its output's
    parameters, and AFFECT ENTIRE resetting the automation editor's selection before it changes the clip's context.
-   After finding 6's fix, the gesture search generates the `affectEntire` gesture again;
-8. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active.
+   After finding 6's fix, the Trio and Grain mod FX are given back to the allocator by name, which the leak check
+   needs once the search reaches Grain (see "Harness problems to fix"), and the gesture search generates the
+   `affectEntire` gesture again;
+8. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
+9. a held note's knob, for a parameter the note can't lock or a MIDI or CV clip's CC, edits just the pad's step, as
+   the automation view's pad does, the two writing it the same way (`ParamCollection::setStepValue()`). It edited the
+   region up to the next note in the row, so a note alone in its row set the parameter for the whole clip. In a pull
+   request of its own.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
