@@ -19,7 +19,8 @@ headers that are C whoever includes them (the libdeluge ABI).
   config; otherwise include it under the guard that needs it, or keep it with a pragma.
 
 The two host configs are trees of their own, `build/includes-host` and `build/includes-host-app`, configured by the
-driver and never built. The first leaves out the specs' precompiled header, which would otherwise hide a spec's missing
+driver on every run (so a dependency bump, CppSpec's say, reaches the headers they judge against) and never built. The
+first leaves out the specs' precompiled header, which would otherwise hide a spec's missing
 include of CppSpec.
 
 clangd shows the same diagnostics, but sees only the device build: where it calls an include unused that the host build

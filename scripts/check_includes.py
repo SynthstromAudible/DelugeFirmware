@@ -11,7 +11,7 @@ config finds it unused; a missing include is inserted only when it resolves unde
 keep and export, each with a reason, exports only in the listed facades. The headers that bring CppSpec's macros come
 after every other include. docs/dev/includes.md has the rules.
 
-Needs build/compile_commands.json (`./dbt configure`); configures build/test-host itself when its database is missing.
+Needs build/compile_commands.json (`./dbt configure`); configures the host trees itself on every run.
 
 Usage:
     scripts/check_includes.py                    # check the whole tree
@@ -147,12 +147,11 @@ def judge_file(
 
 
 def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
-    """@p build's compile database, configuring its tree first when the config says how and it is missing."""
+    """@p build's compile database. A tree the config says how to configure is configured on every run (about a
+    second when nothing changed), so a changed dependency pin, CppSpec's say, reaches the headers it judges against."""
     path = REPO / build.database
-    if path.exists():
-        return path
     if not build.configure:
-        return None
+        return path if path.exists() else None
     env = {**COMPILER_DEFAULTS, **os.environ}
     subprocess.run(
         list(build.configure), cwd=REPO, env=env, check=True, stdout=subprocess.DEVNULL

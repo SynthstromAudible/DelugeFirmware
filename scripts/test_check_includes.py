@@ -17,6 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 import check_includes as ci
 import includes_edit as ed
@@ -712,6 +713,25 @@ class Reaching(RepoCase):
 
 
 BROKEN = en.Judgement((), (), ("error: x",))
+
+
+class Databases(unittest.TestCase):
+    """A judging tree is configured on every run, so a changed dependency pin reaches it."""
+
+    def test_configures_an_existing_tree_again(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "db.json").write_text("[]")
+            build = sc.BuildConfig("host", "db.json", "Debug", ("touch", "configured"))
+            with mock.patch.object(ci, "REPO", root):
+                self.assertEqual(ci.ensure_database(build), root / "db.json")
+            self.assertTrue((root / "configured").exists())
+
+    def test_a_tree_without_a_configure_step_needs_its_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            build = sc.BuildConfig("device", "db.json", "RelWithDebInfo", ())
+            with mock.patch.object(ci, "REPO", Path(d)):
+                self.assertIsNone(ci.ensure_database(build))
 
 
 class Driving(RepoCase):
