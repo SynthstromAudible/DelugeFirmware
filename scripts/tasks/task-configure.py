@@ -45,6 +45,12 @@ def argparser() -> argparse.ArgumentParser:
         default="dev",
         choices=["dev", "nightly", "alpha", "beta", "rc", "release"],
     )
+    parser.add_argument(
+        "--runtimes",
+        help="The device's C and C++ runtimes: gnu (GCC's newlib and libstdc++) or llvm (picolibc and libc++). "
+        "Kept in the tree's cache; a reconfigure without it keeps the tree's setting.",
+        choices=["gnu", "llvm"],
+    )
     parser.group = "Building"
     return parser
 
@@ -72,6 +78,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=TRUE",  # export compile commands
         f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / TOOLCHAIN_FILE}",
     ]
+
+    if args.runtimes:
+        configure_args += [f"-DDELUGE_RUNTIMES:STRING={args.runtimes}"]
 
     # Append unknown arguments to CMake arglist
     configure_args += unknown_args

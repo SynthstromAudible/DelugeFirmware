@@ -144,7 +144,7 @@ DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::s
 	if (!store.arp) {
 		return nullptr;
 	}
-	const auto* const row =
+	const auto row =
 	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
 	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
 }

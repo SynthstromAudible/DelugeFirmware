@@ -141,7 +141,7 @@ void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 	if (!columns || !(*columns)[x].step_velocity()) {
 		return;
 	}
-	auto* const free = std::ranges::find_if(fold_presses_, [](const auto& p) { return !p.has_value(); });
+	const auto free = std::ranges::find_if(fold_presses_, [](const auto& p) { return !p.has_value(); });
 	if (free == fold_presses_.end()) {
 		return;
 	}
@@ -180,7 +180,7 @@ void AutomationScene::fold_press(uint8_t x, uint8_t y) {
 }
 
 void AutomationScene::fold_release(uint8_t x, uint8_t y) {
-	auto* const held =
+	const auto held =
 	    std::ranges::find_if(fold_presses_, [&](const auto& p) { return p.has_value() && p->x == x && p->y == y; });
 	if (held == fold_presses_.end()) {
 		return;

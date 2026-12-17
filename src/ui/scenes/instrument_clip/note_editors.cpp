@@ -502,7 +502,7 @@ void InstrumentClipScene::draw_note_pulse(widgets::grid::GridFrame& main, const 
 	const auto rows = facts->rows_on_screen(*clip_, screen->y_scroll);
 	std::array<uint32_t, kRows> pulsed{};
 	for (const services::EditPress& remembered : s->remembered()) {
-		const auto* const on_screen = std::ranges::find_if(rows, [&](const std::optional<bind::RowFact>& fact) {
+		const auto on_screen = std::ranges::find_if(rows, [&](const std::optional<bind::RowFact>& fact) {
 			const auto* named = fact ? std::get_if<project::NoteRowAddress>(&fact->row) : nullptr;
 			return named != nullptr && *named == remembered.row;
 		});

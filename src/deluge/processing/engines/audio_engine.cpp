@@ -601,8 +601,8 @@ alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::Q<31>, 2 * SSI_TX_BUFFER_NUM_SA
 // The reverb's own output, before it is mixed into renderingMemory, so the engine can tell when its tail has died away
 alignas(CACHE_LINE_SIZE) std::array<deluge::dsp::StereoSample, SSI_TX_BUFFER_NUM_SAMPLES> reverbOutputMemory;
 
-StereoSample* renderingBufferOutputPos = renderingMemory.begin();
-StereoSample* renderingBufferOutputEnd = renderingMemory.begin();
+StereoSample* renderingBufferOutputPos = renderingMemory.data();
+StereoSample* renderingBufferOutputEnd = renderingMemory.data();
 
 int32_t masterVolumeAdjustmentL;
 int32_t masterVolumeAdjustmentR;
@@ -1362,8 +1362,8 @@ void renderWindow(size_t numSamples, const WindowSinks& sinks) {
 
 	sinks.after_measure();
 
-	renderingBufferOutputPos = renderingMemory.begin();
-	renderingBufferOutputEnd = renderingMemory.begin() + numSamples;
+	renderingBufferOutputPos = renderingMemory.data();
+	renderingBufferOutputEnd = renderingMemory.data() + numSamples;
 }
 
 WindowSinks liveSinks() {

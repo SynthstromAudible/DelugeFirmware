@@ -38,7 +38,7 @@ void ScaleModeColumn::restore(ColumnContext& c) {
 	if (!s.previous_scale || !set_scale(*s.previous_scale, c)) {
 		return;
 	}
-	if (auto* const found = std::ranges::find(s.scales, *s.previous_scale); found != s.scales.end()) {
+	if (const auto found = std::ranges::find(s.scales, *s.previous_scale); found != s.scales.end()) {
 		s.current_pad = static_cast<int32_t>(found - s.scales.begin());
 	}
 }

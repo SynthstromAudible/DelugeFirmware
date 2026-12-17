@@ -105,7 +105,7 @@ inline constexpr std::array kHpfModes{HpfMode::SvfBand, HpfMode::SvfNotch, HpfMo
 	if (mode == LpfMode::Off) {
 		return LpfMode::Transistor24dBDrive;
 	}
-	const auto* const at = std::ranges::find(kLpfModes, mode);
+	const auto at = std::ranges::find(kLpfModes, mode);
 	return std::next(at) == kLpfModes.end() ? kLpfModes.front() : *std::next(at);
 }
 
@@ -115,7 +115,7 @@ inline constexpr std::array kHpfModes{HpfMode::SvfBand, HpfMode::SvfNotch, HpfMo
 	if (mode == HpfMode::Off) {
 		return HpfMode::SvfNotch;
 	}
-	const auto* const at = std::ranges::find(kHpfModes, mode);
+	const auto at = std::ranges::find(kHpfModes, mode);
 	return std::next(at) == kHpfModes.end() ? kHpfModes.front() : *std::next(at);
 }
 
@@ -155,13 +155,13 @@ inline constexpr std::array kHpfModes{HpfMode::SvfBand, HpfMode::SvfNotch, HpfMo
 
 /// @brief The low-pass mode a file names @p text; Off for a word no low-pass circuit has (a high-pass's included).
 [[nodiscard]] constexpr LpfMode parse_lpf_mode(std::string_view text) noexcept {
-	const auto* const at = std::ranges::find(kLpfModes, text, [](LpfMode mode) { return to_string(mode); });
+	const auto at = std::ranges::find(kLpfModes, text, [](LpfMode mode) { return to_string(mode); });
 	return at == kLpfModes.end() ? LpfMode::Off : *at;
 }
 
 /// @brief The high-pass mode a file names @p text; Off for a word no high-pass circuit has (a low-pass's included).
 [[nodiscard]] constexpr HpfMode parse_hpf_mode(std::string_view text) noexcept {
-	const auto* const at = std::ranges::find(kHpfModes, text, [](HpfMode mode) { return to_string(mode); });
+	const auto at = std::ranges::find(kHpfModes, text, [](HpfMode mode) { return to_string(mode); });
 	return at == kHpfModes.end() ? HpfMode::Off : *at;
 }
 

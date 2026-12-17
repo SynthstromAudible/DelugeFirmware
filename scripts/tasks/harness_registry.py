@@ -19,6 +19,7 @@ from pathlib import Path
 import test_builds
 import test_selection as ts
 import tomllib
+from util import configured_runtimes
 
 STATUSES = ("gate", "investigative", "unavailable")
 LEVELS = ("unit", "component", "integration")
@@ -907,12 +908,21 @@ def probe(requirement: str, root: Path) -> bool:
             # What the arm-linux builds use of it: the sysroot's C library and libstdc++, which clang links against.
             return (Path("/usr/arm-linux-gnueabihf/include/stdio.h")).is_file()
         case "dbt-toolchain":
-            # What deluge_storage_sample_convert's build.rs takes from it: ATfE's clang++ and the GCC sysroot.
+            # What deluge_storage_sample_convert's build.rs takes from it: ATfE's clang++ and the sysroot of the
+            # runtimes the device links (DELUGE_RUNTIMES, else the configured tree's).
             current = (
                 Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root) / "toolchain/current"
             )
+            runtimes = os.environ.get("DELUGE_RUNTIMES") or configured_runtimes(
+                root / "build"
+            )
+            header = (
+                "llvm-runtimes/include/c++/v1/version"
+                if runtimes == "llvm"
+                else "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
+            )
             return (current / "atfe/bin/clang++").is_file() and (
-                current / "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
+                current / header
             ).is_file()
         case "song-corpus":
             for var in ("DELUGE_SONG_CORPUS", "DELUGE_BACKUP"):

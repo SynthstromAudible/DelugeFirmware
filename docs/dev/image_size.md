@@ -4,6 +4,10 @@ Where the device image's on-chip SRAM goes, and the levers that shrink it, each 
 image (code, read-only data, initialised data and `.bss`) lives in the RZ/A1L's 2.875 MB of on-chip SRAM, and whatever
 it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`. Every figure in
 [Measured levers](#measured-levers) comes from a full `dbt build RelWithDebInfo`. Figures marked *estimate* do not.
+Every figure here is for the `gnu` runtimes: newlib, libgcc and libstdc++. With the default `llvm` runtimes (picolibc
+and libc++), the SRAM heap measured 128,352 B against `gnu`'s 227,568 B at the same commit. Most of the difference is
+libc++ header code compiled at the app's flags: `std::sort`'s introsort instantiations (+64.5 KB) and other `std`
+templates (+57.8 KB), against −18.2 KB of exception handling and RTTI and −5.9 KB of C library.
 
 ## Measuring
 
@@ -11,8 +15,9 @@ it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`.
 - **Headroom:** the SRAM heap, `__sram_heap_end - __sram_heap_start` (`0x202EBFC0`, the RTT reserve, minus the start).
   The heap starts after the C++ constructor list, which ends the image (see [Applied](#applied)), and rza1l-hal
   ASSERTs at link time that it is not negative; `src/platform/device/linker/sdram_sections.x` ASSERTs that it is at
-  least `__sram_heap_floor` (100 KiB). The heap fills at boot whatever its size (`alloc_fast` falls back to SDRAM), so
-  the floor guards speed, not memory: 110,448 B at `6797876da`. The audit below predates that layout: there, the HAL
+  least `__sram_heap_floor` (100 KiB; 80 KiB for an image that is never shipped, `build/device.rs`). The heap fills
+  at boot whatever its size (`alloc_fast` falls back to SDRAM), so the floor guards speed, not memory: 110,448 B at
+  `6797876da`. The audit below predates that layout: there, the HAL
   started the heap at the image end rounded up to 64 KB, the image had to end at or below `0x202E0000`, and headroom
   was `0x202E0000 - __exidx_end`.
 - **The flash slot:** `build/<config>/deluge.uf2` holds the image the loader places: a DAPP v2 header and its segments,

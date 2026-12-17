@@ -27,7 +27,7 @@ constexpr std::array<std::string_view, 8> kColumnNames{
 }
 
 [[nodiscard]] KeyboardColumn column_of(std::string_view name) {
-	const auto* found = std::ranges::find(kColumnNames, name);
+	const auto found = std::ranges::find(kColumnNames, name);
 	return found != kColumnNames.end() ? static_cast<KeyboardColumn>(found - kColumnNames.begin())
 	                                   : KeyboardColumn::Velocity;
 }

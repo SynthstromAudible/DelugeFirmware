@@ -1,9 +1,12 @@
 # The device toolchain file.
 #
 # Builds the firmware with the dbt toolchain's LLVM (Arm Toolchain for Embedded: clang, its integrated assembler, lld
-# and llvm binutils) for armv7a-none-eabihf, taking the entire C/C++ library stack (newlib, libstdc++, libsupc++,
-# libgcc) from the toolchain's arm-none-eabi-gcc sysroot: no clang runtime, no libc++, no picolibc. That sysroot ships
-# a prebuilt NEON hard-float multilib (thumb/v7-a+simd/hard) matching this firmware's flags exactly.
+# and llvm binutils) for armv7a-none-eabihf. The C and C++ runtimes come from one of the toolchain's two sysroots,
+# picked by DELUGE_RUNTIMES (cmake/deluge_runtimes.cmake):
+#   gnu   arm-none-eabi-gcc/: newlib, libstdc++, libsupc++ and libgcc, from its prebuilt NEON hard-float multilib
+#         (thumb/v7-a+simd/hard), which matches this firmware's flags exactly.
+#   llvm  llvm-runtimes/: picolibc, compiler-rt's builtins, libunwind, libc++abi and libc++, built by the toolchain
+#         for exactly this firmware's flags (its flags.txt lists them), installed flat: no multilib to select.
 
 set(CMAKE_SYSTEM_NAME               Generic)
 set(CMAKE_SYSTEM_PROCESSOR          arm)
@@ -32,21 +35,35 @@ cmake_path(ABSOLUTE_PATH DELUGE_TOOLCHAIN_DIR)
 set(ARM_TOOLCHAIN_ROOT ${DELUGE_TOOLCHAIN_DIR}/arm-none-eabi-gcc)
 set(DELUGE_ATFE_BIN ${DELUGE_TOOLCHAIN_DIR}/atfe/bin)
 
-set(DELUGE_SYSROOT ${ARM_TOOLCHAIN_ROOT}/arm-none-eabi)
+# The device's C and C++ runtimes (cmake/deluge_runtimes.cmake). try_compile re-reads this file with only the
+# variables CMAKE_TRY_COMPILE_PLATFORM_VARIABLES names, so the setting is passed on there too.
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_runtimes.cmake)
+set(DELUGE_RUNTIMES llvm CACHE STRING "The device's C and C++ runtimes: gnu (GCC's newlib, libgcc, libstdc++) or llvm (picolibc, libc++)")
+set_property(CACHE DELUGE_RUNTIMES PROPERTY STRINGS ${DELUGE_RUNTIMES_CHOICES})
+deluge_check_runtimes("${DELUGE_RUNTIMES}")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES DELUGE_RUNTIMES)
 
-# The multilib these flags select. Clang does NOT implement GCC's multilib
+if(DELUGE_RUNTIMES STREQUAL "llvm")
+  set(DELUGE_SYSROOT ${DELUGE_TOOLCHAIN_DIR}/llvm-runtimes)
+else()
+  set(DELUGE_SYSROOT ${ARM_TOOLCHAIN_ROOT}/arm-none-eabi)
+endif()
+
+# The GCC multilib these flags select. Clang does NOT implement GCC's multilib
 # selection for Arm (it warns -Wmultilib-not-found and otherwise reaches for the
-# soft-float base multilib), so every path below is named explicitly.
+# soft-float base multilib), so every gnu path below is named explicitly.
 set(DELUGE_MULTILIB "thumb/v7-a+simd/hard")
 
 # libstdc++ headers are per-multilib: bits/c++config.h exists once per variant
 # AND as a soft-float base copy. Without the explicit include below, clang either
 # errors ('bits/c++config.h' file not found) or silently takes the soft-float
 # copy. Discover the version dir rather than hardcoding GCC's version.
-file(GLOB DELUGE_CXX_INCLUDE_DIRS ${DELUGE_SYSROOT}/include/c++/*)
-list(GET DELUGE_CXX_INCLUDE_DIRS 0 DELUGE_CXX_INCLUDE)
-file(GLOB DELUGE_GCC_LIB_DIRS ${ARM_TOOLCHAIN_ROOT}/lib/gcc/arm-none-eabi/*)
-list(GET DELUGE_GCC_LIB_DIRS 0 DELUGE_GCC_LIB)
+if(DELUGE_RUNTIMES STREQUAL "gnu")
+  file(GLOB DELUGE_CXX_INCLUDE_DIRS ${DELUGE_SYSROOT}/include/c++/*)
+  list(GET DELUGE_CXX_INCLUDE_DIRS 0 DELUGE_CXX_INCLUDE)
+  file(GLOB DELUGE_GCC_LIB_DIRS ${ARM_TOOLCHAIN_ROOT}/lib/gcc/arm-none-eabi/*)
+  list(GET DELUGE_GCC_LIB_DIRS 0 DELUGE_GCC_LIB)
+endif()
 
 # Every LLVM tool from the toolchain's atfe/bin, or from DELUGE_LLVM_ROOT's install when that is set
 # (cmake/deluge_llvm_tools.cmake). The sysroot is the same either way.
@@ -123,13 +140,21 @@ set(ARCH_FLAGS
   -mno-unaligned-access
 )
 
-# The GCC sysroot, named explicitly because clang will not infer any of it.
-set(SYSROOT_FLAGS
-  --sysroot=${DELUGE_SYSROOT}
-  --gcc-toolchain=${ARM_TOOLCHAIN_ROOT}
-)
+# The runtimes' sysroot. The GCC one is named in full because clang will not infer any of it.
+if(DELUGE_RUNTIMES STREQUAL "llvm")
+  set(SYSROOT_FLAGS --sysroot=${DELUGE_SYSROOT})
+else()
+  set(SYSROOT_FLAGS
+    --sysroot=${DELUGE_SYSROOT}
+    --gcc-toolchain=${ARM_TOOLCHAIN_ROOT}
+  )
+endif()
 # The C++ library is C++'s alone: a C compile ignores -stdlib and warns that it did.
-set(CXX_LIBRARY_FLAGS -stdlib=libstdc++)
+if(DELUGE_RUNTIMES STREQUAL "llvm")
+  set(CXX_LIBRARY_FLAGS -stdlib=libc++)
+else()
+  set(CXX_LIBRARY_FLAGS -stdlib=libstdc++)
+endif()
 
 # Per-flag genexes rather than one wrapping the whole list: a list inside a
 # generator expression keeps its semicolons and arrives as a single argument.
@@ -151,7 +176,9 @@ add_link_options(${ARCH_FLAGS} ${SYSROOT_FLAGS} ${CXX_LIBRARY_FLAGS})
 add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-Wno-unknown-warning-option>)
 
 # Multilib-correct libstdc++ configuration header (C++ only).
-add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-isystem${DELUGE_CXX_INCLUDE}/arm-none-eabi/${DELUGE_MULTILIB}>)
+if(DELUGE_RUNTIMES STREQUAL "gnu")
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-isystem${DELUGE_CXX_INCLUDE}/arm-none-eabi/${DELUGE_MULTILIB}>)
+endif()
 
 add_compile_options(
   -fmessage-length=0

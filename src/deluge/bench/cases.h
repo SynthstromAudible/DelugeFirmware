@@ -29,6 +29,7 @@
 #include "bench/analog_drum_cases.h"
 #include "bench/layered_drum_cases.h"
 #include "bench/macro_cases.h"
+#include "bench/memory_cases.h"
 #include "bench/physical_cases.h"
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
@@ -3267,6 +3268,10 @@ enum class CaseList : uint8_t {
 	/// exact and looking ahead, warm then cold (the sweep alone first among the cold); then 2, 3 and 4 BLEP and warp
 	/// parts each in its own look-ahead Mono bank. Run in batches (tools/sample_lanes_breakover.py look-ahead).
 	LOOK_AHEAD,
+	/// The calibration loop, then the firmware's own memcpy, memset and memmove and the C library's strcmp per call at
+	/// 16 to 4,096 bytes (strcmp at 8, 64 and 256), aligned, misaligned, and at 4 KB with the destination resident
+	/// (bench/memory_cases.h). Too long for one capture: run it in batches (DELUGE_DSP_BENCH_ONLY=memcpy_lib, …).
+	MEMORY,
 };
 
 /// @brief The case list a bench image runs: DELUGE_DSP_BENCH_CASES, as src/deluge/CMakeLists.txt defines it.
@@ -3336,6 +3341,8 @@ inline constexpr CaseList kBenchCaseList = CaseList::RESONATOR;
 inline constexpr CaseList kBenchCaseList = CaseList::SAMPLE_LANES;
 #elif defined(DELUGE_DSP_BENCH_LOOK_AHEAD)
 inline constexpr CaseList kBenchCaseList = CaseList::LOOK_AHEAD;
+#elif defined(DELUGE_DSP_BENCH_MEMORY)
+inline constexpr CaseList kBenchCaseList = CaseList::MEMORY;
 #else
 inline constexpr CaseList kBenchCaseList = CaseList::KERNELS;
 #endif

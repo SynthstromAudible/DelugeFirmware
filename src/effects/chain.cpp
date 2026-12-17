@@ -65,9 +65,9 @@ constexpr uint32_t kMasterReverbReturn = 3;
 constexpr std::array<std::string_view, 2> kViewKeys{"modFXCurrentParam", "currentFilterType"};
 
 const EffectKeys* keys_of(std::string_view effect) {
-	const auto* found =
+	const auto found =
 	    std::ranges::find_if(kEffectEntries, [effect](const EffectKeys& e) { return e.effect == effect; });
-	return found == kEffectEntries.end() ? nullptr : found;
+	return found == kEffectEntries.end() ? nullptr : &*found;
 }
 
 std::optional<std::string_view> effect_of_key(std::string_view key) {

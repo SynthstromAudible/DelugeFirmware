@@ -36,9 +36,9 @@ namespace {
 
 /// The row listing @p key for @p home, kept as itself (not a ValueOf), or nullptr.
 const MainKey* kept_row(MainKeyHome home, std::string_view key) {
-	const auto* row = std::ranges::find_if(
+	const auto row = std::ranges::find_if(
 	    kMainKeys, [&](const MainKey& r) { return r.home == home && r.key == key && r.form != MainKeyForm::ValueOf; });
-	return row != kMainKeys.end() ? row : nullptr;
+	return row != kMainKeys.end() ? &*row : nullptr;
 }
 
 /// The kept entry at @p key, or nullptr.
