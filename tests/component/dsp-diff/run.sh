@@ -53,12 +53,22 @@ status=0
 for opt in -O0 -O2; do
 	echo "=== optimisation $opt ==="
 
+	# The sources import std: std built for each compile's own compiler and flags.
+	host=("$host_cxx" "${host_flags[@]}" "$opt" "${common[@]}")
+	arm=("${arm_cxx[@]}" -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard "$opt" "${common[@]}")
+	mapfile -t host_std < <(python3 "$root/scripts/std_module_flags.py" -- "${host[@]}")
+	mapfile -t arm_std < <(python3 "$root/scripts/std_module_flags.py" -- "${arm[@]}")
+	if [[ ${#host_std[@]} -eq 0 || ${#arm_std[@]} -eq 0 ]]; then
+		echo "std did not build for one of the compiles" >&2
+		exit 1
+	fi
+
 	# Host (x86, 32-bit to match the sim ABI) — uses the portable/SIMDe branch.
-	"$host_cxx" "${host_flags[@]}" "$opt" "${common[@]}" "$src" "${extra_srcs[@]}" -o "$out/host"
+	"${host[@]}" "${host_std[@]}" "$src" "${extra_srcs[@]}" -o "$out/host"
 
 	# ARM Cortex-A9 with NEON — uses the #if defined(__arm__) asm. Dynamic link; qemu's -L
 	# sysroot resolves the arm libstdc++/libc at run time.
-	"${arm_cxx[@]}" -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard "$opt" "${common[@]}" "$src" "${extra_srcs[@]}" -o "$out/arm"
+	"${arm[@]}" "${arm_std[@]}" "$src" "${extra_srcs[@]}" -o "$out/arm"
 
 	"$out/host" >"$out/host.txt"
 	"$qemu" "${qemu_args[@]}" "$out/arm" >"$out/arm.txt"
