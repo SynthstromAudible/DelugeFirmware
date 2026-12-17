@@ -1,0 +1,87 @@
+"""Tests for std_module_flags: std and std.compat built for a hand-written compile, and the flags that import them.
+
+Gate std-module-selftest:
+    the std module sources carry GCC 16's guards on libstdc++ 15 (test_std_module_source), the prelude imports std and
+    empties later standard includes (test_std_prelude), the import gate finds and rewrites textual standard headers
+    (test_check_std_imports), and a hand-written compile gets std built for its own compiler and flags (this file)
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import std_module_flags as smf
+
+
+class Directory(unittest.TestCase):
+    def test_each_compiler_and_flag_set_has_its_own(self):
+        cache = Path("/c")
+        one = smf.directory_for(cache, "clang++", ["-std=c++23"])
+        self.assertEqual(one, smf.directory_for(cache, "clang++", ["-std=c++23"]))
+        self.assertNotEqual(
+            one, smf.directory_for(cache, "clang++", ["-std=c++23", "-m32"])
+        )
+        self.assertNotEqual(one, smf.directory_for(cache, "g++", ["-std=c++23"]))
+        self.assertEqual(one.parent, cache)
+
+    def test_the_flags_name_both_modules_and_the_prelude(self):
+        flags = smf.uses(Path("/d"))
+        self.assertIn("-fmodule-file=std=/d/std.pcm", flags)
+        self.assertIn("-fmodule-file=std.compat=/d/std.compat.pcm", flags)
+        self.assertIn("-include/d/prelude.h", flags)
+        self.assertIn("-isystem/d/overlay", flags)
+
+
+class Reuse(unittest.TestCase):
+    def test_a_built_directory_is_not_built_again(self):
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work)
+            directory = smf.directory_for(cache, "cc", [])
+            directory.mkdir()
+            (directory / "done").write_text("")
+            with mock.patch.object(smf, "build") as build:
+                self.assertEqual(smf.std_module(cache, "cc", []), smf.uses(directory))
+            build.assert_not_called()
+
+    def test_a_failed_build_is_built_again_next_time(self):
+        with tempfile.TemporaryDirectory() as work:
+            cache = Path(work)
+            with (
+                mock.patch.object(smf, "build", side_effect=RuntimeError("no")),
+                self.assertRaises(RuntimeError),
+            ):
+                smf.std_module(cache, "cc", [])
+            with mock.patch.object(smf, "build") as build:
+                smf.std_module(cache, "cc", [])
+            build.assert_called_once()
+
+
+@unittest.skipUnless(shutil.which("clang++"), "needs clang++")
+class HostCompile(unittest.TestCase):
+    def test_a_program_imports_std_and_std_compat_with_the_flags(self):
+        with tempfile.TemporaryDirectory() as work:
+            work = Path(work)
+            flags = ["-std=c++23"]
+            use = smf.std_module(work / "cache", "clang++", flags)
+            main = work / "main.cpp"
+            main.write_text(
+                "import std.compat;\n"
+                "int main() { std::vector<int> v{1, 2}; return ::abs(v[0] - v[1]) == 1 && std::max(v[0], v[1]) == 2"
+                " ? 0 : 1; }\n"
+            )
+            subprocess.run(
+                ["clang++", *flags, *use, str(main), "-o", str(work / "main")],
+                check=True,
+            )
+            self.assertEqual(
+                subprocess.run([str(work / "main")], check=False).returncode, 0
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

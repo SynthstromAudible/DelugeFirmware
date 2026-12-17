@@ -2440,6 +2440,15 @@ run = ["python3", "-m", "unittest", "test_check_float_autovec"]
 requires = ["clang"]
 
 [[harness]]
+name = "std-module-selftest"
+template = "unittest"
+path = "scripts"
+gates = "the scripts behind import std: the module sources, the std prelude, the import gate, and std built for a hand-written compile"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_std_module_flags", "test_std_module_source", "test_std_prelude", "test_check_std_imports"]
+requires = ["clang"]
+
+[[harness]]
 name = "spec-comparisons-selftest"
 template = "unittest"
 path = "scripts"
