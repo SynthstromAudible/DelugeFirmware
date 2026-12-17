@@ -58,11 +58,10 @@ public:
 	[[nodiscard]] int32_t liveColumns(int32_t pageStart) const;
 	/// The start of the page this many pages after (or, if negative, before) pageStart, stopping at 0.
 	[[nodiscard]] int32_t pageStartAfter(int32_t pageStart, int32_t pages) const;
-
-private:
 	/// The start and end of the segment holding pos, in ticks, or nothing when inactive.
 	[[nodiscard]] std::optional<std::tuple<int32_t, int32_t>> segmentContaining(int32_t pos) const;
 
+private:
 	PageSegments segments_;
 	int32_t xZoom_;
 	int32_t pageLength_;

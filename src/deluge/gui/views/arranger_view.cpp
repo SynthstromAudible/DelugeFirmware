@@ -1500,7 +1500,9 @@ ClipInstance* ArrangerView::createClipInstance(Output* output, int32_t y, int32_
 		clipInstance->length = clipInstance->clip->loopLength;
 	}
 	else {
-		clipInstance->length = kDefaultClipLength << currentSong->insideWorldTickMagnitude;
+		// A bar of the song's time signature, which an arrangement-only clip follows
+		clipInstance->length =
+		    currentSong->timeSignature.barLength(kDefaultClipLength << currentSong->insideWorldTickMagnitude);
 	}
 
 	if (clipInstance->length < 1) {
