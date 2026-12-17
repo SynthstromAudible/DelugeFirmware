@@ -181,6 +181,8 @@ Language english{
         {STRING_FOR_USB_CHANNEL_6, "USB 6"},
         {STRING_FOR_USB_CHANNEL_7, "USB 7"},
         {STRING_FOR_USB_CHANNEL_8, "USB 8"},
+        {STRING_FOR_REVERB_SEND_ROUTING, "Reverb send to"},
+        {STRING_FOR_INTERNAL, "Internal"},
         {STRING_FOR_MIX_PRE_FX, "Deluge mix (no fx)"},
         {STRING_FOR_MIX_POST_FX, "Deluge output (fx)"},
         {STRING_FOR_TRACK, "Specific Track"},

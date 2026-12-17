@@ -116,4 +116,21 @@ public:
 	}
 };
 
+/// Where the song's reverb send bus goes: into the Deluge's own reverb, or out to a multitrack bus or channel, numbered
+/// as a track's USB routing. Only there while multitrack USB audio is on - otherwise it goes into the Deluge's own
+/// reverb, but the song keeps the setting
+class ReverbSend final : public Selection {
+public:
+	using Selection::Selection;
+	void readCurrentValue() override { this->setValue(currentSong->reverbSendUSBRouting); }
+	void writeCurrentValue() override { currentSong->reverbSendUSBRouting = this->getValue(); }
+	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
+		return usb_audio::multitrackActive();
+	}
+	deluge::vector<std::string_view> getOptions(OptType optType) override {
+		(void)optType;
+		return routingOptions(l10n::String::STRING_FOR_INTERNAL);
+	}
+};
+
 } // namespace deluge::gui::menu_item::usb

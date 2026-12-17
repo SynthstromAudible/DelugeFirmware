@@ -1314,6 +1314,9 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("lpf", lpf);
 	writer.writeAttribute("pan", AudioEngine::reverbPan);
 	writer.writeAttribute("model", util::to_underlying(model));
+	if (reverbSendUSBRouting != 0) {
+		writer.writeAttribute("usbRouting", reverbSendUSBRouting);
+	}
 	writer.writeOpeningTagEnd();
 
 	writer.writeOpeningTagBeginning("compressor");
@@ -1542,6 +1545,11 @@ Error Song::readFromFile(Deserializer& reader) {
 					else if (!strcmp(tagName, "pan")) {
 						reverbPan = reader.readTagOrAttributeValueInt();
 						reader.exitTag("pan");
+					}
+					else if (!strcmp(tagName, "usbRouting")) {
+						int32_t routing = reader.readTagOrAttributeValueInt();
+						reverbSendUSBRouting = (routing > 0 && routing < deluge::usb_audio::kNumRoutings) ? routing : 0;
+						reader.exitTag("usbRouting");
 					}
 					else if (!strcmp(tagName, "compressor")) {
 						reader.match('{');

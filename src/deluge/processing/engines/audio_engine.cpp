@@ -1174,7 +1174,8 @@ void renderAudio(size_t numSamples) {
 
 	numHopsEndedThisRoutineCall = 0;
 	usbInputsMonitoredByTrack = 0;
-	// Multitrack USB's track buses - except while exporting stems in real time, which need every track
+	// Multitrack USB's track buses, and the reverb send's routing to them - except while exporting stems in real time,
+	// which need every track, and the reverb
 	usb_audio::startRender(!stemExport.processStarted);
 
 	// Render audio for song
@@ -1212,7 +1213,7 @@ void renderAudioForStemExport(size_t numSamples) {
 
 	numHopsEndedThisRoutineCall = 0;
 	usbInputsMonitoredByTrack = 0;
-	usb_audio::startRender(false); // Every track goes in the stems
+	usb_audio::startRender(false); // Every track goes in the stems, and the reverb
 
 	// Render audio for song
 	if (currentSong != nullptr) {
@@ -1387,6 +1388,18 @@ int32_t mixInAndFindPeak(std::span<StereoSample const> source, std::span<StereoS
 	}
 	return peakValue;
 }
+
+// The reverb send goes to a multitrack USB bus or channel instead (Song::reverbSendUSBRouting), so nothing of the
+// reverb runs - nor its sidechain, which only ducks its output. Only called then, so it lives in SDRAM, costing no
+// internal RAM otherwise - not inlined, which would bring it back
+[[gnu::noinline]] PLACE_SDRAM_TEXT void sendReverbToHost(uint8_t routing, std::span<int32_t const> send) {
+	// The tail's dropped, as when the reverb stops by itself, so none is left to play if it's routed back
+	if (reverbRunning) {
+		reverb.clear();
+		reverbRunning = false;
+	}
+	usb_audio::mixReverbSend(routing, send);
+}
 } // namespace
 
 void feedReverbBackdoorForGrain(int index, q31_t value) {
@@ -1399,6 +1412,14 @@ void renderReverb(size_t numSamples) {
 	if (currentSong && mustUpdateReverbParamsBeforeNextRender) {
 		updateReverbParams();
 		mustUpdateReverbParamsBeforeNextRender = false;
+	}
+
+	// Only ever routed while multitrack's routing tracks, which it never is while exporting stems - and only while the
+	// host's collecting our audio, so the reverb isn't lost when nothing's listening
+	if (usb_audio::routingToTrackBuses && currentSong != nullptr && currentSong->reverbSendUSBRouting != 0
+	    && usb_audio::sendingToHost()) [[unlikely]] {
+		sendReverbToHost(currentSong->reverbSendUSBRouting, reverbBuffer);
+		return;
 	}
 
 	// Render the reverb sidechain

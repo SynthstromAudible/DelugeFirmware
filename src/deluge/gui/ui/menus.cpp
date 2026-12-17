@@ -1166,6 +1166,8 @@ usb::Audio usbAudioEnabledMenu{STRING_FOR_MODE, STRING_FOR_USB_AUDIO};
 usb::TrackBus usbTrackBusMenu{STRING_FOR_USB_BUS};
 usb::DirectMonitoring usbAudioInputMenu{STRING_FOR_USB_SMART_MONITORING, STRING_FOR_USB_INPUT};
 usb::OutputSource usbAudioOutputMenu{STRING_FOR_OUTPUT, STRING_FOR_USB_OUTPUT};
+// In the song menu
+usb::ReverbSend reverbSendUSBMenu{STRING_FOR_REVERB_SEND_ROUTING};
 Submenu usbAudioMenu{
     STRING_FOR_USB_AUDIO,
     {
@@ -1977,6 +1979,7 @@ menu_item::Submenu soundEditorRootMenuSongView{
         &activeScaleMenu,
         &songThresholdRecordingSubmenu,
         &loopSongMenu,
+        &reverbSendUSBMenu,
         &configureSongMacrosMenu,
         &midiLearnMenu,
         &stemExportMenu,
