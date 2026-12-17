@@ -45,7 +45,10 @@ The gate reports a file whose includes break the order, and `--fix` moves them. 
 
 edits the file and formats it with the clang-format hook. A removal the file does not compile without (include-cleaner
 misses an enumerator of an opaquely declared enum, a conversion to a forward-declared base, a type named through a
-template's alias) stays, marked keep with the compiler's error as its reason. `--fix` with no files fixes the whole tree; `--no-remove`
+template's alias) stays, marked keep with the compiler's error as its reason. Swap such a keep for the header that
+defines the type, with a plain reason, when the kept one only passes it along. The check compiles each file against the
+tree as it stands, so a file broken by another file's removal (it relied on an include a header it uses just lost) is
+caught by the check run after --fix, and gets the defining header by hand. `--fix` with no files fixes the whole tree; `--no-remove`
 only inserts.
 
 ## Pragmas
