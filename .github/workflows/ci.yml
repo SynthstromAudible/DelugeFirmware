@@ -207,10 +207,8 @@ jobs:
       - uses: ./.github/actions/clang
       - uses: ./.github/actions/test-prerequisites
 
-      - name: Install clang-tidy and PyYAML
-        run: |
-          pipx install clang-tidy==23.1.4
-          python3 -m pip install pyyaml==6.0.5
+      - name: Install clang-tidy
+        run: pipx install clang-tidy==23.1.4
 
       - name: Generate the device compilation database
         run: ./dbt configure
