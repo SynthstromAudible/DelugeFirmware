@@ -1693,13 +1693,8 @@ void AutomationView::handleSelectEncoderButtonAction(bool on) {
 			return;
 		}
 
-		Clip* clip = getEditedClip();
-		if (getEditedOutputType(getEditedOutput(clip)) == OutputType::KIT
-		    && static_cast<InstrumentClip*>(clip)->affectEntire) {
-			soundEditor.setupKitGlobalFXMenu = true;
-		}
-
 		display->setNextTransitionDirection(1);
+		Clip* clip = getEditedClip();
 		if (soundEditor.setup(clip)) {
 			openUI(&soundEditor);
 		}
@@ -3347,7 +3342,7 @@ bool AutomationView::getAffectEntire() {
 	else if (getCurrentOutputType() == OutputType::KIT && getCurrentUI() == &soundEditor
 	         && !soundEditor.inSettingsMenu()) {
 		// if you're in the kit global FX menu, the menu context is the same as if affect entire is enabled
-		if (soundEditor.setupKitGlobalFXMenu) {
+		if (soundEditor.editingKitAffectEntire()) {
 			return true;
 		}
 		// otherwise you're in the kit row context which is the same as if affect entire is disabled

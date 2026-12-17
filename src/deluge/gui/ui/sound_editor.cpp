@@ -398,10 +398,20 @@ bool SoundEditor::editingKitAffectEntire() const {
 }
 
 bool SoundEditor::shouldEditKitAffectEntire() {
+	// The song's menu opens with no current clip, e.g. once the clip last entered is deleted, and with no clip there's
+	// no kit
+	if (getCurrentClip() == nullptr) {
+		return false;
+	}
 	auto kit = (getCurrentOutputType() == OutputType::KIT);
-	auto affectEntire = (getCurrentInstrumentClip()->affectEntire);
-	D_PRINTLN("checking kit? %b Affect entire? %b", kit, affectEntire);
-	return kit and affectEntire;
+	if (!kit) {
+		return false;
+	}
+	return getCurrentInstrumentClip()->affectEntire;
+}
+
+bool SoundEditor::wouldEditKitAffectEntire() {
+	return isUIOpen(this) ? editingKitAffectEntire() : shouldEditKitAffectEntire();
 }
 
 bool SoundEditor::editingKitRow() {
@@ -1485,9 +1495,7 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 	// a bunch of other views call this, in which case we actually want to know if we *would* edit kit affect entire
 	// if we were to open a menu. There's a weird edge case in kits otherwise where trying to open a kit param that
 	// doesn't exist in the current selected drum row (like if a filter is off or different modfx) otherwise
-	if (not isUIOpen(this)) {
-		setupKitGlobalFXMenu = shouldEditKitAffectEntire();
-	}
+	const bool kitAffectEntire = wouldEditKitAffectEntire();
 	bool ignoreAction = false;
 	bool modulationItemFound = false;
 	if (!Buttons::isShiftButtonPressed()) {
@@ -1522,9 +1530,9 @@ ActionResult SoundEditor::potentialShortcutPadAction(int32_t x, int32_t y, bool 
 		uiNeedsRendering(this, 0xFFFFFFFF, 0);
 		const MenuItem* item = nullptr;
 
-		D_PRINTLN("getting potential actions, kit? %b", editingKitAffectEntire());
+		D_PRINTLN("getting potential actions, kit? %b", kitAffectEntire);
 		// session views (arranger, song, performance)
-		auto [potential_item, do_sound_checks] = get_basic_shortcut_action(x, y, editingKitAffectEntire());
+		auto [potential_item, do_sound_checks] = get_basic_shortcut_action(x, y, kitAffectEntire);
 		item = potential_item;
 		if (do_sound_checks) {
 			D_PRINTLN("doing sound checks");
@@ -1697,11 +1705,6 @@ void SoundEditor::enterOrUpdateSoundEditor(bool on) {
 	// If not in SoundEditor yet
 	if (getCurrentUI() != &soundEditor) {
 		D_PRINTLN("updating sound editor");
-		// setup kit fx menu if we're here from shift and not auditioning, or if it was already true
-		setupKitGlobalFXMenu = setupKitGlobalFXMenu
-		                       or (shouldEditKitAffectEntire() and Buttons::isShiftButtonPressed()
-		                           and not isUIModeActive(UI_MODE_AUDITIONING));
-
 		if (getCurrentUI() == &sampleMarkerEditor) {
 			display->setNextTransitionDirection(0);
 			changeUIAtLevel(&soundEditor, 1);
@@ -1939,7 +1942,21 @@ void SoundEditor::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	}
 }
 
-bool SoundEditor::setup(Clip* clip, const MenuItem* item, int32_t sourceIndex) {
+bool SoundEditor::setup(Clip* clip, const MenuItem* item, int32_t sourceIndex, KitTarget kitTarget) {
+	// What a kit's menu edits. The root menu chosen below and what it edits both come from this
+	bool newKitGlobalFXMenu;
+	switch (kitTarget) {
+	case KitTarget::KIT:
+		newKitGlobalFXMenu = true;
+		break;
+	case KitTarget::DRUM:
+		newKitGlobalFXMenu = false;
+		break;
+	default:
+		newKitGlobalFXMenu = wouldEditKitAffectEntire();
+		break;
+	}
+
 	Sound* newSound = nullptr;
 	ParamManagerForTimeline* newParamManager = nullptr;
 	ArpeggiatorSettings* newArpSettings = nullptr;
@@ -1975,7 +1992,7 @@ bool SoundEditor::setup(Clip* clip, const MenuItem* item, int32_t sourceIndex) {
 				Drum* selectedDrum = ((Kit*)output)->selectedDrum;
 
 				// If Affect Entire is selected and you didn't enter menu using a grid shortcut for a kit row param
-				if (setupKitGlobalFXMenu) {
+				if (newKitGlobalFXMenu) {
 					newModControllable = (ModControllableAudio*)(Instrument*)output->toModControllable();
 					newParamManager = &instrumentClip->paramManager;
 					newArpSettings = &instrumentClip->arpSettings;
@@ -2056,18 +2073,16 @@ doMIDIOrCV:
 					goto doMIDIOrCV;
 				}
 
-				else if ((outputType == OutputType::KIT) && instrumentClip->affectEntire) {
+				else if ((outputType == OutputType::KIT) && newKitGlobalFXMenu) {
 					newItem = &soundEditorRootMenuKitGlobalFX;
 				}
 
-				else if ((outputType == OutputType::KIT) && !instrumentClip->affectEntire
-				         && ((Kit*)output)->selectedDrum != nullptr
+				else if ((outputType == OutputType::KIT) && ((Kit*)output)->selectedDrum != nullptr
 				         && ((Kit*)output)->selectedDrum->type == DrumType::MIDI) {
 					newItem = &soundEditorRootMenuMidiDrum;
 				}
 
-				else if ((outputType == OutputType::KIT) && !instrumentClip->affectEntire
-				         && ((Kit*)output)->selectedDrum != nullptr
+				else if ((outputType == OutputType::KIT) && ((Kit*)output)->selectedDrum != nullptr
 				         && ((Kit*)output)->selectedDrum->type == DrumType::GATE) {
 					newItem = &soundEditorRootMenuGateDrum;
 				}
@@ -2101,9 +2116,11 @@ doMIDIOrCV:
 	// be left reading through another output's ParamManager (E411 if that has no patched params)
 	ParamManagerForTimeline* const previousParamManager = currentParamManager;
 	ModControllableAudio* const previousModControllable = currentModControllable;
+	const bool previousKitGlobalFXMenu = setupKitGlobalFXMenu;
 	currentParamManager = newParamManager;
 	// And we also have to set currentModControllable before focusing on the child item in a horizontal menu
 	currentModControllable = newModControllable;
+	setupKitGlobalFXMenu = newKitGlobalFXMenu;
 
 	MenuItem* horizontal_menu_child = newItem;
 	HorizontalMenu* parent = maybeGetParentMenu(horizontal_menu_child);
@@ -2122,6 +2139,7 @@ doMIDIOrCV:
 		sampleBrowser.clearMenuHeadingTo();
 		currentParamManager = previousParamManager;
 		currentModControllable = previousModControllable;
+		setupKitGlobalFXMenu = previousKitGlobalFXMenu;
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
 		return false;
 	}
