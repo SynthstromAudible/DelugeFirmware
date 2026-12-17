@@ -752,35 +752,10 @@ justDontTimeStretch:
 			}
 		}
 	}
-
-	// Or if Clip won't loop at any point...
-	else {
-
-		// We want to do a fast release *before* the end, to finish right as the end is reached. So that any waveform
-		// after the end isn't heard.
-		// NOTE: only do this if there actually is some waveform "margin" after the end or before the beginning (if
-		// reversed) that we want to avoid hearing. Otherwise just do the release right at the start/end
-		if (static_cast<AudioOutput*>(this->output)->envelope.state < EnvelopeStage::FAST_RELEASE
-		    && ((guide.playDirection == 1) ? (sampleHolder.endPos < sample->lengthInSamples)
-		                                   : (sampleHolder.startPos != 0))) {
-
-			ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(0, nullptr);
-
-			int32_t cutPos = modelStackWithNoteRow->getPosAtWhichPlaybackWillCut();
-			if (cutPos < 2147483647) {
-
-				int32_t ticksTilCut = cutPos - lastProcessedPos;
-				uint32_t loopTime =
-				    playbackHandler.getInternalTickTime(playbackHandler.lastSwungTickActioned + ticksTilCut);
-				int32_t timeTilLoop = loopTime - AudioEngine::audioSampleTimer;
-
-				if (timeTilLoop < 1024) {
-					static_cast<AudioOutput*>(this->output)
-					    ->envelope.unconditionalRelease(EnvelopeStage::FAST_RELEASE, 8192); // Let's make it extra fast?
-				}
-			}
-		}
-	}
+	// If the Clip won't loop, there's deliberately no fade before the cut. If it stops, expectNoFurtherTicks() starts a
+	// short fast release at the cut, which AudioOutput keeps rendering after the Clip's gone inactive. And if another
+	// Clip takes over this Output at the cut, it starts straight away with no dip - a release here, timed to end at the
+	// cut, would dip the shared AudioOutput envelope for a seamless hand-over (#4737).
 
 	if (maySetupCache) {
 		maySetupCache = false;
