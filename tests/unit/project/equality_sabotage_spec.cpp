@@ -41,8 +41,8 @@ namespace {
 /// @return The copy of @p node without that entry.
 deluge::serialization::Value without_first(const deluge::serialization::Value& node, std::string_view key,
                                            bool& dropped) {
-	if (node.isMap()) {
-		auto map = deluge::serialization::Value::makeMap();
+	if (node.is_map()) {
+		auto map = deluge::serialization::Value::make_map();
 		for (const auto& [name, value] : node.entries()) {
 			if (!dropped && name == key) {
 				dropped = true;
@@ -52,8 +52,8 @@ deluge::serialization::Value without_first(const deluge::serialization::Value& n
 		}
 		return map;
 	}
-	if (node.isArray()) {
-		auto array = deluge::serialization::Value::makeArray();
+	if (node.is_array()) {
+		auto array = deluge::serialization::Value::make_array();
 		for (const deluge::serialization::Value& item : node.items()) {
 			array.append(without_first(item, key, dropped));
 		}
@@ -73,13 +73,13 @@ describe equality_sabotage("the model-equality gate", ${
 	it("fails, naming the record, when encode drops a field", _ {
 		EqualityFaults faults;
 		faults.on_encoded = [](deluge::serialization::Value& document) {
-			auto song = deluge::serialization::Value::makeMap();
+			auto song = deluge::serialization::Value::make_map();
 			for (const auto& [key, value] : document.find("song")->entries()) {
 				if (key != "swingAmount") {
 					song.set(key, value);
 				}
 			}
-			document = deluge::serialization::Value::makeMap();
+			document = deluge::serialization::Value::make_map();
 			document.set("song", std::move(song));
 		};
 		auto result = check_equality(fixture(), false, faults);
@@ -97,13 +97,13 @@ describe equality_sabotage("the model-equality gate", ${
 
 	it("finds an XML song and its JSON save the same song", _ {
 		const std::string json = deluge::serialization::write_json(
-		    encode_song(*decode_song(*deluge::serialization::parseXml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins()), "c1.0.0", deluge::project::test::test_plugins()));
+		    encode_song(*decode_song(*deluge::serialization::parse_xml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins()), "c1.0.0", deluge::project::test::test_plugins()));
 		auto result = compare_songs(fixture(), false, json, true);
 		expect(result.error_or("")).to_equal(std::string{});
 	});
 
 	it("names the record when two saves are different songs", _ {
-		auto changed = decode_song(*deluge::serialization::parseXml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins());
+		auto changed = decode_song(*deluge::serialization::parse_xml(fixture()), SongSource::MainXml, deluge::project::test::test_plugins());
 		changed->groove.swing_amount += 1;
 		const std::string json = deluge::serialization::write_json(encode_song(*changed, "c1.0.0", deluge::project::test::test_plugins()));
 		auto result = compare_songs(fixture(), false, json, true);

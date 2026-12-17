@@ -11,7 +11,8 @@ Gate model-decode-diff:
     decode reads a saved song's model records exactly as the engine loader does: every synthetic song (and every corpus
     song when there is a corpus) is loaded, saved, and the saved bytes both loaded by the engine and decoded by the
     model alone; the song-level records, the arrangement, the MIDI mapping table and every clip, audio clip, output and
-    drum record must be equal; and every preset in the SYNTHS and KITS folders beside the corpus, loaded into a fresh
+    drum record must be equal, and each owner's baselines and every held lane of every set, in the file as read and as
+    saved; and every preset in the SYNTHS and KITS folders beside the corpus, loaded into a fresh
     song as the app loads one, must hold the records, slots and bindings the model decodes from it; and every committed
     legacy song is refused with a load error, never loaded or frozen on
 """
@@ -27,6 +28,7 @@ LEGACY = os.path.join(driver.GOLDEN, "songs", "legacy")
 # Main-saved songs holding every key main writes that next keeps (project/main_keys.h): the loader keeps them on the
 # model's records, and the model's decode of the saved song must keep the same.
 MAIN_KEYS = os.path.join(driver.REPO, "tests/fixtures/main_keys")
+UPSTREAM_5425 = os.path.join(driver.REPO, "tests/fixtures/upstream_5425")
 
 # What a case's driver exit must be: a synthetic song loads, a legacy song is refused, a corpus file may do either.
 LOAD, REFUSE, EITHER = "load", "refuse", "either"
@@ -52,6 +54,15 @@ def main(argv=None):
         else:  # SYNTH_… or KIT_…, a preset
             kind = name.split("_", 1)[0]
             cases.append((fixture, ["--preset", fixture, kind, "1"], LOAD))
+    # #5425's layered songs as its firmware saved them; its kit names drums by position, a form only the upgrader reads
+    for fixture in driver.find_songs(UPSTREAM_5425):
+        if (
+            os.path.basename(fixture) != "KIT_LAYERED.XML"
+            and os.path.dirname(fixture) == UPSTREAM_5425
+        ):
+            cases.append((fixture, [fixture], LOAD))
+        elif os.path.basename(fixture) == "KIT_LAYERED.XML":
+            cases.append((fixture, [fixture], REFUSE))
     if os.path.isdir(args.corpus):
         cases += [(song, [song], EITHER) for song in driver.find_songs(args.corpus)]
         beside = os.path.dirname(os.path.normpath(args.corpus))

@@ -7,7 +7,7 @@
 #include "project/track_kind.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "model/clip/clip.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
@@ -26,7 +26,11 @@
 #include <vector>
 
 #include "cppspec.hpp"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include <cstdint>
 
 namespace ss = deluge::ui::test::session;
 namespace bind = deluge::ui::scenes::bind;

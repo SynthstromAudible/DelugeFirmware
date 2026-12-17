@@ -1,4 +1,5 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -16,6 +17,10 @@
 #include "project/midi_device_ref.h"
 #include "util/misc.h"
 
+#include "midi/device_id.h"
+#include "project/midi_device_ref.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "util/misc.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>

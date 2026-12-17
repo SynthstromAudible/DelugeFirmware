@@ -5,11 +5,14 @@
 ///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
 ///        `tests/fixtures/card-preset-load.card`.
 
+#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -27,6 +30,7 @@
 #include "modulation/action/action_type.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
@@ -46,8 +50,18 @@
 #include <utility>
 #include <variant>
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include <vector>
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;

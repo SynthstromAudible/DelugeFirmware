@@ -1,6 +1,7 @@
 #include "serialization/firmware_version.h"
 
 #include <cppspec.hpp>
+#include <string_view>
 
 // clang-format off
 describe firmware_version("a document's firmware version", ${
@@ -17,7 +18,14 @@ describe firmware_version("a document's firmware version", ${
 	});
 
 	it("reads an unparseable string as an unknown version", _ {
-		expect(FirmwareVersion::parse("banana").type() == FirmwareVersion::Type::UNKNOWN).to_equal(true);
+		expect(static_cast<int>(FirmwareVersion::parse("banana").type()))
+		    .to_equal(static_cast<int>(FirmwareVersion::Type::Unknown));
+	});
+
+	it("reads an empty string as an unknown version, not the byte after it", _ {
+		const std::string_view empty{"c1.0.0", 0};
+		expect(static_cast<int>(FirmwareVersion::parse(empty).type()))
+		    .to_equal(static_cast<int>(FirmwareVersion::Type::Unknown));
 	});
 });
 

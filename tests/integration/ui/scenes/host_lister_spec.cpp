@@ -10,7 +10,7 @@
 #include "support/pattern_card.h"
 
 #include "gui/ui/shell_host/host_lister.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 #include "io/file.hpp"
 #include "ui/scenes/bind/ports/lister.h"
 
@@ -22,8 +22,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
 #include "support/spec_main.h"
+#include <expected>
+#include <optional>
+#include <utility>
 
 namespace {
 

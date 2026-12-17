@@ -32,7 +32,7 @@ namespace gp = deluge::host::chains::param;
 namespace {
 
 Value element_of(const char* xml, const char* name) {
-	return *deluge::serialization::parseXml(xml)->find(name);
+	return *deluge::serialization::parse_xml(xml)->find(name);
 }
 
 /// A sound's store read from @p xml's @p name element, with an arp when @p with_arp.
@@ -183,7 +183,7 @@ describe param_codec("a param element read into a store", ${
 		expect(base_of(store, ip::kPortamento)).to_equal(9);
 		DocAutoParam lane = decode_automation("0x00000000" "00000005" "80000010", 384).value();
 		lane.clip_offset = int64_t{1} << 40;
-		Value element = Value::makeMap();
+		Value element = Value::make_map();
 		element.set("lpfFrequency", encode_layered_lane(lane, true));
 		static const CodecPlugins plugins = test::test_plugins();
 		const ParamRead read{.naming = &deluge::instruments::classic::kNaming, .arp = std::nullopt,

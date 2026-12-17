@@ -52,7 +52,7 @@ void JsonDeserializer::reset() {
 		fileReadBufferCurrentPos = Cluster::size;
 		currentReadBufferEndPos = Cluster::size;
 	}
-	song_firmware_version = FirmwareVersion{FirmwareVersion::Type::OFFICIAL, {}};
+	song_firmware_version = FirmwareVersion{FirmwareVersion::Type::Official, {}};
 
 	objectDepth = 0;
 	arrayDepth = 0;

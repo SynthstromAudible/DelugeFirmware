@@ -65,7 +65,6 @@
 #include "scenarios/support/scenario_report.h"
 
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/load/instrument_load.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
@@ -81,6 +80,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/slot_coherence.h"
+#include "storage/load/instrument_load.h"
 #include "synth/sources/source_state.h"
 #include "util/structural_edit_probe.h"
 
@@ -289,7 +289,7 @@ void applySettingNow() {
 	const std::optional<deluge::project::SlotAddress> slot = deluge::bridge::slotAddressOf(sound);
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
 	deluge::edits::SetEngineSetting edit{slot.value_or(deluge::project::SlotAddress{}), g_settingPath,
-	                                     deluge::serialization::Value::makeScalar(g_settingValue)};
+	                                     deluge::serialization::Value::make_text(g_settingValue)};
 	const Error error = slot ? deluge::edits::apply(ctx, edit) : Error::UNSPECIFIED;
 	if (error != Error::NONE) {
 		g_report.fail("SETTING the setting was refused");
@@ -369,9 +369,10 @@ void report() {
 		                                     : "the app rendered in stereo with nothing plugged in");
 	}
 #if ALPHA_OR_BETA_VERSION
-	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n", deluge::modulation::renderModelReads,
-	       deluge::modulation::renderModelWrites, deluge::modulation::laneRequestOverflows);
-	if (deluge::modulation::renderModelReads != 0 || deluge::modulation::renderModelWrites != 0) {
+	printf("RP-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n",
+	       deluge::modulation::renderUnpublishedReads, deluge::modulation::renderModelWrites,
+	       deluge::modulation::laneRequestOverflows);
+	if (deluge::modulation::renderUnpublishedReads != 0 || deluge::modulation::renderModelWrites != 0) {
 		g_report.fail("SNAPSHOT the render read or wrote a lane in the model");
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {

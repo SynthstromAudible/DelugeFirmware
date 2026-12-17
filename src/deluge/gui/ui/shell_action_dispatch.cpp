@@ -24,6 +24,7 @@
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI
@@ -52,6 +53,10 @@
 #include "ui/widgets/core/style.h"
 #include "util/notify.h"
 
+#include "storage/load/song_actions.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/menu/context.h"
+#include <expected>
 #include <optional>
 
 namespace deluge::gui::ui {

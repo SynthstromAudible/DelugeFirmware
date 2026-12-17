@@ -7,6 +7,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/typed_ops.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 
@@ -41,8 +42,7 @@ template <typename T>
 /// unsigned 64-bit value past the signed range) is written in a form that field never reads, so reading it back
 /// fails at its path instead of loading another value.
 template <typename T>
-void write_integer(const void* member, const ScalarRule& rule, Writer& out) {
-	const T value = *static_cast<const T*>(member);
+void write_integer(const T& value, const ScalarRule& rule, Writer& out) {
 	if constexpr (std::is_unsigned_v<Stored<T>> && sizeof(Stored<T>) == sizeof(int64_t)) {
 		if (static_cast<Stored<T>>(value) > static_cast<Stored<T>>(std::numeric_limits<int64_t>::max())) {
 			out.text(std::to_string(static_cast<Stored<T>>(value)));
@@ -61,13 +61,12 @@ void write_integer(const void* member, const ScalarRule& rule, Writer& out) {
 /// Reads a number within the rule (clamped, and noted, when outside it), or a choice's word; an unknown word keeps
 /// the member's value, as a missing key does, and is noted.
 template <typename T>
-std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule& rule, Reader& in,
-                                                  WalkContext& context) {
+std::expected<void, LoadError::Kind> read_integer(T& member, const ScalarRule& rule, Reader& in, WalkContext& context) {
 	int64_t stored = 0;
 	if (!rule.words.empty()) {
 		const std::optional<std::string> word = in.text();
 		if (!word) {
-			return std::unexpected(LoadError::Kind::WRONG_TYPE);
+			return std::unexpected(LoadError::Kind::WrongType);
 		}
 		const auto named = std::ranges::find(rule.words, *word);
 		if (named == rule.words.end()) {
@@ -79,71 +78,71 @@ std::expected<void, LoadError::Kind> read_integer(void* member, const ScalarRule
 	else {
 		const std::optional<int64_t> number = in.integer();
 		if (!number) {
-			return std::unexpected(LoadError::Kind::WRONG_TYPE);
+			return std::unexpected(LoadError::Kind::WrongType);
 		}
 		stored = std::clamp(*number, rule.min, rule.max);
 		if (stored != *number) {
 			context.note(LoadNote::Kind::Clamped);
 		}
 	}
-	*static_cast<T*>(member) = static_cast<T>(static_cast<Stored<T>>(stored));
+	member = static_cast<T>(static_cast<Stored<T>>(stored));
 	return {};
 }
 
-inline void write_bool(const void* member, const ScalarRule& /*rule*/, Writer& out) {
-	out.boolean(*static_cast<const bool*>(member));
+inline void write_bool(const bool& member, const ScalarRule& /*rule*/, Writer& out) {
+	out.boolean(member);
 }
-inline std::expected<void, LoadError::Kind> read_bool(void* member, const ScalarRule& /*rule*/, Reader& in,
+inline std::expected<void, LoadError::Kind> read_bool(bool& member, const ScalarRule& /*rule*/, Reader& in,
                                                       WalkContext& /*context*/) {
 	const std::optional<bool> value = in.boolean();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
-	*static_cast<bool*>(member) = *value;
+	member = *value;
 	return {};
 }
 
-inline void write_text(const void* member, const ScalarRule& /*rule*/, Writer& out) {
-	out.text(*static_cast<const std::string*>(member));
+inline void write_text(const std::string& member, const ScalarRule& /*rule*/, Writer& out) {
+	out.text(member);
 }
-inline std::expected<void, LoadError::Kind> read_text(void* member, const ScalarRule& /*rule*/, Reader& in,
+inline std::expected<void, LoadError::Kind> read_text(std::string& member, const ScalarRule& /*rule*/, Reader& in,
                                                       WalkContext& /*context*/) {
 	std::optional<std::string> value = in.text();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
-	*static_cast<std::string*>(member) = std::move(*value);
+	member = std::move(*value);
 	return {};
 }
 
 template <typename T>
-void write_real(const void* member, const ScalarRule& /*rule*/, Writer& out) {
-	out.real(*static_cast<const T*>(member));
+void write_real(const T& member, const ScalarRule& /*rule*/, Writer& out) {
+	out.real(member);
 }
 template <typename T>
-std::expected<void, LoadError::Kind> read_real(void* member, const ScalarRule& /*rule*/, Reader& in,
+std::expected<void, LoadError::Kind> read_real(T& member, const ScalarRule& /*rule*/, Reader& in,
                                                WalkContext& /*context*/) {
 	const std::optional<double> value = in.real();
 	if (!value) {
-		return std::unexpected(LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(LoadError::Kind::WrongType);
 	}
-	*static_cast<T*>(member) = static_cast<T>(*value);
+	member = static_cast<T>(*value);
 	return {};
 }
 
 template <typename T>
 consteval ScalarCodec scalar_codec() {
 	if constexpr (std::is_same_v<T, bool>) {
-		return {.form = "bool", .write = &write_bool, .read = &read_bool};
+		return scalar_codec_of<&write_bool, &read_bool>("bool");
 	}
 	else if constexpr (std::is_same_v<T, std::string>) {
-		return {.form = "text", .write = &write_text, .read = &read_text};
+		return scalar_codec_of<&write_text, &read_text>("text");
 	}
 	else if constexpr (std::is_floating_point_v<T>) {
-		return {.form = "real", .write = &write_real<T>, .read = &read_real<T>};
+		return scalar_codec_of<&write_real<T>, &read_real<T>>("real");
 	}
 	else if constexpr (std::is_integral_v<T> || std::is_enum_v<T>) {
-		return {.form = "integer", .write = &write_integer<T>, .read = &read_integer<T>};
+		return scalar_codec_of<&write_integer<T>, &read_integer<T>>("integer");
 	}
 	else {
 		static_assert(false, "no built-in scalar codec for this member type: give its field a ScalarCodec");

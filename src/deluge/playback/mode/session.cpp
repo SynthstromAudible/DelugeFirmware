@@ -63,11 +63,14 @@
 #include <utility>
 // #include <algorithm>
 #include "gui/ui/load/song_loader.h"
+#include "hid/buttons.h"
+#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"
 #include "playback/mode/arrangement.h"
 #include "project/topology/ids.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
@@ -416,10 +419,11 @@ void Session::doLaunch(bool isFillLaunch) {
 	// Clip launching. But in the case where soloing is stopping entirely, other Clips are going to be launching, so
 	// we'll need to actually set these on all Outputs.
 	if (!anySoloingAfter && currentSong->anyClipsSoloing) {
-		for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+		deluge::model::for_each_output(*currentSong, [&](Output& each) {
+			Output* const output = &each;
 			output->alreadyGotItsNewClip = false;
 			output->isGettingSoloingClip = false;
-		}
+		});
 	}
 	int32_t distanceTilLaunchEvent = 0; // For if clips automatically armed cos they just started recording a loop
 

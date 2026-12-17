@@ -24,6 +24,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/reversion.h"
 #include "gui/ui/ui.h"
@@ -57,6 +58,7 @@
 #include "midi/protocol/mpe_zones.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/action/reversion.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -106,6 +108,8 @@
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/etl_string.h"
@@ -131,6 +135,7 @@
 #include "libdeluge/signals.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
+#include "model/topology/topology_publication.h"
 
 PlaybackHandler playbackHandler{};
 
@@ -1630,12 +1635,15 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	AudioEngine::killAllVoices(true);
 	Song* const outgoing = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
-	currentSong = preLoadedSong;
+	{
+		AudioExcludedSection section; // the render's song and its snapshot change together
+		currentSong = preLoadedSong;
+		deluge::model::promote_incoming(*currentSong);
+	}
 	MIDIDeviceManager::forgetHeldNotes(); // the notes the cables hold were the outgoing song's
 	// The index and the takeover states are the current song's. A swap may run on the song's tick, so the app loop
 	// acts on it.
 	deluge::markSongChanged();
-	deluge::bridge::mark_topology_dirty();
 	AudioEngine::mustUpdateReverbParamsBeforeNextRender = true;
 	preLoadedSong = nullptr;
 	preLoadedSongIsComplete.store(false, std::memory_order_release);
@@ -2306,7 +2314,7 @@ void PlaybackHandler::commandDisplaySwingAmount() {
 
 void PlaybackHandler::commandEditSwingInterval(int8_t offset) {
 	deluge::edits::songSettingFor("swingInterval",
-	                              deluge::serialization::Value::makeNumber(wrapSwingIntervalSyncLevel(
+	                              deluge::serialization::Value::make_integer(wrapSwingIntervalSyncLevel(
 	                                  deluge::plugin::index_of(currentSong->project.groove.swing_interval) + offset)));
 	commandDisplaySwingInterval();
 }

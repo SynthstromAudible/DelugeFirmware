@@ -92,7 +92,7 @@ inline std::string text_of(const std::optional<serialization::Value>& value) {
 	if (!value) {
 		return "none";
 	}
-	serialization::Value doc = serialization::Value::makeMap();
+	serialization::Value doc = serialization::Value::make_map();
 	doc.set("v", *value);
 	return serialization::write_json(doc);
 }
@@ -165,7 +165,7 @@ inline std::string setting_text(const in::SoundState& state, const plugin::Setti
 	   << (held ? std::to_string(*held) : std::string{"none"}) << " takes " << int{in::takes_setting(state, row.path)};
 	for (const std::string& text : candidates_of(row)) {
 		const std::optional<serialization::Value> value =
-		    in::canonical_setting(row.path, serialization::Value::makeScalar(text));
+		    in::canonical_setting(row.path, serialization::Value::make_text(text));
 		if (!value) {
 			os << " | " << text << " not canonical";
 			continue;
@@ -195,11 +195,11 @@ inline std::string encode_text(const in::SoundState& state, int32_t magnitude) {
 			text += text_of(in::encode_entry(state, key, codec_context, threshold));
 		}
 	}
-	serialization::Value element = serialization::Value::makeMap();
-	element.set("name", serialization::Value::makeScalar("x"));
-	element.set("compressor", serialization::Value::makeMap());
-	element.set("osc2", serialization::Value::makeMap());
-	element.set("defaultParams", serialization::Value::makeMap());
+	serialization::Value element = serialization::Value::make_map();
+	element.set("name", serialization::Value::make_text("x"));
+	element.set("compressor", serialization::Value::make_map());
+	element.set("osc2", serialization::Value::make_map());
+	element.set("defaultParams", serialization::Value::make_map());
 	text += " | with_state ";
 	text += serialization::write_json(in::with_state(element, state, codec_context));
 	return text;
@@ -263,7 +263,7 @@ inline std::string with_setting_text(const in::SoundState& state) {
 		const std::vector<std::string> candidates = candidates_of(row);
 		for (const std::string& candidate : {candidates.front(), candidates.back()}) {
 			const std::optional<serialization::Value> value =
-			    in::canonical_setting(row.path, serialization::Value::makeScalar(candidate));
+			    in::canonical_setting(row.path, serialization::Value::make_text(candidate));
 			if (!value) {
 				continue;
 			}

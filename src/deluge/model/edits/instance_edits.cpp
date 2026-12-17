@@ -166,6 +166,9 @@ std::optional<project::InstanceId> insert(Context& ctx, Output& output, Clip* cl
 
 void erase(Context& ctx, Output& output, project::InstanceId id) {
 	model::RecordOperation operation{ctx.song};
+	if (!holds_instance(ctx.model.topology, output, id)) {
+		return; // nothing to erase: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_erase(*record, *at);
@@ -174,6 +177,9 @@ void erase(Context& ctx, Output& output, project::InstanceId id) {
 
 void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, std::optional<Clip*> clip) {
 	model::RecordOperation operation{ctx.song};
+	if (!holds_instance(ctx.model.topology, output, id)) {
+		return; // nothing to set: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (const std::optional<int32_t> at = record != nullptr ? index_in(*record, id) : std::nullopt) {
 		store_set(*record, *at, std::nullopt, length, clip);
@@ -182,11 +188,15 @@ void set(Context& ctx, Output& output, project::InstanceId id, int32_t length, s
 
 void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 	model::RecordOperation operation{ctx.song};
+	const project::ClipId named = record_clip(&clip);
+	const project::Track* const read = record_of(ctx.model.topology, output);
+	if (read == nullptr || !std::ranges::contains(read->instances, named, &project::Instance::clip)) {
+		return; // none of the clip's: the track is read, not copied
+	}
 	project::Track* record = record_of(ctx, output);
 	if (record == nullptr) {
 		return;
 	}
-	const project::ClipId named = record_clip(&clip);
 	for (int32_t i = 0; i < std::ssize(record->instances);) {
 		if (record->instances[i].clip == named) {
 			store_erase(*record, i);
@@ -199,6 +209,10 @@ void erase_instances_of(Context& ctx, Output& output, const Clip& clip) {
 
 void clear(Context& ctx, Output& output) {
 	model::RecordOperation operation{ctx.song};
+	const project::Track* const read = record_of(ctx.model.topology, output);
+	if (read == nullptr || read->instances.empty()) {
+		return; // nothing to clear: the track is read, not copied
+	}
 	if (project::Track* record = record_of(ctx, output)) {
 		AudioExcludedSection section;
 		record->instances.clear();

@@ -21,9 +21,9 @@
 #include "support/popup_capture.h"
 
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
@@ -59,8 +59,18 @@
 
 #include "ui/shell/profile.h"
 
+#include "base/error.h"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "modulation/action/action_type.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_node.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <expected>
+#include <span>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

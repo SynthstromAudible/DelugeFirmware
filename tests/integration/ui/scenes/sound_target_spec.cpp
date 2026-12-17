@@ -6,6 +6,7 @@
 
 #include "gui/ui/sound_target.h"
 #include "instruments/classic/words.h"
+#include "model/instrument/sound_target.h"
 #include "model/lane_owner.h"
 #include "processing/ranges_retype.h"
 #include "serialization/value.h"
@@ -57,7 +58,7 @@ struct SourceRig {
 		const RangesRetypeWatch watch{*source};
 		deluge::edits::settingFor(
 		    *sound, deluge::edits::oscSettingPath(0, "type"),
-		    deluge::serialization::Value::makeScalar(std::string{deluge::instruments::classic::to_string(type)}));
+		    deluge::serialization::Value::make_text(std::string{deluge::instruments::classic::to_string(type)}));
 		return watch.result();
 	}
 };

@@ -320,14 +320,14 @@ FakeDeviceSettings::FakeDeviceSettings() {
 		std::array<char, 12> digits{};
 		const std::optional<std::string_view> text = plugin::stored_text(row, row.default_value, digits);
 		values.emplace(std::string{row.path}, row.kind == plugin::SettingKind::Choice && text
-		                                          ? serialization::Value::makeScalar(std::string{*text})
-		                                          : serialization::Value::makeNumber(row.default_value));
+		                                          ? serialization::Value::make_text(std::string{*text})
+		                                          : serialization::Value::make_integer(row.default_value));
 	}
 }
 
 serialization::Value FakeDeviceSettings::load(const plugin::SettingInfo& row) const {
 	const auto found = values.find(row.path);
-	return found != values.end() ? found->second : serialization::Value::makeNumber(row.default_value);
+	return found != values.end() ? found->second : serialization::Value::make_integer(row.default_value);
 }
 
 DeviceWrite FakeDeviceSettings::store(const plugin::SettingInfo& row, const serialization::Value& value) {
@@ -492,7 +492,7 @@ bool RecordingControlsSink::write_effect(const EffectOwner& owner, std::string_v
                                          const serialization::Value& value) {
 	gestures.push_back({.kind = Gesture::Kind::EFFECT_WORD,
 	                    .key = std::string{path},
-	                    .text = value.isScalar() ? value.str() : std::string{},
+	                    .text = value.is_scalar() ? value.str() : std::string{},
 	                    .effect_owner = owner});
 	return accept;
 }

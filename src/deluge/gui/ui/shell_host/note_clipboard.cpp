@@ -18,8 +18,8 @@
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/clip_lookup.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -75,6 +75,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "music/key.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/param_address.h"
 #include <etl/string.h>
 
 namespace deluge::gui::shell_host {

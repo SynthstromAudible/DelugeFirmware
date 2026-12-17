@@ -217,10 +217,10 @@ std::size_t DrumHibernation::memory_bytes(project::KitRowId id) const noexcept {
 	return 0;
 }
 
-project::Kit* kit_record(::Song& song, const ::Kit& kit) {
+std::optional<project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit) {
 	const std::optional<uint32_t> id = kit.id();
 	if (!id) {
-		return nullptr;
+		return std::nullopt;
 	}
 	// Only a kit of the song: the records hold no track for an output another song, or no song yet, holds
 	bool in_song = false;
@@ -228,7 +228,7 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		in_song = output == &kit;
 	}
 	if (!in_song) {
-		return nullptr;
+		return std::nullopt;
 	}
 	project::Topology& topology = song.project.topology;
 	const project::TrackId track{*id};
@@ -247,13 +247,30 @@ project::Kit* kit_record(::Song& song, const ::Kit& kit) {
 		}
 		kit.rows_song_ = &song;
 	}
+	return track;
+}
+
+project::Kit* kit_record(::Song& song, const ::Kit& kit) {
+	const std::optional<project::TrackId> track = seed_kit_rows(song, kit);
+	if (!track) {
+		return nullptr;
+	}
 	// Where a step holds the track's version the write copies it, the step keeping the rows the render may be reading
 	// alive; the pointer reads the live version, valid until its next write
-	return &*topology.write_track(track).value()->device.kit;
+	return &*song.project.topology.write_track(*track).value()->device.kit;
+}
+
+const project::Kit* kit_rows_record(::Song& song, const ::Kit& kit) {
+	const std::optional<project::TrackId> track = seed_kit_rows(song, kit);
+	if (!track) {
+		return nullptr;
+	}
+	const project::Track* const at = song.project.topology.track(*track);
+	return at != nullptr && at->device.kit ? &*at->device.kit : nullptr;
 }
 
 void release_kit_rows(::Song& song, ::Kit& kit) {
-	const project::Kit* record = kit_record(song, kit);
+	const project::Kit* record = kit_rows_record(song, kit);
 	AudioExcludedSection section; // the render reads a kit's rows: its own, or through its song's records
 	if (record != nullptr) {
 		kit.own_rows_ = *record;
@@ -278,7 +295,7 @@ void forget_kit_rows(::Song& song, project::TrackId track) {
 void reconcile_kit(::Song& song, ::Kit& kit) {
 	const deluge::project::DefaultWriteScope record_scope{
 	    deluge::project::LaneWrite::Load}; // the kit's records follow what the kit holds
-	const project::Kit* record = kit_record(song, kit);
+	const project::Kit* record = kit_rows_record(song, kit);
 	if (record == nullptr) {
 		return;
 	}

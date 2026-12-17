@@ -25,7 +25,7 @@
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/learn_sink.h"
 #include "io/file.hpp"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -57,7 +57,14 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 
 #include "cppspec.hpp"
+#include "midi/device_id.h"
+#include "project/device_settings.h"
+#include "serialization/schema/extras.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include <cstdint>
+#include <expected>
 
 namespace settings = deluge::midi::settings;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -95,7 +102,7 @@ std::optional<MidiFollowSettings> follow_on_card() {
 	if (!text.has_value()) {
 		return std::nullopt;
 	}
-	const auto root = deluge::serialization::parseJson(*text);
+	const auto root = deluge::serialization::parse_json(*text);
 	if (!root.has_value()) {
 		return std::nullopt;
 	}
@@ -145,7 +152,7 @@ std::string map_text(std::vector<MidiBinding> bindings) {
 /// The bindings of the mappings file at @p path on the card; none when it is not there or does not parse.
 std::vector<MidiBinding> bindings_on_card(std::string_view path) {
 	const std::optional<std::string> text = read_file(path);
-	const auto root = deluge::serialization::parseJson(text.value_or(""));
+	const auto root = deluge::serialization::parse_json(text.value_or(""));
 	if (!root.has_value()) {
 		return {};
 	}

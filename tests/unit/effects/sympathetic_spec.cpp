@@ -317,10 +317,10 @@ describe sympathetic("deluge.fx.sympathetic", ${
 
 	it("round-trips its state: nothing, as a map", _ {
 		const auto value = Fx::encode(Fx::State{}, {});
-		expect(value.isMap()).to_be_true();
+		expect(value.is_map()).to_be_true();
 		Fx::State back{};
 		expect(Fx::decode(value, back, {}).has_value()).to_be_true();
-		expect(Fx::decode(deluge::serialization::Value::makeNumber(1), back, {}).has_value()).to_be_false();
+		expect(Fx::decode(deluge::serialization::Value::make_integer(1), back, {}).has_value()).to_be_false();
 	});
 
 	it("glides a root moved every block without a click", _ {

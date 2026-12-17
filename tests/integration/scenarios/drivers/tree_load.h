@@ -15,8 +15,8 @@
 /// @brief Parses a document's @p bytes as @p format to the Value tree the drivers load from.
 inline std::optional<deluge::storage::Value> parseDocument(std::string_view bytes,
                                                            deluge::storage::DocumentFormat format) {
-	return format == deluge::storage::DocumentFormat::JSON ? deluge::storage::parseJson(bytes)
-	                                                       : deluge::storage::parseXml(bytes);
+	return format == deluge::storage::DocumentFormat::JSON ? deluge::storage::parse_json(bytes)
+	                                                       : deluge::storage::parse_xml(bytes);
 }
 
 /// @brief The tree reader's mode for a document of @p format.

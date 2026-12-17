@@ -153,8 +153,8 @@ void writeMainKeys(Serializer& writer, const serialization::schema::Extras& kept
 	if (kept.empty()) {
 		return;
 	}
-	auto attributes = serialization::Value::makeMap();
-	auto body = serialization::Value::makeMap(); // a listed key with a body has no home written this way
+	auto attributes = serialization::Value::make_map();
+	auto body = serialization::Value::make_map(); // a listed key with a body has no home written this way
 	if (at.empty()) {
 		project::write_main_keys(kept, home, attributes, body);
 	}
@@ -299,10 +299,10 @@ void readEffectsFromElement(EffectsOwner owner, const serialization::Value& elem
 	owner.binding->delay_type_pending = !effects::saves_delay_type(element);
 	ModFXParam param = owner.view->modFXParam();
 	FilterType type = owner.view->filterType();
-	if (const serialization::Value* word = element.find("modFXCurrentParam"); word && word->isScalar()) {
+	if (const serialization::Value* word = element.find("modFXCurrentParam"); word && word->is_scalar()) {
 		param = stringToModFXParam(word->str().c_str());
 	}
-	if (const serialization::Value* word = element.find("currentFilterType"); word && word->isScalar()) {
+	if (const serialization::Value* word = element.find("currentFilterType"); word && word->is_scalar()) {
 		type = stringToFilterType(word->str().c_str());
 	}
 	owner.view->write(param, type);

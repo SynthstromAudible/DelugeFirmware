@@ -48,7 +48,7 @@ constexpr int32_t kAllAutomation = 2147483647;
 
 /// Every patchCables node under @p node, with its path.
 void collect(const Value& node, const std::string& path, std::vector<std::pair<std::string, const Value*>>& into) {
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, child] : node.entries()) {
 			const std::string at = path + "/" + key;
 			if (key == "patchCables") {
@@ -59,7 +59,7 @@ void collect(const Value& node, const std::string& path, std::vector<std::pair<s
 			}
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (size_t i = 0; i < node.items().size(); ++i) {
 			collect(node.items()[i], path + "/" + std::to_string(i), into);
 		}

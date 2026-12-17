@@ -13,12 +13,12 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/row_colours.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/row_colours.h"
 #include "model/edits/change_scale.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -31,8 +31,15 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
+#include "base/error.h"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "support/spec_main.h"
+#include <string>
+#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

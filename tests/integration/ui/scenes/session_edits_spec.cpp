@@ -5,7 +5,7 @@
 #include "project/track_kind.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_edits.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/session_song.h"
@@ -16,7 +16,12 @@
 #include <string>
 
 #include "cppspec.hpp"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace ss = deluge::ui::test::session;
 using deluge::project::ClipAddress;

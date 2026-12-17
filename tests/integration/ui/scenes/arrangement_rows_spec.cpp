@@ -5,7 +5,11 @@
 ///        arranger's status pad left (before it called the host), and the pad's own gesture on the arranger is pinned
 ///        by the arranger's frozen frames (`arranger_differential_spec`).
 
+#include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip_writes.h"
@@ -41,7 +45,11 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 
 namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;

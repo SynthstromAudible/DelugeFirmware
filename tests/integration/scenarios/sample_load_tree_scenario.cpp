@@ -47,10 +47,6 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -82,7 +78,12 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/multi_range/multi_range.h"
+#include "storage/save/document_saver.h"
+#include "storage/save/song_saver.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/source_state.h"
 

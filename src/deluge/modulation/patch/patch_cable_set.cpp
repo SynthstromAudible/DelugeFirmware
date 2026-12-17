@@ -450,29 +450,35 @@ deluge::project::DocAutoParam* PatchCableSet::docForParam(int32_t c) {
 	return &laneFor(patchCables[c].from, patchCables[c].destination);
 }
 
-void PatchCableSet::relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot) {
-	std::vector<deluge::project::DocCableDepth>& current = depths();
-	if (&current == &slot) {
+void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& store) {
+	std::vector<deluge::project::DocCableDepth>* const slot = store.cableDepths();
+	if (slot == nullptr) {
 		return;
 	}
+	std::vector<deluge::project::DocCableDepth>& current = depths();
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	slot = std::move(current);
-	current.clear();
-	externalDepths_ = &slot;
+	if (&current != slot) {
+		*slot = std::move(current);
+		current.clear();
+	}
+	treeDepths_.emplace(store);
 }
 
-void PatchCableSet::bindCables(std::vector<deluge::project::DocCable>& model) {
-	if (modelCables_ == &model) {
+void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
+	std::vector<deluge::project::DocCable>* const model = store.cables();
+	if (model == nullptr) {
 		return;
 	}
 	// The set's list is the truth, as its depth lanes are (relocateDepthsInto): the slot takes it, replacing what it
 	// held, and the set's cables stay where the compile put them, so the routing still indexes them.
-	EditGuard guard{ModelEdit::PARAM_STORE};
 	std::vector<deluge::project::DocCable>& current = cables();
-	model.reserve(kMaxNumPatchCables);
-	model = std::move(current);
-	current.clear();
-	modelCables_ = &model;
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	if (&current != model) {
+		model->reserve(kMaxNumPatchCables);
+		*model = std::move(current);
+		current.clear();
+	}
+	treeCables_.emplace(store);
 }
 
 bool PatchCableSet::rebuildFromList() {
@@ -560,23 +566,27 @@ bool PatchCableSet::takeListAdditions() {
 	return true;
 }
 
-void PatchCableSet::bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot) {
+void PatchCableSet::bindDepthsExternal(const deluge::bridge::ParamStoreHandle& store) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	ownDepths_.clear();
-	externalDepths_ = &slot;
+	treeDepths_.emplace(store);
 }
 
 void PatchCableSet::ownExternalStores() {
-	if (externalDepths_ != nullptr) {
-		std::vector<deluge::project::DocCableDepth> own = *externalDepths_;
+	if (treeDepths_) {
+		const std::vector<deluge::project::DocCableDepth>* const external = treeDepthList();
+		std::vector<deluge::project::DocCableDepth> own =
+		    external != nullptr ? *external : std::vector<deluge::project::DocCableDepth>{};
 		EditGuard guard{ModelEdit::PARAM_STORE};
 		ownDepths_ = std::move(own);
-		externalDepths_ = nullptr;
+		treeDepths_.reset();
 	}
-	if (modelCables_ != nullptr) {
-		std::vector<deluge::project::DocCable> own = *modelCables_;
+	if (treeCables_) {
+		const std::vector<deluge::project::DocCable>* const external = treeCableList();
+		std::vector<deluge::project::DocCable> own =
+		    external != nullptr ? *external : std::vector<deluge::project::DocCable>{};
 		ownCables_ = std::move(own);
-		modelCables_ = nullptr;
+		treeCables_.reset();
 	}
 }
 

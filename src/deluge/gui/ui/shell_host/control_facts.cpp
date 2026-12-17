@@ -1,3 +1,4 @@
+#include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/project_bridge/lane_target.h"
@@ -35,10 +36,21 @@
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/param_info.h"
 
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/takeover.h"
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host {

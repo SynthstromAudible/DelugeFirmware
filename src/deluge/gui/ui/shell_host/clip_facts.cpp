@@ -2,7 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
@@ -23,6 +23,7 @@
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
@@ -31,6 +32,7 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {

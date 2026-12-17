@@ -46,6 +46,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
 #include "support/oracle_tree.h"
@@ -73,7 +74,7 @@ using deluge::ui::scenes::menu::Node;
 /// @brief Make the song, clip and UI mode those @p ctx is read over. A write leaves the model where it wrote, so every
 ///        comparison installs the fixture it reads.
 inline void install(const MenuContext& ctx, Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(menu_engine(ctx, *song).clip);
 	currentUIMode = ctx.affect_entire_held ? UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR : 0;
 }

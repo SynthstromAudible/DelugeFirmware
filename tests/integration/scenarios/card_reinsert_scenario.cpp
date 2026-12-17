@@ -33,7 +33,6 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "model/clip/audio_clip.h"
@@ -44,6 +43,7 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/instrument_load.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 

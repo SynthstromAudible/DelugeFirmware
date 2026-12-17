@@ -51,6 +51,8 @@
 
 #include "support/song_load.h"
 
+#include "support/current_song.h"
+#include "support/spec_main.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -135,7 +137,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(four->project.mod_knob_mode).to_equal(4);
 			expect(deluge::ui::controls::knob_mode(four->project, songFocus(), kDelugeControls)).to_equal(4);
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a song that says a mode past the last button keeps it in its record, and the knobs use the last", _ {
@@ -146,13 +148,13 @@ describe knob_records("the knob records, by Edit", ${
 			expect(nine->project.mod_knob_mode).to_equal(9);
 			expect(deluge::ui::controls::knob_mode(nine->project, songFocus(), kDelugeControls)).to_equal(kNumModButtons - 1);
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("SetModKnobMode on the song writes the record the knobs read, and takes no undo step", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		actionLogger.deleteAllLogs();
 		expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, 5)).to_be_true();
 		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{5});
@@ -160,13 +162,13 @@ describe knob_records("the knob records, by Edit", ${
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, kNumModButtons))
 		    .to_be_false();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a mode change through any output's knob-mode slot, current or not, reaches its record", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		// A second track in the song that is not the current clip's: an arranger row's held audition targets it.
 		Output* held = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 6, -1);
 		expect(held).not_().to_be_null();
@@ -187,13 +189,13 @@ describe knob_records("the knob records, by Edit", ${
 		expect(f.song->project.mod_knob_mode).to_equal(uint8_t{2});
 		// A track the song does not hold takes no mode.
 		expect(deluge::edits::modKnobModeFor(deluge::project::TrackAddress{0xFFFFFF}, 3)).to_be_false();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("SetModKnobMode on a track writes its record and its output's field", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		const deluge::project::TrackAddress track{*f.instrument->id()};
 		expect(deluge::edits::modKnobModeFor(KnobModeOwner{track}, 3)).to_be_true();
 		expect(f.instrument->modKnobMode).to_equal(uint8_t{3});
@@ -202,7 +204,7 @@ describe knob_records("the knob records, by Edit", ${
 		if (record != nullptr) {
 			expect(record->mod_knob_mode).to_equal(3);
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a song saved after its mode changes to 6 says activeModFunction 6", _ {
@@ -210,7 +212,7 @@ describe knob_records("the knob records, by Edit", ${
 		Song* song = deluge::ui::scenes::spec::load_song(song_xml(""));
 		expect(song).not_().to_be_null();
 		if (song != nullptr) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			expect(deluge::edits::modKnobModeFor(KnobModeOwner{deluge::project::SongAddress{}}, 6)).to_be_true();
 			const std::string text = saved(*song);
 			// A song saves as JSON; XML says the same attribute.
@@ -220,7 +222,7 @@ describe knob_records("the knob records, by Edit", ${
 			    },
 			    "activeModFunction 6, as JSON or XML");
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a MIDI track's modKnobs load into its record, each word as the file says it", _ {
@@ -242,7 +244,7 @@ describe knob_records("the knob records, by Edit", ${
 				expect(ccs[3]).to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74});
 			}
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a knob on CC 1 is the Y axis, read the same by the engine and the model", _ {
@@ -261,13 +263,13 @@ describe knob_records("the knob records, by Edit", ${
 			}
 		}
 
-		deluge::serialization::Value knob = deluge::serialization::Value::makeMap();
-		knob.set("cc", deluge::serialization::Value::makeNumber(1));
-		deluge::serialization::Value box = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value knob = deluge::serialization::Value::make_map();
+		knob.set("cc", deluge::serialization::Value::make_integer(1));
+		deluge::serialization::Value box = deluge::serialization::Value::make_map();
 		box.set("modKnob", std::move(knob));
-		deluge::serialization::Value knobs = deluge::serialization::Value::makeArray();
+		deluge::serialization::Value knobs = deluge::serialization::Value::make_array();
 		knobs.append(std::move(box));
-		deluge::serialization::Value element = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value element = deluge::serialization::Value::make_map();
 		element.set("modKnobs", std::move(knobs));
 		deluge::project::DocOutput decoded = deluge::project::new_output("midiChannel");
 		expect(deluge::project::decode_identity(element, "midiChannel", decoded).has_value()).to_be_true();
@@ -275,7 +277,7 @@ describe knob_records("the knob records, by Edit", ${
 		if (!decoded.mod_knob_ccs.empty()) {
 			expect(decoded.mod_knob_ccs[0]).to_equal(y_axis);
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("an unedited MIDI track saves no modKnobs", _ {
@@ -283,10 +285,10 @@ describe knob_records("the knob records, by Edit", ${
 		Song* song = deluge::ui::scenes::spec::load_song(midi_song_xml(""));
 		expect(song).not_().to_be_null();
 		if (song != nullptr) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			expect(saved(*song)).not_().to_contain("modKnobs");
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a MIDI track edited through a setting records its knobs as it then saves them", _ {
@@ -301,13 +303,13 @@ describe knob_records("the knob records, by Edit", ${
 			}
 		}
 		if (midi != nullptr && midi->doc() != nullptr) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			expect(midi->doc()->mod_knob_ccs.empty()).to_be_true();
-			deluge::edits::trackSettingFor(*midi, "collapseMpe", deluge::serialization::Value::makeNumber(0));
+			deluge::edits::trackSettingFor(*midi, "collapseMpe", deluge::serialization::Value::make_integer(0));
 			expect(midi->editedByUser).to_be_true();
 			expect(midi->doc()->mod_knob_ccs.size()).to_equal(midi->modKnobCCAssignments.size());
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("SetModKnobCC writes the record and the engine, marks the track edited, and takes no undo step", _ {
@@ -319,7 +321,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(midi->id().has_value()).to_be_true();
 		}
 		if (midi != nullptr && midi->id()) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			actionLogger.deleteAllLogs();
 			const ModKnobCc twenty{.kind = ModKnobCc::Kind::NUMBER, .number = 20};
 			expect(deluge::edits::modKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 5, twenty)).to_be_true();
@@ -332,7 +334,7 @@ describe knob_records("the knob records, by Edit", ${
 			expect(actionLogger.firstAction[BEFORE]).to_be_null();
 			expect(saved(*song)).to_contain("modKnobs");
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("the gold knob's CC change goes through the record", _ {
@@ -344,13 +346,13 @@ describe knob_records("the knob records, by Edit", ${
 			expect(midi->doc()).not_().to_be_null();
 		}
 		if (midi != nullptr && midi->doc() != nullptr) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			const int32_t next = midi->changeControlNumberForModKnob(1, 0, 0);
 			expect(next).not_().to_equal(74);
 			expect(midi->doc()->mod_knob_ccs[0])
 			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(next)});
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a MIDI track's assignments copied into a new MIDI instrument are its record once the song adopts it", _ {
@@ -359,7 +361,7 @@ describe knob_records("the knob records, by Edit", ${
 		MIDIInstrument* old = song != nullptr ? midi_of(*song) : nullptr;
 		expect(old).not_().to_be_null();
 		if (old != nullptr) {
-			currentSong = song;
+			deluge::test::make_current(song);
 			auto* made = static_cast<MIDIInstrument*>(
 			    StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 5, -1));
 			expect(made).not_().to_be_null();
@@ -376,25 +378,25 @@ describe knob_records("the knob records, by Edit", ${
 				}
 			}
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("moving a knob that sends nothing leaves it so, and reports it, as legacy's move does", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		const std::optional<int32_t> moved =
 		    deluge::edits::moveModKnobCCFor(deluge::project::TrackAddress{*midi->id()}, 0, 1);
 		expect(moved).to_equal(std::optional<int32_t>{CC_NUMBER_NONE});
 		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(static_cast<int32_t>(CC_NUMBER_NONE));
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("moving a knob's CC leaves a clip that never had the old CC as it is", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		InstrumentClip* second = deluge::ui::scenes::spec::detail::make_session_clip(f.song);
 		{
@@ -434,13 +436,13 @@ describe knob_records("the knob records, by Edit", ${
 			expect(deluge::players::shownValue(*second_ccs, 75)).to_equal(1234); // the model's base, carried
 		}
 		expect(second_ccs->params.getParamFromCC(74)).to_be_null();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("moving a knob's CC carries its automation in every clip, the arrangement's own too, and the record names the new CC", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		InstrumentClip* second = deluge::ui::scenes::spec::detail::make_session_clip(f.song);
 		{
@@ -503,14 +505,14 @@ describe knob_records("the knob records, by Edit", ${
 			    .to_equal(ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = static_cast<uint8_t>(*moved)});
 			expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(*moved);
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a knob's move is refused where the menu changed its CC since", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		const deluge::project::TrackAddress track{*midi->id()};
 		expect(deluge::edits::modKnobCCFor(track, 0, ModKnobCc{.kind = ModKnobCc::Kind::NUMBER, .number = 74}))
@@ -523,14 +525,14 @@ describe knob_records("the knob records, by Edit", ${
 		expect(midi->doc()->mod_knob_ccs[0]).to_equal(thirty);
 		expect(static_cast<int32_t>(midi->modKnobCCAssignments[0])).to_equal(30);
 		actionLogger.deleteAllLogs();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a knob's move undoes past another knob's menu change", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		const deluge::ui::scenes::spec::learned::RootView root; // the clip view's gesture: a step may open
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		const deluge::project::TrackAddress track{*midi->id()};
 		const ModKnobCc seventy_four{.kind = ModKnobCc::Kind::NUMBER, .number = 74};
@@ -545,7 +547,7 @@ describe knob_records("the knob records, by Edit", ${
 		expect(midi->doc()->mod_knob_ccs[1]).to_equal(thirty_one);
 		expect(static_cast<int32_t>(midi->modKnobCCAssignments[1])).to_equal(31);
 		actionLogger.deleteAllLogs();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("a freshly made synth's knobs are the instrument's default pages", _ {

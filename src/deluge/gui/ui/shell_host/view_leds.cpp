@@ -5,6 +5,7 @@
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/view_leds.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"

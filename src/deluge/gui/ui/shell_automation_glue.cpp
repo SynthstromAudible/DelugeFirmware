@@ -21,6 +21,8 @@
 #include "gui/ui/shell_automation_glue.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
@@ -65,6 +67,14 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"

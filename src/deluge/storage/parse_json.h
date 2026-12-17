@@ -4,5 +4,5 @@
 #include "serialization/parse_json.h"
 
 namespace deluge::storage {
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 } // namespace deluge::storage

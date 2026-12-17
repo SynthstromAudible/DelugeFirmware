@@ -33,6 +33,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
+#include "storage/load/song_loader.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
@@ -92,6 +93,31 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/track_audition.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
+#include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -102,6 +128,7 @@
 #include <variant>
 
 #include "cppspec.hpp"
+#include <vector>
 
 using namespace deluge;
 

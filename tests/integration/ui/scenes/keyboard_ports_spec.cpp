@@ -10,7 +10,9 @@
 #include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_notes.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -29,7 +31,18 @@
 #include <optional>
 
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "music/key.h"
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/track_kind.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_notes.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace spec = deluge::ui::scenes::spec;
 namespace host = deluge::gui::shell_host;

@@ -25,7 +25,7 @@ namespace ip = deluge::instruments::classic::param;
 
 namespace {
 Value element(std::string_view xml, std::string_view name) {
-	return *deluge::serialization::parseXml(xml)->find(name);
+	return *deluge::serialization::parse_xml(xml)->find(name);
 }
 
 /// The target of mod button @p button's knob @p knob in @p controls; none when it has no entry.
@@ -87,7 +87,7 @@ describe controls("a sound's mod knobs as model records", ${
 		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(
 		        deluge::instruments::classic::PatchSource::LfoGlobal1, ip::kArpRate))});
 
-		Value again = Value::makeMap();
+		Value again = Value::make_map();
 		encode_controls(controls, deluge::instruments::classic::kNaming, again);
 		const auto reread = decode_controls(again, deluge::instruments::classic::kNaming);
 		expect(reread.size()).to_equal(controls.size());
@@ -101,7 +101,7 @@ describe controls("a sound's mod knobs as model records", ${
 			<modKnob controlsParam="pitch" patchAmountFromSource="lfo1" patchAmountFromSecondSource="envelope2" />
 			</modKnobs></sound>)", "sound");
 		auto controls = decode_controls(sound, deluge::instruments::classic::kNaming);
-		Value again = Value::makeMap();
+		Value again = Value::make_map();
 		encode_controls(controls, deluge::instruments::classic::kNaming, again);
 		const auto reread = decode_controls(again, deluge::instruments::classic::kNaming);
 		expect(reread.size()).to_equal(controls.size());

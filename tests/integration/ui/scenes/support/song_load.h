@@ -16,6 +16,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <cstddef>
 #include <optional>
@@ -67,7 +68,7 @@ inline SoundInstrument* first_synth(Song& song) {
 /// @param song The song.
 /// @return The saved text.
 inline std::string saved_json(Song& song) {
-	currentSong = &song;
+	deluge::test::make_current(&song);
 	song.setCurrentClip(nullptr);
 	std::vector<char> buffer(std::size_t{1} << 20);
 	const long length = deluge::scenarios::driver::saveSongCapture(song, buffer.data(), buffer.size());

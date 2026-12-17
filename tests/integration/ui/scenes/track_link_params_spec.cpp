@@ -285,8 +285,8 @@ describe track_link_params("Track Link (params)", ${
 		const Transport saved;
 		const auto owner = deluge::model::owner_of(*loaded.synth);
 		using deluge::serialization::Value;
-		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::makeNumber(0));
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(1));
+		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
 		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		const int64_t before = offset_of(song, rate);
@@ -294,7 +294,7 @@ describe track_link_params("Track Link (params)", ${
 		expect(song.project.baselines.param(loaded.owner, ip::kStutterRate)).to_equal(baseline);
 		expect(offset_of(song, rate)).not_().to_equal(before);
 		expect(deluge::bridge::stutterAt(song, rate, false)).to_be_true();
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(0));
 		end_step();
 		expect(turn(rate, 0x08000000)).to_be_true();
 		expect(song.project.baselines.param(loaded.owner, ip::kStutterRate)).not_().to_equal(baseline);

@@ -25,7 +25,9 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace deluge::project {
@@ -74,6 +76,28 @@ struct InstrumentCodec {
 	/// The lanes of the cable depths a `patchCables` node (its first argument) holds, their automation read up to the
 	/// bound in ticks (its second); a cable whose depth has no id has none.
 	std::vector<DocCableDepth> (*decode_cable_depths)(const serialization::Value& patchCables, int32_t up_to) = nullptr;
+	/// The cables a `patchCables` node (its first argument) holds, as a set's cable list keeps them: each by the id
+	/// cable_of_depth gives its depth, and its polarity, their amounts read up to the bound in ticks (its second) to
+	/// judge which hold something.
+	std::vector<DocCable> (*decode_cable_list)(const serialization::Value& patch_cables, int32_t up_to) = nullptr;
+	/// The depth of the cable a set's cable list names by its argument (CableDepthOf); unset, the list names it by its
+	/// depth.
+	plugin::ParamId (*depth_of_cable)(plugin::ParamId cable) = nullptr;
+	/// The id a set's cable list names the cable of a depth (its argument) by: the inverse of depth_of_cable.
+	plugin::ParamId (*cable_of_depth)(plugin::ParamId depth) = nullptr;
+	/// A route's key in a baseline table: its destination, then its sources from the destination outward, joined by
+	/// `.`; empty for a depth that is no route.
+	std::string (*route_key)(plugin::ParamId depth) = nullptr;
+	/// The depth the route key (its argument) names, or nullopt.
+	std::optional<plugin::ParamId> (*route_of_key)(std::string_view key) = nullptr;
+	/// The `patchCables` array a layered element holds for a set's cables: each cable's depth id, polarity and depth
+	/// lane as written, in step (classic::encode_cable_list); empty for no cables.
+	serialization::Value (*encode_cable_list)(std::span<const plugin::ParamId> depths,
+	                                          std::span<const uint8_t> polarities,
+	                                          std::span<const serialization::Value> amounts) = nullptr;
+	/// Whether a target (a param or a cable depth) is live in the configuration the state holds: a save writes only the
+	/// live ones. Unset, every target is.
+	bool (*target_is_live)(const plugin::StateHandle& state, plugin::ParamId target) = nullptr;
 };
 
 /// @brief Which slot a setting names: a synth track's, by its output's id, or a sound kit row's, by its drum's id.

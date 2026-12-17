@@ -18,6 +18,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/slice_core.h"
+#include "model/instrument/slice_core.h"
 
 #include "mock_slicer_env.h"
 

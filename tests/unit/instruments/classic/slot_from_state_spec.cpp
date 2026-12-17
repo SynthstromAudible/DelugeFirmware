@@ -30,7 +30,7 @@ std::vector<std::string> keys(const Value& map) {
 // clang-format off
 describe slot_from_state("a slot rebuilt from a state", ${
 	it("replaces the instrument's keys and keeps every other entry in place", _ {
-		const Value slot = *deluge::serialization::parseXml(R"(<sound polyphonic="mono" lpfMode="24dB"
+		const Value slot = *deluge::serialization::parse_xml(R"(<sound polyphonic="mono" lpfMode="24dB"
 			mode="subtractive"><defaultParams volume="0x00000000" /><unison num="1" detune="8" spread="0" />
 			<arpeggiator mode="off" /></sound>)")->find("sound");
 		SoundState state;
@@ -50,7 +50,7 @@ describe slot_from_state("a slot rebuilt from a state", ${
 	});
 
 	it("drops an instrument key the state no longer writes, and appends one it now does", _ {
-		const Value slot = *deluge::serialization::parseXml(R"(<sound mode="fm" transpose="3">
+		const Value slot = *deluge::serialization::parse_xml(R"(<sound mode="fm" transpose="3">
 			<modulator1 transpose="0" /><modulator2 transpose="0" /></sound>)")->find("sound");
 		SoundState state; // subtractive, transpose 0: no modulators, no transpose
 		const Value rebuilt = with_state(slot, state, kContext);
@@ -60,7 +60,7 @@ describe slot_from_state("a slot rebuilt from a state", ${
 	});
 
 	it("drops a factory preset's compressor tag, so a re-decode reads the sidechain it holds", _ {
-		const Value slot = *deluge::serialization::parseXml(
+		const Value slot = *deluge::serialization::parse_xml(
 		                        R"(<sound mode="subtractive"><compressor attack="11" release="22" /></sound>)")
 		                        ->find("sound");
 		SoundState state;
@@ -75,7 +75,7 @@ describe slot_from_state("a slot rebuilt from a state", ${
 	it("leaves the encoding's keys equal to a fresh encode", _ {
 		SoundState state;
 		deluge::test::set(state, "unison/detune", "12");
-		const Value rebuilt = with_state(Value::makeMap(), state, kContext);
+		const Value rebuilt = with_state(Value::make_map(), state, kContext);
 		expect(deluge::serialization::first_difference(rebuilt, encode(state, kContext))).to_equal(std::string{});
 	});
 });

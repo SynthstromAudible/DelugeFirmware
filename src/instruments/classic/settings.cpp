@@ -455,7 +455,7 @@ constexpr std::array kRows{
 using Answer = std::optional<serialization::Value>;
 
 Answer number(int64_t n) {
-	return serialization::Value::makeNumber(n);
+	return serialization::Value::make_integer(n);
 }
 
 Answer flag(bool on) {
@@ -463,7 +463,7 @@ Answer flag(bool on) {
 }
 
 Answer word(std::string_view text) {
-	return serialization::Value::makeScalar(std::string(text));
+	return serialization::Value::make_text(std::string(text));
 }
 
 /// A retrigger phase as a file writes it: the 32-bit phase as a signed integer.
@@ -500,7 +500,8 @@ std::optional<serialization::Value> canonical_setting(std::string_view path, con
 		return std::nullopt;
 	}
 	if (plugin::find_setting(kSettings, path)->kind == Integer) {
-		return serialization::Value::makeNumber(*plugin::whole_number(*serialization::text_of(&value)));
+		const auto whole = plugin::whole_number(*serialization::text_of(&value));
+		return whole ? std::optional{serialization::Value::make_integer(*whole)} : std::nullopt;
 	}
 	return value;
 }

@@ -9,11 +9,11 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/preset_acquirer.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/preset_acquirer.h"
 #include "storage/storage_manager.h"
 
 #include <cstdint>

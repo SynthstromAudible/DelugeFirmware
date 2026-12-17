@@ -8,7 +8,7 @@
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
@@ -22,7 +22,9 @@
 #include <vector>
 
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
 #include "support/spec_main.h"
+#include <cstdint>
 
 namespace {
 

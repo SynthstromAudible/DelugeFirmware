@@ -21,10 +21,13 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/browser_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/slice_core.h"
 #include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/display/display.h"
+#include "model/instrument/slice_core.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -37,6 +40,8 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include <cstdint>
 #include <optional>
 #include <string>

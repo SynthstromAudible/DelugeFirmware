@@ -67,4 +67,9 @@ void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCab
 [[nodiscard]] std::vector<deluge::project::DocCableDepth>
 decodeCableDepths(const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos);
 
+/// @brief The cables @p patchCables holds as a load keeps them (as loadCables appends them), each by its depth id and
+/// polarity: the model's cable list of a decoded set.
+[[nodiscard]] std::vector<deluge::project::DocCable> decodeCableList(const deluge::serialization::Value& patchCables,
+                                                                     int32_t readAutomationUpToPos);
+
 } // namespace deluge::bridge

@@ -2,6 +2,7 @@
 /// @brief A step holds the owner records its edits replace, as pairs of versions, and undoes them part by part.
 
 #include "definitions_cxx.hpp"
+#include "effects/plugin.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
@@ -14,6 +15,7 @@
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
@@ -361,6 +363,32 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		const deluge::effects::EffectStates& held = deluge::instruments::classic::sound_effects(sound.state());
 		expect(static_cast<const void*>(&sound.effects())).to_equal(static_cast<const void*>(&held));
 		expect(sound.effects().delay.ping_pong).to_equal(ping_pong);
+	});
+
+	it("a chain write behind a step's held record rebinds the effects", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const std::optional<deluge::model::EffectsOwner> owner = f.output->effectsOwner();
+		expect(owner.has_value()).to_equal(true);
+		if (!owner) {
+			return;
+		}
+		expect(owner->view->bound()).not_().to_be_null();
+		Rename rename{{{*f.output->id(), "renamed"}}};
+		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE); // the step holds the output's record
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit}; // as the view's edit writes
+			deluge::model::setChainView(*owner, deluge::effects::ModFxParam::Feedback,
+			                            deluge::effects::FilterType::Hpf);
+		}
+		const deluge::project::FxChain* live = owner->view->bound();
+		expect(live).not_().to_be_null();
+		if (live == nullptr) {
+			return;
+		}
+		expect(static_cast<const void*>(&owner->effects()))
+		    .to_equal(static_cast<const void*>(live->effects.as<deluge::effects::DelugeEffects>()));
 	});
 
 	it("a restore that leaves the instrument part keeps the binding", _ {

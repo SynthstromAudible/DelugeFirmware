@@ -44,6 +44,7 @@
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 #include "support/sound_fixtures.h"
 
 #include <cstdio>
@@ -89,7 +90,7 @@ void report(Io io, const char* point, SoundInstrument& synth) {
 
 int source_memory_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline paramManager;
 	Instrument* instrument = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	if (instrument == nullptr) {
@@ -112,11 +113,11 @@ int source_memory_main(int /*argc*/, char** /*argv*/, Io io) {
 		return 0;
 	}
 	deluge::edits::Context ctx{*song, song->project};
-	deluge::edits::SetEngineSetting away{*address, "osc1/type", Value::makeScalar("saw")};
+	deluge::edits::SetEngineSetting away{*address, "osc1/type", Value::make_text("saw")};
 	(void)deluge::edits::apply(ctx, away);
 	synth.loadAllAudioFiles(true);
 	report(io, "away", synth);
-	deluge::edits::SetEngineSetting back{*address, "osc1/type", Value::makeScalar("sample")};
+	deluge::edits::SetEngineSetting back{*address, "osc1/type", Value::make_text("sample")};
 	(void)deluge::edits::apply(ctx, back);
 	synth.loadAllAudioFiles(true);
 	report(io, "back", synth);

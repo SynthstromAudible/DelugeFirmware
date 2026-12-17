@@ -2133,7 +2133,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 						// The clip's setting: its record, projected onto the set
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRangeMPE",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_FINGER_LEVEL]));
 					}
 				}
 
@@ -2156,7 +2156,7 @@ probablyApplyBendRangeMain:
 					    && !expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 						deluge::edits::clipValueSettingFor(
 						    *this, "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRanges[BEND_RANGE_MAIN]));
+						    deluge::serialization::Value::make_integer(newBendRanges[BEND_RANGE_MAIN]));
 					}
 				}
 			}
@@ -3126,19 +3126,19 @@ loadInstrument:
 		}
 
 		else if (!strcmp(tagName, "noteRows")) {
-			// Drive NoteRow::readFromTree per row over the tree node. parseXml gives a Map with
-			// repeated "noteRow" keys; parseJson gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
+			// Drive NoteRow::readFromTree per row over the tree node. parse_xml gives a Map with
+			// repeated "noteRow" keys; parse_json gives an Array of {noteRow:{…}} boxes -- handle both. The trailing
 			// reader.exitTag() below skips the streaming noteRows element.
 			int32_t minY = -32768;
 			const deluge::storage::Value* rowsNode = deluge::storage::treeReaderOf(reader).currentValue();
 			if (rowsNode != nullptr) {
-				const bool asArray = rowsNode->isArray();
+				const bool asArray = rowsNode->is_array();
 				const size_t count = asArray ? rowsNode->items().size() : rowsNode->entries().size();
 				for (size_t idx = 0; idx < count; idx++) {
 					const deluge::storage::Value* rowNode;
 					if (asArray) {
 						const deluge::storage::Value& item = rowsNode->items()[idx];
-						rowNode = item.isMap() ? item.find("noteRow") : nullptr;
+						rowNode = item.is_map() ? item.find("noteRow") : nullptr;
 					}
 					else {
 						const auto& [key, value] = rowsNode->entries()[idx];
@@ -3372,7 +3372,7 @@ expressionParam:
 					}
 					else {
 						paramId = stringToInt(contents);
-						if (paramId < kNumRealCCNumbers) {
+						if (paramId >= 0 && paramId < kNumRealCCNumbers) {
 							if (paramId == CC_EXTERNAL_MOD_WHEEL) {
 								// m-m-adams - used to convert CC74 to y-axis, and I don't think that would
 								// ever have been desireable. Now convert mod wheel, as mono y axis outputs as mod wheel
@@ -3415,16 +3415,16 @@ expressionParam:
 						}
 
 						if (expressionParams && !layered) {
-							// If channel pressure, gotta move and scale the values from how they were in the pre-V3.2
-							// firmware
-							if (paramId) {
+							// Channel pressure moves and scales its values from how the pre-V3.2 firmware held them; a
+							// mod wheel moved to expression Y keeps its values
+							if (paramId == Z_PRESSURE) {
 								param->transposeCCValuesToChannelPressureValues(deluge::project::kUnownedFrame,
 								                                                *readTarget);
 							}
 
-							// Or if pitch bend, it'll no longer interpolate, so go place some new nodes. Actually even
-							// without this step, you can only just tell there's any problem.
-							else {
+							// Pitch bend no longer interpolates, so new nodes are placed. Even without this step, you
+							// can only just tell there's any problem.
+							else if (paramId == X_PITCH_BEND) {
 								param->makeInterpolationGoodAgain(
 								    deluge::project::kUnownedFrame, *readTarget, loopLength(),
 								    22); // 22 is picked somewhat arbitrarily - see comment for function itself.

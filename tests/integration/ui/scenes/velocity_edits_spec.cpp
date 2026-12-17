@@ -18,7 +18,9 @@
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
+#include "gui/ui/shell_host/velocity_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
@@ -43,8 +45,15 @@
 
 #include "ui/scenes/services/auditions.h"
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 namespace am = deluge::ui::test::automation;
 namespace ne = deluge::ui::test::note_edit;

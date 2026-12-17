@@ -57,6 +57,8 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/document_format.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
 #include "support/layered_songs.h"

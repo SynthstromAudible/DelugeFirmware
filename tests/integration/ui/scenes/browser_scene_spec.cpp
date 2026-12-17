@@ -1,5 +1,5 @@
 /// @file
-/// @brief `BrowserScene` -- the one scene that stands in for main's `gui/ui/browser/` subclasses the
+/// @brief `BrowserScene` -- the one scene that stands in for main's `storage/browse/` subclasses the
 ///        menu reaches -- driven through a real `Shell` over `uitest::FakeSurfaceSet`,
 ///        against a real card.
 ///
@@ -27,8 +27,10 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "io/file.hpp"
 #include "libdeluge/board.h"
@@ -119,10 +121,28 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
 #include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/views/waveform/peaks.h"
 #include "unit/ui/gfx/support/golden.h"
+#include <expected>
+#include <span>
+#include <utility>
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

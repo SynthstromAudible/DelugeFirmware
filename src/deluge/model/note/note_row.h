@@ -36,6 +36,7 @@
 #include "project/topology/ids.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/rgb.h"
 
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2

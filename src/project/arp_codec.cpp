@@ -47,7 +47,7 @@ std::string path_of(std::string_view attribute) {
 }
 
 Value word(std::span<const std::string_view> words, uint8_t index) {
-	return Value::makeScalar(std::string{index < words.size() ? words[index] : words.front()});
+	return Value::make_text(std::string{index < words.size() ? words[index] : words.front()});
 }
 
 /// The index of @p element's @p attribute among @p words, or nullopt when absent. An unknown word is the first, as the
@@ -78,18 +78,18 @@ Value encode(const ArpRecord& record, std::optional<int32_t> tick_magnitude) {
 }
 
 Value encode_generated(const ArpGenerated& generated) {
-	Value map = Value::makeMap();
+	Value map = Value::make_map();
 	for (std::size_t set = 0; set < kArpLockedSetCount; ++set) {
-		map.set(std::string(kArpLockedKeys[set].last), Value::makeNumber(generated.last_locked[set]));
-		map.set(std::string(kArpLockedKeys[set].values), Value::makeScalar(hex_of(generated.locked[set])));
+		map.set(std::string(kArpLockedKeys[set].last), Value::make_integer(generated.last_locked[set]));
+		map.set(std::string(kArpLockedKeys[set].values), Value::make_text(hex_of(generated.locked[set])));
 	}
-	map.set("notePattern", Value::makeScalar(hex_of(generated.note_pattern)));
+	map.set("notePattern", Value::make_text(hex_of(generated.note_pattern)));
 	return map;
 }
 
 Value encode_settings(const ArpRecord& record, std::optional<int32_t> tick_magnitude) {
-	Value map = Value::makeMap();
-	const auto number = [](int64_t n) { return Value::makeNumber(n); };
+	Value map = Value::make_map();
+	const auto number = [](int64_t n) { return Value::make_integer(n); };
 	const int32_t sync =
 	    tick_magnitude ? plugin::sync_level_to_file(record.sync_level, *tick_magnitude) : int32_t{record.sync_level};
 	map.set("mode", word(plugin::kArpModeWords, record.mode));
@@ -108,17 +108,17 @@ Value encode_settings(const ArpRecord& record, std::optional<int32_t> tick_magni
 }
 
 Value encode_host(const ArpRecord& record) {
-	Value map = Value::makeMap();
+	Value map = Value::make_map();
 	for (std::string_view attribute : kHostOrder) {
 		if (const std::optional<int32_t> value = host_value(record, path_of(attribute))) {
-			map.set(std::string{attribute}, Value::makeNumber(*value));
+			map.set(std::string{attribute}, Value::make_integer(*value));
 		}
 	}
 	return map;
 }
 
 void decode(const Value& arpElement, ArpRecord& record, std::optional<int32_t> tick_magnitude) {
-	if (!arpElement.isMap()) {
+	if (!arpElement.is_map()) {
 		return;
 	}
 	const auto integer = [&](std::string_view attribute) { return serialization::int_of(arpElement.find(attribute)); };

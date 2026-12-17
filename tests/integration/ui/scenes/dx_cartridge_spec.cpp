@@ -28,12 +28,12 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/browser/dx_cartridge_bank.h"
-#include "gui/ui/browser/dx_cartridge_read.h"
 #include "gui/ui/browser_host.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "storage/DX7Cartridge.h"
+#include "storage/browse/dx_cartridge_bank.h"
+#include "storage/browse/dx_cartridge_read.h"
 
 #include "fakes.h"
 #include "support/browser_host_fake.h"

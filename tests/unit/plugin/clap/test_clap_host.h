@@ -223,13 +223,13 @@ struct Recorder {
 		return {.id = PluginId{"test.recorder"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("value", deluge::serialization::Value::makeNumber(state.value));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("value", deluge::serialization::Value::make_integer(state.value));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		out.value = deluge::serialization::int_of(value.find("value")).value_or(out.value);

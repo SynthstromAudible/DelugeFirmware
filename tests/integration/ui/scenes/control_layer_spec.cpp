@@ -209,15 +209,15 @@ describe control_layer("the layer a control edits", ${
 		const Transport saved;
 		const auto owner = deluge::model::owner_of(*loaded.synth);
 		using deluge::serialization::Value;
-		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::makeNumber(0));
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(1));
+		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
 		expect(layer(song, rate)).to_equal(ControlLayer::Baseline);
 		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		expect(layer(song, rate)).to_equal(ControlLayer::ClipValue);
 		expect(layer(song, lpf_of(loaded.owner, loaded.clips[0]))).to_equal(ControlLayer::Baseline);
 		expect(deluge::bridge::stutterAt(song, rate, false)).to_be_true();
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(0));
 		spec::make_current(nullptr);
 	});
 });

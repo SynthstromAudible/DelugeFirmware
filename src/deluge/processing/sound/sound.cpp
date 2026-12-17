@@ -585,7 +585,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		return Error::NONE;
 	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Sound*>(this),
-	                                    deluge::bridge::BaselineHolder::SOUND)) {
+	                                    deluge::bridge::BaselineHolder::Sound)) {
 		return Error::NONE;
 	}
 
@@ -2520,11 +2520,6 @@ Error Sound::createParamManagerForLoading(ParamManagerForTimeline* paramManager)
 	}
 
 	initParams(paramManager);
-
-	paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_SIDECHAIN_SHAPE].setBase(
-	    *paramManager->getUnpatchedParamSet()->docForParam(params::UNPATCHED_SIDECHAIN_SHAPE),
-	    paramManager->getUnpatchedParamSet()->baselineOf(params::UNPATCHED_SIDECHAIN_SHAPE),
-	    2147483647); // Hmm, why this here? Obviously I had some reason...
 	return Error::NONE;
 }
 

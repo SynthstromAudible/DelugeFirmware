@@ -2,6 +2,8 @@
 
 #include "gui/colour/colour.h"
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 #include <utility>

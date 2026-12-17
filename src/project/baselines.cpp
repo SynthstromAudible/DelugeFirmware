@@ -17,7 +17,9 @@
 
 #include "project/baselines.h"
 #include "plugin/types/param.h"
+#include "project/document.h"
 #include "project/lane_write_scope.h"
+#include "project/param_holder.h"
 
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
@@ -29,6 +31,7 @@
 #include "project/topology/ids.h"
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -71,14 +74,17 @@ int32_t Baselines::cc(const OwnerId& owner, uint8_t cc) const {
 	return value == table->ccs.end() ? 0 : value->second;
 }
 
-std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
+namespace {
+
+template <param_holder Holder>
+std::optional<OwnerId> baseline_owner_in(const Holder& song, const OwnerKey& lane_owner) {
 	switch (lane_owner.owner.kind) {
 	case OwnerId::Kind::INSTRUMENT:
 	case OwnerId::Kind::DRUM:
 		return lane_owner.owner;
 	case OwnerId::Kind::CLIP:
 		// An audio, MIDI or CV clip keeps its lanes itself, over its track's baselines
-		if (const std::optional<TrackId> track = song.topology.track_of(ClipId{lane_owner.owner.id})) {
+		if (const std::optional<TrackId> track = song.track_of(ClipId{lane_owner.owner.id})) {
 			return OwnerId::instrument(static_cast<uint32_t>(*track));
 		}
 		return std::nullopt;
@@ -88,6 +94,16 @@ std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_
 		return std::nullopt;
 	}
 	return std::nullopt;
+}
+
+} // namespace
+
+std::optional<OwnerId> baseline_owner_of(const Song& song, const OwnerKey& lane_owner) {
+	return baseline_owner_in(song, lane_owner);
+}
+
+std::optional<OwnerId> baseline_owner_of(const SongDocument& song, const OwnerKey& lane_owner) {
+	return baseline_owner_in(song, lane_owner);
 }
 
 int32_t baseline_of(const Baselines& baselines, const OwnerId& owner, ParamSpace space, plugin::ParamId id) {
@@ -150,10 +166,11 @@ struct OwnerSets {
 };
 
 /// @brief Each owner with baselines and its sets.
-model_map<OwnerId, OwnerSets> owners_of(Song& song) {
+template <param_holder Holder>
+model_map<OwnerId, OwnerSets> owners_of(Holder& song) {
 	model_map<OwnerId, OwnerSets> owners;
 	for (auto& [key, sets] : song.backed_params.by_owner) {
-		const std::optional<OwnerId> owner = baseline_owner_of(song, {.owner = key.owner, .clip_id = key.clip_id});
+		const std::optional<OwnerId> owner = baseline_owner_in(song, {.owner = key.owner, .clip_id = key.clip_id});
 		if (!owner) {
 			continue;
 		}
@@ -166,7 +183,7 @@ model_map<OwnerId, OwnerSets> owners_of(Song& song) {
 	}
 	for (auto& [id, sets] : song.clip_params.by_id) {
 		if (const std::optional<OwnerId> owner =
-		        baseline_owner_of(song, {.owner = OwnerId::clip(id), .clip_id = std::nullopt})) {
+		        baseline_owner_in(song, {.owner = OwnerId::clip(id), .clip_id = std::nullopt})) {
 			owners[*owner].clips.emplace_back(id, &sets);
 		}
 	}
@@ -181,9 +198,10 @@ void rebase(DocAutoParam& lane, int32_t baseline) {
 	lane.clip_offset = add_saturating(lane.clip_offset, -int64_t{baseline});
 }
 
-/// @brief Take into @p out each baseline @p set holds that @p out has none of yet: a param's, a route's (its amount and
-/// polarity) and a CC's, each its lane's value as read (over baseline 0).
-void take_from(const DocParamManager& set, DocBaselines& out, CableDepthOf depth_of) {
+/// @brief Take into @p out the baseline of each param @p set holds a lane of, that @p named (whether the owner has
+/// the param) names and @p out has none of yet: its lane's value as read (over baseline 0).
+void take_params_from(const DocParamManager& set, DocBaselines& out,
+                      const std::predicate<plugin::ParamId> auto& named) {
 	for (const std::optional<DocParamSet>& block : set.engine_params) {
 		if (!block.has_value()) {
 			continue;
@@ -191,9 +209,18 @@ void take_from(const DocParamManager& set, DocBaselines& out, CableDepthOf depth
 		const DocParamSet& params = *block;
 		for (std::size_t i = 0; i < params.params.size(); i++) {
 			const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
-			out.params.try_emplace(id, base_value(0, params.params[i]));
+			if (named(id)) {
+				out.params.try_emplace(id, base_value(0, params.params[i]));
+			}
 		}
 	}
+}
+
+/// @brief Take into @p out each baseline @p set holds that @p out has none of yet: a param's (one @p named names), a
+/// route's (its amount and polarity) and a CC's, each its lane's value as read (over baseline 0).
+void take_from(const DocParamManager& set, DocBaselines& out, CableDepthOf depth_of,
+               const std::predicate<plugin::ParamId> auto& named) {
+	take_params_from(set, out, named);
 	for (const DocCableDepth& depth : set.cable_depths) {
 		// The cable list names a cable by the runtime's word, its depth lanes by the depth id
 		const auto cable = std::ranges::find_if(set.cables, [&](const DocCable& entry) {
@@ -219,17 +246,9 @@ struct RouteTake {
 /// @brief As take_from(), for an owner whose file names its baselines in part (@p take records its tables): a param as
 /// take_from() takes it, a route's amount from @p set where no route table exists, its polarity from @p set where no
 /// table names it (each from the first set holding the route), and a CC from @p set where no CC table exists.
-void take_named_from(const DocParamManager& set, DocBaselines& out, RouteTake& take) {
-	for (const std::optional<DocParamSet>& block : set.engine_params) {
-		if (!block.has_value()) {
-			continue;
-		}
-		const DocParamSet& params = *block;
-		for (std::size_t i = 0; i < params.params.size(); i++) {
-			const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
-			out.params.try_emplace(id, base_value(0, params.params[i]));
-		}
-	}
+void take_named_from(const DocParamManager& set, DocBaselines& out, RouteTake& take,
+                     const std::predicate<plugin::ParamId> auto& named) {
+	take_params_from(set, out, named);
 	for (const DocCableDepth& depth : set.cable_depths) {
 		RouteBaseline& route = out.routes[depth.depth];
 		if (std::ranges::find(take.amounts, depth.depth) == take.amounts.end()) {
@@ -252,7 +271,8 @@ void take_named_from(const DocParamManager& set, DocBaselines& out, RouteTake& t
 	}
 }
 
-/// @brief Make every lane of @p set, read over baseline 0, an offset from its baseline in @p baselines.
+/// @brief Make every lane of @p set, read over baseline 0, an offset from its baseline in @p baselines (a param's
+/// slot its owner lacks stays over 0).
 void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 	for (std::optional<DocParamSet>& block : set.engine_params) {
 		if (!block.has_value()) {
@@ -260,7 +280,10 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 		}
 		DocParamSet& params = *block;
 		for (std::size_t i = 0; i < params.params.size(); i++) {
-			rebase(params.params[i], baselines.params[plugin::ParamId{params.first.value + static_cast<uint32_t>(i)}]);
+			const auto baseline = baselines.params.find(plugin::ParamId{params.first.value + static_cast<uint32_t>(i)});
+			if (baseline != baselines.params.end()) {
+				rebase(params.params[i], baseline->second);
+			}
 		}
 	}
 	for (DocCableDepth& depth : set.cable_depths) {
@@ -271,11 +294,19 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 	}
 }
 
-} // namespace
-
-void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
+template <param_holder Holder>
+void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
+                       ParamNamed names) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (const auto& [owner, sets] : owners_of(song)) {
+		const auto has_param = [&](plugin::ParamId id) {
+			if constexpr (std::same_as<Holder, Song>) {
+				return names == nullptr || names(song, owner, id);
+			}
+			else {
+				return true; // a decode makes a set's slots from its owner's table
+			}
+		};
 		const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(owner);
 		DocBaselines& baselines = *writer;
 		if (const auto tables = named.find(owner); tables != named.end()) {
@@ -290,13 +321,24 @@ void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named,
 			               .depth_of = depth_of,
 			               .amounts = {},
 			               .polarities = routes_named ? tables->second.polarities : std::vector<plugin::ParamId>{}};
-			sets.each([&](const DocParamManager& set) { take_named_from(set, baselines, take); });
+			sets.each([&](const DocParamManager& set) { take_named_from(set, baselines, take, has_param); });
 		}
 		else {
-			sets.each([&](const DocParamManager& set) { take_from(set, baselines, depth_of); });
+			sets.each([&](const DocParamManager& set) { take_from(set, baselines, depth_of, has_param); });
 		}
 		sets.each([&](DocParamManager& set) { rebase_set(set, baselines); });
 	}
+}
+
+} // namespace
+
+void take_baselines(Song& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
+                    ParamNamed names) {
+	take_baselines_in(song, named, depth_of, names);
+}
+
+void take_baselines(SongDocument& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of) {
+	take_baselines_in(song, named, depth_of, nullptr);
 }
 
 namespace {
@@ -361,7 +403,10 @@ bool routes_fit(const Song& song, const Baselines& baselines, const OwnerId& own
 	});
 }
 
-void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) {
+namespace {
+
+template <param_holder Holder>
+void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word_of) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	for (auto& [owner, sets] : owners_of(song)) {
 		sets.each([&](DocParamManager& set) {
@@ -379,7 +424,8 @@ void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) 
 	}
 }
 
-void take_song_baselines(Song& song) {
+template <param_holder Holder>
+void take_song_baselines_in(Holder& song) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(OwnerId::song());
 	DocBaselines& table = *writer;
@@ -397,8 +443,41 @@ void take_song_baselines(Song& song) {
 		}
 	}
 	table = {};
-	take_from(song.master_params, table, nullptr);
+	take_from(song.master_params, table, nullptr, [](plugin::ParamId) { return true; });
 	rebase_set(song.master_params, table);
+}
+
+} // namespace
+
+void pin_lacking_routes(Song& song, CableDepthOf depth_of, CableWordOf word_of) {
+	pin_lacking_routes_in(song, depth_of, word_of);
+}
+
+void pin_lacking_routes(SongDocument& song, CableDepthOf depth_of, CableWordOf word_of) {
+	pin_lacking_routes_in(song, depth_of, word_of);
+}
+
+void take_song_baselines(Song& song) {
+	take_song_baselines_in(song);
+}
+
+void take_song_baselines(SongDocument& song) {
+	take_song_baselines_in(song);
+}
+
+DocParamManager song_param_values(const SongDocument& song) {
+	DocParamManager values = song.master_params;
+	for (std::optional<DocParamSet>& block : values.engine_params) {
+		if (block.has_value()) {
+			DocParamSet& params = *block;
+			for (std::size_t i = 0; i < params.params.size(); ++i) {
+				const plugin::ParamId id{params.first.value + static_cast<uint32_t>(i)};
+				DocAutoParam& lane = params.params[i];
+				lane.clip_offset = add_saturating(lane.clip_offset, int64_t{song.baselines.param(OwnerId::song(), id)});
+			}
+		}
+	}
+	return values;
 }
 
 bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::optional<OwnerId>& owner,

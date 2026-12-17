@@ -99,7 +99,7 @@ std::vector<SlotEntries> encode_chain(const EffectStates& states, Home home, con
 	const EffectPieces pieces = encode_pieces(states, context, compressor_threshold);
 	std::vector<SlotEntries> slots;
 	for (std::string_view effect : chain_effects(home)) {
-		SlotEntries slot{.effect = effect, .entries = serialization::Value::makeMap()};
+		SlotEntries slot{.effect = effect, .entries = serialization::Value::make_map()};
 		for (const serialization::Value* piece : {&pieces.attributes, &pieces.delay, &pieces.tags}) {
 			for (const auto& [key, value] : piece->entries()) {
 				if (effect_of_key(key) == effect) {
@@ -130,7 +130,7 @@ void decode_slot(std::string_view effect, const serialization::Value& entries, E
 ChainView read_view(const serialization::Value& element, ChainView view) {
 	const auto index_of = [](std::span<const std::string_view> words, const serialization::Value* value,
 	                         uint8_t unknown) -> std::optional<uint8_t> {
-		if (value == nullptr || !value->isScalar()) {
+		if (value == nullptr || !value->is_scalar()) {
 			return std::nullopt;
 		}
 		const auto found = std::ranges::find(words, value->str());
@@ -142,10 +142,10 @@ ChainView read_view(const serialization::Value& element, ChainView view) {
 }
 
 serialization::Value view_value(ChainView view) {
-	serialization::Value value = serialization::Value::makeMap();
+	serialization::Value value = serialization::Value::make_map();
 	// An index past the words (only a record no reader wrote) writes the last word.
 	const auto word_of = [](std::span<const std::string_view> words, uint8_t index) {
-		return serialization::Value::makeScalar(std::string{words[std::min<size_t>(index, words.size() - 1)]});
+		return serialization::Value::make_text(std::string{words[std::min<size_t>(index, words.size() - 1)]});
 	};
 	value.set(std::string{kViewKeys[0]}, word_of(kModFxParamWords, view.mod_fx_param));
 	value.set(std::string{kViewKeys[1]}, word_of(kFilterTypeWords, view.filter_type));

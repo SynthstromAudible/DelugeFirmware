@@ -4,8 +4,8 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_frames.h"
-#include "gui/ui/shell_host/shell_host.h"
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_sidebar.h"

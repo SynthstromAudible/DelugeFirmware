@@ -17,7 +17,9 @@
 
 #include "gui/waveform/waveform_renderer.h"
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
+#include "io/debug/log.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
@@ -26,6 +28,8 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
 #include <algorithm>
 #include <cstdint>

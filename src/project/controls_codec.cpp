@@ -60,12 +60,12 @@ std::vector<ControllerMapping> decode_controls(const Value& element, const delug
 			}
 		}
 	}
-	const Value* modKnobs = element.isMap() ? element.find("modKnobs") : nullptr;
+	const Value* modKnobs = element.is_map() ? element.find("modKnobs") : nullptr;
 	if (modKnobs != nullptr) {
 		std::size_t place = 0;
 		for (const Value* knob : serialization::elements_named(*modKnobs, "modKnob")) {
 			const std::size_t at = place++;
-			if (at >= targets.size() || !knob->isMap()) {
+			if (at >= targets.size() || !knob->is_map()) {
 				continue;
 			}
 			const deluge::plugin::ParamRef ref = ref_in(*knob);
@@ -95,22 +95,22 @@ std::vector<ControllerMapping> decode_controls(const Value& element, const delug
 
 void encode_controls(const std::vector<ControllerMapping>& controls, const deluge::plugin::ParamNaming& naming,
                      Value& element) {
-	Value modKnobs = Value::makeArray();
+	Value modKnobs = Value::make_array();
 	for (const ControllerMapping& mapping : controls) {
-		Value knob = Value::makeMap();
+		Value knob = Value::make_map();
 		// A mod knob's place is its position in the list: knobs before it that the model holds no target for
 		// are written empty, which a reader passes over.
 		const ModKnobControl& place = mapping.control;
 		const size_t at = static_cast<size_t>(place.button) * 2 + place.knob;
 		while (modKnobs.items().size() < at) {
-			Value empty = Value::makeMap();
-			empty.set("modKnob", Value::makeMap());
+			Value empty = Value::make_map();
+			empty.set("modKnob", Value::make_map());
 			modKnobs.append(std::move(empty));
 		}
 		set_ref(knob, mapping.target.space == ParamSpace::ARP
 		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(mapping.target.id).info.file_name}
 		                  : naming.ref_of(mapping.target.id));
-		Value box = Value::makeMap();
+		Value box = Value::make_map();
 		box.set("modKnob", std::move(knob));
 		modKnobs.append(std::move(box));
 	}

@@ -41,14 +41,13 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
@@ -67,6 +66,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "storage/load/randomize_drums.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -75,6 +75,15 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

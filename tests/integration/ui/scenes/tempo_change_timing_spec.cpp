@@ -16,6 +16,7 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -39,7 +40,7 @@ describe tempo_change_timing_spec_body("Song::setTimePerTimerTick while the inte
 	it("a next tick overdue by 100 samples, slowed to half the tempo, saturates to one sample behind the timer", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		expect(fixture.song).not_().to_be_null();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
 		const uint64_t tempo_before = fixture.song->project.transport.samples_per_timer_tick_big;
 

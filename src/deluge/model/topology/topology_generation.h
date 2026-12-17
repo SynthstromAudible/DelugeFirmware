@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <source_location>
 
 namespace deluge::model {
 
@@ -27,9 +28,24 @@ namespace detail {
 inline std::atomic<uint32_t> topology_generation{0};
 } // namespace detail
 
+#ifdef DELUGE_HOST
+namespace detail {
+/// Where the newest change was noted, so the shadow check can name the site a snapshot fell behind.
+inline std::atomic<const char*> last_change_file{nullptr};
+inline std::atomic<uint32_t> last_change_line{0};
+} // namespace detail
+#endif
+
 /// @brief [task] [audio] Notes that a list the topology mirrors has changed. Safe from either tier.
-inline void note_topology_change() noexcept {
+/// @param where The noting site (host builds keep it for the shadow check).
+inline void note_topology_change(std::source_location where = std::source_location::current()) noexcept {
 	detail::topology_generation.fetch_add(1, std::memory_order_acq_rel);
+#ifdef DELUGE_HOST
+	detail::last_change_file.store(where.file_name(), std::memory_order_relaxed);
+	detail::last_change_line.store(where.line(), std::memory_order_relaxed);
+#else
+	(void)where;
+#endif
 }
 
 /// @brief [task] [audio] The generation of noted changes so far.

@@ -38,9 +38,9 @@ inline constexpr std::array kMacroFields{
 } // namespace arrangement_detail
 
 inline constexpr sch::RecordDesc kSectionDesc =
-    sch::open_record<&Section::extras>("section", arrangement_detail::kSectionFields);
+    sch::open_record<&Section::extras, arrangement_detail::kSectionFields>("section");
 inline constexpr sch::RecordDesc kSessionMacroDesc =
-    sch::open_record<&SessionMacro::extras>("sessionMacro", arrangement_detail::kMacroFields);
+    sch::open_record<&SessionMacro::extras, arrangement_detail::kMacroFields>("sessionMacro");
 
 namespace arrangement_detail {
 
@@ -55,7 +55,7 @@ inline constexpr std::array kArrangementFields{
 } // namespace arrangement_detail
 
 inline constexpr sch::RecordDesc kArrangementDesc =
-    sch::open_record<&Arrangement::extras>("arrangement", arrangement_detail::kArrangementFields);
+    sch::open_record<&Arrangement::extras, arrangement_detail::kArrangementFields>("arrangement");
 inline constexpr sch::Schema<Arrangement> kArrangementSchema{&kArrangementDesc};
 
 } // namespace deluge::project::schema

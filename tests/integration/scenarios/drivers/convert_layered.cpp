@@ -19,6 +19,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -57,7 +58,7 @@ Error convert(std::string_view text, deluge::storage::DocumentFormat format, std
 	if (error != Error::NONE) {
 		return error;
 	}
-	currentSong = song; // the clip the song opens on stays: the save names it as the file did
+	deluge::test::make_current(song); // the clip the song opens on stays: the save names it as the file did
 
 	out.resize(kCapacity);
 	const long saved = deluge::scenarios::driver::saveSongCapture(*song, out.data(), kCapacity);

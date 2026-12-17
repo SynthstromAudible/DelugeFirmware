@@ -30,6 +30,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -110,7 +111,7 @@ long load_then_save(char* xml, size_t xmlLen, deluge::storage::DocumentFormat fo
 	if (e != Error::NONE) {
 		return -1;
 	}
-	currentSong = song; // load complete; some deep write paths consult the global
+	deluge::test::make_current(song); // load complete; some deep write paths consult the global
 
 	// Every set the read held for a clip was taken by that clip once the load is done.
 	int32_t held = 0;

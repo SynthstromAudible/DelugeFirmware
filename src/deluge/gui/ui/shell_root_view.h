@@ -27,7 +27,7 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
@@ -51,11 +51,16 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::gui::ui {

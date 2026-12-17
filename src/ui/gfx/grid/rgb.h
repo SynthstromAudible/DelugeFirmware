@@ -8,8 +8,8 @@
 #include <type_traits>
 
 // NB: these live in a *named* nested namespace, not an anonymous one, and every use below is
-// qualified. `gui/colour/colour.h` (the façade `RGB`/palette live behind) is included from
-// `util/functions.h` itself, which is included practically everywhere -- so an anonymous-namespace
+// qualified. This header shares translation units with `util/functions.h`, which is included
+// practically everywhere -- so an anonymous-namespace
 // copy of a name that also exists at global scope (`rshift_round`) would be visible
 // unqualified in the same translation unit as the original, and every unqualified call site in
 // `util/functions.h` (etc.) would become an ambiguous overload/reference. Qualifying every call

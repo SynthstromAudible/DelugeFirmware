@@ -77,26 +77,26 @@ struct Panel {
 /// The test plugin: its state is one number, `{"v": n}` in the node's entries; a node without `v` is one it cannot
 /// read.
 inline void write_test_plugin(const void* member, Writer& out, const WalkContext& /*context*/) {
-	Value entries = Value::makeMap();
-	entries.set("v", Value::makeNumber(*static_cast<const int32_t*>(member)));
+	Value entries = Value::make_map();
+	entries.set("v", Value::make_integer(*static_cast<const int32_t*>(member)));
 	write_plugin_node(out, 1, 0, entries);
 }
 inline PluginRead read_test_plugin(void* member, const Value& node, WalkContext& /*context*/) {
 	auto& state = *static_cast<int32_t*>(member);
 	if (is_null(node)) {
 		state = 0;
-		return PluginRead::DECODED;
+		return PluginRead::Decoded;
 	}
 	const std::optional<PluginNode> parsed = read_plugin_node(node);
 	if (!parsed) {
-		return PluginRead::BAD;
+		return PluginRead::Bad;
 	}
 	const std::optional<int32_t> v = int_of(parsed->entries->find("v"));
 	if (!v) {
-		return PluginRead::KEEP;
+		return PluginRead::Keep;
 	}
 	state = *v;
-	return PluginRead::DECODED;
+	return PluginRead::Decoded;
 }
 /// The test plugin holds a state of its own when its number is not 0.
 inline bool test_plugin_has_state(const void* member) {
@@ -109,22 +109,22 @@ inline constexpr PluginOps kTestPlugin{.name = "test.plugin",
                                        .read = &read_test_plugin};
 
 inline constexpr std::array kKnobFields{scalar<&Knob::number>("number"), scalar<&Knob::label>("label")};
-inline constexpr RecordDesc kKnobDesc = open_record<&Knob::extras>("knob", kKnobFields);
+inline constexpr RecordDesc kKnobDesc = open_record<&Knob::extras, kKnobFields>("knob");
 
 inline constexpr std::array kPointFields{scalar<&Point::x>("x"), scalar<&Point::y>("y")};
-inline constexpr RecordDesc kPointDesc = closed_record("point", kPointFields);
+inline constexpr RecordDesc kPointDesc = closed_record<kPointFields>("point");
 
 inline constexpr std::array kCircleFields{scalar<&Circle::radius>("radius")};
-inline constexpr RecordDesc kCircleDesc = closed_record("circle", kCircleFields);
+inline constexpr RecordDesc kCircleDesc = closed_record<kCircleFields>("circle");
 inline constexpr std::array kSquareFields{scalar<&Square::side>("side")};
-inline constexpr RecordDesc kSquareDesc = closed_record("square", kSquareFields);
+inline constexpr RecordDesc kSquareDesc = closed_record<kSquareFields>("square");
 inline constexpr std::array kFigureAlternatives{Alternative{"circle", &kCircleDesc},
                                                 Alternative{"square", &kSquareDesc}};
 inline constexpr VariantDesc kFigureDesc = variant_of<Figure>(kFigureAlternatives);
 
 using Label = std::pair<uint8_t, std::string>;
 inline constexpr std::array kLabelFields{scalar<&Label::first>("cc"), scalar<&Label::second>("label")};
-inline constexpr RecordDesc kLabelDesc = closed_record("label", kLabelFields);
+inline constexpr RecordDesc kLabelDesc = closed_record<kLabelFields>("label");
 
 inline constexpr FieldDesc kOffsetValue = value_scalar<int32_t>();
 inline constexpr FieldDesc kKnobValue = value_record(kKnobDesc);
@@ -152,7 +152,7 @@ inline constexpr std::array kPanelFields{
     optional<&Panel::spare_plugin>("sparePlugin", kPluginValue),
 };
 static_assert(keys_unique(kPanelFields));
-inline constexpr RecordDesc kPanelDesc = open_record<&Panel::extras>("panel", kPanelFields);
+inline constexpr RecordDesc kPanelDesc = open_record<&Panel::extras, kPanelFields>("panel");
 inline constexpr Schema<Panel> kPanelSchema{&kPanelDesc};
 
 /// A panel with every field away from its default.

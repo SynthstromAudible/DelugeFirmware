@@ -22,9 +22,9 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/rgb.h"
 #include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
+#include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>
 

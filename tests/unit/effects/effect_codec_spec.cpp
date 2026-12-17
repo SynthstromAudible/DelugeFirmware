@@ -62,7 +62,7 @@ describe effect_codec("an owner element's effect entries", ${
 		expect(read.stutter.use_song_stutter).to_be_false();
 	});
 	it("reads an older stutter tag as using the song's", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound><stutter quantized="1" reverse="0" pingPong="0"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound><stutter quantized="1" reverse="0" pingPong="0"/></sound>)");
 		EffectStates read = busy();
 		read.stutter.use_song_stutter = false;
 		decode(*doc->find("sound"), read, kAtOne);
@@ -71,21 +71,21 @@ describe effect_codec("an owner element's effect entries", ${
 	it("reads a clipping amount past the saturation's range as its highest, and a negative one as off", _ {
 		for (const auto& [text, expected] : {std::pair{"15", 15}, std::pair{"16", 15}, std::pair{"255", 15},
 		                                     std::pair{"4000", 15}, std::pair{"-3", 0}}) {
-			auto doc = deluge::serialization::parseXml(std::string{R"(<sound clippingAmount=")"} + text + R"("/>)");
+			auto doc = deluge::serialization::parse_xml(std::string{R"(<sound clippingAmount=")"} + text + R"("/>)");
 			EffectStates read;
 			decode(*doc->find("sound"), read, kAtOne);
 			expect(static_cast<int>(read.saturation.clipping_amount)).to_equal(expected);
 		}
 	});
 	it("reads a factory preset's compressor tag as the sidechain", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound><compressor attack="11" release="22" syncLevel="0"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound><compressor attack="11" release="22" syncLevel="0"/></sound>)");
 		EffectStates read;
 		decode(*doc->find("sound"), read, kAtOne);
 		expect(read.sidechain.attack).to_equal(11);
 		expect(read.sidechain.release).to_equal(22);
 	});
 	it("sets a delay's sync to none and even before reading a delay tag, as the runtime reader does", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound><delay pingPong="0" feedback="5"/></sound>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound><delay pingPong="0" feedback="5"/></sound>)");
 		EffectStates read = busy();
 		decode(*doc->find("sound"), read, kAtOne);
 		expect(read.delay.sync_level).to_equal(deluge::plugin::SyncLevel::None);
@@ -94,20 +94,20 @@ describe effect_codec("an owner element's effect entries", ${
 	});
 	it("reads a delay's type from a file that saves only whether it is analog", _ {
 		EffectStates read;
-		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="1"/></sound>)")->find("sound"), read, kAtOne);
+		decode(*deluge::serialization::parse_xml(R"(<sound><delay analog="1"/></sound>)")->find("sound"), read, kAtOne);
 		expect(read.delay.type).to_equal(DelayType::Analog);
-		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="0"/></sound>)")->find("sound"), read, kAtOne);
+		decode(*deluge::serialization::parse_xml(R"(<sound><delay analog="0"/></sound>)")->find("sound"), read, kAtOne);
 		expect(read.delay.type).to_equal(DelayType::Digital);
 		read.delay.type = DelayType::Off;
-		decode(*deluge::serialization::parseXml(R"(<sound><delay pingPong="0"/></sound>)")->find("sound"), read, kAtOne);
+		decode(*deluge::serialization::parse_xml(R"(<sound><delay pingPong="0"/></sound>)")->find("sound"), read, kAtOne);
 		expect(read.delay.type).to_equal(DelayType::Digital);
 	});
 	it("reads a saved delay type ahead of an analog flag", _ {
 		EffectStates read;
-		decode(*deluge::serialization::parseXml(R"(<sound><delay type="off" analog="1"/></sound>)")->find("sound"), read,
+		decode(*deluge::serialization::parse_xml(R"(<sound><delay type="off" analog="1"/></sound>)")->find("sound"), read,
 		       kAtOne);
 		expect(read.delay.type).to_equal(DelayType::Off);
-		decode(*deluge::serialization::parseXml(R"(<sound><delay analog="0" type="analog"/></sound>)")->find("sound"),
+		decode(*deluge::serialization::parse_xml(R"(<sound><delay analog="0" type="analog"/></sound>)")->find("sound"),
 		       read, kAtOne);
 		expect(read.delay.type).to_equal(DelayType::Analog);
 	});
@@ -118,13 +118,13 @@ describe effect_codec("an owner element's effect entries", ${
 	});
 	it("tells whether an element saves its delay's type", _ {
 		expect(saves_delay_type(encode(busy(), kAtOne))).to_be_true();
-		expect(saves_delay_type(*deluge::serialization::parseXml(R"(<sound><delay analog="1"/></sound>)")->find("sound")))
+		expect(saves_delay_type(*deluge::serialization::parse_xml(R"(<sound><delay analog="1"/></sound>)")->find("sound")))
 		    .to_be_false();
-		expect(saves_delay_type(*deluge::serialization::parseXml(R"(<sound lpfMode="12dB"/>)")->find("sound")))
+		expect(saves_delay_type(*deluge::serialization::parse_xml(R"(<sound lpfMode="12dB"/>)")->find("sound")))
 		    .to_be_false();
 	});
 	it("keeps what an element does not name", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound lpfMode="12dB"/>)");
+		auto doc = deluge::serialization::parse_xml(R"(<sound lpfMode="12dB"/>)");
 		EffectStates read = busy();
 		decode(*doc->find("sound"), read, kAtOne);
 		expect(read.filter.lpf_mode).to_equal(LpfMode::Transistor12dB);

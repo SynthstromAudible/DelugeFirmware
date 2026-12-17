@@ -42,6 +42,9 @@
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
+#include "model/mod_controllable/filters/filter_config.h"
+#include "support/current_song.h"
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -92,7 +95,7 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }
@@ -119,7 +122,8 @@ std::vector<HostOwner> hostOwners(Song& song) {
 
 void fail(const HostOwner& owner, std::string_view path, const Value& value, const std::string& why) {
 	std::fprintf(io.err, "HOST-EFFECTS-FAIL %s %s %.*s %s: %s\n", songName, owner.name.c_str(),
-	             static_cast<int>(path.size()), path.data(), value.isScalar() ? value.str().c_str() : "?", why.c_str());
+	             static_cast<int>(path.size()), path.data(), value.is_scalar() ? value.str().c_str() : "?",
+	             why.c_str());
 	failed++;
 }
 
@@ -141,20 +145,20 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 	std::vector<Value> values;
 	switch (row.kind) {
 	case Kind::Integer:
-		values.push_back(Value::makeNumber(row.min));
-		values.push_back(Value::makeNumber(row.max));
+		values.push_back(Value::make_integer(row.min));
+		values.push_back(Value::make_integer(row.max));
 		if (current) {
 			values.push_back(*current);
 		}
 		break;
 	case Kind::Choice:
 		for (std::string_view name : row.choices) {
-			values.push_back(Value::makeScalar(std::string(name)));
+			values.push_back(Value::make_text(std::string(name)));
 		}
 		break;
 	case Kind::Bool:
-		values.push_back(Value::makeNumber(0));
-		values.push_back(Value::makeNumber(1));
+		values.push_back(Value::make_integer(0));
+		values.push_back(Value::make_integer(1));
 		break;
 	case Kind::Structured:
 	case Kind::Text:
@@ -167,7 +171,7 @@ std::vector<Value> legalValues(const deluge::plugin::SettingInfo& row, const std
 void settingLegs(Song& song, const HostOwner& owner) {
 	std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, song);
 	if (!runtime) {
-		fail(owner, "-", Value::makeScalar("-"), "no owner at its address");
+		fail(owner, "-", Value::make_text("-"), "no owner at its address");
 		return;
 	}
 	for (const deluge::plugin::SettingInfo& row : deluge::effects::kEffectSettings) {
@@ -217,8 +221,8 @@ void magnitudeLeg(Song& song, const std::vector<HostOwner>& owners) {
 	for (const HostOwner& owner : kitAndMaster(owners)) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, song);
 		const deluge::effects::EffectStates before = runtime->effects();
-		const Value level = Value::makeNumber(static_cast<int32_t>(before.delay.sync_level));
-		const Value sidechain = Value::makeNumber(static_cast<int32_t>(before.sidechain.sync_level));
+		const Value level = Value::make_integer(static_cast<int32_t>(before.delay.sync_level));
+		const Value sidechain = Value::make_integer(static_cast<int32_t>(before.sidechain.sync_level));
 		const Value mode = *deluge::effects::effect_setting_value(before, "lpfMode");
 		if (setEffect(song, owner, "delay/syncLevel", level) != Error::NONE
 		    || setEffect(song, owner, "sidechain/syncLevel", sidechain) != Error::NONE
@@ -267,9 +271,9 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	const std::vector<HostOwner> edited = kitAndMaster(owners);
 	constexpr int32_t kAttack = 0x23456789;
 	for (const HostOwner& owner : edited) {
-		if (setEffect(song, owner, "lpfMode", Value::makeScalar("SVF_Notch")) != Error::NONE
-		    || setEffect(song, owner, "audioCompressor/attack", Value::makeNumber(kAttack)) != Error::NONE) {
-			fail(owner, "round trip", Value::makeScalar("-"), "refused");
+		if (setEffect(song, owner, "lpfMode", Value::make_text("SVF_Notch")) != Error::NONE
+		    || setEffect(song, owner, "audioCompressor/attack", Value::make_integer(kAttack)) != Error::NONE) {
+			fail(owner, "round trip", Value::make_text("-"), "refused");
 		}
 	}
 	// The kit's render threshold moved off its setting, as the render moves it to the param each block.
@@ -277,7 +281,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	for (const HostOwner& owner : edited) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, song);
 		if (owner.address.kind == ChainAddress::Kind::OUTPUT && runtime.has_value()) {
-			const int32_t setting = runtime->effects().compressor.threshold;
+			const int32_t setting = runtime->effects().compressor.threshold.raw();
 			runtime->core->compressor().dsp().set_threshold(
 			    deluge::dsp::Q<31>::from_raw(setting == 0x40000000 ? 0x20000000 : 0x40000000));
 			thresholds.emplace_back(owner, setting);
@@ -290,11 +294,11 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	for (const HostOwner& owner : edited) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, *reloaded);
 		if (!runtime) {
-			fail(owner, "round trip", Value::makeScalar("-"), "gone after the reload");
+			fail(owner, "round trip", Value::make_text("-"), "gone after the reload");
 		}
 		else if (runtime->effects().filter.lpf_mode != LpfMode::SvfNotch
-		         || runtime->effects().compressor.attack != kAttack) {
-			fail(owner, "round trip", Value::makeScalar("-"), "a change did not survive the reload");
+		         || runtime->effects().compressor.attack.raw() != kAttack) {
+			fail(owner, "round trip", Value::make_text("-"), "a change did not survive the reload");
 		}
 		else {
 			ok++;
@@ -302,8 +306,9 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 	}
 	for (const auto& [owner, setting] : thresholds) {
 		std::optional<deluge::model::EffectsOwner> runtime = deluge::bridge::chainAt(owner.address, *reloaded);
-		if (!runtime || runtime->effects().compressor.threshold != setting) {
-			fail(owner, "round trip", Value::makeNumber(setting), "the compressor threshold saved is not its setting");
+		if (!runtime || runtime->effects().compressor.threshold.raw() != setting) {
+			fail(owner, "round trip", Value::make_integer(setting),
+			     "the compressor threshold saved is not its setting");
 		}
 		else {
 			ok++;
@@ -316,7 +321,7 @@ int roundTripLeg(Song& song, const std::vector<HostOwner>& owners) {
 /// `HOST-EFFECTS-COST us_per_edit=<n>` (evidence, not checked).
 void costLeg(Song& song) {
 	const HostOwner owner{.address = {.kind = ChainAddress::Kind::SONG}, .name = "master"};
-	const Value modes[] = {Value::makeScalar("SVF_Notch"), Value::makeScalar("24dB")};
+	const Value modes[] = {Value::make_text("SVF_Notch"), Value::make_text("24dB")};
 	constexpr int kEdits = 1000;
 	const auto start = std::chrono::steady_clock::now();
 	for (int i = 0; i < kEdits; ++i) {
@@ -333,14 +338,14 @@ void costLeg(Song& song) {
 void ringFailureLeg(Song& song) {
 	const HostOwner owner{.address = {.kind = ChainAddress::Kind::SONG}, .name = "master"};
 	deluge::model::MasterChannel& master = song.live.master_channel;
-	const Value none = Value::makeScalar("none");
+	const Value none = Value::make_text("none");
 	if (setEffect(song, owner, "modFXType", none) != Error::NONE) {
 		fail(owner, "modFXType", none, "refused");
 		return;
 	}
 	constexpr std::size_t kRingBytes = deluge::effects::ModFx::Kernel::kRingFrames * sizeof(deluge::dsp::StereoSample);
 	deluge::memory::failNextAllocationOfSize(kRingBytes);
-	const Value chorus = Value::makeScalar("chorus");
+	const Value chorus = Value::make_text("chorus");
 	const Error error = setEffect(song, owner, "modFXType", chorus);
 	const bool injected = !deluge::memory::allocationFailurePending();
 	if (!injected) {
@@ -379,40 +384,40 @@ void cloneLeg(Song& song) {
 	// A value main added (project/main_keys.h) is the user's to change: setting the mod FX type, even to the none it
 	// was read as, forgets main's "trio" for good
 	{
-		auto kept = Value::makeMap();
-		kept.set("main", Value::makeScalar("trio"));
-		kept.set("as", Value::makeScalar("none"));
+		auto kept = Value::make_map();
+		kept.set("main", Value::make_text("trio"));
+		kept.set("as", Value::make_text("none"));
 		source->effectsOwner()->binding->main_keys.keep("modFXType", std::move(kept));
-		if (setEffect(song, from, "modFXType", Value::makeScalar("none")) != Error::NONE
+		if (setEffect(song, from, "modFXType", Value::make_text("none")) != Error::NONE
 		    || source->effectsOwner()->binding->main_keys.holds("modFXType")) {
-			fail(from, "modFXType", Value::makeScalar("none"), "setting it kept main's trio");
+			fail(from, "modFXType", Value::make_text("none"), "setting it kept main's trio");
 		}
 	}
-	if (setEffect(song, from, "delay/pingPong", Value::makeNumber(0)) != Error::NONE) {
-		fail(from, "delay/pingPong", Value::makeNumber(0), "refused");
+	if (setEffect(song, from, "delay/pingPong", Value::make_integer(0)) != Error::NONE) {
+		fail(from, "delay/pingPong", Value::make_integer(0), "refused");
 		return;
 	}
 	// A main key the source keeps (its distortion mode, project/main_keys.h) goes with the clone
-	source->effectsOwner()->binding->main_keys.keep("distortionMode", Value::makeScalar("1"));
+	source->effectsOwner()->binding->main_keys.keep("distortionMode", Value::make_text("1"));
 	AudioOutput* clone = song.createNewAudioOutput();
 	if (clone == nullptr) {
-		fail(from, "-", Value::makeScalar("-"), "no new audio track");
+		fail(from, "-", Value::make_text("-"), "no new audio track");
 		return;
 	}
 	clone->cloneFrom(source);
 	deluge::bridge::cloneOutputMappings(*source, *clone, song);
 	if (!clone->effectsOwner()->binding->main_keys.holds("distortionMode")) {
-		fail(from, "distortionMode", Value::makeScalar("1"), "the clone lost main's kept distortion mode");
+		fail(from, "distortionMode", Value::make_text("1"), "the clone lost main's kept distortion mode");
 	}
 	const HostOwner to{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = clone->id().value_or(0)}, .name = "clone"};
 	const deluge::project::FxChain* record = song.project.resolveChain(to.address);
 	const deluge::effects::EffectStates* held =
 	    record != nullptr ? record->effects.as<deluge::effects::DelugeEffects>() : nullptr;
 	if (held == nullptr || held->delay.ping_pong) {
-		fail(to, "delay/pingPong", Value::makeNumber(0), "the clone's record does not hold the source's delay");
+		fail(to, "delay/pingPong", Value::make_integer(0), "the clone's record does not hold the source's delay");
 	}
 	else if (const std::string what = deluge::harness::chainIncoherence(song); !what.empty()) {
-		fail(to, "-", Value::makeScalar("-"), what);
+		fail(to, "-", Value::make_text("-"), what);
 	}
 	else {
 		ok++;
@@ -434,46 +439,46 @@ void hibernationLeg(Song& song) {
 	song.addOutput(kit);
 	const HostOwner owner{.address = {.kind = ChainAddress::Kind::OUTPUT, .id = kit->id().value_or(0)},
 	                      .name = "hibernating kit"};
-	if (setEffect(song, owner, "delay/pingPong", Value::makeNumber(0)) != Error::NONE) {
-		fail(owner, "delay/pingPong", Value::makeNumber(0), "refused while live");
+	if (setEffect(song, owner, "delay/pingPong", Value::make_integer(0)) != Error::NONE) {
+		fail(owner, "delay/pingPong", Value::make_integer(0), "refused while live");
 		return;
 	}
 	kit->editedByUser = true;
 	song.deleteOrHibernateOutput(kit);
 	if (song.live.media.first_hibernating_instrument != kit) {
-		fail(owner, "-", Value::makeScalar("-"), "did not hibernate");
+		fail(owner, "-", Value::make_text("-"), "did not hibernate");
 		return;
 	}
-	if (setEffect(song, owner, "lpfMode", Value::makeScalar("SVF_Notch")) != Error::NONE) {
-		fail(owner, "lpfMode", Value::makeScalar("SVF_Notch"), "refused while hibernating");
+	if (setEffect(song, owner, "lpfMode", Value::make_text("SVF_Notch")) != Error::NONE) {
+		fail(owner, "lpfMode", Value::make_text("SVF_Notch"), "refused while hibernating");
 		return;
 	}
 	auto* runtime = static_cast<Kit*>(kit);
 	if (runtime->effectsOwner()->effects().filter.lpf_mode != LpfMode::SvfNotch
 	    || runtime->effectsOwner()->effects().delay.ping_pong) {
-		fail(owner, "-", Value::makeScalar("-"), "an edit did not reach the hibernating kit");
+		fail(owner, "-", Value::make_text("-"), "an edit did not reach the hibernating kit");
 		return;
 	}
 	if (const std::string what = deluge::harness::chainIncoherence(song); !what.empty()) {
-		fail(owner, "-", Value::makeScalar("-"), what);
+		fail(owner, "-", Value::make_text("-"), what);
 		return;
 	}
 	song.removeInstrumentFromHibernationList(kit);
 	song.addOutput(kit);
 	if (runtime->effectsOwner()->effects().filter.lpf_mode != LpfMode::SvfNotch
 	    || runtime->effectsOwner()->effects().delay.ping_pong) {
-		fail(owner, "-", Value::makeScalar("-"), "the revived kit lost an edit");
+		fail(owner, "-", Value::make_text("-"), "the revived kit lost an edit");
 		return;
 	}
 	if (const std::string what = deluge::harness::chainIncoherence(song); !what.empty()) {
-		fail(owner, "revived", Value::makeScalar("-"), what);
+		fail(owner, "revived", Value::make_text("-"), what);
 		return;
 	}
 	Song* reloaded = savedAndReloaded(song);
 	const std::optional<deluge::model::EffectsOwner> read =
 	    reloaded == nullptr ? std::nullopt : deluge::bridge::chainAt(owner.address, *reloaded);
 	if (!read || read->effects().filter.lpf_mode != LpfMode::SvfNotch || read->effects().delay.ping_pong) {
-		fail(owner, "saved", Value::makeScalar("-"), "the revived kit's edits did not survive a save");
+		fail(owner, "saved", Value::make_text("-"), "the revived kit's edits did not survive a save");
 		return;
 	}
 	ok++;
@@ -491,7 +496,7 @@ void reserveLeg(Song& song, const std::vector<HostOwner>& owners) {
 		const std::size_t want =
 		    delay.reserve_for(deluge::model::delayReserveFrames(song, *runtime->core, runtime->effects().delay, false));
 		if (delay.reserve() != want) {
-			fail(owner, "delay reserve", Value::makeNumber(static_cast<int32_t>(want)),
+			fail(owner, "delay reserve", Value::make_integer(static_cast<int32_t>(want)),
 			     "the load left reserve " + std::to_string(delay.reserve()));
 		}
 		else {
@@ -527,7 +532,7 @@ int host_effect_settings_main(int argc, char** argv, Io driverIo) {
 	// Straight out of the load, whose delays settled while the song was not yet current: each owner plays its
 	// record, which holds what the load settled.
 	if (const std::string what = deluge::harness::chainIncoherence(*song); !what.empty()) {
-		fail(owners.back(), "-", Value::makeScalar("load"), what);
+		fail(owners.back(), "-", Value::make_text("load"), what);
 	}
 	else {
 		ok++;
@@ -550,7 +555,7 @@ int host_effect_settings_main(int argc, char** argv, Io driverIo) {
 		std::fprintf(io.err, "EFFECT-WRITE-AUDIT writes=%u mismatches=%u %s\n", static_cast<unsigned>(audit.writes),
 		             static_cast<unsigned>(audit.mismatches), audit.first.c_str());
 		if (audit.writes == 0 || audit.mismatches != 0) {
-			fail(owners.back(), "audit", Value::makeNumber(static_cast<int32_t>(audit.mismatches)),
+			fail(owners.back(), "audit", Value::make_integer(static_cast<int32_t>(audit.mismatches)),
 			     audit.writes == 0 ? "no effect write was audited" : audit.first);
 		}
 		else {

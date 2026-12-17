@@ -37,6 +37,10 @@
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
+#include "cppspec.hpp"
+#include "support/current_song.h"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -71,7 +75,7 @@ describe knob_writes("a gold knob's write by address", ${
 	it("makes a cable the sound lacks, with its source's default polarity", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
 		    deluge::instruments::classic::PatchSource::LfoGlobal2, deluge::instruments::classic::param::kLpfFrequency);
 		expect(depth.has_value()).to_be_true();
@@ -91,24 +95,24 @@ describe knob_writes("a gold knob's write by address", ${
 				expect(set->patchCables[index].polarity).to_equal(PatchCable::getDefaultPolarity(source));
 			}
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("makes a CC lane the MIDI clip lacks", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		const ParamAddress cc{.owner = OwnerId::clip(f.clip->id()), .space = ParamSpace::MIDI_CC, .id = {20}};
 		expect(value_at(*f.song, cc).has_value()).to_be_false();
 		expect(turn(*f.song, cc, 1 << 29)).to_be_true();
 		expect(value_at(*f.song, cc)).to_equal(std::optional<int32_t>{1 << 29});
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("writes an arranger row's backed-up params where the row has no clip", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
@@ -127,13 +131,13 @@ describe knob_writes("a gold knob's write by address", ${
 				expect(deluge::players::shownValue(*backed->getPatchedParamSet(), *index)).to_equal(1 << 27);
 			}
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("writes the take while the arrangement records, and a read follows the take", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		InstrumentClip* take = deluge::ui::scenes::spec::detail::make_session_clip(f.song);
 		ParamManagerForTimeline params;
@@ -165,13 +169,13 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(value_at(*f.song, on(*f.clip))).to_equal(session_before);
 		expect(read).to_equal(std::optional<int32_t>{1 << 26});
 		expect(f.song->live.clips.arrangement_only_clips.size()).to_equal(arranged_before);
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("reads an arranger row's backed-up params where the row has no clip", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		ParamManagerForTimeline params;
 		auto* row = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &params));
 		row->setupAsDefaultSynth(&params);
@@ -182,13 +186,13 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(turn(*f.song, address, 1 << 27)).to_be_true();
 		expect(deluge::gui::shell_host::host_ports().controls->param_value(address))
 		    .to_equal(std::optional<int32_t>{1 << 27});
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("deletes, reads at a position and stutters the take while the arrangement records, the session clip left", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		InstrumentClip* take = deluge::ui::scenes::spec::detail::make_session_clip(f.song);
 		ParamManagerForTimeline params;
@@ -240,13 +244,13 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(deleted).to_be_true();
 		expect(automated(on(*take, lpf))).to_be_false();
 		expect(automated(on(*f.clip, lpf))).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("makes the take once while the arrangement records, and a read makes none", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		f.clip->activeIfNoSolo = true;
 		// The arrangement's instance of the session clip, where the recording is.
@@ -285,19 +289,19 @@ describe knob_writes("a gold knob's write by address", ${
 		}
 		expect(value_at(*f.song, session)).to_equal(session_before);
 		deluge::ui::scenes::spec::end_take(*f.song, *synth);
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("marks the instrument edited", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		f.instrument->editedByUser = false;
 		const ParamAddress address{.owner = OwnerId::instrument(*f.instrument->id()), .space = ParamSpace::ENGINE,
 		                           .id = deluge::instruments::classic::param::kLpfFrequency, .clip_id = f.clip->id()};
 		expect(turn(*f.song, address, 1 << 25)).to_be_true();
 		expect(f.instrument->editedByUser).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 });
 // clang-format on

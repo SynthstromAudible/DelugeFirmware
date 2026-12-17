@@ -81,6 +81,7 @@
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
@@ -151,6 +152,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
@@ -470,11 +472,12 @@ namespace {
 // tree copy. initParams and the DOM-first read already put the authoritative scalar and nodes in the own store, so
 // this moves them into the tree with no engine-to-store copy (unlike toDocParamSet, which reads what plays for
 // base): the engine is never the source of the persisted scalar. The set's kind picks its store in `mgr`.
-void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr) {
+void relocateParamStoreToTree(ParamSet* set, deluge::project::DocParamManager& mgr,
+                              const deluge::bridge::ParamStoreHandle& handle) {
 	std::optional<deluge::project::DocParamSet>& dest = *deluge::bridge::storeFor(mgr, set->getParamKind());
 	set->bindDomStore(); // ensure the own store exists (the read normally created it) before relocating
 	dest = std::move(*set->domStore());
-	set->bindDomStoreExternal(&*dest);
+	set->bindTreeStore(handle);
 }
 } // namespace
 
@@ -496,14 +499,15 @@ void Song::bindSongParamStore() {
 		FREEZE_WITH_ERROR("E4B0"); // DOM/engine song-global param-count mismatch
 	}
 #endif
-	unpatchedEngine->bindDomStoreExternal(&store); // idempotent if the <songParams> path already bound it
+	// idempotent if the <songParams> path already bound it
+	unpatchedEngine->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
 }
 
 void Song::takeSongBaselines() {
 	bindSongParamStore();
 	deluge::project::take_song_baselines(project);
 	UnpatchedParamSet& set = *paramManager.getUnpatchedParamSet();
-	set.setBaselineOwner(&project.baselines, deluge::project::OwnerId::song());
+	set.setBaselineOwner(&project, deluge::project::OwnerId::song());
 	deluge::modulation::markLanesChanged(set);
 }
 
@@ -1312,7 +1316,7 @@ weAreInArrangementEditorOrInClipInstance:
 	// Attributes end
 
 	writer.writeValue(deluge::project::encode(project.scale, deluge::music::built_in_scales()));
-	auto members = deluge::serialization::Value::makeMap();
+	auto members = deluge::serialization::Value::make_map();
 	members.set("reverb", deluge::project::encode(project.reverb, getInputTickMagnitude()));
 	writer.writeValue(members);
 
@@ -1355,7 +1359,7 @@ weAreInArrangementEditorOrInClipInstance:
 	}
 	writer.writeArrayEnding("instruments");
 	{
-		auto members = deluge::serialization::Value::makeMap();
+		auto members = deluge::serialization::Value::make_map();
 		members.set("sections", deluge::project::encode_sections(project.arrangement, project.mappings));
 		writer.writeValue(members);
 	}
@@ -1407,7 +1411,7 @@ weAreInArrangementEditorOrInClipInstance:
 	{
 		deluge::serialization::Value macros = deluge::project::encode_macros(project.arrangement);
 		if (!macros.items().empty()) {
-			auto members = deluge::serialization::Value::makeMap();
+			auto members = deluge::serialization::Value::make_map();
 			members.set("sessionMacros", std::move(macros));
 			writer.writeValue(members);
 		}
@@ -1618,6 +1622,15 @@ void Song::adoptOutput(Output* output) {
 	}
 	deluge::bridge::recordOutputChain(*output, *this); // a kit's or an audio track's effects are its record's too
 	deluge::bridge::bind_clipless(*this, output);      // its clipless set reads its (output, none) lanes from here
+	if (output->type == OutputType::KIT && !readingFromFile_) {
+		// A preset kit's sound drums were adopted before their params were read, so their clipless sets bind now; a
+		// song's read binds every clipless set once its ids are final
+		for (Drum* drum : static_cast<Kit*>(output)->drums()) {
+			if (drum->type == DrumType::SOUND) {
+				deluge::bridge::bind_clipless(*this, drum);
+			}
+		}
+	}
 }
 
 // Drop an output's identity record on genuine destruction. Callers guard on currentSong && doc()
@@ -1662,7 +1675,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "soundSources") {
 				for (const deluge::serialization::NamedChild& drum : deluge::serialization::children(value)) {
@@ -1675,7 +1688,7 @@ std::optional<uint32_t> highestDrumId(const deluge::serialization::Value& node) 
 			take(highestDrumId(value));
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestDrumId(item));
 		}
@@ -1691,7 +1704,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			highest = id;
 		}
 	};
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, value] : node.entries()) {
 			if (key == "instruments") {
 				for (const deluge::serialization::NamedChild& output : deluge::serialization::children(value)) {
@@ -1706,7 +1719,7 @@ std::optional<uint32_t> highestOutputId(const deluge::serialization::Value& node
 			}
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (const deluge::serialization::Value& item : node.items()) {
 			take(highestOutputId(item));
 		}
@@ -2017,9 +2030,8 @@ setDirPathFirst:
 						((Instrument*)newOutput)->setDirPath(defaultDirPath);
 
 loadOutput:
-						error = newOutput->readFromFile(
-						    reader, this, nullptr,
-						    0); // If it finds any default params, it'll make a ParamManager and "back it up"
+						// Its clipless set, read as far as a sequence goes; a set it finds is made and backed
+						error = newOutput->readFromFile(reader, this, nullptr, kMaxSequenceLength);
 
 						if (error != Error::NONE) {
 							newOutput->~Output();
@@ -2099,7 +2111,7 @@ loadOutput:
 				    deluge::bridge::globalEffectableStoreOf(project.master_params);
 				songSlot = std::move(*songUnpatched->domStore());
 				deluge::project::DocParamSet& songStore = *songSlot;
-				songUnpatched->bindDomStoreExternal(&songStore);
+				songUnpatched->bindTreeStore({.model = &project, .owner = deluge::bridge::SongMaster{}});
 				deluge::bridge::clearLanesForLayeredRead(reader, &songStore);
 				char const* paramTag;
 				while (*(paramTag = reader.readNextTagOrAttributeName())) {
@@ -2232,7 +2244,8 @@ loadOutput:
 				// engine set. Clips always have a durable id (ctor-minted), so relocate keyed by it.
 				if (std::optional<uint32_t> id = thisClip->id()) {
 					deluge::project::DocParamManager& mgr = project.clip_params.getOrCreate(*id);
-					relocateParamStoreToTree(unpatched, mgr);
+					relocateParamStoreToTree(unpatched, mgr,
+					                         {.model = &project, .owner = deluge::project::ClipId{*id}});
 				}
 			}
 			// Relocate instrument-shared clip-level automation into the persistent tree, keyed by
@@ -2258,24 +2271,27 @@ loadOutput:
 				}
 				if (relocate) {
 					deluge::project::DocParamManager& mgr = project.backed_params.getOrCreate(instrOwner, clipKey);
+					const deluge::bridge::ParamStoreHandle handle{
+					    .model = &project,
+					    .owner = deluge::project::BackedParamKey{.owner = instrOwner, .clip_id = clipKey}};
 					UnpatchedParamSet* unpatched = thisClip->paramManager.getUnpatchedParamSet();
-					relocateParamStoreToTree(unpatched, mgr);
+					relocateParamStoreToTree(unpatched, mgr, handle);
 					if (thisClip->output->type == OutputType::SYNTH) {
 						if (PatchedParamSet* patched = thisClip->paramManager.getPatchedParamSet()) {
-							relocateParamStoreToTree(patched, mgr);
+							relocateParamStoreToTree(patched, mgr, handle);
 						}
 						// Relocate the synth's cable depth lanes into the tree's table, keyed by depth id, so save and
 						// edits share it.
 						if (PatchCableSet* pcs = thisClip->paramManager.getPatchCableSet()) {
-							pcs->relocateDepthsInto(mgr.cable_depths);
-							pcs->bindCables(mgr.cables);
+							pcs->relocateDepthsInto(handle);
+							pcs->bindCables(handle);
 						}
 					}
 					// Relocate this manager's expression (MPE) automation into the tree at the same (instrument, clip)
 					// key. ExpressionParamSet is a ParamSet, so it binds exactly like the main sets;
 					// getExpressionParamSet() is null when the manager holds no MPE collection.
 					if (ExpressionParamSet* expression = thisClip->paramManager.getExpressionParamSet()) {
-						relocateParamStoreToTree(expression, mgr);
+						relocateParamStoreToTree(expression, mgr, handle);
 					}
 					seedBendRangesFromEngine(*thisClip);
 					// Per-drum (NoteRow) automation for a kit clip, keyed (drum(drum id), clip). Each SoundDrum NoteRow
@@ -2296,19 +2312,22 @@ loadOutput:
 							deluge::project::OwnerId drumOwner = deluge::project::OwnerId::drum(*drumId);
 							deluge::project::DocParamManager& dmgr =
 							    project.backed_params.getOrCreate(drumOwner, clipKey);
+							const deluge::bridge::ParamStoreHandle drumHandle{
+							    .model = &project,
+							    .owner = deluge::project::BackedParamKey{.owner = drumOwner, .clip_id = clipKey}};
 							UnpatchedParamSet* du = nr.paramManager.getUnpatchedParamSet();
-							relocateParamStoreToTree(du, dmgr);
+							relocateParamStoreToTree(du, dmgr, drumHandle);
 							if (PatchedParamSet* dp = nr.paramManager.getPatchedParamSet()) {
-								relocateParamStoreToTree(dp, dmgr);
+								relocateParamStoreToTree(dp, dmgr, drumHandle);
 							}
 							// Per-drum expression (MPE) automation: same (drum, clip) key.
 							if (ExpressionParamSet* de = nr.paramManager.getExpressionParamSet()) {
-								relocateParamStoreToTree(de, dmgr);
+								relocateParamStoreToTree(de, dmgr, drumHandle);
 							}
 							// Per-drum cable depth lanes: the same (drum, clip) key.
 							if (PatchCableSet* dpcs = nr.paramManager.getPatchCableSet()) {
-								dpcs->relocateDepthsInto(dmgr.cable_depths);
-								dpcs->bindCables(dmgr.cables);
+								dpcs->relocateDepthsInto(drumHandle);
+								dpcs->bindCables(drumHandle);
 							}
 						}
 					}
@@ -2503,7 +2522,7 @@ loadOutput:
 								                                           instrumentClip->preV2CcLoopLength);
 								instrumentClip->preV2CcLoopLength = 0;
 							}
-							midi->bindDomMidiExternal(&mgr.midi_params);
+							midi->bindTreeMidi({.model = &project, .owner = deluge::project::ClipId{*id}});
 						}
 					}
 				}
@@ -2898,12 +2917,13 @@ bool Song::hasAnySwing() {
 
 void Song::resyncLFOs(bool reset_state) {
 
-	for (Output* thisOutput = live.media.first_output; thisOutput; thisOutput = thisOutput->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const thisOutput = &each;
 		if (reset_state || thisOutput->getActiveClip()) {
 			thisOutput->resyncLFOs(reset_state);
 		}
 		// Yes, do it even for Clips that aren't actually "playing" / active in the Song
-	}
+	});
 }
 
 NoteRow* Song::findNoteRowForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip) {
@@ -3635,6 +3655,7 @@ uint32_t Song::getTimePerTimerTickRounded() {
 }
 
 void Song::addOutput(Output* output, bool atStart) {
+	deluge::model::RecordOperation operation{*this}; // the render reads the new output when the add ends
 
 	if (atStart) {
 		{
@@ -3759,6 +3780,7 @@ allDone:
 // Any audio routine calls that happen during the course of this function won't have access to either the old or new
 // Instrument, because neither will be in the master list when they happen
 void Song::moveOutput(Output* output, int32_t direction) {
+	deluge::model::RecordOperation operation{*this}; // the render reads the new order when the move ends
 	if (direction >= 0) {
 		Output** prevPointer = &live.media.first_output;
 		while (*prevPointer != output) {
@@ -5178,10 +5200,10 @@ Output* Song::navigateThroughPresetsForInstrument(Output* output, int32_t offset
 		// Because these are just MIDI / CV instruments and we're changing them for all Clips, we can just change
 		// the existing Instrument object!
 		deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channel",
-		                               deluge::serialization::Value::makeNumber(newChannel));
+		                               deluge::serialization::Value::make_integer(newChannel));
 		if (outputType == OutputType::MIDI_OUT) {
 			deluge::edits::trackSettingFor(*oldNonAudioInstrument, "channelSuffix",
-			                               deluge::serialization::Value::makeNumber(newChannelSuffix));
+			                               deluge::serialization::Value::make_integer(newChannelSuffix));
 		}
 	}
 
@@ -5458,6 +5480,8 @@ AudioOutput* Song::createNewAudioOutput(Output* replaceOutput) {
 
 	deluge::bridge::hold_params(*newOutput, nullptr, &newParamManager, true);
 
+	// The render reads the output on the list, with its id, when the add ends
+	deluge::model::RecordOperation operation{*this};
 	if (replaceOutput) {
 		replaceOutputLowLevel(newOutput, replaceOutput);
 	}
@@ -6119,7 +6143,8 @@ bool Song::hasAnyPendingNextOverdubs() {
 
 int32_t Song::countAudioVoices() const {
 	int32_t i = 0;
-	for (Output* output = live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type == OutputType::AUDIO) {
 			// this checks whether the audio output is skipping rendering
 			// to be rendering, the audio output must have:
@@ -6134,7 +6159,7 @@ int32_t Song::countAudioVoices() const {
 				}
 			}
 		}
-	}
+	});
 	return i;
 }
 
@@ -6143,7 +6168,8 @@ void Song::cullAudioClipVoice() {
 	uint64_t lowestImmunity = 0xFFFFFFFFFFFFFFFF;
 
 	// find the audio clip with the lowest cull immunity
-	for (Output* output = live.media.first_output; output; output = output->next) {
+	deluge::model::for_each_output(*this, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type == OutputType::AUDIO) {
 			if (output->getActiveClip()) {
 				AudioClip* clip = (AudioClip*)output->getActiveClip();
@@ -6157,7 +6183,7 @@ void Song::cullAudioClipVoice() {
 				}
 			}
 		}
-	}
+	});
 
 	// did we find an audio clip voice to cull?
 	if (bestClip) {

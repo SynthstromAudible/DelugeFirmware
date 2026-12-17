@@ -1,5 +1,6 @@
 #include "controls_test_plugins.h"
 #include "project/arrangement.h"
+#include "project/clean_codec.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/document.h"
@@ -21,8 +22,8 @@
 #include <cppspec.hpp>
 
 using namespace deluge::project;
-using deluge::serialization::parseJson;
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_json;
+using deluge::serialization::parse_xml;
 using deluge::serialization::write_json;
 
 namespace {
@@ -48,12 +49,12 @@ constexpr const char* kSong =
 </song>)";
 
 SongDocument decoded(const char* xml) {
-	auto root = parseXml(xml);
+	auto root = parse_xml(xml);
 	return *decode_song(*root, SongSource::MainXml, deluge::project::test::test_plugins());
 }
 
 SongDocument through_json(const SongDocument& document) {
-	auto root = parseJson(write_json(encode_song(document, "c1.0.0", deluge::project::test::test_plugins())));
+	auto root = parse_json(write_json(encode_song(document, "c1.0.0", deluge::project::test::test_plugins())));
 	return *decode_song(*root, SongSource::NextJson, deluge::project::test::test_plugins());
 }
 
@@ -144,6 +145,71 @@ describe document("the model's parts of a whole song", ${
 		expect(std::to_underlying(kit_row.value_or(KitRowId{0}))).to_equal(5U);
 		expect(a.clips.at(10).note_rows.front().kit_row.has_value()).to_be_false();
 		expect(through_json(a)).to_equal(a);
+	});
+
+	it("names each clip's track: a synth or kit by preset name and folder, case ignored", _ {
+		constexpr const char* kLinked =
+		    R"(<song firmwareVersion="4.1.0"><instruments>)"
+		    R"(<kit id="1" presetName="A"/><sound id="2" presetName="A"/><sound id="3" presetName="B" presetFolder="SYNTHS/MINE"/>)"
+		    R"(</instruments><sessionClips>)"
+		    R"(<instrumentClip id="10" length="96" instrumentPresetName="a"/>)"
+		    R"(<instrumentClip id="11" length="96" instrumentPresetName="A"><kitParams/></instrumentClip>)"
+		    R"(<instrumentClip id="12" length="96" instrumentPresetName="B" instrumentPresetFolder="synths/mine"/>)"
+		    R"(<instrumentClip id="13" length="96" instrumentPresetName="B"/>)"
+		    R"(<instrumentClip id="14" length="96" instrumentPresetName="A" instrumentPresetFolder="SYNTHS"/>)"
+		    R"(</sessionClips></song>)";
+		SongDocument a = decoded(kLinked);
+		expect(a.clip_entry(10)->track).to_equal(2U);
+		expect(a.clip_entry(11)->track).to_equal(1U);
+		expect(a.clip_entry(12)->track).to_equal(3U);
+		expect(a.clip_entry(13)->track).to_equal(0U); // B is not in the default folder
+		expect(a.clip_entry(14)->track).to_equal(2U);
+		expect(a.track_of(ClipId{12})).to_equal(std::optional<TrackId>{TrackId{3}});
+		expect(a.track_of(ClipId{13})).to_equal(std::optional<TrackId>{});
+		expect(a.track_of(ClipId{99})).to_equal(std::optional<TrackId>{});
+		expect(through_json(a)).to_equal(a);
+	});
+
+	it("names a MIDI clip's track by channel and suffix, a CV clip's by channel, an audio clip's by track name", _ {
+		constexpr const char* kLinked =
+		    R"(<song firmwareVersion="4.1.0"><instruments>)"
+		    R"(<midi id="1" channel="3"/><midiChannel id="2" channel="3" suffix="1"/>)"
+		    R"(<cvChannel id="3" channel="1"/><cvChannel id="4" channel="2"/>)"
+		    R"(<audioTrack id="5" name="Vox"/><audioTrack id="6" name="VOX"/>)"
+		    R"(</instruments><sessionClips>)"
+		    R"(<instrumentClip id="10" length="96" midiChannel="3"/>)"
+		    R"(<instrumentClip id="11" length="96" midiChannel="3" midiChannelSuffix="1"/>)"
+		    R"(<instrumentClip id="12" length="96" midiChannel="4"/>)"
+		    R"(<instrumentClip id="13" length="96" cvChannel="1"/>)"
+		    R"(<instrumentClip id="14" length="96" cvChannel="2"/>)"
+		    R"(<audioClip id="15" length="96" trackName="vox"/>)"
+		    R"(</sessionClips></song>)";
+		SongDocument a = decoded(kLinked);
+		expect(a.clip_entry(10)->track).to_equal(1U);
+		expect(a.clip_entry(11)->track).to_equal(2U);
+		expect(a.clip_entry(12)->track).to_equal(0U);
+		expect(a.clip_entry(13)->track).to_equal(3U);
+		expect(a.clip_entry(14)->track).to_equal(3U); // a clip on both CV channels takes the first CV output
+		expect(a.clip_entry(15)->track).to_equal(5U); // the first of two names that differ only in case
+		expect(through_json(a)).to_equal(a);
+	});
+
+	it("reads a clip's preset slot and sub-slot into the name it looks for, in file order", _ {
+		constexpr const char* kSlotted =
+		    R"(<song firmwareVersion="4.1.0"><instruments><sound id="1" presetName="007X"/></instruments>)"
+		    R"(<sessionClips><instrumentClip id="10" length="96" instrumentPresetSlot="7" instrumentPresetSubSlot="23"/></sessionClips></song>)";
+		expect(decoded(kSlotted).clip_entry(10)->track).to_equal(1U);
+	});
+
+	it("keeps each clip's track through the clean format", _ {
+		constexpr const char* kLinked =
+		    R"(<song firmwareVersion="4.1.0"><instruments><sound id="2" presetName="A"/></instruments>)"
+		    R"(<sessionClips><instrumentClip id="10" instrumentPresetName="A"/></sessionClips></song>)";
+		const SongDocument a = decoded(kLinked);
+		auto back = decode_clean(*parse_json(write_json(encode_clean(a, "c1.0.0", deluge::project::test::test_plugins()))),
+		                         deluge::project::test::test_plugins());
+		expect(back.has_value()).to_be_true();
+		expect(back->value.clip_entry(10)->track).to_equal(2U);
 	});
 
 	it("gives a pre-id song ids in document order", _ {

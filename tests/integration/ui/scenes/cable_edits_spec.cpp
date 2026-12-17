@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/sound_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -49,10 +50,21 @@
 
 #include "synth/modulation/cable.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
+#include "plugin/types/param.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/record_store.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>

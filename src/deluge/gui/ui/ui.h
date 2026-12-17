@@ -19,9 +19,9 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "ui/gfx/grid/rgb.h"
 #include <cstdint>
 #include <utility>
 

@@ -8,9 +8,10 @@
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 
@@ -71,10 +72,24 @@
 #include <cstddef>
 #include <etl/string.h>
 
+#include "effects/state.h"
+#include "host/chains/params.h"
+#include "model/edits/reversible_edit.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/limits.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host::automation {

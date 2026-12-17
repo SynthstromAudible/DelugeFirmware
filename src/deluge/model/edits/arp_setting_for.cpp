@@ -107,7 +107,7 @@ serialization::Value arpChoice(std::string_view path, int32_t index) {
 	const plugin::SettingInfo* row = plugin::find_setting(plugin::kArpSettingRows, path);
 	const auto choice =
 	    index >= 0 && static_cast<size_t>(index) < row->choices.size() ? row->choices[index] : row->choices.front();
-	return serialization::Value::makeScalar(std::string{choice});
+	return serialization::Value::make_text(std::string{choice});
 }
 
 } // namespace deluge::edits

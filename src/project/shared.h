@@ -22,12 +22,12 @@ class Shared {
 	struct ImmortalTag {};
 	static constexpr ImmortalTag kImmortal{};
 
-	struct Block {
+	struct Block : RetireLink {
 		template <class... Args>
-		explicit Block(Args&&... args) : value(std::forward<Args>(args)...) {}
+		explicit Block(Args&&... args) : RetireLink{.destroy = &Shared::destroy}, value(std::forward<Args>(args)...) {}
 		template <class... Args>
 		constexpr explicit Block(ImmortalTag /*tag*/, Args&&... args) noexcept(noexcept(T(std::forward<Args>(args)...)))
-		    : count{2}, immortal{true}, value(std::forward<Args>(args)...) {}
+		    : RetireLink{}, count{2}, immortal{true}, value(std::forward<Args>(args)...) {}
 
 		std::atomic<std::uint32_t> count{1};
 		bool immortal{false}; ///< in static memory: never counted, never freed
@@ -115,13 +115,13 @@ private:
 
 	void release() noexcept {
 		if (block_ != nullptr && !block_->immortal && block_->count.fetch_sub(1, std::memory_order_acq_rel) == 1) {
-			deluge_model_retire(block_, &destroy);
+			deluge_model_retire(block_);
 		}
 		block_ = nullptr;
 	}
 
-	static void destroy(void* memory) noexcept {
-		auto* block = static_cast<Block*>(memory);
+	static void destroy(RetireLink* link) noexcept {
+		auto* block = static_cast<Block*>(link);
 		block->~Block();
 		deluge_model_free(block, alignof(Block));
 	}

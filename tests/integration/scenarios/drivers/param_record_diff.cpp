@@ -92,6 +92,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "processing/players/playing_value.h"
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 #include "support/lane_values.h"
 
 // A live scheduler global (playback_handler.cpp). When true, PlaybackHandler::expectEvent() no-ops instead of
@@ -142,7 +143,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }
@@ -1003,7 +1004,8 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 	// Persistence: save the song and reload it; the recorded automation must survive the DOM serialization
 	// round-trip. Re-fetch the param from the fresh Song and dump it.
 	dumpAfterSaveReload(song);
-	currentSong = song; // the reload made the copy current; the cases below record into, and undo against, this one
+	deluge::test::make_current(
+	    song); // the reload made the copy current; the cases below record into, and undo against, this one
 	// The undo and redo ended the lane's take: as before the app's next job, the lane still overriding is copied again
 	deluge::modulation::commitBeforeJob(*currentSong);
 
@@ -1036,7 +1038,7 @@ int param_record_diff_main(int argc, char** argv, Io driverIo) {
 		uint32_t count;
 		const char* what;
 	} renderTouches[] = {
-	    {deluge::modulation::renderModelReads, "read a model lane"},
+	    {deluge::modulation::renderUnpublishedReads, "read a model lane"},
 	    {deluge::modulation::renderModelWrites, "wrote a model lane"},
 	    {deluge::modulation::renderUndoCalls, "logged undo"},
 	    {deluge::modulation::latchWritesWithoutCopy, "latched a lane that had no working copy"},

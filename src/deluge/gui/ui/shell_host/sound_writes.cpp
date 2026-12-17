@@ -4,6 +4,9 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/dx_cartridge_bank.h"
+#include "gui/ui/shell_host/ports.h"
+#include "gui/ui/shell_host/sound_writes.h"
+#include "hid/display/display.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -31,6 +34,19 @@
 #include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "midi/device_id.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
+#include "storage/browse/dx_cartridge_bank.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -183,8 +199,8 @@ public:
 				return applied(edit);
 			}
 			const std::string osc = "osc" + std::to_string(source + 1) + "/";
-			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::makeNumber(transpose)};
-			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::makeNumber(cents)};
+			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::make_integer(transpose)};
+			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::make_integer(cents)};
 			const bool took = applied(semis);
 			return applied(fine) && took;
 		};

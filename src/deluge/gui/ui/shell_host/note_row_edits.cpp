@@ -10,6 +10,8 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "base/divide.h"
@@ -53,6 +55,13 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/note_row_edits.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

@@ -19,7 +19,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "model/edits/param_address_for.h"
@@ -37,9 +36,20 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "ui/controls/knob_focus.h"
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <variant>
 
 namespace deluge::gui::shell_host {

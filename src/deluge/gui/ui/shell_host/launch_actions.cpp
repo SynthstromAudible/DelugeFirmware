@@ -3,6 +3,8 @@
 ///        legacy's session, arranger and clip views' status and section pads reach here too, so each has one copy;
 ///        and an arrangement track's mute, solo and record arm, which the arranger's own status pads reach here.
 
+#include "gui/ui/shell_host/launch_actions.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/clip_array.h"
 #include "model/edits/reversible_edit.h"
@@ -31,9 +33,16 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "util/notify.h"
 
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
@@ -88,14 +97,14 @@ public:
 			set_armed(true);
 			if (clip->type == ClipType::AUDIO) {
 				edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-				                           serialization::Value::makeNumber(0));
+				                           serialization::Value::make_integer(0));
 				currentSong->defaultAudioClipOverdubOutputCloning = 0;
 			}
 			return true;
 		}
 		if (clip->type == ClipType::AUDIO && !static_cast<AudioClip*>(clip)->overdubsShouldCloneOutput) {
 			edits::audioClipSettingFor(*static_cast<AudioClip*>(clip), "overdubsShouldCloneAudioTrack",
-			                           serialization::Value::makeNumber(1));
+			                           serialization::Value::make_integer(1));
 			currentSong->defaultAudioClipOverdubOutputCloning = 1;
 			return false;
 		}

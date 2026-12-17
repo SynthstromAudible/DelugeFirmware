@@ -8,6 +8,7 @@
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -42,8 +43,12 @@
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 

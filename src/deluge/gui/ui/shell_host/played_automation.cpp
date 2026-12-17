@@ -1,7 +1,7 @@
 #include "util/played_automation.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/played_automation.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "project/owner_key.h"

@@ -33,8 +33,17 @@ struct EqualityFaults {
 	std::function<void(SongDocument&)> on_decoded;         ///< applied to the second decode
 };
 
+/// @brief The members a layered save holds a song's param state in, each keyed by where it is: the song's `paramLayers`
+/// and `songParams`, each output's and drum's `defaultParams` and baseline tags, each clip's own set, CCs and
+/// `expressionData`, and each kit row's. A melodic row's expression is left out: the document does not hold it.
+/// @param root A song document's root.
+/// @return A map from each member's place (`instruments[0].sound.defaultParams`) to the member.
+[[nodiscard]] serialization::Value param_members(const serialization::Value& root);
+
 /// @brief The model-equality check for one song: parse @p songText, decode the model's parts (A), encode them, write
-/// JSON, parse it and decode again (B); require A == B and that B encodes to the same JSON as A.
+/// JSON, parse it and decode again (B); require A == B, each as a save keeps it (its cables in the order a save writes
+/// them, an expression set that holds nothing as none), and that B encodes to the same JSON as A. A song saved with
+/// param layers must also be written with the param members it holds (param_members).
 /// @param songText The song document.
 /// @param isJson   True when @p songText is JSON, false when it is XML.
 /// @param faults   Faults to inject into the round trip; none by default.

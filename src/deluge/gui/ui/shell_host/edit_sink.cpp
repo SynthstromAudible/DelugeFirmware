@@ -1,10 +1,12 @@
+#include "gui/ui/shell_host/edit_sink.h"
 #include "base/error.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/control_facts.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
@@ -74,6 +76,27 @@
 #include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "effects/state.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include "synth/types/sample_repeat_mode.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/target.h"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -103,9 +126,9 @@ std::optional<serialization::Value> value_of(const plugin::SettingInfo& row, int
 	if (row.kind == plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
-		return word ? std::optional{serialization::Value::makeScalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{serialization::Value::make_text(std::string(*word))} : std::nullopt;
 	}
-	return serialization::Value::makeNumber(stored);
+	return serialization::Value::make_integer(stored);
 }
 
 /// @brief Whether writing a value ends a kit row's notes: a sample played once (`Repeat::writeCurrentValue` in
@@ -421,7 +444,7 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 		refusals_++;
 		return false;
 	}
-	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::makeScalar(std::string{text})};
+	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
 	return counted_apply(edit);
 }
 
@@ -630,7 +653,7 @@ bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key,
 	if (currentSong == nullptr) {
 		return false;
 	}
-	edits::SetChainView edit{chain, std::string{key}, serialization::Value::makeScalar(std::string{word})};
+	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
 	return counted_apply(edit);
 }
 

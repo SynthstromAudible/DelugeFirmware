@@ -40,6 +40,7 @@
 #include <string_view>
 
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
 
@@ -70,7 +71,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

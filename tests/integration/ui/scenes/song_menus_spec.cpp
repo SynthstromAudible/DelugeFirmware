@@ -15,7 +15,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_surfaces.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -39,7 +38,13 @@
 #include <string>
 
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "music/key.h"
+#include "music/pitch_class_set.h"
+#include "storage/load/song_actions.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include <span>
 
 namespace {
 

@@ -55,14 +55,17 @@
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
+#include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
@@ -83,6 +86,7 @@
 #include "model/edits/note_address_for.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/remove_note.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_inputs.h"
@@ -96,9 +100,11 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "model/voice/voice_part.h" // IWYU pragma: keep — host-app: invalid application of 'sizeof' to an incomplete type 'SoundVoice'
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/params/param_manager.h"
@@ -114,13 +120,23 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
+#include "project/note_address.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "storage/load/song_actions.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/polyphony_mode.h"
+#include "synth/types/synth_mode.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
@@ -132,9 +148,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <limits>
 #include <new>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <unistd.h>
@@ -659,8 +677,8 @@ void turnDelayFeedback(deluge::model::LaneOwner owner, TimelineCounter* clip, Pa
 
 /// @brief Sets @p owner's delay type by the Edit the delay type menu makes.
 void setDelayType(deluge::model::LaneOwner owner, deluge::effects::DelayType type) {
-	deluge::edits::changeEffect(
-	    owner, "delay/type", deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
+	deluge::edits::changeEffect(owner, "delay/type",
+	                            deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(type))));
 }
 
 /// @brief Plays @p note on @p clip's synth from the interaction tier, as a pad audition does (@p on), or ends it.
@@ -823,7 +841,7 @@ bool setupLeg() {
 		deluge::edits::changeView(output, "modFXCurrentParam", modFXParamToString(ModFXParam::Depth));
 		deluge::edits::changeEffect(
 		    output, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Chorus))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Chorus))));
 		return (output->effectsOwner()->effects().mod_fx.type == ModFxType::Chorus)
 		           ? true
 		           : setupFailed("the audio track took no chorus");
@@ -877,12 +895,12 @@ bool setupLeg() {
 		if (second == nullptr) {
 			return false;
 		}
-		const deluge::serialization::Value choke = deluge::serialization::Value::makeScalar(
+		const deluge::serialization::Value choke = deluge::serialization::Value::make_text(
 		    std::string(deluge::instruments::classic::to_string(PolyphonyMode::Choke)));
 		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "polyphonic", choke);
 		deluge::edits::settingFor(*second, "polyphonic", choke);
 		// Saws, which sound until something ends them: a choke is what ends one
-		const deluge::serialization::Value saw = deluge::serialization::Value::makeScalar("saw");
+		const deluge::serialization::Value saw = deluge::serialization::Value::make_text("saw");
 		deluge::edits::settingFor(*static_cast<SoundDrum*>(g_kit->drum_at(0)), "osc1/type", saw);
 		deluge::edits::settingFor(*second, "osc1/type", saw);
 		g_drum = second;
@@ -891,7 +909,7 @@ bool setupLeg() {
 	case Leg::VoiceMono:
 		// MONO: a second note re-triggers the voice the render is already playing.
 		deluge::edits::settingFor(*static_cast<SoundInstrument*>(g_clip->output), "polyphonic",
-		                          deluge::serialization::Value::makeScalar(
+		                          deluge::serialization::Value::make_text(
 		                              std::string(deluge::instruments::classic::to_string(PolyphonyMode::Mono))));
 		auditionSynth(kRowNote);
 		return true;
@@ -903,7 +921,7 @@ bool setupLeg() {
 		// voice's own note-on fails on the inactive source (the voice's note-on returns false only in ring-mod).
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
 		deluge::edits::settingFor(*synth, "mode",
-		                          deluge::serialization::Value::makeScalar(
+		                          deluge::serialization::Value::make_text(
 		                              std::string(deluge::instruments::classic::to_string(SynthMode::Ringmod))));
 		deluge::test::setOscType(*synth, 0, OscType::Wavetable);
 		return true;
@@ -1531,20 +1549,20 @@ void editLeg() {
 		deluge::memory::failNextAllocationOfSize(kModFxRingBytes);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Chorus))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Chorus))));
 		const bool injected = !deluge::memory::allocationFailurePending();
 		renderBlocks(4);
 		const bool passthrough = !holdsRing(fx) && !renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Dimension))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Dimension))));
 		const int32_t writeBefore = ringWrite(fx);
 		renderBlocks(1);
 		const bool recovered = holdsRing(fx) && ringWrite(fx) != writeBefore
 		                       && renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::None))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::None))));
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(paramBefore));
 		renderBlocks(1);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::MOD_FX_RING) > notedBefore;
@@ -1580,7 +1598,7 @@ void editLeg() {
 		for (const ModFxType type : {ModFxType::Chorus, ModFxType::Flanger, ModFxType::Phaser, ModFxType::Chorus}) {
 			deluge::edits::changeEffect(
 			    synth, "modFXType",
-			    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
+			    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(type))));
 			renderBlocks(2);
 			matched = matched && synth->effects().mod_fx.type == type
 			          && holdsRing(synth) == deluge::effects::is_ring_type(type);
@@ -1609,21 +1627,21 @@ void editLeg() {
 		deluge::memory::failNextAllocationOfSize(kGrainRingBytes);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const bool injected = !deluge::memory::allocationFailurePending();
 		renderBlocks(4);
 		const bool passthrough = !fx->effectsOwner()->core->granular().holds_ring()
 		                         && !renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::Grain))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::Grain))));
 		const int64_t writeBefore = grainWrite(fx);
 		renderBlocks(1);
 		const bool recovered = fx->effectsOwner()->core->granular().holds_ring() && grainWrite(fx) != writeBefore
 		                       && renderMasterFx(fx, currentSong->paramManager).differsFrom(dry);
 		deluge::edits::changeEffect(
 		    fx, "modFXType",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(ModFxType::None))));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(ModFxType::None))));
 		deluge::edits::changeView(fx, "modFXCurrentParam", modFXParamToString(paramBefore));
 		renderBlocks(1);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::GRAIN_BLOCK) > notedBefore;
@@ -1903,6 +1921,7 @@ void editLeg() {
 		deluge::model::initGlobalParams(&preLoadedSong->paramManager);
 		preLoadedSong->setupDefault();
 		std::ignore = preLoadedSong->ensureAtLeastOneSessionClip();
+		(void)deluge::bridge::publish_incoming(*preLoadedSong); // as a load publishes it before arming the swap
 		const bool playing = playbackHandler.isEitherClockActive();
 		playbackHandler.doSongSwap(true);
 		const bool ended = !outgoing->live.stutter.active();
@@ -1953,7 +1972,7 @@ void editLeg() {
 		for (const ModFxType type : {ModFxType::Grain, ModFxType::Chorus, ModFxType::Grain, ModFxType::None}) {
 			deluge::edits::changeEffect(
 			    synth, "modFXType",
-			    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(type))));
+			    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(type))));
 			renderBlocks(2);
 			matched = matched && synth->effects().mod_fx.type == type
 			          && synth->core().granular().holds_ring() == (type == ModFxType::Grain)

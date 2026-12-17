@@ -22,7 +22,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
 
@@ -33,7 +33,7 @@ describe values_schema("clip values and sound routing", ${
 		values.midi_pgm = 12;
 		values.bend_range_mpe = 48;
 		values.arp.emplace().num_octaves = 3;
-		const auto back = sch::decode(kClipValuesSchema, *parseJson(write_json(sch::encode(kClipValuesSchema, values))));
+		const auto back = sch::decode(kClipValuesSchema, *parse_json(write_json(sch::encode(kClipValuesSchema, values))));
 		expect(back->value).to_equal(values);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
 	});
@@ -49,13 +49,13 @@ describe values_schema("clip values and sound routing", ${
 	});
 
 	it("clamp a program to its row's range, none included", _ {
-		const auto back = sch::decode(kClipValuesSchema, *parseJson(R"({"midiPGM": 200, "bendRange": 97})"));
+		const auto back = sch::decode(kClipValuesSchema, *parse_json(R"({"midiPGM": 200, "bendRange": 97})"));
 		expect(back->value.midi_pgm).to_equal(std::optional<int32_t>{kNoMidiProgram});
 		expect(back->value.bend_range).to_equal(std::optional<int32_t>{kMaxBendRange});
 	});
 
 	it("clamp a routing's MIDI channel to the sixteen there are", _ {
-		const auto back = sch::decode(kSoundRoutingSchema, *parseJson(R"({"sideChainSend": 5, "midiChannel": 16, "midiNote": null})"));
+		const auto back = sch::decode(kSoundRoutingSchema, *parse_json(R"({"sideChainSend": 5, "midiChannel": 16, "midiNote": null})"));
 		expect(back->value.midi_channel).to_equal(std::optional<uint8_t>{15});
 		expect(back->value.midi_note).to_equal(std::optional<uint8_t>{});
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::Clamped, "midiChannel"}});

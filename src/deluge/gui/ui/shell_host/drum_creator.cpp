@@ -15,10 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/shell_host/drum_creator.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_screen.h"
+#include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
@@ -27,9 +31,12 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/randomize_drums.h"
+#include "hid/display/display.h"
+#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -47,11 +54,19 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include <algorithm>
 #include <cstdint>
 #include <optional>

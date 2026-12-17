@@ -20,7 +20,7 @@ constexpr deluge::plugin::CodecContext kNewSong{.input_tick_magnitude = 0};
 
 /// What decoding the sound an XML document holds into a new synth's state gives.
 std::expected<void, deluge::plugin::StateError> decodeXml(const std::string& xml) {
-	auto doc = deluge::serialization::parseXml(xml);
+	auto doc = deluge::serialization::parse_xml(xml);
 	SoundState state;
 	if (!doc) {
 		return std::unexpected(deluge::plugin::StateError::NotAMap);
@@ -55,7 +55,7 @@ describe dx7_forms("a DX7 on an oscillator, as released firmware wrote one", ${
 	});
 
 	it("is refused in the JSON form as in the XML form", _ {
-		auto doc = deluge::serialization::parseJson(
+		auto doc = deluge::serialization::parse_json(
 		    R"({"sound": {"mode": "subtractive", "osc1": {"type": "dx7", "dx7patch": "00"}, "osc2": {"type": "square"}}})");
 		expect(doc.has_value()).to_equal(true);
 		SoundState state;

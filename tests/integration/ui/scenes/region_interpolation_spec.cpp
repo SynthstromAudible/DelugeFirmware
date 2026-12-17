@@ -11,7 +11,7 @@
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/edit.h"
@@ -37,7 +37,11 @@
 #include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "project/param_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace am = deluge::ui::test::automation;

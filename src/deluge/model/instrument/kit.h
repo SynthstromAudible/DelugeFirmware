@@ -61,6 +61,7 @@ struct Kit;
 }
 namespace deluge::model {
 deluge::project::Kit* kit_record(::Song& song, const ::Kit& kit);
+std::optional<deluge::project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit);
 } // namespace deluge::model
 
 class Kit final : public Instrument {
@@ -319,6 +320,7 @@ private:
 	friend void deluge::model::reconcile_kit(::Song& song, ::Kit& kit);
 	friend void deluge::model::release_kit_rows(::Song& song, ::Kit& kit);
 	friend deluge::project::Kit* deluge::model::kit_record(::Song& song, const ::Kit& kit);
+	friend std::optional<deluge::project::TrackId> deluge::model::seed_kit_rows(::Song& song, const ::Kit& kit);
 
 	// Kit Arp
 	void setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWithTimelineCounter,
@@ -333,6 +335,7 @@ private:
 	/// The kit's rows while no track's record holds them; a stale copy, never read, while one does.
 	deluge::project::Kit own_rows_;
 	/// The song whose track's record holds the kit's rows (kit_record found them there); null while the kit holds them.
+	friend class deluge::model::RowDrums; // the render tier reads the published rows of the kit's song
 	mutable Song* rows_song_{nullptr};
 	deluge::model::DrumPool pool_; ///< the kit's drums, owned, by id
 

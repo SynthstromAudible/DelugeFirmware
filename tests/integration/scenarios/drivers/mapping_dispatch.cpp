@@ -116,6 +116,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include "support/midi_live_group.h"
 #include "synth/modulation/cable.h"
 #include "util/output_trace.h"
@@ -303,7 +304,7 @@ Song* loadSong(std::string_view text, FILE* err) {
 		std::fprintf(err, "MAPPING-DISPATCH FAIL the song's load failed: error %d\n", static_cast<int>(e));
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	AudioEngine::getReverbParamsFromSong(song);
 	return song;
@@ -1276,7 +1277,7 @@ std::string songSwapLeg(Stage& s) {
 	std::string what;
 	refresh(what);
 	Song* incoming = loadSong(kSongText, stderr);
-	currentSong = &s.song;
+	deluge::test::make_current(&s.song);
 	if (incoming == nullptr) {
 		return "the incoming song did not load";
 	}
@@ -1286,13 +1287,13 @@ std::string songSwapLeg(Stage& s) {
 	deluge::memory::noteRenderBlock(true);
 	deluge::bridge::forgetClipMappings(s.song, clip->id());
 	deluge::memory::noteRenderBlock(false);
-	currentSong = incoming;
+	deluge::test::make_current(incoming);
 	deluge::markMappingIndexStale();
 	refresh(what);
 	if (what.empty() && incoming->project.mappings.find(mute) == nullptr) {
 		what = "a write the render held for the outgoing song landed on the incoming one";
 	}
-	currentSong = &s.song;
+	deluge::test::make_current(&s.song);
 	deluge::markMappingIndexStale();
 	refresh(what);
 	return what;

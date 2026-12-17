@@ -1,11 +1,12 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "deluge.h"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/device_actions.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/action/action_logger.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 
 namespace deluge::gui::shell_host {
 namespace {

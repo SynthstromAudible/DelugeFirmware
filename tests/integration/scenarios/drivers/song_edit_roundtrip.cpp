@@ -86,6 +86,7 @@
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include "synth/voice/sound_config.h"
 #include <cctype>
 #include <optional>
@@ -570,7 +571,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr); // drop transient view state (see song_roundtrip.cpp)
 	return song;
 }
@@ -1023,7 +1024,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "GROOVE FAIL: swingInterval ahead of inputTickMagnitude reads differently\n");
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	// A song file without inputTickMagnitude stores its sync values relative to the magnitude the new song starts
@@ -1050,7 +1051,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			             deluge::plugin::index_of(song2->project.groove.swing_interval), expected, magnitude);
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	if (macroClipId) {
@@ -1106,7 +1107,7 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 			std::fprintf(io.err, "MACRO FAIL: a legacy song's output-cycle macro lost its output\n");
 			return 3;
 		}
-		currentSong = reloaded;
+		deluge::test::make_current(reloaded);
 	}
 
 	// The save (gen1) assigns ids, so on reload every audio clip's unpatched params must be

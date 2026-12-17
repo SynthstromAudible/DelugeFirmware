@@ -38,11 +38,11 @@ std::vector<std::string> keys(const Value& map) {
 }
 std::string text(const Value& map, const char* key) {
 	const Value* v = map.find(key);
-	return v != nullptr && v->isScalar() ? v->str() : std::string("(none)");
+	return v != nullptr && v->is_scalar() ? v->str() : std::string("(none)");
 }
 /// @p xml's sound read into a new synth's state.
 SoundState read(const std::string& xml) {
-	auto doc = deluge::serialization::parseXml(xml);
+	auto doc = deluge::serialization::parse_xml(xml);
 	SoundState state;
 	(void)decode(*doc->find("sound"), state, kContext);
 	return state;

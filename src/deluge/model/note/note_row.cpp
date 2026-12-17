@@ -2784,10 +2784,13 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::storage::Value& 
 		return Error::FILE_UNSUPPORTED;
 	}
 
-	// length first: it bounds readAutomationUpToPos for the param/note reads below.
+	// length first: a row of its own length bounds the param and note reads below; one of length 0 or less plays the
+	// clip's, and keeps its bound
 	if (const Value* n = node.find("length")) {
 		setLoopLengthIfIndependent(stringToInt(n->str().c_str()));
-		readAutomationUpToPos = loopLengthIfIndependent();
+		if (loopLengthIfIndependent() > 0) {
+			readAutomationUpToPos = loopLengthIfIndependent();
+		}
 	}
 	if (const Value* n = node.find("muted")) {
 		setMuted(stringToInt(n->str().c_str()));
@@ -3070,8 +3073,8 @@ void NoteRow::writeMainKeys(Serializer& writer) {
 	if (docNoteRow_ == nullptr || docNoteRow_->extras.empty()) {
 		return;
 	}
-	auto attributes = deluge::serialization::Value::makeMap();
-	auto body = deluge::serialization::Value::makeMap();
+	auto attributes = deluge::serialization::Value::make_map();
+	auto body = deluge::serialization::Value::make_map();
 	deluge::project::write_main_keys(docNoteRow_->extras, deluge::project::MainKeyHome::NoteRow, attributes, body);
 	writer.writeValue(attributes);
 }
@@ -3258,7 +3261,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 						// The row's setting: its record, projected onto the set
 						deluge::edits::noteRowSettingFor(
 						    *this, *static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), "bendRange",
-						    deluge::serialization::Value::makeNumber(newBendRange));
+						    deluge::serialization::Value::make_integer(newBendRange));
 					}
 				}
 			}

@@ -106,6 +106,7 @@
 #include <string>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
@@ -2679,7 +2680,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		const std::string deleted{deluge::l10n::get(String::STRING_FOR_AUTOMATION_DELETED)};
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf_freq);
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
@@ -2708,7 +2709,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		}
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf);
 			r.shell.tick(0);
 			r.button(kKitX, kKitY, true, 200); // the KIT button focuses the second column, FREQ
@@ -2729,7 +2730,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		}
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf_mode);
 			r.shell.tick(0);
 			r.button(kShiftX, kShiftY, true, 10);
@@ -2739,7 +2740,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(50);
 			expect(r.shell.notices().last_popup_text()).not_().to_equal(deleted); // not an automation item
 		}
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a re-read of a Decimal takes the value again and leaves the cursor where the user put it", _ {

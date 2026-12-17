@@ -3,6 +3,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/sound_facts.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -11,6 +12,8 @@
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_engine_setting.h"
+#include "model/project_bridge/param_store_handle.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
@@ -22,6 +25,7 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/song.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 #include "support/cable_invariant.h"
@@ -30,6 +34,16 @@
 
 #include "synth/modulation/cable.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
+#include "synth/types/synth_mode.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <bitset>
 #include <cstddef>
@@ -38,6 +52,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -90,7 +105,7 @@ std::vector<uint32_t> added(std::vector<uint32_t> list, size_t before) {
 bool set_mode(spec::SongFixture& f, deluge::instruments::classic::SynthMode mode) {
 	deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 	const std::optional<deluge::serialization::Value> value = deluge::instruments::classic::canonical_setting(
-	    "mode", deluge::serialization::Value::makeScalar(std::string(deluge::instruments::classic::to_string(mode))));
+	    "mode", deluge::serialization::Value::make_text(std::string(deluge::instruments::classic::to_string(mode))));
 	if (!value) {
 		return false;
 	}
@@ -110,7 +125,7 @@ uint32_t depth_of(const CableRecord& record) {
 
 /// The first member named @p name anywhere in @p value, or null.
 const deluge::serialization::Value* find_member(const deluge::serialization::Value& value, std::string_view name) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		if (const deluge::serialization::Value* found = value.find(name)) {
 			return found;
 		}
@@ -120,7 +135,7 @@ const deluge::serialization::Value* find_member(const deluge::serialization::Val
 			}
 		}
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		for (const deluge::serialization::Value& item : value.items()) {
 			if (const deluge::serialization::Value* found = find_member(item, name)) {
 				return found;
@@ -173,6 +188,14 @@ const CableRecord kP{PatchSource::Envelope1, just(params::LOCAL_OSC_A_PHASE_WIDT
 const CableRecord kQ{PatchSource::Random, just(params::LOCAL_LPF_RESONANCE), CablePolarity::Bipolar};
 const CableRecord kD{PatchSource::Random, just(params::LOCAL_HPF_FREQ), CablePolarity::Bipolar};
 
+/// @brief A tree slot of @p model's for owner @p owner, with no clip, made empty; and its handle.
+deluge::bridge::ParamStoreHandle scratch_slot(deluge::project::Song& model, uint32_t owner) {
+	const deluge::bridge::ParamOwnerKey key =
+	    deluge::project::BackedParamKey{.owner = deluge::project::OwnerId::instrument(owner)};
+	(void)deluge::bridge::tree_slot(model, key);
+	return {.model = &model, .owner = key};
+}
+
 } // namespace
 
 // clang-format off
@@ -223,8 +246,10 @@ describe cable_model_order("a patch cable set's model list", ${
 		PatchCableSet& set = *pm.getPatchCableSet();
 		set.appendCable(kA);
 		set.appendCable(kC);
-		std::vector<DocCable> slot;
-		set.bindCables(slot);
+		deluge::project::Song model;
+		const deluge::bridge::ParamStoreHandle at = scratch_slot(model, 1);
+		set.bindCables(at);
+		const std::vector<DocCable>& slot = *at.cables();
 		expect(ids_of(slot)).to_equal(std::vector<uint32_t>{doc_cable(kA).depth.value, doc_cable(kC).depth.value});
 		expect(ids_of(set.cableList())).to_equal(ids_of(slot));
 	});
@@ -234,10 +259,12 @@ describe cable_model_order("a patch cable set's model list", ${
 		expect(pm.setupWithPatching()).to_equal(Error::NONE);
 		PatchCableSet& set = *pm.getPatchCableSet();
 		set.appendCable(kA);
-		std::vector<DocCable> slot{doc_cable(kC), doc_cable(kA)};
-		set.bindCables(slot);
+		deluge::project::Song model;
+		const deluge::bridge::ParamStoreHandle at = scratch_slot(model, 1);
+		*at.cables() = {doc_cable(kC), doc_cable(kA)};
+		set.bindCables(at);
 		const std::vector<uint32_t> held{doc_cable(kA).depth.value};
-		expect(ids_of(slot)).to_equal(held);
+		expect(ids_of(*at.cables())).to_equal(held);
 		expect(ids_of(set.cableList())).to_equal(held);
 		expect(compiled_ids(set)).to_equal(held);
 	});
@@ -253,14 +280,14 @@ describe cable_model_order("a patch cable set's model list", ${
 		set.setupPatching(*pm.getPatchCableSetSummary(), std::bitset<kMaxNumPatchCables>{}.set(0).set(2));
 		const std::vector<uint32_t> compiled = compiled_ids(set);
 		expect(deluge::test::cables_follow_list(set)).to_be_true();
-		std::vector<DocCable> slot;
-		set.bindCables(slot);
+		deluge::project::Song model;
+		set.bindCables(scratch_slot(model, 1));
 		expect(compiled_ids(set)).to_equal(compiled);
 		expect(deluge::test::cables_follow_list(set)).to_be_true();
 		// Bound again, to an empty slot: the list goes with it, and the cables stay.
-		std::vector<DocCable> other;
+		const deluge::bridge::ParamStoreHandle other = scratch_slot(model, 2);
 		set.bindCables(other);
-		expect(ids_of(other)).to_equal(std::vector<uint32_t>{doc_cable(kA).depth.value, doc_cable(kB).depth.value,
+		expect(ids_of(*other.cables())).to_equal(std::vector<uint32_t>{doc_cable(kA).depth.value, doc_cable(kB).depth.value,
 		                                                      doc_cable(kC).depth.value});
 		expect(compiled_ids(set)).to_equal(compiled);
 		expect(deluge::test::cables_follow_list(set)).to_be_true();
@@ -269,8 +296,8 @@ describe cable_model_order("a patch cable set's model list", ${
 	it("edits the list the set reads, even where the model holds another slot for its owner", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		PatchCableSet& set = *f.clip->paramManager.getPatchCableSet();
-		std::vector<DocCable> elsewhere;
-		set.bindCables(elsewhere); // the set's list leaves the owner's tree slot
+		deluge::project::Song elsewhere;
+		set.bindCables(scratch_slot(elsewhere, 1)); // the set's list leaves the owner's tree slot
 		expect(add(f, kA)).to_be_true();
 		expect(deluge::edits::cables::index_in(set.cableList(), kA.source, kA.target).has_value()).to_be_true();
 		expect(set.getPatchCableIndex(kA.source, kA.target)).not_().to_equal(uint8_t{255});

@@ -9,6 +9,7 @@
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
@@ -52,8 +53,15 @@
 
 #include "ui/shell/profile.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "instruments/classic/cables.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
 #include "support/spec_main.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

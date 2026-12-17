@@ -31,7 +31,11 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/load/instrument_load.h"
+#include "gui/ui/shell_host/favourites.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -46,6 +50,8 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/load/instrument_load.h"
+#include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rgb.h"
@@ -79,8 +85,17 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
+#include <utility>
 
 namespace {
 
@@ -147,7 +162,7 @@ struct SongScope {
 			break;
 		}
 		if (spec.opens == Opens::SynthToRow) {
-			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::makeScalar(spec.name));
+			deluge::edits::laneSettingFor(*drum, "name", deluge::serialization::Value::make_text(spec.name));
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 				drum->set_path(spec.dir);

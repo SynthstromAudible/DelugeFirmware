@@ -23,7 +23,11 @@
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
+#include "gui/ui/shell_host/automation_facts.h"
+#include "support/current_song.h"
 #include "support/spec_main.h"
+#include <array>
+#include <string>
 
 using namespace deluge::ui::test::upstream_5459;
 namespace spec = deluge::ui::scenes::spec;
@@ -89,14 +93,14 @@ describe upstream_5459_save_reopen("scenes/automation #5459's row for automation
 			SoundInstrument* const synth = spec::first_synth(*loaded);
 			Clip* const loaded_clip = synth != nullptr ? synth->getActiveClip() : nullptr;
 			if (loaded_clip != nullptr) {
-				currentSong = loaded;
+				deluge::test::make_current(loaded);
 				loaded->setCurrentClip(loaded_clip);
 				reopened_on = text_of(selected());
 				reloaded = lpf_steps();
 				saved_again = spec::saved_json(*loaded);
 			}
 		}
-		currentSong = original;
+		deluge::test::make_current(original);
 		original->setCurrentClip(clip);
 
 		expect(opened_overview).to_be_true();

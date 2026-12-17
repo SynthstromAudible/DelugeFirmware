@@ -140,6 +140,8 @@
 #include <utility>
 #include <vector>
 
+#include "gui/ui/shell_host/take_actions.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
@@ -250,7 +252,7 @@ struct KitRig {
 	Song* const saved_song = currentSong;
 
 	KitRig() {
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		drum = spec::add_drum<SoundDrum>(song);
 		(void)drum->getOrCreateFirstRange(0);
 	}
@@ -259,7 +261,7 @@ struct KitRig {
 			shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 		spec::settle_torn_down_take(); // a take ended with its screen keeps the next one out until it is freed
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 	KitRig(const KitRig&) = delete;
@@ -693,7 +695,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	it("renames a kit row already called REC1, as legacy's unique-name search counts the row's own name", _ {
 		Guards g;
 		KitRig k;
-		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::make_text("REC1"));
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);
@@ -718,7 +720,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		}
 		KitRig k;
 		SoundDrum* other = spec::add_drum<SoundDrum>(k.song);
-		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::make_text("REC1"));
 		static_cast<Kit*>(k.song.instrument)->select_drum(k.drum); // the recorder opens on the first row
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
@@ -1252,10 +1254,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		auto* other_sound = deluge::model::effects_owner_of(deluge::model::owner_of(*other.instrument))->sound;
 		(void)other_sound->getOrCreateFirstRange(0);
 		const OscType before = other_sound->oscType(0);
-		currentSong = other.song;
+		deluge::test::make_current(other.song);
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
-		currentSong = r.song.song;
+		deluge::test::make_current(r.song.song);
 		expect(r.on_stack()).to_be_false();
 		expect(static_cast<int32_t>(other_sound->oscType(0))).to_equal(static_cast<int32_t>(before));
 		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));

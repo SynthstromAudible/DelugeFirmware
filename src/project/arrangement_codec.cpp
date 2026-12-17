@@ -60,15 +60,15 @@ std::string_view kind_text(SessionMacroKind kind) {
 } // namespace
 
 Value encode_sections(const Arrangement& arrangement, const MappingTable& mappings) {
-	auto list = Value::makeArray();
+	auto list = Value::make_array();
 	for (int32_t s = 0; s < kMaxNumSections; s++) {
 		const Section& section = arrangement.sections[s];
-		auto map = Value::makeMap();
-		map.set("id", Value::makeNumber(s));
-		map.set("numRepeats", Value::makeNumber(section.num_repetitions));
+		auto map = Value::make_map();
+		map.set("id", Value::make_integer(s));
+		map.set("numRepeats", Value::make_integer(section.num_repetitions));
 		encode_section_command(mappings, static_cast<uint8_t>(s), map);
 		write_main_keys(section.extras, MainKeyHome::Section, map, map);
-		auto box = Value::makeMap();
+		auto box = Value::make_map();
 		box.set("section", std::move(map));
 		list.append(std::move(box));
 	}
@@ -82,32 +82,32 @@ Value encode_macros(const Arrangement& arrangement) {
 			count = y + 1;
 		}
 	}
-	auto list = Value::makeArray();
+	auto list = Value::make_array();
 	for (size_t y = 0; y < count; y++) {
 		const SessionMacro& m = arrangement.session_macros[y];
-		auto map = Value::makeMap();
+		auto map = Value::make_map();
 		switch (m.kind) {
 		case SessionMacroKind::CLIP_LAUNCH:
 			if (m.clip_id) {
-				map.set("kind", Value::makeScalar(std::string(kind_text(m.kind))));
-				map.set("clipId", Value::makeNumber(static_cast<int32_t>(*m.clip_id)));
+				map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
+				map.set("clipId", Value::make_integer(static_cast<int32_t>(*m.clip_id)));
 			}
 			break;
 		case SessionMacroKind::OUTPUT_CYCLE:
 			if (m.output_id) {
-				map.set("kind", Value::makeScalar(std::string(kind_text(m.kind))));
-				map.set("outputId", Value::makeNumber(static_cast<int32_t>(*m.output_id)));
+				map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
+				map.set("outputId", Value::make_integer(static_cast<int32_t>(*m.output_id)));
 			}
 			break;
 		case SessionMacroKind::SECTION:
-			map.set("kind", Value::makeScalar(std::string(kind_text(m.kind))));
-			map.set("section", Value::makeNumber(m.section));
+			map.set("kind", Value::make_text(std::string(kind_text(m.kind))));
+			map.set("section", Value::make_integer(m.section));
 			break;
 		case SessionMacroKind::NO_MACRO:
 		case SessionMacroKind::NUM_KINDS:
 			break;
 		}
-		auto box = Value::makeMap();
+		auto box = Value::make_map();
 		box.set("macro", std::move(map));
 		list.append(std::move(box));
 	}
@@ -116,12 +116,12 @@ Value encode_macros(const Arrangement& arrangement) {
 
 std::expected<void, LoadError> decode(const Value& song, Arrangement& arrangement, MappingTable& mappings,
                                       LegacyMacroTargets* legacy) {
-	if (!song.isMap()) {
+	if (!song.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (const Value* sections = song.find("sections")) {
 		for (const Value* node : serialization::elements_named(*sections, "section")) {
-			if (!node->isMap()) {
+			if (!node->is_map()) {
 				continue;
 			}
 			const int32_t id = static_cast<uint8_t>(int_of(node->find("id")).value_or(255));
@@ -144,7 +144,7 @@ std::expected<void, LoadError> decode(const Value& song, Arrangement& arrangemen
 				break;
 			}
 			const size_t slot = y++;
-			if (!node->isMap()) {
+			if (!node->is_map()) {
 				continue;
 			}
 			SessionMacro& m = arrangement.session_macros[slot];

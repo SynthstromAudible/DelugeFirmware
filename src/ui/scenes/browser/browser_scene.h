@@ -191,8 +191,8 @@ struct Descriptor {
 	/// The port of each subclass's own dissection -- `SampleBrowser::opened`'s `currentPath`/`searchFilename` split
 	/// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) and
 	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`
-	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Both end in "a folder plus a filename
-	/// to select", which is exactly what a `bind::ListingSpec` takes.
+	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Both end in "a folder plus a
+	/// filename to select", which is exactly what a `bind::ListingSpec` takes.
 	///
 	/// @param ctx  What the browser was opened over.
 	/// @param dir  Out: the directory to list. Left empty to use `Descriptor::default_dir`.
@@ -211,10 +211,10 @@ struct Descriptor {
 	///
 	/// @note **Every file descriptor answers `DeferAndWait`, and that is a finding rather than a stub.** (The `.syx`
 	///       one's read goes through `loadDxCartridgeFile` into the bank, for the same reason as the two below.)
-	///       `SampleBrowser`'s file arm requests a sample claim (`gui/ui/browser/sample_claim.h`),
+	///       `SampleBrowser`'s file arm requests a sample claim (`storage/browse/sample_claim.h`),
 	///       which reaches `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and
 	///       `instrumentClipView`; `LoadMidiDeviceDefinitionUI`'s requests the instrument load
-	///       (`gui/ui/load/instrument_load.h`). Both are `gui/` symbols this layer may not name
+	///       (`storage/load/instrument_load.h`). Both are `gui/` symbols this layer may not name
 	///       (`scripts/layers.toml`, `scenes-includes-outside`). That is the same wall
 	///       `ui/scenes/menu/action.h` was built for, and the same answer: the scene hands the chosen
 	///       path to its `BrowserHost`, and the application's host performs the load.

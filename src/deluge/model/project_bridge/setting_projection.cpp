@@ -148,7 +148,7 @@ Error applyReverbSetting(::Song& song, std::string_view path, int32_t v) {
 /// @brief The engine reverb's value at reverb path @p path, in the record's form.
 std::optional<Value> engineReverbValue(std::string_view path) {
 	using project::q31_of;
-	auto number = [](int64_t v) { return Value::makeNumber(v); };
+	auto number = [](int64_t v) { return Value::make_integer(v); };
 	if (path == "reverb/roomSize") {
 		return number(q31_of(AudioEngine::reverb.settings().room_size));
 	}
@@ -904,7 +904,7 @@ void projectCliplessBendRanges(::Output& output) {
 	for (const auto& [path, range] : {std::pair{std::string_view{"bendRange"}, output.doc()->bend_range},
 	                                  std::pair{std::string_view{"bendRangeMPE"}, output.doc()->bend_range_mpe}}) {
 		if (range) {
-			(void)applyTrackSetting(output, path, Value::makeNumber(*range));
+			(void)applyTrackSetting(output, path, Value::make_integer(*range));
 		}
 	}
 }
@@ -912,32 +912,32 @@ void projectCliplessBendRanges(::Output& output) {
 /// @brief @p output's engine copy at track or instrument-device path @p path, in the record's form.
 std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	if (path == "name") {
-		return Value::makeScalar(output.name);
+		return Value::make_text(output.name);
 	}
 	if (path == "trackLink") {
 		// The record alone holds it (applyTrackSetting): the engine's value is the record's
 		const deluge::project::DocOutput* record = output.doc();
-		return Value::makeNumber(record != nullptr && record->track_link ? 1 : 0);
+		return Value::make_integer(record != nullptr && record->track_link ? 1 : 0);
 	}
 	if (const int32_t which = trackBendRangeOf(path); which >= 0) {
 		// The clipless set's; a track with a clip (whose set the clip took), or with none made yet, holds no copy of
 		// its own, so the record's value is the one it has
 		if (const ExpressionParamSet* expression = cliplessExpression(output, false)) {
-			return Value::makeNumber(expression->bendRange(which));
+			return Value::make_integer(expression->bendRange(which));
 		}
 		const deluge::project::DocOutput* record = output.doc();
 		const std::optional<int32_t> recorded = record == nullptr          ? std::nullopt
 		                                        : which == BEND_RANGE_MAIN ? record->bend_range
 		                                                                   : record->bend_range_mpe;
-		return Value::makeNumber(recorded.value_or(which == BEND_RANGE_MAIN ? 2 : 48)); // the record's defaults
+		return Value::make_integer(recorded.value_or(which == BEND_RANGE_MAIN ? 2 : 48)); // the record's defaults
 	}
 	if (output.type == OutputType::CV) {
 		auto& cv = static_cast<::CVInstrument&>(output);
 		if (path == "channel") {
-			return Value::makeNumber(cv.getChannel());
+			return Value::make_integer(cv.getChannel());
 		}
 		if (path == "cv2Source") {
-			return Value::makeNumber(std::to_underlying(cv.getCV2Mode()));
+			return Value::make_integer(std::to_underlying(cv.getCV2Mode()));
 		}
 		return std::nullopt;
 	}
@@ -946,29 +946,29 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 	}
 	auto& midi = static_cast<::MIDIInstrument&>(output);
 	if (path == "channel") {
-		return Value::makeNumber(midi.getChannel());
+		return Value::make_integer(midi.getChannel());
 	}
 	if (path == "channelSuffix") {
-		return Value::makeNumber(midi.channelSuffix);
+		return Value::make_integer(midi.channelSuffix);
 	}
 	if (path == "deviceDefinitionFileName") {
-		return Value::makeScalar(midi.deviceDefinitionFileName);
+		return Value::make_text(midi.deviceDefinitionFileName);
 	}
 	if (path == "outputMpeY") {
-		return Value::makeNumber(static_cast<int32_t>(midi.outputMPEY));
+		return Value::make_integer(static_cast<int32_t>(midi.outputMPEY));
 	}
 	if (path == "collapseAftertouch") {
-		return Value::makeNumber(midi.collapseAftertouch ? 1 : 0);
+		return Value::make_integer(midi.collapseAftertouch ? 1 : 0);
 	}
 	if (path == "collapseMpe") {
-		return Value::makeNumber(midi.collapseMPE ? 1 : 0);
+		return Value::make_integer(midi.collapseMPE ? 1 : 0);
 	}
 	if (path == "hideUnlabeledCC") {
-		return Value::makeNumber(midi.hideUnlabeledCC ? 1 : 0);
+		return Value::make_integer(midi.hideUnlabeledCC ? 1 : 0);
 	}
 	if (path.starts_with("ccLabels/")) {
 		const std::optional<int64_t> cc = plugin::whole_number(path.substr(std::string_view{"ccLabels/"}.size()));
-		return cc ? std::optional<Value>{Value::makeScalar(std::string{midi.getNameFromCC(static_cast<int32_t>(*cc))})}
+		return cc ? std::optional<Value>{Value::make_text(std::string{midi.getNameFromCC(static_cast<int32_t>(*cc))})}
 		          : std::nullopt;
 	}
 	return std::nullopt;
@@ -977,7 +977,7 @@ std::optional<Value> engineTrackValue(::Output& output, std::string_view path) {
 /// @brief @p clip's engine copy at audio clip path @p path, in the record's form. The attack and the voice priority
 ///        have no copy: the clip reads its record for them.
 std::optional<Value> engineAudioClipValue(::AudioClip& clip, std::string_view path) {
-	auto number = [](int64_t v) { return std::optional<Value>{Value::makeNumber(v)}; };
+	auto number = [](int64_t v) { return std::optional<Value>{Value::make_integer(v)}; };
 	if (path == "startSamplePos") {
 		return number(static_cast<int64_t>(clip.sampleHolder.startPos));
 	}
@@ -1041,13 +1041,13 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return std::nullopt;
 		}
 		if (path == "sideChainSend") {
-			return Value::makeNumber(sound->sideChainSendLevel);
+			return Value::make_integer(sound->sideChainSendLevel);
 		}
 		if (path == "midiOutput/channel") {
-			return Value::makeScalar(std::to_string(sound->outputMidiChannel));
+			return Value::make_text(std::to_string(sound->outputMidiChannel));
 		}
 		if (path == "midiOutput/noteForDrum") {
-			return Value::makeNumber(sound->outputMidiNoteForDrum);
+			return Value::make_integer(sound->outputMidiNoteForDrum);
 		}
 		return std::nullopt;
 	}
@@ -1058,17 +1058,17 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 		}
 		auto& audio = static_cast<::AudioOutput&>(*output);
 		if (path == "mode") {
-			return Value::makeScalar(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
+			return Value::make_text(std::string{project::kAudioModeWords[util::to_underlying(audio.mode)]});
 		}
 		if (path == "inputChannel") {
 			const int32_t channel = std::max(0, util::to_underlying(audio.inputChannel));
 			return channel < std::ssize(project::kInputChannelWords)
-			           ? std::optional<Value>{Value::makeScalar(std::string{project::kInputChannelWords[channel]})}
+			           ? std::optional<Value>{Value::make_text(std::string{project::kInputChannelWords[channel]})}
 			           : std::nullopt;
 		}
 		if (path == "outputRecordingFrom") {
 			::Output* source = audio.getOutputRecordingFrom();
-			return Value::makeNumber(source != nullptr && source->id() ? int64_t{*source->id()} : -1);
+			return Value::make_integer(source != nullptr && source->id() ? int64_t{*source->id()} : -1);
 		}
 		return std::nullopt;
 	}
@@ -1079,20 +1079,20 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return std::nullopt;
 		}
 		if (path == "midiBank") {
-			return Value::makeNumber(clip->midiBank);
+			return Value::make_integer(clip->midiBank);
 		}
 		if (path == "midiSub") {
-			return Value::makeNumber(clip->midiSub);
+			return Value::make_integer(clip->midiSub);
 		}
 		if (path == "midiPGM") {
-			return Value::makeNumber(clip->midiPGM);
+			return Value::make_integer(clip->midiPGM);
 		}
 		if (path == "bendRange" || path == "bendRangeMPE") {
 			const bool main = path == "bendRange";
 			const ExpressionParamSet* expression = clip->paramManager.getExpressionParamSet();
 			return expression != nullptr
-			           ? Value::makeNumber(expression->bendRange(main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL))
-			           : Value::makeNumber(main ? 2 : 48); // the factory ranges, as the record's
+			           ? Value::make_integer(expression->bendRange(main ? BEND_RANGE_MAIN : BEND_RANGE_FINGER_LEVEL))
+			           : Value::make_integer(main ? 2 : 48); // the factory ranges, as the record's
 		}
 		return std::nullopt;
 	}
@@ -1102,9 +1102,9 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 			return std::nullopt;
 		}
 		if (path == "name") {
-			return Value::makeScalar(clip->name);
+			return Value::make_text(clip->name);
 		}
-		return path == "sequenceDirection" ? std::optional<Value>{Value::makeScalar(
+		return path == "sequenceDirection" ? std::optional<Value>{Value::make_text(
 		                                         std::string{project::to_string(clip->sequenceDirectionMode)})}
 		                                   : std::nullopt;
 	}
@@ -1116,25 +1116,25 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 	if (address.group == SettingGroupId::LANE) {
 		const auto& lane = std::get<project::LaneAddress>(address.owner);
 		::Drum* drum = findDrum(song, lane.kit_id, lane.drum_id);
-		return drum != nullptr && path == "name" ? std::optional<Value>{Value::makeScalar(drum->name())} : std::nullopt;
+		return drum != nullptr && path == "name" ? std::optional<Value>{Value::make_text(drum->name())} : std::nullopt;
 	}
 	if (address.group == SettingGroupId::NOTE_ROW) {
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		if (row != nullptr && path == "bendRange") {
 			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
-			return Value::makeNumber(expression != nullptr ? expression->bendRange(BEND_RANGE_FINGER_LEVEL) : 48);
+			return Value::make_integer(expression != nullptr ? expression->bendRange(BEND_RANGE_FINGER_LEVEL) : 48);
 		}
-		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::makeScalar(std::string{
+		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::make_text(std::string{
 		                                                           project::to_string(row->sequenceDirectionMode())})}
 		                                                     : std::nullopt;
 	}
 	if (address.group == SettingGroupId::SONG) {
 		if (path == "swingInterval") {
-			return Value::makeNumber(deluge::plugin::index_of(song.project.groove.swing_interval));
+			return Value::make_integer(deluge::plugin::index_of(song.project.groove.swing_interval));
 		}
 		if (path == "syncScalingClip") {
 			::Clip* clip = song.getSyncScalingClip();
-			return Value::makeNumber(clip != nullptr ? int64_t{clip->id()} : -1);
+			return Value::make_integer(clip != nullptr ? int64_t{clip->id()} : -1);
 		}
 		if (path.starts_with("reverb/")) {
 			return engineReverbValue(path);

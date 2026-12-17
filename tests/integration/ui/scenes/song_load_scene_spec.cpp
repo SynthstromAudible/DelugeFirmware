@@ -9,6 +9,7 @@
 #include "support/mocks/fake_surfaces.h"
 
 #include "gui/l10n/strings.h"
+#include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_load.h"
@@ -30,8 +31,18 @@
 #include <cstdint>
 #include <string>
 
+#include "base/fixed_vector.h"
 #include "cppspec.hpp"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/menu/context.h"
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
 

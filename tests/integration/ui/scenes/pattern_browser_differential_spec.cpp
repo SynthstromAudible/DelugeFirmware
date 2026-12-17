@@ -31,12 +31,11 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/save_job.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/load_browsers.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/indicator_leds.h"
@@ -52,6 +51,10 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/pattern_loader.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/save_job.h"
 #include "storage/storage_manager.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rgb.h"
@@ -89,8 +92,16 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "project/note_address.h"
+#include "serialization/value.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
 
 namespace {
 
@@ -192,7 +203,7 @@ struct SongScope {
 				// both hold.
 				deluge::edits::trackSettingFor(
 				    *song.instrument, "deviceDefinitionFileName",
-				    deluge::serialization::Value::makeScalar(std::format("{}/DEV001.XML", kDefinitions)));
+				    deluge::serialization::Value::make_text(std::format("{}/DEV001.XML", kDefinitions)));
 			}
 			break;
 		}

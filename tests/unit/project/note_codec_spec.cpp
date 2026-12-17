@@ -24,7 +24,7 @@ namespace {
 
 /// The note row in @p xml, as a parsed document holds it.
 Value row_of(std::string_view xml) {
-	return *deluge::serialization::parseXml(xml)->find("noteRow");
+	return *deluge::serialization::parse_xml(xml)->find("noteRow");
 }
 
 std::vector<DocNote> notes_of(std::string_view xml, std::string_view firmware = "c1.3.0") {
@@ -197,7 +197,7 @@ describe note_codec("a note row's notes", ${
 
 	it("reads a JSON row as the XML one", _ {
 		const std::string hex = record("00000060", "00000018", "64", "40", "14", "0402", "02");
-		const Value json = *deluge::serialization::parseJson(R"({"noteRow": {"noteDataWithSplitProb": "0x)" + hex + R"("}})");
+		const Value json = *deluge::serialization::parse_json(R"({"noteRow": {"noteDataWithSplitProb": "0x)" + hex + R"("}})");
 		expect(decode_notes(*json.find("noteRow"), FirmwareVersion::parse("c1.3.0")))
 		    .to_equal(notes_of(split_row(hex)));
 	});

@@ -85,10 +85,10 @@ describe menu_relevance_fakes("the menu's relevance over the ports' fakes and a 
 		spec::FakeHostRig fakes;
 		const MenuContext ctx = fakes.settings_context(/*with_model=*/false);
 		const std::string path{device_path::feature(Feature::SHOW_BATTERY_LEVEL)};
-		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::makeNumber(0));
+		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::make_integer(0));
 		expect(listed(nodes::root_settings, nodes::battery_level, ctx)).to_be_false();
 
-		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::makeNumber(1));
+		fakes.host.device.values.insert_or_assign(path, deluge::serialization::Value::make_integer(1));
 		expect(listed(nodes::root_settings, nodes::battery_level, ctx)).to_be_true();
 		expect(fakes.host.device.stores.empty()).to_be_true();
 	});

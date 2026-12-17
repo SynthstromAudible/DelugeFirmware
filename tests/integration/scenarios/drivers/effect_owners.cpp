@@ -41,6 +41,8 @@
 #include "ui/scenes/bind/target.h"
 #include "util/functions.h"
 
+#include "model/mod_controllable/filters/filter_config.h"
+#include "support/current_song.h"
 #include <cstdint>
 #include <cstdio>
 #include <new>
@@ -70,15 +72,15 @@ void check(bool ok, const char* what) {
 /// state, and the render's copy holds the same.
 void checkOwner(deluge::model::LaneOwner owner, const char* name) {
 	using deluge::serialization::Value;
-	deluge::edits::changeEffect(owner, "delay/pingPong", Value::makeNumber(0));
-	deluge::edits::changeEffect(owner, "delay/syncLevel", Value::makeNumber(static_cast<int32_t>(SyncLevel::Eighth)));
-	deluge::edits::changeEffect(owner, "sidechain/release", Value::makeNumber(4242));
-	deluge::edits::changeEffect(owner, "audioCompressor/ratio", Value::makeNumber(7 << 24));
-	deluge::edits::changeEffect(owner, "stutter/reverse", Value::makeNumber(1));
-	deluge::edits::changeEffect(owner, "lpfMode", Value::makeScalar("SVF_Band"));
+	deluge::edits::changeEffect(owner, "delay/pingPong", Value::make_integer(0));
+	deluge::edits::changeEffect(owner, "delay/syncLevel", Value::make_integer(static_cast<int32_t>(SyncLevel::Eighth)));
+	deluge::edits::changeEffect(owner, "sidechain/release", Value::make_integer(4242));
+	deluge::edits::changeEffect(owner, "audioCompressor/ratio", Value::make_integer(7 << 24));
+	deluge::edits::changeEffect(owner, "stutter/reverse", Value::make_integer(1));
+	deluge::edits::changeEffect(owner, "lpfMode", Value::make_text("SVF_Band"));
 	const deluge::effects::EffectStates& record = deluge::model::effects_owner_of(owner)->effects();
 	check(!record.delay.ping_pong && record.delay.sync_level == SyncLevel::Eighth && record.sidechain.release == 4242
-	          && record.compressor.ratio == (7 << 24) && record.stutter.reversed
+	          && record.compressor.ratio == deluge::dsp::Q<31>::from_raw(7 << 24) && record.stutter.reversed
 	          && record.filter.lpf_mode == LpfMode::SvfBand,
 	      name);
 	check(deluge::model::effects_owner_of(owner)->binding->renderEffects() == record, name);
@@ -115,8 +117,8 @@ struct Expected {
 /// @p owner's effects and view now.
 Expected stateOf(deluge::model::LaneOwner owner) {
 	const deluge::effects::EffectStates& state = deluge::model::effects_owner_of(owner)->effects();
-	return {state.compressor.threshold,
-	        state.compressor.attack,
+	return {state.compressor.threshold.raw(),
+	        state.compressor.attack.raw(),
 	        static_cast<int32_t>(state.sidechain.sync_level),
 	        static_cast<int32_t>(state.mod_fx.type),
 	        static_cast<int32_t>(deluge::model::effects_owner_of(owner)->view->modFXParam()),
@@ -204,7 +206,7 @@ int effect_owners_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	Song* song = new (memory) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	currentSong = song;
+	deluge::test::make_current(song);
 
 	ParamManagerForTimeline synthParams;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &synthParams);

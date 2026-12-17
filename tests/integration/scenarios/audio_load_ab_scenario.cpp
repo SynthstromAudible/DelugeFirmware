@@ -49,6 +49,8 @@
 #include "gui/ui/browser/sample_preview.h" // the loader the scenes browser previews through
 #include "gui/ui/browser_host.h"           // shellPreviewer
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename
@@ -69,21 +71,26 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/audio_load_context.h"
-#include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/browse/sample_preview.h" // the loader the scenes browser previews through
+#include "storage/byte_channel.h"          // bytes::interactionTierIo
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/views/waveform/peaks.h"
 #include "util/menu_entry.h"
 
+#include "base/error.h"
+#include "ui/views/waveform/peaks.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which this harness does not provide, so

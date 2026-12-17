@@ -6,17 +6,23 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
-#include "board_config.h"     // PLACE_SDRAM_BSS
+#include "board_config.h" // PLACE_SDRAM_BSS
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_job.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/shell_host/card_answers.h"
+#include "gui/ui/shell_host/song_browser_ports.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"
 #include "model/song/song.h"
 #include "storage/document_format.h"
+#include "storage/load/song_loader.h"
+#include "storage/save/save_job.h"
+#include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
@@ -27,6 +33,12 @@
 #include "util/boot.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>

@@ -27,12 +27,12 @@ inline EffectStates busy() {
 	           .sync_type = plugin::SyncType::Triplet,
 	           .sync_level = plugin::SyncLevel::Eighth};
 	s.stutter = {.use_song_stutter = true, .quantized = false, .reversed = true, .ping_pong = true};
-	s.compressor = {.attack = 1 << 24,
-	                .release = 2 << 24,
-	                .threshold = 3 << 24,
-	                .ratio = 4 << 24,
-	                .sidechain_hpf = 5 << 24,
-	                .blend = 6 << 24};
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(1 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(2 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(3 << 24),
+	                .ratio = deluge::dsp::Q<31>::from_raw(4 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(5 << 24),
+	                .blend = deluge::dsp::Q<31>::from_raw(6 << 24)};
 	s.sidechain = {
 	    .attack = 123, .release = 456, .sync_type = plugin::SyncType::Dotted, .sync_level = plugin::SyncLevel::Quarter};
 	return s;

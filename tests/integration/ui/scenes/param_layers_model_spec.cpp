@@ -202,15 +202,15 @@ Loaded load_json(std::string_view json) {
 /// Every map named @p key in @p value, in document order.
 void maps_named(const deluge::storage::Value& value, std::string_view key,
                 std::vector<const deluge::storage::Value*>& out) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		for (const auto& [name, member] : value.entries()) {
-			if (name == key && member.isMap()) {
+			if (name == key && member.is_map()) {
 				out.push_back(&member);
 			}
 			maps_named(member, key, out);
 		}
 	}
-	else if (value.isArray()) {
+	else if (value.is_array()) {
 		for (const deluge::storage::Value& item : value.items()) {
 			maps_named(item, key, out);
 		}
@@ -278,6 +278,51 @@ constexpr std::string_view kRampB = "0x"
                                     "80000000"
                                     "20000000"
                                     "000002A0";
+
+/// A song of one MIDI track on channel 2, saved by @p firmware, whose clip's `midiParams` holds @p params.
+std::string midi_song_xml(std::string_view firmware, std::string_view params) {
+	return std::string{R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion=")"}
+	       + std::string{firmware}
+	       + R"(" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" inputTickMagnitude="2">
+	<instruments><midi channel="2" presetName="M" /></instruments>
+	<sessionClips>
+		<instrumentClip midiChannel="2" length="1536" section="0"><midiParams>)"
+	       + std::string{params} + R"(</midiParams></instrumentClip>
+	</sessionClips>
+</song>
+)";
+}
+
+/// A song of one kit "K" whose one sound drum (id 5) has a row of length @p row_length in a clip, the row's
+/// `soundParams` attributes @p row_params.
+std::string kit_song_xml(std::string_view row_length, std::string_view row_params) {
+	return std::string{R"(<?xml version="1.0" encoding="UTF-8"?>
+<song firmwareVersion="c1.3.0" earliestCompatibleFirmware="4.1.0-alpha" timePerTimerTick="229" inputTickMagnitude="2">
+	<instruments>
+		<kit presetName="K" presetFolder="KITS"><soundSources>
+			<sound name="S" id="5" mode="subtractive"><osc1 type="saw" /><osc2 type="square" /></sound>
+		</soundSources></kit>
+	</instruments>
+	<sessionClips>
+		<instrumentClip instrumentPresetName="K" instrumentPresetFolder="KITS" length="1536" section="0"><kitParams />
+			<noteRows><noteRow drumId="5" length=")"}
+	       + std::string{row_length} + R"("><soundParams )" + std::string{row_params} + R"( /></noteRow></noteRows>
+		</instrumentClip>
+	</sessionClips>
+</song>
+)";
+}
+
+/// The first clip of @p song's first output of @p type.
+Clip* first_clip_of(Song& song, OutputType type) {
+	for (Clip* clip : song.live.clips.session_clips) {
+		if (clip->output != nullptr && clip->output->type == type) {
+			return clip;
+		}
+	}
+	return nullptr;
+}
 
 } // namespace
 
@@ -702,9 +747,9 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		const deluge::storage::Value* held = clips[1]->find("lpfFrequency");
 		expect(held).not_().to_be_null();
 		if (held != nullptr) {
-			expect(held->isMap()).to_be_true();
+			expect(held->is_map()).to_be_true();
 		}
-		if (held != nullptr && held->isMap()) {
+		if (held != nullptr && held->is_map()) {
 			const deluge::storage::Value* offset = held->find("clipOffset");
 			expect(offset).not_().to_be_null();
 			if (offset != nullptr) {
@@ -826,6 +871,73 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			}
 			expect(is->clip_offset).to_equal(was->clip_offset);
 			expect(nodes_of(*is)).to_equal(nodes_of(*was));
+		}
+	});
+	it("reads the automation a track's clipless set holds", _ {
+		const Loaded loaded = load(lpf(kRampA), {lpf("0x00000064")});
+		const project::DocAutoParam* clipless = lpf_lane(loaded, nullptr);
+		expect(clipless).not_().to_be_null();
+		if (clipless != nullptr) {
+			expect(clipless->nodes().size()).to_equal(std::size_t{2});
+		}
+	});
+
+	it("starts a sound's compressor shape at one value, in its clipless set and its clips", _ {
+		const Loaded loaded = load(lpf("0x00000064"), {lpf("0x00000064")});
+		if (loaded.clips.size() != 1) {
+			expect(loaded.clips.size()).to_equal(std::size_t{1});
+			return;
+		}
+		expect(loaded.song->project.baselines.param(loaded.owner, ip::kCompressorShape)).to_equal(-601295438);
+		project::DocParamManager* clip = loaded.song->project.backed_params.find(loaded.owner, loaded.clips[0]->id());
+		expect(clip).not_().to_be_null();
+		if (clip != nullptr) {
+			expect(clip->findEngineParam(ip::kCompressorShape)->clip_offset).to_equal(int64_t{0});
+		}
+	});
+
+	it("keeps an older file's mod wheel moved to expression as saved, transposing only aftertouch", _ {
+		Song* song = spec::load_song(midi_song_xml("c1.0.0", "<param><cc>1</cc><value>0x10000000</value></param>"));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::MIDI_OUT) : nullptr;
+		const project::DocParamManager* set = clip != nullptr ? song->project.clip_params.find(clip->id()) : nullptr;
+		expect(set).not_().to_be_null();
+		if (set != nullptr) {
+			expect(set->expression.has_value()).to_be_true();
+		}
+		if (set == nullptr || !set->expression) {
+			return;
+		}
+		const project::DocAutoParam* timbre = set->expression->find(deluge::plugin::ParamId{1});
+		expect(timbre).not_().to_be_null();
+		if (timbre != nullptr) {
+			expect(project::base_value(0, *timbre)).to_equal(0x10000000);
+		}
+	});
+
+	it("makes no lane for a CC number outside 0 to 119", _ {
+		Song* song = spec::load_song(midi_song_xml(
+		    "c1.3.0", "<param><cc>-5</cc><value>0x10000000</value></param><param><cc>7</cc><value>9</value></param>"));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::MIDI_OUT) : nullptr;
+		const project::DocParamManager* set = clip != nullptr ? song->project.clip_params.find(clip->id()) : nullptr;
+		expect(set).not_().to_be_null();
+		if (set == nullptr) {
+			return;
+		}
+		std::vector<int> ccs;
+		for (const project::DocMidiParam& cc : set->midi_params) {
+			ccs.push_back(cc.cc);
+		}
+		expect(ccs).to_equal(std::vector<int>{7});
+	});
+
+	it("bounds a kit row of length 0 by its clip", _ {
+		Song* song = spec::load_song(kit_song_xml("0", lpf(kRampA)));
+		Clip* clip = song != nullptr ? first_clip_of(*song, OutputType::KIT) : nullptr;
+		const project::DocParamManager* row =
+		    clip != nullptr ? song->project.backed_params.find(project::OwnerId::drum(5), clip->id()) : nullptr;
+		expect(row).not_().to_be_null();
+		if (row != nullptr) {
+			expect(row->findEngineParam(ip::kLpfFrequency)->nodes().size()).to_equal(std::size_t{2});
 		}
 	});
 });

@@ -2,6 +2,7 @@
 /// @brief The host's `KeyboardFacts`, and the keyboard's note colours, incoming-note highlights and recording tick
 ///        square, which the legacy keyboard reads from here too, so each has one copy.
 
+#include "gui/ui/shell_host/keyboard_facts.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -9,6 +10,7 @@
 
 #include "base/notify/dirty_set.h"
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
@@ -17,7 +19,9 @@
 #include "model/note/note_row.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "music/key.h"
 #include "music/pitch.h"
+#include "music/pitch_class_set.h"
 #include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"
@@ -37,7 +41,7 @@ namespace deluge::gui::shell_host {
 /// @brief The notes the keyboard can show: twelve octaves.
 constexpr int32_t kHighestKeyboardNote = deluge::music::octave_steps(12);
 
-static_assert(kHighestKeyboardNote == 144, "shell_host.h names the highlight arrays' size");
+static_assert(kHighestKeyboardNote == 144, "keyboard_facts.h names the highlight arrays' size");
 
 namespace {
 

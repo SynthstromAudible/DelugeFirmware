@@ -49,11 +49,11 @@ static_assert(sch::keys_unique(kSoundRoutingFields));
 } // namespace values_detail
 
 inline constexpr sch::RecordDesc kClipValuesDesc =
-    sch::open_record<&ClipValues::extras>("clipValues", values_detail::kClipValuesFields);
+    sch::open_record<&ClipValues::extras, values_detail::kClipValuesFields>("clipValues");
 inline constexpr sch::Schema<ClipValues> kClipValuesSchema{&kClipValuesDesc};
 
 inline constexpr sch::RecordDesc kSoundRoutingDesc =
-    sch::open_record<&SoundRouting::extras>("soundRouting", values_detail::kSoundRoutingFields);
+    sch::open_record<&SoundRouting::extras, values_detail::kSoundRoutingFields>("soundRouting");
 inline constexpr sch::Schema<SoundRouting> kSoundRoutingSchema{&kSoundRoutingDesc};
 
 } // namespace deluge::project::schema

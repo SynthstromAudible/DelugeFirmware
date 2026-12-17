@@ -22,9 +22,12 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_browser_seams.h"
+#include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/song/song.h"
+#include "storage/load/song_browser_seams.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
@@ -58,8 +61,19 @@
 #include <utility>
 #include <vector>
 
+#include "base/error.h"
 #include "cppspec.hpp"
+#include "project/note_address.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include "ui/scenes/menu/context.h"
+#include <expected>
+#include <span>
+#include <utility>
 
 namespace {
 

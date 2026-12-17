@@ -734,7 +734,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 3; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}
@@ -1139,7 +1139,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 3; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}
@@ -1270,7 +1270,7 @@ describe pad_forward("gui::ui::forwardGridPad -- SoundEditor::padAction's root s
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		auto* sound = static_cast<SoundInstrument*>(fx.instrument);
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		for (int32_t i = 0; i < 2; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);
 		}

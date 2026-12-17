@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+#include <utility>
 
 namespace deluge::project {
 
@@ -35,9 +36,25 @@ extern "C" void deluge_model_free(void* p, std::size_t alignment) noexcept {
 	::operator delete(p, std::align_val_t{alignment});
 }
 
-extern "C" void deluge_model_retire(void* p, void (*destroy)(void*)) noexcept {
+namespace {
+deluge::project::RetireLink* g_held = nullptr;
+}
+
+extern "C" void deluge_model_retire(deluge::project::RetireLink* link) noexcept {
 	counts.retires++;
-	destroy(p);
+	if (counts.hold_retires) {
+		link->next = g_held;
+		g_held = link;
+		return;
+	}
+	link->destroy(link);
+}
+
+void deluge::project::test::free_held() {
+	while (g_held != nullptr) {
+		deluge::project::RetireLink* link = std::exchange(g_held, g_held->next);
+		link->destroy(link);
+	}
 }
 
 extern "C" bool deluge_model_edit_enter() noexcept {

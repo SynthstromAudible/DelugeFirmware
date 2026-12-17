@@ -208,7 +208,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 
 	it("fills a source-indexed target's `*` with the output the addresses name, and resolves nothing past the rows", _ {
 		test::FakeHost host;
-		host.device.values.insert_or_assign("cv/1/transpose", deluge::serialization::Value::makeNumber(250));
+		host.device.values.insert_or_assign("cv/1/transpose", deluge::serialization::Value::make_integer(250));
 		const Target transpose{.kind = Target::Kind::MODEL,
 		                       .path = deluge::project::device_path::kCvTranspose,
 		                       .source_indexed = true,

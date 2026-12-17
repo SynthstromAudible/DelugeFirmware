@@ -27,9 +27,9 @@ namespace {
 /// @param encoded The Map an encode produced.
 /// @return The song element read back from the written JSON.
 Value as_song(const Value& encoded) {
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", encoded);
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 } // namespace
 

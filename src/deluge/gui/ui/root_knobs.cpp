@@ -26,6 +26,7 @@
 #include "ui/controls/board.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
@@ -39,6 +40,7 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/load/song_loader.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/overlay/param_popup_scene.h"

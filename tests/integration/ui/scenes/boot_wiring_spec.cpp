@@ -76,6 +76,7 @@
 #include <variant>
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
@@ -257,7 +258,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 	it("seeds ModKnobs from View's own active mod controllable, so its LEDs are not blank", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 
 		// Legacy's root views set this on `focusRegained`
 		// (`InstrumentClipMinder::focusRegained`); the port has no way to read it, and an
@@ -291,7 +292,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(std::holds_alternative<std::monostate>(knobs->focus().owner)).to_be_true();
 
 		deluge::gui::shell_host::focus_knobs_on(nullptr);
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
 	it("leaves a showing knob popup on the stack when the guest closes onto the shell's root", _ {
@@ -347,7 +348,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 	it("tells the guest's knobs whether the UI mode lets a mod button act, as View answers it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
 		const uint32_t saved_mode = currentUIMode;
 
@@ -361,14 +362,14 @@ describe boot_services("the three services, installed into the guest's own Shell
 		expect(knobs->view_state().mod_button_ui_mode_in_range).to_be_true();
 
 		currentUIMode = saved_mode;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
 
 	it("the guest's knobs are View's: a mod button pressed in the guest moves View's mode and VU flag", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		f.song->persistentView.affectEntire = true;
 		deluge::gui::shell_host::focus_knobs_on(f.song, false);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
@@ -392,7 +393,7 @@ describe boot_services("the three services, installed into the guest's own Shell
 		deluge::gui::shell_host::set_mod_region();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
 		deluge::gui::shell_host::release_knobs();
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});
 });

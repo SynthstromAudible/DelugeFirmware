@@ -27,7 +27,7 @@ public:
 	ArpParamSet(ArpParamSet const& other);
 	Error clone(ParamCollection*& result, bool copy_automation,
 	            int32_t reverse_direction_with_length = 0) const override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Arp; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::Arp; }
 
 	/// @brief An arp set (a sound's rate is the base of the matrix's arp-rate destination: model::onLaneChanged
 	/// repatches

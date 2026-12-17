@@ -9,6 +9,7 @@
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
 #include "processing/players/playing_value.h"
+#include "storage/browse/sample_preview.h"
 #include "support/param_values.h"
 
 #include "model/clip/instrument_clip.h"

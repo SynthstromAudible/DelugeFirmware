@@ -1,4 +1,4 @@
-#include "gui/ui/browser/default_name.h"
+#include "storage/browse/default_name.h"
 #include "util/name_compare.h"
 
 #include <cstdint>

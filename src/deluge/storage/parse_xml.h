@@ -4,5 +4,5 @@
 #include "serialization/parse_xml.h"
 
 namespace deluge::storage {
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_xml;
 } // namespace deluge::storage

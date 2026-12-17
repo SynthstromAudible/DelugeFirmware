@@ -57,7 +57,7 @@ Mapping knob(MidiCommand source, OwnerParamTarget target) {
 	return Mapping{.source = source, .target = target};
 }
 deluge::serialization::Value json(std::string_view text) {
-	return *deluge::serialization::parseJson(text);
+	return *deluge::serialization::parse_json(text);
 }
 /// What an owner's element decodes into, and whether that encodes back to the same element.
 struct Trip {
@@ -69,7 +69,7 @@ Trip round_trip(std::string_view text, MappingOwner owner, const deluge::plugin:
 	const deluge::serialization::Value element = json(text);
 	MappingTable table;
 	decode_mappings(element, owner, table, naming);
-	auto again = deluge::serialization::Value::makeMap();
+	auto again = deluge::serialization::Value::make_map();
 	encode_mappings(table, owner, again, naming);
 	return {.count = table.entries().size(),
 	        .same = again == element,
@@ -140,12 +140,12 @@ describe mapping_table("the song's mapping table", ${
 		MappingTable table;
 		table.learn(knob(cc(1, 5), OwnerParamTarget{owner,
 		                                            {deluge::project::ParamSpace::MIDI_CC, deluge::plugin::ParamId{2}}}));
-		auto element = deluge::serialization::Value::makeMap();
+		auto element = deluge::serialization::Value::make_map();
 		encode_mappings(table, owner, element, &deluge::host::chains::kNaming);
 		expect(element.find("midiKnobs")).to_be_null();
 		table.learn(knob(cc(1, 6), OwnerParamTarget{owner, deluge::project::engine_target(
 		                                                       deluge::host::chains::param::kLpfFrequency.value)}));
-		auto both = deluge::serialization::Value::makeMap();
+		auto both = deluge::serialization::Value::make_map();
 		encode_mappings(table, owner, both, &deluge::host::chains::kNaming);
 		expect(both.find("midiKnobs")->items().size()).to_equal(size_t{1});
 	});
@@ -495,7 +495,7 @@ describe mapping_table("the song's mapping table", ${
 		table.learn(Mapping{.source = cc(0, 1), .target = ClipMuteTarget{1}});
 		table.learn(Mapping{.source = cc(0, 2), .target = ClipMuteTarget{2}});
 		table.learn(Mapping{.source = cc(0, 3), .target = DrumMuteTarget{1}});
-		auto clip = deluge::serialization::Value::makeMap();
+		auto clip = deluge::serialization::Value::make_map();
 		encode_mappings(table, ClipOwner{2}, clip);
 		expect(clip).to_equal(json(R"({"muteMidiCommand": {"channel": 0, "note": 2}})"));
 		MappingTable read;

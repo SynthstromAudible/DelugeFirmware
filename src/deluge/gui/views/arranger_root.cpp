@@ -30,10 +30,13 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -65,6 +68,13 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "util/pattern_load_open.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

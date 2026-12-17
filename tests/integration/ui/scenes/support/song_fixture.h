@@ -52,6 +52,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
 #include <cstdint>
 #include <string>
@@ -70,7 +71,7 @@ struct SongFixture {
 ///        is kept for the song before it, the takeover states of its learned knobs, and marks the index stale.
 /// @param song The song, or null.
 inline void make_current(Song* song) {
-	currentSong = song;
+	deluge::test::make_current(song);
 	deluge::markSongChanged();
 }
 

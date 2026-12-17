@@ -21,6 +21,12 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

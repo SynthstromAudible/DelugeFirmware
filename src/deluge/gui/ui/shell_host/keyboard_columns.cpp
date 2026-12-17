@@ -2,6 +2,7 @@
 /// @brief The host's `KeyboardColumns`: the model actions of the keyboard's sidebar columns, moved here out of the
 ///        legacy columns, which call them too until they go.
 
+#include "gui/ui/shell_host/keyboard_columns.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
@@ -22,6 +23,12 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+#include "board_layout.hpp"
+#include "instruments/classic/source_constants.h"
+#include "music/scales.h"
+#include "project/arrangement.h"
+#include "synth/sources/source_state.h"
+#include "synth/types/synth_mode.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

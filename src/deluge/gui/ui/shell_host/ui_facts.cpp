@@ -2,6 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h" // IWYU pragma: keep — host-app: comparison of distinct pointer types ('UI *' and 'RootUI *')
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/ui_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/matrix/matrix_driver.h"
@@ -13,7 +14,10 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/shell/scene.h"
 
+#include "serialization/semver.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <utility>
 

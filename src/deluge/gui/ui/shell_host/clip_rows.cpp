@@ -1,6 +1,7 @@
 /// @file
 /// @brief The host's `ClipRowFacts`: what an instrument clip's rows show on the main pads, read from the song.
 
+#include "gui/ui/shell_host/clip_rows.h"
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
@@ -36,13 +37,29 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "util/misc.h"
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
+#include "music/key.h"
+#include "music/western/accidental_display.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "util/misc.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 

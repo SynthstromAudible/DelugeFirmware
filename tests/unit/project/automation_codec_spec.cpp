@@ -108,16 +108,16 @@ describe automation_codec("one automation value as a file writes it", ${
 	});
 
 	it("rejects a layered value beyond 2^52", _ {
-		deluge::serialization::Value over = deluge::serialization::Value::makeMap();
-		over.set("clipOffset", deluge::serialization::Value::makeNumber((int64_t{1} << 52) + 1));
+		deluge::serialization::Value over = deluge::serialization::Value::make_map();
+		over.set("clipOffset", deluge::serialization::Value::make_integer((int64_t{1} << 52) + 1));
 		expect(decode_layered_lane(over, 384).error()).to_equal(AutomationError::OutOfRange);
-		deluge::serialization::Value node_over = deluge::serialization::Value::makeMap();
-		node_over.set("clipOffset", deluge::serialization::Value::makeNumber(5));
-		deluge::serialization::Value nodes = deluge::serialization::Value::makeArray();
-		deluge::serialization::Value node = deluge::serialization::Value::makeArray();
-		node.append(deluge::serialization::Value::makeNumber(0));
-		node.append(deluge::serialization::Value::makeNumber(0));
-		node.append(deluge::serialization::Value::makeNumber(-(int64_t{1} << 53)));
+		deluge::serialization::Value node_over = deluge::serialization::Value::make_map();
+		node_over.set("clipOffset", deluge::serialization::Value::make_integer(5));
+		deluge::serialization::Value nodes = deluge::serialization::Value::make_array();
+		deluge::serialization::Value node = deluge::serialization::Value::make_array();
+		node.append(deluge::serialization::Value::make_integer(0));
+		node.append(deluge::serialization::Value::make_integer(0));
+		node.append(deluge::serialization::Value::make_integer(-(int64_t{1} << 53)));
 		nodes.append(std::move(node));
 		node_over.set("nodes", std::move(nodes));
 		expect(decode_layered_lane(node_over, 384).error()).to_equal(AutomationError::OutOfRange);

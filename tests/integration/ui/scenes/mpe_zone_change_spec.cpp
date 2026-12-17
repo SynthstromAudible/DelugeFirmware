@@ -19,6 +19,7 @@
 // zone change releases exactly the notes held on the channels whose owner changed, leaving or joining (fix 2).
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/midi_devices.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
@@ -49,8 +50,15 @@
 #include <utility>
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
+#include "definitions_cxx.hpp"
+#include "midi/device_id.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include <cstdint>
+#include <optional>
+#include <utility>
 using namespace CppSpec;
 using deluge::midi::Message;
 
@@ -92,10 +100,10 @@ struct Rig {
 		zoned->midiInput.channelOrZone = MIDI_CHANNEL_MPE_LOWER_ZONE;
 		plain->midiInput.cable = &a;
 		plain->midiInput.channelOrZone = 5;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		deluge::test::midi_settings::saved_now();
 	}
-	~Rig() { currentSong = saved_song; }
+	~Rig() { deluge::test::make_current(saved_song); }
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 

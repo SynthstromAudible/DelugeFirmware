@@ -15,7 +15,7 @@ pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     emit_forced_link_roots();
     let (build_dir, cfg, ar) = resolve_build_dir(repo_root);
     emit_bench_cfg(&build_dir);
-    let app_archives = archive_app_objects(&build_dir, &cfg, &ar, out_dir);
+    let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
     emit_runtime_link_args();
     emit_size_link_args();
@@ -126,18 +126,25 @@ fn cmake_true(value: &str) -> bool {
         .any(|t| value.trim().eq_ignore_ascii_case(t))
 }
 
-/// Archives `deluge_app`'s objects (an OBJECT library, so CMake makes no `.a`): those of
-/// `src/deluge/gui/` into `libdeluge_app_gui.a`, the rest into `libdeluge_app_objs.a`.
+/// Archives `deluge_app`'s objects (an OBJECT library, so CMake makes no `.a`): those of the
+/// sources `src/deluge/sdram_sources.txt` lists into `libdeluge_app_gui.a`, the rest into
+/// `libdeluge_app_objs.a`.
 ///
-/// An archive member keeps only its file name, so the GUI gets an archive of its own for
-/// `linker/sdram_sections.x` to place its code in SDRAM by.
+/// An archive member keeps only its file name, so the SDRAM sources get an archive of their own
+/// for `linker/sdram_sections.x` to place their code in SDRAM by.
 ///
 /// # Panics
 ///
 /// If the app has not been built at `build_dir`/`cfg`; the message gives the CMake command.
 ///
 /// Each object gets its own `rerun-if-changed`, since the directory's fires only on add or remove.
-fn archive_app_objects(build_dir: &Path, cfg: &str, ar: &Path, out_dir: &Path) -> [PathBuf; 2] {
+fn archive_app_objects(
+    repo_root: &Path,
+    build_dir: &Path,
+    cfg: &str,
+    ar: &Path,
+    out_dir: &Path,
+) -> [PathBuf; 2] {
     let app_objs_dir = build_dir.join(format!("src/deluge/CMakeFiles/deluge_app.dir/{cfg}"));
     if !app_objs_dir.is_dir() {
         panic!(
@@ -162,9 +169,14 @@ fn archive_app_objects(build_dir: &Path, cfg: &str, ar: &Path, out_dir: &Path) -
     }
     println!("cargo:rerun-if-changed={}", app_objs_dir.display());
 
-    let gui_dir = app_objs_dir.join("gui");
-    let (gui_objs, objs): (Vec<_>, Vec<_>) =
-        objs.into_iter().partition(|o| o.starts_with(&gui_dir));
+    let sdram = sdram_sources(repo_root);
+    let (gui_objs, objs): (Vec<_>, Vec<_>) = objs.into_iter().partition(|o| {
+        let source = o
+            .strip_prefix(&app_objs_dir)
+            .map(|rel| source_of_object(rel))
+            .unwrap_or_default();
+        is_sdram_source(&sdram, &source)
+    });
     [
         ("libdeluge_app_objs.a", objs),
         ("libdeluge_app_gui.a", gui_objs),
@@ -183,6 +195,42 @@ fn archive_app_objects(build_dir: &Path, cfg: &str, ar: &Path, out_dir: &Path) -
             "archiving deluge_app objects into {name} failed"
         );
         archive
+    })
+}
+
+/// The entries of `src/deluge/sdram_sources.txt`: paths relative to `src/deluge/`, a directory when
+/// it ends in `/`.
+fn sdram_sources(repo_root: &Path) -> Vec<String> {
+    let list = repo_root.join("src/deluge/sdram_sources.txt");
+    println!("cargo:rerun-if-changed={}", list.display());
+    let text =
+        fs::read_to_string(&list).unwrap_or_else(|e| panic!("cannot read {}: {e}", list.display()));
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The source an object relative to the app's object directory was built from, relative to
+/// `src/deluge/` with `/` separators: `gui/ui/ui.cpp.obj` (or `.o`) is `gui/ui/ui.cpp`.
+fn source_of_object(rel: &Path) -> String {
+    let parts: Vec<String> = rel
+        .with_extension("")
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    parts.join("/")
+}
+
+/// Whether `source` (a path relative to `src/deluge/`) is one `sdram_sources.txt` lists.
+fn is_sdram_source(entries: &[String], source: &str) -> bool {
+    entries.iter().any(|e| {
+        if e.ends_with('/') {
+            source.starts_with(e.as_str())
+        } else {
+            source == e
+        }
     })
 }
 

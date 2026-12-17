@@ -15,6 +15,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -42,11 +43,21 @@ struct ScalarRule {
 /// @brief How one member type is written and read as a scalar.
 struct ScalarCodec {
 	std::string_view form; ///< what the schema lock records: `integer`, `bool`, `text` or `real`
-	void (*write)(const void* member, const ScalarRule& rule, Writer& out) = nullptr;
+	void (*write)(const void* member, const ScalarRule& rule, Writer& out, const WalkContext& context) = nullptr;
 	/// Reads the next value into the member; clamps and notes a value outside the rule.
 	std::expected<void, LoadError::Kind> (*read)(void* member, const ScalarRule& rule, Reader& in,
 	                                             WalkContext& context) = nullptr;
+	const void* type{nullptr}; ///< &kTypeTag<T> for the member type T it is made for; null for any
+	bool takes_caller{false};  ///< whether it writes and reads through the walk's caller context
 };
+
+/// @brief Whether @p codec is made for a member whose type's tag is @p type.
+/// @param codec The codec.
+/// @param type  &kTypeTag<T> for the member's type T.
+/// @return True when it is, or when the codec names no type.
+[[nodiscard]] constexpr bool codec_fits(const ScalarCodec& codec, const void* type) {
+	return codec.type == nullptr || codec.type == type;
+}
 
 /// @brief How a field's member is found from the object its record describes.
 struct Access {
@@ -65,9 +76,9 @@ struct OptionalOps {
 
 /// @brief Whether an append made its item.
 enum class Appended : uint8_t {
-	YES,          ///< the item was made and filled
-	FULL,         ///< the list holds no more; fill was not called
-	DUPLICATE_ID, ///< the item was filled, and its id is already in the list
+	Yes,         ///< the item was made and filled
+	Full,        ///< the list holds no more; fill was not called
+	DuplicateId, ///< the item was filled, and its id is already in the list
 };
 
 /// @brief How a list member is walked and built.
@@ -98,10 +109,10 @@ struct VariantDesc {
 
 /// @brief What a plugin made of its node.
 enum class PluginRead : uint8_t {
-	DECODED, ///< the member holds the node's state
-	KEEP,    ///< no registered plugin reads it: the walk keeps the node in the owning record's extras, and writes it
+	Decoded, ///< the member holds the node's state
+	Keep,    ///< no registered plugin reads it: the walk keeps the node in the owning record's extras, and writes it
 	         ///< back while the member holds no state of its own
-	BAD,     ///< the node is not a plugin node
+	Bad,     ///< the node is not a plugin node
 };
 
 /// @brief How a plugin's state member is written and read, as a node (plugin_node.h).
@@ -112,11 +123,8 @@ struct PluginOps {
 	bool (*has_state)(const void* member) = nullptr;
 	void (*write)(const void* member, Writer& out, const WalkContext& context) = nullptr;
 	PluginRead (*read)(void* member, const Value& node, WalkContext& context) = nullptr;
+	bool takes_caller{false}; ///< whether it writes and reads through the walk's caller context
 };
-
-/// @brief A tag per member type, so that a lookup can tell a scalar field's member type whatever its codec.
-template <typename T>
-inline constexpr char kTypeTag = 0;
 
 struct ScalarShape {
 	const ScalarCodec* codec{nullptr};
@@ -154,14 +162,76 @@ struct FieldDesc {
 	Shape shape;
 };
 
-/// @brief A record's fields, in the order written, and where it keeps unknown keys.
+/// @brief One key of a record and the index of its field, so that a key's field is found by binary search.
+struct KeyIndex {
+	std::string_view key;
+	uint16_t field;
+};
+
+/// @brief A record's fields, in the order written, its keys sorted, and where it keeps unknown keys.
 struct RecordDesc {
 	std::string_view name;
 	std::span<const FieldDesc> fields;
+	std::span<const KeyIndex> by_key; ///< each field's key and index, sorted by key (fields.h builds it)
 	/// Its kept unknown keys; null for a closed record, which drops them.
 	const Extras* (*extras)(const void* record) = nullptr;
 	Extras* (*extras_mut)(void* record) = nullptr;
 };
+
+/// @brief The field of @p desc at @p key.
+/// @param desc The record.
+/// @param key The key.
+/// @return The field, a pointer into @p desc's fields; nullptr (the non-owning "absent") when it has none at @p key.
+[[nodiscard]] constexpr const FieldDesc* find_field(const RecordDesc& desc, std::string_view key) {
+	const auto at = std::ranges::lower_bound(desc.by_key, key, {}, &KeyIndex::key);
+	return at != desc.by_key.end() && at->key == key ? &desc.fields[at->field] : nullptr;
+}
+
+namespace detail {
+
+/// The deepest nesting needs_caller() looks through: a record type that holds itself is cut off there.
+inline constexpr std::size_t kCallerSearchDepth = 32;
+
+constexpr bool needs_caller(const RecordDesc& desc, std::size_t depth);
+
+constexpr bool needs_caller(const FieldDesc& field, std::size_t depth) {
+	if (depth == 0) {
+		return false;
+	}
+	if (const auto* scalar = std::get_if<ScalarShape>(&field.shape)) {
+		return scalar->codec->takes_caller;
+	}
+	if (const auto* record = std::get_if<RecordShape>(&field.shape)) {
+		return needs_caller(*record->record, depth - 1);
+	}
+	if (const auto* optional = std::get_if<OptionalShape>(&field.shape)) {
+		return needs_caller(*optional->value, depth - 1);
+	}
+	if (const auto* list = std::get_if<ListShape>(&field.shape)) {
+		return needs_caller(*list->element, depth - 1);
+	}
+	if (const auto* variant = std::get_if<VariantShape>(&field.shape)) {
+		return std::ranges::any_of(variant->variant->alternatives, [&](const Alternative& alternative) {
+			return needs_caller(*alternative.record, depth - 1);
+		});
+	}
+	const auto* plugin = std::get_if<PluginShape>(&field.shape);
+	return plugin != nullptr && plugin->ops->takes_caller;
+}
+
+constexpr bool needs_caller(const RecordDesc& desc, std::size_t depth) {
+	return std::ranges::any_of(desc.fields, [&](const FieldDesc& field) { return needs_caller(field, depth); });
+}
+
+} // namespace detail
+
+/// @brief Whether walking a record of @p desc writes or reads through a caller context: it holds, at any depth, a
+/// plugin node or a scalar whose ops take one.
+/// @param desc The record.
+/// @return True when it does.
+[[nodiscard]] constexpr bool needs_caller(const RecordDesc& desc) {
+	return detail::needs_caller(desc, detail::kCallerSearchDepth);
+}
 
 /// @brief A record type's descriptor, so that the typed entry points take only records it describes.
 /// @tparam R The record type.

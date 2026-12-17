@@ -60,6 +60,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -133,7 +134,7 @@ struct Rig {
 
 	Rig() {
 		display = &deluge::ui::scenes::spec::quiet_display();
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		knobs.set_ports(&deluge::gui::shell_host::host_ports());
 		knobs.set_model(&f.song->project);
 		knobs.set_focus(focus_of(*f.song, f.clip), false);
@@ -149,7 +150,7 @@ struct Rig {
 		}
 		menu_scene().reset_process_state();
 		display = nullptr;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 	}
 
 	/// The knob owner's mode, set directly in its record.

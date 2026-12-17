@@ -19,6 +19,7 @@
 #include "base/string_format.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "dsp/fixed/curves/instant_tan.h"
 #include "effects/words.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
@@ -33,6 +34,8 @@
 #include "processing/sound/sound.h"
 #include "project/midi_channels.h"
 #include "project/track_kind.h"
+#include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/synth_noise.h"
 #include <cstdint>

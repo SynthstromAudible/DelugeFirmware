@@ -1,8 +1,10 @@
 #include "ui/scenes/bind/ports/favourites.h"
+#include "gui/ui/shell_host/favourites.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/favourite/favourites_policy.h"
 
+#include "ui/scenes/bind/ports/favourites.h"
 #include <array>
 #include <cstdint>
 #include <optional>

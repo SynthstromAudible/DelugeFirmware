@@ -10,6 +10,7 @@
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/model_stack.h"
 #include "modulation/action/action_type.h"
@@ -52,8 +53,15 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include <cstdint>
 
 namespace bind = deluge::ui::scenes::bind;
 namespace diff = deluge::ui::test::differential;

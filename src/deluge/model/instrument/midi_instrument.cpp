@@ -393,7 +393,7 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::MIDI);
+		                               deluge::bridge::BaselineHolder::Midi);
 	}
 
 	if (editedByUser || clipForSavingOutputOnly) { // Otherwise, there'll be nothing in here
@@ -546,7 +546,7 @@ bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) 
 		return true;
 	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-	                                    deluge::bridge::BaselineHolder::MIDI)) {
+	                                    deluge::bridge::BaselineHolder::Midi)) {
 		return true;
 	}
 	if (!strcmp(tagName, "modKnobs")) {

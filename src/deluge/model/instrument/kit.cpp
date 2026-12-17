@@ -33,6 +33,7 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "midi/protocol/expression_config.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -150,7 +151,22 @@ void Kit::resolve_selected_drum() {
 	}
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_render_rows_view_reads{0};
+} // namespace
+
+uint32_t deluge::model::render_rows_view_reads() noexcept {
+	return g_render_rows_view_reads.load(std::memory_order_relaxed);
+}
+#endif
+
 const deluge::project::Kit& Kit::rows_view() const {
+#ifdef DELUGE_HOST
+	if (deluge::memory::onRenderTier()) {
+		g_render_rows_view_reads.fetch_add(1, std::memory_order_relaxed);
+	}
+#endif
 	if (rows_song_ != nullptr && id()) {
 		const deluge::project::Track* track = rows_song_->project.topology.track(deluge::project::TrackId{*id()});
 		if (track != nullptr && track->device.kit) {
@@ -164,17 +180,29 @@ int32_t Kit::row_count() const {
 	return static_cast<int32_t>(std::ssize(rows_view().rows));
 }
 
+deluge::model::RowDrums::RowDrums(const ::Kit& kit) : kit_(&kit) {
+	if (memory::onRenderTier()) {
+		// A kit the render plays is the current song's
+		const ::Song* song = kit.rows_song_ != nullptr ? kit.rows_song_ : currentSong;
+		rows_ = song != nullptr ? published_rows(*song, kit) : std::span<Drum* const>{};
+		table_ = true;
+	}
+}
+
 Drum* deluge::model::RowDrums::iterator::operator*() const {
-	return kit_->drum_at(at_);
+	return table_ != nullptr ? (*table_)[static_cast<std::size_t>(at_)] : kit_->drum_at(at_);
 }
 
 bool deluge::model::RowDrums::iterator::done() const {
+	if (table_ != nullptr) {
+		return at_ < 0 || at_ >= std::ssize(*table_);
+	}
 	return at_ < 0 || at_ >= kit_->row_count();
 }
 
 void deluge::model::RowDrums::iterator::skip() {
-	if (at_ < 0) {
-		return;
+	if (at_ < 0 || table_ != nullptr) {
+		return; // the table's rows hold built drums only
 	}
 	const auto& rows = kit_->rows_view().rows;
 	while (at_ < std::ssize(rows) && kit_->drum(rows[at_].id) == nullptr) {
@@ -278,7 +306,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	Instrument::writeDataToFile(writer, clipForSavingOutputOnly, song);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::GLOBAL);
+		                               deluge::bridge::BaselineHolder::Kit);
 	}
 
 	ParamManager* paramManager;
@@ -507,7 +535,7 @@ doReadDrum:
 			reader.exitTag();
 		}
 		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
+		                                         deluge::bridge::BaselineHolder::Kit)) {}
 		else {
 			Error result = deluge::model::readEffectTag(reader, tagName, *effectsOwner(), &paramManager,
 			                                            readAutomationUpToPos, &defaultArpSettings, nullptr, song);

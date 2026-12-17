@@ -89,7 +89,10 @@
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_facts.h"
+#include "gui/ui/shell_host/drum_creator.h"
+#include "gui/ui/shell_host/keyboard_columns.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "model/project_bridge/row_stack.h"
@@ -148,8 +151,32 @@
 #include <string>
 #include <utility>
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/words.h"
+#include "modulation/action/action_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
+#include "support/spec_main.h"
+#include "synth/types/synth_mode.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/keyboard_columns.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/target.h"
 #include "unit/ui/widgets/support/frames.h"
+#include "util/misc.h"
+#include <span>
+#include <utility>
+#include <variant>
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
@@ -1019,7 +1046,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 	it("a note-on, a program change and a CC while LEARN is held write the focused command's slot", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 		// A learn keeps the cable it came from only with inputs told apart (the parent spec's Learning rule).
@@ -1057,7 +1084,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		closeGuest();
 		slot = saved_slot;
 		MIDIDeviceManager::differentiatingInputsByDevice = differentiating;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a transparent overlay over the menu does not stop the learn; the menu not being there does", _ {
@@ -1066,7 +1093,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		// opaque scene in the registry refuses `on_enter` without setup this file does not build.
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 
@@ -1091,13 +1118,13 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		press_learn(false);
 		closeGuest();
 		slot = saved_slot;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a menu closed with LEARN held and opened again is not learning", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const saved_song = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		::LearnedMIDI& slot = play_command_slot();
 		const ::LearnedMIDI saved_slot = slot;
 
@@ -1112,7 +1139,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		press_learn(false);
 		closeGuest();
 		slot = saved_slot;
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 });
 namespace {

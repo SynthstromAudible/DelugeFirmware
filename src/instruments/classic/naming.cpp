@@ -21,6 +21,7 @@
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/set_layout.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -101,6 +102,7 @@ const plugin::ParamNaming kNaming{.plugin = plugin::kDelugeInstrument,
                                   .knob_pages = kDevicePages,
                                   .elements = kElementNames,
                                   .blocks = kParamBlocks,
-                                  .params = kParams};
+                                  .params = kParams,
+                                  .layout = kSoundLayout};
 
 } // namespace deluge::instruments::classic

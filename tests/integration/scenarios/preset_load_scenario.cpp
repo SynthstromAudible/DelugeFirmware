@@ -47,16 +47,15 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/preset_acquirer.h"
-#include "gui/ui/load/preset_load_session.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/instance_lookup.h"
-#include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host/walks/preset_navigation.h"
-#include "gui/ui/shell_host/walks/preset_walk.h"
+#include "gui/ui/shell_host/preset_load_port.h"
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/track_audition.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -84,9 +83,14 @@
 #include "processing/sound/source_resources.h"
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/browse/walks/preset_navigation.h"
+#include "storage/browse/walks/preset_walk.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "storage/directory_open.h"
 #include "storage/flash_storage.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/preset_acquirer.h"
+#include "storage/load/preset_load_session.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -97,10 +101,27 @@
 #include "ui/scenes/session/session_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "memory/heaps.h"
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
+#include "storage/load/song_actions.h"
+#include "synth/types/osc_type.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <expected>
 #include <iterator>
 #include <optional>
 #include <span>
@@ -370,13 +391,13 @@ constexpr const char* kNavGoneLands = "GONE1";
 /// lands, and the third turn can be made behind it.
 constexpr uint32_t kNavReadHoldMs = 50;
 /// A pile carries the wraps its landing made, as main's `wrapped` survives its pending detents
-/// (`LoadInstrumentPresetUI::doPresetNavigation` (`origin/main:src/deluge/gui/ui/load/load_instrument_preset_ui.cpp`)):
-/// instruments already in the song are passed over until the second wrap. kNavWrapDir holds WRAP0..WRAP4, few enough
-/// for one window. The clip's kit is WRAP4, and another kit of the song, its clips not active in session, is WRAP0, so
-/// every read lists WRAP0 (in the song) and WRAP1..WRAP3. On from WRAP4 reads past the end, starts again from the
-/// folder's start, passes WRAP0 and lands on WRAP1. Three more, piled behind it, wrap once, pass WRAP0 and land on
-/// WRAP3. One more, piled behind that, wraps a second time and takes the in-song kit; a pile that forgot its landing's
-/// wrap would pass it again and land on WRAP1.
+/// (`LoadInstrumentPresetUI::doPresetNavigation`
+/// (`origin/main:src/deluge/gui/ui/load/load_instrument_preset_ui.cpp`)): instruments already in the song are passed
+/// over until the second wrap. kNavWrapDir holds WRAP0..WRAP4, few enough for one window. The clip's kit is WRAP4, and
+/// another kit of the song, its clips not active in session, is WRAP0, so every read lists WRAP0 (in the song) and
+/// WRAP1..WRAP3. On from WRAP4 reads past the end, starts again from the folder's start, passes WRAP0 and lands on
+/// WRAP1. Three more, piled behind it, wrap once, pass WRAP0 and land on WRAP3. One more, piled behind that, wraps a
+/// second time and takes the in-song kit; a pile that forgot its landing's wrap would pass it again and land on WRAP1.
 ///
 /// Run twice: on the walk itself, and then as turns of the clip's held grid pad, the second made with the first out and
 /// the third behind the pile's walk, so InstrumentLoad hands each pile its landing's wraps. A landing on an in-song
@@ -833,7 +854,7 @@ bool openLeg() {
 		currentUIMode = UI_MODE_NONE;
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
-		                               deluge::serialization::Value::makeScalar(std::string{legPreset()}));
+		                               deluge::serialization::Value::make_text(std::string{legPreset()}));
 		const bool opened = deluge::gui::ui::openMidiDeviceLoadBrowser();
 		printf("PL-SETUP leg=%s opened=%d browserOnTop=%d outputs=%d\n", leg, opened ? 1 : 0,
 		       deluge::harness::browserOnTop() ? 1 : 0, countOutputs());

@@ -19,7 +19,7 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
 
@@ -35,7 +35,7 @@ describe arrangement_schema("the arrangement's schema", ${
 		expect(written.find("sections")->items().size()).to_equal(std::size_t{24});
 		expect(written.find("sessionMacros")->items().size()).to_equal(std::size_t{8});
 		expect(written.find("sessionMacros")->items()[0].find("kind")->str()).to_equal(std::string{"clipLaunch"});
-		const auto back = sch::decode(kArrangementSchema, *parseJson(write_json(written)));
+		const auto back = sch::decode(kArrangementSchema, *parse_json(write_json(written)));
 		expect(back->value).to_equal(a);
 	});
 
@@ -45,15 +45,15 @@ describe arrangement_schema("the arrangement's schema", ${
 			sections += (i == 0 ? "" : ", ") + std::string{R"({"numRepetitions": 1})"};
 		}
 		sections += "]}";
-		const auto back = sch::decode(kArrangementSchema, *parseJson(sections));
+		const auto back = sch::decode(kArrangementSchema, *parse_json(sections));
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::TooManyItems, "sections/24"}});
-		const auto few = sch::decode(kArrangementSchema, *parseJson(R"({"sections": [{"numRepetitions": 4}]})"));
+		const auto few = sch::decode(kArrangementSchema, *parse_json(R"({"sections": [{"numRepetitions": 4}]})"));
 		expect(few->value.sections[0].num_repetitions).to_equal(int16_t{4});
 		expect(few->value.sections[1].num_repetitions).to_equal(int16_t{0});
 	});
 
 	it("clamps a section's repeats to the range the firmware plays", _ {
-		const auto back = sch::decode(kArrangementSchema, *parseJson(R"({"sections": [{"numRepetitions": 20000}]})"));
+		const auto back = sch::decode(kArrangementSchema, *parse_json(R"({"sections": [{"numRepetitions": 20000}]})"));
 		expect(back->value.sections[0].num_repetitions).to_equal(int16_t{9999});
 	});
 

@@ -179,8 +179,8 @@ describe float_slots("a float layer's post-sum slot chain", ${
 	});
 
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {
-		auto unknown = serialization::Value::makeMap();
-		unknown.set("knob", serialization::Value::makeNumber(3));
+		auto unknown = serialization::Value::make_map();
+		unknown.set("knob", serialization::Value::make_integer(3));
 		Direct::State st = with_slots({slot(2, "deluge.fx.svf"), effects::SlotState{.id = 5, .kind = "acme.fx.thing", .state = unknown}});
 		st.layers[0].slots.next_id = 9;
 		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(2, 1)), .slot = 3};

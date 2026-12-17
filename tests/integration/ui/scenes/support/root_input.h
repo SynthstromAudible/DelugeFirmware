@@ -8,6 +8,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 
+#include "definitions_cxx.hpp"
 #include <cstdint>
 
 namespace deluge::ui::test::root_input {

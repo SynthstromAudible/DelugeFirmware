@@ -4,6 +4,7 @@
 
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "base/error.h"
+#include "gui/ui/shell_host/performance_layouts.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "host/chains/params.h"
 #include "io/file.hpp"
@@ -16,9 +17,11 @@
 
 #include "definitions_cxx.hpp"
 
+#include "base/error.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>

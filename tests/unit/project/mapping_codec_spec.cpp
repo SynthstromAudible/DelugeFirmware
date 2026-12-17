@@ -51,7 +51,7 @@ constexpr ControlsAddress kSound{ControlsAddress::Kind::OUTPUT, 4};
 
 /// The `name` element of @p xml.
 Value element(std::string_view xml, std::string_view name) {
-	return *deluge::serialization::parseXml(xml)->find(name);
+	return *deluge::serialization::parse_xml(xml)->find(name);
 }
 
 /// The params, in order, of the knobs @p xml (a `sound` element) holds, as a sound's owner decodes them.

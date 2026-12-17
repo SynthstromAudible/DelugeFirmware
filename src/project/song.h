@@ -167,6 +167,11 @@ public:
 	/// The song's tracks, their devices and arrangement instances, and its clip lists, in order.
 	Topology topology;
 
+	/// @brief The track a clip belongs to (Topology::track_of).
+	/// @param clip A clip's id.
+	/// @return The track's id, or nullopt for a clip the topology does not hold.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const { return topology.track_of(clip); }
+
 private:
 	/// @brief The next identity: counts up for the whole run.
 	static uint64_t nextIdentity();

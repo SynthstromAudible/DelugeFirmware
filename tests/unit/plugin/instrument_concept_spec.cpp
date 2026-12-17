@@ -40,7 +40,7 @@ struct Silent {
 		return {.id = PluginId{"test.silent"}, .kind = PluginKind::Instrument};
 	}
 	static deluge::serialization::Value encode(const State& /*state*/, const CodecContext& /*context*/) {
-		return deluge::serialization::Value::makeMap();
+		return deluge::serialization::Value::make_map();
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& /*value*/, State& /*out*/,
 	                                              const CodecContext& /*context*/) {

@@ -113,7 +113,7 @@ void changeView(deluge::model::LaneOwner owner, std::string_view key, std::strin
 		if (const std::optional<deluge::project::ChainAddress> chain =
 		        deluge::bridge::chainAddressOf(effects, *currentSong)) {
 			Context ctx{*currentSong, currentSong->project};
-			SetChainView edit{*chain, std::string(key), deluge::serialization::Value::makeScalar(std::string(word))};
+			SetChainView edit{*chain, std::string(key), deluge::serialization::Value::make_text(std::string(word))};
 			if (apply(ctx, edit) != Error::NONE) {
 				D_PRINTLN("view refused: %.*s", static_cast<int>(key.size()), key.data());
 			}

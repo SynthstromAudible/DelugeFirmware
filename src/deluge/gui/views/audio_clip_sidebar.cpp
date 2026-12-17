@@ -21,6 +21,7 @@
 #include "gui/views/audio_clip_sidebar.h"
 
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/session_macros.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"

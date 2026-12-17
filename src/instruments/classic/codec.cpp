@@ -26,7 +26,9 @@
 #include "instruments/classic/state_access.h"
 
 #include "effects/codec.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/dx7_init_voice.h"
+#include "instruments/classic/engine_params.h"
 #include "instruments/classic/words.h"
 #include "plugin/plugin.h"
 #include "plugin/types/interpolation_mode.h"
@@ -133,11 +135,11 @@ constexpr std::array<std::string_view, 1> kOldStateKeys{"compressor"};
 
 /// A number as a file holds it: a 32-bit signed integer, whatever the field's own type.
 Value number(int64_t value) {
-	return Value::makeNumber(static_cast<int32_t>(value));
+	return Value::make_integer(static_cast<int32_t>(value));
 }
 
 Value text(std::string_view value) {
-	return Value::makeScalar(std::string(value));
+	return Value::make_text(std::string(value));
 }
 
 /// @p bytes as upper-case hex, two digits a byte.
@@ -153,7 +155,7 @@ std::string hex(std::span<const uint8_t> bytes) {
 }
 
 Value boxed(std::string_view name, Value value) {
-	auto box = Value::makeMap();
+	auto box = Value::make_map();
 	box.set(std::string(name), std::move(value));
 	return box;
 }
@@ -175,7 +177,7 @@ void sample_range_entry(Value& map, const synth::SourceRange& range) {
 	if (range.tuning.cents != 0) {
 		map.set("cents", number(range.tuning.cents));
 	}
-	auto zone_map = Value::makeMap();
+	auto zone_map = Value::make_map();
 	zone_map.set("startSamplePos", number(static_cast<int64_t>(range.zone.start)));
 	zone_map.set("endSamplePos", number(static_cast<int64_t>(range.zone.end)));
 	if (range.zone.loop_start != 0) {
@@ -201,9 +203,9 @@ void sample_entries(Value& map, const synth::SampleState& sample) {
 		sample_range_entry(map, sample.ranges.front());
 	}
 	else if (sample.ranges.size() > 1) {
-		auto list = Value::makeArray();
+		auto list = Value::make_array();
 		for (size_t e = 0; e < sample.ranges.size(); e++) {
-			auto range = Value::makeMap();
+			auto range = Value::make_map();
 			if (e != sample.ranges.size() - 1) {
 				range.set("rangeTopNote", number(sample.ranges[e].top_note));
 			}
@@ -230,9 +232,9 @@ void wavetable_entries(Value& map, const synth::WavetableState& wavetable) {
 		map.set("fileName", text(wavetable.ranges.front().file_path));
 	}
 	else if (wavetable.ranges.size() > 1) {
-		auto list = Value::makeArray();
+		auto list = Value::make_array();
 		for (size_t e = 0; e < wavetable.ranges.size(); e++) {
-			auto range = Value::makeMap();
+			auto range = Value::make_map();
 			if (e != wavetable.ranges.size() - 1) {
 				range.set("rangeTopNote", number(wavetable.ranges[e].top_note));
 			}
@@ -245,7 +247,7 @@ void wavetable_entries(Value& map, const synth::WavetableState& wavetable) {
 
 /// The DX7 engine's entry: its pitch, its patch's bytes, and its engine mode and random detune where they are set.
 Value dx7_entry(const synth::Dx7State& dx7) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("transpose", number(dx7.pitch.tuning.transpose));
 	map.set("cents", number(dx7.pitch.tuning.cents));
 	map.set("retrigPhase", number(phase_word(dx7.pitch.retrigger)));
@@ -263,7 +265,7 @@ Value dx7_entry(const synth::Dx7State& dx7) {
 
 /// Oscillator @p s of a subtractive or ring-mod sound, by its kind.
 Value slot_entry(const synth::SlotState& slot, OscType type, size_t s, bool sync) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("type", text(to_string(type)));
 	if (const auto* sample = std::get_if<synth::SampleState>(&slot)) {
 		sample_entries(map, *sample);
@@ -285,7 +287,7 @@ Value slot_entry(const synth::SlotState& slot, OscType type, size_t s, bool sync
 /// Oscillator @p s's entry in @p state: an FM carrier's pitch, or the slot's kind.
 Value oscillator_entry(const SoundState& state, size_t s) {
 	if (const auto* fm = std::get_if<synth::FmState>(&state.plays.engine)) {
-		auto map = Value::makeMap();
+		auto map = Value::make_map();
 		pitch_entries(map, fm->carriers[s], s, fm->sync);
 		return map;
 	}
@@ -308,7 +310,7 @@ std::optional<Value> envelope_entry(const synth::EnvelopeState& e) {
 	if (e.is_default()) {
 		return std::nullopt;
 	}
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("mode", text(synth::to_string(e.mode)));
 	map.set("curve", number(e.curve));
 	if (e.follow != synth::EnvelopeFollow::Z) {
@@ -318,7 +320,7 @@ std::optional<Value> envelope_entry(const synth::EnvelopeState& e) {
 }
 
 Value lfo_entry(const synth::LfoState& lfo_state, const plugin::CodecContext& context) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("type", text(to_string(lfo_state.shape)));
 	map.set("syncLevel",
 	        number(plugin::sync_level_to_file(plugin::index_of(lfo_state.sync_level), context.input_tick_magnitude)));
@@ -327,7 +329,7 @@ Value lfo_entry(const synth::LfoState& lfo_state, const plugin::CodecContext& co
 }
 
 Value modulator_entry(const synth::Pitch& pitch, size_t m, bool routing) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("transpose", number(pitch.tuning.transpose));
 	map.set("cents", number(pitch.tuning.cents));
 	map.set("retrigPhase", number(phase_word(pitch.retrigger)));
@@ -454,7 +456,7 @@ std::optional<Value> encode_entry(const SoundState& state, std::string_view key,
 	}
 	if (key == "unison") {
 		const synth::UnisonState& u = state.plays.voicing.unison;
-		auto map = Value::makeMap();
+		auto map = Value::make_map();
 		map.set("num", number(u.count));
 		map.set("detune", number(u.detune));
 		map.set("spread", number(u.spread));
@@ -465,13 +467,13 @@ std::optional<Value> encode_entry(const SoundState& state, std::string_view key,
 
 SoundPieces encode_pieces(const SoundState& state, const plugin::CodecContext& context,
                           std::optional<int32_t> compressor_threshold, const serialization::Value* host) {
-	SoundPieces pieces{.head = Value::makeMap(),
-	                   .effect_attributes = Value::makeMap(),
-	                   .max_voices = Value::makeMap(),
-	                   .body = Value::makeMap(),
-	                   .midi_output = Value::makeMap(),
-	                   .delay = Value::makeMap(),
-	                   .effect_tags = Value::makeMap()};
+	SoundPieces pieces{.head = Value::make_map(),
+	                   .effect_attributes = Value::make_map(),
+	                   .max_voices = Value::make_map(),
+	                   .body = Value::make_map(),
+	                   .midi_output = Value::make_map(),
+	                   .delay = Value::make_map(),
+	                   .effect_tags = Value::make_map()};
 	const auto put = [&](Value& piece, std::span<const std::string_view> keys) {
 		for (const std::string_view key : keys) {
 			if (host != nullptr && std::ranges::find(kHostKeys, key) != kHostKeys.end()) {
@@ -498,7 +500,7 @@ SoundPieces encode_pieces(const SoundState& state, const plugin::CodecContext& c
 
 Value encode(const SoundState& state, const plugin::CodecContext& context) {
 	SoundPieces pieces = encode_pieces(state, context, std::nullopt);
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	append(map, pieces.head);
 	append(map, pieces.effect_attributes);
 	append(map, pieces.max_voices);
@@ -520,9 +522,9 @@ bool is_state_key(std::string_view key) {
 serialization::Value with_state(const serialization::Value& element, const SoundState& state,
                                 const plugin::CodecContext& context) {
 	const serialization::Value encoded = encode(state, context);
-	serialization::Value out = serialization::Value::makeMap();
+	serialization::Value out = serialization::Value::make_map();
 	std::vector<std::string_view> placed;
-	if (element.isMap()) {
+	if (element.is_map()) {
 		for (const auto& [key, value] : element.entries()) {
 			if (std::ranges::find(kOldStateKeys, key) != kOldStateKeys.end()) {
 				continue; // the encoding writes it in its own form, and the old form read after it would undo it
@@ -561,7 +563,7 @@ int8_t cents_of(const Value& value) {
 }
 
 std::string_view text_of(const Value& value) {
-	return value.isScalar() ? std::string_view(value.str()) : std::string_view{};
+	return value.is_scalar() ? std::string_view(value.str()) : std::string_view{};
 }
 
 /// What the reader knows of a source beyond its state: whether its ranges are wavetable ranges, and whether two of them
@@ -614,7 +616,7 @@ void read_zone(const Value& zone, RangeState& range, bool reset_positions) {
 		range.start_pos = 0;
 		range.end_pos = 0;
 	}
-	if (!zone.isMap()) {
+	if (!zone.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : zone.entries()) {
@@ -637,7 +639,7 @@ void read_zone(const Value& zone, RangeState& range, bool reset_positions) {
 std::expected<void, plugin::StateError> read_ranges(const Value& list, SourceState& src, bool refuse_duplicates) {
 	const bool wavetable = src.osc_type == OscType::Wavetable;
 	for (const serialization::NamedChild& child : serialization::children(list)) {
-		if ((child.name != "sampleRange" && child.name != "wavetableRange") || !child.node->isMap()) {
+		if ((child.name != "sampleRange" && child.name != "wavetableRange") || !child.node->is_map()) {
 			continue;
 		}
 		RangeState range{.top_note = kOpenTopNote};
@@ -685,7 +687,7 @@ void read_patch_bytes(std::string_view hex_text, DxPatchState& patch) {
 std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundState& state, size_t s,
                                                     SourceReading& reading) {
 	SourceState& src = state.sources[s];
-	if (!osc.isMap()) {
+	if (!osc.is_map()) {
 		return {};
 	}
 	for (const auto& [key, value] : osc.entries()) {
@@ -744,7 +746,7 @@ std::expected<void, plugin::StateError> read_source(const Value& osc, FlatSoundS
 
 /// The DX7 engine's entry read back.
 void read_dx7(const Value& entry, Dx7FileState& dx7) {
-	if (!entry.isMap()) {
+	if (!entry.is_map()) {
 		return;
 	}
 	const auto patch = [&dx7] -> DxPatchState& {
@@ -776,7 +778,7 @@ void read_dx7(const Value& entry, Dx7FileState& dx7) {
 }
 
 void read_modulator(const Value& modulator, FlatSoundState& state, size_t m) {
-	if (!modulator.isMap()) {
+	if (!modulator.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : modulator.entries()) {
@@ -799,7 +801,7 @@ void read_modulator(const Value& modulator, FlatSoundState& state, size_t m) {
 /// reads them.
 synth::EnvelopeState read_envelope(const Value& entry) {
 	synth::EnvelopeState e;
-	if (!entry.isMap()) {
+	if (!entry.is_map()) {
 		return e;
 	}
 	for (const auto& [key, value] : entry.entries()) {
@@ -819,7 +821,7 @@ synth::EnvelopeState read_envelope(const Value& entry) {
 void read_lfo(const Value& lfo, FlatSoundState& state, size_t l, const plugin::CodecContext& context) {
 	state.lfo_sync_type[l] = plugin::SyncType::Even;
 	state.lfo_sync_level[l] = plugin::SyncLevel::None;
-	if (!lfo.isMap()) {
+	if (!lfo.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : lfo.entries()) {
@@ -837,13 +839,13 @@ void read_lfo(const Value& lfo, FlatSoundState& state, size_t l, const plugin::C
 }
 
 Value dump_range(const RangeState& range) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("topNote", number(range.top_note));
 	map.set("filePath", text(range.file_path));
-	map.set("startPos", Value::makeNumber(static_cast<int64_t>(range.start_pos)));
-	map.set("endPos", Value::makeNumber(static_cast<int64_t>(range.end_pos)));
-	map.set("loopStartPos", Value::makeNumber(range.loop_start_pos));
-	map.set("loopEndPos", Value::makeNumber(range.loop_end_pos));
+	map.set("startPos", Value::make_integer(static_cast<int64_t>(range.start_pos)));
+	map.set("endPos", Value::make_integer(static_cast<int64_t>(range.end_pos)));
+	map.set("loopStartPos", Value::make_integer(range.loop_start_pos));
+	map.set("loopEndPos", Value::make_integer(range.loop_end_pos));
 	map.set("transpose", number(range.transpose));
 	map.set("cents", number(range.cents));
 	return map;
@@ -857,7 +859,7 @@ namespace {
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSoundState& state,
                                                     const plugin::CodecContext& context, bool file_read) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	// What reading a sound always starts with, whatever the file holds.
@@ -890,7 +892,7 @@ std::expected<void, plugin::StateError> decode_impl(const Value& element, FlatSo
 			state.cents = cents_of(value);
 		}
 		else if (key == "unison") {
-			if (value.isMap()) {
+			if (value.is_map()) {
 				for (const auto& [unison_key, unison_value] : value.entries()) {
 					if (unison_key == "num") {
 						// A sound plays one voice at least: a file's 0 reads as 1 (main #5385)
@@ -1186,7 +1188,7 @@ void set_leaf(Value& tree, std::string_view path, Value leaf) {
 		return;
 	}
 	if (tree.find_mut(key) == nullptr) {
-		tree.replace_or_append(key, Value::makeMap());
+		tree.replace_or_append(key, Value::make_map());
 	}
 	set_leaf(*tree.find_mut(key), path.substr(slash + 1), std::move(leaf));
 }
@@ -1198,7 +1200,7 @@ namespace {
 /// dump_state() of @p record, whose flat layout is @p state: its encoding's entries, then every field by name.
 Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 	// The effects are compared on their own (their defaults are the song's, not the instrument's).
-	Value map = Value::makeMap();
+	Value map = Value::make_map();
 	for (const auto& [key, value] : encode(record, {.input_tick_magnitude = 1}).entries()) {
 		if (!deluge::effects::is_effect_key(key)) {
 			map.set(key, value);
@@ -1219,7 +1221,7 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 	map.set("toModulator1", number(state.modulator1_to_modulator0 ? 1 : 0));
 	for (size_t s = 0; s < state.sources.size(); s++) {
 		const SourceState& src = state.sources[s];
-		auto source = Value::makeMap();
+		auto source = Value::make_map();
 		source.set("oscType", text(to_string(src.osc_type)));
 		source.set("transpose", number(src.transpose));
 		source.set("cents", number(src.cents));
@@ -1228,7 +1230,7 @@ Value dump_flat(const SoundState& record, const FlatSoundState& state) {
 		source.set("interpolation", number(std::to_underlying(src.interpolation_mode)));
 		source.set("pitchAndSpeedIndependent", number(src.pitch_and_speed_independent ? 1 : 0));
 		source.set("reversed", number(src.reversed ? 1 : 0));
-		auto ranges = Value::makeArray();
+		auto ranges = Value::make_array();
 		for (const RangeState& range : src.ranges) {
 			ranges.append(dump_range(range));
 		}
@@ -1259,7 +1261,7 @@ std::expected<SlotChange, plugin::StateError> with_setting(const SoundState& sta
 	const std::string_view key = path.substr(0, path.find('/'));
 	// The slot as far as this write reads it: the entry it changes, and the mode its reading may depend on. Every other
 	// entry is absent from both, so it compares equal and keeps the state's value.
-	Value previous = Value::makeMap();
+	Value previous = Value::make_map();
 	for (const std::string_view k : {key, std::string_view{"mode"}}) {
 		if (previous.find(k) == nullptr) {
 			if (std::optional<Value> entry = encode_entry(state, k, context)) {
@@ -1292,8 +1294,8 @@ std::vector<std::string_view> differing_entries(const SoundState& a, const Sound
 std::expected<SlotChange, plugin::StateError> change_to(const SoundState& state, const SoundState& next,
                                                         std::span<const std::string_view> keys,
                                                         const plugin::CodecContext& context) {
-	Value previous = Value::makeMap();
-	Value element = Value::makeMap();
+	Value previous = Value::make_map();
+	Value element = Value::make_map();
 	const auto add = [&](std::string_view key) {
 		if (previous.find(key) != nullptr || element.find(key) != nullptr) {
 			return;
@@ -1329,6 +1331,11 @@ void settle_as_written(SoundState& state, const FirmwareVersion& firmware) {
 		sound_effects(state).filter.hpf_mode = effects::HpfMode::Off;
 		sound_effects(state).filter.lpf_mode = effects::LpfMode::Off;
 	}
+}
+
+bool target_is_live(const plugin::StateHandle& state, plugin::ParamId target) {
+	const SoundState* sound = state.as<DelugeSynth>();
+	return sound == nullptr || target_is_live(synth_mode(*sound), target);
 }
 
 } // namespace deluge::instruments::classic

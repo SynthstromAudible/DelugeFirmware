@@ -49,9 +49,9 @@ namespace deluge::instruments::fp {
 
 namespace detail {
 [[nodiscard]] inline serialization::Value pair_of(int64_t a, int64_t b) {
-	auto v = serialization::Value::makeArray();
-	v.append(serialization::Value::makeNumber(a));
-	v.append(serialization::Value::makeNumber(b));
+	auto v = serialization::Value::make_array();
+	v.append(serialization::Value::make_integer(a));
+	v.append(serialization::Value::make_integer(b));
 	return v;
 }
 /// A velocity in thousandths: files hold whole numbers.
@@ -59,7 +59,7 @@ namespace detail {
 	return std::lround(v * 1000.f);
 }
 [[nodiscard]] inline std::optional<std::array<int32_t, 2>> read_pair(const serialization::Value* node) {
-	if (node == nullptr || !node->isArray() || node->items().size() != 2) {
+	if (node == nullptr || !node->is_array() || node->items().size() != 2) {
 		return std::nullopt;
 	}
 	const serialization::Value* items = node->items().data();
@@ -72,12 +72,12 @@ namespace detail {
 }
 /// @return @p chain's slots as a value.
 [[nodiscard]] inline serialization::Value encode_slots(const effects::ChainState& chain) {
-	auto out = serialization::Value::makeArray();
+	auto out = serialization::Value::make_array();
 	for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
 		const effects::SlotState& s = chain.slots[k];
-		auto v = serialization::Value::makeMap();
-		v.set("id", serialization::Value::makeNumber(s.id));
-		v.set("kind", serialization::Value::makeScalar(s.kind));
+		auto v = serialization::Value::make_map();
+		v.set("id", serialization::Value::make_integer(s.id));
+		v.set("kind", serialization::Value::make_text(s.kind));
 		v.set("state", s.state);
 		out.append(std::move(v));
 	}
@@ -86,7 +86,7 @@ namespace detail {
 /// @brief Reads @p value, a layer's slots, into @p chain: each slot's id, kind and state as written (a kind this build
 /// does not know is kept as it is). @return false on a slot without an id in range or a kind.
 [[nodiscard]] inline bool decode_slots(const serialization::Value& value, effects::ChainState& chain) {
-	if (!value.isArray()) {
+	if (!value.is_array()) {
 		return false;
 	}
 	effects::ChainState read;
@@ -117,18 +117,18 @@ namespace detail {
 /// @return @p state as its value.
 template <class... Rows>
 [[nodiscard]] serialization::Value encode_state(const State<Rows...>& state) {
-	auto out = serialization::Value::makeMap();
-	auto layers = serialization::Value::makeArray();
+	auto out = serialization::Value::make_map();
+	auto layers = serialization::Value::make_array();
 	for (std::size_t l = 0; l < state.layer_count; ++l) {
 		const auto& layer = state.layers[l];
-		auto v = serialization::Value::makeMap();
+		auto v = serialization::Value::make_map();
 		std::visit(
 		    [&]<class Sound>(const Sound& sound) {
 			    // The row whose sound this is (only its branch is instantiated for this sound)
 			    (
 			        [&] {
 				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
-					        v.set("engine", serialization::Value::makeScalar(std::string{Rows::kName}));
+					        v.set("engine", serialization::Value::make_text(std::string{Rows::kName}));
 					        v.set(std::string{Rows::kName}, Rows::encode_sound(sound));
 					        v.set("cables", encode_cables<Rows>(layer));
 				        }
@@ -138,26 +138,26 @@ template <class... Rows>
 		    layer.engine);
 		v.set("keys", detail::pair_of(layer.keys.low, layer.keys.high));
 		v.set("velocities", detail::pair_of(detail::milli(layer.velocities.low), detail::milli(layer.velocities.high)));
-		v.set("polyphony", serialization::Value::makeNumber(layer.polyphony));
+		v.set("polyphony", serialization::Value::make_integer(layer.polyphony));
 		// Up to the last path in use, and never fewer than two: a warp layer saves as it always has
 		std::size_t used = 2;
 		for (std::size_t k = 0; k < layer.wavetables.size(); ++k) {
 			used = layer.wavetables[k].empty() ? used : std::max(used, k + 1);
 		}
-		auto tables = serialization::Value::makeArray();
+		auto tables = serialization::Value::make_array();
 		for (std::size_t k = 0; k < used; ++k) {
-			tables.append(serialization::Value::makeScalar(std::string{layer.wavetables[k].view()}));
+			tables.append(serialization::Value::make_text(std::string{layer.wavetables[k].view()}));
 		}
 		v.set("wavetables", std::move(tables));
 		v.set("lfos", encode_lfos(layer));
 		v.set("envelopes", encode_envelopes(layer));
 		// Always written, so a layer without slots empties one it is read over
 		v.set("slots", detail::encode_slots(layer.slots));
-		v.set("nextSlotId", serialization::Value::makeNumber(layer.slots.next_id));
+		v.set("nextSlotId", serialization::Value::make_integer(layer.slots.next_id));
 		layers.append(std::move(v));
 	}
 	out.set("layers", std::move(layers));
-	out.set("priority", serialization::Value::makeNumber(static_cast<int64_t>(state.priority)));
+	out.set("priority", serialization::Value::make_integer(static_cast<int64_t>(state.priority)));
 	return out;
 }
 
@@ -201,7 +201,7 @@ template <class... Rows, class Layer>
 	if (const auto poly = serialization::int_of(v.find("polyphony"))) {
 		layer.polyphony = static_cast<uint8_t>(std::clamp<int32_t>(*poly, 1, kMaxPolyphony));
 	}
-	if (const serialization::Value* tables = v.find("wavetables"); tables != nullptr && tables->isArray()) {
+	if (const serialization::Value* tables = v.find("wavetables"); tables != nullptr && tables->is_array()) {
 		// The array is the whole list: a slot past its end is empty (the encoder leaves trailing empties out)
 		for (std::size_t k = 0; k < layer.wavetables.size(); ++k) {
 			const std::string* path =
@@ -239,14 +239,14 @@ template <class... Rows, class Layer>
 template <class... Rows>
 [[nodiscard]] std::expected<void, plugin::StateError> decode_state(const serialization::Value& value,
                                                                    State<Rows...>& out) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return std::unexpected(plugin::StateError::NotAMap);
 	}
-	if (const serialization::Value* layers = value.find("layers"); layers != nullptr && layers->isArray()) {
+	if (const serialization::Value* layers = value.find("layers"); layers != nullptr && layers->is_array()) {
 		const std::size_t n = std::min(layers->items().size(), kMaxLayers);
 		for (std::size_t l = 0; l < n; ++l) {
 			const serialization::Value& v = layers->items()[l];
-			if (!v.isMap()) {
+			if (!v.is_map()) {
 				return std::unexpected(plugin::StateError::NotAMap);
 			}
 			if (!decode_layer<Rows...>(v, out.layers[l])) {

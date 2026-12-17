@@ -7,8 +7,11 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "base/error.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 
 #include "base/fixed_vector.h"
 #include "board_config.h"
@@ -51,6 +54,17 @@
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
+#include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
+#include "project/drum_type.h"
+#include "project/iterance.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

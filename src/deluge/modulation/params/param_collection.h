@@ -54,6 +54,7 @@ class ParamCollectionSummary;
 namespace deluge::project {
 class DocAutoParam;
 struct Baselines;
+class Song;
 } // namespace deluge::project
 namespace deluge::modulation {
 struct LaneSnapshot;
@@ -151,7 +152,7 @@ public:
 	/// @brief Whether lane @p key interpolates in float (tempo): those that need more accuracy or have a small range.
 	/// @brief A ping-pong turned the clip round: its player turns too, and the set steps at its next advance.
 	void notifyPingpongOccurred(ModelStackWithParamCollection* modelStack);
-	virtual deluge::modulation::params::Kind getParamKind() = 0;
+	virtual deluge::modulation::params::Kind getParamKind() const = 0;
 
 	/// @brief [interaction] Call @p visit with each of this collection's lanes, nodes or not, by its paramId (the key
 	///        its published snapshot is searched by), in any order.
@@ -164,20 +165,21 @@ public:
 	///        cable set's cables by the paramId of their source and destination (which no reordering changes), a CC
 	///        collection's CCs by CC number; each with the baseline it is an offset from.
 	void forEachBase(deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)> visit);
-	/// @brief [interaction] The owner whose baselines this collection's lanes are offsets from, in @p baselines; a
-	///        collection with none holds its values over baseline 0. A copy takes its source's.
-	void setBaselineOwner(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner) {
-		baselines_ = baselines;
+	/// @brief [interaction] The owner whose baselines this collection's lanes are offsets from, in @p model's
+	///        baselines; a collection with none holds its values over baseline 0. A copy takes its source's.
+	void setBaselineOwner(const deluge::project::Song* model, deluge::project::OwnerId owner) {
+		model_ = model;
 		baselineOwner_ = owner;
 	}
-	/// @brief The baselines this collection's lanes are offsets from, or null (baseline 0).
-	[[nodiscard]] const deluge::project::Baselines* baselineTable() const { return baselines_; }
+	/// @brief The baselines this collection's lanes are offsets from, or null (baseline 0): its song's, read at each
+	///        use.
+	[[nodiscard]] const deluge::project::Baselines* baselineTable() const;
 	/// @brief The owner whose baselines those are (meaningless while baselineTable() is null).
 	[[nodiscard]] const deluge::project::OwnerId& baselineOwner() const { return baselineOwner_; }
-	/// @brief Whether this collection's lanes are offsets from @p owner's baselines in @p baselines.
-	[[nodiscard]] bool hasBaselineOwner(const deluge::project::Baselines* baselines,
+	/// @brief Whether this collection's lanes are offsets from @p owner's baselines in @p model.
+	[[nodiscard]] bool hasBaselineOwner(const deluge::project::Song* model,
 	                                    const deluge::project::OwnerId& owner) const {
-		return baselines_ == baselines && baselines_ != nullptr && baselineOwner_ == owner;
+		return model_ == model && model_ != nullptr && baselineOwner_ == owner;
 	}
 	/// @brief [interaction] The baseline lane @p key is an offset from: its owner's for its param, route or CC; 0 with
 	///        no owner.
@@ -191,9 +193,9 @@ public:
 		return getParamKind() == deluge::modulation::params::Kind::PatchCable ? deluge::project::kCableDepthRange
 		                                                                      : deluge::project::kFullRange;
 	}
-	/// @brief [interaction] Make this collection's lanes offsets from @p owner's baselines in @p baselines, each value
+	/// @brief [interaction] Make this collection's lanes offsets from @p owner's baselines in @p model, each value
 	///        kept: every clip offset moves by its old baseline less its new.
-	void rebaseTo(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner);
+	void rebaseTo(const deluge::project::Song* model, deluge::project::OwnerId owner);
 
 	/// @brief [interaction] What a snapshot of this collection holds beside its lanes.
 	/// @return A sound's cable set's routing and records; nothing for any other collection.
@@ -216,9 +218,10 @@ public:
 	                         int32_t reverseThisRepeatWithLength, bool pingpongingGenerally,
 	                         deluge::base::function_ref<void(int32_t, const deluge::project::DocAutoParam&)> visit);
 
-	/// @brief [render] or [interaction] Lane @p paramId as the render plays it: the published lane where
-	///        deluge::modulation::snapshotToPlay() gives a snapshot, else the model's. A lane with no nodes is an empty
-	///        view with base 0; every reader of one stops there.
+	/// @brief [render] or [interaction] Lane @p paramId as it plays: on the render the published lane (a lane being
+	///        recorded its working copy), framed by the published baselines, and nothing before the first publish
+	///        (counted); on the interaction tier the model's. A lane with no nodes is an empty view with base 0; every
+	///        reader of one stops there.
 	deluge::project::LaneView playedLane(int32_t paramId);
 
 	/// @brief [render] or [interaction] The snapshot the render plays this collection's lanes from; nullptr before its
@@ -277,6 +280,9 @@ public:
 private:
 	friend class deluge::modulation::LanePublication;
 	friend class deluge::modulation::WorkingCopies;
+	/// @brief [interaction] Lane @p key's baseline in the model, uncounted: baselineOf() without the render-read count,
+	///        for the publication's walk over every base.
+	[[nodiscard]] int32_t modelBaseline(int32_t key) const;
 	/// [interaction] -> [render] Swapped only with the render held off, or by the render itself at a staged swap; read
 	/// by the render once per collection event.
 	std::atomic<const deluge::modulation::LaneSnapshot*> published_{nullptr};
@@ -300,8 +306,8 @@ private:
 	/// [interaction] -> [render] The working copies of this collection's lanes, changed with the render held off.
 	uint8_t workingCopies_ = 0;
 	uint32_t workingCopyChanges_ = 0;
-	/// The baselines this collection's lanes are offsets from (see setBaselineOwner()); none: baseline 0.
-	const deluge::project::Baselines* baselines_{};
+	/// The song whose baselines this collection's lanes are offsets from (see setBaselineOwner()); none: baseline 0.
+	const deluge::project::Song* model_{};
 	deluge::project::OwnerId baselineOwner_{};
 	/// The player reading this set; a copy starts with none.
 	deluge::players::Binding* binding_{};

@@ -3,9 +3,9 @@
 ///        and their instances as the arranger's render reads them, the extent and the zoom limit from the song's
 ///        instances.
 
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
@@ -25,6 +25,8 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "util/functions.h"
 
+#include "board_layout.hpp"
+#include "project/topology/ids.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

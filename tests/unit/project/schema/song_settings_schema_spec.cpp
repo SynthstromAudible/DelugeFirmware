@@ -26,14 +26,14 @@
 
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
 
 namespace {
 template <typename R>
 R through_json(sch::Schema<R> schema, const R& record) {
-	return sch::decode(schema, *parseJson(write_json(sch::encode(schema, record))))->value;
+	return sch::decode(schema, *parse_json(write_json(sch::encode(schema, record))))->value;
 }
 } // namespace
 
@@ -50,7 +50,7 @@ describe song_settings_schema("the song's settings", ${
 	});
 
 	it("clamp a swing past its range", _ {
-		const auto back = sch::decode(kGrooveSchema, *parseJson(R"({"swingAmount": 60, "swingInterval": 4})"));
+		const auto back = sch::decode(kGrooveSchema, *parse_json(R"({"swingAmount": 60, "swingInterval": 4})"));
 		expect(back->value.swing_amount).to_equal(int8_t{49});
 		expect(back->value.swing_interval).to_equal(deluge::plugin::SyncLevel::Eighth);
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::Clamped, "swingAmount"}});
@@ -64,7 +64,7 @@ describe song_settings_schema("the song's settings", ${
 		scale.disabled_scales.add(deluge::test::preset_at(3));
 		const auto written = sch::encode(kScaleSchema, scale);
 		const auto json = [](std::string_view text) {
-			return deluge::serialization::write_json(*deluge::serialization::parseJson(text));
+			return deluge::serialization::write_json(*deluge::serialization::parse_json(text));
 		};
 		expect(deluge::serialization::write_json(*written.find("key")))
 		    .to_equal(json(R"({"tuning": "12-edo", "root": 5, "mode": [0, 2, 4, 5, 7, 9, 11]})"));

@@ -95,7 +95,7 @@ bool set_setting(Sound& sound, Song& song, deluge::project::SlotAddress slot, st
                  std::string_view text) {
 	deluge::instruments::classic::SoundState wanted = sound.state();
 	const std::optional<deluge::serialization::Value> written = deluge::instruments::classic::canonical_setting(
-	    path, deluge::serialization::Value::makeScalar(std::string(text)));
+	    path, deluge::serialization::Value::make_text(std::string(text)));
 	if (!written || !deluge::instruments::classic::allows_setting(wanted, path, *written)) {
 		return false;
 	}

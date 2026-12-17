@@ -27,6 +27,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/rgb.h"
@@ -68,6 +69,15 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -75,6 +85,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 

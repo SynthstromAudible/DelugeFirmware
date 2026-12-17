@@ -42,7 +42,10 @@
 
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -73,6 +76,16 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "plugin/types/param.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

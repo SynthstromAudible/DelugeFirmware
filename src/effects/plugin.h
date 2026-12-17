@@ -43,7 +43,7 @@ struct DelugeEffects {
 	/// @brief Read @p value, an owner element's effect entries, into @p state (effects::decode).
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& value, State& state,
 	                                                      const plugin::CodecContext& context) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(plugin::StateError::NotAMap);
 		}
 		effects::decode(value, state, context);

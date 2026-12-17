@@ -62,11 +62,11 @@ inline void set_word(Sound& sound, std::string_view path, std::string_view word)
 }
 inline void set_arp(const MenuContext& ctx, Song& song, std::string_view mode) {
 	deluge::edits::arpSettingFor(*spec::menu_engine(ctx, song).arp, "arpeggiator/arpMode",
-	                             Value::makeScalar(std::string{mode}));
+	                             Value::make_text(std::string{mode}));
 }
 inline void set_song_stutter(const MenuContext& ctx, Song& song, bool use) {
 	deluge::edits::effectSettingFor(deluge::ui::scenes::spec::menu_engine(ctx, song).mod, "stutter/useSongStutter",
-	                                Value::makeNumber(use ? 1 : 0));
+	                                Value::make_integer(use ? 1 : 0));
 }
 /// A sound as `enter` leaves it, poly, its envelopes ADSR, its arp off, using the song's stutter.
 inline void plain_sound(const MenuContext& ctx, Song& song) {
@@ -101,10 +101,10 @@ inline const std::vector<Family> kAudioFamilies{Family::AUDIO_CLIP, Family::EFFE
 inline const std::vector<Family> kSongFamilies{Family::SONG, Family::EFFECT};
 
 inline void set_cv_channel(const MenuContext& ctx, Song& song, int32_t channel) {
-	deluge::edits::trackSettingFor(*spec::menu_engine(ctx, song).output, "channel", Value::makeNumber(channel));
+	deluge::edits::trackSettingFor(*spec::menu_engine(ctx, song).output, "channel", Value::make_integer(channel));
 }
 inline void set_song(std::string_view path, int32_t value) {
-	deluge::edits::songSettingFor(path, Value::makeNumber(value));
+	deluge::edits::songSettingFor(path, Value::make_integer(value));
 }
 
 /// A sample standing for a loaded file: legacy asks only whether a source's range holds one.
@@ -328,12 +328,12 @@ inline const std::vector<Fixture>& fixtures() {
 	    {"an audio clip", Where::AUDIO_CLIP, kAudioFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::makeScalar("left"));
+		                                         "inputChannel", Value::make_text("left"));
 	     }},
 	    {"an audio clip recording another track", Where::AUDIO_CLIP, kAudioFamilies,
 	     [](const MenuContext& c, Song& s) {
 		     deluge::edits::audioInputSettingFor(static_cast<AudioOutput&>(*spec::menu_engine(c, s).output),
-		                                         "inputChannel", Value::makeScalar("specificTrack"));
+		                                         "inputChannel", Value::make_text("specificTrack"));
 	     }},
 	    {"the song with the freeverb", Where::SONG, kSongFamilies,
 	     [](const MenuContext&, Song&) {

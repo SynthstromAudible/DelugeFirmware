@@ -39,8 +39,9 @@ namespace deluge::model {
 struct InstanceReadCounts {
 	uint32_t snapshot;        ///< Reads that took the published track table.
 	uint32_t render_snapshot; ///< Of those, the ones the render tier made.
-	uint32_t lists;           ///< Reads that took an output's list (no table is the song's).
+	uint32_t lists;           ///< Interaction reads that took an output's records (the table does not hold it).
 	uint32_t mismatches;      ///< Table reads whose instances were not the output's list's.
+	uint32_t missing;         ///< Render reads of an output the table does not hold, which read none.
 };
 
 /// @brief [audio] [interaction] Counts one read, comparing a table read with @p output's records.
@@ -56,12 +57,16 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 /// @return The clip, or nullptr when neither of the song's clip lists holds it.
 [[nodiscard]] Clip* clip_named(const ::Song& song, project::ClipId clip);
 
-/// @brief [audio] [interaction] @p output's records, read as InstanceList reads them.
+/// @brief [interaction] @p output's records, read as InstanceList reads them.
 /// @return The list; empty for an output the records do not hold yet.
 [[nodiscard]] InstanceList records_of(const ::Song& song, const Output& output);
 
-/// @brief [audio] [interaction] @p output's instances: @p table's track for it, else (no table is the song's, or the
-///        output joined the list since it was published) its records.
+/// @brief [audio] [interaction] The instances of an output the published table does not hold: its records on the
+///        interaction tier; none on the render tier, which reads only what is published (counted on host).
+/// @return The list.
+[[nodiscard]] InstanceList untabled_instances(const ::Song& song, const Output& output);
+
+/// @brief [audio] [interaction] @p output's instances: @p table's track for it, else untabled_instances().
 /// @param song   The song @p output is in.
 /// @param table  The table, or nullptr.
 /// @param output The output whose instances to read.
@@ -71,7 +76,7 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
                                                std::size_t& cursor) {
 	const TrackEntry* track = table != nullptr ? table->find(output, cursor) : nullptr;
 	const InstanceList list =
-	    track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}} : records_of(song, output);
+	    track != nullptr ? InstanceList{std::span<const InstanceView>{track->views}} : untabled_instances(song, output);
 #ifdef DELUGE_HOST
 	note_instance_read(output, list);
 #endif
@@ -79,7 +84,7 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 }
 
 /// @brief [audio] [interaction] @p output's instances: the published track table's, which every instance write
-///        republishes before the render resumes, else (no table is the song's) its records.
+///        republishes before the render resumes, else untabled_instances().
 /// @param song   The song @p output is in.
 /// @param output The output whose instances to read.
 /// @return The list.
@@ -90,11 +95,9 @@ void note_instance_read(const Output& output, const InstanceList& list) noexcept
 [[nodiscard]] std::optional<InstanceView> instance_view(const ::Song& song, const Output& output,
                                                         project::InstanceId id);
 
-/// @brief [audio] [interaction] Visits @p song's outputs in order with their instances: the outputs from the published
-///        snapshot when render_topology() allows it, else from the list; the instances from the published instance
-///        table. Both choices are made once, when the walk starts. The visitor must not change the song's lists: a
-///        snapshot walk would not see the change. Host builds count the walk with for_each_output's
-///        (render_walk_counts()), a change noted during a snapshot walk included.
+/// @brief [audio] [interaction] Visits @p song's published outputs in order with their instances, as for_each_output()
+///        does, the instances from the published track table. The visitor must not change the song's lists: the walk
+///        would not see the change. Host builds count the walk with for_each_output's (render_walk_counts()).
 /// @param song  The song whose outputs to visit.
 /// @param visit Called with each output and its instances.
 template <class Visit>
@@ -113,10 +116,6 @@ void for_each_track(const ::Song& song, Visit&& visit) {
 		note_render_walk(true, topology_generation() != generation); // a change noted mid-walk is counted and fails
 #endif
 		return;
-	}
-	for (Output *output = first_output(song), *next; output != nullptr; output = next) {
-		next = output->next; // read before the visit, beside the fields the visitor reads first
-		std::invoke(visit, *output, instances_in(song, table, *output, cursor));
 	}
 #ifdef DELUGE_HOST
 	note_render_walk(false, false);

@@ -70,12 +70,14 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/dx_cartridge_bank.h"  // dxCartridgeBank, the bank the DX stage reads back
-#include "gui/ui/browser/dx_cartridge_read.h"  // dxCartridgeRead, the read the DX stage waits on
-#include "gui/ui/load/preset_acquirer.h"       // the acquire stage's inert counter
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/instance_lookup.h" // track_of(), the arranger gestures' track
 #include "gui/ui/shell_host/output_swaps.h"    // the clip's two acquisition gestures
-#include "gui/ui/shell_host/shell_host.h"      // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host/session_edits.h"
+#include "gui/ui/shell_host/shell_host.h"         // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
+#include "gui/ui/shell_host/track_edits.h"
+#include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
 #include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
 #include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
@@ -87,6 +89,7 @@
 #include "model/clip/instrument_clip.h"        // the boot song's session clip, driven by the clip's gestures
 #include "model/model_stack.h"                 // setupModelStackWithTimelineCounter
 #include "model/output.h"                      // Output::name, read by the acquire stage
+#include "model/session/output_swaps.h"        // the clip's two acquisition gestures
 #include "model/song/song.h"                   // currentSong, getNonAudioInstrumentToSwitchTo
 #include "modulation/params/param_manager.h"   // ParamManagerForTimeline, for the preset fixture writer
 #include "processing/sound/sound_instrument.h" // setupAsBlankSynth(), for the preset fixture writer
@@ -95,7 +98,10 @@
 #include "scenarios/guest_drive.h"             // the guest's tick, input and what it has on top
 #include "storage/DX7Cartridge.h"              // the bank's layout and checksum
 #include "storage/audio/audio_file_manager.h"
+#include "storage/browse/dx_cartridge_bank.h" // dxCartridgeBank, the bank the DX stage reads back
+#include "storage/browse/dx_cartridge_read.h" // dxCartridgeRead, the read the DX stage waits on
 #include "storage/byte_channel.h"
+#include "storage/load/preset_acquirer.h" // the acquire stage's inert counter
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/arranger/arranger_scene.h" // the arranger's held track, which the audition pad's landing holds
@@ -108,6 +114,17 @@
 #include "util/functions.h"     // getInstrumentFolder, to pin kAcqDir against drift
 #include "util/menu_entry.h"    // openMenu, the DX stage's door to the menu
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "instruments/classic/words.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "synth/types/synth_mode.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -116,6 +133,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -1432,7 +1450,7 @@ bool buildPresetFixture(const char* dir, const char* namePrefix, int32_t count) 
 // state after it -- reading in the SAME tick as the gesture would see the state before it, not a race
 // so much as a guarantee that the walk has not run yet.
 //
-// The recursive descent (`PresetWalk::scan` in `gui/ui/shell_host/walks/preset_walk.cpp`;
+// The recursive descent (`PresetWalk::scan` in `storage/browse/walks/preset_walk.cpp`;
 // main's `LoadInstrumentPresetUI::findAnUnlaunchedPresetIncludingWithinSubfolders` in
 // `origin/main:src/deluge/gui/ui/load/load_instrument_preset_ui.cpp`) is only reached once the TOP LEVEL is exhausted
 // -- a preset sitting at the top level is always returned first, however many subfolders sit alongside it. So the

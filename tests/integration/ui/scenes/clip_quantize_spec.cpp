@@ -9,8 +9,8 @@
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
 
 #include "board_layout.hpp"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
@@ -44,8 +44,12 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_params.h"
 #include "support/spec_main.h"
+#include "ui/scenes/bind/ports/ports.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

@@ -80,6 +80,8 @@ void followChainRecord(EffectsOwner owner) {
 
 void setChainView(EffectsOwner owner, ModFXParam param, FilterType type) {
 	owner.view->write(param, type);
+	// A write behind a step that holds the owner's record copied the chain's part: the binding follows the live one
+	followChainRecord(owner);
 	projectEffects(owner);
 }
 

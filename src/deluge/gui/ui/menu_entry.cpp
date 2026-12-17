@@ -21,6 +21,7 @@
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/colour/colour.h"
+#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
@@ -44,6 +45,8 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"

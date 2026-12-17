@@ -24,11 +24,11 @@
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_host_ui.h"
+#include "storage/load/instrument_load.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
@@ -39,7 +39,6 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 
-#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -60,6 +59,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -71,12 +71,19 @@
 #include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>

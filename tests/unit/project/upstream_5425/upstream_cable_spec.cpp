@@ -57,8 +57,8 @@ std::string depth_cable(std::string_view source, std::string_view amount) {
 /// The cables @p cables_xml decodes to, counting in @p tests each amount the decoder tests (a legacy amount holds
 /// something unless it is 0).
 std::vector<CableState> decoded(const std::string& cables_xml, int& tests) {
-	static Value doc = Value::makeMap();
-	doc = *deluge::serialization::parseXml("<patchCables>" + cables_xml + "</patchCables>");
+	static Value doc = Value::make_map();
+	doc = *deluge::serialization::parse_xml("<patchCables>" + cables_xml + "</patchCables>");
 	return decode_cables(*doc.find("patchCables"), [&tests](const Value& amount) {
 		tests++;
 		return deluge::serialization::hex_of(&amount).value_or(0) != 0;

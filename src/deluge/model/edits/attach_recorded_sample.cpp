@@ -59,7 +59,7 @@ Error AttachRecordedSample::apply(Context& ctx) {
 	}
 	sound->killAllVoices();
 	SetEngineSetting type{slot_, "osc" + std::to_string(source_ + 1) + "/type",
-	                      deluge::serialization::Value::makeScalar("sample")};
+	                      deluge::serialization::Value::make_text("sample")};
 	if (const Error error = type.apply(ctx); error != Error::NONE) {
 		return error;
 	}

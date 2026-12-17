@@ -13,13 +13,13 @@ namespace deluge::project::test {
 
 /// The `song` element of an XML document.
 inline serialization::Value xml_song(std::string_view text) {
-	auto root = serialization::parseXml(text);
+	auto root = serialization::parse_xml(text);
 	return *root->find("song");
 }
 
 /// The `song` object of a JSON document.
 inline serialization::Value json_song(std::string_view text) {
-	auto root = serialization::parseJson(text);
+	auto root = serialization::parse_json(text);
 	return *root->find("song");
 }
 

@@ -21,8 +21,6 @@
 
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
@@ -32,6 +30,8 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/mode/session.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "util/notify.h"
 #include "util/spsc_ring.h"
 

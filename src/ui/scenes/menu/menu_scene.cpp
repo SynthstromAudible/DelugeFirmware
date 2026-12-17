@@ -564,7 +564,7 @@ bool MenuScene::select_range_for_note(int32_t note) {
 
 bool MenuScene::reroot_to_scene_opener_page() {
 	// Read before `retarget` runs, which drops it along with the rest of the abandoned walk. Legacy reads its pair only
-	// when both halves are set (`SampleClaim::stepFinish`, `gui/ui/browser/sample_claim.cpp`).
+	// when both halves are set (`SampleClaim::stepFinish`, `storage/browse/sample_claim.cpp`).
 	const Node* item = st_.walk.scene_opener;
 	return item != nullptr && reroot_to_page_listing(*item);
 }

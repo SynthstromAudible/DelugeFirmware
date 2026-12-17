@@ -18,7 +18,6 @@
 #include "scenarios/streaming_scenario.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
@@ -27,6 +26,7 @@
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 
 #include <cstddef>

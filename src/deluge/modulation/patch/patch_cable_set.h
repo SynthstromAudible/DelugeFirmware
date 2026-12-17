@@ -20,6 +20,7 @@
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/param.h"
@@ -34,6 +35,8 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -65,21 +68,22 @@ public:
 	PatchCableSet(PatchCableSet const& other);
 	~PatchCableSet() override;
 
-	[[nodiscard]] bool domStoreIsExternal() const override { return externalDepths_ != nullptr; }
+	[[nodiscard]] bool domStoreIsExternal() const override { return treeDepths_.has_value(); }
 
 	/// @brief The lane of cable @p c's depth: the owner's table once the set's lanes are relocated there, else the
 	/// set's own.
 	deluge::project::DocAutoParam* docForParam(int32_t c);
-	/// @brief Move the set's own depth lanes into @p slot, the owner's table, and resolve from it from now on.
-	void relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot);
-	[[nodiscard]] bool depthsRelocated() const { return externalDepths_ != nullptr; }
-	/// @brief Read the clip's cables from @p model, the owner's cable list, from now on. The set's list is the truth,
-	/// as its depth lanes are (relocateDepthsInto): @p model takes it, replacing what it held, and the set's cables
-	/// stay as the last compile left them. The list's capacity is reserved for kMaxNumPatchCables, so an edit never
-	/// allocates.
-	/// @param model The owner's cable list, in edit order.
-	void bindCables(std::vector<deluge::project::DocCable>& model);
-	[[nodiscard]] bool cablesBound() const { return modelCables_ != nullptr; }
+	/// @brief Move the set's own depth lanes into the owner's table in the model's manager @p store names, and
+	/// resolve from it, found again at each use, from now on. Does nothing where the model holds no such manager.
+	void relocateDepthsInto(const deluge::bridge::ParamStoreHandle& store);
+	[[nodiscard]] bool depthsRelocated() const { return treeDepths_.has_value(); }
+	/// @brief Read the clip's cables from the owner's cable list in the model's manager @p store names, found again
+	/// at each use, from now on. The set's list is the truth, as its depth lanes are (relocateDepthsInto): the model's
+	/// list takes it, replacing what it held, and the set's cables stay as the last compile left them. The list's
+	/// capacity is reserved for kMaxNumPatchCables, so an edit never allocates. Does nothing where the model holds no
+	/// such manager.
+	void bindCables(const deluge::bridge::ParamStoreHandle& store);
+	[[nodiscard]] bool cablesBound() const { return treeCables_.has_value(); }
 	/// @brief The clip's cables, in edit order: the owner's model list once bound, else the set's own. This is the
 	/// canonical topology; records() is the compile's order of the same cables.
 	[[nodiscard]] std::span<const deluge::project::DocCable> cableList() const { return cables(); }
@@ -133,16 +137,14 @@ public:
 	/// removal waits for the compile the edit marked. No compile.
 	/// @return False when a cable could not be added for want of memory: the set holds the cables it could build.
 	bool rebuildFromList();
-	/// @brief Resolve the depths from @p slot, the owner's table, as they stand there: the model is the truth (a set
-	/// built from it). The set's own depths are dropped.
-	void bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot);
+	/// @brief Resolve the depths from the owner's table in the model's manager @p store names, as they stand there and
+	/// found again at each use: the model is the truth (a set built from it). The set's own depths are dropped.
+	void bindDepthsExternal(const deluge::bridge::ParamStoreHandle& store);
 	/// @brief Resolve the depths from a copy this set owns, and stop writing the records through: the set no longer
 	/// depends on the owner's table (an owner without a tree key yet).
 	void ownExternalStores();
 	/// @brief The lanes of the cables' depths, keyed by depth id.
-	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depthStore() const {
-		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
-	}
+	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depthStore() const { return depths(); }
 	deluge::project::DocAutoParam* docParamForId(int32_t paramId) override;
 	/// @copydoc ParamCollection::findDocParamForKey
 	deluge::project::DocAutoParam* findDocParamForKey(int32_t paramId) override;
@@ -247,7 +249,9 @@ public:
 		return compiled_ != nullptr ? compiled_->sources_patched(globality) : 0;
 	}
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PatchCable; }
+	deluge::modulation::params::Kind getParamKind() const override {
+		return deluge::modulation::params::Kind::PatchCable;
+	}
 
 	/// @brief The cables, numPatchCables of them, in storage sized to fit; null when there are none.
 	///
@@ -279,11 +283,21 @@ private:
 	deluge::instruments::classic::CableRecords records_;
 
 	std::vector<deluge::project::DocCableDepth> ownDepths_;
-	std::vector<deluge::project::DocCableDepth>* externalDepths_ = nullptr;
+	/// Where the depth lanes are in the model (the owner's table), found again at each use; nullopt while the set
+	/// holds its own (see relocateDepthsInto()).
+	std::optional<deluge::bridge::ParamStoreHandle> treeDepths_;
 	/// The clip's cables in edit order while the set has no owner's list to read (see bindCables()).
 	std::vector<deluge::project::DocCable> ownCables_;
-	/// The owner's cable list (the model's), once bound; null until bindCables().
-	std::vector<deluge::project::DocCable>* modelCables_ = nullptr;
+	/// Where the owner's cable list is in the model, found again at each use; nullopt until bindCables().
+	std::optional<deluge::bridge::ParamStoreHandle> treeCables_;
+	/// @brief The model's depth lanes the handle finds, or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCableDepth>* treeDepthList() const {
+		return treeDepths_ ? treeDepths_->cableDepths() : nullptr;
+	}
+	/// @brief The model's cable list the handle finds, or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocCable>* treeCableList() const {
+		return treeCables_ ? treeCables_->cables() : nullptr;
+	}
 	/// The derived cables followBaselines() last took (see listWithDerived()).
 	std::vector<deluge::project::DocCable> derived_;
 	/// The lanes of the derived cables: the set's own, never the model's (a clip holds only what it changes). Each is
@@ -294,10 +308,12 @@ private:
 	bool listChanged_ = false;
 	std::bitset<kNumParamsForPatching> changedParams_;
 	[[nodiscard]] std::vector<deluge::project::DocCable>& cables() {
-		return modelCables_ != nullptr ? *modelCables_ : ownCables_;
+		std::vector<deluge::project::DocCable>* const list = treeCableList();
+		return list != nullptr ? *list : ownCables_;
 	}
 	[[nodiscard]] const std::vector<deluge::project::DocCable>& cables() const {
-		return modelCables_ != nullptr ? *modelCables_ : ownCables_;
+		const std::vector<deluge::project::DocCable>* const list = treeCableList();
+		return list != nullptr ? *list : ownCables_;
 	}
 	/// @brief The list's entry for the cable from @p from to @p target, or end.
 	std::vector<deluge::project::DocCable>::iterator listEntry(PatchSource from, deluge::synth::CableTarget target);
@@ -308,10 +324,12 @@ private:
 	/// @brief The compiled records changed: the set's snapshot takes them at the next publish.
 	void publishRecords();
 	std::vector<deluge::project::DocCableDepth>& depths() {
-		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
+		std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
+		return list != nullptr ? *list : ownDepths_;
 	}
 	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depths() const {
-		return externalDepths_ != nullptr ? *externalDepths_ : ownDepths_;
+		const std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
+		return list != nullptr ? *list : ownDepths_;
 	}
 	/// @brief Whether @p lane is automated and no usable cable plays it (forEachDormantDepth's).
 	[[nodiscard]] bool isDormant(const deluge::project::DocCableDepth& lane) const;

@@ -1256,9 +1256,9 @@ describe float_instrument("the float instrument", ${
 		expect(back.layers[0].envelopes == st.layers[0].envelopes).to_equal(true);
 		expect(deluge::serialization::first_difference(Direct::encode(back, {}), value)).to_equal(std::string{});
 		using deluge::serialization::Value;
-		auto bad = Value::makeArray();
-		auto e = Value::makeMap();
-		e.set("kind", Value::makeScalar(std::string{"adsrr"}));
+		auto bad = Value::make_array();
+		auto e = Value::make_map();
+		e.set("kind", Value::make_text(std::string{"adsrr"}));
 		bad.append(std::move(e));
 		Direct::State::Layer layer;
 		expect(decode_envelopes(bad, layer)).to_equal(false);
@@ -1293,14 +1293,14 @@ describe float_instrument("the float instrument", ${
 		namespace mf = deluge::synth::matrix_float;
 		using deluge::serialization::Value;
 		const auto cable = [](std::string_view source, std::string_view target, std::string_view slot) {
-			auto v = Value::makeMap();
-			v.set("source", Value::makeScalar(std::string{source}));
-			v.set("target", Value::makeScalar(std::string{target}));
-			v.set("slot", Value::makeScalar(std::string{slot}));
+			auto v = Value::make_map();
+			v.set("source", Value::make_text(std::string{source}));
+			v.set("target", Value::make_text(std::string{target}));
+			v.set("slot", Value::make_text(std::string{slot}));
 			return v;
 		};
 		const auto takes = [&](std::vector<Value> cables) {
-			auto list = Value::makeArray();
+			auto list = Value::make_array();
 			for (auto& c : cables) {
 				list.append(std::move(c));
 			}

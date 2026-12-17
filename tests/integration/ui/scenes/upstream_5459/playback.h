@@ -5,6 +5,7 @@
 ///        interpolated as the render interpolates it, the rig's clock kept with it.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"

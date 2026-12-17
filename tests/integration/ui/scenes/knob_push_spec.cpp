@@ -51,6 +51,8 @@
 #include "support/song_fixture.h"
 
 #include "instruments/classic/state_access.h"
+#include "support/current_song.h"
+#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
@@ -102,7 +104,7 @@ struct Outcome {
 /// @brief @p side's records and facts now; @p text is what the push showed.
 Outcome outcome_of(const Side& side, std::string text) {
 	Outcome out;
-	currentSong = side.song;
+	deluge::test::make_current(side.song);
 	const deluge::project::Song& model = side.song->project;
 	if (const std::optional<services::EffectOwner> owner = services::effect_owner(side.focus)) {
 		if (const auto* slot = std::get_if<deluge::project::SlotAddress>(&*owner)) {
@@ -157,8 +159,8 @@ std::string canonical(const Outcome& o) {
 	     e.saturation.clipping_amount, int(e.mod_fx.type)});
 	add({e.delay.ping_pong, int(e.delay.type), int(e.delay.sync_type), int(e.delay.sync_level)});
 	add({e.stutter.use_song_stutter, e.stutter.quantized, e.stutter.reversed, e.stutter.ping_pong});
-	add({e.compressor.attack, e.compressor.release, e.compressor.threshold, e.compressor.ratio,
-	     e.compressor.sidechain_hpf, e.compressor.blend});
+	add({e.compressor.attack.raw(), e.compressor.release.raw(), e.compressor.threshold.raw(), e.compressor.ratio.raw(),
+	     e.compressor.sidechain_hpf.raw(), e.compressor.blend.raw()});
 	add({e.sidechain.attack, e.sidechain.release, int(e.sidechain.sync_type), int(e.sidechain.sync_level)});
 	add({o.filter_type, o.mod_fx_param, std::bit_cast<uint32_t>(o.room), std::bit_cast<uint32_t>(o.damping),
 	     o.stuttering});
@@ -208,7 +210,7 @@ std::string last_notice() {
 
 services::PushInputs inputs_of(const Side& side, bool held) {
 	// The push reads the owner's effects and the device facts from the host, which resolves in the current song.
-	currentSong = side.song;
+	deluge::test::make_current(side.song);
 	return {.button_held = held,
 	        .clip_context = !std::holds_alternative<bind::SongFocus>(side.focus.owner),
 	        .board = kDelugeControls,
@@ -254,7 +256,7 @@ std::string push_one(Side& side, uint8_t mode, int32_t knob, bool held, std::str
 	// The push, applied through the app's sink.
 	const services::KnobPush press =
 	    services::knob_push(side.song->project, side.focus, knob, true, inputs_of(side, held));
-	currentSong = side.song;
+	deluge::test::make_current(side.song);
 	(void)services::apply_push(*deluge::gui::shell_host::host_ports().writes,
 	                           *deluge::gui::shell_host::host_ports().controls_sink, side.focus, press);
 	if (press.comp) {
@@ -263,7 +265,7 @@ std::string push_one(Side& side, uint8_t mode, int32_t knob, bool held, std::str
 	const Outcome pushed = outcome_of(side, held ? press.popup : press.notice);
 	const services::KnobPush release =
 	    services::knob_push(side.song->project, side.focus, knob, false, inputs_of(side, held));
-	currentSong = side.song;
+	deluge::test::make_current(side.song);
 	(void)services::apply_push(*deluge::gui::shell_host::host_ports().writes,
 	                           *deluge::gui::shell_host::host_ports().controls_sink, side.focus, release);
 	hold_mod_button(mode, false);
@@ -290,7 +292,7 @@ std::vector<std::string> push_everything(Side& side, const std::string& label, s
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::AltGoldenKnobDelayParams,
 		                           alt ? RuntimeFeatureStateToggle::On : RuntimeFeatureStateToggle::Off);
 		for (uint8_t mode = 0; mode < kNumModButtons; mode++) {
-			currentSong = side.song;
+			deluge::test::make_current(side.song);
 			(void)deluge::edits::modKnobModeFor(side.mode_owner, mode);
 			for (int32_t knob = 0; knob < 2; knob++) {
 				// The delay's sync level names its 256th as none on the engine, which wrote it so: two pushes (one
@@ -324,7 +326,7 @@ std::vector<std::string> press_buttons(Side& side, const std::string& label,
 	deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::QUIET};
 	std::vector<std::string> found;
 	for (uint8_t button = 0; button < kNumModButtons; button++) {
-		currentSong = side.song;
+		deluge::test::make_current(side.song);
 		(void)deluge::edits::modKnobModeFor(side.mode_owner, button);
 		const std::string shown =
 		    services::mod_button_popup(side.song->project, side.focus, button, inputs_of(side, true));
@@ -340,14 +342,14 @@ std::vector<std::string> press_buttons(Side& side, const std::string& label,
 ///        them: the view moves to nothing the type has, which a type step would have fixed.
 /// @return Where the state was not reached, or empty.
 std::string set_mod_fx(Side& side, std::string_view type, std::string_view view) {
-	currentSong = side.song;
+	deluge::test::make_current(side.song);
 	const std::optional<services::EffectOwner> owner = services::effect_owner(side.focus);
 	const auto* chain = owner ? std::get_if<deluge::project::ChainAddress>(&*owner) : nullptr;
 	if (chain == nullptr) {
 		return "no chain";
 	}
 	deluge::ui::controls::Sink& sink = *deluge::gui::shell_host::host_ports().controls_sink;
-	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::makeScalar(std::string{type}))
+	if (!sink.write_effect(*chain, "modFXType", deluge::serialization::Value::make_text(std::string{type}))
 	    || !sink.chain_view(*chain, "modFXCurrentParam", view)) {
 		return "sink refused " + std::string{type} + "/" + std::string{view};
 	}
@@ -377,7 +379,7 @@ std::vector<std::string> push_from_missing_view(Side& side, const std::string& l
 			if (std::string why = set_mod_fx(side, type, view); !why.empty()) {
 				found.push_back(label + " " + why);
 			}
-			currentSong = side.song;
+			deluge::test::make_current(side.song);
 			(void)deluge::edits::modKnobModeFor(side.mode_owner, kModFxButton);
 			for (int32_t n = 0; n < 3; n++) {
 				if (std::string why =
@@ -453,13 +455,13 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		const auto found = push_everything(side, "synth", knob_recorded::kSynthPushes);
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("pushes a kit row's knobs as the recorded engine did, with the kit's mode", _ {
 		Song* const before = currentSong;
 		deluge::ui::scenes::spec::SongFixture a = deluge::ui::scenes::spec::make_kit_song();
-		currentSong = a.song; // a drum takes its id from the current song
+		deluge::test::make_current(a.song); // a drum takes its id from the current song
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(a);
 		auto* kit = static_cast<Kit*>(a.instrument);
 		Side side;
@@ -473,7 +475,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		const auto found = push_everything(side, "kit row", knob_recorded::kKitRowPushes);
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("pushes the song's knobs as the recorded engine did, its compressor view included", _ {
@@ -489,7 +491,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		});
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("pushes a kit's chain as the recorded engine did", _ {
@@ -499,7 +501,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		const auto found = push_everything(side, "kit chain", knob_recorded::kKitChainPushes);
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("pushes an audio track's chain as the recorded engine did", _ {
@@ -509,7 +511,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		const auto found = push_everything(side, "audio", knob_recorded::kAudioPushes);
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("pushes a chain's mod FX knob from a view its type lacks as the recorded engine did: a kit's, the song's, an audio track's", _ {
@@ -535,7 +537,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		}
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("shows the popup the recorded engine showed for every mod button, on a synth, the song and a kit's chain", _ {
@@ -561,14 +563,14 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 		}
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names a synth's knobs on its arp's params by the arp's names", _ {
 		Song* const before = currentSong;
 		deluge::ui::scenes::spec::SongFixture a = deluge::ui::scenes::spec::make_synth_song();
 		Side side = synth_side(a);
-		currentSong = side.song;
+		deluge::test::make_current(side.song);
 		const deluge::project::LaneWriteScope seed1{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		deluge::project::DocOutput* record = side.song->project.output_structure.writable(*a.instrument->id());
 		expect(record).not_().to_be_null();
@@ -587,7 +589,7 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 			expect(shown).to_equal(std::string{deluge::l10n::arp_param_name(deluge::arp::param::kGate)} + "\n"
 			                       + std::string{deluge::l10n::arp_param_name(deluge::arp::param::kRate)});
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names a note length as the song does", _ {

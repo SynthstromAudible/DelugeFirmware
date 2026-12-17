@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "cppspec.hpp"
 
@@ -17,6 +18,16 @@ constexpr std::size_t kBlock = SSI_TX_BUFFER_NUM_SAMPLES;
 
 std::uintptr_t address(const void* p) {
 	return reinterpret_cast<std::uintptr_t>(p);
+}
+
+/// Whether two spans share any address.
+template <typename A, typename B>
+bool overlaps(std::span<A> a, std::span<B> b) {
+	const std::uintptr_t a_begin = address(a.data());
+	const std::uintptr_t a_end = address(a.data() + a.size());
+	const std::uintptr_t b_begin = address(b.data());
+	const std::uintptr_t b_end = address(b.data() + b.size());
+	return a_begin < b_end && b_begin < a_end;
 }
 
 } // namespace
@@ -33,8 +44,17 @@ describe render_scratch("the render scratch", ${
 		}
 	});
 
-	it("lends rows 1 and 2 as the stretch temp, room for a stereo source's block", _ {
-		expect(address(render::stretch_temp().data())).to_equal(address(render::voice_rows()[1].data()));
+	it("keeps the stretch temp apart from every voice row, the stereo scratch and the sound mix", _ {
+		const auto temp = render::stretch_temp();
+		for (const auto row : render::voice_rows()) {
+			expect(overlaps(temp, row)).to_be_false();
+		}
+		expect(overlaps(temp, render::stereo_scratch())).to_be_false();
+		expect(overlaps(temp, render::sound_mix())).to_be_false();
+		expect(overlaps(temp, render::output_capture())).to_be_false();
+	});
+
+	it("holds a stereo block in the stretch temp", _ {
 		expect(render::stretch_temp().size()).to_equal(2 * kBlock);
 	});
 

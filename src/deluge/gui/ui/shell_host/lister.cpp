@@ -7,11 +7,11 @@
 /// the channel has not answered, so a resumed job never redoes an open it made. Only the open waits on the card: the
 /// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
+#include "gui/ui/shell_host/lister.h"
 #include "base/error.h"
 #include "definitions.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/listing_kinds.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -27,9 +27,12 @@
 #include "util/name_compare.h"
 #include "util/string.h"
 
+#include "base/error.h"
+#include "definitions.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <optional>
 #include <string>
 #include <strings.h>

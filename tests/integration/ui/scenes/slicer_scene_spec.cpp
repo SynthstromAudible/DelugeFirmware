@@ -33,7 +33,7 @@
 ///     in a spec process boots one. The *arithmetic* it feeds is ported as
 ///     `SlicerScene::add_slice_at` and is compared against main's table for the same taps
 ///     (below); only the source of the number is uncovered.
-///   * **The slice body, `SliceCore::do_slice` (`gui/ui/slice_core.cpp`).** It reads the sound it
+///   * **The slice body, `SliceCore::do_slice` (`model/instrument/slice_core.cpp`).** It reads the sound it
 ///     slices, recolours the clip view and ends the slice in the sample browser -- `gui/` globals
 ///     `src/ui/scenes/**` may never name, and a card read. So the commit's *body* is behind
 ///     `SliceOps::commit` and the spec drives a fake; what IS compared, and mutation-proved, is
@@ -54,7 +54,7 @@
 #include "definitions_cxx.hpp"
 #include "fake_slice_ops.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "libdeluge/board.h"
 #include "support/slicer_host_open.h"
@@ -107,9 +107,18 @@
 #include <utility>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/menu/context.h"
 #include "unit/ui/gfx/support/golden.h"
+#include <span>
+#include <utility>
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::slicing::kSlicerSceneKind;

@@ -4,6 +4,8 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
+#include "model/action/action.h"
+#include "model/action/action_logger.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
@@ -79,6 +81,38 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		kit->removeDrum(b);
 		expect(kit->drum(row_of(b))).to_be_null();
 		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a});
+	});
+
+	it("the render reads a kit's drums from the published table, a row added while it plays at once", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::AddKitRow add{deluge::project::TrackId{kit->id().value_or(0)}, 99,
+		                             deluge::project::DocDrum{.drum_type = deluge::project::DrumType::GATE}};
+		const Error applied = deluge::edits::apply(
+		    ctx, add,
+		    deluge::edits::StepOpening{.type = ActionType::KIT_ROW_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+		expect(static_cast<int>(applied)).to_equal(static_cast<int>(Error::NONE));
+		Drum* added = kit->drum(add.id().value_or(deluge::project::KitRowId{0}));
+		const deluge::model::TrackTable* table = deluge::model::tracks_table_of(*f.song);
+		expect(table).not_().to_be_null();
+		const deluge::model::TrackEntry* track = table != nullptr ? table->find(*kit) : nullptr;
+		expect(track).not_().to_be_null();
+		const std::vector<Drum*> published =
+		    track != nullptr ? std::vector<Drum*>(track->rows.begin(), track->rows.end()) : std::vector<Drum*>{};
+		const uint32_t reads_before = deluge::model::render_rows_view_reads();
+		std::vector<Drum*> rendered;
+		{
+			const deluge::memory::RenderBlock block;
+			for (Drum* drum : kit->drums()) {
+				rendered.push_back(drum);
+			}
+		}
+		expect(rendered).to_equal(published);
+		expect(rendered).to_contain(added);
+		expect(rendered).to_contain(static_cast<Drum*>(a));
+		expect(deluge::model::render_rows_view_reads() - reads_before).to_equal(0u);
 	});
 
 	it("walks every drum even when each step's write replaces the records", _ {

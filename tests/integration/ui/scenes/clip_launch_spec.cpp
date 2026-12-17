@@ -13,7 +13,7 @@
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
@@ -35,8 +35,13 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
 #include "support/spec_main.h"
+#include <cstdint>
+#include <string_view>
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

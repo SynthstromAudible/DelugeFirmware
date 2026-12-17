@@ -72,11 +72,11 @@ deluge::project::ParamTarget patched(int32_t p) {
 
 /// @brief The element one write produced: the one item of the list it was written into, unboxed.
 std::optional<Value> elementOf(std::optional<Value> items) {
-	if (!items || !items->isArray() || items->items().size() != 1) {
+	if (!items || !items->is_array() || items->items().size() != 1) {
 		return std::nullopt;
 	}
 	const Value& boxed = items->items().front();
-	if (!boxed.isMap() || boxed.entries().size() != 1) {
+	if (!boxed.is_map() || boxed.entries().size() != 1) {
 		return std::nullopt;
 	}
 	return boxed.entries().front().second;
@@ -111,13 +111,13 @@ std::optional<Value> savedClip(Clip& clip, ::Song& song) {
 /// @brief The text of @p key in @p element, or empty.
 std::string text(const Value* element, std::string_view key) {
 	const Value* value = element != nullptr ? element->find(key) : nullptr;
-	return value != nullptr && value->isScalar() ? value->str() : std::string{};
+	return value != nullptr && value->is_scalar() ? value->str() : std::string{};
 }
 
 /// @brief The @p index-th knob of @p element's `midiKnobs`, unboxed, or nullptr.
 const Value* knobAt(const Value& element, size_t index) {
 	const Value* knobs = element.find("midiKnobs");
-	if (knobs == nullptr || !knobs->isArray() || knobs->items().size() <= index) {
+	if (knobs == nullptr || !knobs->is_array() || knobs->items().size() <= index) {
 		return nullptr;
 	}
 	return knobs->items()[index].find("midiKnob");
@@ -126,11 +126,11 @@ const Value* knobAt(const Value& element, size_t index) {
 /// @brief The kit row element of @p kit's save, the first in `soundSources`, unboxed, or nullptr.
 const Value* firstRow(const Value& kit) {
 	const Value* sources = kit.find("soundSources");
-	if (sources == nullptr || !sources->isArray() || sources->items().empty()) {
+	if (sources == nullptr || !sources->is_array() || sources->items().empty()) {
 		return nullptr;
 	}
 	const Value& boxed = sources->items().front();
-	return boxed.isMap() && boxed.entries().size() == 1 ? &boxed.entries().front().second : nullptr;
+	return boxed.is_map() && boxed.entries().size() == 1 ? &boxed.entries().front().second : nullptr;
 }
 
 /// @brief A hosted endpoint named @p name with @p ports ports, made through the device manager as the USB stack makes

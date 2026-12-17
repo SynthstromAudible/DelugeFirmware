@@ -220,11 +220,11 @@ constexpr std::array<std::string_view, 2> kShapeWords{"sine", "wavetable"};
 
 /// A 6 × 6 mask as rows of 0 and 1.
 [[nodiscard]] serialization::Value encode_mask(const synth::fp::CellMask& m) {
-	auto rows = serialization::Value::makeArray();
+	auto rows = serialization::Value::make_array();
 	for (const auto& row : m) {
-		auto r = serialization::Value::makeArray();
+		auto r = serialization::Value::make_array();
 		for (const bool on : row) {
-			r.append(serialization::Value::makeNumber(on ? 1 : 0));
+			r.append(serialization::Value::make_integer(on ? 1 : 0));
 		}
 		rows.append(std::move(r));
 	}
@@ -233,12 +233,12 @@ constexpr std::array<std::string_view, 2> kShapeWords{"sine", "wavetable"};
 
 /// Reads a mask written by encode_mask into @p m, keeping cells it lacks. @return false on a value that is no array.
 [[nodiscard]] bool decode_mask(const serialization::Value& v, synth::fp::CellMask& m) {
-	if (!v.isArray()) {
+	if (!v.is_array()) {
 		return false;
 	}
 	for (std::size_t j = 0; j < std::min(v.items().size(), kWfmOps); ++j) {
 		const serialization::Value& row = v.items()[j];
-		if (!row.isArray()) {
+		if (!row.is_array()) {
 			return false;
 		}
 		for (std::size_t i = 0; i < std::min(row.items().size(), kWfmOps); ++i) {
@@ -341,13 +341,13 @@ synth::fp::CostTable WfmRow::costs_for(const Sound& sound) {
 }
 
 serialization::Value WfmRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::makeMap();
-	auto ops = serialization::Value::makeArray();
+	auto out = serialization::Value::make_map();
+	auto ops = serialization::Value::make_array();
 	for (const synth::fp::WfmOpSound& op : sound.ops) {
-		auto o = serialization::Value::makeMap();
-		o.set("on", serialization::Value::makeNumber(op.on ? 1 : 0));
-		o.set("shape", serialization::Value::makeScalar(std::string{kShapeWords[static_cast<std::size_t>(op.shape)]}));
-		o.set("fixed", serialization::Value::makeNumber(op.fixed ? 1 : 0));
+		auto o = serialization::Value::make_map();
+		o.set("on", serialization::Value::make_integer(op.on ? 1 : 0));
+		o.set("shape", serialization::Value::make_text(std::string{kShapeWords[static_cast<std::size_t>(op.shape)]}));
+		o.set("fixed", serialization::Value::make_integer(op.fixed ? 1 : 0));
 		ops.append(std::move(o));
 	}
 	out.set("ops", std::move(ops));
@@ -358,15 +358,15 @@ serialization::Value WfmRow::encode_sound(const Sound& sound) {
 }
 
 bool WfmRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return false;
 	}
 	if (const serialization::Value* ops = value.find("ops"); ops != nullptr) {
-		if (!ops->isArray()) {
+		if (!ops->is_array()) {
 			return false;
 		}
 		for (std::size_t k = 0; k < std::min(ops->items().size(), kWfmOps); ++k) {
-			if (ops->items()[k].isMap()) {
+			if (ops->items()[k].is_map()) {
 				decode_op(ops->items()[k], sound.ops[k]);
 			}
 		}

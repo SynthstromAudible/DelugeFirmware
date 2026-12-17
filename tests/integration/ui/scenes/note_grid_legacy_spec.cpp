@@ -31,7 +31,7 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_facts.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
@@ -70,8 +70,15 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
 #include "cppspec.hpp"
+#include "definitions_cxx.hpp"
+#include "music/key.h"
+#include "project/clip_address.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "support/spec_main.h"
+#include "ui/gfx/grid/rgb.h"
 
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live
 /// position is its last processed one, so a frame shows the tick the case set.

@@ -1,6 +1,9 @@
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/clip_facts.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/clip/audio_clip.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -17,8 +20,14 @@
 #include "storage/multi_range/multisample_range.h"
 #include "ui/views/waveform/peaks.h"
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "synth/types/limits.h"
+#include "ui/views/waveform/peaks.h"
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace deluge::gui::shell_host {
 
