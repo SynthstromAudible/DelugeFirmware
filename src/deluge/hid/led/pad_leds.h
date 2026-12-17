@@ -20,7 +20,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "libdeluge/control_surface.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include <cstdint>
 

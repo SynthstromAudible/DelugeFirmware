@@ -41,7 +41,6 @@
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -70,7 +69,6 @@
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/song_actions.h"
 #include "storage/storage_manager.h"
-#include "synth/types/osc_type.h"
 #include <cstdint>
 #include <cstdio>
 #include <string>

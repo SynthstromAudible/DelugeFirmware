@@ -33,8 +33,6 @@
 #include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

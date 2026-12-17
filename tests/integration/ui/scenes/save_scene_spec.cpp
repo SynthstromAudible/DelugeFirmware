@@ -28,12 +28,7 @@
 #include <string>
 #include <utility>
 
-#include "base/error.h"
-#include "base/fixed_vector.h"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/song_save.h"
@@ -42,6 +37,9 @@
 #include <span>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

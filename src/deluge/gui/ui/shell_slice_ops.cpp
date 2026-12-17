@@ -23,7 +23,6 @@
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/instrument/slice_core.h"
 #include "model/instrument/sound_target.h"
 #include "model/sample/sample.h"

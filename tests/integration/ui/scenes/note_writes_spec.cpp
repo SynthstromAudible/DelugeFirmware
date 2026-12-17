@@ -54,13 +54,13 @@
 
 #include "base/fixed_vector.h"
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
-#include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace bind = deluge::ui::scenes::bind;
 namespace diff = deluge::ui::test::differential;

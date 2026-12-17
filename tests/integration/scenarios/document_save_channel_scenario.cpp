@@ -43,7 +43,6 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"

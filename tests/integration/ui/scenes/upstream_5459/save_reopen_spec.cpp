@@ -18,15 +18,16 @@
 #include <cstdint>
 #include <string>
 
+#include "gui/ui/shell_host/automation_facts.h"
+#include "support/current_song.h"
+#include <array>
+#include <string>
+
 #include "support/automation_ledger.h"
 #include "upstream_5459/main_editor.h"
 
 #include "cppspec.hpp"
-#include "gui/ui/shell_host/automation_facts.h"
-#include "support/current_song.h"
 #include "support/spec_main.h"
-#include <array>
-#include <string>
 
 using namespace deluge::ui::test::upstream_5459;
 namespace spec = deluge::ui::scenes::spec;

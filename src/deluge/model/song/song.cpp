@@ -124,6 +124,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement_codec.h"
+#include "project/backed_params.h"
 #include "project/codec.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"

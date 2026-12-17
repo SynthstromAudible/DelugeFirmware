@@ -24,8 +24,9 @@
 #include <string>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "storage/save/document_jobs.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -17,14 +17,14 @@
 
 #include "model/project_bridge/baseline_codec.h"
 #include "definitions_cxx.hpp"
-#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
 #include "project/baselines.h"
+#include "project/containers.h"
 #include "project/lane_write_scope.h"
 
 #include "base/panic.h"
 #include "definitions.h"
 #include "host/chains/naming.h"
-#include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/route_key.h"
 #include "model/drum/drum.h"
@@ -39,23 +39,13 @@
 #include "project/param_address.h"
 #include "project/param_codec.h"
 #include "project/param_encode.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString, stringToSource
-#include "util/misc.h"
 
-#include <algorithm>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
 #include <optional>
-#include <span>
-#include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace deluge::bridge {

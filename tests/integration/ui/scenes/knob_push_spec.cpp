@@ -52,7 +52,6 @@
 
 #include "instruments/classic/state_access.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>

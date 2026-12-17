@@ -48,7 +48,6 @@
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/ui.h"
@@ -58,7 +57,6 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/types.h"
-#include "memory/fast_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -103,7 +101,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
-#include <expected>
 #include <initializer_list>
 #include <new>
 #include <optional>

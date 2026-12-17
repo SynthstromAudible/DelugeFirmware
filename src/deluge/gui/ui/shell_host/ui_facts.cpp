@@ -16,7 +16,6 @@
 #include "serialization/semver.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include <cstdint>
-#include <span>
 #include <string_view>
 #include <utility>
 

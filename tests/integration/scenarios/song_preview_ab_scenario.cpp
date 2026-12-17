@@ -75,7 +75,6 @@
 #include "gui/ui/shell_host/session_edits.h"
 #include "gui/ui/shell_host/song_browser_ports.h" // song_preview(), the port every preview case reads through
 #include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/shell_host_ui.h"              // shellHostUI, the menu the DX stage drives
 #include "gui/ui/ui.h"                         // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
 #include "gui/views/arranger_view.h"           // arrangerView, whose audition pad the acquire stage presses
 #include "gui/views/session_root.h"            // the `sessionView` global driving SessionView's three gestures
@@ -112,12 +111,10 @@
 #include "util/functions.h"     // getInstrumentFolder, to pin kAcqDir against drift
 #include "util/menu_entry.h"    // openMenu, the DX stage's door to the menu
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "instruments/classic/words.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "synth/types/synth_mode.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/session_edits.h"

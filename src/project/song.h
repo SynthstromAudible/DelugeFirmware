@@ -42,6 +42,7 @@
 #include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
 #include <cstdint>

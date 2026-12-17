@@ -61,9 +61,7 @@
 #include "storage/value_tree_deserializer.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's ClipFacts, built in `shell_host/clip_facts.cpp`.
 
-#include <cstdint>
-
 class AudioClip;
 
 namespace deluge::project {

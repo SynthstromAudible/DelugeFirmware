@@ -83,7 +83,6 @@
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
-#include "project/drum_type.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
@@ -91,12 +90,10 @@
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include "synth/types/sample_repeat_mode.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/target.h"
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

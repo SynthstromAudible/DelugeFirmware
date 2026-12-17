@@ -38,10 +38,10 @@
 #include <utility>
 
 #include "board_layout.hpp"
+#include "ui/scenes/bind/ports/clip_edits.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-#include "ui/scenes/bind/ports/clip_edits.h"
-#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

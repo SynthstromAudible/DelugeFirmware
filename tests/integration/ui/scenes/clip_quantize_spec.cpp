@@ -45,11 +45,12 @@
 #include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
 #include "project/note_params.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

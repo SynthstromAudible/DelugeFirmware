@@ -26,13 +26,14 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "music/key.h"
 #include "project/clip_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;

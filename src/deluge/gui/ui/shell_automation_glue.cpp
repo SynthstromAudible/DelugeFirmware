@@ -67,10 +67,7 @@
 #include "util/sound_menu_open.h"
 
 #include "plugin/types/param.h"
-#include "plugin/types/param_kind.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"

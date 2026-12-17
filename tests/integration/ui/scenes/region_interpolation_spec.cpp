@@ -36,12 +36,13 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/shell/profile.h"
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace am = deluge::ui::test::automation;

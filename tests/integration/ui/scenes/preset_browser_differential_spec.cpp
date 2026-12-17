@@ -26,7 +26,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/preset_save_port.h"
 #include "model/clip/instrument_clip.h"
@@ -64,15 +63,14 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
-#include "project/note_address.h"
 #include "serialization/value.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
-#include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

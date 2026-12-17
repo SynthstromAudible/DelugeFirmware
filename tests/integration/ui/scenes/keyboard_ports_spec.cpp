@@ -30,19 +30,20 @@
 #include <cstdint>
 #include <optional>
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "music/key.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include <cstdint>
 #include <optional>
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace host = deluge::gui::shell_host;

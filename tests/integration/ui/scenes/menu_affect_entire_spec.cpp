@@ -30,7 +30,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 

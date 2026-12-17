@@ -18,7 +18,6 @@
 #pragma once
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
 #include <cstdint>

@@ -48,6 +48,7 @@
 #include "io/midi/midi_settings_files.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/app.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/reversion.h"
 #include "model/fx/chain_params.h"

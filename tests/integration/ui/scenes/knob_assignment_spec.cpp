@@ -43,9 +43,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/row_stack.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <cstdio>
 #include <functional>

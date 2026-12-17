@@ -17,8 +17,6 @@
 
 #include "storage/browse/dx_cartridge_bank.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
 #include "instruments/classic/source_constants.h"
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"

@@ -3,7 +3,6 @@
 #include "storage/save/document_jobs.h"
 #include "storage/save/document_save_seam.h"
 
-#include "hid/display/display.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/types.h"

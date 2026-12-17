@@ -2,12 +2,10 @@
 #include "serialization/schema/reader.h"
 #include "serialization/value.h"
 
-#include <charconv>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace deluge::serialization::schema {

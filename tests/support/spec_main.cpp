@@ -1,8 +1,10 @@
-#include "support/spec_main.h"
 
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
+#include <span>
+
+#include "support/spec_main.h"
 
 namespace deluge_spec {
 namespace {

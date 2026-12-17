@@ -33,12 +33,13 @@
 
 #include "ui/scenes/registry.h"
 
-#include "support/automation_ledger.h"
-
-#include "cppspec.hpp"
 #include "music/key.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

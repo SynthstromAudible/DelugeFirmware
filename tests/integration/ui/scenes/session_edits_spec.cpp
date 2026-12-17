@@ -15,13 +15,13 @@
 #include <expected>
 #include <string>
 
-#include "cppspec.hpp"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <expected>
-#include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 using deluge::project::ClipAddress;

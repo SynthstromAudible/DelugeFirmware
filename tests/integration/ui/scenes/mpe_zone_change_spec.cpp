@@ -48,9 +48,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 
 #include "definitions_cxx.hpp"
 #include "midi/device_id.h"
@@ -58,6 +56,9 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 using namespace CppSpec;
 using deluge::midi::Message;
 

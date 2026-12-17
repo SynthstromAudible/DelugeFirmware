@@ -20,11 +20,10 @@
 #include "libdeluge/audio_io.h"
 #include "libdeluge/system.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/model_retire.h"
 #include "project/model_memory.h"
 
 #include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 namespace {
 

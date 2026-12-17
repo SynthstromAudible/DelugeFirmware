@@ -63,12 +63,9 @@
 #include <vector>
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
-#include "project/clip_address.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
@@ -77,6 +74,9 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include <cstdint>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace perf = deluge::ui::test::performance;

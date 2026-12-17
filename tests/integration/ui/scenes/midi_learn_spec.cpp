@@ -137,7 +137,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/error.h"
 #include "midi/device_id.h"
 #include "model/edits/edit.h"
 #include "plugin/types/param.h"
@@ -146,7 +145,6 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
@@ -155,9 +153,6 @@
 #include "ui/widgets/core/led_frame.h"
 #include "util/misc.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -167,6 +162,9 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

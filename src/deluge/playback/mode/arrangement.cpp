@@ -36,6 +36,7 @@
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"

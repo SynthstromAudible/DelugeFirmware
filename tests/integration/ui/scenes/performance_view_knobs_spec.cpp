@@ -29,18 +29,15 @@
 #include "ui/scenes/session/session_scene.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "plugin/types/param.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "cppspec.hpp"
 

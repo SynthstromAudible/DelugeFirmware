@@ -1,14 +1,15 @@
 // How a song file names each track element's baselines: #5425's tags, and a CC's key.
 #include "project/baseline_names.h"
 
-#include <cppspec.hpp>
-
 #include "support/printers/optional_printer.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using deluge::project::baseline_tags;
 using deluge::project::BaselineHolder;

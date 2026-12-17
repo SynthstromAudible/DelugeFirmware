@@ -17,13 +17,14 @@
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include <expected>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

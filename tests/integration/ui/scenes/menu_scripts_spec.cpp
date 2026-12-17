@@ -214,16 +214,16 @@
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
-#include "unit/ui/shell/support/script_runner.h"
-
-#include "cppspec.hpp"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include <optional>
 #include <span>
 #include <utility>
+
+#include "unit/ui/shell/support/script_runner.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge;
 

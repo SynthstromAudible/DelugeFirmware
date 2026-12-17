@@ -15,13 +15,12 @@
 #include "support/current_song.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <optional>
 #include <utility>
 #include <variant>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

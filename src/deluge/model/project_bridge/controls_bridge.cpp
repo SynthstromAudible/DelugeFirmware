@@ -24,6 +24,7 @@
 #include "host/chains/naming.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/pages.h"

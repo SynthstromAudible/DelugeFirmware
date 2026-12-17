@@ -37,7 +37,6 @@
 #include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 #include <variant>
 
 namespace deluge::gui::shell_host {

@@ -11,8 +11,6 @@
 /// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class AutomationEdits;
 } // namespace deluge::ui::scenes::bind

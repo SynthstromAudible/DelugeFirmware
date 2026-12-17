@@ -126,22 +126,15 @@
 #include "util/misc.h"
 #include "util/shell_slice_out.h"
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "memory/heaps.h"
 #include "model/instrument/sound_target.h"
-#include "plugin/types/interpolation_mode.h"
-#include "plugin/types/param_kind.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
-#include "project/drum_type.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/sample_repeat_mode.h"
 #include "util/misc.h"
 #include <cstdint>
 #include <cstdio>

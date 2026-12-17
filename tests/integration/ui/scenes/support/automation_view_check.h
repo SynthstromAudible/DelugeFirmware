@@ -16,7 +16,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/automation_facts.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"

@@ -28,17 +28,15 @@
 #include <string>
 #include <vector>
 
-#include "base/fixed_vector.h"
-#include "cppspec.hpp"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <optional>
-#include <span>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

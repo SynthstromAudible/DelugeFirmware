@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's DeviceSettings, built in `shell_host/device_settings.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class DeviceSettings;
 } // namespace deluge::ui::scenes::bind

@@ -20,7 +20,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"

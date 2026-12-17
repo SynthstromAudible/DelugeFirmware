@@ -56,15 +56,14 @@
 
 #include "ui/scenes/bind/ports/midi_devices.h"
 
-#include "cppspec.hpp"
-#include "midi/device_id.h"
 #include "project/device_settings.h"
-#include "serialization/schema/extras.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include <cstdint>
 #include <expected>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace settings = deluge::midi::settings;
 using deluge::ui::scenes::bind::LearnedBinding;

@@ -67,10 +67,8 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_state.h"
 
-#include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
-#include "serialization/schema/extras.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include <algorithm>
 #include <cstddef>

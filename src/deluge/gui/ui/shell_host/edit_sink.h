@@ -3,11 +3,23 @@
 /// @file
 /// @brief The host's WriteSink and controls::Sink, built in `shell_host/edit_sink.cpp`.
 
+#include "plugin/types/sync.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
+#include "serialization/value.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include <cstdint>
+#include <optional>
 #include <string_view>
+#include <vector>
 
 namespace deluge::edits {
 class Edit;

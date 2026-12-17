@@ -43,20 +43,19 @@
 #include <cstdint>
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 namespace cm = deluge::ui::scenes::context_menu;

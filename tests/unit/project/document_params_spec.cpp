@@ -4,18 +4,25 @@
 #include "equality/equality.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "project/backed_params.h"
 #include "project/document.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/preset_document.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_state_printer.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <fstream>
@@ -23,7 +30,10 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 namespace classic = deluge::instruments::classic;

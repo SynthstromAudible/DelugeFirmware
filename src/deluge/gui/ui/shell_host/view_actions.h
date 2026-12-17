@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's ViewActions, built in `shell_host/view_actions.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class ViewActions;
 } // namespace deluge::ui::scenes::bind

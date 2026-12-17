@@ -34,7 +34,6 @@
 
 #include "board_config.h"
 #include "serialization/value.h"
-#include "synth/types/sample_repeat_mode.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include <array>
 #include <cstddef>

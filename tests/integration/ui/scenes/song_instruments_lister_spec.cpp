@@ -21,10 +21,11 @@
 #include <string_view>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
-#include "support/spec_main.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

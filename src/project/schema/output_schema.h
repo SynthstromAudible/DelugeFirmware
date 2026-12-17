@@ -5,6 +5,8 @@
 /// drums inside it, each a record of its kind; instrument slots, controls and chains as their records and nodes.
 
 #include "project/audio_input.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/controller_mapping.h"
 #include "project/cv_mode.h"
 #include "project/doc_drum.h"

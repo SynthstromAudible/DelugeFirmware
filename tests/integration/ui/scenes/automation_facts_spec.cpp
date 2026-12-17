@@ -20,7 +20,6 @@
 #include "support/automation_rig.h"
 
 #include "arp/params.h"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
@@ -66,10 +65,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "support/automation_ledger.h"
-
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
@@ -77,13 +73,16 @@
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "support/spec_main.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;

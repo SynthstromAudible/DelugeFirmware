@@ -77,19 +77,14 @@
 #include "model/edits/reversible_edit.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/patch_source.h"
-#include "synth/types/limits.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host::automation {

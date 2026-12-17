@@ -60,14 +60,15 @@
 #include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
 #include "music/key.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

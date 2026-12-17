@@ -15,25 +15,37 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/function_ref.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/scalars.h"
 #include "serialization/schema/typed_ops.h"
 
 #include "serialization/schema/codec.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/plugin_node.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <expected>
 #include <optional>
+#include <stdlib.h>
 #include <string>
+#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

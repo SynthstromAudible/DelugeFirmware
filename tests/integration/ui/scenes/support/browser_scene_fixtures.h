@@ -42,12 +42,10 @@
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <string_view>
 

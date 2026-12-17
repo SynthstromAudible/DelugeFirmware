@@ -19,7 +19,6 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "model/action/action.h"
-#include "model/action/action_logger.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
@@ -33,7 +32,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "project/clip_address.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/ports.h"

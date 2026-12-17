@@ -19,8 +19,15 @@
 
 #include "memory/heaps.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_tree.h"
+#include "plugin/types/param_kind.h"
 #include "project/param_automation.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <optional>
+#include <variant>
+#include <vector>
 
 namespace deluge::bridge {
 

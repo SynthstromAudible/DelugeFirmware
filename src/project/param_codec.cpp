@@ -7,6 +7,8 @@
 #include "plugin/types/param_naming.h"
 #include "plugin/types/plugin_id.h"
 #include "project/automation_codec.h"
+#include "project/baseline_names.h"
+#include "project/baselines.h"
 #include "project/expression_names.h"
 #include "project/midi_command.h"
 #include "project/param_automation.h"

@@ -9,7 +9,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
@@ -21,7 +20,6 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
-#include "project/drum_type.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 #include <optional>

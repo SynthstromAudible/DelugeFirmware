@@ -31,6 +31,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/midi/midi_param.h"

@@ -3,6 +3,7 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/plugin.h"
+#include "effects/words.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
@@ -28,6 +29,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/cv_mode.h"
+#include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/parts.h"

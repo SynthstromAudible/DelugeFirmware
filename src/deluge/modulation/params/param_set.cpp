@@ -32,6 +32,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"

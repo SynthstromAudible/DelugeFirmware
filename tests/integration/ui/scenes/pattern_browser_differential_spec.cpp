@@ -93,15 +93,15 @@
 #include <vector>
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
-#include "project/note_address.h"
 #include "serialization/value.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

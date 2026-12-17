@@ -32,7 +32,6 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
-#include <variant>
 
 namespace deluge::gui::shell_host {
 namespace {

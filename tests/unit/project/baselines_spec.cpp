@@ -9,10 +9,12 @@
 #include "project/param_automation.h"
 #include "project/parts.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "support/printers/param_state_printer.h"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include <cstdint>

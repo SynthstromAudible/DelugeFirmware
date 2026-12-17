@@ -42,10 +42,8 @@
 
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"

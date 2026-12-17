@@ -10,7 +10,6 @@
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/schema/param_target_schema.h"
-#include "project/schema/row_fields.h"
 #include "serialization/schema/containers.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"

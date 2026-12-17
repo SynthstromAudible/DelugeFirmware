@@ -33,8 +33,9 @@
 
 #include <cstdint>
 
-#include "cppspec.hpp"
 #include "gui/ui/shell_host/played_automation.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

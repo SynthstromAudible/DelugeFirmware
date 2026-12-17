@@ -18,7 +18,6 @@
 #pragma once
 
 #include "project/arrangement.h"
-#include "project/arrangement_codec.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clip_params.h"

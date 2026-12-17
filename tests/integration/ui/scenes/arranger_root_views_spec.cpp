@@ -41,19 +41,17 @@
 #include <string_view>
 #include <utility>
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/fx_chain.h"
-#include "project/instrument_slot.h"
-#include "project/note_address.h"
 #include "project/setting_group.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ar = deluge::ui::test::arranger;
 namespace diff = deluge::ui::test::differential;

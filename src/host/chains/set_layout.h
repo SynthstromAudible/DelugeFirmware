@@ -22,9 +22,11 @@
 /// `kitParams`, an audio clip's `params`) as a layered file holds it.
 
 #include "host/chains/params.h"
+#include "plugin/types/param.h"
 #include "plugin/types/set_layout.h"
 
 #include <array>
+#include <string_view>
 
 namespace deluge::host::chains {
 

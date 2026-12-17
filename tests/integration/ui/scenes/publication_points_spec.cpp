@@ -23,16 +23,16 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
 
 #include <cstddef>
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/current_song.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 

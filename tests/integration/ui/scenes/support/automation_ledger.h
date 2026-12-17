@@ -19,7 +19,6 @@
 /// `automation_differential_spec` holds the examples.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "io/midi/mapping_index.h"
 #include "model/action/action_logger.h"

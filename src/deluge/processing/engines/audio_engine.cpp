@@ -48,6 +48,7 @@
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "project/edit_keep_alive.h"
+#include "project/model_memory.h"
 #include "project/param_layers.h"
 #include "synth/voice/voice_host.h"
 #include "util/audio_owned_list.h"

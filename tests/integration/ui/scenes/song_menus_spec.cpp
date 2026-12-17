@@ -37,14 +37,15 @@
 #include <optional>
 #include <string>
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "storage/load/song_actions.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

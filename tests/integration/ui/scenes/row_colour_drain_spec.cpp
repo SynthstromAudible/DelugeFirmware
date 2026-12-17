@@ -31,15 +31,11 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "base/error.h"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
-#include "project/clip_address.h"
-#include "project/note_address.h"
 #include "project/note_params.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
-#include <string>
-#include <vector>
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

@@ -17,11 +17,16 @@
 
 #include "project/document.h"
 #include "music/scales.h"
+#include "plugin/state_handle.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/plugin_id.h"
+#include "plugin/types/set_layout.h"
 #include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/automation_codec.h"
+#include "project/backed_params.h"
 #include "project/codec.h"
+#include "project/containers.h"
 #include "project/controller_mapping.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
@@ -32,6 +37,8 @@
 #include "project/instrument_slot.h"
 #include "project/main_keys.h"
 
+#include "project/param_address.h"
+#include "project/param_layers.h"
 #include "project/preset_document.h"
 
 #include "project/audio_input.h"
@@ -55,8 +62,10 @@
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
 #include "project/timeline_limits.h"
+#include "project/topology/ids.h"
 #include "project/transport.h"
 #include "serialization/firmware_version.h"
+#include "serialization/schema/extras.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 

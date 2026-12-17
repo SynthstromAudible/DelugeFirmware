@@ -33,6 +33,7 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/cable_structure.h"

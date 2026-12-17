@@ -1,6 +1,4 @@
-#include "cppspec.hpp"
 #include "ui/gfx/grid/rgb.h"
-#include "unit/ui/gfx/support/golden.h"
 
 #include <cstdint>
 #include <sstream>

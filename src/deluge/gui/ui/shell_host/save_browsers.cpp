@@ -17,7 +17,6 @@
 #include "ui/scenes/save/save_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <optional>

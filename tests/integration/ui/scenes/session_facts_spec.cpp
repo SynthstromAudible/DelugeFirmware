@@ -30,15 +30,16 @@
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

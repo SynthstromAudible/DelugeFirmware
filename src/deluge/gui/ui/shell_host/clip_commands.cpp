@@ -55,7 +55,6 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "modulation/action/action_type.h"
-#include "project/drum_type.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include <cstdint>

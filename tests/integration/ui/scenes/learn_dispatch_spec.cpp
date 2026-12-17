@@ -31,8 +31,9 @@
 
 #include <cstdint>
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace CppSpec;

@@ -59,7 +59,6 @@
 #include "gui/ui/shell_host/note_popup.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
-#include "project/drum_type.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"

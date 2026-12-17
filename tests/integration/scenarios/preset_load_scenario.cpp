@@ -101,18 +101,15 @@
 #include "ui/scenes/session/session_scene.h"
 #include "util/functions.h" // getInstrumentFolder
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "memory/heaps.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "serialization/value.h"
 #include "storage/load/song_actions.h"
-#include "synth/types/osc_type.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/session_edits.h"

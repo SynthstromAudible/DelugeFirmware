@@ -62,8 +62,6 @@
 #include <string.h>
 #include <utility>
 // #include <algorithm>
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"

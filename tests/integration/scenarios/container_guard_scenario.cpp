@@ -55,7 +55,6 @@
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
 #include "dsp/core/buffer_view.h"
@@ -133,10 +132,6 @@
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/synth_mode.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"

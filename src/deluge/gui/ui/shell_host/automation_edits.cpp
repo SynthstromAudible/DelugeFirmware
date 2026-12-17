@@ -72,7 +72,6 @@
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_node.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include <algorithm>

@@ -19,7 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"

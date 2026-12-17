@@ -62,7 +62,6 @@
 #include "ui/widgets/core/input.h"
 
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/note_address.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"

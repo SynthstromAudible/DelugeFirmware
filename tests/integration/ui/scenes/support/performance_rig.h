@@ -68,7 +68,6 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"

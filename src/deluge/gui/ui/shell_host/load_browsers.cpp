@@ -25,7 +25,6 @@
 #include "util/pattern_load_open.h"
 
 #include "model/edits/note_params.h"
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"

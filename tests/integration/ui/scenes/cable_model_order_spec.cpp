@@ -21,6 +21,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -33,15 +34,12 @@
 
 #include "synth/modulation/cable.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
-#include "synth/types/synth_mode.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <bitset>

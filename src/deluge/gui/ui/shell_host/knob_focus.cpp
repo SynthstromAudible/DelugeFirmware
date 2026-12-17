@@ -39,7 +39,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"

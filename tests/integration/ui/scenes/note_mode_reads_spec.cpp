@@ -90,16 +90,17 @@
 #include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include "support/spec_main.h"
 #include <optional>
 #include <span>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::project::Iterance;
 

@@ -22,7 +22,6 @@
 #include "storage/browse/folder_import.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/ui.h"
 #include "instruments/classic/pages.h"
@@ -62,8 +61,6 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include <cstdint>
 #include <cstring>
 #include <iterator>

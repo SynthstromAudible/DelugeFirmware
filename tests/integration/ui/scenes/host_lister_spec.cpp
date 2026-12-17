@@ -22,13 +22,13 @@
 #include <utility>
 #include <vector>
 
-#include "base/error.h"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
-#include "support/spec_main.h"
 #include <expected>
 #include <optional>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

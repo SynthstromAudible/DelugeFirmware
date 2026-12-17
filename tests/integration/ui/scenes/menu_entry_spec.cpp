@@ -151,21 +151,16 @@
 #include <string>
 #include <utility>
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/words.h"
 #include "modulation/action/action_type.h"
-#include "project/fx_chain.h"
-#include "project/instrument_slot.h"
 #include "project/note_address.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
-#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -176,7 +171,6 @@
 #include "util/misc.h"
 #include <span>
 #include <utility>
-#include <variant>
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'

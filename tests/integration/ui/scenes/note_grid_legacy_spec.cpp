@@ -71,14 +71,15 @@
 #include <vector>
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "music/key.h"
 #include "project/clip_address.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live
 /// position is its last processed one, so a frame shows the tick the case set.

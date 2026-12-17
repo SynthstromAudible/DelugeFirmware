@@ -4,7 +4,6 @@
 
 #include "base/error.h"
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/pattern_load_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"

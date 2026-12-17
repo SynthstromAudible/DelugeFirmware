@@ -23,13 +23,10 @@
 #include "synth/modulation/cable.h"
 
 #include "instruments/classic/cables.h"
-#include "plugin/types/param.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
 #include "synth/modulation/cable.h"
-#include "synth/types/limits.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <cstdint>

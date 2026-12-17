@@ -5,9 +5,7 @@
 #include "base/error.h"
 #include "board_layout.hpp"
 
-#include "board_config.h" // PLACE_SDRAM_BSS
-#include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "board_config.h"     // PLACE_SDRAM_BSS
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/card_answers.h"
 #include "gui/ui/shell_host/song_browser_ports.h"

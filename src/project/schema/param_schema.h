@@ -16,12 +16,17 @@
 /// "value"}]}`, a closed record. A param or CC at zero is left out; a held route is written even at amount 0 (as
 /// `{}`), and its polarity only when unipolar.
 
+#include "plugin/types/param_naming.h"
 #include "project/backed_params.h"
+#include "project/controller_mapping.h"
 #include "project/param_automation.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 #include <utility>

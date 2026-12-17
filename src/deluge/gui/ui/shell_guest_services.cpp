@@ -92,10 +92,8 @@
 
 #include "base/notify/notice_queue.h"
 #include "midi/device_id.h"
-#include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "synth/types/limits.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include <atomic>

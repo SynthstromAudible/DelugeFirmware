@@ -52,15 +52,13 @@
 
 #include "ui/shell/profile.h"
 
-#include "base/error.h"
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
-#include "plugin/types/param_kind.h"
-#include "support/spec_main.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's Transport, built in `shell_host/transport.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class Transport;
 } // namespace deluge::ui::scenes::bind

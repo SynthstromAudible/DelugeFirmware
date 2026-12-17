@@ -28,6 +28,8 @@
 #include "model/preset_rebase.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
 #include "host/chains/element_names.h"
@@ -59,6 +61,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace deluge::bridge {

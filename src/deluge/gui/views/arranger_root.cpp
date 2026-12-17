@@ -74,7 +74,6 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

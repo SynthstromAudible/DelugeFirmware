@@ -16,10 +16,8 @@
  */
 
 #include "model/clip/instrument_clip_minder.h"
-#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
@@ -60,15 +58,11 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "util/etl_string.h"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
 #include <cstdint>
-#include <cstring>
 #include <etl/string.h>
-#include <string.h>
 #include <string>
 
 using namespace deluge;

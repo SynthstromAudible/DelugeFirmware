@@ -23,7 +23,6 @@
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI

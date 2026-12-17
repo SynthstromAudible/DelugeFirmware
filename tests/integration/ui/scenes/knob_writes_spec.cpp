@@ -37,10 +37,7 @@
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/matchers/value_matchers.h"
-#include "support/spec_main.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>

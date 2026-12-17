@@ -17,6 +17,7 @@
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -65,18 +66,14 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "base/error.h"
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
-#include "project/arp_record.h"
-#include "project/controller_mapping.h"
-#include "project/instrument_slot.h"
 #include "project/note_params.h"
-#include "project/param_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

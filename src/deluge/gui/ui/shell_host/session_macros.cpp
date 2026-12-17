@@ -2,7 +2,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/session_macros.h"
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -26,7 +25,6 @@
 #include <iterator>
 #include <optional>
 #include <utility>
-#include <vector>
 
 namespace deluge::gui::shell_host {
 namespace {

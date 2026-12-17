@@ -102,8 +102,6 @@
 #include "ui/widgets/grid/waveform.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -116,11 +114,9 @@
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "serialization/semver.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -136,6 +132,9 @@
 #include "ui/views/waveform/peaks.h"
 #include <cstdint>
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

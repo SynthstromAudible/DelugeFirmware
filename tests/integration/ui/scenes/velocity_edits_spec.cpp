@@ -46,14 +46,15 @@
 #include "ui/scenes/services/auditions.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
 namespace ne = deluge::ui::test::note_edit;

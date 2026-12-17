@@ -3,6 +3,7 @@
 ///        how a store, a bind and a projection reach the settings and the render's copy.
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"

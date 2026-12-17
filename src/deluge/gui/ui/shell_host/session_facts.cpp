@@ -40,7 +40,6 @@
 #include "board_layout.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "project/sequence_direction.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -48,8 +47,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
-#include <ranges>
-#include <span>
 #include <string>
 #include <vector>
 

@@ -125,10 +125,6 @@
 #include <variant>
 #include <vector>
 
-#include "support/audio_clip_rig.h"
-
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -137,6 +133,11 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/view_leds.h"
 #include <span>
+
+#include "support/audio_clip_rig.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
 using deluge::gui::ui::ShellRootView;

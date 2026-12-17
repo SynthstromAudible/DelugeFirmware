@@ -24,9 +24,7 @@
 #include "ui/controls/knob_focus.h"
 #include "util/functions.h"
 #include <cstdint>
-#include <expected>
 #include <optional>
-#include <string>
 #include <variant>
 
 namespace deluge::gui {

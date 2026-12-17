@@ -70,16 +70,16 @@
 #include <variant>
 #include <vector>
 
-#include "base/fixed_vector.h"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <span>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

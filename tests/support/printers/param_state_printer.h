@@ -21,6 +21,7 @@
 #include "project/baselines.h"
 #include "project/clip_params.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 #include "support/printers/owner_id_printer.h"
 #include "support/printers/param_id_printer.h"
 

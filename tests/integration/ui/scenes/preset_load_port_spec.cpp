@@ -23,8 +23,9 @@
 #include <string>
 #include <string_view>
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

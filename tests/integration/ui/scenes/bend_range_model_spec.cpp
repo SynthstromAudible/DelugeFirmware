@@ -35,13 +35,11 @@
 
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include <cstddef>
 #include <cstdint>

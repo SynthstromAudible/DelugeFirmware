@@ -52,7 +52,6 @@
 #include "support/song_load.h"
 
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>

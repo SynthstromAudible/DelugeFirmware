@@ -108,8 +108,9 @@
 
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

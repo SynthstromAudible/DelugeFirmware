@@ -32,17 +32,17 @@
 #include <string_view>
 #include <vector>
 
-#include "base/error.h"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include <expected>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 namespace ne = deluge::ui::test::note_edit;

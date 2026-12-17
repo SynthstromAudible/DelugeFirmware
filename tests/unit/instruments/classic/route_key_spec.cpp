@@ -3,8 +3,7 @@
 #include "instruments/classic/params.h"
 #include "instruments/classic/route_key.h"
 
-#include <cppspec.hpp>
-
+#include "plugin/types/param.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_id_printer.h"
 
@@ -12,6 +11,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace classic = deluge::instruments::classic;
 using classic::kUnknownDestination;

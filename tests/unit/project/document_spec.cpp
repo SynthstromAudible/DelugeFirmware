@@ -16,6 +16,7 @@
 #include "support/printers/sound_routing_printer.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 

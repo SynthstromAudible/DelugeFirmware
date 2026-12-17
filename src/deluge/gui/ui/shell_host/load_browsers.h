@@ -4,7 +4,6 @@
 /// @brief The menu context the MIDI device definition browser reads the current clip's track through.
 
 #include "ui/scenes/menu/context.h"
-#include <cstdint>
 
 namespace deluge::gui::shell_host {
 

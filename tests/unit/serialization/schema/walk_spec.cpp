@@ -1,5 +1,7 @@
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 #include "serialization/schema/lookup.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
@@ -22,6 +24,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <cppspec.hpp>

@@ -58,10 +58,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
-#include "synth/types/limits.h"
-#include "synth/types/midi_characteristic.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>

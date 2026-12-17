@@ -23,9 +23,9 @@
 
 #include <cstdint>
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

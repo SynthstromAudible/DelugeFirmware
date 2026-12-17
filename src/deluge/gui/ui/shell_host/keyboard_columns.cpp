@@ -27,7 +27,6 @@
 #include "music/scales.h"
 #include "project/arrangement.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/synth_mode.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

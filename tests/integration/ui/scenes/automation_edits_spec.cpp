@@ -89,7 +89,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
@@ -97,18 +96,18 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
-#include "support/automation_ledger.h"
-
-#include "cppspec.hpp"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
-#include "project/note_address.h"
 #include "project/param_node.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
 namespace am_ledger = deluge::ui::test::automation_ledger;

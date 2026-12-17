@@ -3,7 +3,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/context_menu/audio_input_selector.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/guest_scenes.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -46,7 +45,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
 #include "project/setting_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/gfx/grid/rgb.h"

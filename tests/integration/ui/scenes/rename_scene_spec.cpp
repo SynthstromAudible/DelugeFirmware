@@ -102,22 +102,22 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_most'
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
-#include "unit/ui/gfx/support/golden.h"
 #include <span>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_most'
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

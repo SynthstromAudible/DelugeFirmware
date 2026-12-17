@@ -51,9 +51,7 @@
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
-#include "util/etl_string.h"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

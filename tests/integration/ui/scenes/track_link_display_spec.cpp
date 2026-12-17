@@ -37,7 +37,6 @@
 #include "project/param_automation.h"
 #include "project/record_store.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>

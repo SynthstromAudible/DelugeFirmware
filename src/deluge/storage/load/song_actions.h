@@ -20,7 +20,7 @@
 /// @file
 /// @brief The host's SongActions: the song's own actions, and the clear-song action they queue outside any tick.
 
-#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/song_actions.h"
 
 namespace deluge::gui::shell_host {
 

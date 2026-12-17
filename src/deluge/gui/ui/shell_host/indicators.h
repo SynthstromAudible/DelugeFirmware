@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's Indicators, built in `shell_host/indicators.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class Indicators;
 } // namespace deluge::ui::scenes::bind

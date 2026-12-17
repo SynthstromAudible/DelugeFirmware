@@ -62,11 +62,10 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/shell/scene.h"
 #include "util/string.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"

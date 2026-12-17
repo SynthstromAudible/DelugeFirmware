@@ -25,12 +25,13 @@
 #include <utility>
 #include <vector>
 
-#include "cppspec.hpp"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;
 namespace bind = deluge::ui::scenes::bind;

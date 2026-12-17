@@ -41,7 +41,6 @@
 #include "ui/scenes/bind/target.h"
 #include "util/functions.h"
 
-#include "model/mod_controllable/filters/filter_config.h"
 #include "support/current_song.h"
 #include <cstdint>
 #include <cstdio>

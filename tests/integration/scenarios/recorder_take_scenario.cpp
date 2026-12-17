@@ -73,11 +73,9 @@
 
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
-#include "synth/types/osc_type.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <span>

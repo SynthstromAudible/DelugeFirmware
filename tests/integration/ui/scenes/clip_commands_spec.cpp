@@ -61,18 +61,16 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
-#include "base/error.h"
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "modulation/action/action_type.h"
 #include "project/mapping_table.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
-#include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
-#include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

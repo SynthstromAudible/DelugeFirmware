@@ -3,6 +3,8 @@
 /// @file
 /// @brief A preset: one output as a song holds it, its drums, and the mappings that belong to it.
 
+#include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/codec.h"
 #include "project/controller_mapping.h"
 #include "project/doc_drum.h"

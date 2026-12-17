@@ -4,7 +4,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host/sound_writes.h"
-#include "hid/display/display.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -37,13 +36,9 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "midi/device_id.h"
-#include "project/drum_type.h"
 #include "project/instrument_slot.h"
 #include "storage/browse/dx_cartridge_bank.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include <cstddef>
 #include <cstdint>

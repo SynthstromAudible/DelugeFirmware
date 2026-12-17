@@ -67,7 +67,6 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"

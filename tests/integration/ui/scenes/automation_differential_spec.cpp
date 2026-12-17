@@ -98,10 +98,7 @@
 #include <utility>
 #include <vector>
 
-#include "support/automation_ledger.h"
-
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/note_popup.h"
@@ -110,13 +107,16 @@
 #include "project/note_params.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
 #include <expected>
 #include <span>
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;
 

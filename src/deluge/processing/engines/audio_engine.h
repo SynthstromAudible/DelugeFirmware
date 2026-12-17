@@ -26,7 +26,6 @@
 #include "model/sample/sample_recorder.h"
 #include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
-#include "processing/engines/model_retire.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
 #include "synth/voice/voice_clock.h"

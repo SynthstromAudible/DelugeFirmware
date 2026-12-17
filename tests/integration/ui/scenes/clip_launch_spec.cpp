@@ -36,12 +36,13 @@
 #include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
-#include "cppspec.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

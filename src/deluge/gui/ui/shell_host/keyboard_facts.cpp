@@ -20,7 +20,6 @@
 #include "model/song/song.h"
 #include "music/key.h"
 #include "music/pitch.h"
-#include "music/pitch_class_set.h"
 #include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"

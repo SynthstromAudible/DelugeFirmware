@@ -3,8 +3,6 @@
 /// @file
 /// @brief The shell host's entry points that `shell_host/knob_holds.cpp` defines.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class KnobHolds;
 } // namespace deluge::ui::scenes::bind

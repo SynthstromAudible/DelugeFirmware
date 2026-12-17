@@ -30,9 +30,7 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 #include <array>
 #include <cstdint>
 #include <cstdio>
