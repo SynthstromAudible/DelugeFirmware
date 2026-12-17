@@ -5,6 +5,8 @@
 #include "util/published.h"
 
 #include "cppspec.hpp"
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 using deluge::project::RetireLink;
@@ -111,6 +113,19 @@ describe model_retire_queue("the model's retire queue", ${
 		domain.advance_epoch();
 		queue.reclaim();
 		expect(destroyed).to_equal(std::vector<int>{1, 2});
+	});
+
+	it("holds a payload by a link of two pointers and a 32-bit stamp", _ {
+		expect(sizeof(RetireLink)).to_equal(sizeof(void*) == 4 ? std::size_t{12} : std::size_t{24});
+		expect(alignof(RetireLink)).to_equal(alignof(void*));
+	});
+
+	it("counts two blocks across the stamp's wrap", _ {
+		constexpr std::uint64_t kWrap = std::uint64_t{1} << 32;
+		expect(ModelRetireQueue::two_blocks_since(0xFFFF'FFFFU, kWrap)).to_equal(false);
+		expect(ModelRetireQueue::two_blocks_since(0xFFFF'FFFFU, kWrap + 1)).to_equal(true);
+		expect(ModelRetireQueue::two_blocks_since(0U, kWrap + 1)).to_equal(false);
+		expect(ModelRetireQueue::two_blocks_since(0U, kWrap + 2)).to_equal(true);
 	});
 });
 // clang-format on

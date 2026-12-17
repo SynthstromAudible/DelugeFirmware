@@ -21,7 +21,8 @@ namespace deluge::util {
 ///        so reclaim() frees from the front and stops at the first that must still wait.
 ///
 ///        [task] only: retire() and reclaim() run on one tier. A destroy may retire another payload (a payload holding
-///        a Shared lets go of it as it goes): it joins the back with a fresh stamp.
+///        a Shared lets go of it as it goes): it joins the back with a fresh stamp, so a payload nested d deep is freed
+///        about 2d blocks after the outermost is let go of, one level per reclaim past its two blocks.
 class ModelRetireQueue {
 public:
 	explicit ModelRetireQueue(const SnapshotDomain& domain) noexcept : domain_{domain} {}
@@ -38,7 +39,7 @@ public:
 			link->destroy(link);
 			return;
 		}
-		link->epoch = epoch;
+		link->epoch = static_cast<std::uint32_t>(epoch);
 		link->next = nullptr;
 		if (tail_ != nullptr) {
 			tail_->next = link;
@@ -56,7 +57,7 @@ public:
 	/// @brief Destroy every payload the render has begun two blocks since, front first.
 	void reclaim() noexcept {
 		const std::uint64_t epoch = domain_.audio_epoch();
-		while (head_ != nullptr && head_->epoch + 2 <= epoch) {
+		while (head_ != nullptr && two_blocks_since(head_->epoch, epoch)) {
 			project::RetireLink* link = head_;
 			head_ = link->next;
 			if (head_ == nullptr) {
@@ -65,6 +66,15 @@ public:
 			--size_;
 			link->destroy(link); // may retire() more onto the back, stamped now
 		}
+	}
+
+	/// @brief Whether the render has begun two blocks since a payload was stamped: a link keeps the stamp's low 32 bits
+	///        (a payload waits a few blocks, far less than the 2^31 the difference covers).
+	/// @param stamp The low 32 bits of the epoch the payload was let go of at.
+	/// @param epoch The epoch now.
+	/// @return Whether it may be destroyed.
+	[[nodiscard]] static constexpr bool two_blocks_since(std::uint32_t stamp, std::uint64_t epoch) noexcept {
+		return static_cast<std::int32_t>(static_cast<std::uint32_t>(epoch) - stamp) >= 2;
 	}
 
 	/// @return How many payloads wait.

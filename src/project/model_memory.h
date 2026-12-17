@@ -39,8 +39,10 @@ namespace deluge::project {
 struct RetireLink {
 	RetireLink* next{nullptr};                ///< The next payload waiting, the host's to use.
 	void (*destroy)(RetireLink*) noexcept {}; ///< Destroys the payload and frees its memory.
-	std::uint64_t epoch{0};                   ///< When it was let go of, the host's to use.
+	std::uint32_t epoch{0};                   ///< When it was let go of (the low bits), the host's to use.
 };
+
+static_assert(sizeof(void*) != 4 || sizeof(RetireLink) == 12, "a payload's header is two pointers and a 32-bit stamp");
 
 } // namespace deluge::project
 
