@@ -1497,6 +1497,95 @@ std::span<const Case> resonator_list() {
 	return resonator.cases();
 }
 
+/// @brief The memory list: the C library's memcpy, memset, memmove and strcmp, then, in a memory bench image, the
+/// candidates (memory_cases.h).
+std::span<const Case> memory_list() {
+	static const auto memory = [] {
+		CaseArray<77> list;
+		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_16_a, CopyCase<std::memcpy, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_16_u, CopyCase<std::memcpy, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_64_a, CopyCase<std::memcpy, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_64_u, CopyCase<std::memcpy, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_256_a, CopyCase<std::memcpy, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_256_u, CopyCase<std::memcpy, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_1024_a, CopyCase<std::memcpy, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_1024_u, CopyCase<std::memcpy, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_4096_a, CopyCase<std::memcpy, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_lib_4096_u, CopyCase<std::memcpy, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_16_a, SetCase<std::memset, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_16_u, SetCase<std::memset, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_64_a, SetCase<std::memset, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_64_u, SetCase<std::memset, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_256_a, SetCase<std::memset, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_256_u, SetCase<std::memset, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_1024_a, SetCase<std::memset, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_1024_u, SetCase<std::memset, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_4096_a, SetCase<std::memset, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_lib_4096_u, SetCase<std::memset, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_16, OverlapCase<std::memmove, 16>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_64, OverlapCase<std::memmove, 64>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_256, OverlapCase<std::memmove, 256>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_1024, OverlapCase<std::memmove, 1024>{});
+		DELUGE_BENCH_CASE(list, memmove_lib_4096, OverlapCase<std::memmove, 4096>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_8, CompareCase<std::strcmp, 8>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_64, CompareCase<std::strcmp, 64>{});
+		DELUGE_BENCH_CASE(list, strcmp_lib_256, CompareCase<std::strcmp, 256>{});
+#ifdef DELUGE_BENCH_MEMORY_CANDIDATES
+		DELUGE_BENCH_CASE(list, memcpy_old_16_a, CopyCase<bench_old_memcpy, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_16_u, CopyCase<bench_old_memcpy, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_64_a, CopyCase<bench_old_memcpy, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_64_u, CopyCase<bench_old_memcpy, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_256_a, CopyCase<bench_old_memcpy, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_256_u, CopyCase<bench_old_memcpy, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_1024_a, CopyCase<bench_old_memcpy, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_1024_u, CopyCase<bench_old_memcpy, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_4096_a, CopyCase<bench_old_memcpy, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_old_4096_u, CopyCase<bench_old_memcpy, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_16_a, SetCase<bench_old_memset, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_16_u, SetCase<bench_old_memset, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_64_a, SetCase<bench_old_memset, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_64_u, SetCase<bench_old_memset, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_256_a, SetCase<bench_old_memset, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_256_u, SetCase<bench_old_memset, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_1024_a, SetCase<bench_old_memset, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_1024_u, SetCase<bench_old_memset, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_4096_a, SetCase<bench_old_memset, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_old_4096_u, SetCase<bench_old_memset, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memmove_old_16, OverlapCase<bench_old_memmove, 16>{});
+		DELUGE_BENCH_CASE(list, memmove_old_64, OverlapCase<bench_old_memmove, 64>{});
+		DELUGE_BENCH_CASE(list, memmove_old_256, OverlapCase<bench_old_memmove, 256>{});
+		DELUGE_BENCH_CASE(list, memmove_old_1024, OverlapCase<bench_old_memmove, 1024>{});
+		DELUGE_BENCH_CASE(list, memmove_old_4096, OverlapCase<bench_old_memmove, 4096>{});
+		DELUGE_BENCH_CASE(list, strcmp_old_8, CompareCase<bench_old_strcmp, 8>{});
+		DELUGE_BENCH_CASE(list, strcmp_old_64, CompareCase<bench_old_strcmp, 64>{});
+		DELUGE_BENCH_CASE(list, strcmp_old_256, CompareCase<bench_old_strcmp, 256>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_16_a, CopyCase<bench_newlib_memcpy, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_16_u, CopyCase<bench_newlib_memcpy, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_64_a, CopyCase<bench_newlib_memcpy, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_64_u, CopyCase<bench_newlib_memcpy, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_256_a, CopyCase<bench_newlib_memcpy, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_256_u, CopyCase<bench_newlib_memcpy, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_1024_a, CopyCase<bench_newlib_memcpy, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_1024_u, CopyCase<bench_newlib_memcpy, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_4096_a, CopyCase<bench_newlib_memcpy, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memcpy_newlib_4096_u, CopyCase<bench_newlib_memcpy, 4096, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_16_a, SetCase<bench_newlib_memset, 16, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_16_u, SetCase<bench_newlib_memset, 16, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_64_a, SetCase<bench_newlib_memset, 64, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_64_u, SetCase<bench_newlib_memset, 64, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_256_a, SetCase<bench_newlib_memset, 256, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_256_u, SetCase<bench_newlib_memset, 256, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_1024_a, SetCase<bench_newlib_memset, 1024, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_1024_u, SetCase<bench_newlib_memset, 1024, Alignment::MISALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_4096_a, SetCase<bench_newlib_memset, 4096, Alignment::ALIGNED>{});
+		DELUGE_BENCH_CASE(list, memset_newlib_4096_u, SetCase<bench_newlib_memset, 4096, Alignment::MISALIGNED>{});
+#endif
+		return list;
+	}();
+	return memory.cases();
+}
+
 /// @brief The Macro primitives list.
 std::span<const Case> macro_list() {
 	static const auto macro = [] {
@@ -2057,6 +2146,9 @@ std::span<const Case> list_cases() {
 	else if constexpr (L == CaseList::CHAIN) {
 		return chain_list();
 	}
+	else if constexpr (L == CaseList::MEMORY) {
+		return memory_list();
+	}
 	else {
 		return kernel_list();
 	}
@@ -2137,6 +2229,8 @@ std::span<const Case> cases(CaseList list) {
 		return list_cases<CaseList::SAMPLE_LANES>();
 	case CaseList::LOOK_AHEAD:
 		return list_cases<CaseList::LOOK_AHEAD>();
+	case CaseList::MEMORY:
+		return list_cases<CaseList::MEMORY>();
 	case CaseList::KERNELS:
 		break;
 	}

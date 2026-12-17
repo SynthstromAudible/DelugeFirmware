@@ -7,3 +7,4 @@
 # which refuses to raise a count or add a file; --allow-growth overrides it, for a growth justified in review.
 #
 # <path> neon=<n>
+src/deluge/bench/candidates/memmove_neon.c neon=13

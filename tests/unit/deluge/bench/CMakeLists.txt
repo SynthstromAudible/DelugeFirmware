@@ -17,6 +17,9 @@ deluge_specs_driver(bench_specs TREES host arm NEON
     ${_app}/bench/float_pool_cases.cpp
     ${_app}/bench/physical_cases.cpp
     ${_app}/bench/macro_cases.cpp
+    ${_app}/bench/memory_cases.cpp
+    ${_app}/bench/memory_check.cpp
+    ${_app}/bench/runtime_check.cpp
     ${_app}/bench/layered_drum_cases.cpp
     ${_app}/bench/analog_drum_cases.cpp
     ${_app}/bench/wfm_cases.cpp

@@ -2662,6 +2662,14 @@ areas = ["tooling"]
 run = ["python3", "-m", "unittest", "test_dsp_bench"]
 
 [[harness]]
+name = "runtime-check-compare"
+template = "unittest"
+path = "tools"
+gates = "the runtime self-check comparison passes two runs whose rtcheck_ values agree, and fails naming each group that differs or that only one run has"
+areas = ["tooling"]
+run = ["python3", "-m", "unittest", "test_runtime_check_compare"]
+
+[[harness]]
 name = "sample-lanes-breakover"
 template = "unittest"
 path = "tools"
