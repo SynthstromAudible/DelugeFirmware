@@ -33,7 +33,6 @@
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/noise/congruential_step.h"
-#include "dsp/fixed/noise/noise.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"

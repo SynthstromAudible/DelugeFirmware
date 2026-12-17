@@ -3,7 +3,6 @@
 ///        off-time row taken on the tick it is turned to, the device list with nothing connected, and the member
 ///        channels held at their ends.
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"

@@ -5,7 +5,6 @@
 /// well inside the scenes-spec timeout.
 
 #include <cstddef>
-#include <string>
 
 #include "support/automation_ledger.h"
 

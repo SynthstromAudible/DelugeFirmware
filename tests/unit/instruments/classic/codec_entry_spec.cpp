@@ -1,7 +1,6 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 #include "support/sound_matrix.h"
 
@@ -9,7 +8,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include <cppspec.hpp>

@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_codec.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"

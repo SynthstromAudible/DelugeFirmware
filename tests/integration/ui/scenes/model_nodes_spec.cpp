@@ -5,7 +5,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -17,7 +16,6 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include "base/notify/dirty_set.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_set.h"
@@ -41,7 +39,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::SettingAddress;

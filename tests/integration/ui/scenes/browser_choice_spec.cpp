@@ -81,7 +81,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser/folder_import.h"
 #include "gui/ui/browser/sample_claim.h"
 #include "gui/ui/browser/sample_preview.h"
@@ -92,7 +91,6 @@
 #include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/instrument/midi_instrument.h"
@@ -108,7 +106,6 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 #include "ui/widgets/oled/columns.h"
-#include "util/menu_entry.h"
 #include "util/sample_preview_open.h"
 
 #include "support/global_guest_menu.h"
@@ -127,7 +124,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>

@@ -58,7 +58,6 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
-#include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"

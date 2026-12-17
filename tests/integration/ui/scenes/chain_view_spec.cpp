@@ -27,7 +27,6 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace {
 

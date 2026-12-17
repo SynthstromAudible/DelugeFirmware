@@ -4,7 +4,6 @@
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include <algorithm>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 

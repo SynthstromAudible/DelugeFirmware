@@ -6,8 +6,6 @@
 #include "music/scale_change.h"
 #include "music/western/degree_letters.h"
 
-#include "mock_panic.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>

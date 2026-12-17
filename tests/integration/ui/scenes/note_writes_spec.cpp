@@ -33,8 +33,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/params/param_collection_summary.h"
-#include "modulation/params/param_set.h"
 
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"

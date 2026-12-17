@@ -11,7 +11,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/midi_engine.h"
-#include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/drum/gate_drum.h"
@@ -58,8 +57,6 @@
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/groove_printer.h"
 #include "support/song_fixture.h"
-
-#include "support/record_state.h"
 
 #include <cstddef>
 #include <cstdint>

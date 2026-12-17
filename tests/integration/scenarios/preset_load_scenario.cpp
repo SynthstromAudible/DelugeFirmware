@@ -67,7 +67,6 @@
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
-#include "memory/fast_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"

@@ -25,7 +25,6 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
-#include <memory>
 #include <new>
 #include <optional>
 #include <span>

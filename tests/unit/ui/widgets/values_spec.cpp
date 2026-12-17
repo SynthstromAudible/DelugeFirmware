@@ -12,7 +12,6 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>

@@ -8,7 +8,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/groups.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -27,7 +26,7 @@
 #include <optional>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

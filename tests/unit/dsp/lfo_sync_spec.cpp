@@ -20,8 +20,6 @@
 #include "plugin/types/sync.h"
 #include "synth/modulation/lfo_sync.h"
 
-#include <cstdint>
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

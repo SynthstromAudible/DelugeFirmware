@@ -27,7 +27,6 @@
 #include <format>
 #include <ostream>
 #include <string>
-#include <utility>
 #include <variant>
 
 /// @file

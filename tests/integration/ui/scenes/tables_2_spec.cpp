@@ -68,9 +68,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
@@ -85,10 +83,8 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
-#include "project/param_automation.h"
 
 #include "base/notify/notice_queue.h"
-#include "support/known_differences.h"
 #include "support/menu_engine.h"
 #include "support/oracle_table.h"
 #include "support/oracle_tree.h"
@@ -103,7 +99,6 @@
 
 #include "support/matchers/address_of.h"
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
@@ -112,13 +107,12 @@
 #include <set>
 #include <span>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

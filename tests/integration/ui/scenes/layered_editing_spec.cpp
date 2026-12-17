@@ -81,7 +81,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

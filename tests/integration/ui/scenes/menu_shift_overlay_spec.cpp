@@ -12,7 +12,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/patching.h"
 #include "ui/scenes/menu/nodes/settings.h"
@@ -35,7 +34,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "modulation/params/param.h"
 
 #include "support/menu_rig.h"

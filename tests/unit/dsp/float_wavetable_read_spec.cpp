@@ -31,7 +31,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <random>
-#include <vector>
 
 #include "dsp/float/wavetable/table.h"
 #include "float_wavetable_tables.h"

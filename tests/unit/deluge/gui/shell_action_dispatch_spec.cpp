@@ -24,7 +24,6 @@
 #include "support/fake_legacy_ui.h"
 
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"

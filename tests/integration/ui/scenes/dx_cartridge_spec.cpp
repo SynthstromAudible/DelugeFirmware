@@ -31,10 +31,8 @@
 #include "gui/ui/browser/dx_cartridge_bank.h"
 #include "gui/ui/browser/dx_cartridge_read.h"
 #include "gui/ui/browser_host.h"
-#include "hid/display/display.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
-#include "processing/sound/source_resources.h"
 #include "storage/DX7Cartridge.h"
 
 #include "fakes.h"

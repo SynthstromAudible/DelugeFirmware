@@ -28,7 +28,6 @@
 #include "extern.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
-#include "libdeluge/app.h"
 #include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"

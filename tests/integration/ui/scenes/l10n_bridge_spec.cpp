@@ -8,7 +8,6 @@
 
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

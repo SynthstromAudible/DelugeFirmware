@@ -25,7 +25,6 @@
 /// walk decodes. The deserializer objects themselves are the real ones; only their storage lives here,
 /// because the firmware defines them in storage_manager.cpp alongside the whole instrument model.
 
-#include "gui/ui_timer_manager.h"
 #include "libdeluge/types.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
@@ -36,10 +35,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-extern "C" {
-#include "libdeluge/control_surface.h"
-#include "libdeluge/display.h"
-}
+extern "C" {}
 
 // The card's cluster size. The firmware learns this from the mounted volume (cluster.cpp); the host
 // tests never mount one, so pin the 32 KiB the deserializers' own buffer allocation assumes.

@@ -14,7 +14,6 @@
 
 #include "board_controls.hpp"
 #include "instruments/classic/pages.h"
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -45,7 +44,6 @@
 #include "ui/controls/knob_focus.h"
 
 #include "integration/scenarios/drivers/driver.h"
-#include "integration/scenarios/drivers/tree_load.h"
 #include "support/learned_fixture.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/mod_knob_cc_printer.h"
@@ -62,8 +60,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-#include "support/spec_main.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 
 namespace {
 

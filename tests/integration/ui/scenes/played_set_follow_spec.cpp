@@ -25,7 +25,6 @@
 #include "model/edits/edit.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/set_param_value.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -38,7 +37,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
-#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
@@ -48,7 +46,6 @@
 #include <optional>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

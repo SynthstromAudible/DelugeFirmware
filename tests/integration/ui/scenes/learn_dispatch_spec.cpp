@@ -15,7 +15,6 @@
 #include "gui/views/session_root.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/learned_midi.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "midi/protocol/expression_config.h"
 #include "model/song/song.h"
@@ -31,7 +30,6 @@
 #include "util/misc.h"
 
 #include <cstdint>
-#include <optional>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

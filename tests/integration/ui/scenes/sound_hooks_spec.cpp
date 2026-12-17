@@ -11,7 +11,6 @@
 #include "plugin/types/interpolation_mode.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -31,8 +30,6 @@
 #include "fakes.h"
 #include "support/song_fixture.h"
 
-#include "support/record_state.h"
-
 #include "support/menu_context.h"
 #include "ui/shell/profile.h"
 
@@ -43,8 +40,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-#include "support/spec_main.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

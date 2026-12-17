@@ -131,8 +131,6 @@
 #include "ui/scenes/overlay/screensaver_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/global_controls.h"
-#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
@@ -143,7 +141,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"

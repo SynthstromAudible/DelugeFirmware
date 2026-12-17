@@ -28,9 +28,7 @@
 #include "support/printers/project_result_printer.h"
 
 #include <cstdint>
-#include <string>
 #include <utility>
-#include <vector>
 
 #include <cppspec.hpp>
 

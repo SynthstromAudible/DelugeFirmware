@@ -3,7 +3,6 @@
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <algorithm>
 #include <initializer_list>
 #include <set>
 #include <string>

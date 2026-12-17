@@ -7,7 +7,6 @@
 #include "midi/device_id.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <vector>
 

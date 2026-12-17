@@ -3,7 +3,6 @@
 #include "ui/widgets/grid/row_blink.h"
 
 #include "support/printers/rgb_printer.h"
-#include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

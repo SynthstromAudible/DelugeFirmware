@@ -1,4 +1,3 @@
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/favourites.h"
 #include "ui/widgets/core/input.h"

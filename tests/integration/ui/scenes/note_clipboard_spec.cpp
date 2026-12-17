@@ -34,7 +34,6 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
-#include "project/clip_address.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/automation_edits.h"

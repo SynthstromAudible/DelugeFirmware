@@ -11,7 +11,6 @@
 #include "dsp/fixed/dx7/tables.h"
 #include "dx7_asm_pin_records.h"
 #include "dx7_asm_pin_workloads.h"
-#include "reference_dx7.h"
 #include <algorithm>
 #include <array>
 #include <bit>

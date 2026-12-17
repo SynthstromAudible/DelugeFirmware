@@ -94,7 +94,6 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/encoder_input.h"
 #include "hid/encoders.h"
 #include "hid/matrix/matrix_driver.h"
@@ -116,7 +115,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
-#include "util/misc.h"
 
 #include <algorithm>
 #include <cstdint>

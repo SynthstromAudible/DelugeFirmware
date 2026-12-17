@@ -9,7 +9,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
 #include "base/notify/dirty_set.h"

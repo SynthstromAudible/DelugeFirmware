@@ -27,7 +27,6 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/iterance.h"
-#include "project/note_params.h"
 #include "project/note_probability.h"
 
 #include "support/clip_note_rig.h"

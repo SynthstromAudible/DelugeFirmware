@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
@@ -39,7 +38,6 @@
 
 #include "gui/l10n/l10n.h"
 #include "io/midi/device_registry.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/project_bridge/midi_command.h"
 #include "support/spec_device.h"

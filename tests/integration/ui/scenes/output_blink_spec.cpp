@@ -3,7 +3,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/output_blink.h"
 #include "hid/led/indicator_leds.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 
 #include "support/song_fixture.h"

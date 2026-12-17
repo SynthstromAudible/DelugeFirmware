@@ -9,7 +9,6 @@
 #include "model/lane_owner.h"
 #include "project/fx_chain.h"
 #include "ui/controls/knob_focus.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
@@ -33,9 +32,7 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
-#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

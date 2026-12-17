@@ -21,11 +21,9 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
-#include "project/owner_plugin.h"
 
 #include <cstdint>
 #include <optional>
@@ -37,8 +35,6 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace midi_out = deluge::ui::scenes::spec::midi_out;

@@ -37,7 +37,6 @@
 
 #include <cstdint>
 #include <expected>
-#include <utility>
 #include <vector>
 
 namespace deluge::harness {

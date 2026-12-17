@@ -13,7 +13,6 @@
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"
 
-#include "support/record_state.h"
 #include "ui/scenes/bind/target.h"
 #include <array>
 #include <cstddef>

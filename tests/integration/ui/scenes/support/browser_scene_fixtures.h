@@ -27,7 +27,6 @@
 #include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "util/name_compare.h"

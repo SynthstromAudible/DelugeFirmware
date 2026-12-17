@@ -34,8 +34,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // setRootUILowLevel, openUI
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"

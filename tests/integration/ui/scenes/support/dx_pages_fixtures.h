@@ -15,7 +15,6 @@
 #include "ui/scenes/menu/nodes/dx_tables.h"
 
 #include "model/song/song.h"
-#include "processing/dx7/dx_patch.h"
 
 #include <cstddef>
 #include <cstdint>

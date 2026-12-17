@@ -91,9 +91,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -144,7 +142,6 @@
 #include "util/misc.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

@@ -22,7 +22,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/mapping_index_stale.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"

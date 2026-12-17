@@ -1,6 +1,5 @@
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_note_mode.h"   // NoteModeKind, ActionResult, hid::Button
 #include "gui/ui/shell_pad_forward.h" // ShortcutPadGate
 #include "gui/ui_timer_manager.h"
 #include "hid/button.h"

@@ -12,7 +12,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "reference_patcher.h"

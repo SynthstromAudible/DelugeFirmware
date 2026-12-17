@@ -24,7 +24,6 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

@@ -45,7 +45,6 @@
 #include "storage/audio/sidecar_policy.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <optional>

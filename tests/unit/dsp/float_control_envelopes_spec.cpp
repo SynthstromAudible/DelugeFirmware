@@ -20,7 +20,6 @@
 // MI's density, and reproduces its stream from a seed; NaN settings clamp; digests pin both.
 
 #include "dsp/core/control.h"
-#include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/envelope/decay.h"
@@ -37,7 +36,7 @@
 #include <vector>
 
 #include "macro_spec_helpers.h"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

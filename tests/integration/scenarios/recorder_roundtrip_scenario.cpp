@@ -40,7 +40,6 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h" // DELUGE_REGION_LOADING
-#include "dsp/core/stereo_sample.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/stream_io.h"

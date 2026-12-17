@@ -19,11 +19,9 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "instruments/classic/sound_state.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
-#include "processing/sound/sound_drum.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -31,8 +29,6 @@
 #include "ui/shell/shell.h"
 
 #include "support/song_fixture.h"
-
-#include "support/record_state.h"
 
 #include <cstdint>
 #include <string>

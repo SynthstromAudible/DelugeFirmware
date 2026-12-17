@@ -55,11 +55,9 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
-#include "libdeluge/app.h"
 #include "libdeluge/audio_load.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/types.h"
-#include "memory/fast_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -85,11 +83,9 @@
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
 #include "storage/multi_range/multi_range.h"
-#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/source_state.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>

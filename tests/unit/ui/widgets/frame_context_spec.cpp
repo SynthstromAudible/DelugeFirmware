@@ -16,7 +16,6 @@
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/values.h"
 
 #include "support/printers/frame_context_printer.h"
 #include "support/printers/geometry_printer.h"

@@ -26,7 +26,6 @@
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
@@ -45,8 +44,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "hid/display/screensaver.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/count_in_scene.h"
@@ -79,7 +76,7 @@
 #include <variant>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using deluge::project::ShortcutsVersion;

@@ -49,7 +49,6 @@
 #include "gui/ui/browser/sample_preview.h" // the loader the scenes browser previews through
 #include "gui/ui/browser_host.h"           // shellPreviewer
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename

@@ -21,7 +21,6 @@
 
 #include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 
 #include "instruments/float/state.h"
@@ -41,8 +40,6 @@
 #include <string>
 #include <tuple>
 #include <vector>
-
-#include "float_wavetable_tables.h"
 
 #include <cppspec.hpp>
 

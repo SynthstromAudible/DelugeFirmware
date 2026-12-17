@@ -10,7 +10,6 @@
 #include "support/printers/state_handle_printer.h"
 #include "support/printers/value_printer.h"
 
-#include <ostream>
 #include <utility>
 
 #include <cppspec.hpp>

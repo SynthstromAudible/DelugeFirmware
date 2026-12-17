@@ -26,7 +26,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/save/document_save_seam.h"
 #include "gui/ui/shell_host/shell_host.h"

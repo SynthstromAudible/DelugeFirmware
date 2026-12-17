@@ -26,7 +26,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/osc/sine.h"
-#include <arm_neon.h> // int32x4_t, vld1q_u32, vgetq_lane_s32 (SIMDe shim on host)
 #include <array>
 #include <cstdint>
 

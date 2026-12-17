@@ -112,7 +112,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/strings.h"

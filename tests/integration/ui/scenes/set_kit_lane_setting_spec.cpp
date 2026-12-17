@@ -30,10 +30,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::SettingGroupId;

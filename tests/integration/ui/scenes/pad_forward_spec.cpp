@@ -45,8 +45,7 @@
 #include "plugin/types/param.h"
 #include "processing/sound/sound_drum.h"
 
-#include "definitions_cxx.hpp" // kDisplayWidth
-#include "gui/l10n/l10n.h"
+#include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
@@ -62,7 +61,6 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
-#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -79,7 +77,6 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/groups.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -102,7 +99,6 @@
 
 #include "support/printers/rgb_printer.h"
 #include "synth/modulation/cable.h" // CableTarget -- a cable's id in the automation view's numbering
-#include "util/menu_entry.h"        // openMenuAtShortcut
 #include "util/sound_menu_open.h"
 
 #include "ui/scenes/session/session_scene.h"
@@ -118,7 +114,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

@@ -39,7 +39,6 @@
 #include "synth/pool/warp_voice.h"
 #include "synth/pool/wfm_voice.h"
 
-#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 namespace {

@@ -31,17 +31,12 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/load/instrument_load.h"
-#include "gui/ui/save/document_saver.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -68,7 +63,6 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/effects.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
 #include <array>

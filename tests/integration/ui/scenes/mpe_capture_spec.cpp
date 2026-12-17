@@ -5,7 +5,6 @@
 ///
 /// The synth song's row on pad row 1 has notes at squares 2, 3 and 14 (ticks 48, 72 and 336), each a square long.
 
-#include "gui/ui/note_edit_seam.h"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
 

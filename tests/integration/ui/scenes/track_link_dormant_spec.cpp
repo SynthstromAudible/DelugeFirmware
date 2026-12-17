@@ -36,7 +36,6 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "project/topology/ids.h"
-#include "project/topology/topology.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
@@ -53,7 +52,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

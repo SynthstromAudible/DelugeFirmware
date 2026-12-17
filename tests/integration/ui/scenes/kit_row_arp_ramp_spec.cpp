@@ -28,7 +28,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "modulation/arpeggiator.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/player_block.h"
@@ -41,7 +40,6 @@
 #include <string>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

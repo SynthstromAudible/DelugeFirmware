@@ -3,9 +3,6 @@
 #include "music/western/degree_letters.h"
 #include "music/western/letter_mapping.h"
 #include "music/western/spelling.h"
-#include "support/scale_presets.h"
-
-#include "mock_panic.h"
 
 #include <array>
 

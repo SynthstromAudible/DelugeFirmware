@@ -42,12 +42,10 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/shortcuts.h"
@@ -102,7 +100,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

@@ -1,5 +1,4 @@
 #include "instruments/classic/composed_state.h"
-#include "instruments/classic/dx7_init_voice.h"
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
@@ -9,7 +8,6 @@
 #include "support/sound_matrix.h"
 
 #include <cstddef>
-#include <format>
 #include <map>
 #include <optional>
 #include <sstream>

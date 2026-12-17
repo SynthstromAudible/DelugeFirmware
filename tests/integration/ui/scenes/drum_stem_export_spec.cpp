@@ -11,7 +11,6 @@
 
 #include "fakes.h"
 
-#include "gui/ui/shell_host/shell_host.h"
 #include "playback/playback_handler.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"

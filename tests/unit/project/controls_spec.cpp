@@ -1,5 +1,4 @@
 #include "arp/params.h"
-#include "controls_test_plugins.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"

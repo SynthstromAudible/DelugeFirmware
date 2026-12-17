@@ -20,7 +20,6 @@
 // controlled synthetic tables; bit-exact equivalence with the legacy
 // waveRenderingFunctionGeneral on the real band-limited tables is the golden harness's job.
 
-#include "dsp/core/buffer_view.h"
 #include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
@@ -28,7 +27,6 @@
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "oscillator_kernels.h"
 #include "phase_words.h"
-#include <arm_neon.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>

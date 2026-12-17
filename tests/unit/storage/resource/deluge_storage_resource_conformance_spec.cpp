@@ -4,7 +4,7 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
 
 // The Rust resource manager (src/storage/resource) driven through its C ABI
 // (deluge_storage_resource.h) from C++ — the same cache invariants the Rust unit tests

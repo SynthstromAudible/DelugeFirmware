@@ -37,7 +37,6 @@
 #include "runtime/app_loop.h"
 
 #include <algorithm>
-#include <climits>
 #include <cstdint>
 #include <cstdio>
 

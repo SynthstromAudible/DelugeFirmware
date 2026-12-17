@@ -26,13 +26,11 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

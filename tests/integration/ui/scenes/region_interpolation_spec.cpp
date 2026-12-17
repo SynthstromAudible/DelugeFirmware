@@ -14,7 +14,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
@@ -22,9 +21,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "project/interpolation.h"
-#include "project/owner_plugin.h"
 #include "project/param_node.h"
-#include "project/song.h"
 #include "ui/scenes/automation/value_scale.h"
 
 #include <algorithm>

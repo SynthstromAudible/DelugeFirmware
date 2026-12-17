@@ -27,9 +27,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/dynamics/compressor_kernel.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h" // CompressorKnobs
 #include "filter_workloads.h"
 #include "raw_frame.h"
 #include "raw_words.h"

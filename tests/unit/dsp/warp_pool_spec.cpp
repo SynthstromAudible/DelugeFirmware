@@ -36,7 +36,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
-#include <vector>
 
 #include "float_wavetable_tables.h"
 

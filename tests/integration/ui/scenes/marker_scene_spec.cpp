@@ -58,13 +58,10 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/nodes/sound_voice.h"
@@ -85,7 +82,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/oled/sample_position.h"
@@ -96,7 +92,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
@@ -154,7 +149,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

@@ -22,7 +22,6 @@
 #include "dsp/fixed/sample_read/stage.h"
 
 #include "dsp/fixed/interpolation/interpolator.h"
-#include "dsp/fixed/sample_read/read_head.h"
 
 #include <array>
 #include <cstddef>

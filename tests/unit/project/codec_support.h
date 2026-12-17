@@ -8,7 +8,6 @@
 #include "serialization/value.h"
 
 #include <string_view>
-#include <utility>
 
 namespace deluge::project::test {
 

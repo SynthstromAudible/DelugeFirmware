@@ -21,7 +21,6 @@
 
 #include "dsp/fixed/interpolation/interpolator.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>

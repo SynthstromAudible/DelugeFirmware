@@ -99,7 +99,6 @@
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"

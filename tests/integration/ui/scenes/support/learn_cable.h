@@ -2,12 +2,8 @@
 /// @file
 /// @brief A hosted USB cable a spec's MIDI learn takes its device from, registered once with the device manager.
 
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "support/spec_device.h"
-
-#include <cstddef>
-#include <cstdint>
 
 namespace deluge::ui::test {
 

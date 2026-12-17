@@ -29,7 +29,6 @@
 #include "storage/storage_manager.h"
 #include "util/synth_noise.h"
 
-#include <bitset>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

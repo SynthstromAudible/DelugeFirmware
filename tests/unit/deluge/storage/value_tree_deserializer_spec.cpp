@@ -1,5 +1,4 @@
 #include "serialization/value.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstddef>
 #include <cstdint>

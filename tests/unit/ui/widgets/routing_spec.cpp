@@ -1,12 +1,9 @@
 #include "support/frames.h"
 #include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
-#include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/routing.h"
 #include "ui/widgets/oled/values.h"
 
@@ -16,11 +13,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <span>
-#include <string>
 #include <string_view>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;

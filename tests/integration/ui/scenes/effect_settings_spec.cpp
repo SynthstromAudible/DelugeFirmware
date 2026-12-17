@@ -11,7 +11,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "effects/settings.h"
 #include "model/instrument/kit.h"

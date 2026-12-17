@@ -27,17 +27,13 @@
 #include "ui/scenes/services/knob_push.h"
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/scenes/bind/knob_assignment.h"
 
 #include "base/notify/notice_queue.h"
 #include "effects/chain.h"
 #include "effects/words.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
-#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -72,7 +68,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];

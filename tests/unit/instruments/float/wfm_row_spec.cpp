@@ -26,14 +26,12 @@
 #include "instruments/float/matrix.h"
 #include "instruments/float/rows/wfm_row.h"
 #include "instruments/float/state.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/float/osc/saw_bands.h"
 
 #include <algorithm>

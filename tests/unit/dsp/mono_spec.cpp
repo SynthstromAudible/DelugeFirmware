@@ -27,7 +27,6 @@
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/filter/shift_tracker.h"
-#include "raw_words.h"
 
 #include "loop_state_kernels.h"
 

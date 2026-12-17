@@ -26,11 +26,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <vector>
 
 #include "synth/modulation/envelope_state.h"
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

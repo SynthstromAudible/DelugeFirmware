@@ -4,7 +4,6 @@
 /// @brief A project::Song with a synth track and a sound kit row, each with an instrument slot, and fake ports
 /// holding each sound's typed state.
 
-#include "effects/state.h"
 #include "fakes.h"
 #include "instruments/classic/sound_state.h"
 #include "project/clip_address.h"

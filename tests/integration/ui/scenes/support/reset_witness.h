@@ -13,7 +13,6 @@
 /// "the reset did not run" are always distinguishable. Swapping two resets' hooks changes the witness of both.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_engine.h"

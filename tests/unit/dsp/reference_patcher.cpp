@@ -11,7 +11,6 @@
 #include "raw_matrix.h"
 #include "raw_words.h"
 #include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
-#include "synth/modulation/cable_depth.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 #include <algorithm>

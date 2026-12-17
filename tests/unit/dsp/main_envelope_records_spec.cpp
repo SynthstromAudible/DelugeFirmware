@@ -21,11 +21,10 @@
 #include "main_envelope_records.h"
 #include "main_envelope_stimuli.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

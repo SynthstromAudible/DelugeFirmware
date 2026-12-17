@@ -56,7 +56,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "storage/flash_storage.h"
 

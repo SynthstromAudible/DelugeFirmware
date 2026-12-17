@@ -33,7 +33,6 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

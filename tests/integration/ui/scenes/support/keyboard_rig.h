@@ -39,7 +39,6 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"

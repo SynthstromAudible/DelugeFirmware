@@ -24,7 +24,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/params.h"
@@ -89,7 +88,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <map>
 #include <set>
 #include <span>
@@ -98,7 +96,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

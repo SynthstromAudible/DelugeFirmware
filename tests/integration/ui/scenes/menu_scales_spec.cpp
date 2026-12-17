@@ -36,7 +36,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "music/scales.h"
@@ -48,11 +47,9 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/style.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
 #include <bit>
-#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
@@ -64,7 +61,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

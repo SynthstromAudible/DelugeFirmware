@@ -7,7 +7,6 @@
 #include "project/param_layers.h"
 
 #include <cstdint>
-#include <cstdlib>
 #include <limits>
 
 #include <cppspec.hpp>

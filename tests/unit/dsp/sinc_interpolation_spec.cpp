@@ -23,7 +23,6 @@
 
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/sinc_interpolation.h"
-#include <arm_neon.h>
 #include <array>
 #include <cstdint>
 #include <random>

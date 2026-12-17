@@ -47,10 +47,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "io/midi/midi_engine.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -69,7 +67,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/context_menu_printer.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "support/matchers/address_of.h"
 

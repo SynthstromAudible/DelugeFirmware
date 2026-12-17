@@ -1,6 +1,5 @@
 #include "gui/colour/rgb.h"
 #include "hid/led/draw_square.h"
-#include "util/functions.h"
 
 #include <cstdint>
 

@@ -153,17 +153,13 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/rename/rename_scene.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "io/midi/device_registry.h"
@@ -209,7 +205,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <utility>

@@ -48,7 +48,6 @@
 #include "music/accidentals.h"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
-#include "music/scales.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 

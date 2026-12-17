@@ -33,7 +33,6 @@
 #ifndef HOST_SCRIPT_H
 #define HOST_SCRIPT_H
 
-#include "host_script_tables.h" // ui_script_button_xy / ui_script_encoder_index -- see that header
 #include "libdeluge/control_surface.h"
 
 #include <stdbool.h>

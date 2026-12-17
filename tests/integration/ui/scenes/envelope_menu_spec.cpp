@@ -19,7 +19,6 @@
 /// @brief The envelope pages' mode, curve and follow items, and what the modes do to the page: the segments renamed and
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/param_names.h"
 #include "gui/ui/menu_view_of.h"
@@ -32,7 +31,6 @@
 #include "synth/modulation/envelope_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_env.h"
 #include "ui/scenes/menu/present.h"
 
@@ -46,7 +44,6 @@
 #include <vector>
 
 #include "support/descriptor_cases.h"
-#include "support/descriptor_fixtures.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

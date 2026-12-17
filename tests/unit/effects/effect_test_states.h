@@ -3,7 +3,6 @@
 // The effect states the effects specs share: a state with every setting away from its default, and the printers a
 // failing comparison uses.
 
-#include "effects/codec.h"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "plugin/plugin.h"

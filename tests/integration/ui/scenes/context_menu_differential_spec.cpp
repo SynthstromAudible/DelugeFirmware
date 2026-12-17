@@ -19,8 +19,6 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 
-#include "gui/l10n/l10n.h"
-#include "model/song/song.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -41,7 +39,6 @@
 #include <expected>
 #include <filesystem>
 #include <format>
-#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>

@@ -28,7 +28,6 @@
 #include "dsp/core/concepts.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"

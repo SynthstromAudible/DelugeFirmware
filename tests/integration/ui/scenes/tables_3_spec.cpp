@@ -102,7 +102,6 @@
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "ui/widgets/core/input.h"
@@ -110,7 +109,6 @@
 #include "util/menu_entry.h"
 
 #include "support/host_flash.h"
-#include "support/known_differences.h"
 #include "support/menu_engine.h"
 #include "support/oracle_table.h"
 #include "support/oracle_tree.h"
@@ -144,7 +142,7 @@
 #include "util/misc.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

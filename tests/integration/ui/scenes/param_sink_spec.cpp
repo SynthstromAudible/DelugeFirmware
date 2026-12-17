@@ -19,7 +19,6 @@
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -63,7 +62,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using bind::Addresses;

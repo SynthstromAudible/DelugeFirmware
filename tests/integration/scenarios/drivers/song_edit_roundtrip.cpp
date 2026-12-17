@@ -22,7 +22,6 @@
 #include "instruments/classic/settings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "libdeluge/system.h"

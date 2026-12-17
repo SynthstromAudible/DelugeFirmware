@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <optional>
 #include <variant>
-#include <vector>
 
 #include "read_head_chunks.h"
 #include "time_stretcher_records.h"

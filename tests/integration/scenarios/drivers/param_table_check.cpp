@@ -29,10 +29,7 @@
 
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "effects/bitcrush.h"
-#include "effects/compressor.h"
 #include "effects/delay.h"
-#include "effects/equalizer.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
 #include "effects/param_fragment.h"

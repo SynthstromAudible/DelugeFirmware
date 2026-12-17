@@ -6,17 +6,14 @@
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/instrument.h"
-#include "synth/pool/owned_pool.h"
 
 #include "synth/pool/stage.h"
 #include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 // The generation's per-voice lines: an engine's bytes per slot make one allocation of capacity × stride (the bytes
 // rounded to a cache line, plus a line), asked for as RENDER (on-chip SRAM, memory class R) and spilled whole to LARGE
 // when there is none, counted; a pool is kept only while its bytes are unchanged.

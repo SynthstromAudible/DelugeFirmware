@@ -8,7 +8,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
@@ -21,7 +20,6 @@
 #include "support/fake_menu_shell.h"
 #include "support/record_state.h"
 
-#include <cstdint>
 #include <string>
 
 #include "ui/scenes/menu/nodes/sound_osc.h"

@@ -1,7 +1,6 @@
 #include "support/model_fixture.h"
 
 #include "effects/state.h"
-#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/state_handle.h"

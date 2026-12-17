@@ -14,15 +14,12 @@
 
 #include "board_controls.hpp"
 #include "effects/state.h"
-#include "gui/l10n/l10n.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "project/controller_mapping.h"
 #include "project/instrument_slot.h"
 #include "project/song.h"
-#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/ports.h"
 
 #include "fakes.h"

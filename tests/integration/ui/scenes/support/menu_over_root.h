@@ -12,8 +12,8 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
-#include "ui/scenes/automation/automation_scene.h"
-#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/automation/automation_scene.h" // IWYU pragma: keep — host-app: member access into incomplete type 'deluge::ui::scenes::automation::AutomationScene'
+#include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — host-app: member access into incomplete type 'deluge::ui::scenes::keyboard::KeyboardScene'
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "util/menu_entry.h" // openMenuAtShortcut

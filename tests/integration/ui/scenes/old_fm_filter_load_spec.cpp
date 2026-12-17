@@ -10,7 +10,6 @@
 
 #include "support/song_load.h"
 
-#include <optional>
 #include <string>
 #include <string_view>
 

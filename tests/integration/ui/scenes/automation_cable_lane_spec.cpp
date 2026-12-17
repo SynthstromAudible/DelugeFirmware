@@ -30,7 +30,6 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include <cstdint>
-#include <cstring>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

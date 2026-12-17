@@ -7,11 +7,9 @@
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "support/fake_host_rig.h"
-#include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
 #include "midi/device_id.h"
@@ -21,7 +19,6 @@
 #include "project/param_address.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 

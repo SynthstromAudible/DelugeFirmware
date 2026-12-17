@@ -10,7 +10,7 @@
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/tables.h"
-#include "dx7_asm_pin_workloads.h"
+#include "dx7_asm_pin_workloads.h" // IWYU pragma: keep — the DELUGE_DX7_ASM_PIN build calls its kernel; no judging config defines it
 #include "dx7_workload_records.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"

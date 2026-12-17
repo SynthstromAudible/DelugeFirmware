@@ -69,7 +69,6 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
-#include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"

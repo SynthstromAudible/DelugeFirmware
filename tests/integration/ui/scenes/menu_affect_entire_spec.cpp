@@ -2,7 +2,6 @@
 /// @brief `MenuScene`'s AFFECT ENTIRE: the hold mode the host enters on a kit row's item that uses it
 ///        (`SoundEditor::buttonAction`'s AFFECT_ENTIRE arm), its fast LED blink, and the whole-kit writes it allows.
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"

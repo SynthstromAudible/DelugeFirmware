@@ -60,8 +60,6 @@
 #include "ui/scenes/timeline/timeline.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
@@ -79,11 +77,9 @@
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <charconv>
-#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <format>
-#include <functional>
 #include <string>
 #include <string_view>
 #include <system_error>

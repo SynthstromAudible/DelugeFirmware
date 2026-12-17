@@ -8,7 +8,6 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/phasor.h"
 #include "dsp/core/sample.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
@@ -33,7 +32,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
-#include <limits>
 #include <ostream>
 #include <span>
 #include <string>

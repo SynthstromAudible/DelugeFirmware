@@ -16,15 +16,12 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <variant>
 
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace model = deluge::model;

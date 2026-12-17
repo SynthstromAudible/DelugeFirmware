@@ -1,4 +1,3 @@
-#include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"

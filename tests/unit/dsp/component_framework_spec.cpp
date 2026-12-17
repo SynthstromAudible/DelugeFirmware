@@ -17,7 +17,6 @@
 #include "dsp/core/concepts.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/sample.h"
-#include "dsp/core/types.h"
 
 #include <cstddef>
 #include <cstdint>

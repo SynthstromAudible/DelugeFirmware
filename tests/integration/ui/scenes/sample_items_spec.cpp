@@ -54,9 +54,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -90,7 +88,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <set>
 #include <string>
 #include <utility>

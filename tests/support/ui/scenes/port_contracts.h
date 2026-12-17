@@ -36,7 +36,6 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
-#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/take_actions.h"
@@ -54,7 +53,6 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>

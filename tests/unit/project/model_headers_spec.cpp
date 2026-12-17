@@ -1,7 +1,5 @@
 // Every model header must compile with only the standalone libraries on the include path.
 #include "project/param_automation.h"
-#include "project/param_edit.h"
-#include "project/song.h"
 
 #include <cppspec.hpp>
 

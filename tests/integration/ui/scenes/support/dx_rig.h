@@ -37,10 +37,8 @@
 #include "processing/sound/sound.h"
 
 #include "support/menu_context.h"
-#include "support/menu_engine.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/oracle_table.h"
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include <cstddef>

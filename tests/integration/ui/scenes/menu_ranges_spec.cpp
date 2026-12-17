@@ -15,7 +15,6 @@
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "project/song.h"
-#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -33,9 +32,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled.h"
 #include "model/song/song.h"
 #include "storage/flash_storage.h"
 
@@ -46,7 +43,6 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <array>
 #include <cstddef>

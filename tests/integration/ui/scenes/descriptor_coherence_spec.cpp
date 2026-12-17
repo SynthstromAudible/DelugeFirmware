@@ -35,6 +35,7 @@
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/project_bridge/param_ids.h"
 #include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"
@@ -51,7 +52,6 @@
 #include "ui/scenes/profile.h"
 
 #include "support/oracle_tree.h"
-#include "support/record_state.h"
 #include "support/tables_2_fixtures.h"
 #include "support/tables_3_fixtures.h"
 #include "ui/shell/profile.h"

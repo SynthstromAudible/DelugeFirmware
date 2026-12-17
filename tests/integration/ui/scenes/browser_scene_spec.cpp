@@ -27,7 +27,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_slice_ops.h"
@@ -55,7 +54,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "base/notify/notice_queue.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -65,7 +63,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
@@ -78,7 +75,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/waveform/waveform_renderer.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -117,8 +113,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -126,7 +120,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

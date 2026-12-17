@@ -28,7 +28,6 @@
 ///     a busy cable is refused rather than mixed in, a clock may go between a paused DIN SysEx's bytes while a note
 ///     waits for its end, F1 and F3 take code index 0x2 on USB, and a USB detach abandons a SysEx in progress.
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"

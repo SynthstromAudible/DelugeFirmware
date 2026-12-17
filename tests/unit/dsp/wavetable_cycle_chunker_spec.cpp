@@ -25,7 +25,6 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "dsp/fixed/wavetable/wavetable_cycle_chunker.h"
 #include "dsp/fixed/wavetable/wavetable_oscillator.h"
-#include "raw_words.h"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -34,7 +33,7 @@
 #include <span>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

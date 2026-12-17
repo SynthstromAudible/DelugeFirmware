@@ -25,14 +25,12 @@
 /// **Not covered here:** that a hook feeds the shell when a function answers `std::nullopt` and not
 /// when it answers a value -- `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against fakes.
 
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs, openUI, clearPendingUIRendering
-#include "gui/ui_timer_manager.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
@@ -41,7 +39,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"

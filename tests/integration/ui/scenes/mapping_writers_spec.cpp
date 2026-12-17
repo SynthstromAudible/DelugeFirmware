@@ -4,12 +4,10 @@
 ///        holds what the engine plays, and the mapping index plays the table's knobs.
 
 #include "definitions_cxx.hpp"
-#include "effects/master_chain.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
@@ -20,8 +18,6 @@
 #include "model/edits/learn_mapping.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -60,7 +56,7 @@
 #include "ui/controls/takeover.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

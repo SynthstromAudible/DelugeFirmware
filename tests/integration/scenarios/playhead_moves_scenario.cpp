@@ -51,7 +51,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "libdeluge/app.h"
 #include "libdeluge/system.h"
 #include "libdeluge/types.h"
 #include "memory/heaps.h"

@@ -23,7 +23,6 @@
 #include "dsp/fixed/mix/mix_in_peak.h"
 
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 
 #include <array>
 #include <cstddef>

@@ -15,7 +15,6 @@
 #include "support/note_edit_rig.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
-#include "unit/ui/widgets/support/frames.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -30,20 +29,16 @@
 #include "model/song/song.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/row_composite.h"
-#include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/rows.h"
 
 #include <algorithm>
 #include <array>
-#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <utility>

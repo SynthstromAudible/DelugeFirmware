@@ -19,7 +19,6 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -29,7 +28,6 @@
 #include "support/layered_songs.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
-#include "support/song_load.h"
 
 #include "synth/modulation/cable.h"
 
@@ -41,7 +39,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

@@ -27,7 +27,6 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
@@ -36,16 +35,12 @@
 #include "ui/scenes/menu/validate.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "base/notify/notice_queue.h"
-
-#include "definitions_cxx.hpp"
 #include "project/iterance.h"
 
 #include "support/note_edit_fakes.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 
 #include "support/matchers/address_of.h"
@@ -58,14 +53,13 @@
 #include <set>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using deluge::project::Iterance;

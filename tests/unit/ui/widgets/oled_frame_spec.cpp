@@ -11,7 +11,7 @@
 #include <span>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_equal_bytes'
 #include "support/spec_main.h"
 
 using namespace deluge::ui::widgets::oled;

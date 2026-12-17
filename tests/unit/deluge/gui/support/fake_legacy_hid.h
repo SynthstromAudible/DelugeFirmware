@@ -1,6 +1,5 @@
 #pragma once
 #include "ui/gfx/grid/rgb.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include <cstdint>
 #include <utility>

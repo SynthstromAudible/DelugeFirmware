@@ -18,7 +18,6 @@
 #include "support/midi_settings_held.h"
 #include "support/spec_device.h"
 #include "ui/controls/follow.h"
-#include "util/functions.h"
 
 #include <array>
 #include <cstddef>

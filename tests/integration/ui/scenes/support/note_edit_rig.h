@@ -38,7 +38,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -78,7 +77,6 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/sample/sample.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -105,7 +103,6 @@
 #include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 #include "util/menu_entry.h"
-#include "util/sound_menu_open.h"
 
 #include <algorithm>
 #include <array>

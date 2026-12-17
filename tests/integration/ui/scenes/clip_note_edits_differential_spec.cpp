@@ -20,7 +20,6 @@
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
 
-#include "definitions_cxx.hpp"
 #include "model/settings/runtime_feature_settings.h"
 
 #include <algorithm>

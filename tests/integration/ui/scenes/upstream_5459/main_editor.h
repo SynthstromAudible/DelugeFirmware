@@ -6,7 +6,6 @@
 ///        values read back as `main`'s rows read them.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
@@ -19,7 +18,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
-#include "modulation/params/param_targets.h"
 #include "project/edit_guard.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -28,7 +26,6 @@
 #include "support/automation_rig.h"
 #include "support/automation_view_check.h"
 #include "ui/scenes/automation/automation_scene.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/shell/profile.h"

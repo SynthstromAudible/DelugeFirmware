@@ -36,7 +36,6 @@
 #include "dsp/fixed/sync/synced_phasor.h"
 #include "dsp/fixed/tables/sine_small.h"
 #include "oscillator_kernels.h"
-#include "util/lookuptables/lookuptables.h" // sineWaveSmall
 #include <array>
 #include <cstddef>
 #include <cstdint>

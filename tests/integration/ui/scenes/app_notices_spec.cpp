@@ -19,7 +19,7 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — host-app: member access into incomplete type 'deluge::ui::scenes::instrument_clip::InstrumentClipScene'
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
@@ -36,7 +36,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

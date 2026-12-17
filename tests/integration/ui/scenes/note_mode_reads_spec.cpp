@@ -68,8 +68,6 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/scene.h"
@@ -80,7 +78,6 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <span>

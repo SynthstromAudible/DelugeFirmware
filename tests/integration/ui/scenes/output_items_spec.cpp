@@ -55,7 +55,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -73,7 +72,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "ui/widgets/core/led_frame.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
 #include <array>

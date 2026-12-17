@@ -7,14 +7,13 @@
 #include "gui/l10n/language.h"
 #include "support/song_fixture.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
-#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — host-app: expected namespace name
 
 #include <cstdint>
 #include <format>

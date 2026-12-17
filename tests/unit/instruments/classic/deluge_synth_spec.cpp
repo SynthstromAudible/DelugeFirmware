@@ -13,7 +13,6 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>

@@ -43,7 +43,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "music/pitch.h"
 #include "music/western/accidental_display.h"
 #include "music/western/spelling.h"
 #include "playback/playback_handler.h"
@@ -55,9 +54,7 @@
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/rows.h"
-#include "ui/widgets/grid/sidebar.h"
 #include "util/note_editor_open.h"
-#include "util/sound_menu_open.h"
 
 #include "support/printers/rgb_printer.h"
 

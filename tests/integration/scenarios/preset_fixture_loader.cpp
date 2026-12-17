@@ -33,7 +33,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
-#include "util/functions.h"
 #include <cstddef>
 #include <cstdint>
 #include <string>

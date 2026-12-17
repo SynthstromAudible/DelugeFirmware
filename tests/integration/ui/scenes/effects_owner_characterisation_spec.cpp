@@ -32,7 +32,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/fx_chain.h"
-#include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
@@ -49,7 +48,6 @@
 #include "util/functions.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

@@ -1,8 +1,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/pack.h"
 #include "dsp/core/sample.h"
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/noise/cong.h"

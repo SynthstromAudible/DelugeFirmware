@@ -23,7 +23,6 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/filter/chamberlin_svf.h"
@@ -34,7 +33,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <numbers>
 #include <vector>

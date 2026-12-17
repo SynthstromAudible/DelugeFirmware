@@ -6,7 +6,6 @@
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/quantize_gesture.h"

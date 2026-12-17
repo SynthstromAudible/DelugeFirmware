@@ -7,8 +7,6 @@ extern "C" {
 #include "libdeluge/file_io.h"
 }
 
-#include <cstring>
-
 #include "cppspec.hpp"
 
 // clang-format off

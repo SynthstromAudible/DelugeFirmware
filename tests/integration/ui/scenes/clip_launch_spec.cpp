@@ -15,7 +15,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"

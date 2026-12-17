@@ -3,9 +3,7 @@
 ///        recording selection's call lands in the facts' selection.
 
 #include "project/interpolation.h"
-#include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 
 #include "support/automation_fakes.h"

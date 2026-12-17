@@ -2,7 +2,6 @@
 /// @brief A global MIDI command's learn item (`menu/nodes/midi_command.cpp`) over the learn and MIDI devices
 ///        fakes: what it learns, from which device, and what it refuses.
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/midi_devices.h"

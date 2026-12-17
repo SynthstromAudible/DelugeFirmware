@@ -15,7 +15,6 @@
 #include "dx7_workload_records.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

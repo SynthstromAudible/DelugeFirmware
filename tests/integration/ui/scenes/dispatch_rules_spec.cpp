@@ -10,7 +10,6 @@
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "io/midi/learned_midi.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -22,7 +21,6 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
@@ -32,7 +30,6 @@
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/device_settings.h"
-#include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
@@ -40,7 +37,6 @@
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
-#include "util/functions.h"
 
 #include <algorithm>
 #include <array>

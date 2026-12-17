@@ -24,13 +24,11 @@
 #include "ui/shell/shell.h"
 
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
 
-#include "support/popup_capture.h"
 #include "support/slicer_host_open.h"
 #include "support/song_fixture.h"
 

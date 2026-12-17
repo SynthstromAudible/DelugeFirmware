@@ -8,7 +8,6 @@
 
 #include "support/printers/rgb_printer.h"
 #include <cstdint>
-#include <string>
 #include <utility>
 #include <vector>
 

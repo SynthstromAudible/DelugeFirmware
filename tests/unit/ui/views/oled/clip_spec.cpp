@@ -8,7 +8,6 @@
 #include <array>
 #include <cstdint>
 #include <span>
-#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

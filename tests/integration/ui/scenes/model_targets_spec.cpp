@@ -8,7 +8,6 @@
 #include "modulation/params/param.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -45,7 +44,6 @@
 #include <string_view>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::plugin::SettingContext;

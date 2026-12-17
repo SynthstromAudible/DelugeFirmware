@@ -18,11 +18,9 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/stereo_vector.h"
-#include "dsp/core/types.h"
 
 #include <cstddef>
 #include <cstdint>

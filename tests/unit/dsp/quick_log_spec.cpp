@@ -20,8 +20,6 @@
 
 #include "dsp/fixed/curves/quick_log.h"
 
-#include <cstdint>
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

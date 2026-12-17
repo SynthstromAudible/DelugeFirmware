@@ -23,7 +23,6 @@
 #include "test/peaks_test_support.h"
 
 #include <algorithm>
-#include <climits>
 #include <cstdint>
 #include <utility>
 

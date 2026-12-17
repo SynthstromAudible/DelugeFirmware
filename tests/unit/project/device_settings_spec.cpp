@@ -1,4 +1,3 @@
-#include "music/scales.h"
 #include "plugin/types/setting.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -19,7 +18,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

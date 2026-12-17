@@ -45,7 +45,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -70,14 +69,11 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/shell/shell.h"
 #include "util/menu_entry.h"
-#include "util/misc.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <span>
 #include <string>

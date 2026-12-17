@@ -36,7 +36,6 @@
 #include "gui/ui/load/instrument_load.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
-#include "libdeluge/app.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -50,7 +49,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <iterator>
 #include <string>
 #include <vector>
 

@@ -1,4 +1,6 @@
 #include "mock_streaming_fill.h"
+#include "libdeluge/file_io.h" // IWYU pragma: keep — it defines entry points this declares, which gives them C linkage
+#include "libdeluge/streaming_loader.h" // IWYU pragma: keep — it defines entry points this declares, which gives them C linkage
 #include "libdeluge/types.h"
 #include "storage/audio/stream/chunk_residency.h"
 #include <cstdint>

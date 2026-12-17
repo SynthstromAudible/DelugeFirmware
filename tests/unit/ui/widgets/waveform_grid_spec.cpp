@@ -11,7 +11,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

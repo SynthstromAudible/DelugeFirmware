@@ -26,19 +26,14 @@
 #include "gui/l10n/setting_names.h"
 #include "gui/l10n/short_label.h"
 #include "gui/l10n/strings.h"
-#include "memory/heaps.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/arp_setting_for.h"
 #include "model/edits/setting_edit.h"
-#include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/setting_projection.h"
-#include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
 #include "processing/engines/audio_engine.h"
@@ -58,10 +53,8 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <limits>
 #include <optional>
-#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -73,7 +66,6 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 

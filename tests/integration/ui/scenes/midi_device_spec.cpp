@@ -66,7 +66,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
@@ -89,7 +88,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/pbm.h"
 
 #include "fakes.h"
 

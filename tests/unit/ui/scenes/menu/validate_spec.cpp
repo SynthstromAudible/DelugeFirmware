@@ -10,7 +10,7 @@
 /// `ShortcutToNothing` rule sweeps supplied by `tests/unit/ui/scenes/menu/support/fake_shortcuts.h`.
 
 #include "base/fixed_vector.h"
-#include "modulation/params/param.h"
+#include "modulation/params/param.h" // IWYU pragma: keep — host: no member named 'modulation' in namespace 'deluge'
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -33,7 +33,6 @@
 #include "ui/widgets/oled/value_steps.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

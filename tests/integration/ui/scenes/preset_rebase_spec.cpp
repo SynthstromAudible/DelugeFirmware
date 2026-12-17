@@ -40,7 +40,6 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/note/note_row.h"
 #include "model/preset_rebase.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -58,7 +57,6 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/document_format.h"
-#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
 #include "support/layered_songs.h"
@@ -70,17 +68,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

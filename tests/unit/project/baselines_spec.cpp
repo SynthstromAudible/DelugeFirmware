@@ -1,12 +1,10 @@
 // Each owner's baselines: the values its clips' params, cable routes and CCs are offsets from. An owner with none for
 // a param reads 0, and a route's polarity is kept with its amount.
-#include "model_hooks_for_tests.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 #include "project/parts.h"
 #include "project/song.h"
 

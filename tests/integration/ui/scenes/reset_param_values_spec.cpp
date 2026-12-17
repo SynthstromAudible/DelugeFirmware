@@ -34,7 +34,6 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 #include "storage/document_format.h"
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
@@ -52,7 +51,6 @@
 #include <span>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

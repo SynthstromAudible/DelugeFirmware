@@ -24,7 +24,6 @@
 #include "support/printers/optional_printer.h"
 
 #include <format>
-#include <optional>
 #include <ostream>
 #include <utility>
 

@@ -24,8 +24,6 @@
 #include "midi/protocol/expression_config.h"
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
-#include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
-#include "support/midi_live_group.h"
 
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/file.hpp"

@@ -20,8 +20,6 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
-#include "project/arrangement.h"
 #include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"

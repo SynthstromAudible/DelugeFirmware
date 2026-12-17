@@ -4,7 +4,6 @@
 
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/response.h"
-#include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
 

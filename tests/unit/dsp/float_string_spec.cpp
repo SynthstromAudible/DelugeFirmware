@@ -28,7 +28,6 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
-#include "dsp/float/math/detail.h"
 #include "dsp/float/physical/string.h"
 
 #include "float_kernel_records.h"
@@ -46,7 +45,7 @@
 #include <span>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

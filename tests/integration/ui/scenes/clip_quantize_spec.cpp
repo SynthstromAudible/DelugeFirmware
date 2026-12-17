@@ -20,7 +20,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -31,7 +30,6 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 
-#include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"

@@ -4,7 +4,6 @@
 #include "storage/wave_table/float_table_cache.h"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

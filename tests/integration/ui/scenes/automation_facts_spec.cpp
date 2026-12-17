@@ -17,11 +17,9 @@
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 
 #include "arp/params.h"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "instruments/classic/cables.h"
@@ -43,7 +41,6 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/owner_plugin.h"
-#include "project/param_node.h"
 #include "support/differential/differential.h"
 #include "ui/scenes/bind/param_facts.h"
 

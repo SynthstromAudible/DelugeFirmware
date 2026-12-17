@@ -4,13 +4,11 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/misc.h"
 
 #include <array>
 #include <cstdint>
 #include <span>
-#include <string>
 #include <string_view>
 
 #include "cppspec.hpp"

@@ -33,7 +33,6 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "ui/scenes/bind/knob_focus.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"

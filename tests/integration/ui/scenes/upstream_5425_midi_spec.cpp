@@ -21,8 +21,6 @@
 /// external synth last received is unknown).
 
 #include "definitions_cxx.hpp"
-#include "integration/scenarios/drivers/tree_load.h"
-#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
@@ -33,7 +31,6 @@
 #include "playback/playback_handler.h"
 #include "processing/players/reaction_counts.h"
 #include "project/baselines.h"
-#include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
@@ -54,12 +51,10 @@
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

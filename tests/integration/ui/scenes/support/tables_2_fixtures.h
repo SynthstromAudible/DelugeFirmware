@@ -11,7 +11,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
@@ -24,22 +23,17 @@
 #include "ui/scenes/profile.h"
 
 #include "ui/shell/profile.h"
-#include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
-#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable.h"
 #include "processing/sound/sound_drum.h"
-#include "project/param_automation.h"
 
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
-#include "support/oracle_tree.h"
 #include "support/song_fixture.h"
 
 #include <algorithm>

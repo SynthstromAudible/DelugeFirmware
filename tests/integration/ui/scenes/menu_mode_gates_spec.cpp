@@ -15,10 +15,8 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/lane_owner.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "processing/sound/sound.h"
 

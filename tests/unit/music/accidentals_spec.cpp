@@ -8,7 +8,6 @@
 #include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
-#include "mock_panic.h"
 #include "support/printers/pitch_class_set_printer.h"
 
 #include <algorithm>

@@ -40,7 +40,6 @@
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
 #include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -103,7 +102,6 @@
 #include <variant>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge;
 

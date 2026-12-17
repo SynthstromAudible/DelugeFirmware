@@ -13,7 +13,6 @@
 /// checked against that port here.
 
 #include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/views/oled/value_editor.h"
 #include "ui/widgets/oled/popup.h"
 #include "unit/ui/views/oled/support/fixtures.h"

@@ -5,7 +5,6 @@
 #include "plugin/plugin.h"
 #include "plugin/types/setting.h"
 #include "serialization/parse_xml.h"
-#include "serialization/tree.h"
 
 #include "instruments/classic/state_access.h"
 #include "serialization/value.h"

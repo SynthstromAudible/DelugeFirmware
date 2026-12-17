@@ -11,7 +11,6 @@
 #include "storage/flash_storage.h"
 #include "support/host_flash.h"
 #include "support/printers/rgb_printer.h"
-#include "ui/scenes/menu/shortcuts.h"
 #include "util/functions.h"
 #include "util/synth_noise.h"
 

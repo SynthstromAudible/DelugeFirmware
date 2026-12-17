@@ -30,7 +30,6 @@
 #include "raw_words.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

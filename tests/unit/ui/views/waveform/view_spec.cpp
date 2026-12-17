@@ -13,7 +13,6 @@
 #include <iostream>
 #include <limits>
 #include <optional>
-#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

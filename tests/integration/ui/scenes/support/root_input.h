@@ -4,7 +4,6 @@
 ///        the scene takes it on the root's next tick, so a gesture is followed by a tick before its effect is read.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"

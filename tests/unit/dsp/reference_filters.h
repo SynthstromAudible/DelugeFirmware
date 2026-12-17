@@ -37,7 +37,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
@@ -54,7 +53,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

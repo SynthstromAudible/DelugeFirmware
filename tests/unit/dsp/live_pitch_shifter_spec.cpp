@@ -30,7 +30,7 @@
 #include "support/golden_update.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
+#include "synth/sources/input/live/live_input.h" // IWYU pragma: keep — host: implicit instantiation of undefined template 'deluge::synth::LiveInput<deluge::dsp::Fixed<int, 31>>'
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
 

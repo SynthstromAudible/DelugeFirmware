@@ -62,11 +62,8 @@
 #include "gui/ui/shell_host/walks/next_song_listing.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -78,12 +75,10 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "scenarios/guest_drive.h"
-#include "storage/audio/audio_file_holder.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "storage/directory_open.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
-#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 #include <cstdint>

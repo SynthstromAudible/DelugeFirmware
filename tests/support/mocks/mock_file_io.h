@@ -3,9 +3,7 @@
 
 #include "libdeluge/types.h"
 #include <cstdint>
-extern "C" {
-#include "libdeluge/file_io.h"
-}
+extern "C" {}
 
 /// Test-only: clears all mock state. Call at the start of every spec that
 /// touches the mock, so cases don't see each other's files/directories.

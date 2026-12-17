@@ -23,7 +23,6 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/event_oscillator.h"
@@ -35,14 +34,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <span>
 #include <utility>
 #include <vector>
 
 #include "macro_spec_helpers.h"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

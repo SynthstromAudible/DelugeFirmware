@@ -53,7 +53,6 @@
 #include "ui/scenes/overlay/count_in_scene.h"
 #include "ui/scenes/registry.h"
 
-#include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -71,7 +70,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

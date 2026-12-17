@@ -8,7 +8,6 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/shell_host.h"
@@ -32,7 +31,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"

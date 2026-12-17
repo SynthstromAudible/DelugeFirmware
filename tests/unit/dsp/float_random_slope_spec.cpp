@@ -23,7 +23,6 @@
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/mod/random_slope.h"
@@ -39,7 +38,7 @@
 
 #include "layered_drum_spec_helpers.h"
 #include "macro_spec_helpers.h"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

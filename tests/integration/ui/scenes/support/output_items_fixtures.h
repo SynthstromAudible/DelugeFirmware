@@ -13,20 +13,16 @@
 #include "ui/scenes/registry.h"
 
 // `NonAudioInstrument` is named by the output headers without being included.
-#include "model/instrument/non_audio_instrument.h"
 
-#include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "storage/storage_manager.h"
 
 #include "support/menu_context.h"
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 namespace deluge::ui::scenes::spec::outputitems {

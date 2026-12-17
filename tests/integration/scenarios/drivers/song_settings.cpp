@@ -8,7 +8,6 @@
 /// per path, k counting the values applied across the song's owners.
 
 #include "definitions_cxx.hpp"
-#include "extern.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -41,7 +40,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/tree.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"

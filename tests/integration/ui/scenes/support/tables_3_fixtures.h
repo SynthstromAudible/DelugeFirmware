@@ -18,7 +18,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
@@ -32,9 +31,7 @@
 #include "ui/scenes/profile.h"
 
 #include "ui/shell/profile.h"
-#include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -43,6 +40,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/instrument/kit.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"

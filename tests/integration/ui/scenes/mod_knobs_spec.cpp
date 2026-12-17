@@ -76,7 +76,6 @@
 #include "ui/controls/knob_math.h"
 
 #include "gui/ui/shell_host/knob_focus.h"
-#include "ui/scenes/bind/knob_assignment.h"
 
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
@@ -87,11 +86,9 @@
 #include "ui/shell/scene_stack.h"
 
 #include "effects/plugin.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/params.h"
@@ -107,7 +104,6 @@
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -126,7 +122,6 @@
 
 #include "support/fake_host_rig.h"
 #include "support/global_guest_menu.h"
-#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/printers/fx_chain_printer.h"
 #include "support/printers/knob_focus_printer.h"
@@ -162,7 +157,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using deluge::effects::LpfMode;

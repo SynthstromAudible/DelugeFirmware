@@ -23,7 +23,6 @@
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
-#include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 
 #include "base/notify/notice_queue.h"
 #include "io/file.hpp"

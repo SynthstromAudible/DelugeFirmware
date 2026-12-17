@@ -21,6 +21,7 @@
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_param_change.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"

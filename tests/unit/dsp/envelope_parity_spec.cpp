@@ -32,14 +32,12 @@
 #include "main_envelope_stimuli.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
 
 #include "synth/modulation/envelope_state.h"
 
-#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

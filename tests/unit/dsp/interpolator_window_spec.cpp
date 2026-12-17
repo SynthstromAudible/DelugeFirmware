@@ -20,7 +20,6 @@
 // reader and live pitch shifter drive it (shift, then refill the vacated head slots).
 
 #include "dsp/fixed/interpolation/interpolator.h"
-#include <array>
 #include <cstdint>
 #include <random>
 #include <tuple>

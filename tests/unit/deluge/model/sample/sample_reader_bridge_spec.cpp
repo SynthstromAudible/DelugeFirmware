@@ -13,7 +13,6 @@
 // against the real ABI, forwards every call correctly, and its RAII/move semantics never
 // double-close (a double-close would abort the process, failing this whole spec binary).
 #include "deluge_storage_sample_reader.h"
-#include "mock_streaming_fill.h"
 
 #include "model/sample/sample_reader_bridge.h"
 

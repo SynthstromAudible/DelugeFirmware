@@ -42,7 +42,6 @@
 #include "serialization/value.h"
 #include "ui/controls/follow.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

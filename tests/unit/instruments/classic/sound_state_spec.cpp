@@ -1,4 +1,3 @@
-#include "instruments/classic/codec.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"

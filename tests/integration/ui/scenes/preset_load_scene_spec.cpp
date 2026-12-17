@@ -8,7 +8,6 @@
 #include "definitions_cxx.hpp"
 #include "support/fake_song_ports.h"
 #include "support/preset_card.h"
-#include "support/song_fixture.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
@@ -17,7 +16,6 @@
 #include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
 #include "gui/ui/shell_host/shell_host.h"

@@ -27,10 +27,8 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "support/differential/differential.h"
-#include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
-#include "support/real_services.h"
 #include "support/session_rig.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
@@ -44,9 +42,7 @@
 
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -72,11 +68,8 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/overlay/param_popup_scene.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/shell/input_lowering.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -86,7 +79,6 @@
 #include <cstdint>
 #include <format>
 #include <iterator>
-#include <memory>
 #include <optional>
 #include <span>
 #include <string>

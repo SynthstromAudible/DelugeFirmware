@@ -10,23 +10,19 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "matrix_cases.h"
 #include "modulation/params/param.h"
 #include "param_regions.h"
 #include "patch_cases.h"
 
 #include "raw_matrix.h"
 #include "reference_patcher.h"
-#include "synth/matrix/compiler.h"
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 #include "synth/modulation/cable.h"
 

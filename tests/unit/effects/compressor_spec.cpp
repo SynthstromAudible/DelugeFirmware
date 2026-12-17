@@ -4,8 +4,6 @@
 #include "effects/state.h"
 #include "support/printers/compressor_knobs_printer.h"
 
-#include <cstdint>
-
 #include <cppspec.hpp>
 
 using namespace deluge::effects;

@@ -65,7 +65,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
-#include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "ui/shell/profile.h"
@@ -74,16 +73,12 @@
 #include "ui/shell/shell.h"
 #include "ui/views/waveform/view.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/sample/sample.h"
-#include "model/song/song.h"
 #include "storage/cluster/cluster.h"
 
 #include "support/browser_scene_fixtures.h"

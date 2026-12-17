@@ -32,7 +32,6 @@
 #include <string>
 #include <tuple>
 #include <variant>
-#include <vector>
 
 #include "dsp/fixed/sample_read/stage.h"
 #include "read_head_chunks.h"

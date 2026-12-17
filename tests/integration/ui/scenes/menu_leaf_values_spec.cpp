@@ -78,7 +78,6 @@
 #include "processing/engines/cv_engine.h"
 #include "storage/flash_storage.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 
 #include "support/fake_ports.h"
 #include "support/song_fixture.h"

@@ -28,14 +28,12 @@
 #include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
 #include "project/setting_group.h"
-#include "support/menu_engine.h"
 #include "support/oracle_table.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <optional>
 #include <set>
 #include <span>
 #include <string>

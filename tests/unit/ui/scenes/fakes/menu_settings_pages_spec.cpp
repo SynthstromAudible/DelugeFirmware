@@ -2,12 +2,10 @@
 /// @brief The menu's last custom items drawn through present members (`menu/nodes/{actions,context_menu_items,sample,
 ///        edit_name,sound_osc,scales}.cpp`): each presents what its page shows, from its state and context alone.
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "project/setting_group.h"
 #include "support/scale_presets.h"
 #include "ui/gfx/oled/icon.h"
-#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/actions.h"
@@ -21,7 +19,6 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 
-#include "music/scales.h"
 #include "project/track_kind.h"
 #include "ui/gfx/oled/icons.h"
 

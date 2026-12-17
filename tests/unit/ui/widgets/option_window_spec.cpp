@@ -1,6 +1,5 @@
 #include "support/frames.h"
 #include "ui/gfx/oled/canvas.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"

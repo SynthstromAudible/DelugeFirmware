@@ -12,7 +12,6 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
@@ -34,7 +33,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

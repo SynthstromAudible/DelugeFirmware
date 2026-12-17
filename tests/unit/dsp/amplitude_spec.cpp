@@ -29,7 +29,6 @@
 #include "dsp/core/mono.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "raw_words.h"
-#include <arm_neon.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>

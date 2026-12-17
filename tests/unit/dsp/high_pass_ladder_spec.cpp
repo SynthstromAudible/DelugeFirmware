@@ -31,13 +31,11 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo.h"
-#include "dsp/fixed/shaping/tanh.h" // kTanhCentre
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
 #include "kernel_filters.h"
 #include "raw_words.h"
 #include "reference_filters.h"
-#include "util/synth_noise.h"
 
 #include <array>
 #include <cstddef>

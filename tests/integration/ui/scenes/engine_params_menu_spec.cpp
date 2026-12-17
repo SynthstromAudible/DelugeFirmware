@@ -8,7 +8,6 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "ui/scenes/menu/nodes/sound_root.h"
 

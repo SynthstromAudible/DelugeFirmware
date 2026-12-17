@@ -3,7 +3,6 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/plugin.h"
-#include "effects/settings.h"
 #include "effects/state.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/settings.h"
@@ -32,7 +31,6 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace classic = deluge::instruments::classic;

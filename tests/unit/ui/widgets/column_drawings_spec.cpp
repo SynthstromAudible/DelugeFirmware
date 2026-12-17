@@ -3,7 +3,6 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/frame.h"

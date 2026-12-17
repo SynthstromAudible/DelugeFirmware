@@ -19,12 +19,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/slice_core.h"
 
-#include "mock_display.h"
 #include "mock_slicer_env.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

@@ -15,7 +15,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
 
-#include "gui/l10n/l10n.h"
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
 #include "ui/scenes/services/waveform_paint.h"
@@ -32,7 +31,6 @@
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/shortcut_blink.h"
-#include "unit/ui/widgets/support/frames.h"
 
 #include "fakes.h"
 #include "support/mocks/fake_surfaces.h"

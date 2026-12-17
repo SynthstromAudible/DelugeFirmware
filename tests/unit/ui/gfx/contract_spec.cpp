@@ -15,7 +15,6 @@
 #include "ui/gfx/oled/canvas.h"
 #include <cassert>
 #include <cstdint>
-#include <cstdlib>
 #include <span>
 #include <vector>
 

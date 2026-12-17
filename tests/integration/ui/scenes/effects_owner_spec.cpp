@@ -44,7 +44,6 @@
 #include "support/printers/effect_states_printer.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

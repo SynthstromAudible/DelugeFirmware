@@ -1,5 +1,4 @@
 #include "hid/display/oled_canvas/canvas.h" // the old class, for parity
-#include "support/pbm.h"
 #include "ui/gfx/oled/canvas.h"
 
 #include "ui/gfx/oled/geometry.h"

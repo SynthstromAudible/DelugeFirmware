@@ -59,15 +59,12 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/browser/browser_kind.h"
-#include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/groups.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
@@ -87,9 +84,7 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -116,11 +111,9 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 
-#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
 #include "support/fake_ports.h"
-#include "support/menu_engine.h"
 #include "support/oracle_files.h"
 #include "support/recorder_scene_fixtures.h"
 #include "support/root_input.h"
@@ -129,11 +122,9 @@
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project
 // headers this drags in.
-#include "support/card_access.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "instruments/classic/state_access.h"

@@ -26,7 +26,6 @@
 #include "ui/controls/sink.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -55,7 +54,6 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
@@ -111,7 +109,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

@@ -1,5 +1,5 @@
 #include "ui/views/oled/slicer_count.h"
-#include "unit/ui/views/oled/support/fixtures.h"
+#include "unit/ui/views/oled/support/fixtures.h" // IWYU pragma: keep — host: no namespace named 'test' in namespace 'deluge::ui::views::oled'; did you mean simply 'test'?
 
 #include "unit/ui/widgets/support/frames.h"
 

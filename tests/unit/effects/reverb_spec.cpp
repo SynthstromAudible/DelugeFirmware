@@ -22,7 +22,6 @@
 #include "dsp/fixed/dynamics/duck_gain.h"
 #include "effects/reverb.h"
 
-#include "dsp/core/stereo_sample.h"
 #include "effects/sidechain.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -35,7 +34,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

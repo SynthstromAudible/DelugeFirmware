@@ -9,7 +9,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/song/song.h"
 
-#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>

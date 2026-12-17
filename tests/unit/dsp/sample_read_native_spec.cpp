@@ -20,7 +20,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/sample_read/native_quads.h"
 
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/read_head.h"

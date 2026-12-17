@@ -1,7 +1,6 @@
 // clang-format off
 #include "board_controls.hpp"
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "host/chains/pages.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"

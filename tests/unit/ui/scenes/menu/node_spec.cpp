@@ -1,6 +1,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
-#include "modulation/params/param.h"
+#include "modulation/params/param.h" // IWYU pragma: keep — host: no member named 'modulation' in namespace 'deluge'
 #include "plugin/types/param.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -9,7 +9,6 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h"
 
 #include "support/matchers/address_of.h"
 

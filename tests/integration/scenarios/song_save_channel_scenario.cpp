@@ -52,7 +52,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "libdeluge/clock.h"
 #include "libdeluge/file_bytes.h"

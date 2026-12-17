@@ -37,7 +37,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <random>
-#include <span>
 #include <type_traits>
 #include <vector>
 

@@ -2,7 +2,6 @@
 #include "gui/l10n/strings.h"
 #include "ui/scenes/profile.h"
 
-#include "gui/l10n/l10n.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"

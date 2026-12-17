@@ -6,12 +6,10 @@
 #include "gui/ui/menu_view_of.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "instruments/classic/settings.h"
 #include "model/edits/setting_edit.h"

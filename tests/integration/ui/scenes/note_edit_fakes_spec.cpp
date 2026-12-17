@@ -7,12 +7,9 @@
 
 #include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
-#include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_edits.h"
-#include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/services/follow.h"
 
 #include "support/note_edit_fakes.h"

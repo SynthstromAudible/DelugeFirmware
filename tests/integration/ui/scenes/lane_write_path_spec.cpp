@@ -7,7 +7,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
-#include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "support/song_fixture.h"
 

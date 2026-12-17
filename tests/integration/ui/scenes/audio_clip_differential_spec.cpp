@@ -22,7 +22,6 @@
 #include "hid/matrix/matrix_driver.h"
 #include "processing/engines/audio_engine.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

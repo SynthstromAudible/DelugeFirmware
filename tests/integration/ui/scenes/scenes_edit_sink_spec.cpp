@@ -34,11 +34,9 @@
 
 #include "effects/settings.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
-#include "instruments/classic/sound_state.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -49,15 +47,11 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/audio/audio_file_holder.h"
-#include "storage/multi_range/multi_range.h"
 
 #include "support/menu_engine.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/song_fixture.h"
-
-#include "support/record_state.h"
 
 #include "support/menu_context.h"
 

@@ -25,7 +25,6 @@
 #include "dsp/float/osc/u32_pack.h"
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>

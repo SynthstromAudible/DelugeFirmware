@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: unknown type name 'amespace'
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

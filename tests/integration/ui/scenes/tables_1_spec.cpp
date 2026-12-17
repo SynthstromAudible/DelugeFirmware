@@ -46,7 +46,6 @@
 #include "ui/scenes/menu/validate.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/view_state.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -56,18 +55,14 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
-#include "storage/flash_storage.h"
 #include "ui/gfx/oled/glyphs.h"
 
-#include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 
-#include "support/known_differences.h"
 #include "support/main_numbering.h"
 #include "support/menu_engine.h"
 #include "support/oracle_table.h"
@@ -80,7 +75,6 @@
 
 #include "support/matchers/address_of.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

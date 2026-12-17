@@ -12,7 +12,6 @@
 #include "io/file.hpp"
 #include "mock_file_io.h"
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>

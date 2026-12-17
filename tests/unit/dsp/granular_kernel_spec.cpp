@@ -27,7 +27,6 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/granular/granular_kernel.h"
-#include "dsp/fixed/noise/cong.h"
 #include "granular_ring.h"
 #include "granular_workloads.h"
 #include "raw_frame.h"

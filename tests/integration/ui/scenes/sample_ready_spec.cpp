@@ -15,7 +15,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/edits/setting_edit.h"

@@ -68,7 +68,6 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
-#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kParamPopupSceneKind;

@@ -5,8 +5,6 @@
 // call through.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 
 namespace deluge::test {
 /// The error most recently passed to `display->displayError()`, or Error::NONE. Specs reset it themselves.

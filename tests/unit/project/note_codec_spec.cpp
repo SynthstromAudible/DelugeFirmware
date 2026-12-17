@@ -2,7 +2,6 @@
 #include "project/iterance.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
-#include "project/timeline_limits.h"
 #include "serialization/firmware_version.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"

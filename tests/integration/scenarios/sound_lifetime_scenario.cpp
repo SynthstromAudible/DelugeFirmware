@@ -34,10 +34,7 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "libdeluge/app.h"
 #include "libdeluge/types.h"
-#include "memory/fast_allocator.h"
-#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"

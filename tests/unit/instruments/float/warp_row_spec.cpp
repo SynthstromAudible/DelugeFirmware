@@ -9,7 +9,6 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/types/mod_space.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
@@ -18,7 +17,6 @@
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 
 #include <algorithm>
@@ -37,7 +35,7 @@
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
 #include <cppspec.hpp>
 
 namespace {

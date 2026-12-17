@@ -23,10 +23,6 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_set.h"
-#include "processing/sound/sound.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 
 #include "support/song_fixture.h"
 

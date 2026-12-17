@@ -33,7 +33,6 @@
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/noise/noise.h"
-#include "dsp/fixed/shaping/tanh.h"
 #include "raw_words.h"
 
 #include "raw_frame.h"
@@ -42,7 +41,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <limits>
 #include <span>
 #include <type_traits>

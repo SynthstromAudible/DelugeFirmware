@@ -37,7 +37,6 @@
 #include "scenarios/support/usb_midi_capture.h"
 
 #include "io/file.hpp"
-#include "io/midi/midi_device.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/file_directory.h"
 #include "storage/byte_channel.h"

@@ -2,7 +2,6 @@
 // SavingPresetRebasesClipsWithoutChangingScalarOrCurve, SavingAPresetWhichReplacesARouteFitsAFullClip,
 // SavingAPresetWhoseRouteAFullClipLacksIsTooManyPatchCables).
 
-#include "model_hooks_for_tests.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"

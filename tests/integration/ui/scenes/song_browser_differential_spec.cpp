@@ -22,7 +22,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_browser_seams.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/song/song.h"

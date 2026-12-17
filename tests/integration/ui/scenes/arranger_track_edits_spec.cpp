@@ -5,7 +5,6 @@
 ///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
 ///        `tests/fixtures/card-preset-load.card`.
 
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/load/instrument_load.h"

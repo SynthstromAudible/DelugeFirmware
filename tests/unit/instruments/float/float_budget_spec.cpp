@@ -5,7 +5,6 @@
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "plugin/clap/ext/budget.h"
 
 #include "plugin/events.h"
 #include "plugin/types/cull_kind.h"

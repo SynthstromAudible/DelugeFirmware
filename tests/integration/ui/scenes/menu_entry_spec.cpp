@@ -32,7 +32,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "hid/display/display.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -58,7 +57,6 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
-#include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -105,7 +103,6 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -115,7 +112,6 @@
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "io/midi/learned_midi.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -134,7 +130,7 @@
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
-#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — host-app: member access into incomplete type 'deluge::ui::scenes::keyboard::KeyboardScene'
 
 #include "support/card_access.h"
 #include "support/feature_setting.h"
@@ -145,11 +141,8 @@
 
 #include "support/record_state.h"
 
-#include <algorithm>
-#include <array>
 #include <cstdint>
 #include <cstring>
-#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -159,7 +152,7 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 /// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads

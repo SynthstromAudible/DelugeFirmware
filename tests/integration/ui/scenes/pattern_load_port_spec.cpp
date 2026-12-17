@@ -25,7 +25,6 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

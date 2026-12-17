@@ -8,8 +8,6 @@
 #include <stdlib.h>
 #include <string>
 #include <string_view>
-#include <sys/wait.h>
-#include <unistd.h>
 #include <vector>
 
 #include "cppspec.hpp"

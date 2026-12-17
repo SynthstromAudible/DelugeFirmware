@@ -1,7 +1,6 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/note_grid.h"
-#include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/rows.h"
 #include "unit/ui/widgets/support/frames.h"

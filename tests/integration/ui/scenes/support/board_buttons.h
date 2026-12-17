@@ -5,7 +5,6 @@
 
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 
 #include <cstddef>
 #include <cstdint>

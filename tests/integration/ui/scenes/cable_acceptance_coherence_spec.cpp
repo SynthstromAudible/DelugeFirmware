@@ -24,7 +24,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
@@ -40,9 +39,6 @@
 
 #include "support/song_fixture.h"
 
-#include "support/record_state.h"
-
-#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <optional>

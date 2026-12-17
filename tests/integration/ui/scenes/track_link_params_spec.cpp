@@ -20,8 +20,6 @@
 #include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
@@ -48,7 +46,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

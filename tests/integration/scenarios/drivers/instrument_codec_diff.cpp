@@ -30,9 +30,7 @@
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/codec.h"
-#include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
-#include "instruments/classic/state_access.h"
 #include "memory/general_memory_allocator.h"
 #include "model/drum/drum.h"
 #include "model/fx/chain_params.h"
@@ -47,7 +45,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
-#include "serialization/release_version.h"
 #include "serialization/tree.h"
 #include "serialization/write_json.h"
 #include "storage/document_format.h"

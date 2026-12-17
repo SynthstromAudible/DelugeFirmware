@@ -1,4 +1,3 @@
-#include "hid/encoder_acceleration.h"
 #include "hid/encoders.h"
 
 #include <array>

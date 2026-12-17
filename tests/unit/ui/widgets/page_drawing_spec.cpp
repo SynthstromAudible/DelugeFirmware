@@ -1,5 +1,4 @@
 #include "support/frames.h"
-#include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/page_drawing.h"

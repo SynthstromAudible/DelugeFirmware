@@ -27,7 +27,6 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 #include "dsp/core/types.h"
-#include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/envelope.h"
 
 #include <algorithm>
@@ -47,7 +46,7 @@
 #include <random>
 #include <span>
 
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

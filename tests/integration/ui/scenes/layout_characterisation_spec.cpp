@@ -35,7 +35,6 @@
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/naming.h"
 #include "model/clip/instrument_clip.h"
@@ -88,7 +87,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.

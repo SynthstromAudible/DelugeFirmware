@@ -3,7 +3,6 @@
 ///        an FX column's, from literal structs, on both panels.
 
 #include "ui/views/oled/performance.h"
-#include "unit/ui/views/oled/support/fixtures.h"
 
 #include "unit/ui/widgets/support/frames.h"
 

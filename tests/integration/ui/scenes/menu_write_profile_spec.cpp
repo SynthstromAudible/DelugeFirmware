@@ -9,12 +9,10 @@
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/instrument/kit.h"

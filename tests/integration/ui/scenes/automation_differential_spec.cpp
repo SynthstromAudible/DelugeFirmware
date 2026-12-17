@@ -51,7 +51,6 @@
 #include "io/midi/midi_device_manager.h"
 #include "model/clip/clip_writes.h"
 #include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
@@ -69,9 +68,7 @@
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
-#include "project/owner_plugin.h"
 #include "project/param_node.h"
-#include "project/song.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
@@ -88,7 +85,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <fstream>
 #include <iterator>
 #include <optional>
 #include <string>

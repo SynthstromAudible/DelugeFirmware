@@ -5,7 +5,6 @@
 ///        arranger's status pad left (before it called the host), and the pad's own gesture on the arranger is pinned
 ///        by the arranger's frozen frames (`arranger_differential_spec`).
 
-#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"

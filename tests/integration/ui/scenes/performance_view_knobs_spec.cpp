@@ -7,7 +7,6 @@
 #include "effects/state.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -17,7 +16,6 @@
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
-#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
@@ -34,7 +32,6 @@
 #include <string>
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace {
 

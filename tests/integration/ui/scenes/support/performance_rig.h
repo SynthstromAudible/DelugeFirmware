@@ -43,7 +43,6 @@
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -52,7 +51,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -66,7 +64,6 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "project/owner_plugin.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"

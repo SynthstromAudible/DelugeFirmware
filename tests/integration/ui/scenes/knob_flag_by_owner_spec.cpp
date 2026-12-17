@@ -3,7 +3,6 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "model/clip/instrument_clip.h"
-#include "model/drum/drum.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"

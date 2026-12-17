@@ -2,10 +2,8 @@
 // value, record and runtime alike, and its slot still decodes to its typed state.
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/settings.h"
-#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_kit_setting.h"
@@ -13,14 +11,11 @@
 #include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
-#include "plugin/types/setting.h"
 #include "processing/sound/sound_drum.h"
 #include "serialization/value.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 
 #include "support/song_fixture.h"
-
-#include "support/record_state.h"
 
 #include <cstdint>
 #include <string>
@@ -28,7 +23,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

@@ -9,7 +9,6 @@
 #include "support/popup_capture.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
