@@ -127,6 +127,26 @@ PLACE_SDRAM_TEXT bool ParamCollection::holdRegionValue(ModelStackWithAutoParam* 
 	return findParamAgain(modelStack);
 }
 
+bool ParamCollection::setStepValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t width, int32_t value,
+                                   int32_t loopLength) {
+	// The nodes either side of the step, if they ramp, would ramp to the step's new value: they're written again at
+	// their values with their interpolation, so only the step changes.
+	const RegionInterpolation around{.before = modelStack->autoParam->isNodeInterpolatedBeside(pos, true),
+	                                 .after = modelStack->autoParam->isNodeInterpolatedBeside(pos, false)};
+	// Each keeps the whole of its value, which may lie past the parameter's range.
+	const int32_t left = static_cast<int32_t>(pos) - kParamNodeWidth;
+	if (left >= 0 && !holdRegionValue(modelStack, left, kParamNodeWidth, around)) {
+		return false;
+	}
+	const int32_t right = static_cast<int32_t>(pos) + kParamNodeWidth;
+	if (right < loopLength && !holdRegionValue(modelStack, right, kParamNodeWidth, around)) {
+		return false;
+	}
+	// A whole-loop write of zero deletes a route, so nothing after this may assume it's still there.
+	setRegionValue(modelStack, pos, width, value);
+	return true;
+}
+
 int32_t ParamCollection::getValueForControl(ModelStackWithParamId const* modelStack) {
 	return getValueForControl(modelStack->paramId, modelStack);
 }
@@ -207,12 +227,8 @@ PLACE_SDRAM_TEXT bool ParamCollection::setValueFromControl(int32_t value, ModelS
 	if (layer == ControlLayer::CLIP && !absolute && clip != nullptr && value == clip->getValue()) {
 		return true;
 	}
-	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
-	if (param_stack->autoParam == nullptr) {
-		// A route the edit would create needs a free cable slot, and anything it creates memory.
-		bool full = getParamKind() == Kind::PATCH_CABLE
-		            && static_cast<PatchCableSet*>(this)->numPatchCables >= kMaxNumPatchCables;
-		display->displayError(full ? Error::TOO_MANY_PATCH_CABLES : Error::INSUFFICIENT_RAM);
+	auto* param_stack = autoParamToWrite(modelStack);
+	if (param_stack == nullptr) {
 		return false;
 	}
 	// A route or MIDI CC the edit has just created has its clip value now, which its undo record keeps with the
@@ -238,6 +254,35 @@ PLACE_SDRAM_TEXT bool ParamCollection::setValueFromControl(int32_t value, ModelS
 	}
 	notifyParamModifiedInSomeWay(param_stack, old_value, false, automated, automated);
 	return true;
+}
+
+PLACE_SDRAM_TEXT bool ParamCollection::setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack,
+                                                          uint32_t pos, uint32_t width) {
+	auto* param_stack = autoParamToWrite(modelStack);
+	if (param_stack == nullptr) {
+		return false;
+	}
+	// A pad held on a row longer than its clip can be past the end of the clip's automation, which has no step there,
+	// or its step run past it.
+	const int32_t loop_length = param_stack->getLoopLength();
+	if (pos >= static_cast<uint32_t>(loop_length) || width == 0) {
+		return true;
+	}
+	setStepValue(param_stack, pos, std::min(width, static_cast<uint32_t>(loop_length) - pos), value, loop_length);
+	return true;
+}
+
+ModelStackWithAutoParam* ParamCollection::autoParamToWrite(ModelStackWithParamId const* modelStack) {
+	using namespace deluge::modulation::params;
+	auto* param_stack = getAutoParamFromId(modelStack->addAutoParam(nullptr), true);
+	if (param_stack->autoParam == nullptr) {
+		// A route the edit would create needs a free cable slot, and anything it creates memory.
+		bool full = getParamKind() == Kind::PATCH_CABLE
+		            && static_cast<PatchCableSet*>(this)->numPatchCables >= kMaxNumPatchCables;
+		display->displayError(full ? Error::TOO_MANY_PATCH_CABLES : Error::INSUFFICIENT_RAM);
+		return nullptr;
+	}
+	return param_stack;
 }
 
 void ParamCollection::notifyParamModifiedInSomeWay(ModelStackWithAutoParam const* modelStack, int32_t oldValue,

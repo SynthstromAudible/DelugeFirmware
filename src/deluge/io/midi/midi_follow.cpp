@@ -1111,8 +1111,8 @@ void MidiFollow::handleReceivedCC(MIDICable& cable, ModelStackWithTimelineCounte
 				instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 			}
 			else if (isStepEditing) {
-				modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-				                                                          modLength);
+				modelStackWithParam->paramCollection->setStepFromControl(
+				    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength));
 			}
 			else {
 				modelStackWithParam->paramCollection->setValueFromFollow(newValue, modelStackWithParam);
