@@ -142,6 +142,9 @@ void Browser::emptyFileItems() {
 	AudioEngine::logAction("emptyFileItems 2");
 
 	fileItems.empty();
+	// Nothing is left to select. A stale index would point past the end of the now-empty array, and
+	// getCurrentFileItem() has no bounds check.
+	fileIndexSelected = -1;
 
 	AudioEngine::logAction("emptyFileItems 3");
 }
@@ -1206,6 +1209,11 @@ doSearch:
 		if (!doneNewRead) {
 doNewRead:
 			doneNewRead = true;
+			// The re-read replaces fileItems, so remember which file was selected and find it again afterwards
+			String selectedBeforeRead;
+			if (fileIndexSelected >= 0 && fileIndexSelected < fileItems.getNumElements()) {
+				selectedBeforeRead.set(getCurrentFileItem()->displayName);
+			}
 			error = readFileItemsFromFolderAndMemory(
 			    currentSong, outputTypeToLoad, filePrefix, searchString.get(), NULL, true, Availability::ANY,
 			    CATALOG_SEARCH_BOTH); // This could probably actually be made to work with searching left only...
@@ -1214,6 +1222,13 @@ gotErrorAfterAllocating:
 				emptyFileItems();
 				goto gotError;
 				// TODO - need to close UI or something?
+			}
+			if (!selectedBeforeRead.isEmpty()) {
+				bool foundExact;
+				int32_t selectedIndex = fileItems.search(selectedBeforeRead.get(), &foundExact);
+				if (foundExact) {
+					fileIndexSelected = selectedIndex;
+				}
 			}
 			goto doSearch;
 		}

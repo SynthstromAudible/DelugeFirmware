@@ -126,6 +126,9 @@ public:
 	/// \return \c nullptr if the view is not a TimelineView, otherwise \c this cast to a TimelineView
 	virtual TimelineView* toTimelineView() { return nullptr; }
 
+	/// Whether this UI is a Browser, which keeps its folder listing in Browser's shared static state
+	virtual bool isBrowser() { return false; }
+
 	virtual void scrollFinished() {}
 	virtual bool pcReceivedForMidiLearn(MIDICable& fromCable, int32_t channel, int32_t program) { return false; }
 
@@ -193,6 +196,8 @@ void changeRootUI(UI* newUI);
 bool changeUISideways(UI* newUI);
 bool changeUIAtLevel(UI* newUI, int32_t level);
 bool isUIOpen(UI* ui);
+/// Whether any Browser is anywhere in the UI stack, so Browser's shared file list belongs to it
+bool isAnyBrowserOpen();
 void setRootUILowLevel(UI* newUI);
 void swapOutRootUILowLevel(UI* newUI);
 void nullifyUIs();
