@@ -2892,29 +2892,21 @@ bool Session::willClipContinuePlayingAtEnd(ModelStackWithTimelineCounter const* 
 	}
 	// keep playing just after its Clip has stopped, and we don't wanna think it needs to loop
 
-	// Note: this isn't quite perfect - it doesn’t know if Clip will cut out due to another one launching. But the ill
-	// effects of this are pretty minor.
-	// todo: fix this for LAST iteration
-	bool willLoop =
-	    !launchEventAtSwungTickCount             // If no launch event scheduled, obviously it'll loop
-	    || numRepeatsTilLaunch > 1               // If the launch event is gonna just trigger another repeat, it'll loop
-	    || clip->armState != ArmState::ON_NORMAL // If not armed, or armed to solo, it'll loop (except see above)
-	    || (clip->soloingInSessionMode
-	        && clip->activeIfNoSolo); // We know from the previous test that clip is armed. If it's soloing, that means
-	                                  // it's armed to stop soloing. And if it is activeIfNoSolo, that means it'll keep
-	                                  // playing, if we assume *all* clips are going to stop soloing (a false positive
-	                                  // here doesn't matter too much)
-
-	// Ok, that's most of our tests done. If one of them gave a true, we can get out now.
-	if (willLoop) {
+	// No launch event scheduled, or it's only going to trigger another repeat: it'll loop
+	if (!launchEventAtSwungTickCount || numRepeatsTilLaunch > 1) {
 		return true;
 	}
 
-	// Otherwise, one final test, which needed a bit of pre-logic.
+	// Launch event after the loop point: it'll loop first
 	int32_t ticksTilReachLoopPoint =
 	    clip->currentlyPlayingReversed ? clip->lastProcessedPos : (clip->loopLength - clip->lastProcessedPos);
-	return (launchEventAtSwungTickCount - playbackHandler.lastSwungTickActioned
-	        > ticksTilReachLoopPoint); // If launch event is after loop-point, it'll loop.
+	if (launchEventAtSwungTickCount - playbackHandler.lastSwungTickActioned > ticksTilReachLoopPoint) {
+		return true;
+	}
+
+	// The launch event comes at or before the loop point. It loops only if it's still playing after it - whether
+	// it was armed to stop, another Clip takes its Output, or a solo silences it (needed for LAST iterance, #5437).
+	return willClipBeActiveAfterLaunch(clip);
 }
 
 // TODO: should this now actually check that it's not pingponging?
