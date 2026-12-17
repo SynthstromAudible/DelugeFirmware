@@ -180,7 +180,7 @@ fn emit_staleness_hash(app_objs_dir: &Path, hash: &str, prev: Option<&str>, stam
 /// call each other. The host tree's layout differs from the device tree's: the legacy DSP library
 /// sits under `app/`, and the DSP library's archives under `dsp/`.
 fn link_closure(build_dir: &Path, archive: &Path) {
-    const DEPS: [(&str, &str); 29] = [
+    const DEPS: [(&str, &str); 31] = [
         ("printf", "libeyalroz_printf.a"),
         ("dsp", "libdeluge-dsp-fixed.a"),
         ("dsp", "libdeluge-dsp-float.a"),
@@ -211,6 +211,9 @@ fn link_closure(build_dir: &Path, archive: &Path) {
         ("scenes_spec", "libdeluge_ui_scenes_spec.a"),
         // tests/integration/ui/scenes adds the fakes (guarded) first, so their binary dir is under scenes_spec.
         ("scenes_spec/scenes_fakes", "libdeluge_ui_scenes_fakes.a"),
+        // The scenes' specs enter through deluge_spec_main and run on CppSpec's compiled library.
+        ("scenes_spec", "libdeluge_spec_main.a"),
+        ("_deps/cppspec-build", "libc++spec.a"),
     ];
     println!("cargo:rustc-link-arg=-Wl,--start-group");
     println!("cargo:rustc-link-arg={}", archive.display());
