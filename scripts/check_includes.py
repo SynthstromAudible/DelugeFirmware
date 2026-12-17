@@ -155,7 +155,13 @@ def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
     path = REPO / build.database
     if not build.configure:
         return path if path.exists() else None
-    env = {**COMPILER_DEFAULTS, **os.environ}
+    # Without git's own variables: inside a commit hook GIT_INDEX_FILE and the rest point the dependencies' checkouts
+    # at this repository's index, and their updates fail.
+    env = {
+        key: value
+        for key, value in {**COMPILER_DEFAULTS, **os.environ}.items()
+        if not key.startswith("GIT_")
+    }
     # Its output (dependencies' deprecation warnings, on every run) is shown only when configuring fails.
     result = subprocess.run(
         list(build.configure),

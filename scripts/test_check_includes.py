@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import shutil
 import tempfile
 import unittest
@@ -798,6 +799,21 @@ class Databases(unittest.TestCase):
             with mock.patch.object(ci, "REPO", root), contextlib.redirect_stderr(err):
                 self.assertIsNone(ci.ensure_database(build))
             self.assertIn("broken", err.getvalue())
+
+    def test_a_configure_does_not_see_gits_hook_variables(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            build = sc.BuildConfig(
+                "host",
+                "db.json",
+                "Debug",
+                ("sh", "-c", 'test -z "$GIT_INDEX_FILE" && echo "[]" > db.json'),
+            )
+            with (
+                mock.patch.object(ci, "REPO", root),
+                mock.patch.dict(os.environ, {"GIT_INDEX_FILE": "/elsewhere/index"}),
+            ):
+                self.assertEqual(ci.ensure_database(build), root / "db.json")
 
     def test_a_tree_without_a_configure_step_needs_its_database(self):
         with tempfile.TemporaryDirectory() as d:
