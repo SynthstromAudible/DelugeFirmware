@@ -442,6 +442,64 @@ describe physical(
 	        });
 
 	    it(
+	        "lets a drum's upper modes die away far sooner than its fundamental", _ {
+		        // A mode's decay per sample is −log r, and minus_a2 = −r²
+		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
+		        for (const float structure : {0.f, 1.f}) {
+			        const engine::ModalCoeffs coeffs =
+			            engine::modal_coeffs<false>(Resonator::DRUM, increment, 0.5f, structure, 0.f, 0.f);
+			        std::array<float, 8> minus_r2{};
+			        Argon<float> low = coeffs.minus_a2[0];
+			        Argon<float> high = coeffs.minus_a2[1];
+			        low.StoreTo(&minus_r2[0]);
+			        high.StoreTo(&minus_r2[4]);
+			        const double fundamental = -std::log(-static_cast<double>(minus_r2[0]));
+			        const double top = -std::log(-static_cast<double>(minus_r2[7]));
+			        expect(top / fundamental).to_be_greater_than(5.);
+		        }
+	        });
+
+	    it(
+	        "strikes its modes at about the level of its exciter, as the string is", _ {
+		        // A gain small enough that nothing clips: a full-scale waveform at it would peak at it
+		        constexpr float gain = 0x1p22f;
+		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        for (const Exciter exciter : {Exciter::PLUCK, Exciter::STRIKE, Exciter::NOISE}) {
+				        for (const double hz : {110., 440.}) {
+					        Voice voice{exciter, family, hz, 0.5f, 0.f};
+					        const double loudest = peak(voice.render(44100, 128, gain)) / (gain * 0x1p-31);
+					        expect(loudest).to_be_between(0.02, 3.);
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "works out the same mode weights when only they're redone as when everything is", _ {
+		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
+		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
+			        for (const float position : {0.f, 0.3f}) {
+				        const engine::ModalCoeffs all =
+				            engine::modal_coeffs<true>(family, increment, 0.5f, 0.5f, position, 4.f);
+				        const std::array<Argon<float>, 2> weights =
+				            engine::modal_internal::modal_input_coeffs(family, increment, 0.5f, position, 4.f);
+				        for (size_t h = 0; h < 2; h++) {
+					        std::array<float, 4> expected{};
+					        std::array<float, 4> got{};
+					        Argon<float> a = all.b[h];
+					        Argon<float> b = weights[h];
+					        a.StoreTo(expected.data());
+					        b.StoreTo(got.data());
+					        for (size_t i = 0; i < 4; i++) {
+						        expect(static_cast<double>(got[i]))
+						            .to_be_between(expected[i] - 1e-7, expected[i] + 1e-7);
+					        }
+				        }
+			        }
+		        }
+	        });
+
+	    it(
 	        "keeps its modes stable and in range at the ends of every param", _ {
 		        bool sane = true;
 		        for (const double hz : {20., 440., 8000., 20000.}) {
