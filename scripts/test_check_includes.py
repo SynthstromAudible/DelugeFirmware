@@ -403,13 +403,37 @@ class RealEngine(unittest.TestCase):
                     str(root / "src" / "a.cpp"),
                 ],
             }
-            good = b'#include "b.h"\nint f(B b) { return b.x; }\n'
-            bad = b"struct B;\nint f(B& b) { return b.x; }\n"
+            good = b'#include "b.h"\nstatic int f(B b) { return b.x; }\n'
+            bad = b"struct B;\nstatic int f(B& b) { return b.x; }\n"
             self.assertEqual(en.syntax_errors(root, "src/a.cpp", e, "c++", good), ())
             errors = en.syntax_errors(root, "src/a.cpp", e, "c++", bad)
             self.assertEqual(len(errors), 1)
             self.assertIn("incomplete type", errors[0])
             self.assertEqual(sorted(p.name for p in root.rglob("*.d")), [])
+
+    def test_syntax_errors_needs_the_declaration_a_definition_implements(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            (root / "src" / "api.h").write_text('extern "C" int api_entry(void);\n')
+            e = {
+                "directory": d,
+                "file": str(root / "src" / "a.cpp"),
+                "arguments": [
+                    "clang++",
+                    "-std=c++23",
+                    "-c",
+                    str(root / "src" / "a.cpp"),
+                ],
+            }
+            declared = b'#include "api.h"\nint api_entry(void) { return 0; }\n'
+            undeclared = b"int api_entry(void) { return 0; }\n"
+            self.assertEqual(
+                en.syntax_errors(root, "src/a.cpp", e, "c++", declared), ()
+            )
+            self.assertEqual(
+                len(en.syntax_errors(root, "src/a.cpp", e, "c++", undeclared)), 1
+            )
 
     def test_resolves_a_standard_header_and_refuses_a_missing_one(self):
         e = {
@@ -588,6 +612,18 @@ class Settling(unittest.TestCase):
             b"#include \"b.h\" // IWYU pragma: keep \xe2\x80\x94 device: incomplete type 'B' named in nested name "
             b"specifier\n\nint x;\n",
         )
+        self.assertEqual([r.line for r, _ in kept], ['#include "b.h"'])
+
+    def test_an_error_the_original_had_does_not_count_but_a_new_one_does(self):
+        def errors(text: bytes) -> dict[str, tuple[str, ...]]:
+            old = ("x.cpp:9:1: error: no previous prototype for function 'g'",)
+            return {
+                "device": old
+                if b'"b.h"' in text
+                else (*old, "x.cpp:5:1: error: unknown type name 'B'")
+            }
+
+        _, kept = ed.settle(self.ORIGINAL, (self.A, self.B, self.C), (), errors)
         self.assertEqual([r.line for r, _ in kept], ['#include "b.h"'])
 
     def test_a_config_that_failed_before_does_not_count(self):

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -56,10 +57,13 @@ DIAGNOSTIC = re.compile(r"^.*?:\d+:\d+: (?:fatal )?error: (.*?)(?: \[[\w.-]+\])?
 REASON_LIMIT = 110
 
 
-def _reason(config: str, error: str) -> str:
+def _message(error: str) -> str:
     match = DIAGNOSTIC.match(error)
-    message = (match.group(1) if match else error).strip()
-    reason = f"{config}: {message}"
+    return (match.group(1) if match else error).strip()
+
+
+def _reason(config: str, error: str) -> str:
+    reason = f"{config}: {_message(error)}"
     return reason if len(reason) <= REASON_LIMIT else reason[: REASON_LIMIT - 1] + "…"
 
 
@@ -71,23 +75,27 @@ def settle(
 ) -> tuple[bytes, list[tuple[Removal, str]]]:
     """@p original with @p remove and @p insert applied, except the removals it does not compile without: include-cleaner
     misses some uses (an enumerator of an opaquely declared enum, a conversion to a forward-declared base), and the
-    compiler does not. @p errors_of gives a text's errors under each config that judges the file; a config whose errors
-    @p original already had does not count. Each removal is tried in turn on top of the ones that held; one that breaks a
+    compiler does not. @p errors_of gives a text's errors under each config that judges the file; an error @p original
+    already had does not count. Each removal is tried in turn on top of the ones that held; one that breaks a
     config stays, marked keep with the error it caused. Returns the text and the removals kept, with their reasons."""
     out = apply(original, remove, insert)
     if not remove:
         return out, []
-    before = errors_of(original)
+    before = {
+        config: Counter(map(_message, errors))
+        for config, errors in errors_of(original).items()
+    }
 
     def broken(text: bytes) -> tuple[str, str] | None:
-        return next(
-            (
-                (config, errors[0])
-                for config, errors in errors_of(text).items()
-                if errors and not before.get(config)
-            ),
-            None,
-        )
+        """A config's first error that @p original did not have (by message: removals shift the lines)."""
+        for config, errors in errors_of(text).items():
+            old = Counter(before.get(config, Counter()))
+            for error in errors:
+                if old[_message(error)]:
+                    old[_message(error)] -= 1
+                else:
+                    return config, error
+        return None
 
     if broken(out) is None:
         return out, []

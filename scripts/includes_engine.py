@@ -201,6 +201,10 @@ def resolves(entry: dict, including: Path, header: str, language: str) -> bool:
     )
 
 
+# A definition with no declaration before it: the header that declares it (giving it C linkage, say) was removed.
+# (clang's -Wmissing-prototypes covers C++ as well as C).
+DECLARATION_NEEDED = "-Werror=missing-prototypes"
+
 # Flags that would write a dependency file beside the build's own.
 DEPENDENCY_FLAGS = frozenset({"-MD", "-MMD"})
 
@@ -208,7 +212,8 @@ DEPENDENCY_FLAGS = frozenset({"-MD", "-MMD"})
 def syntax_errors(
     repo: Path, rel_path: str, entry: dict, language: str, text: bytes
 ) -> tuple[str, ...]:
-    """The errors of @p text compiled, syntax only, as @p rel_path under @p entry's flags (a header standalone)."""
+    """The errors of @p text compiled, syntax only, as @p rel_path under @p entry's flags (a header standalone), with a
+    definition that no declaration precedes counted as one."""
     flags = [
         f
         for f in for_language(compile_args(entry), language)
@@ -220,6 +225,7 @@ def syntax_errors(
             _compiler(entry),
             *flags,
             "-fsyntax-only",
+            DECLARATION_NEEDED,
             "-x",
             kind,
             "-iquote",
