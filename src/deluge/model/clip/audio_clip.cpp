@@ -57,8 +57,7 @@
 #include "synth/sources/sample/sample_stretcher.h"
 #include "ui/views/waveform/peaks.h"
 #include "util/notify.h"
-#include <new>
-#include <utility>
+import std;
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);

@@ -19,8 +19,7 @@
 #include "dsp/fixed/interpolation/sinc_interpolation.h"   // SincWindow, blend_sinc_kernel, windowed_sinc_dot
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h" // kWindowedSincKernel
 #include <argon.hpp>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

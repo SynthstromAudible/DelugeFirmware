@@ -23,7 +23,7 @@
 #include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 class PerformanceScene;

@@ -21,9 +21,7 @@
 #include "gui/ui/sound_target.h"
 #include "storage/audio/latest_sample_load.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Sample;
 

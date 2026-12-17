@@ -1,7 +1,7 @@
 #pragma once
 
 #include "util/etl_string.h"
-#include <cstdint>
+import std.compat;
 
 #include "util/c_string.h"
 

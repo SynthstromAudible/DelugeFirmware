@@ -7,7 +7,7 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::oled {
 

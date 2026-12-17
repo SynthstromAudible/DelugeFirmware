@@ -18,14 +18,7 @@
 #include "project/param_edit.h"
 #include "project/edit_guard.h"
 #include "project/lane_records.h"
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdlib>
-#include <expected>
-#include <limits>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::project {
 

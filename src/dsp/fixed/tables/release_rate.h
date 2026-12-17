@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The release-rate table envelope decays, releases and portamento read.

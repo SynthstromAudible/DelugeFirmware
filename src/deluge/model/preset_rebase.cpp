@@ -33,9 +33,7 @@
 #include "project/song.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::save {
 

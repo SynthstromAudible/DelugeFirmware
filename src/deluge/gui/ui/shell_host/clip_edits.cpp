@@ -55,15 +55,7 @@
 #include "util/notify.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
-#include <concepts>
-#include <cstdint>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

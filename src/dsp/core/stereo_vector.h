@@ -19,9 +19,7 @@
 #include "dsp/core/fixed_point_neon.h" // QVec
 #include "dsp/core/stereo_sample.h"    // StereoSample
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The SIMD form of stereo frames, kept apart from types.h so that code naming only the block types needs

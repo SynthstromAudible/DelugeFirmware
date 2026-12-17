@@ -16,10 +16,7 @@
 #include "storage/DX7Cartridge.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
-#include <vector>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

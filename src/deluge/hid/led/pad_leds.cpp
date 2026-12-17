@@ -47,9 +47,7 @@
 #include "processing/engines/audio_engine.h"
 #include "ui/views/waveform/peaks.h"
 
-#include <algorithm>
-#include <cstring>
-#include <limits>
+import std.compat;
 
 using deluge::dsp::fixed::kLinearTableInterpolator;
 using deluge::dsp::fixed::kSineTable;

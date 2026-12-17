@@ -26,8 +26,7 @@
 #include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "storage/multi_range/multi_range.h"
-#include <optional>
-#include <span>
+import std;
 
 namespace params = deluge::modulation::params;
 using deluge::synth::NoteSetup;

@@ -7,9 +7,7 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/context_menu.h"
 
-#include <array>
-#include <span>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::context_menu {
 

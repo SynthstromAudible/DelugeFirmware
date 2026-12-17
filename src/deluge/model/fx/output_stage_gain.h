@@ -1,5 +1,5 @@
 #pragma once
-#include <cstdint>
+import std.compat;
 
 /// The fixed gain stages a Sound's output passes through after Sound::render() but before the master FX: a kit's in
 /// its track chain (deluge::model::trackChainInputs() and the chain's filter set), and the song's in

@@ -20,10 +20,7 @@
 #include "playback/recording_pass.h"
 #include "project/topology/ids.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Clip;
 class Output;

@@ -22,11 +22,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std;
 
 namespace deluge::instruments::classic {
 

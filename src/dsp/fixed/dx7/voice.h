@@ -52,16 +52,8 @@
 #include "dsp/fixed/dx7/voice_scaling.h"
 #include "dsp/fixed/noise/cong.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
+import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers): the unqualified exp is libm's double overload, which the records pin
-#include <tuple>
-#include <type_traits>
 
 /// @file
 /// @brief A DX7 voice: one note of a patch, its envelopes, pitches and LFO delay around the six-operator graph.

@@ -27,8 +27,7 @@
 #include "base/function_ref.h"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Drum;
 class InstrumentClip;

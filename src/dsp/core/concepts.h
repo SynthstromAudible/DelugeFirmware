@@ -17,8 +17,7 @@
 #pragma once
 
 #include "dsp/core/types.h"
-#include <concepts>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief The component concepts: generator, processor, mixer, control generator.

@@ -29,11 +29,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/shaping/tanh.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief LowPassLadder: the transistor-ladder low-pass as a processor kernel, its noise a policy.

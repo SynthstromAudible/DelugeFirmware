@@ -61,7 +61,7 @@
 
 #include "dsp/fixed/dx7/tables.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The DX7 engine's table lookups: exp2, sine and frequency by linear interpolation, and the MkI log-sine.

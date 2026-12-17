@@ -5,8 +5,7 @@
 
 #include "ui/widgets/oled/popup.h"
 
-#include <algorithm>
-#include <cstdio>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

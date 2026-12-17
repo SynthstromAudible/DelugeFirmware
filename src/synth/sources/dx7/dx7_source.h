@@ -18,7 +18,7 @@
 
 #include "synth/sources/dx7/dx_voice_port.h" // DxVoicePort
 #include "synth/sources/source.h"            // synth::Source, SourceBlock, SourceRenderResult
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

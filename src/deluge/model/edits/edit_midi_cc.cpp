@@ -23,8 +23,7 @@
 #include "model/consequence/consequence_cc_delta.h"
 #include "playback/recording_pass.h"
 
-#include <new>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

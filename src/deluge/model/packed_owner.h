@@ -22,11 +22,7 @@
 
 #include "model/lane_owner.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::model {
 

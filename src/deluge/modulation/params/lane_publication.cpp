@@ -21,9 +21,7 @@
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/address_index.h"
-#include <bitset>
-#include <variant>
-#include <vector>
+import std;
 
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -51,11 +49,6 @@
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "util/spsc_ring.h"
-
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <span>
 
 namespace deluge::modulation {
 

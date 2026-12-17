@@ -10,10 +10,7 @@
 #include "ui/views/oled/browser.h"
 #include "ui/widgets/core/metrics.h"
 
-#include <algorithm>
-#include <array>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::ui::scenes::pattern_load {
 

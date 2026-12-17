@@ -5,8 +5,7 @@
 #include "model/song/song.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::edits {
 

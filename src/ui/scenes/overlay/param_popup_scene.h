@@ -78,9 +78,7 @@
 #include "synth/modulation/patch_source.h"
 
 #include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::overlay {
 

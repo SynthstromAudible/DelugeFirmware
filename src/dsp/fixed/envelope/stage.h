@@ -19,9 +19,7 @@
 
 #include "dsp/fixed/envelope/curve.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief EnvelopeStage: where an envelope's stage has got to, and the time one that ends hands the next.

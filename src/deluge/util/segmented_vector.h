@@ -1,11 +1,6 @@
 #pragma once
 
-#include <bit>
-#include <cstddef>
-#include <memory>
-#include <new>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge {
 

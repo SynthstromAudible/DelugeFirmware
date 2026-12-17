@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// @brief Owns one band's 16-bit samples: a block of external SDRAM, freed on destruction.
 class BandSamples {

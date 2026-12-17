@@ -23,8 +23,7 @@
 #include "instruments/classic/params.h"
 #include "plugin/types/param_naming.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::instruments::classic {
 

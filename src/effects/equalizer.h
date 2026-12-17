@@ -22,8 +22,7 @@
 #include "dsp/fixed/filter/shelf_pair.h"
 #include "effects/params.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::effects {
 

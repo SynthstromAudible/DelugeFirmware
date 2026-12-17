@@ -7,7 +7,7 @@
 #include "gui/views/keyboard_root.h"
 #include "hid/led/pad_leds.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -17,8 +17,7 @@
 
 #include "ui/controls/section.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::ui::controls {
 

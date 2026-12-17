@@ -21,8 +21,7 @@
 #include "dsp/core/ramp.h"
 #include "dsp/core/types.h"
 #include <argon.hpp>
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

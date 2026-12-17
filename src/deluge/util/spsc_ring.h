@@ -26,11 +26,7 @@
 // *bounded* consume: capping the number of events applied at block start
 // means a producer burst can never make one render block do unbounded work.
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 namespace deluge::util {
 

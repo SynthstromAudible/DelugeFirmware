@@ -49,7 +49,7 @@
 #include "dsp/float/fft/radix.h"
 
 #include <cassert>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

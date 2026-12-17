@@ -122,15 +122,10 @@
 #include "util/notify.h"
 #include "util/string.h"
 #include "util/try.h"
-#include <algorithm>
-#include <atomic>
+import std;
 #include <cstring>
 #include <hid/buttons.h>
-#include <iterator>
-#include <new>
-#include <optional>
 #include <stdint.h>
-#include <type_traits>
 
 extern "C" {}
 

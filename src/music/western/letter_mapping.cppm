@@ -1,10 +1,7 @@
 module;
 
-#include <array>
-#include <cstdint>
-#include <optional>
-
 export module deluge.music:western.letter_mapping;
+import std.compat;
 
 import :pitch;
 import :western.spelling;

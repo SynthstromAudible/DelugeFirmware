@@ -19,7 +19,7 @@
 
 #include "project/topology/ids.h"
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 class Song;

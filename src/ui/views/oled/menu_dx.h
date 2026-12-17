@@ -2,10 +2,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The menu's DX7 parameter page: one param of the DX7 patch and its neighbours, in one of legacy's layouts.

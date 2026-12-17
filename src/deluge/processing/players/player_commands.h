@@ -19,7 +19,7 @@
 
 #include "project/param_address.h"
 
-#include <cstdint>
+import std.compat;
 
 class ParamCollection;
 class Song;

@@ -6,8 +6,7 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/waveform.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::ui::views::oled {
 

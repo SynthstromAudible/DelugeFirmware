@@ -24,8 +24,7 @@
 #include "midi/protocol/group_protocol.h"
 #include "model/model_stack.h"
 #include "util/c_string.h"
-#include <array>
-#include <optional>
+import std;
 
 // These numbers are what get stored just in the internal Deluge flash memory to represent things.
 #define VENDOR_ID_NONE 0

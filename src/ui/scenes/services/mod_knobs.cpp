@@ -49,11 +49,7 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

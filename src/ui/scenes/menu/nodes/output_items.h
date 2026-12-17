@@ -84,11 +84,7 @@
 #include "serialization/value.h"
 #include "ui/views/oled/menu_output_source.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

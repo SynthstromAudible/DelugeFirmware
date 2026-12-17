@@ -31,10 +31,7 @@
 #include "effects/sidechain.h"
 #include "effects/state.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

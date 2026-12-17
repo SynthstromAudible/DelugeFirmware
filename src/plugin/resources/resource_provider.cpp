@@ -22,9 +22,7 @@
 #include "dsp/float/wavetable/table.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::plugin::resources {
 

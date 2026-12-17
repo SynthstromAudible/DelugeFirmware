@@ -6,8 +6,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

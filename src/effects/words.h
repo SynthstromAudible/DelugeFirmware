@@ -17,12 +17,7 @@
 
 #pragma once
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <iterator>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

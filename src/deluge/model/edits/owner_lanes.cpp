@@ -17,8 +17,7 @@
 #include "project/baselines.h"
 #include "project/param_automation.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::edits {
 

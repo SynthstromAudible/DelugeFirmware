@@ -4,7 +4,7 @@
 
 #include "ui/scenes/keyboard/layout.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::keyboard {
 

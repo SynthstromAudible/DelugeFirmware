@@ -8,11 +8,7 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/popup.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

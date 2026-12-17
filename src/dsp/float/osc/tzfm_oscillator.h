@@ -26,12 +26,7 @@
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/saw_bands.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::TzfmOscillator: a sine or band-limited saw with a through-zero linear-FM input.

@@ -5,11 +5,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <array>
-#include <iterator>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::ui::shell {
 

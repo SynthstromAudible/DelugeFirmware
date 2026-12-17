@@ -28,8 +28,7 @@ class ParamManagerForTimeline;
 class WaveTable;
 class SampleHolder;
 
-#include <optional>
-#include <vector>
+import std;
 
 class SourceResources {
 public:

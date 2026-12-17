@@ -20,7 +20,7 @@
 /// @file
 /// @brief When a sample's sidecar is written.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

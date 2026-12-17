@@ -23,9 +23,7 @@
 #include "synth/modulation/lfo_state.h"
 #include "synth/sources/source_state.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Changes to a sound's record through the parts the file's layout names: an oscillator's whole source, its

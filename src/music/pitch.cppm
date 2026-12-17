@@ -1,8 +1,7 @@
 module;
 
-#include <cstdint>
-
 export module deluge.music:pitch;
+import std.compat;
 
 /// @file
 /// @brief Notes, pitch classes and octaves: the one place that says how many steps an octave has.

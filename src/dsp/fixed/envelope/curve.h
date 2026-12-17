@@ -19,11 +19,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief EnvelopeCurve: main's normalised envelope curve (`modulation/envelope_curve.h` there) in integers.

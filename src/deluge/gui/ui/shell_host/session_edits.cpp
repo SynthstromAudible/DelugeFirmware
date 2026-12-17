@@ -52,12 +52,7 @@
 #include "util/notify.h"
 #include "util/string.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cmath>
-#include <cstdlib>
-#include <new>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::session_model {
 

@@ -27,7 +27,7 @@
 
 #include "ui/widgets/oled/columns.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

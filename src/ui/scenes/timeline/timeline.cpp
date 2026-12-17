@@ -51,8 +51,7 @@
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
-#include <algorithm>
-#include <string_view>
+import std;
 
 import deluge.music;
 

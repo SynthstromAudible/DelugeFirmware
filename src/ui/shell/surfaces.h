@@ -10,11 +10,7 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::shell {
 

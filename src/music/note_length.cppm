@@ -1,13 +1,7 @@
 module;
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-
 export module deluge.music:note_length;
+import std.compat;
 
 /// @file
 /// @brief Note lengths named as the menus and popups show them: "16th-notes", "2-bar", "4 bars (per column)".

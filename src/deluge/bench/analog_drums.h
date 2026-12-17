@@ -47,13 +47,8 @@
 #include "dsp/fixed/vca/multiply.h"
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <vector>
 
 /// @file
 /// @brief MI's four drums assembled from the fixed drum kernels and analog_drum_voicing: the layer above the kernels,

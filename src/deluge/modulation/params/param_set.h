@@ -22,9 +22,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
-#include <array>
-#include <initializer_list>
-#include <memory>
+import std;
 
 namespace deluge::project {
 struct DocParamSet;

@@ -9,8 +9,7 @@
 #include "project/song.h"
 #include "ui/gfx/grid/exp_table.h"
 
-#include <limits>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::arranger {
 

@@ -25,8 +25,7 @@
 #include "processing/sound/sound.h"
 #include "util/structural_edit_probe.h"
 
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

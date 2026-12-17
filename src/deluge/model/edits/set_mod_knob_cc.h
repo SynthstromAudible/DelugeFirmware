@@ -4,7 +4,7 @@
 #include "project/doc_output.h"
 #include "project/setting_group.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

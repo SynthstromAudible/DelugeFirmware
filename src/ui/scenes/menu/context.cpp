@@ -62,9 +62,7 @@
 #include "project/features.h"
 #include "project/track_kind.h"
 
-#include <array>
-#include <iterator>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

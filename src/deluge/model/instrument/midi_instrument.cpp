@@ -49,12 +49,8 @@
 #include "project/param_automation.h"
 #include "storage/storage_manager.h"
 #include "util/etl_string.h"
-#include <algorithm>
+import std;
 #include <cstring>
-#include <iterator>
-#include <limits>
-#include <string>
-#include <string_view>
 
 int16_t lastNoteOffOrder = 1;
 

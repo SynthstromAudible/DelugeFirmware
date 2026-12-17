@@ -20,7 +20,7 @@
 
 #include "util/lookuptables/preset_tables.h"
 #include "gui/l10n/l10n.h"
-#include <array>
+import std;
 
 const std::array<deluge::l10n::String, MAX_CHORD_TYPES> chordNames = {
     deluge::l10n::String::STRING_FOR_NONE,   deluge::l10n::String::STRING_FOR_FIFTH,

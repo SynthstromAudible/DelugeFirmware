@@ -21,8 +21,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/mix/output_fold.h"
 
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::audio {
 

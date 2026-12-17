@@ -51,9 +51,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 
-#include <atomic>
-#include <initializer_list>
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

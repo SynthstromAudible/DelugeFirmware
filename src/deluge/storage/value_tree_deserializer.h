@@ -21,11 +21,7 @@
 #include "storage/deserializer.h"
 #include "storage/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::storage {
 

@@ -1,11 +1,7 @@
 module;
 
-#include <concepts>
-#include <cstdint>
-#include <optional>
-#include <span>
-
 export module deluge.music:western.accidental_display;
+import std.compat;
 
 import :western.spelling;
 

@@ -28,16 +28,8 @@
 #include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <numbers>
-#include <span>
-#include <tuple>
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the

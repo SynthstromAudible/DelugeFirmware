@@ -3,9 +3,7 @@
 /// @file
 /// @brief The hardware counters a DSP benchmark reads, behind an interface the host spec can fake.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench {
 

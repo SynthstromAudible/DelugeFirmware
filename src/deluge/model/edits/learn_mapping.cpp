@@ -23,10 +23,7 @@
 #include "modulation/patch/patch_cable.h"
 #include "processing/sound/sound_drum.h"
 
-#include <algorithm>
-#include <optional>
-#include <variant>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

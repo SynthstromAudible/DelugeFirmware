@@ -24,7 +24,7 @@
 #include "model/clip/clip_minder.h"
 #include "storage/preset_acquisition.h"
 
-#include <cstdint>
+import std.compat;
 
 import deluge.music;
 

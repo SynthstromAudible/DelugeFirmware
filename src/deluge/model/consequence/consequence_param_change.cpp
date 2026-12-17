@@ -29,7 +29,7 @@
 #include "processing/players/playing_value.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include <new>
+import std;
 
 ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song,
                                                deluge::project::DocAutoParam& lane, bool stealData)

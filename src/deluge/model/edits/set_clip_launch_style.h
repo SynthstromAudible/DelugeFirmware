@@ -4,7 +4,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

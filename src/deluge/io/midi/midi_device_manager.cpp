@@ -40,13 +40,8 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
-#include <algorithm>
-#include <initializer_list>
-#include <new>
-#include <optional>
-#include <string_view>
+import std;
 #include <strings.h>
-#include <utility>
 
 #pragma GCC diagnostic push
 // This is supported by GCC and other compilers should error (not warn), so turn off for this file

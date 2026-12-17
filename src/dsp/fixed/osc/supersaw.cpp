@@ -18,12 +18,8 @@
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/fixed_point_neon.h"
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
-#include <array>
-#include <bit>
-#include <cmath>
-#include <cstdint>
 
 namespace deluge::dsp::fixed {
 // Named rather than anonymous: the DSP library is a unity build

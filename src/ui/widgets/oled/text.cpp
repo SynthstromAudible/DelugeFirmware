@@ -2,8 +2,7 @@
 
 #include "ui/widgets/core/metrics.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

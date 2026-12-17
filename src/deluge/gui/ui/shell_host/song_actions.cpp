@@ -42,8 +42,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "util/notify.h"
 
-#include <memory>
-#include <utility>
+import std;
 
 extern void setUIForNewSong(Song* song);
 extern void deleteOldSongBeforeLoadingNew();

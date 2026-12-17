@@ -10,10 +10,7 @@
 #include "ui/controls/learned.h"
 #include "util/containers.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi {
 

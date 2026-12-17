@@ -29,14 +29,7 @@
 #include <clap/plugin.h>
 #include <clap/process.h>
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The host's handle on any instrument across CLAP's ABI: a clap_plugin_t with the extensions the Deluge

@@ -33,8 +33,7 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
-#include <optional>
-#include <string>
+import std;
 
 namespace deluge::gui::ui {
 

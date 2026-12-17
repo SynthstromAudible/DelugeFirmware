@@ -19,10 +19,7 @@
 
 #include "serialization/value.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string>
+import std.compat;
 
 /// @file
 /// @brief A slot chain's state: its slots by stable id, each its kind and the effect's own state. Plain data, so an

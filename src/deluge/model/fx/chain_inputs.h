@@ -28,7 +28,7 @@
 #include "model/fx/chain_conversions.h"
 #include "model/fx/effects_binding.h"
 
-#include <cstdint>
+import std.compat;
 
 class ParamManager;
 class Song;

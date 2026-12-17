@@ -19,8 +19,7 @@
 
 #include "effects/codec.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::effects {
 namespace {

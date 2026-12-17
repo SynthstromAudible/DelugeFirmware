@@ -19,7 +19,7 @@
 
 #include "dsp/float/osc/saw_bands.h"
 
-#include <bit>
+import std;
 #include <cassert>
 
 namespace deluge::dsp::fp::wavetable {

@@ -1,6 +1,6 @@
 #include "storage/build_value.h"
 
-#include <string>
+import std;
 
 namespace deluge::storage {
 

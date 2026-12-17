@@ -21,9 +21,7 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 
-#include <concepts>
-#include <cstddef>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief Sample lanes: one voice's consecutive samples in the lanes of a pack (lane l is sample i + l), against the

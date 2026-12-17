@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp" // Error
 #include "instruments/classic/sound_state.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 class Sound;
 class SourceResources;

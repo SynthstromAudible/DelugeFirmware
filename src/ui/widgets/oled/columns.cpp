@@ -5,9 +5,7 @@
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cctype>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

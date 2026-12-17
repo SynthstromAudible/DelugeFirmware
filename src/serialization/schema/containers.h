@@ -5,14 +5,7 @@
 
 #include "serialization/schema/descriptor.h"
 
-#include <array>
-#include <cstddef>
-#include <list>
-#include <map>
-#include <optional>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace detail {

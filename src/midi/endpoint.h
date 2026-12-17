@@ -23,15 +23,7 @@
 #include "midi/device_settings.h"
 #include "midi/protocol/mpe_zones.h"
 
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::midi {
 

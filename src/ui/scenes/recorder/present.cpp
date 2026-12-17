@@ -6,9 +6,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::recorder {
 

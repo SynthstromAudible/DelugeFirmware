@@ -33,9 +33,7 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 
-#include <bitset>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui::note_edit {
 

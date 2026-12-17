@@ -11,14 +11,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/scalars.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <memory>
-#include <span>
-#include <string_view>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization::schema {
 namespace detail {

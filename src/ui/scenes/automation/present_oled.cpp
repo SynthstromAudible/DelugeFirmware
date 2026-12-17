@@ -12,9 +12,7 @@
 #include "ui/views/oled/value_editor.h"
 #include "ui/widgets/oled/misc.h"
 
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::automation {
 

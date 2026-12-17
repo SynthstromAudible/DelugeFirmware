@@ -21,7 +21,7 @@
 #include "instruments/classic/cables.h"
 #include "modulation/automation/auto_param.h"
 #include "synth/modulation/cable.h"
-#include <cstdint>
+import std.compat;
 
 class Sound;
 class ParamManagerForTimeline;

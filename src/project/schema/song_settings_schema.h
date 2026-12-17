@@ -12,15 +12,7 @@
 #include "project/song_codec.h"
 #include "project/transport.h"
 
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

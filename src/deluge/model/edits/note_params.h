@@ -7,11 +7,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/note_params.h"
 
-#include <cstddef>
-#include <expected>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class InstrumentClip;
 class NoteRow;

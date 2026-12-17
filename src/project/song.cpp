@@ -17,7 +17,7 @@
 
 #include "project/song.h"
 
-#include <utility>
+import std;
 
 namespace deluge::project {
 

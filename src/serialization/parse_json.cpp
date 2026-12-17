@@ -1,8 +1,6 @@
 #include "serialization/parse_json.h"
 
-#include <cctype>
-#include <charconv>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::serialization {
 

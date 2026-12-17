@@ -26,8 +26,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <optional>
+import std;
 
 namespace deluge::project {
 struct Song;

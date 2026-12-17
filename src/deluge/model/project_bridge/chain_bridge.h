@@ -23,8 +23,7 @@
 #include "model/lane_owner.h"
 #include "project/fx_chain.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Output;
 class Song;

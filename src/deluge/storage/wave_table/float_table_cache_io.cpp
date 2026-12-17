@@ -19,10 +19,7 @@
 
 #include "io/file.hpp"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <string>
+import std;
 
 namespace deluge::storage {
 

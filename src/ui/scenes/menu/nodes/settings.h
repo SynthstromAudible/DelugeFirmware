@@ -92,9 +92,7 @@
 #include "project/features.h"
 #include "project/setting_group.h"
 
-#include <limits>
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

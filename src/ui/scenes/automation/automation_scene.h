@@ -33,12 +33,8 @@
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
 
 namespace deluge::project {
 struct Song;

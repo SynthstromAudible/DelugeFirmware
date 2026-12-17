@@ -17,12 +17,7 @@
 
 #include "project/midi_settings_projection.h"
 
-#include <algorithm>
-#include <ranges>
-#include <string_view>
-#include <unordered_map>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::project {
 

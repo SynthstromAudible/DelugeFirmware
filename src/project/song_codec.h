@@ -24,8 +24,7 @@
 #include "project/transport.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
+import std.compat;
 
 namespace deluge::project {
 

@@ -4,7 +4,7 @@
 /// @brief The song's context menus, as the views, the root scenes and the stem export open them: clear song, and the
 ///        stem export's cancel and done windows. Each is the context menu scene, opened through the guest.
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 

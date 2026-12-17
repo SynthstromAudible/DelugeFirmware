@@ -457,6 +457,35 @@ class Flags(unittest.TestCase):
             ],
         )
 
+    def test_a_module_the_entry_names_keeps_the_entrys_file(self):
+        # A tree builds std more than once (Thumb and ARM on the device): the entry's own flag names the one that
+        # loads into its compile, so another map's std never joins it.
+        with tempfile.TemporaryDirectory() as build:
+            maps = Path(build) / "lib" / "Debug"
+            maps.mkdir(parents=True)
+            (maps / "a.cpp.o.modmap").write_text(
+                '-fmodule-file="std=arm/std.pcm"\n-fmodule-file="m=lib/Debug/m.pcm"\n'
+            )
+            db = [
+                {
+                    "directory": build,
+                    "file": "/r/src/lib/x.cpp",
+                    "arguments": [
+                        "cc",
+                        "-fmodule-file=std=thumb/std.pcm",
+                        "-o",
+                        "lib/Debug/x.cpp.o",
+                        "-c",
+                        "/r/src/lib/x.cpp",
+                    ],
+                }
+            ]
+            _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
+        self.assertEqual(
+            flags,
+            ["-fmodule-file=std=thumb/std.pcm", "-fmodule-file=m=lib/Debug/m.pcm"],
+        )
+
     def test_a_nested_build_tree_lends_no_modules(self):
         with tempfile.TemporaryDirectory() as build:
             own = Path(build) / "lib" / "Debug"

@@ -21,10 +21,7 @@
 #include "instruments/classic/params.h"
 #include "project/device_settings.h"
 
-#include <algorithm>
-#include <array>
-#include <tuple>
-#include <utility>
+import std;
 
 namespace deluge::l10n {
 namespace {

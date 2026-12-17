@@ -22,10 +22,7 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 
-#include <concepts>
-#include <cstdint>
-#include <functional>
-#include <optional>
+import std.compat;
 
 namespace deluge::model {
 

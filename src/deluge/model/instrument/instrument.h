@@ -22,6 +22,7 @@
 #include "model/output.h"
 #include "processing/players/clip_player.h"
 #include "storage/flash_storage.h"
+#include <strings.h>
 
 namespace deluge::dsp {
 struct StereoSample;

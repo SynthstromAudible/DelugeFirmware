@@ -20,9 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/pack.h"
 
-#include <concepts>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief fixed_point.h's 32-bit arithmetic on lane packs: each operation applies its scalar operation lane by lane.

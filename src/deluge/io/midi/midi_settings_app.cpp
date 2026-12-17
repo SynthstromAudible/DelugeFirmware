@@ -30,11 +30,7 @@
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <span>
-#include <utility>
+import std;
 
 namespace deluge::midi::settings {
 

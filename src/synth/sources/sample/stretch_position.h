@@ -19,7 +19,7 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

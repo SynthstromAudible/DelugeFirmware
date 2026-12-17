@@ -28,12 +28,7 @@
 #include "storage/flash_storage.h"
 #include "util/value_scaling.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

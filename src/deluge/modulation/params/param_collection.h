@@ -26,8 +26,7 @@
 #include "project/lane_view.h"
 #include "project/param_address.h"
 
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 class ParamManagerForTimeline;
 class Sound;

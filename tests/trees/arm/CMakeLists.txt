@@ -30,11 +30,13 @@ add_compile_options($<$<COMPILE_LANGUAGE:ASM>:-x> $<$<COMPILE_LANGUAGE:ASM>:asse
 add_link_options(${CPU_OPTIONS})
 
 set(DELUGE_TEST_TREE arm)
+# Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
+# end fails the spec rather than going unseen at the tree's optimisation level. Tree-wide, not per target: the std
+# module is built once for the tree, and libstdc++'s inline code differs under the macro.
+add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/libs.cmake)
 
 enable_testing()
 # Every test directory under tests/unit that names this tree (tests/support/cmake/specs.cmake).
 deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
-
-deluge_std_module_dependencies()

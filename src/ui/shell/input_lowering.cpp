@@ -1,8 +1,6 @@
 #include "ui/shell/input_lowering.h"
 
-#include <algorithm>
-#include <bit>
-#include <span>
+import std;
 
 namespace deluge::ui::shell {
 

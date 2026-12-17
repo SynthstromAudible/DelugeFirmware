@@ -63,9 +63,7 @@
 
 #include "midi/device_id.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

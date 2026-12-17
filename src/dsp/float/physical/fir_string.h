@@ -19,14 +19,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
 
 /// @file
 /// @brief fp::FirString: a Karplus-Strong string whose loop is FIR only, so one voice steps four samples at a time

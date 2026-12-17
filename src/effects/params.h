@@ -23,7 +23,7 @@
 
 #include "effects/param_fragment.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects::params {
 

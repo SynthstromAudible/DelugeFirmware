@@ -20,7 +20,7 @@
 #include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/tables/release_rate.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The curves that turn a param's combination into its final value around the param's neutral value.

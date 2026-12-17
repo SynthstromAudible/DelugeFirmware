@@ -23,10 +23,7 @@
 #include "modulation/params/lane_snapshot.h"
 #include "runtime/app_loop.h"
 
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::playback {
 

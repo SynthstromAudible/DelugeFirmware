@@ -9,7 +9,7 @@
 #include "playback/playback_handler.h"
 #include "processing/recording/foreground_recording.h"
 
-#include <cstdint>
+import std.compat;
 
 // Defined in playback/playback_handler.cpp with no declaration in its header; declared here with their defining types.
 extern GlobalMIDICommand pendingGlobalMIDICommand;

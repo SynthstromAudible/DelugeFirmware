@@ -19,8 +19,7 @@
 
 #include "instruments/classic/record_edit.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::instruments::classic {
 namespace {

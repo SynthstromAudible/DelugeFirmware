@@ -5,8 +5,7 @@
 
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

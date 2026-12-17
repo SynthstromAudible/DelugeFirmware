@@ -27,8 +27,7 @@
 #include "gui/colour/colour.h"
 #include "project/param_address.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @brief The root views' gold knobs and mod buttons: `UI`'s base hooks forward here.
 namespace deluge::gui::ui::root_knobs {

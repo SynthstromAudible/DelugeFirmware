@@ -11,9 +11,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::ui::scenes::automation {
 

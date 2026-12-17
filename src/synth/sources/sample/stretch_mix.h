@@ -19,9 +19,8 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <span>
 
 namespace deluge::synth {
 

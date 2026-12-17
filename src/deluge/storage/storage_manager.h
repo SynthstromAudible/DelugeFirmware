@@ -25,10 +25,7 @@
 #include "serialization/release_version.h"
 #include "storage/document_format.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
+import std.compat;
 
 extern void deleteOldSongBeforeLoadingNew();
 
@@ -43,7 +40,6 @@ class ArpeggiatorSettings;
 class Song;
 class InstrumentClip;
 class Drum;
-#include <string>
 class MIDIParamCollection;
 class ParamManager;
 class SoundDrum;

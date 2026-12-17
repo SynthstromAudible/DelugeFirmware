@@ -28,9 +28,7 @@
 #include "synth/table_rows.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
-#include <tuple>
-#include <type_traits>
-#include <variant>
+import std;
 
 /// @file
 /// @brief The kinds of source an oscillator slot plays, one row each: the slot's note-on, build, lookup, binding and

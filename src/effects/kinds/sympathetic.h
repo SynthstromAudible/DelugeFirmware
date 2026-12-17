@@ -24,14 +24,7 @@
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <numbers>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.sympathetic: eight strings a layer's voices all excite, tuned by a root and an interval set, as a

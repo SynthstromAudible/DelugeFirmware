@@ -19,8 +19,7 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/pitch/fine_tune.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

@@ -36,8 +36,7 @@
 #include "project/song.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::edits::writes {
 

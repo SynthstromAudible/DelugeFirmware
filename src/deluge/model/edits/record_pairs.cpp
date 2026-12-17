@@ -11,11 +11,7 @@
 #include "project/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::edits {
 

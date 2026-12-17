@@ -18,7 +18,7 @@
 #pragma once
 
 #include "project/lane_view.h"
-#include <cstdint>
+import std.compat;
 
 class ParamCollection;
 namespace deluge::modulation {

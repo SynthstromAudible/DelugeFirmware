@@ -18,9 +18,7 @@
 #include "modulation/patch/compiled_routing.h"
 #include "memory/heaps.h"
 #include "synth/matrix/compiler.h"
-#include <algorithm>
-#include <cstddef>
-#include <new>
+import std.compat;
 
 namespace deluge::modulation {
 

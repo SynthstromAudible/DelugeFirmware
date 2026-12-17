@@ -16,8 +16,7 @@
 #include "storage/flash_storage.h"
 #include "util/functions.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

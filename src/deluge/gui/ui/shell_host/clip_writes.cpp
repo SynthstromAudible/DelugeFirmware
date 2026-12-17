@@ -21,7 +21,7 @@
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 
-#include <string>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

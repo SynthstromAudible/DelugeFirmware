@@ -19,8 +19,7 @@
 #include "gui/ui/ui.h"
 #include "util/played_automation.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model::stutter_ui {
 

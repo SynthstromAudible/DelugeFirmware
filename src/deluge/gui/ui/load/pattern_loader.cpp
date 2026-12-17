@@ -7,7 +7,7 @@
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui {
 

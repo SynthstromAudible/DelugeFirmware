@@ -18,8 +18,7 @@
 
 #include "dsp/core/types.h"       // std::span<dsp::Q<31>>
 #include "synth/sources/source.h" // Source, SourceBlock, BlockControls
-#include <algorithm>              // std::ranges::fill
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

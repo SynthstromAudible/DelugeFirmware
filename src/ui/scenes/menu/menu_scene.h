@@ -55,11 +55,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

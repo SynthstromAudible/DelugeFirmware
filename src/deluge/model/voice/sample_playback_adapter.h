@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"                         // LoopType / MarkerType
 #include "synth/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
 #include "synth/voice/sound_config.h"                  // synth::SourceConfig
-#include <cstdint>
+import std.compat;
 
 class Sample;
 class VoiceSample;

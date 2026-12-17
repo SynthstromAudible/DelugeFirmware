@@ -3,9 +3,7 @@
 #include "base/divide.h"
 #include "ui/gfx/grid/palette.h"
 
-#include <algorithm>
-#include <cmath>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

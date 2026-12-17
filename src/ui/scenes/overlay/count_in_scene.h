@@ -100,9 +100,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/shell/scene.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

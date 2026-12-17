@@ -5,9 +5,7 @@
 #include "ui/shell/service.h"
 #include "ui/widgets/core/frame_context.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::shell {
 

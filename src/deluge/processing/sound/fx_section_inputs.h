@@ -21,7 +21,7 @@
 
 #include "effects/fx_section.h"
 
-#include <cstdint>
+import std.compat;
 
 class ParamManager;
 class Sound;

@@ -39,9 +39,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::gui {
 

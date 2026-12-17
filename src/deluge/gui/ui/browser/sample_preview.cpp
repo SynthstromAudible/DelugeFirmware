@@ -19,7 +19,7 @@
 #include "util/notify.h"
 #include "util/volume_param_gain.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

@@ -13,10 +13,7 @@
 #include "storage/make_folder.h"
 #include "util/notify.h"
 
-#include <array>
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 

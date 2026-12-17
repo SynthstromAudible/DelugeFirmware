@@ -34,13 +34,7 @@
 #include "midi/device_id.h"
 #include "project/device_settings.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

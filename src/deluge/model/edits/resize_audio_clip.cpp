@@ -14,9 +14,7 @@
 #include "playback/playback_handler.h"
 #include "project/setting_group.h"
 
-#include <algorithm>
-#include <cstdlib>
-#include <string>
+import std.compat;
 
 namespace deluge::edits {
 

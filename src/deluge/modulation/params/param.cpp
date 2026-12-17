@@ -26,8 +26,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "util/container/enum_to_string_map.hpp"
-#include <cstring>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation::params {
 

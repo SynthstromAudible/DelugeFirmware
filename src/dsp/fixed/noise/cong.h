@@ -18,9 +18,7 @@
 
 #include "dsp/fixed/noise/congruential_step.h"
 
-#include <concepts>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Cong, the synth's noise generator, and the noise_stream concept a kernel's per-block noise satisfies.

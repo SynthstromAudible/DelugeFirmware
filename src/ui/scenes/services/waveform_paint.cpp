@@ -1,8 +1,6 @@
 #include "ui/scenes/services/waveform_paint.h"
 
-#include <algorithm>
-#include <array>
-#include <optional>
+import std;
 
 namespace deluge::ui::scenes::services {
 

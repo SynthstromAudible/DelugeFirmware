@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include <bit>
-#include <cmath>
+import std.compat;
 #include <cstdint>
-#include <limits>
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif

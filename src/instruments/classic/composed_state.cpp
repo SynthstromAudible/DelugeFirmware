@@ -18,8 +18,7 @@
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/flat_layout.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::instruments::classic {
 

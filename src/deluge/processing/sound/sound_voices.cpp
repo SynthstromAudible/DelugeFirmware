@@ -34,8 +34,7 @@
 #include "processing/sound/sound.h"
 #include "storage/wave_table/wave_table.h"
 #include "util/synth_noise.h"
-#include <memory>
-#include <new>
+import std;
 
 using deluge::synth::SourceSlot;
 

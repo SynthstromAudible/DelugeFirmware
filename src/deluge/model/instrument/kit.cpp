@@ -76,10 +76,8 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
+import std;
 #include <cstring>
-#include <limits>
-#include <variant>
 
 namespace params = deluge::modulation::params;
 

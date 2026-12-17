@@ -5,7 +5,7 @@
 #include "util/boot.h"
 #include "util/functions.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::storage {
 

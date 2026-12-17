@@ -2,15 +2,8 @@ module;
 
 #include "base/panic.h"
 
-#include <algorithm>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <initializer_list>
-#include <iterator>
-#include <optional>
-
 export module deluge.music:pitch_class_set;
+import std.compat;
 
 import :pitch;
 

@@ -7,9 +7,7 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
 
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

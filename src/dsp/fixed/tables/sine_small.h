@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief One turn of sine, the table the control-rate sine, the real DFT and the sine band read.

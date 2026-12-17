@@ -17,10 +17,7 @@
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <tuple>
-#include <variant>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

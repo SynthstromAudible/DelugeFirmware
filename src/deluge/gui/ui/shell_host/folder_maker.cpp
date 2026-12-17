@@ -3,8 +3,7 @@
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -19,8 +19,7 @@
 
 #include "model/drum/drum.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::model {
 

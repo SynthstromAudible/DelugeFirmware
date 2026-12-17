@@ -2,8 +2,7 @@
 
 #include "ui/scenes/profile.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::context_menu {
 

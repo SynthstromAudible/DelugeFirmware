@@ -20,12 +20,7 @@
 #include "project/note_address.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

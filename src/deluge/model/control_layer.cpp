@@ -26,7 +26,7 @@
 #include "playback/playback_handler.h"
 #include "project/track_link.h"
 
-#include <optional>
+import std;
 
 namespace deluge::model {
 

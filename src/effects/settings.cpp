@@ -21,8 +21,7 @@
 #include "plugin/settings.h"
 #include "serialization/tree.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::effects {
 

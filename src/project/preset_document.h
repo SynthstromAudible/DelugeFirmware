@@ -7,10 +7,7 @@
 #include "project/document.h"
 #include "serialization/schema/extras.h"
 
-#include <cstdint>
-#include <expected>
-#include <map>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

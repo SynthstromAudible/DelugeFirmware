@@ -54,6 +54,37 @@ class Guard(unittest.TestCase):
         self.assertEqual(sms.guard(guarded), guarded)
 
 
+INDIRECT = """namespace std {
+  namespace pmr
+  {
+    template<typename _Tp>
+      using indirect = indirect<_Tp, polymorphic_allocator<_Tp>>;
+  }
+  namespace pmr
+  {
+    template<typename _Tp>
+      using polymorphic = polymorphic<_Tp, polymorphic_allocator<_Tp>>;
+  }
+}
+"""
+
+
+class QualifyAliases(unittest.TestCase):
+    def test_the_pmr_aliases_name_the_std_templates(self):
+        out = sms.qualify_aliases(INDIRECT)
+        self.assertIn(
+            "using indirect = std::indirect<_Tp, polymorphic_allocator<_Tp>>;", out
+        )
+        self.assertIn(
+            "using polymorphic = std::polymorphic<_Tp, polymorphic_allocator<_Tp>>;",
+            out,
+        )
+
+    def test_it_is_idempotent(self):
+        once = sms.qualify_aliases(INDIRECT)
+        self.assertEqual(sms.qualify_aliases(once), once)
+
+
 class Write(unittest.TestCase):
     def make(self, root: Path, std: str) -> Path:
         inc = root / "include" / "bits"
@@ -101,6 +132,36 @@ class Write(unittest.TestCase):
             before = (out / "std.cppm").stat().st_mtime_ns
             sms.main([str(manifest), str(out)])
             self.assertEqual((out / "std.cppm").stat().st_mtime_ns, before)
+
+    def test_the_overlay_holds_a_fixed_indirect_h_when_the_library_has_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest = self.make(Path(d), STD15)
+            (Path(d) / "include" / "bits" / "indirect.h").write_text(INDIRECT)
+            overlay = Path(d) / "overlay"
+            self.assertEqual(
+                sms.main(
+                    [str(manifest), str(Path(d) / "out"), "--overlay", str(overlay)]
+                ),
+                0,
+            )
+            self.assertIn(
+                "= std::indirect<", (overlay / "bits" / "indirect.h").read_text()
+            )
+
+    def test_the_overlay_is_emptied_when_the_library_has_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            manifest = self.make(Path(d), STD15)
+            overlay = Path(d) / "overlay"
+            (overlay / "bits").mkdir(parents=True)
+            (overlay / "bits" / "indirect.h").write_text("stale")
+            self.assertEqual(
+                sms.main(
+                    [str(manifest), str(Path(d) / "out"), "--overlay", str(overlay)]
+                ),
+                0,
+            )
+            self.assertFalse((overlay / "bits" / "indirect.h").exists())
+            self.assertTrue(overlay.is_dir())
 
     def test_a_manifest_without_std_compat_fails(self):
         with tempfile.TemporaryDirectory() as d:

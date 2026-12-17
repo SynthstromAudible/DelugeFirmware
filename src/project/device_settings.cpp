@@ -19,12 +19,7 @@
 
 #include "plugin/types/display_mapping.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

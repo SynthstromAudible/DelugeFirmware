@@ -22,12 +22,7 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

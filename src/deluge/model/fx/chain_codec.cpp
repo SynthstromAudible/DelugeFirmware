@@ -39,9 +39,7 @@
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <cstring>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 

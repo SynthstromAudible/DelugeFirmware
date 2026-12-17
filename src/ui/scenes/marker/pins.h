@@ -7,9 +7,7 @@
 #include "project/sample_marker.h"
 #include "ui/views/waveform/view.h"
 
-#include <cstdint>
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::marker {
 

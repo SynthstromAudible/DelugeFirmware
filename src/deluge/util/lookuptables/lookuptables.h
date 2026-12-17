@@ -20,7 +20,7 @@
 #include "dsp/fixed/tables/cent_adjust.h"
 #include "plugin/types/rate_tables.h"
 
-#include <cstdint>
+import std.compat;
 
 // NOTE: the preset name table (chordNames), which needs gui/l10n, lives in util/lookuptables/preset_tables.h, so
 // this header stays a leaf of numeric DSP tables (no gui/ or model/ reach). Include preset_tables.h for it.

@@ -29,13 +29,7 @@
 
 #include "gui/l10n/strings.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::context_menu {
 

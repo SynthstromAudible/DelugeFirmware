@@ -43,7 +43,7 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::menu::relevance {
 

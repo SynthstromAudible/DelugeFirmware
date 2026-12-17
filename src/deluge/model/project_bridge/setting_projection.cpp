@@ -38,7 +38,7 @@
 #include "project/sequence_direction.h"
 #include "serialization/tree.h"
 
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

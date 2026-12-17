@@ -20,9 +20,7 @@
 #include "gui/ui/load/navigation_step.h"
 #include "gui/ui/shell_host/shell_host.h"
 
-#include <utility>
-#include <variant>
-#include <vector>
+import std;
 
 namespace deluge::gui {
 

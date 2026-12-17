@@ -6,11 +6,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 class Clip;
 class Song;

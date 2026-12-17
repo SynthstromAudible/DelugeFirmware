@@ -25,9 +25,8 @@
 
 #include "dsp/fixed/noise/noise.h"
 
-#include <array>
+import std.compat;
 #include <cstddef>
-#include <cstdint>
 
 namespace deluge::bench {
 

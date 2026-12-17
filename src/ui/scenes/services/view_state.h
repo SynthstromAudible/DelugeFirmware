@@ -13,10 +13,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "synth/sources/sample/sample_stretch_port.h"
 
-#include <cstdint>
+import std.compat;
 
 class Sample;
 class SamplePlaybackGuide;

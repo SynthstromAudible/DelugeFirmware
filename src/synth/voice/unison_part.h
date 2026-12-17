@@ -19,7 +19,7 @@
 
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
-#include <array>
+import std;
 
 namespace deluge::synth {
 

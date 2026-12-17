@@ -1,6 +1,6 @@
 #include "ui/views/grid/pad_image.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

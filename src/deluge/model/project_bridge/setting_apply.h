@@ -22,8 +22,7 @@
 #include "model/fx/effects_owner.h"
 #include "serialization/value.h"
 
-#include <optional>
-#include <string_view>
+import std;
 
 class Song;
 class Sound;

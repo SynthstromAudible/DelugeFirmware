@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <span>
-#include <utility>
+import std;
 
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"

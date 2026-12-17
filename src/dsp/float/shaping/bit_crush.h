@@ -22,10 +22,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::BitCrush: the layered drum's BIT stage, a quantiser to a whole number of levels.

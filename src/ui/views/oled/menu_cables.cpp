@@ -2,7 +2,7 @@
 
 #include "ui/gfx/oled/font.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::views::oled {
 

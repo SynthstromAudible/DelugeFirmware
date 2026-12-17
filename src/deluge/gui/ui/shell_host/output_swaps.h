@@ -8,7 +8,7 @@
 #include "project/next_free_channel.h"
 #include "storage/preset_acquisition.h"
 
-#include <cstdint>
+import std.compat;
 
 class AudioClip;
 class Output;

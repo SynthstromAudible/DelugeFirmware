@@ -24,11 +24,7 @@
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::FeedbackComb: a recursive comb with a gliding fractional delay, over a line its owner holds.

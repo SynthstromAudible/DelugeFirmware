@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <utility>
+import std;
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"

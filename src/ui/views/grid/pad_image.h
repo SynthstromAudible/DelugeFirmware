@@ -3,7 +3,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A snapshot of the main pads, painted back as it was taken.

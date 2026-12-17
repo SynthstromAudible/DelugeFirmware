@@ -13,7 +13,7 @@
 #include "model/song/song.h"
 #include "playback/render_requests.h"
 #include "util/notify.h"
-#include <optional>
+import std;
 
 import deluge.music;
 

@@ -18,12 +18,8 @@
 #include "dsp/float/wavetable/table.h"
 #endif
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 #include <libdeluge/system.h>
-#include <string_view>
-#include <tuple>
 
 namespace {
 

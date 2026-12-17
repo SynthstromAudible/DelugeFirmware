@@ -26,9 +26,7 @@
 #include "definitions_cxx.hpp"
 #include "project/baselines.h"
 
-#include <cstdint>
-#include <map>
-#include <optional>
+import std.compat;
 
 class Deserializer;
 class Drum;

@@ -23,10 +23,7 @@
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
-#include <cstdint>
-#include <expected>
-#include <memory>
-#include <optional>
+import std.compat;
 
 class InstrumentClip;
 class Kit;

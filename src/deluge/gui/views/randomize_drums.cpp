@@ -39,10 +39,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <cstring>
-#include <iterator>
-#include <string>
+import std.compat;
 
 namespace deluge::gui {
 

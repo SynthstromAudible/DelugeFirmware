@@ -2,8 +2,7 @@
 
 #include "project/song.h"
 
-#include <algorithm>
-#include <optional>
+import std;
 
 namespace deluge::project {
 

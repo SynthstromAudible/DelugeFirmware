@@ -18,8 +18,7 @@
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_fixed.h"
 
-#include <array>
-#include <utility>
+import std;
 
 namespace deluge::synth::matrix {
 

@@ -13,11 +13,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <cstring>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

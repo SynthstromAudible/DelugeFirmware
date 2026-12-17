@@ -62,12 +62,7 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "util/notify.h"
 
-#include <cmath>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host::automation {
 

@@ -19,10 +19,7 @@
 
 #include "storage/audio/audio_byte_source.h"
 #include "storage/audio/stream/read_source.h"
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <span>
+import std.compat;
 
 /// @brief Raw block provider injected into `FileByteSource`.
 ///

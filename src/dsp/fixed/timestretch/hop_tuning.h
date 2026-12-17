@@ -20,9 +20,7 @@
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 

@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/usb.h"
 #include "ui/widgets/core/encoder_acceleration.h"
-#include <bitset>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 import deluge.music;
 

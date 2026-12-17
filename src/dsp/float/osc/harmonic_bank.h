@@ -23,11 +23,7 @@
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::HarmonicBank<K>: MI's additive bank of K consecutive harmonics by a Chebyshev-style recurrence, in

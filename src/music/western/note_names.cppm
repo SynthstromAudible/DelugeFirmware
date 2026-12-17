@@ -1,10 +1,7 @@
 module;
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-
 export module deluge.music:western.note_names;
+import std.compat;
 
 import :pitch;
 

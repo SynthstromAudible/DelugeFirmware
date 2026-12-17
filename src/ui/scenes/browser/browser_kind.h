@@ -5,7 +5,7 @@
 
 #include "ui/shell/scene.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

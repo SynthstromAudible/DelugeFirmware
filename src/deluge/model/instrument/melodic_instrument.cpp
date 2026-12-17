@@ -44,10 +44,7 @@
 #include "project/doc_output.h"
 #include "project/owner_key.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <cstdint>
-#include <cstring>
-#include <ranges>
+import std.compat;
 
 namespace {
 

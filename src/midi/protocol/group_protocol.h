@@ -27,13 +27,7 @@
 #include "midi/sysex_reassembler.h"
 #include "midi/ump.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::midi {
 

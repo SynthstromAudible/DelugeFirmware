@@ -22,7 +22,7 @@
 #include "dsp/fixed/interpolation/table_interpolation.h"
 #include "dsp/fixed/shaping/tanh_small_table.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

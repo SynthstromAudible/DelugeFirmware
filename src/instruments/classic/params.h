@@ -24,12 +24,7 @@
 #include "plugin/types/param_kind.h"
 #include "plugin/types/plugin_id.h"
 
-#include <array>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

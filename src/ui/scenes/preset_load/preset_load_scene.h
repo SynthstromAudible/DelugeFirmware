@@ -31,12 +31,7 @@
 #include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::preset_load {
 

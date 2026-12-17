@@ -9,9 +9,7 @@
 #include "libdeluge/build_identity.h"
 #include "serialization/release_version.h"
 
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 import deluge.serialization.display_version;
 

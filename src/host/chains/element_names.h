@@ -24,7 +24,7 @@
 #include "host/chains/params.h"
 #include "plugin/types/param_naming.h"
 
-#include <array>
+import std;
 
 namespace deluge::host::chains {
 

@@ -11,9 +11,7 @@
 
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

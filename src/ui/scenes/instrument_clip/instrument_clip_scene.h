@@ -30,13 +30,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/scroll_text.h"
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

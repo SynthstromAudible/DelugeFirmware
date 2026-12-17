@@ -89,8 +89,7 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_actions.h" // &sequence_direction, note_row_editor_root's first child
 
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

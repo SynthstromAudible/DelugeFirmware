@@ -23,8 +23,7 @@
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 
-#include <memory>
-#include <new>
+import std;
 
 namespace deluge::synth {
 

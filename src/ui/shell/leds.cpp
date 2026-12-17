@@ -2,7 +2,7 @@
 
 #include "ui/widgets/core/metrics.h"
 
-#include <utility>
+import std;
 
 namespace deluge::ui::shell {
 

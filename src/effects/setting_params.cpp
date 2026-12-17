@@ -17,8 +17,7 @@
 
 #include "effects/setting_params.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::effects {
 

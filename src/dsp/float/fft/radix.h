@@ -51,12 +51,8 @@
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/twiddles.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <utility>
 
 /// @file
 /// @brief The float FFT's radix kernels, stage loop and real splits: the fixed transform's (dsp/fixed/fft/radix.h),

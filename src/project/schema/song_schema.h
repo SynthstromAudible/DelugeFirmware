@@ -11,7 +11,7 @@
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_settings_schema.h"
 
-#include <array>
+import std;
 
 namespace deluge::project::schema {
 namespace song_detail {

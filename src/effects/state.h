@@ -20,9 +20,7 @@
 #include "effects/words.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 namespace deluge::effects {
 

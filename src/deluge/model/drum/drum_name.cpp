@@ -16,7 +16,7 @@
  */
 
 #include "model/drum/drum_name.h"
-#include <cstdint>
+import std.compat;
 #include <string.h>
 
 DrumName::DrumName(std::string_view newName) {

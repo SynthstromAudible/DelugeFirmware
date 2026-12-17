@@ -15,7 +15,7 @@
 #include "util/notify.h"
 #include "util/string.h"
 
-#include <string>
+import std;
 
 namespace deluge::gui::save {
 

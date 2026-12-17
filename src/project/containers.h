@@ -19,11 +19,7 @@
 
 #include "project/model_memory.h"
 
-#include <cstdint>
-#include <functional>
-#include <map>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

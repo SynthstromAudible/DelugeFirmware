@@ -25,10 +25,7 @@
 #include "project/param_automation.h"
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
-#include <bitset>
-#include <memory>
-#include <span>
-#include <vector>
+import std;
 
 class Song;
 class ModelStackWithParamCollection;

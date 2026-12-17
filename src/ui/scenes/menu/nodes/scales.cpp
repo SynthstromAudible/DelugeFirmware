@@ -35,13 +35,7 @@
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 import deluge.music;
 

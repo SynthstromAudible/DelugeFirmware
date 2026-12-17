@@ -19,10 +19,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 class Lister;

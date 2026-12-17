@@ -23,9 +23,7 @@
 #include "model/instrument/audition_holds.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <span>
-#include <type_traits>
-#include <utility>
+import std;
 
 namespace deluge::gui::ui::note_edit {
 

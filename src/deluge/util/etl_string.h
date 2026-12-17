@@ -10,8 +10,7 @@
  */
 #pragma once
 #include "etl/string.h"
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::string {
 

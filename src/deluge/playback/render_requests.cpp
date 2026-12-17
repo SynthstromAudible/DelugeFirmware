@@ -36,10 +36,7 @@
 #include "util/notify.h"
 #include "util/spsc_ring.h"
 
-#include <array>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::playback {
 namespace {

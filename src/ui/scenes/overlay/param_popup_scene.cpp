@@ -20,11 +20,7 @@
 #include "plugin/types/param.h"
 #include "project/midi_command.h"
 
-#include <algorithm>
-#include <cstdio>
-#include <cstring>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::overlay {
 

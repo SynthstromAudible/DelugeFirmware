@@ -12,8 +12,7 @@
 #include "project/topology/ids.h"
 
 #include <cassert>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

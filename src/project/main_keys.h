@@ -27,10 +27,7 @@
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstdint>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

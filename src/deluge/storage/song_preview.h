@@ -21,8 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/rgb.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

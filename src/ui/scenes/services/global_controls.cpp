@@ -40,9 +40,7 @@
 #include "project/features.h"
 #include "project/song.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

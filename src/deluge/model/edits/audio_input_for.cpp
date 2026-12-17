@@ -7,7 +7,7 @@
 #include "project/audio_input.h"
 #include "util/misc.h"
 
-#include <string>
+import std;
 
 namespace deluge::edits {
 

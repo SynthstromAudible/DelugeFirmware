@@ -26,16 +26,8 @@
 #include "dsp/float/envelope/stages.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <numbers>
-#include <tuple>
 
 /// @file
 /// @brief fp::Envelope: an envelope of timed segments along main's curves, written once over its value type so

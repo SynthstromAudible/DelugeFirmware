@@ -3,9 +3,7 @@
 #include "project/node_state.h"
 #include "project/param_address.h"
 
-#include <optional>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

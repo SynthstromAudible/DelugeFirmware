@@ -23,11 +23,7 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/wfm_voice.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM

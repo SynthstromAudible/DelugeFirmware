@@ -19,9 +19,7 @@
 
 #include "dsp/fixed/fft/complex.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed::fft {
 

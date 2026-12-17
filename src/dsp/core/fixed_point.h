@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include <compare>
+import std;
 #include <cstdint>
-#include <limits>
-#include <type_traits>
 
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>

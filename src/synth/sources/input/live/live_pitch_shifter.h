@@ -24,9 +24,7 @@
 #include "dsp/fixed/pitch_shift/play_head.h"
 #include "synth/sources/input/input_channel.h"
 
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::synth {
 

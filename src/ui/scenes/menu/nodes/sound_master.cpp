@@ -27,7 +27,7 @@
 #include "instruments/classic/words.h"
 #include "serialization/value.h"
 
-#include <string>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

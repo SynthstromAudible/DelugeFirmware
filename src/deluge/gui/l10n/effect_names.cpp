@@ -20,8 +20,7 @@
 #include "effects/reverb_presets.h"
 #include "gui/l10n/l10n.h"
 
-#include <array>
-#include <utility>
+import std;
 
 namespace deluge::l10n {
 

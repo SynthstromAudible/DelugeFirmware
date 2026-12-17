@@ -19,7 +19,7 @@
 
 #include "model/topology/topology_snapshot.h"
 
-#include <cstdint>
+import std.compat;
 
 class Output;
 class Song;

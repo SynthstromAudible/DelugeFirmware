@@ -4,7 +4,7 @@
 #include "model/edits/edit.h"
 #include "project/instrument_slot.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

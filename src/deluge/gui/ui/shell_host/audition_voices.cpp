@@ -35,11 +35,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
+import std.compat;
 
 import deluge.music;
 

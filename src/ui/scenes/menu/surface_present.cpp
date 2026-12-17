@@ -25,8 +25,7 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/walk.h"
 
-#include <algorithm>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

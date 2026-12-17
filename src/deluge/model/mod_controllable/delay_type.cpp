@@ -42,12 +42,7 @@
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
-#include <limits>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
+import std;
 
 namespace params = deluge::modulation::params;
 

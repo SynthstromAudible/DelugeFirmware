@@ -3,11 +3,7 @@
 #include "project/owner_plugin.h"
 #include "ui/gfx/grid/palette.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The performance scene's plain state: the sixteen FX columns' layout (which song param each controls, the

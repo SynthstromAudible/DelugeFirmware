@@ -47,9 +47,7 @@
 #include "project/song.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <limits>
-#include <utility>
+import std;
 
 namespace deluge::model {
 

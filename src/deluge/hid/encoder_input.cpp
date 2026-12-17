@@ -33,9 +33,7 @@
 #include "processing/stem_export/stem_export.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::hid::encoders {
 

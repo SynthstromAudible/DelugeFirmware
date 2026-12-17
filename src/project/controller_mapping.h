@@ -24,9 +24,7 @@
 #include "project/param_address.h"
 #include "serialization/schema/extras.h"
 
-#include <cstdint>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

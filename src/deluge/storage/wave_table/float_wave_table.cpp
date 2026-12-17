@@ -25,10 +25,7 @@
 #include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <memory>
+import std;
 
 namespace deluge::storage {
 

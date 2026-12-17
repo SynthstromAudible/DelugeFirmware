@@ -122,14 +122,17 @@ COMPAT_MACROS = {
     "cwchar": r"\b(WEOF|WCHAR_(MAX|MIN)|NULL)\b",
     "ctime": r"\b(CLOCKS_PER_SEC|NULL|TIME_UTC)\b",
 }
-INCLUDE = re.compile(r"^\s*#\s*include\s*<([a-z_]+)>\s*(//.*)?$")
+INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([a-z_]+)[>"]\s*(//.*)?$')
 IMPORT = re.compile(r"^\s*import\s+(std|std\.compat)\s*;\s*$")
 MODULE = re.compile(r"^(export\s+)?module\s+[\w.:]+\s*;")
+# Comments and string literals, which name a macro without using it.
+NOT_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"', re.DOTALL)
 
 
 def rewrite(text: str) -> str:
     """@p text with its replaceable standard includes and std imports folded into one import."""
     lines = text.splitlines(keepends=True)
+    code = NOT_CODE.sub(" ", text)
     compat = False
     hits = []
     for i, line in enumerate(lines):
@@ -140,13 +143,24 @@ def rewrite(text: str) -> str:
             name = m.group(1)
             if name in STD_HEADERS:
                 hits.append(i)
-            elif name in COMPAT_MACROS and not re.search(COMPAT_MACROS[name], text):
+            elif name in COMPAT_MACROS and not re.search(COMPAT_MACROS[name], code):
                 hits.append(i)
                 compat = True
-    if not hits:
-        return text
-    statement = "import std.compat;\n" if compat else "import std;\n"
     module_line = next((i for i, l in enumerate(lines) if MODULE.match(l)), None)
+    if hits:
+        _fold(
+            lines,
+            hits,
+            "import std.compat;\n" if compat else "import std;\n",
+            module_line,
+        )
+    return "".join(lines)
+
+
+def _fold(
+    lines: list[str], hits: list[int], statement: str, module_line: int | None
+) -> None:
+    """Replaces the lines @p hits with one @p statement: at the first of them, or after the module declaration."""
     at = hits[0] if module_line is None or hits[0] > module_line else None
     for i in hits:
         lines[i] = ""
@@ -154,7 +168,6 @@ def rewrite(text: str) -> str:
         lines[module_line] += statement
     else:
         lines[at] = statement
-    return "".join(lines)
 
 
 def files(args: list[str]) -> list[Path]:

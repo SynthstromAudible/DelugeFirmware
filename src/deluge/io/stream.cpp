@@ -3,7 +3,7 @@
 #include "io/c_path.h"
 #include "libdeluge/file_stream.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::io {
 

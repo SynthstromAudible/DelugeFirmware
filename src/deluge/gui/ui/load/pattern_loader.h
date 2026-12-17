@@ -16,9 +16,7 @@
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::gui {
 

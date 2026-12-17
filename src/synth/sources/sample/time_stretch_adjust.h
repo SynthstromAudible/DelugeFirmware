@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The manual time-stretch adjustment the sample source applies to a sample's time-stretch ratio.

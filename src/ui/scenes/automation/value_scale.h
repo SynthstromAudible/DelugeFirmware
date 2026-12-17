@@ -13,11 +13,7 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

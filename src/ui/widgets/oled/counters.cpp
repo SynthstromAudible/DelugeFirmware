@@ -1,7 +1,6 @@
 #include "ui/widgets/oled/counters.h"
 
-#include <algorithm>
-#include <cmath>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

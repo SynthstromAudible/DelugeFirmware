@@ -24,12 +24,7 @@
 #include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/lfo.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <tuple>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony, their slot chains),

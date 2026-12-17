@@ -5,9 +5,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The file browser's list: a title, and a folder's rows with the selected one's name being edited.

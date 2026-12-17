@@ -67,11 +67,8 @@
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <atomic>
-#include <new>
+import std;
 #include <string.h>
-#include <utility>
 
 using deluge::project::Iterance;
 

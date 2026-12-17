@@ -1,11 +1,7 @@
 module;
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-
 export module deluge.music:regroup;
+import std.compat;
 
 import :accidentals;
 import :anchor_marker;

@@ -34,9 +34,8 @@
 #include "util/c_string.h"
 #include "util/cfunctions.h"
 #include "util/etl_string.h"
-#include <algorithm>
+import std;
 #include <string.h>
-#include <string_view>
 
 extern "C" {
 extern void v7_dma_flush_range(uint32_t start, uint32_t end);

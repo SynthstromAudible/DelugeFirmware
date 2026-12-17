@@ -42,7 +42,7 @@
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
-#include <new>
+import std;
 
 using deluge::project::EditGuard;
 using deluge::project::ModelEdit;

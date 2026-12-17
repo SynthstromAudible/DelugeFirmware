@@ -21,10 +21,7 @@
 #include "instruments/classic/words.h"
 #include "project/main_keys.h"
 
-#include <array>
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::bridge {
 

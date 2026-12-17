@@ -45,15 +45,7 @@
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 import deluge.music;
 

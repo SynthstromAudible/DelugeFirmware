@@ -22,12 +22,7 @@
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std;
 
 /// @file
 /// @brief A sound's settings in the file's flat layout, inside the library: the codec's parse form (a file's keys

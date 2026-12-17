@@ -1,7 +1,7 @@
 #pragma once
 #include "ui/widgets/core/state.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

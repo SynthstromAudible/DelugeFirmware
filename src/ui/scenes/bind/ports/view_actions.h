@@ -3,7 +3,7 @@
 /// @file
 /// @brief What a scene asks of the root view beneath it.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

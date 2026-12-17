@@ -6,7 +6,7 @@
 #include "project/owner_plugin.h"
 #include "ui/scenes/bind/knob_focus.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

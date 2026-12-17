@@ -21,7 +21,7 @@
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 
-#include <algorithm>
+import std;
 
 HeldDxPatch::~HeldDxPatch() {
 	if (patch_ != nullptr) {

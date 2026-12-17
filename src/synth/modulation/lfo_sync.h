@@ -22,8 +22,7 @@
 #include "dsp/core/fixed_point.h"
 #include "plugin/types/sync.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

@@ -20,9 +20,7 @@
 #include "board_config.h"      // PLACE_INTERNAL_FRUNK, CACHE_LINE_SIZE
 #include "definitions_cxx.hpp" // SSI_TX_BUFFER_NUM_SAMPLES
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::render {
 

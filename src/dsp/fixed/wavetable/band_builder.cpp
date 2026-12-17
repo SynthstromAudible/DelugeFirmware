@@ -21,9 +21,8 @@
 #include "dsp/fixed/fft/real_dft.h"
 #include "dsp/fixed/wavetable/wave_table_data.h"
 
-#include <algorithm>
+import std.compat;
 #include <cassert>
-#include <cstddef>
 
 namespace deluge::dsp::fixed {
 

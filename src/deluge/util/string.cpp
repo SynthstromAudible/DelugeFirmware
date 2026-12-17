@@ -7,16 +7,8 @@
 #include "util/etl_string.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <cmath>
-#include <cstdint>
-#include <cstring>
-#include <expected>
-#include <string>
+import std.compat;
 #include <strings.h> // strncasecmp
-#include <system_error>
 
 extern "C" {
 #include "util/cfunctions.h" // intToString, floatToString

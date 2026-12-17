@@ -26,10 +26,7 @@
 #include "dsp/float/wavetable/table_builder.h"
 #include "storage/wave_table/float_table_cache.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

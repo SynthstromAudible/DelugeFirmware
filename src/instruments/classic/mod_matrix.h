@@ -18,9 +18,7 @@
 
 #include "instruments/classic/cable_records.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief `deluge.mod_matrix/1`, the Deluge instrument's cable-editing extension, as host-free operations on one

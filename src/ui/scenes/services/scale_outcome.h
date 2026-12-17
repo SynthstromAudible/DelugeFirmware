@@ -8,7 +8,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

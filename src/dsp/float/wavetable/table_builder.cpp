@@ -21,10 +21,8 @@
 #include "dsp/float/wavetable/frame_map.h"
 #include "dsp/float/wavetable/quantise.h"
 
-#include <algorithm>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cmath>
 
 namespace deluge::dsp::fp::wavetable {
 

@@ -20,11 +20,7 @@
 #include "board_config.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp {
 

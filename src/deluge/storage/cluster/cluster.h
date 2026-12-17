@@ -20,11 +20,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class Sample;
 class SampleCache;

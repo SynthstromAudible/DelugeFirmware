@@ -20,10 +20,7 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/waveform_search.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <tuple>
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 

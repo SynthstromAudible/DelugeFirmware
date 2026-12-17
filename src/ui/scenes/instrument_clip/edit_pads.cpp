@@ -24,11 +24,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <utility>
-#include <variant>
+import std;
 
 import deluge.music;
 

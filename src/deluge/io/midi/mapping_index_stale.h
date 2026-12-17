@@ -21,8 +21,7 @@
 // neither allocates nor locks, so it is safe on any tier, the audio tier and a structural edit's AudioExcludedSection
 // included; refreshMappingIndex() rebuilds on the app loop before the next incoming message is matched.
 
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 namespace deluge {
 

@@ -2,8 +2,7 @@
 
 #include "serialization/tree.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

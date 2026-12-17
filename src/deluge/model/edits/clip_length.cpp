@@ -20,8 +20,7 @@
 #include "project/setting_group.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 extern bool allowResyncingDuringClipLengthChange; // song.cpp: lowered across the undo of a run a lengthening replaces
 

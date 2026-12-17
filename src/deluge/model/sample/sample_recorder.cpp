@@ -44,11 +44,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <cstring>
-#include <new>
+import std.compat;
 
 static_assert(std::atomic<int32_t>::is_always_lock_free,
               "recorder hand-off relies on a lock-free atomic index on this target");

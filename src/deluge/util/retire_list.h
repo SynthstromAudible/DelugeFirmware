@@ -18,11 +18,7 @@
 
 #include "deluge/util/published.h"
 
-#include <algorithm>
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 namespace deluge {
 

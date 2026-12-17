@@ -7,7 +7,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

@@ -8,9 +8,7 @@
 #include "project/node_state.h"
 #include "project/param_automation.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

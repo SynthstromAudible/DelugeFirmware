@@ -36,8 +36,7 @@
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <variant>
+import std;
 
 namespace deluge::ui::scenes::instrument_clip {
 

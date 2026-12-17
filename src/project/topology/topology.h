@@ -22,11 +22,7 @@
 #include "project/record_store.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <ranges>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

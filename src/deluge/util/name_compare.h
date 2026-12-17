@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
+import std.compat;
 
 struct ComparativeNoteNumber {
 	int32_t noteNumber;

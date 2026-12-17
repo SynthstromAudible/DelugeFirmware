@@ -16,9 +16,8 @@
  */
 #include "synth/matrix_float/evaluator.h"
 
-#include <algorithm>
+import std;
 #include <cassert>
-#include <utility>
 
 namespace deluge::synth::matrix_float {
 

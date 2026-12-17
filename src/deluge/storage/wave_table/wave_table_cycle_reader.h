@@ -20,9 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_file_format.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class FileByteSource;
 class Sample;

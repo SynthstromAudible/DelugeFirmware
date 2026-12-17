@@ -22,9 +22,7 @@
 
 #include "instruments/classic/deluge_synth.h"
 
-#include <optional>
-#include <span>
-#include <utility>
+import std;
 
 namespace deluge::instruments::classic {
 

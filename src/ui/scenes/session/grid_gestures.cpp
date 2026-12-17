@@ -4,16 +4,13 @@
 
 #include "ui/scenes/session/session_scene.h"
 
-#include <array>
-#include <string_view>
+import std;
 
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
-
-#include <algorithm>
 
 namespace deluge::ui::scenes::session {
 

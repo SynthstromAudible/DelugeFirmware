@@ -21,12 +21,7 @@
 #include "plugin/plugin.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 namespace deluge::effects {
 

@@ -21,9 +21,7 @@
 #include <argon.hpp>
 #include <argon/vectorize/first_n.hpp>
 #include <arm_neon.h>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief NEON vectors of the fixed_point.h formats, and the named operations on them.

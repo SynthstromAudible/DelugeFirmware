@@ -23,10 +23,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/physical/layered_drum_voicing.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench {
 

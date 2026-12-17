@@ -31,8 +31,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/value_scaling.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 import deluge.music;
 

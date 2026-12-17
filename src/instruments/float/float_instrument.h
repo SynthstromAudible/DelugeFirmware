@@ -30,16 +30,9 @@
 #include "plugin/instrument.h"
 #include "plugin/types/plugin_id.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
+import std.compat;
 #include <climits>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
 
 /// @file
 /// @brief The float instrument: layers of float engine rows, each playing its voices in a pool the instrument

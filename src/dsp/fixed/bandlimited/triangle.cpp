@@ -6,7 +6,7 @@
 // clang-format off
 #include "dsp/fixed/bandlimited/triangle.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 namespace {

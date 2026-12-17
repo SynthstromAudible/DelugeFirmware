@@ -4,7 +4,7 @@
 /// @brief The runtime's reactions to an Edit's data write: what the playing song does about it. An Edit changes data
 ///        and calls these after its write; they belong to the clip stage the reconciler runs (P5).
 
-#include <cstdint>
+import std.compat;
 
 class Clip;
 class InstrumentClip;

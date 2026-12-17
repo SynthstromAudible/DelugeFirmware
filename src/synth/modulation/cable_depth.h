@@ -20,8 +20,7 @@
 #include "modulation/params/param.h" // the pitch-adjust params, GLOBAL_DELAY_RATE
 #include "synth/modulation/cable.h"
 
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 /// @file
 /// @brief The matrix's per-cable arithmetic: how a cable reads its source, how a depth cable's range value scales a

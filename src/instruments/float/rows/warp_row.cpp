@@ -26,12 +26,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::instruments::fp {
 

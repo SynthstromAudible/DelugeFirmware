@@ -50,10 +50,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <atomic>
-#include <initializer_list>
-#include <new>
+import std;
 
 using namespace deluge;
 

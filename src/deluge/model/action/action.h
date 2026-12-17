@@ -26,11 +26,7 @@
 #include "model/consequence/consequence.h"
 #include "modulation/action/action_type.h" // ActionType (re-exported here so existing users are unaffected)
 #include "util/container/enum_to_string_map.hpp"
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 import deluge.music;
 

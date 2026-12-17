@@ -3,14 +3,8 @@ module;
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-
 module deluge.music;
+import std.compat;
 
 namespace deluge::music {
 

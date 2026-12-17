@@ -51,10 +51,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstring>
-#include <iterator>
+import std.compat;
 
 import deluge.music;
 

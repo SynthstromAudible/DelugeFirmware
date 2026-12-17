@@ -19,9 +19,7 @@
 
 #include "project/mapping_table.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::model {
 

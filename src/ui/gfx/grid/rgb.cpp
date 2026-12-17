@@ -1,6 +1,6 @@
 #include "rgb.h"
 #include "ui/gfx/grid/sine_table.h"
-#include <cstdlib>
+import std.compat;
 
 using deluge::ui::gfx::grid::sine_q15;
 

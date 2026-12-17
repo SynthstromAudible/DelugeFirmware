@@ -18,7 +18,7 @@
 #pragma once
 
 #include "model/drum/non_audio_drum.h"
-#include <cstdint>
+import std.compat;
 
 class Kit;
 class ParamManagerForTimeline;

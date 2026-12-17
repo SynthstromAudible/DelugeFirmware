@@ -13,7 +13,7 @@
 #include "project/version_capture.h"
 #include "util/exceptions.h"
 
-#include <optional>
+import std;
 
 namespace deluge::edits {
 

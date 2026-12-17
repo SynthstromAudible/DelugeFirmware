@@ -5,12 +5,7 @@
 #include "project/timeline_limits.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 namespace {

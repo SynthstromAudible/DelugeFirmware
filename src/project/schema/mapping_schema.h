@@ -10,16 +10,7 @@
 #include "project/schema/param_target_schema.h"
 #include "project/schema/row_fields.h"
 
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <system_error>
-#include <utility>
+import std.compat;
 
 namespace deluge::project::schema {
 

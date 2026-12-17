@@ -23,10 +23,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/curves/exp_curve.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief SampleRateReducer: the bitcrush's sample-rate reduction over stereo frames, as a processor kernel.

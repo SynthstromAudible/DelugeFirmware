@@ -19,7 +19,7 @@
 
 #include "processing/players/played_set.h"
 
-#include <cstdint>
+import std.compat;
 
 class InstrumentClip;
 class MIDIInstrument;

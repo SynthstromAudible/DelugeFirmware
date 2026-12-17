@@ -25,8 +25,7 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::plugin {
 

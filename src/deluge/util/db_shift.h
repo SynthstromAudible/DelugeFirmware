@@ -1,7 +1,5 @@
 #pragma once
-#include <algorithm>
-#include <cstdint>
-#include <limits>
+import std.compat;
 
 /// The dB spanned by each of the 16 intervals a volume param value is divided into. Interval 0 is not a real interval.
 constexpr float dbIntervals[] = {

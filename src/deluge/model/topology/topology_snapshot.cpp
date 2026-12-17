@@ -24,8 +24,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
-#include <unordered_map>
-#include <utility>
+import std;
 
 namespace deluge::model {
 namespace {

@@ -1,8 +1,6 @@
 #include "serialization/parse_xml.h"
 
-#include <array>
-#include <cctype>
-#include <utility>
+import std.compat;
 
 namespace deluge::serialization {
 

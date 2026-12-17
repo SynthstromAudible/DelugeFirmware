@@ -68,13 +68,9 @@
 #include "util/boot.h"
 #include "util/string.h"
 #include "util/try.h"
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
-#include <cstring> // std::memchr (<string.h> alone only guarantees the global-namespace names)
-#include <new>
 #include <string.h>
-#include <string_view>
 #include <strings.h>
 
 AudioFileManager audioFileManager{};

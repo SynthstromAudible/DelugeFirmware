@@ -19,7 +19,7 @@
 /// @file
 /// @brief The pitch shifter's input history sizes and its hop planner's smoothing.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::pitch_shift {
 

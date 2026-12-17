@@ -38,7 +38,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include <array>
+import std;
 
 namespace deluge::bridge {
 

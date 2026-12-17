@@ -21,10 +21,7 @@
 
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 
@@ -248,7 +245,8 @@ std::expected<void, LoadError> decode(const Value& reverb, ReverbSettings& setti
 	}
 	if (auto q = int_of(reverb.find("width"))) {
 		// Firmware 2.1.0-beta1 and its alphas saved full width as INT32_MIN.
-		settings.width = fraction_of(*q == INT32_MIN ? INT32_MAX : *q);
+		settings.width =
+		    fraction_of(*q == std::numeric_limits<int32_t>::min() ? std::numeric_limits<int32_t>::max() : *q);
 	}
 	if (auto q = int_of(reverb.find("hpf"))) {
 		settings.hpf = fraction_of(*q);

@@ -3,10 +3,7 @@
 /// @file
 /// @brief Loading a song: what the song browser asks of the loader, and what it reads back.
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

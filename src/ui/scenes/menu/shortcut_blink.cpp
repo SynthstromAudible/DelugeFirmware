@@ -22,9 +22,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patching.h"
 
-#include <algorithm>
-#include <iterator>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

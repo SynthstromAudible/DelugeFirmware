@@ -37,11 +37,7 @@
 #include "synth/types/synth_mode.h"
 #include "util/lookuptables/lookuptables.h"
 
-#include <cstring>
-#include <limits>
-#include <new>
-#include <optional>
-#include <utility>
+import std.compat;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

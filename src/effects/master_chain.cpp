@@ -19,7 +19,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects {
 

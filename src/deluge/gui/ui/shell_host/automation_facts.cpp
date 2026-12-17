@@ -63,12 +63,7 @@
 
 #include <etl/string.h>
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host::automation {
 

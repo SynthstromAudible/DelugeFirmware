@@ -22,8 +22,7 @@
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 namespace deluge::storage {
 

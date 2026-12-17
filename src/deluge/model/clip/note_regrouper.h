@@ -20,10 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/note/note_row.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <vector>
+import std.compat;
 
 import deluge.music;
 

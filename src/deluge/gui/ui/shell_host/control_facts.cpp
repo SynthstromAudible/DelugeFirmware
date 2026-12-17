@@ -29,10 +29,7 @@
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/ports/param_info.h"
 
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -8,9 +8,7 @@
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 import deluge.music;
 

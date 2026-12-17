@@ -32,11 +32,7 @@
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 namespace deluge::bench {
 

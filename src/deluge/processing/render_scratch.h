@@ -21,10 +21,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/filter/filter_set.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The per-block scratch the render hands its DSP library components.

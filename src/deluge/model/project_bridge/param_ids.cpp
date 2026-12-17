@@ -28,8 +28,7 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::bridge {
 

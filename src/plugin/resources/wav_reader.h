@@ -18,9 +18,7 @@
 
 #include "plugin/resources/seams.h"
 
-#include <cstddef>
-#include <optional>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief A small WAV reader for wavetable files: what the plugin's file source reads from disk.

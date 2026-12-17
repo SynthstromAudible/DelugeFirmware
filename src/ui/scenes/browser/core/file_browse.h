@@ -22,12 +22,7 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

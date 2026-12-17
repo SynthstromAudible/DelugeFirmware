@@ -21,8 +21,7 @@
 #include "libdeluge/file_bytes.h"
 #include "storage/byte_channel.h"
 
-#include <cstring>
-#include <string>
+import std.compat;
 
 namespace deluge::storage {
 

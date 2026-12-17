@@ -19,10 +19,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <vector>
+import std.compat;
 
 /// @brief What a load knows about its alternate directory.
 enum class AlternateLoadDirStatus {

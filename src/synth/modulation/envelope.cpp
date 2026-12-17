@@ -19,8 +19,7 @@
 
 #include "dsp/fixed/osc/sine_table.h"
 
-#include <algorithm>
-#include <limits>
+import std;
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::carried;

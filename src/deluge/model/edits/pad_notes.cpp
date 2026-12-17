@@ -16,7 +16,7 @@
 #include "model/topology/track_table.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::edits {
 

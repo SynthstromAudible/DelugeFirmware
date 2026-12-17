@@ -11,8 +11,7 @@
 #include "util/exceptions.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

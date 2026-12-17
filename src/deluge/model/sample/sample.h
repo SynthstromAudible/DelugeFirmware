@@ -19,7 +19,7 @@
 
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "model/sample/pitch_results.h"
-#include <optional>
+import std.compat;
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
@@ -32,8 +32,6 @@
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
 #include "util/functions.h"
-#include <array>
-#include <cstdint>
 
 /// A sample's waveform peak index (`deluge_storage_sample_peaks.h`).
 struct DelugePeakIndex;

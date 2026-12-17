@@ -23,13 +23,7 @@
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
 #include "dsp/core/vector_step.h"
-#include <algorithm>
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The kernel concepts: the shape of a stateless type holding a component's arithmetic.

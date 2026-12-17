@@ -5,9 +5,7 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::services {
 

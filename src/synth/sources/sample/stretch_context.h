@@ -20,11 +20,7 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 
-#include <array>
-#include <bit>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

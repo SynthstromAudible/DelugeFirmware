@@ -24,11 +24,7 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <ranges>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

@@ -17,7 +17,7 @@
 
 #include "control/midi_dispatch.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::control {
 namespace {

@@ -19,8 +19,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include <argon.hpp>
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Stateless q31 sine-table evaluator — the leaf oscillator math kernel.

@@ -33,9 +33,7 @@
 #include "storage/flash_storage.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

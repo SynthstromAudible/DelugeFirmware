@@ -76,12 +76,7 @@
 #include "gui/l10n/strings.h"
 #include "plugin/types/display_mapping.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdio>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::bindings {
 

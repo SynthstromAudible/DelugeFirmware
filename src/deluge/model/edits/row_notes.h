@@ -23,11 +23,7 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class InstrumentClip;
 

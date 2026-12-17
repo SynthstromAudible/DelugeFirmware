@@ -21,10 +21,7 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <string>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::gui::shell_host {
 

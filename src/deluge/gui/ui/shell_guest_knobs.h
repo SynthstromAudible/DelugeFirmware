@@ -26,7 +26,7 @@
 
 #include "midi/device_id.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

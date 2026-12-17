@@ -18,11 +18,7 @@
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/font.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdlib>
-#include <cstring>
-#include <utility>
+import std.compat;
 
 using deluge::ui::gfx::oled::Canvas;
 

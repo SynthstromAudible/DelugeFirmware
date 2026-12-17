@@ -1,8 +1,7 @@
 module;
 
-#include <cstdint>
-
 export module deluge.music:western.spelling;
+import std.compat;
 
 import :key;
 

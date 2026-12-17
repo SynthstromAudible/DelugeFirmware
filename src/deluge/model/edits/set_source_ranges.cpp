@@ -8,9 +8,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 
-#include <algorithm>
-#include <array>
-#include <string_view>
+import std;
 
 namespace deluge::edits {
 

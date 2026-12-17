@@ -1,7 +1,7 @@
 #pragma once
 
 #include "model/edits/reversible_edit.h"
-#include <cstdint>
+import std.compat;
 
 namespace deluge::edits {
 

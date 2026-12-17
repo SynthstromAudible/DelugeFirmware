@@ -25,9 +25,7 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
-#include <algorithm>
-#include <cmath>
-#include <optional>
+import std.compat;
 
 namespace deluge::sample {
 

@@ -29,8 +29,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
-#include <cstring>
-#include <new>
+import std.compat;
 
 /*
 Instrument::~Instrument() {

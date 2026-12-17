@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <bit>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief recip_estimate and recip_step, rsqrt_estimate and rsqrt_step: ARM's VRECPE.F32, VRECPS.F32, VRSQRTE.F32 and

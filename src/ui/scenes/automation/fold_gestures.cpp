@@ -17,12 +17,7 @@
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

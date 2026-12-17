@@ -19,8 +19,7 @@
 
 #include "gui/colour/rgb.h"
 #include "util/const_functions.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 // The pad grid's compositing step, in its own header so the pad animations and their tests share it; util/functions.h
 // must not reach gui, because the synth core includes it.

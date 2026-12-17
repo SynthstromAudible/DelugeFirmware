@@ -14,15 +14,7 @@
 #include "synth/sources/sample/sample_stretcher.h"
 #include "synth/sources/sample/stretch_context.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <tuple>
-#include <variant>
+import std.compat;
 
 namespace deluge::bench {
 

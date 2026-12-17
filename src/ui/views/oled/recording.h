@@ -2,9 +2,7 @@
 #include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The recording moments: arming, the count-in, overdubbing, resampling and exporting stems.

@@ -37,10 +37,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 
-#include <cmath>
-#include <cstdint>
-#include <optional>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Strike: a delayed pulse that decays geometrically, with a pedestal while it waits, as a generator kernel.

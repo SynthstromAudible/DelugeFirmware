@@ -36,10 +36,7 @@
 
 #pragma once
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
+import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers): the unqualified libm calls are the overloads the records pin
 
 /// @file

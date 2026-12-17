@@ -19,7 +19,7 @@
 #include "synth/sources/input/input_channel.h"           // synth::InputChannel
 #include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter
 #include "synth/sources/source.h"                        // synth::Source, SourceBlock, SourceRenderResult
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

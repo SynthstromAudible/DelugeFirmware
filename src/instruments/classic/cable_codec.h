@@ -21,10 +21,7 @@
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <functional>
-#include <span>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

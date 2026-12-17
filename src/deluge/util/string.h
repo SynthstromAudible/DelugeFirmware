@@ -1,8 +1,5 @@
 #pragma once
-#include <cstdint>
-#include <expected>
-#include <string>
-#include <system_error>
+import std.compat;
 
 import deluge.music;
 

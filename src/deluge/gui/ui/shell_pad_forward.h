@@ -52,7 +52,7 @@
 #include "definitions_cxx.hpp" // kDisplayWidth, kSideBarWidth
 #include "ui/gfx/grid/rgb.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::ui {
 

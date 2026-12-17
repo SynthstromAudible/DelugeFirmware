@@ -23,8 +23,7 @@
 #include "modulation/arpeggiator.h"
 #include "processing/sound/sound.h"
 #include "util/c_string.h"
-#include <list>
-#include <string>
+import std;
 
 class ModelStackWithTimelineCounter;
 

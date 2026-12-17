@@ -26,7 +26,7 @@
 #if DELUGE_UBSAN
 
 #include "io/debug/log.h"
-#include <cstdint>
+import std.compat;
 
 namespace {
 // Every __ubsan_handle_* "data" argument begins with a SourceLocation, so we can recover file:line:col by treating the

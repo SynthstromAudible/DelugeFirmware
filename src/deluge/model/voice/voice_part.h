@@ -23,8 +23,7 @@
 #include "processing/dx7/dx_voice_adapter.h"
 #include "processing/live/audio_input_adapter.h"
 #include "synth/voice/voice.h"
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @brief The firmware side of one unison part's source: the ports its sources play through.
 struct UnisonPartPorts {

@@ -1,6 +1,6 @@
 #include "model/song/clip_iterators.h"
 #include "model/clip/clip_writes.h"
-#include <iterator>
+import std;
 
 ClipIteratorBase::ClipIteratorBase(ClipArray* array_, uint32_t index_, ClipArray* nextArray_,
                                    std::optional<ClipType> clipType_)

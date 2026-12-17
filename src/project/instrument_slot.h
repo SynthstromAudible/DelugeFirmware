@@ -24,9 +24,7 @@
 #include "serialization/value.h"
 
 #include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std;
 
 namespace deluge::project {
 

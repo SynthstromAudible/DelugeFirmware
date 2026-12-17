@@ -5,8 +5,7 @@
 
 #include "arp/params.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::arp {
 

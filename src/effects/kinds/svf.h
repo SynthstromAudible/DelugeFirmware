@@ -24,10 +24,7 @@
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.svf: fp::Svf as a slot kind, stereo, its coefficients gliding across a block.

@@ -18,9 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 class AudioByteSource;
 

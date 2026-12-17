@@ -33,7 +33,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

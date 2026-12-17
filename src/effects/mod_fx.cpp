@@ -17,8 +17,7 @@
 
 #include "effects/mod_fx.h"
 
-#include <cstring>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

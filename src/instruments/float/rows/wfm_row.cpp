@@ -24,11 +24,7 @@
 #include "dsp/float/shaping/macro_curves.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::instruments::fp {
 

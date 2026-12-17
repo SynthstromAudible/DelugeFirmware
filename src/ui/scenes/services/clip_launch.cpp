@@ -4,8 +4,7 @@
 
 #include "base/notify/notice_queue.h"
 
-#include <algorithm>
-#include <string>
+import std;
 
 namespace deluge::ui::scenes::services {
 

@@ -15,13 +15,7 @@
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <limits>
-#include <span>
-#include <string_view>
-#include <variant>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

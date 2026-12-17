@@ -19,8 +19,7 @@
 
 #include "project/interpolation.h"
 #include "project/param_edit.h" // RegionWriteResult (applyPatch's region return)
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 class Song;

@@ -58,7 +58,7 @@
 #include "ui/scenes/menu/nodes/sound_unison.h"
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

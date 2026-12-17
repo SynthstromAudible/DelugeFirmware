@@ -43,9 +43,7 @@
 #include "util/c_string.h"
 #include "util/containers.h"
 #include "util/etl_string.h"
-#include <atomic>
-#include <optional>
-#include <utility>
+import std;
 
 import deluge.music;
 

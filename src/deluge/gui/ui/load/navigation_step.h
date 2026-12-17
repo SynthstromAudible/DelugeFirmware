@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui {
 

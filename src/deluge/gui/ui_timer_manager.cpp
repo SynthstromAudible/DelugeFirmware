@@ -31,7 +31,7 @@
 #include "processing/engines/audio_engine.h"
 #include "util/functions.h"
 
-#include <algorithm>
+import std;
 
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"

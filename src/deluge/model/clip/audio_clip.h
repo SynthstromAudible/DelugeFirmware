@@ -25,7 +25,7 @@
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "util/c_string.h"
-#include <atomic>
+import std;
 
 class VoiceSample;
 class SampleRecorder;

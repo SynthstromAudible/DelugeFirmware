@@ -21,7 +21,7 @@
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 
-#include <utility>
+import std;
 
 ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit)
     : owner_(owner), edit_(std::move(edit)) {

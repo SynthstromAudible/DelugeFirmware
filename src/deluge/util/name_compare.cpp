@@ -16,7 +16,7 @@
  */
 
 #include "util/name_compare.h"
-#include <cstring>
+import std.compat;
 
 // Returns 100000 if the string is not a note name.
 // The returned number is *not* a MIDI note. It's arbitrary, used for comparisons only.

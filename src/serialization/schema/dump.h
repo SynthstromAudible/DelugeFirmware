@@ -6,8 +6,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::serialization::schema {
 

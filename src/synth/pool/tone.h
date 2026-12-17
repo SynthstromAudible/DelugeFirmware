@@ -24,8 +24,7 @@
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/shaper_stage.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief A float row's tone: its shaper slot and its filter/amp, the sound's choices of each and the blocks a row

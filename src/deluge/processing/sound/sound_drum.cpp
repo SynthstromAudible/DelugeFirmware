@@ -36,7 +36,7 @@
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
-#include <new>
+import std;
 
 const std::string& SoundDrum::path() const {
 	return doc() != nullptr ? doc()->path : unbound_path_;

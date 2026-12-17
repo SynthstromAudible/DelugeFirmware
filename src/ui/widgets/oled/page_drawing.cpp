@@ -2,8 +2,7 @@
 
 #include "ui/gfx/oled/canvas.h"
 
-#include <algorithm>
-#include <cstdlib>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

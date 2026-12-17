@@ -38,9 +38,7 @@
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
 
-#include <cstddef>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

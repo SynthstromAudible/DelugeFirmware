@@ -17,15 +17,8 @@
 #include "project/song.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
+import std;
 #include <climits>
-#include <iterator>
-#include <span>
-#include <string>
-#include <type_traits>
-#include <utility>
-#include <vector>
 
 namespace deluge::project {
 

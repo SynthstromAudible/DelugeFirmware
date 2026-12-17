@@ -21,11 +21,7 @@
 #include "effects/params.h"
 #include "plugin/types/param.h"
 
-#include <array>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <utility>
+import std.compat;
 
 /// @brief The params a host chain has: the song master's, a kit's affect-entire's and an audio track's.
 namespace deluge::host::chains {

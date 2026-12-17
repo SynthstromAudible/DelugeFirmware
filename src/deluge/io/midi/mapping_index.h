@@ -27,12 +27,7 @@
 #include "ui/controls/takeover.h"
 #include "util/containers.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <ranges>
-#include <tuple>
-#include <vector>
+import std.compat;
 
 class Song;
 

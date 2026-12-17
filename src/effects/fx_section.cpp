@@ -17,7 +17,7 @@
 
 #include "effects/fx_section.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects {
 

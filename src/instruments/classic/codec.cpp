@@ -23,15 +23,7 @@
 #include "instruments/classic/dx7_init_voice.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <functional>
-#include <iterator>
-#include <span>
-#include <string>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

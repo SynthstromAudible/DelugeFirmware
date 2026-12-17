@@ -3,8 +3,7 @@
 #include "model/edits/edit.h"
 #include "project/setting_group.h"
 
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::edits {
 

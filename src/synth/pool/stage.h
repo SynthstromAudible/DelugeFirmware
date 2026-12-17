@@ -20,12 +20,7 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in

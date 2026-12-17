@@ -3,7 +3,7 @@
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/widgets/grid/favourites.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::browser {
 

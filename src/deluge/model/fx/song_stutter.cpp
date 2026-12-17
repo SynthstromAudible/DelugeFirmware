@@ -30,7 +30,7 @@
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 
-#include <algorithm>
+import std;
 
 namespace params = deluge::modulation::params;
 

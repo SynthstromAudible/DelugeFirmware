@@ -5,9 +5,7 @@
 #include "ui/widgets/oled/misc.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The clip views' resting screens: an instrument clip, an audio clip, a kit clip and a CV clip.

@@ -4,7 +4,7 @@
 /// @brief The load browsers the clip view, session, arranger and kit rows open, through the guest: the preset load
 ///        browser scene, on the row for what is loaded, and the file browser scene on its MIDI device definition row.
 
-#include <cstdint>
+import std.compat;
 
 class Instrument;
 class InstrumentClip;

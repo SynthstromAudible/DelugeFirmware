@@ -31,9 +31,7 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <algorithm>
-#include <cstring>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

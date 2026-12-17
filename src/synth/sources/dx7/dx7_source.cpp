@@ -17,7 +17,7 @@
 #include "synth/sources/dx7/dx7_source.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include <span>
+import std;
 
 namespace deluge::synth {
 

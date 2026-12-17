@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::model {
 

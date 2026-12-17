@@ -37,16 +37,7 @@
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 import deluge.music;
 

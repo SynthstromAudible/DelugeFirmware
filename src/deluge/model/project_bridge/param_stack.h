@@ -29,9 +29,7 @@
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;

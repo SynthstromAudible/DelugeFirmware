@@ -23,7 +23,7 @@
 #include "arp/params.h"
 #include "plugin/types/param_naming.h"
 
-#include <array>
+import std;
 
 namespace deluge::arp {
 

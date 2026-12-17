@@ -40,7 +40,7 @@
 #include "util/functions.h"
 #include "util/try.h"
 #include <string.h>
-#include <string>
+import std;
 
 /*******************************************************************************
 

@@ -1,8 +1,6 @@
 #include "storage/audio/stream/stitch.h"
 #include "storage/audio/stream/convert.h"
-#include <algorithm>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 namespace deluge::audio::stream {
 

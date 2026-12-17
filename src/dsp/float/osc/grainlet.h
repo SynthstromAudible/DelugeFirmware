@@ -25,9 +25,7 @@
 #include "dsp/float/math/sine.h"
 #include "dsp/float/osc/reset_blep.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::Grainlet: MI's grainlet oscillator, a formant sine windowed by a shaped carrier and reset on the

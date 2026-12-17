@@ -18,7 +18,7 @@
 #pragma once
 
 #include "model/consequence/consequence.h"
-#include <cstdint>
+import std.compat;
 
 class ConsequenceTempoChange final : public Consequence {
 public:

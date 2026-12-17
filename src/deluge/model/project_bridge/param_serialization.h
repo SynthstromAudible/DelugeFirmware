@@ -22,13 +22,9 @@
 #include "synth/modulation/cable.h"
 #include "synth/types/synth_mode.h"
 
-#include <span>
+import std.compat;
 
 #include "project/param_automation.h"
-
-#include <cstdint>
-#include <span>
-#include <vector>
 
 class ParamSet;
 class ParamCollectionSummary;

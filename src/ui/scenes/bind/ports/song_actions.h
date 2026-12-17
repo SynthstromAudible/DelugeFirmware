@@ -3,10 +3,7 @@
 /// @file
 /// @brief What a song context menu asks of the song and the views beneath it.
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 import deluge.music;
 

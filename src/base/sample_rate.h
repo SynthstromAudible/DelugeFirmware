@@ -3,7 +3,7 @@
 /// @file
 /// @brief The audio engine's fixed sample rate.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::base {
 

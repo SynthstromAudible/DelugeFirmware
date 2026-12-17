@@ -32,10 +32,7 @@
 #include "project/sequence_direction.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cctype>
-#include <string>
+import std.compat;
 
 namespace deluge::project {
 

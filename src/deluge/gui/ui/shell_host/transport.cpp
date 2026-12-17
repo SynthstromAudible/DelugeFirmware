@@ -4,8 +4,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

@@ -38,9 +38,7 @@
 #include "dsp/float/shaping/table_shaper.h"
 #include "dsp/float/shaping/terrain.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The macro list's cases: the Macro engine's primitive kernels (MI's macro-oscillator families A, B, C and I)

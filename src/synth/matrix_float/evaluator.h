@@ -18,8 +18,7 @@
 
 #include "synth/matrix_float/program.h"
 
-#include <array>
-#include <span>
+import std;
 
 /// @file
 /// @brief Evaluates one scope's pass of a layer's Program: once a block for the layer, once a block for each part.

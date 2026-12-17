@@ -4,10 +4,7 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::browser {
 

@@ -51,8 +51,7 @@
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/walk.h"
 
-#include <span>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

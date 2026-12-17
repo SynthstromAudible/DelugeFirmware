@@ -21,11 +21,7 @@
 #include "project/knob_ref.h"
 #include "serialization/tree.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

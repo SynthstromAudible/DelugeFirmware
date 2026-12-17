@@ -105,12 +105,7 @@
 #include "project/device_settings.h"
 #include "ui/gfx/grid/pad_grid.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::synth {
 struct SourceRange;

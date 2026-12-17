@@ -18,7 +18,7 @@
 
 #include "util/pattern_load_open.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

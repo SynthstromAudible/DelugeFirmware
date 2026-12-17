@@ -5,11 +5,7 @@
 #include "plugin/types/sync.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::project {
 

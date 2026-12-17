@@ -19,7 +19,7 @@
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::storage {
 

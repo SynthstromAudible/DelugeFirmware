@@ -23,10 +23,8 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
 
 /// @file
 /// @brief Bank<K, N, Mix>: one signal into N copies of a float kernel, each with its own settings, mixed to the

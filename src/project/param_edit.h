@@ -31,8 +31,7 @@
 #include "project/param_automation.h" // DocAutoParam / ParamNode
 #include "project/param_layers.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

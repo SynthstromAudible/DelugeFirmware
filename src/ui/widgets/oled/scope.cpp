@@ -1,6 +1,6 @@
 #include "ui/widgets/oled/scope.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::widgets::oled {
 

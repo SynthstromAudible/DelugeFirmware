@@ -36,9 +36,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the

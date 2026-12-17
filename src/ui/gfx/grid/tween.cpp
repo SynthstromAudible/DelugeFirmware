@@ -2,9 +2,7 @@
 #include "ui/gfx/contract.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/sine_table.h"
-#include <algorithm>
-#include <bit>
-#include <cstring>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 

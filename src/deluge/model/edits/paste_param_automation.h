@@ -3,7 +3,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "project/param_address.h"
-#include <cstdint>
+import std.compat;
 
 class CopiedParamAutomation;
 enum class ActionAddition;

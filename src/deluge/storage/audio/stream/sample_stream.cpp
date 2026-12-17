@@ -26,10 +26,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h" // releaseUnleasedAudioFiles() on a full handle table
 #include "storage/cluster/cluster.h"
-#include <memory>
-#include <new>
-#include <span>
-#include <utility>
+import std;
 
 #include "deluge_storage_resource.h"    // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
 #include "deluge_storage_sample_fill.h" // DelugeStreamingFillContext + deluge_streaming_set_fill_context

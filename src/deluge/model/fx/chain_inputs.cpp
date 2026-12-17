@@ -36,7 +36,7 @@
 #include "processing/render_scratch.h"
 #include "util/functions.h"
 
-#include <limits>
+import std;
 
 namespace params = deluge::modulation::params;
 

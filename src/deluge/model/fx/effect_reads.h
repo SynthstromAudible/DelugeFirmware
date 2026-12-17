@@ -33,9 +33,8 @@
 #include "modulation/params/param_set.h"
 #include "plugin/types/param.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstdint>
 
 namespace deluge::model {
 

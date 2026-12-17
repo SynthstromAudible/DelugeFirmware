@@ -4,8 +4,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "project/interpolation.h"
 #include "project/param_address.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Song;
 

@@ -13,10 +13,7 @@
 #include "gui/ui/load/instrument_load.h"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 class Instrument;
 class InstrumentClip;

@@ -1,10 +1,7 @@
 module;
 
-#include <array>
-#include <cstdint>
-#include <optional>
-
 export module deluge.music:scale_change;
+import std.compat;
 
 import :key;
 import :pitch_class_set;

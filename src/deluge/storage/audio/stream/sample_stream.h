@@ -21,11 +21,7 @@
 #include "libdeluge/types.h"                      // DelugeStreamBacking
 #include "storage/audio/stream/chunk_residency.h" // deluge_streaming_define_asset() + the chunk Source callbacks
 #include "storage/audio/stream/read_source.h"
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Sample;
 

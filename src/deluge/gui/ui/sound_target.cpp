@@ -40,9 +40,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multi_range.h"
 
-#include <iterator>
-#include <optional>
-#include <string>
+import std;
 
 namespace params = deluge::modulation::params;
 

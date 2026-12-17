@@ -19,9 +19,7 @@
 
 #include "base/panic.h"
 
-#include <algorithm>
-#include <array>
-#include <functional>
+import std;
 
 namespace deluge::effects {
 

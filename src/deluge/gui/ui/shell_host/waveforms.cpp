@@ -15,8 +15,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

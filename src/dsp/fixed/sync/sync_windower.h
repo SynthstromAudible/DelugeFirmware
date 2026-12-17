@@ -21,9 +21,7 @@
 #include "dsp/core/types.h"           // Buffer
 #include "dsp/fixed/osc/sine_table.h" // kSineTable
 #include "dsp/fixed/sync/resetter.h"  // resetter_reciprocal
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

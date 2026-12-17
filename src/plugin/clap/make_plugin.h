@@ -35,22 +35,9 @@
 #include <clap/plugin.h>
 #include <clap/process.h>
 
-#include <algorithm>
-#include <atomic>
-#include <bit>
-#include <cctype>
-#include <charconv>
+import std.compat;
 #include <climits>
-#include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <iterator>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect

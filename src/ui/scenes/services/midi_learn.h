@@ -137,8 +137,7 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 class Song;

@@ -17,9 +17,7 @@
 #include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <algorithm>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::session {
 

@@ -5,10 +5,7 @@
 
 #include "project/model_memory.h"
 
-#include <atomic>
-#include <cstdint>
-#include <new>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

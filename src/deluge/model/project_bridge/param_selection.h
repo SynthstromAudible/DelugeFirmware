@@ -24,8 +24,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "project/owner_plugin.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;

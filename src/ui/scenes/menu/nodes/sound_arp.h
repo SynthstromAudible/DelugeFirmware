@@ -69,8 +69,7 @@
 #include "plugin/types/arp.h"
 #include "ui/gfx/oled/icons.h"
 
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

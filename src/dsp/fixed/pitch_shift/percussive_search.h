@@ -21,7 +21,7 @@
 #include "dsp/fixed/pitch_shift/input_history.h"
 #include "dsp/fixed/pitch_shift/pitch_shift_tuning.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief Where a pitched-up hop starts: the stretch back from now with the most percussive input.

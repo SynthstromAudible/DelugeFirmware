@@ -21,10 +21,7 @@
 #include "modulation/params/param_manager.h" // ParamManager (stored by value)
 #include "project/backed_params.h"           // BackedParamKey
 #include "util/containers.h"                 // deluge::fast_map
-#include <cstdint>
-#include <list>
-#include <optional>
-#include <variant>
+import std.compat;
 
 class Clip;
 class Drum;

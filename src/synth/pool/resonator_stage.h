@@ -27,14 +27,8 @@
 #include "dsp/float/physical/mode_tables.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time

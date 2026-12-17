@@ -67,11 +67,8 @@
 #include "util/notify.h"
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <math.h>
-#include <string>
-#include <utility>
 
 namespace deluge::automation {
 

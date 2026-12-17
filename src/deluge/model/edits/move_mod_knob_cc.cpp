@@ -7,7 +7,7 @@
 #include "model/song/song.h"
 #include "project/version_capture.h"
 
-#include <optional>
+import std;
 
 namespace deluge::edits {
 

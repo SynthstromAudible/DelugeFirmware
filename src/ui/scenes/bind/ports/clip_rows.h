@@ -10,11 +10,7 @@
 #include "project/note_probability.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 import deluge.music;
 

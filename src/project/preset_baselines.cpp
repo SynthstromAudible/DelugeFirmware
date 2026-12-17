@@ -23,9 +23,7 @@
 #include "project/param_layers.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

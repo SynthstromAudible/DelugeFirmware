@@ -20,7 +20,7 @@
 #include "project/containers.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h" // DocParamManager
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

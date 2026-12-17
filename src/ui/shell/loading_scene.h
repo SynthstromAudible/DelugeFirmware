@@ -2,7 +2,7 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/state.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::shell {
 

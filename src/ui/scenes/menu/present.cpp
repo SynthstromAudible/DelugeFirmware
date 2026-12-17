@@ -37,10 +37,7 @@
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/meters.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <span>
+import std.compat;
 
 import deluge.music;
 

@@ -34,7 +34,7 @@
 #include "playback/playback_handler.h"
 #include "project/param_edit.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::modulation {
 

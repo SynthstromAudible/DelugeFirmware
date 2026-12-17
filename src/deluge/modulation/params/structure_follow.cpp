@@ -24,8 +24,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/param_address.h"
 
-#include <algorithm>
-#include <bitset>
+import std;
 
 namespace deluge::modulation {
 

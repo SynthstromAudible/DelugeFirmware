@@ -12,8 +12,7 @@
 
 #include "gui/l10n/strings.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::performance {
 

@@ -108,9 +108,7 @@
 #include "ui/scenes/menu/nodes/sound_dx7.h"    // the DX7's columns, OSC1's in DX7 mode
 #include "ui/scenes/menu/relevance.h"
 
-#include <cstddef>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

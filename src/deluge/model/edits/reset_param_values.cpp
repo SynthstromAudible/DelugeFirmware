@@ -31,10 +31,7 @@
 #include "project/preset_baselines.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <span>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

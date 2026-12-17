@@ -19,10 +19,7 @@
 
 #include "gui/l10n/strings.h"
 
-#include <array>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::l10n {
 

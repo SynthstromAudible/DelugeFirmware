@@ -4,8 +4,7 @@
 #include "instruments/classic/pages.h"
 #include "project/fx_chain.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

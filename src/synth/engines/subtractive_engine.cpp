@@ -18,9 +18,7 @@
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "synth/types/limits.h"
-#include <algorithm>
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::synth {
 

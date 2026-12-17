@@ -24,9 +24,7 @@
 #include "plugin/plugin.h"
 #include "serialization/value.h"
 
-#include <concepts>
-#include <expected>
-#include <utility>
+import std;
 
 namespace deluge::plugin {
 

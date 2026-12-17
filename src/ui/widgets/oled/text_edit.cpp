@@ -2,8 +2,7 @@
 
 #include "ui/gfx/oled/font.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

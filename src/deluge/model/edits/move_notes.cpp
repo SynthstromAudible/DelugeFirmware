@@ -18,11 +18,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 
-#include <algorithm>
-#include <array>
-#include <iterator>
-#include <span>
-#include <variant>
+import std;
 
 namespace deluge::edits {
 

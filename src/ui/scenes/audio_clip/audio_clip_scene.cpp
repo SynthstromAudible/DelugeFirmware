@@ -49,10 +49,7 @@
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/views/grid/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
-#include <utility>
+import std;
 
 import deluge.music;
 

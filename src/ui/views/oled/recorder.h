@@ -2,8 +2,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/threshold_meter.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The audio recorder's screen: the status word on a plain take, the threshold meter on a threshold take.

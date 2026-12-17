@@ -19,9 +19,7 @@
 
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

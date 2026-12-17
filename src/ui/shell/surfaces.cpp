@@ -1,6 +1,6 @@
 #include "ui/shell/surfaces.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::shell {
 

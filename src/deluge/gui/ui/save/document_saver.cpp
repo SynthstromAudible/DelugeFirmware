@@ -10,8 +10,7 @@
 #include "util/boot.h"
 #include "util/notify.h"
 
-#include <span>
-#include <utility>
+import std;
 
 PLACE_SDRAM_DATA DocumentSaver documentSaver{};
 

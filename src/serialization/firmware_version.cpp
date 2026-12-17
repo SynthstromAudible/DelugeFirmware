@@ -1,6 +1,5 @@
 #include "serialization/firmware_version.h"
-#include <cctype>
-#include <string_view>
+import std.compat;
 
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
 	Type type;

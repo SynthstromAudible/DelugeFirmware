@@ -28,13 +28,7 @@
 #include "project/param_layers.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <array>
-#include <iterator>
-#include <limits>
-#include <span>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

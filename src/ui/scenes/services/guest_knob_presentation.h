@@ -10,9 +10,7 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

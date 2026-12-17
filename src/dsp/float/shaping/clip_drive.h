@@ -22,10 +22,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::ClipDrive: the layered drum's DRIVE stage, a dry/wet mix with a hard clip at ±2.016.

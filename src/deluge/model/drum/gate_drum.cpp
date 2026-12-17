@@ -24,7 +24,7 @@
 #include "storage/storage_manager.h"
 #include "util/string.h"
 
-#include <cstring>
+import std.compat;
 
 GateDrum::GateDrum() : NonAudioDrum(DrumType::GATE) {
 	// The gate channel default (2) is applied by adoptDrum when it binds the DocDrum — the ctor runs before the drum is

@@ -49,12 +49,7 @@
 #include "project/setting_group.h"
 #include "ui/gfx/grid/pad_grid.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdlib>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

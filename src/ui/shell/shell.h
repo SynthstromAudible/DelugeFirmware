@@ -15,11 +15,7 @@
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/grid/effects.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::shell {
 

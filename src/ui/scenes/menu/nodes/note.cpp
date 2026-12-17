@@ -8,14 +8,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstring>
-#include <optional>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 using deluge::project::Iterance;
 

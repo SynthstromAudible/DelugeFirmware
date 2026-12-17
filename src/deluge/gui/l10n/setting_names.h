@@ -24,11 +24,7 @@
 #include "plugin/types/setting.h"
 #include "project/setting_group.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::l10n {
 

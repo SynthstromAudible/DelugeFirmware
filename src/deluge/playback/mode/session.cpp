@@ -44,10 +44,8 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
-#include <iterator>
-#include <optional>
+import std;
 #include <string.h>
-#include <utility>
 // #include <algorithm>
 #include "gui/ui/load/song_loader.h"
 #include "hid/buttons.h"

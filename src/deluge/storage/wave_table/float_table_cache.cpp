@@ -19,9 +19,7 @@
 
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <bit>
-#include <cmath>
-#include <cstring>
+import std.compat;
 
 namespace deluge::storage {
 

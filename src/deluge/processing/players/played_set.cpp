@@ -19,7 +19,7 @@
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_collection.h"
-#include <algorithm>
+import std;
 
 namespace deluge::players {
 

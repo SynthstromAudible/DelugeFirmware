@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The audible window's parameter dump: each matrix pass's final values and each voice's source states, written

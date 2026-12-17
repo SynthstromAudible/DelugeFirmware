@@ -22,7 +22,7 @@
 ///        saved (a song names a device by `project::MidiDeviceRef`); it is how events and ports name a device while
 ///        the firmware runs.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi {
 

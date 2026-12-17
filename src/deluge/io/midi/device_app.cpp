@@ -21,8 +21,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "storage/storage_manager.h"
-#include <cstring>
-#include <optional>
+import std.compat;
 
 using deluge::midi::Device;
 using deluge::midi::DeviceKind;

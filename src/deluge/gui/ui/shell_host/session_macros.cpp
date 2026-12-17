@@ -8,10 +8,7 @@
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
-#include <iterator>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

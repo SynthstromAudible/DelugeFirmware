@@ -22,7 +22,7 @@
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
-#include <cmath>
+import std.compat;
 
 SampleHolderForVoice::SampleHolderForVoice() {
 	loopStartPos = 0;

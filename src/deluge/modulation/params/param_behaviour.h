@@ -22,7 +22,7 @@
 
 #include "modulation/params/param.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::modulation::params {
 

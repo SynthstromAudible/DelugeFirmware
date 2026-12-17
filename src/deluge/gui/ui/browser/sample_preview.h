@@ -7,9 +7,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/latest_sample_load.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 class InstrumentClip;
 class ParamManagerForTimeline;

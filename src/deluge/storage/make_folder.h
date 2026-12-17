@@ -5,7 +5,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <string_view>
+import std;
 
 namespace deluge::storage {
 

@@ -22,9 +22,7 @@
 #include "util/containers.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::midi {
 namespace {

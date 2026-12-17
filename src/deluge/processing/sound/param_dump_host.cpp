@@ -24,9 +24,7 @@
 #include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
 
-#include <cstdio>
-#include <cstdlib>
-#include <unordered_map>
+import std.compat;
 
 namespace deluge::param_dump {
 

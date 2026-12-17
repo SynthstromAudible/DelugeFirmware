@@ -19,8 +19,7 @@
 
 #include "midi/message.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 

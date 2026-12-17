@@ -20,7 +20,7 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <concepts>
+import std;
 
 /// @file
 /// @brief Per-lane conditions and event times for kernels whose events (a wrap, an edge, a reset) are evaluated with

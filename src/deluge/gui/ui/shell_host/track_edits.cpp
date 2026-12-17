@@ -39,7 +39,7 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/notify.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::gui::shell_host {
 

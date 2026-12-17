@@ -23,8 +23,7 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/types.h"
 
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief OnePole: a one-pole section, low-, high- or all-pass, as a processor kernel.

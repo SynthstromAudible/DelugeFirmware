@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <bit>
-
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

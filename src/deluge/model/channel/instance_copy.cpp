@@ -43,16 +43,7 @@
 #include "project/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <expected>
-#include <new>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::channel {
 

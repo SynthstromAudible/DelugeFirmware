@@ -62,11 +62,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/list.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 import deluge.music;
 

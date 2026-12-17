@@ -19,10 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "processing/players/sound_player.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 class Song;
 class Clip;

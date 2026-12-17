@@ -27,9 +27,7 @@
 #include "dsp/float/wavetable/frame_map.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
+import std.compat;
 
 namespace deluge::bench {
 

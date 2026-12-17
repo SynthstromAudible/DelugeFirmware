@@ -4,7 +4,7 @@
 #include "project/fx_chain.h"
 #include "serialization/value.h"
 
-#include <string>
+import std;
 
 namespace deluge::edits {
 

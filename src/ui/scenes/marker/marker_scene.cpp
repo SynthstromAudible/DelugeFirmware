@@ -34,15 +34,7 @@
 #include "project/song.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <limits>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::marker {
 

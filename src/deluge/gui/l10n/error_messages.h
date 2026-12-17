@@ -5,7 +5,7 @@
 
 #include "base/error.h"
 
-#include <string_view>
+import std;
 
 namespace deluge::l10n {
 

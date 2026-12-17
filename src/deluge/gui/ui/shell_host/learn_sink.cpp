@@ -20,8 +20,7 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

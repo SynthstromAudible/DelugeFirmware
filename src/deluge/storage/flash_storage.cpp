@@ -35,7 +35,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <cstdint>
+import std.compat;
 #include <modulation/patch/patch_cable.h>
 
 import deluge.music;

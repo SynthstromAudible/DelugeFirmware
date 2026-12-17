@@ -1,6 +1,6 @@
 #include "storage/readback_policy.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::storage {
 

@@ -20,11 +20,7 @@
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/setting_units.h"
 
-#include <compare>
-#include <cstdint>
-#include <limits>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin {
 

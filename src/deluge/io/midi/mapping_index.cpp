@@ -27,11 +27,7 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
 
-#include <algorithm>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::midi {
 

@@ -12,10 +12,7 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 import deluge.music;
 

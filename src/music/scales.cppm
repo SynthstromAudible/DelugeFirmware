@@ -1,17 +1,7 @@
 module;
 
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <string_view>
-#include <variant>
-
 export module deluge.music:scales;
+import std.compat;
 
 import :pitch;
 import :pitch_class_set;

@@ -33,9 +33,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
 #include "util/played_automation.h"
-#include <algorithm>
-#include <new>
-#include <span>
+import std;
 
 ParamManager::ParamManager() {
 	for (auto& summary : summaries) {

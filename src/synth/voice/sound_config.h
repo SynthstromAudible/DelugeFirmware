@@ -30,8 +30,7 @@
 #include "synth/types/synth_mode.h"
 #include "synth/voice/unison.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A sound's settings as its voices play them.

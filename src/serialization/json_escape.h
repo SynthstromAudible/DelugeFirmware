@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::serialization {
 

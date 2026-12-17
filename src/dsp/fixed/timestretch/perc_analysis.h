@@ -20,9 +20,7 @@
 #include "dsp/fixed/pitch_shift/slope_follower.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 

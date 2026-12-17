@@ -33,8 +33,7 @@
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 
-#include <cstring>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

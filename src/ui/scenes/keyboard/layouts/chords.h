@@ -5,7 +5,7 @@
 
 #include "ui/scenes/keyboard/layout.h"
 
-#include <array>
+import std;
 
 import deluge.music;
 

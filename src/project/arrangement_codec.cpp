@@ -22,9 +22,7 @@
 
 #include "serialization/tree.h"
 
-#include <cstdio>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

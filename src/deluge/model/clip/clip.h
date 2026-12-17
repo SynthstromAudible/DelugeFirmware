@@ -33,10 +33,7 @@
 #include "util/c_string.h"
 #include "util/render_model_writes.h"
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Song;
 class ParamManagerForTimeline;

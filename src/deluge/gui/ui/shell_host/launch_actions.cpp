@@ -25,8 +25,7 @@
 #include "ui/scenes/bind/ports/launch_actions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::gui::shell_host {
 

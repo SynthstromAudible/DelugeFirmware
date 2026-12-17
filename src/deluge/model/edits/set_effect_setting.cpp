@@ -10,7 +10,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::edits {
 

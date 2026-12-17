@@ -22,6 +22,13 @@ class Rewrite(unittest.TestCase):
             csi.rewrite(src), "#include <cstdint>\nimport std;\nauto x = UINT32_MAX;\n"
         )
 
+    def test_a_macro_named_only_in_a_comment_does_not_keep_the_header(self):
+        src = "#include <cstdint>\n// saved as INT32_MIN\n/* or UINT8_MAX */\nint32_t x;\n"
+        self.assertEqual(
+            csi.rewrite(src),
+            "import std.compat;\n// saved as INT32_MIN\n/* or UINT8_MAX */\nint32_t x;\n",
+        )
+
     def test_macro_only_headers_and_dot_h_headers_stay(self):
         src = "#include <cassert>\n#include <stdint.h>\nint x;\n"
         self.assertEqual(csi.rewrite(src), src)
@@ -45,6 +52,10 @@ class Rewrite(unittest.TestCase):
         self.assertEqual(
             csi.rewrite(src), "import std.compat;\nvoid f() { memcpy(0, 0, 0); }\n"
         )
+
+    def test_a_standard_header_named_in_quotes_counts(self):
+        src = '#include "algorithm"\n#include "a.h"\nint x;\n'
+        self.assertEqual(csi.rewrite(src), 'import std;\n#include "a.h"\nint x;\n')
 
 
 if __name__ == "__main__":

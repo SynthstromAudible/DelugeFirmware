@@ -20,8 +20,7 @@
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/source.h"
-#include <algorithm>
-#include <optional>
+import std;
 
 namespace deluge::synth {
 

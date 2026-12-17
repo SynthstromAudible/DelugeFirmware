@@ -17,9 +17,7 @@
 
 #include "dsp/float/fft/real_dft.h"
 
-#include <cmath>
-#include <cstddef>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fp::fft {
 

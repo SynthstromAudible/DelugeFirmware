@@ -25,8 +25,7 @@
 #include "project/owner_plugin.h"
 #include "ui/controls/knob_focus.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

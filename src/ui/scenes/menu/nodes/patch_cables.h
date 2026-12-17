@@ -88,9 +88,7 @@
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_cables.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

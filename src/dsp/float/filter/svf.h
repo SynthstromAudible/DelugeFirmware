@@ -23,12 +23,7 @@
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Svf: the topology-preserving state-variable filter (Simper/Cytomic), in float, written once over its

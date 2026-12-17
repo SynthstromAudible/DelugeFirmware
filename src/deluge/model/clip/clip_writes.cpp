@@ -27,9 +27,7 @@
 #include "model/topology/track_table.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <optional>
-#include <vector>
+import std;
 
 namespace deluge::model::clip_writes {
 namespace {

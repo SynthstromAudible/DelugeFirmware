@@ -20,13 +20,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
 
 /// @file
 /// @brief fp::U32Pack: N u32 lanes on one NEON register, the float oscillators' phase and table-index type, and the

@@ -19,13 +19,7 @@
 
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::plugin {
 

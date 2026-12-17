@@ -21,7 +21,7 @@
 #include "effects/filter_slots.h"
 
 #include <cstddef>
-#include <type_traits>
+import std;
 
 namespace deluge::effects {
 

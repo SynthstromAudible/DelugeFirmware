@@ -31,9 +31,7 @@
 #include "playback/recording_pass.h"
 #include "processing/players/playing_value.h"
 
-#include <new>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

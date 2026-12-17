@@ -16,7 +16,7 @@
  */
 #include "dsp/float/dynamics/level_detector.h"
 
-#include <cmath>
+import std.compat;
 
 namespace deluge::dsp::fp {
 

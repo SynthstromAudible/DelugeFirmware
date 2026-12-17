@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/shell/scene.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::shell {
 

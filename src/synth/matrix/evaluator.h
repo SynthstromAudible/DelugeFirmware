@@ -20,8 +20,7 @@
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/program.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

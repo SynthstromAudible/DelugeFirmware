@@ -12,11 +12,7 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

@@ -18,7 +18,7 @@
 #include "synth/engines/block_controls.h"
 #include "dsp/core/phasor.h" // deluge::dsp::Phasor
 #include "dsp/core/ramp.h"   // deluge::dsp::Ramp
-#include <optional>
+import std;
 
 namespace deluge::synth {
 

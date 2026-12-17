@@ -25,7 +25,7 @@
 #include "playback/playback_handler.h"
 #include "project/baselines.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::bridge {
 

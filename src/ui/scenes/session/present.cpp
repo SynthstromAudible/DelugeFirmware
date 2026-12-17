@@ -25,11 +25,7 @@
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
-#include <algorithm>
-#include <array>
-#include <bitset>
-#include <optional>
-#include <string>
+import std;
 
 namespace deluge::ui::scenes::session {
 

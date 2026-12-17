@@ -29,8 +29,7 @@
 #include "project/param_automation.h"
 
 #include <cassert>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

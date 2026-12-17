@@ -49,12 +49,8 @@
 #include "project/device_settings.h"
 #include "synth/modulation/cable.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <string_view>
-#include <utility>
 
 namespace deluge::ui::scenes::menu::nodes {
 

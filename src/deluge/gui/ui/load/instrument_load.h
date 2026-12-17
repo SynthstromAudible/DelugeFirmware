@@ -32,9 +32,7 @@
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 class Instrument;
 class InstrumentClip;

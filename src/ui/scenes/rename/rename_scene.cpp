@@ -38,9 +38,7 @@
 #include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
 
-#include <algorithm>
-#include <array>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::rename {
 

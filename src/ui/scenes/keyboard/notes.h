@@ -2,10 +2,7 @@
 /// @file
 /// @brief The keyboard's pads and the notes they play: the held pads, and the notes a layout turns them into.
 
-#include <array>
-#include <bitset>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 import deluge.music;
 

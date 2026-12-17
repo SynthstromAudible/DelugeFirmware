@@ -41,8 +41,7 @@
 #include "project/song.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <ranges>
+import std;
 
 namespace deluge::model {
 

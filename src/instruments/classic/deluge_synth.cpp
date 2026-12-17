@@ -22,7 +22,7 @@
 #include "synth/types/limits.h"
 #include "synth/voice/unison.h"
 
-#include <limits>
+import std;
 
 namespace deluge::instruments::classic {
 namespace {

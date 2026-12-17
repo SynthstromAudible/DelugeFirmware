@@ -16,9 +16,7 @@
  */
 #include "plugin/resources/wav_reader.h"
 
-#include <cstdint>
-#include <cstring>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin::resources {
 

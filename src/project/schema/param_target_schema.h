@@ -6,9 +6,7 @@
 #include "project/param_address.h"
 #include "project/schema/row_fields.h"
 
-#include <array>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::project::schema {
 

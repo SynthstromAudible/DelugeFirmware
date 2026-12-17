@@ -8,7 +8,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/schema/descriptor.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project::schema {
 

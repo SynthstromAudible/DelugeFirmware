@@ -23,8 +23,7 @@
 #include "model/song/song.h"
 #include "util/exceptions.h"
 
-#include <optional>
-#include <utility>
+import std;
 
 import deluge.music;
 

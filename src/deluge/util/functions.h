@@ -31,11 +31,7 @@
 #include "util/lookuptables/lookuptables.h"
 #include "util/name_compare.h" // IWYU pragma: export - strcmpspecial and friends used to live here
 #include "util/synth_noise.h"
-#include <bit>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string>
+import std.compat;
 
 import deluge.music;
 

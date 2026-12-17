@@ -17,8 +17,7 @@
 
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::project {
 

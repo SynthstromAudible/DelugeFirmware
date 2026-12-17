@@ -23,7 +23,7 @@
 #include "synth/types/sample_repeat_mode.h"
 #include "synth/types/synth_mode.h"
 
-#include <string_view>
+import std;
 
 namespace deluge::instruments::classic {
 

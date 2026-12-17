@@ -12,9 +12,7 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 class GlobalControls;

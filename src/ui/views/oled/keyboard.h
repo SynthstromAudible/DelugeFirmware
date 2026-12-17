@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The keyboard's screens: playing, holding the scale button, and a velocity-drums hit.

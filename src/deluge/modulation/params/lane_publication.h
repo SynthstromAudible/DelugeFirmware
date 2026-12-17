@@ -22,7 +22,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 
-#include <cstdint>
+import std.compat;
 
 class Song;
 class ParamCollection;

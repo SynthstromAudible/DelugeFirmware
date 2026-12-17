@@ -28,9 +28,7 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <optional>
-#include <vector>
+import std;
 
 class Drum;
 class Output;

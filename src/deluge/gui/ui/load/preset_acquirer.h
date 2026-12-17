@@ -10,7 +10,7 @@
 
 #include "storage/preset_acquisition.h"
 
-#include <cstdint>
+import std.compat;
 
 class Instrument;
 

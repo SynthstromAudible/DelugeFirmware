@@ -21,11 +21,7 @@
 #include "plugin/types/plugin_id.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <optional>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

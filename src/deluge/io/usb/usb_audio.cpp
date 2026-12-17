@@ -21,8 +21,7 @@
 #include "libdeluge/usb.h"
 #include "libdeluge/usb_audio.h"
 #include "storage/flash_storage.h"
-#include <algorithm>
-#include <cstring>
+import std.compat;
 
 static_assert(sizeof(StereoSample) == sizeof(DelugeStereoSample));
 

@@ -31,11 +31,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_edit.h"
 #include "util/spsc_ring.h"
-#include <algorithm>
-#include <cstddef>
-#include <memory>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::modulation {
 

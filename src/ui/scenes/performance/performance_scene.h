@@ -9,10 +9,7 @@
 
 #include "project/clip_address.h"
 
-#include <array>
-#include <optional>
-#include <string>
-#include <string_view>
+import std;
 
 /// @file
 /// @brief `PerformanceScene`: the performance view, a root scene. Sixteen FX columns, one song param each; a pad sets

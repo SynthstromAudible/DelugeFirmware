@@ -15,8 +15,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
 
-#include <new>
-#include <string>
+import std;
 
 namespace deluge::model {
 

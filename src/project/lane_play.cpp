@@ -19,9 +19,7 @@
 #include "project/edit_guard.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
-#include <cmath>
-#include <limits>
+import std.compat;
 
 namespace deluge::project::lane_play {
 

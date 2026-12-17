@@ -4,7 +4,7 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

@@ -30,8 +30,7 @@
 #include "util/lookuptables/lookuptables.h"
 #include "util/lookuptables/note_letters.h"
 #include "util/name_compare.h"
-#include <cmath>
-#include <cstdint>
+import std.compat;
 #include <string.h>
 
 import deluge.music;

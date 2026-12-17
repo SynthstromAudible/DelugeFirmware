@@ -22,8 +22,7 @@
 #include "memory/object_pool.h"
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
-#include <cstdint>
-#include <new>
+import std.compat;
 
 DxEngine* dxEngine = nullptr;
 

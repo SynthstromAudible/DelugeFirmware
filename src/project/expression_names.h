@@ -22,8 +22,7 @@
 
 #include "plugin/types/param_naming.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::project {
 

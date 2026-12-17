@@ -9,9 +9,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/widgets/grid/row_collapse.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

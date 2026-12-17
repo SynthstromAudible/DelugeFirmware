@@ -8,7 +8,7 @@
 #include "model/song/song.h"
 #include "util/exceptions.h"
 
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

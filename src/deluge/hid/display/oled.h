@@ -24,7 +24,7 @@
 #include "oled_canvas/canvas.h"
 #include "ui/gfx/oled/icons.h"
 #include <sys/types.h>
-#include <vector>
+import std;
 
 #define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
 

@@ -1,10 +1,5 @@
 #pragma once
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <functional>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 // NB: these live in a *named* nested namespace, not an anonymous one, and every use below is
 // qualified. `gui/colour/colour.h` (the façade `RGB`/palette live behind) is included from

@@ -3,12 +3,7 @@
 /// @file
 /// @brief A song's preview: the pad image a song file carries, read for the song browser.
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

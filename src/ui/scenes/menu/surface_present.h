@@ -17,7 +17,7 @@
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/list.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

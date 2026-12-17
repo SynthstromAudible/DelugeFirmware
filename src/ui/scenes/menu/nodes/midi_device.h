@@ -112,7 +112,7 @@
 
 #include "plugin/types/display_mapping.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -27,10 +27,7 @@
 #include "plugin/remote_controls_publisher.h"
 #include "plugin/types/remote_controls.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::host::chains {
 

@@ -4,7 +4,7 @@
 #include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

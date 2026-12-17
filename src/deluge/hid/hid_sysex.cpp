@@ -10,7 +10,7 @@
 #include "processing/engines/audio_engine.h"
 #include "util/notify.h"
 #include "util/pack.h"
-#include <cstring>
+import std.compat;
 
 deluge::midi::Device* midiDisplayCable = nullptr;
 int32_t midiDisplayUntil = 0;

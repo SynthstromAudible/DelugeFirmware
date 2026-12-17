@@ -1,6 +1,6 @@
 #include "ui/views/grid/marker.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

@@ -23,7 +23,7 @@
 #include "project/owner_key.h"
 #include "ui/scenes/services/mod_knobs.h"
 
-#include <array>
+import std;
 
 namespace deluge::gui::shell_host {
 

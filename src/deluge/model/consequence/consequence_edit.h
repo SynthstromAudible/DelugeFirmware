@@ -2,7 +2,7 @@
 
 #include "model/consequence/consequence.h"
 #include "model/edits/reversible_edit.h"
-#include <optional>
+import std;
 
 /// @brief One ReversibleEdit's inverse, held in an Action's Consequence list beside the legacy records.
 ///

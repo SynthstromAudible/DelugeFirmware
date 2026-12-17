@@ -1,8 +1,7 @@
 module;
 
-#include <cstdint>
-
 export module deluge.music:accidentals;
+import std.compat;
 
 import :anchor_marker;
 import :scale_change;

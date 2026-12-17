@@ -12,11 +12,7 @@
 #include "project/boxed.h"
 #include "serialization/schema/extras.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

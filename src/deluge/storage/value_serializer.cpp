@@ -19,7 +19,7 @@
 
 #include "serialization/parse_json.h"
 
-#include <string_view>
+import std;
 
 ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {
 	setMemoryBased();

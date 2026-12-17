@@ -25,11 +25,7 @@
 #include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdlib>
-#include <limits>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

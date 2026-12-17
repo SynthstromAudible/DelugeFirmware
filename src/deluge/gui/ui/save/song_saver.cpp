@@ -44,10 +44,7 @@
 #include "util/notify.h"
 #include "util/string.h"
 #include "util/try.h"
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 using namespace deluge;
 using namespace gui;

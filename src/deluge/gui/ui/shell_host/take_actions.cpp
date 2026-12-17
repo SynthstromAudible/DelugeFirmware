@@ -4,7 +4,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

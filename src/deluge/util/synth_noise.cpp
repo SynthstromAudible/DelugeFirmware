@@ -16,7 +16,7 @@
  */
 #include "util/synth_noise.h"
 
-#include <atomic>
+import std;
 
 namespace deluge {
 /// The boot seed; seedRandom() (when a song starts) and the host harness reseed it.

@@ -22,10 +22,7 @@
 #include "project/node_state.h"
 #include "synth/modulation/cable.h"
 
-#include <atomic>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::modulation {
 

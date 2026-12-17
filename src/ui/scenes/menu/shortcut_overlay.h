@@ -14,7 +14,7 @@
 #include "ui/views/grid/pad_image.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

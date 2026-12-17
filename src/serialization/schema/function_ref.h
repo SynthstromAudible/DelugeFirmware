@@ -3,10 +3,7 @@
 /// @file
 /// @brief A non-owning reference to a callable, for a callback that does not outlive the call it is passed to.
 
-#include <functional>
-#include <memory>
-#include <type_traits>
-#include <utility>
+import std;
 
 namespace deluge::serialization::schema {
 

@@ -28,22 +28,7 @@
 #include "synth/matrix_float/lfo.h"
 #include "synth/pool/voice_pool.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <bit>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <new>
-#include <optional>
-#include <span>
-#include <system_error>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on

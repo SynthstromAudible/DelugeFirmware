@@ -18,9 +18,7 @@
 #pragma once
 
 #include "plugin/types/param.h"
-#include <compare>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

@@ -5,13 +5,7 @@
 
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <memory>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::serialization::schema {
 

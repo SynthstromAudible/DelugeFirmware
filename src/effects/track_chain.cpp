@@ -17,7 +17,7 @@
 
 #include "effects/track_chain.h"
 
-#include <array>
+import std;
 
 namespace deluge::effects {
 

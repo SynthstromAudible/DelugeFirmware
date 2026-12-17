@@ -8,9 +8,7 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

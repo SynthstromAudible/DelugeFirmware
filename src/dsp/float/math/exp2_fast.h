@@ -21,7 +21,7 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <numbers>
+import std;
 
 /// @file
 /// @brief fp::exp2_fast: 2^x four lanes at a time with no libm, for per-block coefficients (the mode tables' voicing,

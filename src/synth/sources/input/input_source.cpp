@@ -21,8 +21,7 @@
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
-#include <algorithm> // std::fill_n
-#include <tuple>
+import std;
 
 namespace deluge::synth {
 

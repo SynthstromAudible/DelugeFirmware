@@ -20,8 +20,7 @@
 #include "dsp/fixed/pitch/fine_tune.h"
 #include "synth/engines/engine.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::synth {
 

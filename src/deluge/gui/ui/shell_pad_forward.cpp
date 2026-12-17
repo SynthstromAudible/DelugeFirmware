@@ -44,9 +44,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 
-#include <charconv>
-#include <iterator>
-#include <string_view>
+import std;
 
 namespace deluge::gui::ui {
 namespace {

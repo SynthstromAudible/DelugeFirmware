@@ -20,7 +20,7 @@
 #ifdef DELUGE_HOST
 
 #include <cstdarg>
-#include <cstdio>
+import std.compat;
 
 namespace deluge::storage::load_trace {
 

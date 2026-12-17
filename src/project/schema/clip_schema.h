@@ -10,11 +10,7 @@
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::project::schema {
 

@@ -40,14 +40,7 @@
 #include "util/c_string.h" // snprintf
 #include "util/notify.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

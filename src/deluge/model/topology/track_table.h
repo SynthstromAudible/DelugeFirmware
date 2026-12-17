@@ -20,10 +20,7 @@
 #include "model/topology/instance_list.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Kit;

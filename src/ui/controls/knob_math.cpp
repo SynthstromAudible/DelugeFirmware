@@ -17,8 +17,7 @@
 
 #include "ui/controls/knob_math.h"
 
-#include <algorithm>
-#include <limits>
+import std;
 
 namespace deluge::ui::controls {
 

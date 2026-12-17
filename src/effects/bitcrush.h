@@ -23,9 +23,7 @@
 #include "dsp/fixed/shaping/sample_rate_reducer.h"
 #include "effects/params.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

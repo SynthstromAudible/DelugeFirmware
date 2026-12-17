@@ -2,7 +2,7 @@
 
 #include "base/divide.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::scenes::services {
 

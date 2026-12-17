@@ -3,7 +3,7 @@
 #include "model/edits/edit.h"
 #include "project/controller_mapping.h"
 
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

@@ -22,10 +22,7 @@
 
 #include "deluge_storage_sample_peaks.h"
 #include "storage/audio/sidecar_path.h"
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class AudioFileVector;
 class Sample;

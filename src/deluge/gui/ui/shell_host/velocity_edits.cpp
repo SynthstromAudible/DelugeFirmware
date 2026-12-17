@@ -45,13 +45,7 @@
 #include "util/notify.h"
 #include "util/string.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

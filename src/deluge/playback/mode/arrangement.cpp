@@ -43,8 +43,7 @@
 #include "processing/recording/foreground_recording.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include <iterator>
-#include <optional>
+import std;
 
 extern "C" {}
 

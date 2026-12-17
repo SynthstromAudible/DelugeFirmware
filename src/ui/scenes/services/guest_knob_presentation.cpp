@@ -27,8 +27,7 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::services {
 

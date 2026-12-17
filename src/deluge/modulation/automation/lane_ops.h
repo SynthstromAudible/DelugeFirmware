@@ -26,7 +26,7 @@
 #include "project/lane_view.h"
 #include "project/param_edit.h"
 
-#include <cstdint>
+import std.compat;
 
 class Action;
 class CopiedParamAutomation;

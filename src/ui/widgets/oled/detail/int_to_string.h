@@ -1,11 +1,5 @@
 #pragma once
-#include <array>
-#include <charconv>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 /// @brief Internal to `ui/widgets/oled`; not part of any widget's interface.
 ///

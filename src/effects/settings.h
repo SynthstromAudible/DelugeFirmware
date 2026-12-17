@@ -23,11 +23,7 @@
 #include "plugin/types/sync.h"
 #include "serialization/value.h"
 
-#include <array>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::effects {
 

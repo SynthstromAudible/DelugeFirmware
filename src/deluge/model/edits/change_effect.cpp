@@ -29,8 +29,7 @@
 #include "processing/sound/sound.h"
 #include "util/functions.h"
 
-#include <optional>
-#include <string>
+import std;
 
 namespace deluge::edits {
 

@@ -23,9 +23,7 @@
 #include "synth/engines/pitch.h"
 #include "synth/sources/source.h" // add_panned
 #include "synth/sources/source_slot.h"
-#include <algorithm>
-#include <type_traits>
-#include <utility>
+import std;
 
 using namespace deluge;
 

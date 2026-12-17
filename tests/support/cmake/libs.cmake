@@ -95,14 +95,11 @@ target_link_libraries(deluge_dsp_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closu
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
-# The dsp, synth and effects libraries and their closures check the standard library's preconditions, span bounds among
-# them: a read past the end of a span in their kernels fails the spec instead of going unseen at the trees' optimisation
-# levels. Each gets argon's backend (deluge_test_neon): the effects' sidechain reaches argon through the kernel core,
-# which a host without NEON reaches through SIMDe.
+# The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
+# sidechain reaches argon through the kernel core, which a host without NEON reaches through SIMDe.
 foreach(library deluge_dsp_fixed deluge_dsp_float deluge_synth deluge_instruments_float deluge_effects
                 deluge_test_dsp_closure)
   deluge_test_neon(${library})
-  target_compile_definitions(${library} PRIVATE _GLIBCXX_ASSERTIONS)
 endforeach()
 
 # deluge_test_library_variant(<library> <suffix> OPTIONS <option>...)

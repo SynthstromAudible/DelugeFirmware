@@ -20,7 +20,7 @@
 #include "base/panic.h"
 #include "project/song.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::controls {
 

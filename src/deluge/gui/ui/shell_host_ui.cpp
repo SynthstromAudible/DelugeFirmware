@@ -52,13 +52,8 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/profiles/deluge.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
 
 namespace deluge::gui::ui {
 

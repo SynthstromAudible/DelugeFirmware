@@ -3,9 +3,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief A sample's full-height waveform on the main pads, one bar per column.

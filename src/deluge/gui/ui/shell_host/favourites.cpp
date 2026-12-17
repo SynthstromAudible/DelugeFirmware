@@ -1,11 +1,7 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/favourite/favourite_manager.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

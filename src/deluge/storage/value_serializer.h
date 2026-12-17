@@ -20,7 +20,7 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 
-#include <optional>
+import std;
 
 /// @brief A Serializer whose output is a Value: what the JSON writer would write, as the tree the JSON reader would
 /// read from it. Every writer that writes through a Serializer can be captured as data with it.

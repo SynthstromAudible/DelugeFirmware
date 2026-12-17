@@ -25,7 +25,7 @@
 #include <libdeluge/midi_io.h>
 #include <libdeluge/scheduler.h>
 #include <libdeluge/timed_output.h>
-#include <span>
+import std;
 
 namespace deluge::midi {
 class Device;

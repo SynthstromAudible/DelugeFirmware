@@ -28,14 +28,7 @@
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
+import std.compat;
 
 namespace deluge::midi {
 

@@ -22,9 +22,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 
-#include <cstdint>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief BitDepth: the bitcrush's bit-depth reduction, a mask over stereo frames, as a processor kernel.

@@ -21,10 +21,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
+import std.compat;
 
 class Action;
 class Clip;

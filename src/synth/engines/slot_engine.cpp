@@ -20,8 +20,7 @@
 #include "synth/engines/pitch.h"
 #include "synth/sources/source_table.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::synth {
 

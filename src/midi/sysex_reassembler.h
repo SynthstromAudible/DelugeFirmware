@@ -19,12 +19,7 @@
 
 #include "midi/ump.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Whole SysEx messages rebuilt from UMP SysEx7 packets (type 0x3), one rule for every transport.

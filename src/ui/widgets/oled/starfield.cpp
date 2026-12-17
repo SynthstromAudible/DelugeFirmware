@@ -23,7 +23,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/rainfall.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::widgets::oled {
 

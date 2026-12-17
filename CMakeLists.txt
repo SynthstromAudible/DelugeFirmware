@@ -391,5 +391,3 @@ if(DELUGE_ANALYZER)
         endif()
     endforeach()
 endif()
-
-deluge_std_module_dependencies()

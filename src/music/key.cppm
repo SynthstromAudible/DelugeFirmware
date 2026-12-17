@@ -1,9 +1,7 @@
 module;
 
-#include <cstdint>
-#include <optional>
-
 export module deluge.music:key;
+import std.compat;
 
 import :pitch;
 import :pitch_class_set;

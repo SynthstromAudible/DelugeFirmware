@@ -26,11 +26,7 @@
 #include "memory/general_memory_allocator.h"
 #include "processing/fft/fft_config_manager.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <span>
+import std.compat;
 
 namespace deluge::bench {
 

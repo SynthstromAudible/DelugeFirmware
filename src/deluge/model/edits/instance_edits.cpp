@@ -10,9 +10,7 @@
 #include "project/song.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <iterator>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

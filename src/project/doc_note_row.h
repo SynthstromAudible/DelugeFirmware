@@ -21,9 +21,7 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

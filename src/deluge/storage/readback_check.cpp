@@ -4,8 +4,7 @@
 #include "libdeluge/file_io.h"
 #include "storage/byte_channel.h"
 
-#include <cstddef>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

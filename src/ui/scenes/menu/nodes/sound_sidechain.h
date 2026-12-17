@@ -45,8 +45,7 @@
 
 #include "plugin/types/sync.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

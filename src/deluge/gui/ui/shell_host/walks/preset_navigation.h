@@ -22,10 +22,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
+import std.compat;
 
 class Instrument;
 

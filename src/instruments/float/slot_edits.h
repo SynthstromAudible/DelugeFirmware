@@ -21,12 +21,7 @@
 #include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The edits a float layer's slot chain takes: a slot added with a fresh id, a slot's kind changed, a slot

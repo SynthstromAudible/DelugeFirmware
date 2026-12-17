@@ -7,10 +7,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/macro_cell.h"
 
-#include <algorithm>
-#include <cstdlib>
-#include <ranges>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

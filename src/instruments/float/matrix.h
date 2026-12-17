@@ -26,16 +26,7 @@
 #include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/lfo.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief A layer's own params (level, pan, the depth slots, macros and LFO rates), its mod matrix's destinations,

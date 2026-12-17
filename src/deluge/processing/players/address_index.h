@@ -5,9 +5,7 @@
 #include "project/param_address.h"
 #include "util/containers.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ParamCollection;
 class Song;

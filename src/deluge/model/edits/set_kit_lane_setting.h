@@ -3,8 +3,7 @@
 #include "model/edits/edit.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::edits {
 

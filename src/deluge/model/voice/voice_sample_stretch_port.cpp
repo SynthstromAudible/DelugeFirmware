@@ -26,7 +26,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
 
-#include <algorithm>
+import std;
 
 using deluge::dsp::fixed::sample_read::FrameRun;
 using deluge::synth::HeadGain;

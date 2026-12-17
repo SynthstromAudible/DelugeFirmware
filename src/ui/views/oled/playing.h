@@ -3,9 +3,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The playing moments: auditioning a kit row, stutter, tap tempo, MIDI learn, holding a mod source, and

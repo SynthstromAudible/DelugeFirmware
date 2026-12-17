@@ -28,7 +28,7 @@
 #include "project/song.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::edits {
 namespace {

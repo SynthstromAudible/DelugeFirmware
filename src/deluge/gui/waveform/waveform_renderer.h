@@ -20,8 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "ui/views/waveform/peaks.h"
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class Sample;
 class MultisampleRange;

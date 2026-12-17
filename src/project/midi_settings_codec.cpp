@@ -22,10 +22,7 @@
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
 
-#include <algorithm>
-#include <string>
-#include <string_view>
-#include <vector>
+import std;
 
 namespace deluge::project {
 namespace {

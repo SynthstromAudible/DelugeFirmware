@@ -14,8 +14,7 @@
 #include "project/iterance.h"
 #include "project/note_probability.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

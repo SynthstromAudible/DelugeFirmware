@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 #include "modulation/arpeggiator.h"
-#include <cstdint>
+import std.compat;
 
 class NonAudioDrum : public Drum {
 	bool state_ = false;

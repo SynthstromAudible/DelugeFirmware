@@ -24,7 +24,7 @@
 #include "plugin/types/rate_tables.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -18,11 +18,7 @@
 
 #include "dsp/core/fixed_point.h"
 
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <optional>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

@@ -23,8 +23,7 @@
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

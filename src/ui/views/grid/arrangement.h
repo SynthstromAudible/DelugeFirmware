@@ -3,8 +3,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/instance_row.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

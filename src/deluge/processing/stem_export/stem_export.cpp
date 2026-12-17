@@ -53,10 +53,8 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include <algorithm>
-#include <iterator>
+import std;
 #include <libdeluge/scheduler.h>
-#include <new>
 #include <string.h>
 
 using namespace deluge;

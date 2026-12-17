@@ -20,7 +20,7 @@
 /// @file
 /// @brief The song's reverb against the presets (effects/reverb_presets.h) a gold-knob push cycles.
 
-#include <cstddef>
+import std.compat;
 
 class Song;
 namespace deluge::project {

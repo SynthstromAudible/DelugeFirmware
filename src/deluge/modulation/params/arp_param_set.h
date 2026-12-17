@@ -7,7 +7,7 @@
 #include "arp/values.h"
 #include "modulation/params/param_set.h"
 
-#include <array>
+import std;
 
 /// @brief The runtime store of one arp's params: a sound's, a kit's, a kit row's, or a MIDI or CV clip's. It sits in
 ///        its owner's ParamManager as the last main collection, so playback, undo, cloning and stealing carry it as

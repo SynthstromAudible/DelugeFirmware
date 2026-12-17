@@ -34,7 +34,7 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

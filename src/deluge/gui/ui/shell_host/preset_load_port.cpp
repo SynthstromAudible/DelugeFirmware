@@ -19,8 +19,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 

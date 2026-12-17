@@ -21,7 +21,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/curves/instant_tan.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
 
 namespace deluge::dsp::fixed {

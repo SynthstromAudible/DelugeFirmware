@@ -7,11 +7,7 @@
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

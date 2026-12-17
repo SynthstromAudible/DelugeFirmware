@@ -19,9 +19,8 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
 
 /// @file
 /// @brief The band-limited triangle set: the saw set's layout, so saw_band_for picks a band for either.

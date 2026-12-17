@@ -6,9 +6,7 @@
 #include "project/arrangement.h"
 #include "project/schema/row_fields.h"
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project::schema {
 

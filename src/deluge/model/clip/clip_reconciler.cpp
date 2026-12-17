@@ -32,8 +32,7 @@
 #include "project/topology/topology.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <span>
+import std;
 
 namespace deluge::model {
 namespace {

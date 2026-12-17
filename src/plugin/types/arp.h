@@ -28,14 +28,7 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::plugin {
 

@@ -16,11 +16,7 @@
  */
 #include "instruments/float/rows/tone_codec.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::instruments::fp {
 

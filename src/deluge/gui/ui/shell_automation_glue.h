@@ -34,8 +34,7 @@
 #include "project/owner_plugin.h"
 #include "synth/types/synth_mode.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::ui {
 

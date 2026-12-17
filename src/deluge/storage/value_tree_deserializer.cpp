@@ -19,8 +19,7 @@
 
 #include "serialization/release_version.h"
 
-#include <charconv>
-#include <cstring>
+import std.compat;
 
 // Defined in storage_manager.cpp; forward-declared here to keep this lean adapter free of the
 // FatFS-heavy storage_manager.h. tryReadingFirmwareTagFromFile sets it, exactly as XMLDeserializer does.

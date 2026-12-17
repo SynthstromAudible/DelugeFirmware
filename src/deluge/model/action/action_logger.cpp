@@ -62,12 +62,8 @@
 #include "util/notify.h"
 #include "util/pattern_load_open.h"
 #include "util/scale_list_open.h"
-#include <iterator>
-#include <new>
-#include <optional>
+import std;
 #include <string.h>
-#include <utility>
-#include <vector>
 
 ActionLogger actionLogger{};
 

@@ -1403,6 +1403,10 @@ name = "deluge_platform_host_link"
 version = "0.1.0"
 
 [[package]]
+name = "deluge_std_module"
+version = "0.1.0"
+
+[[package]]
 name = "deluge_storage_resource"
 version = "0.1.0"
 dependencies = [
@@ -1416,6 +1420,7 @@ name = "deluge_storage_sample_convert"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "deluge_std_module",
 ]
 
 [[package]]
@@ -4646,6 +4651,7 @@ dependencies = [
  "cc",
  "critical-section",
  "deluge_base_alloc",
+ "deluge_std_module",
  "deluge_storage_resource",
  "deluge_storage_sample_convert",
  "deluge_storage_sample_fill",

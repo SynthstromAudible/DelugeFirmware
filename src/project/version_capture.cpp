@@ -19,10 +19,7 @@
 #include "project/lane_write_scope.h"
 #include "project/song.h"
 
-#include <algorithm>
-#include <optional>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::project {
 

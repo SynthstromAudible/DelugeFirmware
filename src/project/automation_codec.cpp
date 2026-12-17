@@ -4,11 +4,7 @@
 #include "project/lane_write_scope.h"
 #include "serialization/tree.h"
 
-#include <bit>
-#include <charconv>
-#include <optional>
-#include <span>
-#include <tuple>
+import std;
 
 namespace deluge::project {
 namespace {

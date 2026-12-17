@@ -125,8 +125,7 @@
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

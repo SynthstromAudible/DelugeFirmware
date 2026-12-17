@@ -17,9 +17,7 @@
 
 #include "ui/controls/takeover.h"
 
-#include <algorithm>
-#include <cmath>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::controls {
 

@@ -18,12 +18,7 @@
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/pad_grid.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::slicing {
 

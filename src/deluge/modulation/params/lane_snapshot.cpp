@@ -20,10 +20,7 @@
 #include "memory/heaps.h"
 #include "modulation/patch/compiled_routing.h"
 
-#include <algorithm>
-#include <cstring>
-#include <new>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::modulation {
 

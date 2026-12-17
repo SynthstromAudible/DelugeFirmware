@@ -20,9 +20,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "libdeluge/audio_ports.h"
 #include "util/functions.h"
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// USB audio, as the audio engine sees it: a stereo stream from a USB host, usable anywhere the line/mic input is, and
 /// a stereo stream to the host. The platform carries both over USB (libdeluge/usb_audio.h); this keeps the engine's

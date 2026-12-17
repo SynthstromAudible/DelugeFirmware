@@ -18,7 +18,7 @@
 #include "memory/stack_guard.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
-#include <cstdint>
+import std.compat;
 
 // NOLINTBEGIN — addresses are only meaningful via &symbol
 extern uint32_t program_stack_start;

@@ -3,7 +3,7 @@
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
 
-#include <array>
+import std;
 
 namespace deluge::edits {
 

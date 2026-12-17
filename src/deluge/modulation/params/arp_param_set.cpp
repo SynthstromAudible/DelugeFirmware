@@ -11,7 +11,7 @@
 #include "processing/sound/sound.h"
 #include "util/exceptions.h"
 
-#include <new>
+import std;
 
 ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::arp::Owner owner)
     : ParamSet(sizeof(ArpParamSet), summary), owner_(owner) {

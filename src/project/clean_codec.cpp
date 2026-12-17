@@ -6,10 +6,7 @@
 #include "serialization/schema/codec.h"
 #include "serialization/tree.h"
 
-#include <set>
-#include <string>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::project {
 namespace {

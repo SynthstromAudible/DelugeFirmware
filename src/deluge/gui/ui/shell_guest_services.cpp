@@ -85,8 +85,7 @@
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
-#include <atomic>
-#include <span>
+import std;
 
 namespace deluge::gui::ui {
 namespace {

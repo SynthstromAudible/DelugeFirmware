@@ -7,9 +7,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/version_capture.h"
 
-#include <cstddef>
-#include <expected>
-#include <optional>
+import std.compat;
 
 class Song;
 

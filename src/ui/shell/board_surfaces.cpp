@@ -4,7 +4,7 @@
 #include "libdeluge/display.h"
 
 #include <cstddef>
-#include <type_traits>
+import std;
 
 namespace deluge::ui::shell {
 

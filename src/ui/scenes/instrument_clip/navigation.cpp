@@ -36,12 +36,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

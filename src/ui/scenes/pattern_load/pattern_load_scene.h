@@ -30,10 +30,7 @@
 #include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::pattern_load {
 

@@ -72,7 +72,7 @@
 #include "dsp/fixed/fft/twiddles.h"
 
 #include <cassert>
-#include <cmath>
+import std.compat;
 
 namespace deluge::dsp::fixed::fft {
 

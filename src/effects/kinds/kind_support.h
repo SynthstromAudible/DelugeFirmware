@@ -23,15 +23,7 @@
 #include "plugin/plugin.h"
 #include "serialization/value.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <numbers>
-#include <span>
-#include <variant>
+import std.compat;
 
 /// @file
 /// @brief What every slot kind shares: its param values (the host keeps them, so a kind's state holds only its code

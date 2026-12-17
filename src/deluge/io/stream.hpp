@@ -4,12 +4,7 @@
 #include "libdeluge/channel.h"
 #include "libdeluge/stream_io.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::io {
 

@@ -23,7 +23,7 @@
 #include "runtime/app_loop.h"
 #include "util/structural_edit_probe.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::model {
 namespace {

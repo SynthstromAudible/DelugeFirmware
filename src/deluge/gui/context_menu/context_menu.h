@@ -19,8 +19,7 @@
 
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::gui {
 

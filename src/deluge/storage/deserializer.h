@@ -19,8 +19,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <cstdint>
-#include <string>
+import std.compat;
 
 namespace deluge::storage {
 class ValueTreeDeserializer;

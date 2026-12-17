@@ -1,7 +1,6 @@
 #include "hid/display/seven_segment_tombstone.h"
 #include "board_layout.hpp" // kNumericDisplayLength == 4
-#include <array>
-#include <cstdint>
+import std.compat;
 
 #include "libdeluge/control_surface.h" // deluge_control_flush
 #include "libdeluge/display.h"         // deluge_display_write_seven_segment

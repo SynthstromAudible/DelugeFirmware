@@ -11,12 +11,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include <algorithm>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

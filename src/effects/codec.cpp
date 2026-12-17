@@ -19,10 +19,7 @@
 
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::effects {
 

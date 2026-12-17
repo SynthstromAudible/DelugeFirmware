@@ -25,7 +25,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::model {
 

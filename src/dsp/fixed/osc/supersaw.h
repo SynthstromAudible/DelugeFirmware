@@ -18,10 +18,7 @@
 
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/core/types.h" // deluge::dsp::fixed::Buffer
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

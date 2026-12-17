@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
+import std.compat;
 
 /// @brief Where the model's memory comes from, supplied by the host at link time: the device gives the model the
 /// general heap its containers draw on, a host tool the ordinary heap.

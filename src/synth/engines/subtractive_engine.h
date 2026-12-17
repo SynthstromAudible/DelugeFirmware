@@ -17,8 +17,7 @@
 #pragma once
 
 #include "synth/engines/dual_source_engine.h"
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

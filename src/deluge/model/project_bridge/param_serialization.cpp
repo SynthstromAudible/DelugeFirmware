@@ -43,10 +43,7 @@
 #include "storage/storage_manager.h"
 #include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::bridge {
 

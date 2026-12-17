@@ -10,12 +10,7 @@
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 
-#include <cstddef>
-#include <optional>
-#include <span>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

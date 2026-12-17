@@ -56,19 +56,7 @@
 #include "util/exceptions.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <limits>
-#include <memory>
-#include <optional>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 #include <etl/string.h>
 

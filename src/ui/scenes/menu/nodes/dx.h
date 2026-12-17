@@ -33,10 +33,7 @@
 #include "ui/views/oled/menu_dx.h"
 #include "ui/widgets/oled/list.h"
 
-#include <array>
-#include <cstddef>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

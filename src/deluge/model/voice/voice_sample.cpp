@@ -37,7 +37,7 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/sample/sample_stretcher.h"
-#include <algorithm>
+import std;
 
 extern "C" {}
 

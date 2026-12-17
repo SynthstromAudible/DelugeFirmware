@@ -21,8 +21,7 @@
 #include "project/doc_drum.h"
 #include "project/record_store.h"
 #include "project/shared.h"
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::project {
 

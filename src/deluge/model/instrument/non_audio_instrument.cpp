@@ -27,7 +27,7 @@
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
 #include "util/functions.h"
-#include <cstring>
+import std.compat;
 
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
 // song.cpp/view.cpp.

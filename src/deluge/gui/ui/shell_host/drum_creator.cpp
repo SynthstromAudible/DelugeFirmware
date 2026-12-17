@@ -46,12 +46,7 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

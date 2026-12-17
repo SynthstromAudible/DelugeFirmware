@@ -2,9 +2,7 @@
 
 #include "ui/widgets/oled/page_drawing.h"
 
-#include <algorithm>
-#include <cmath>
-#include <numbers>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

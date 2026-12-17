@@ -13,15 +13,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::save {
 struct DocumentJob;

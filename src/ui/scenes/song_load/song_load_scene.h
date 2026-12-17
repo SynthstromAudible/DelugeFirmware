@@ -29,9 +29,7 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/views/grid/keyboard.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::song_load {
 

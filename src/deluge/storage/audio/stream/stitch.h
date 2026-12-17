@@ -1,8 +1,6 @@
 #pragma once
 #include "storage/audio/audio_file_format.h" // RawDataFormat
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::audio::stream {
 

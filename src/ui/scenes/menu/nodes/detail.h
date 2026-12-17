@@ -21,10 +21,7 @@
 #include "project/device_settings.h"
 #include "project/setting_group.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

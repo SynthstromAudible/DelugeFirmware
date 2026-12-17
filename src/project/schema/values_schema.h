@@ -8,10 +8,7 @@
 #include "project/schema/arp_schema.h"
 #include "serialization/schema/lookup.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project::schema {
 namespace values_detail {

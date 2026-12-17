@@ -34,8 +34,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 
-#include <algorithm>
-#include <cstring>
+import std.compat;
 
 namespace {
 

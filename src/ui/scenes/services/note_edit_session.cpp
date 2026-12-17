@@ -1,6 +1,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::scenes::services {
 

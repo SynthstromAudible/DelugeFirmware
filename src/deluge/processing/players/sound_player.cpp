@@ -37,8 +37,7 @@
 #include "processing/players/player_commands.h"
 #include "processing/sound/sound.h"
 #include "synth/matrix/program.h"
-#include <algorithm>
-#include <initializer_list>
+import std;
 
 namespace deluge::players {
 

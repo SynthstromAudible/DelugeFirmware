@@ -23,12 +23,8 @@
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
 
-#include <algorithm>
-#include <bitset>
+import std;
 #include <cstdint>
-#include <optional>
-#include <utility>
-#include <variant>
 
 namespace deluge::ui::scenes::instrument_clip {
 

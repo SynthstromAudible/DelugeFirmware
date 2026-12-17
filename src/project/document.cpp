@@ -31,12 +31,7 @@
 #include "project/structure_codec.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <initializer_list>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std;
 
 namespace deluge::project {
 

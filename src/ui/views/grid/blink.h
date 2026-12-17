@@ -2,7 +2,7 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The shortcut blink as pads: the flash a counter step plays.

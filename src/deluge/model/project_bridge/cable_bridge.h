@@ -21,9 +21,7 @@
 #include "project/param_automation.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-
-#include <vector>
+import std.compat;
 
 class PatchCableSet;
 

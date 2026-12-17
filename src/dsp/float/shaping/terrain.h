@@ -23,10 +23,7 @@
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Terrain: MI's formula wave terrains, a height z = f(x, y) read along a path, in float, written once

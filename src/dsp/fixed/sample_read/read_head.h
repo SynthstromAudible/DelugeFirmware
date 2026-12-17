@@ -25,13 +25,8 @@
 #include "dsp/fixed/sample_read/quad_mix.h"
 #include "dsp/fixed/sample_read/stage.h"
 
-#include <algorithm>
-#include <concepts>
+import std.compat;
 #include <cstdint>
-#include <cstring>
-#include <optional>
-#include <span>
-#include <variant>
 
 namespace deluge::dsp::fixed::sample_read {
 

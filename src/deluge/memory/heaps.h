@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 // The application's allocator heaps, built over the BSP's memory regions
 // (deluge_memory_region) and backed by the Rust deluge_base_alloc core. These free

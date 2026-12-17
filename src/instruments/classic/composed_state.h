@@ -25,11 +25,7 @@
 #include "synth/types/limits.h"
 #include "synth/voice/voicing_state.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::instruments::classic {
 

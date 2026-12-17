@@ -17,7 +17,7 @@
 
 #include "ui/controls/page.h"
 
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::controls {
 

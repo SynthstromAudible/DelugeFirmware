@@ -27,10 +27,7 @@
 #include "effects/compressor.h" // the DSP library display functions
 #include "plugin/types/display_mapping.h"
 
-#include <algorithm>
-#include <cstring>
-
-#include <limits>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

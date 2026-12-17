@@ -18,10 +18,7 @@
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
 #include "synth/sources/input/live/live_input.h"
 
-#include <memory>
-#include <new>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::synth {
 

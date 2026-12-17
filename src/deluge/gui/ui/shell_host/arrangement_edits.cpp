@@ -37,11 +37,7 @@
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "util/notify.h"
 
-#include <algorithm>
-#include <expected>
-#include <iterator>
-#include <new>
-#include <optional>
+import std;
 
 namespace deluge::gui::shell_host {
 

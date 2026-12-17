@@ -4,9 +4,7 @@
 #include "model/project_bridge/chain_bridge.h"
 #include "model/song/song.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::edits {
 

@@ -16,9 +16,7 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstring>
-#include <string> // IWYU pragma: export (these need to be included before printf.h redefines the strformat functions)
+import std.compat;
 
 #include <printf/printf.h> // IWYU pragma: export (non-allocating string formatting)
 

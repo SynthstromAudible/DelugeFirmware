@@ -21,10 +21,7 @@
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/sample.h"
 
-#include <concepts>
-#include <cstddef>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief fp::Vca<E>: a signal scaled by an envelope part and a gain, in float, written once over its value type so

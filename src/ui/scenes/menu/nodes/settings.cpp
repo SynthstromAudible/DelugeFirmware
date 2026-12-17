@@ -49,10 +49,7 @@
 #include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <cstdint>
+import std.compat;
 
 import deluge.music;
 

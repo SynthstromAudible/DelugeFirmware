@@ -65,11 +65,8 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 #include <math.h>
-#include <string>
-#include <utility>
 
 #define TIME_TO_INTERPOLATE_WITHIN 6615 // 150ms
 

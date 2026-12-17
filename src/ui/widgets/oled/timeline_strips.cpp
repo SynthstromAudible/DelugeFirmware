@@ -1,7 +1,6 @@
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <algorithm>
-#include <cmath>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

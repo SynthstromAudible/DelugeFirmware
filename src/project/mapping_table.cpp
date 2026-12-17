@@ -17,7 +17,7 @@
 
 #include "project/mapping_table.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::project {
 

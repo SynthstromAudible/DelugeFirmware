@@ -65,9 +65,7 @@
 #include "util/c_string.h"
 #include "util/etl_string.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <cstdlib>
-#include <utility>
+import std.compat;
 
 using namespace deluge;
 using namespace gui;

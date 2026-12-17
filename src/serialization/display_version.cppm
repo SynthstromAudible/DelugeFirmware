@@ -2,11 +2,8 @@ module;
 
 #include "serialization/semver.h"
 
-#include <array>
-#include <cstddef>
-#include <string_view>
-
 export module deluge.serialization.display_version;
+import std.compat;
 
 export namespace deluge::serialization {
 

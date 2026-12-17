@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief A DX7 patch's bytes, and the ranges the engine relies on.

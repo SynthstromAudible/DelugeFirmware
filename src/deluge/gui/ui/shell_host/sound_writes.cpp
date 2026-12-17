@@ -24,9 +24,7 @@
 #include "storage/DX7Cartridge.h"
 #include "util/notify.h"
 
-#include <span>
-#include <string>
-#include <vector>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

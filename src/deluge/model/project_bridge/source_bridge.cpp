@@ -16,15 +16,13 @@
  */
 
 #include "model/project_bridge/source_bridge.h"
-#include <optional>
+import std;
 
 #include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/multi_range/multisample_range.h"
-
-#include <vector>
 
 namespace deluge::bridge {
 

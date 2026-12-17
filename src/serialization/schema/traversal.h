@@ -5,7 +5,7 @@
 
 #include "serialization/schema/descriptor.h"
 
-#include <expected>
+import std;
 
 namespace deluge::serialization::schema {
 

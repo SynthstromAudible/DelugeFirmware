@@ -1,7 +1,5 @@
 #pragma once
-#include <cstdint>
-#include <limits>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::gfx::oled {
 

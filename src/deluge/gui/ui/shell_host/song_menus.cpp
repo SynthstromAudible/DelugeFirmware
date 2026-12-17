@@ -15,7 +15,7 @@
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

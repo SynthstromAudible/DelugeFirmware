@@ -19,9 +19,7 @@
 
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
-#include <array>
-#include <atomic>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::modulation {
 

@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 import deluge.music;
 

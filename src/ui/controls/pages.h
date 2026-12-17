@@ -26,9 +26,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::project {
 class Song;

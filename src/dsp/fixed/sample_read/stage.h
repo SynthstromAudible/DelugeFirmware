@@ -20,8 +20,7 @@
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/sample_read/frame_source.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::sample_read {
 

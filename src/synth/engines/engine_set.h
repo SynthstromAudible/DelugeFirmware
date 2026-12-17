@@ -25,7 +25,7 @@
 #include "synth/engines/subtractive_engine.h"
 #include "synth/table_rows.h"
 #include "synth/types/synth_mode.h"
-#include <tuple>
+import std;
 
 namespace deluge::synth {
 

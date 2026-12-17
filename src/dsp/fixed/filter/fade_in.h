@@ -23,7 +23,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/mix/dry_wet.h"
 
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief FadeIn: the fade a filter runs after being switched on, from its dry input to its output, as a mixer kernel

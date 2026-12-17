@@ -18,13 +18,8 @@
 
 #include "dsp/core/pack_f32.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <span>
-#include <tuple>
 
 /// @file
 /// @brief fp::HalfbandDecimator: 2× to 1× through a 47-tap half-band FIR.

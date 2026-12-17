@@ -20,10 +20,7 @@
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
 
-#include <concepts>
-#include <cstdint>
-#include <functional>
-#include <utility>
+import std.compat;
 
 namespace deluge::model {
 

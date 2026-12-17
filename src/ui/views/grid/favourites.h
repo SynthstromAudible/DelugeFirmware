@@ -4,9 +4,7 @@
 #include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief The sample browser's favourites row, and the bank row beneath it, with the current ones flashing.

@@ -2,7 +2,7 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/repaint_gate.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

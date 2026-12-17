@@ -1,9 +1,7 @@
 #pragma once
 #include "serialization/semver.h"
 
-#include <compare>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @brief A Deluge firmware version, as a document records the firmware that wrote it.
 struct FirmwareVersion {

@@ -61,11 +61,8 @@
 
 #include "dsp/core/buffer_view.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 
 #ifdef DELUGE_DX7_NEON_KERNEL
 /// The device's NEON modern operator (neon_fm_kernel.s, or a test-local copy under another name).

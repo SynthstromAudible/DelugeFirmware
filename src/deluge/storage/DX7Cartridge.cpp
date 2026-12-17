@@ -23,11 +23,7 @@
 #include "util/misc.h"
 
 #include <climits>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <ranges>
-#include <span>
+import std.compat;
 
 std::byte sysexChecksum(std::span<std::byte> sysex) {
 	int32_t sum = std::ranges::fold_left(sysex, 0, [](int32_t sum, std::byte b) {

@@ -22,19 +22,8 @@
 #include "synth/pool/bank_shapes.h"
 #include "synth/pool/stage.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <memory>
-#include <new>
-#include <span>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 
 /// @file
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.

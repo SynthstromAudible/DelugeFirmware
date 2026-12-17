@@ -24,7 +24,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 
-#include <span>
+import std;
 
 namespace deluge::instruments::classic {
 

@@ -14,10 +14,7 @@
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 import deluge.music;
 

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include <utility>
+import std;
 
 #include "model/sample/sample_holder.h"
 

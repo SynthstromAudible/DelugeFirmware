@@ -18,11 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include <cctype>
-#include <cstdint>
-#include <cstring>
-#include <string>
-#include <string_view>
+import std.compat;
 
 extern "C" {
 #include "util/cfunctions.h"

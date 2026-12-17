@@ -1,13 +1,6 @@
 #pragma once
 
-#include <algorithm>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::serialization {
 

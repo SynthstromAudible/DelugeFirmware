@@ -31,9 +31,7 @@
 
 #include <etl/string.h>
 
-#include <algorithm>
-#include <ranges>
-#include <span>
+import std;
 
 namespace deluge::gui::shell_host {
 

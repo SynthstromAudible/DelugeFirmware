@@ -21,8 +21,7 @@
 
 #include "libdeluge/tier.h"
 
-#include <array>
-#include <atomic>
+import std;
 
 namespace deluge::harness {
 

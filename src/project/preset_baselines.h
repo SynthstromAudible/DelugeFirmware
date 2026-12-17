@@ -27,11 +27,7 @@
 #include "project/containers.h"
 #include "project/owner_key.h"
 
-#include <cstdint>
-#include <expected>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

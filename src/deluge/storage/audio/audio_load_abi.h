@@ -24,7 +24,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp" // Error
-#include <cstdint>
+import std.compat;
 
 namespace deluge::storage {
 

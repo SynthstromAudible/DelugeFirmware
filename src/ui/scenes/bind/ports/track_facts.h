@@ -8,8 +8,7 @@
 #include "project/setting_group.h"
 #include "project/track_kind.h"
 
-#include <cstdint>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

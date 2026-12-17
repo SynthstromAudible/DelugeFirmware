@@ -19,9 +19,7 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/widgets/core/metrics.h"
 
-#include <algorithm>
-#include <charconv>
-#include <utility>
+import std;
 
 import deluge.music;
 

@@ -23,11 +23,9 @@
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 
-#include <algorithm>
+import std;
 #include <climits>
 #include <cstdint>
-#include <optional>
-#include <span>
 
 namespace deluge::dsp::fixed::timestretch {
 

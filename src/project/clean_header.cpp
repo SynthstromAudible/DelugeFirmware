@@ -19,8 +19,7 @@
 
 #include "serialization/tree.h"
 
-#include <optional>
-#include <string>
+import std;
 
 namespace deluge::project {
 

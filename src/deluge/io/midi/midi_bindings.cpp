@@ -29,9 +29,7 @@
 #include "project/midi_settings_projection.h"
 #include "util/functions.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 namespace project = deluge::project;
 

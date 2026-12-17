@@ -10,11 +10,7 @@
 #include "ui/scenes/marker/pins.h"
 #include "ui/scenes/services/waveform_paint.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::marker {
 

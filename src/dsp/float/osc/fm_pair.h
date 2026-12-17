@@ -23,10 +23,7 @@
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief fp::FmPair: MI's 2-op FM core, a modulator and a carrier sine joined by feedback within one sample, in

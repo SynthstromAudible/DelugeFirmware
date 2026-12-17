@@ -9,9 +9,7 @@
 #include "model/project_bridge/media_pool.h"
 #include "modulation/params/param.h"
 
-#include <array>
-
-#include <cstdint>
+import std.compat;
 
 /// @brief The parts of a song the engine holds as live objects, beside its model (`::Song::project`), until later
 /// work turns them into model data.

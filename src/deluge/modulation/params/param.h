@@ -19,9 +19,7 @@
 
 #include "effects/words.h"
 #include "plugin/types/param_kind.h"
-#include <algorithm>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 /// \namespace deluge::modulation::params
 /// "Param"s are at the heart of the Deluge's modulation capabilities.

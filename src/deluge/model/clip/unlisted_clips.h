@@ -19,9 +19,7 @@
 
 #include "project/topology/ids.h"
 
-#include <cstddef>
-#include <utility>
-#include <vector>
+import std.compat;
 
 class Clip;
 class Song;

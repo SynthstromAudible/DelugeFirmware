@@ -17,9 +17,7 @@
 
 #include "synth/matrix/compiler.h"
 
-#include <cstdint>
-#include <memory>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth::matrix {
 

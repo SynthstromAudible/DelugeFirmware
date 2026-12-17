@@ -33,11 +33,7 @@
 
 #include "dsp/fixed/voicing/analog_drum_voicing.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <cstdint>
-#include <numbers>
+import std.compat;
 
 namespace deluge::dsp::fixed::analog_drum {
 

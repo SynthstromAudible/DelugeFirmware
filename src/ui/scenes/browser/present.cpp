@@ -12,13 +12,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

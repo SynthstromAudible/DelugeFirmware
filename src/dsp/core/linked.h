@@ -24,10 +24,7 @@
 #include "dsp/core/stereo_sample.h"
 #include "dsp/core/types.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Linked<K, N>: one kernel run on N independent streams, interleaved as frames.

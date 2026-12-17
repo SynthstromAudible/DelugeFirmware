@@ -9,12 +9,7 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::slicing {
 

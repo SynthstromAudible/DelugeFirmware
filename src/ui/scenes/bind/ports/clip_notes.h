@@ -10,8 +10,7 @@
 
 #include "project/clip_address.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

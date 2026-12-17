@@ -28,9 +28,7 @@
 #include "plugin/remote_controls_publisher.h"
 #include "plugin/types/remote_controls.h"
 
-#include <algorithm>
-#include <array>
-#include <span>
+import std;
 
 namespace deluge::instruments::classic {
 

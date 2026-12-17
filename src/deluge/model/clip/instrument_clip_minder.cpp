@@ -55,7 +55,7 @@
 #include "util/lookuptables/lookuptables.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
-#include <cstring>
+import std.compat;
 #include <string.h>
 
 import deluge.music;

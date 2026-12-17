@@ -8,18 +8,7 @@
 #include "project/edit_guard.h"
 #include "project/shared.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <expected>
-#include <functional>
-#include <map>
-#include <optional>
-#include <ranges>
-#include <string>
-#include <tuple>
-#include <type_traits>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

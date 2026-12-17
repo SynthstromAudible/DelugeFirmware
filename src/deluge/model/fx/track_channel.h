@@ -30,8 +30,7 @@
 #include "model/fx/knob_carrier.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/lane_owner.h"
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class ModelStackWithTimelineCounter;
 class ParamManager;

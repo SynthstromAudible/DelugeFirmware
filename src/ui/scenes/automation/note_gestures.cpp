@@ -26,11 +26,7 @@
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

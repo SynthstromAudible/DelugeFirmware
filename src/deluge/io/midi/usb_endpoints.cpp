@@ -25,13 +25,7 @@
 #include "memory/heaps.h"
 #include "project/midi_command.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <array>
-#include <new>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::midi {
 

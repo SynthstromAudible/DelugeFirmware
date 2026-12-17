@@ -108,15 +108,7 @@
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <utility>
+import std;
 
 using namespace deluge;
 

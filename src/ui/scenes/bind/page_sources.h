@@ -7,7 +7,7 @@
 #include "ui/controls/facts.h"
 #include "ui/controls/pages.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

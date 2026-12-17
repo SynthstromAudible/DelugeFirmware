@@ -20,15 +20,8 @@
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <tuple>
-#include <type_traits>
-#include <utility>
 
 /// @file
 /// @brief poly_kernel: a float processor, generator or mixer kernel written once over its value type, so Poly and Bank

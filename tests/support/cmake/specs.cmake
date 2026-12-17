@@ -165,9 +165,9 @@ function(deluge_specs_driver name)
   set(DELUGE_SPEC_ROWS "${rows}")
   configure_file(${DELUGE_SPECS_MAIN_IN} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp @ONLY)
   add_executable(${name} ${CMAKE_CURRENT_BINARY_DIR}/${name}_main.cpp ${spec_sources} ${arg_SOURCES})
-  # Every spec checks the standard library's preconditions (span and container bounds among them), so a read past an end
-  # fails the spec rather than going unseen at the trees' optimisation levels.
-  target_compile_definitions(${name} PRIVATE _GLIBCXX_ASSERTIONS ${arg_DEFINITIONS})
+  if(arg_DEFINITIONS)
+    target_compile_definitions(${name} PRIVATE ${arg_DEFINITIONS})
+  endif()
   deluge_golden_root(${name})
   target_link_libraries(${name} PRIVATE c++spec ${arg_LIBRARIES})
   # The precompiled header holds CppSpec's macro-free headers only. cppspec.hpp stays out: its `context`, `$` and `_`

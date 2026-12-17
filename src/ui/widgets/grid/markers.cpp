@@ -1,6 +1,6 @@
 #include "ui/widgets/grid/markers.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

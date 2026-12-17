@@ -48,10 +48,8 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
-#include <string>
-#include <variant>
 
 namespace deluge::gui::ui::root_knobs {
 namespace {

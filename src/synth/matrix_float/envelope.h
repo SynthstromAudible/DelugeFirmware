@@ -20,9 +20,7 @@
 #include "dsp/float/envelope/envelope.h"
 #include "synth/matrix_float/descriptors.h"
 
-#include <array>
-#include <cstdint>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief A layer's envelopes as the matrix sees them: each one's kind and settings, its params, and the Program they

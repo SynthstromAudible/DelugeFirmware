@@ -19,10 +19,7 @@
 #include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_fft.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <utility>
+import std.compat;
 
 namespace deluge::dsp::fp::wavetable {
 

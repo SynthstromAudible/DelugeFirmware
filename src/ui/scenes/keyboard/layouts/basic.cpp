@@ -4,9 +4,8 @@
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/palette.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
-#include <string>
 
 namespace deluge::ui::scenes::keyboard {
 

@@ -14,11 +14,7 @@
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/row_colour.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::audio_clip {
 

@@ -23,7 +23,7 @@
 
 #include "ui/widgets/oled/column_drawings.h"
 
-#include <algorithm>
+import std.compat;
 
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
@@ -39,10 +39,6 @@
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
-
-#include <array>
-#include <cmath>
-#include <string>
 
 namespace deluge::ui::scenes::menu::nodes {
 

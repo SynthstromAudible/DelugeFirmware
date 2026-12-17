@@ -21,7 +21,7 @@
 #include "model/song/song.h"
 #include "project/song.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::model {
 

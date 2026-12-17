@@ -4,7 +4,7 @@
 /// @brief The stream bench's render splits: PMU cycles in each voice render, in each Sound's patching and in each voice
 /// note-on, summed per stream-bench phase. Compiled to nothing outside a device stream-bench image.
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bench::render_profile {
 

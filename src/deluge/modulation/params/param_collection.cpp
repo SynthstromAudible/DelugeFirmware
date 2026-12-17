@@ -38,9 +38,7 @@
 #include "processing/players/player_commands.h"
 #include "project/baselines.h"
 #include "project/param_edit.h"
-#include <algorithm>
-#include <optional>
-#include <vector>
+import std;
 
 namespace {
 /// [render] or [interaction] The serial the next collection made is given.

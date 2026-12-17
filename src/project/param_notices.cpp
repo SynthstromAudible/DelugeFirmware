@@ -2,8 +2,7 @@
 
 #include "project/edit_keep_alive.h"
 
-#include <atomic>
-#include <utility>
+import std;
 
 namespace deluge::project {
 

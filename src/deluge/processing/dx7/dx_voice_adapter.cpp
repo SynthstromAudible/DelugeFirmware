@@ -20,9 +20,7 @@
 #include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 #include "util/synth_noise.h"
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::dsp {
 

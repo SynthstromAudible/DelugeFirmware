@@ -25,8 +25,7 @@
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

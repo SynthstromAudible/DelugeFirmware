@@ -20,9 +20,7 @@
 #include "project/lane_view.h"
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <limits>
-#include <optional>
+import std.compat;
 
 /// The cursor that plays a lane: a play state stepped over a read-only view of the lane's nodes. It reaches no
 /// collection and notifies nothing; while recording it writes only the working copy it is handed.

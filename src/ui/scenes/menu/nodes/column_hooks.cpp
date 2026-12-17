@@ -36,13 +36,7 @@
 #include "project/song.h"
 #include "ui/gfx/oled/icons.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstring>
-#include <span>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

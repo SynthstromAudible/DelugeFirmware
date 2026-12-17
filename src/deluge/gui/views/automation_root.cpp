@@ -61,7 +61,7 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include <algorithm>
+import std;
 
 namespace {
 

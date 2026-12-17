@@ -25,12 +25,7 @@
 #include "project/record_store.h"
 #include "serialization/schema/extras.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

@@ -24,9 +24,7 @@
 #include "synth/voice/block_values.h"
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

@@ -20,7 +20,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/types.h"
 
-#include <type_traits>
+import std;
 
 /// @file
 /// @brief Wavefolder: the voice's pre-filter wavefolder, as a processor kernel.

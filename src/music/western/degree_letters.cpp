@@ -2,24 +2,8 @@ module;
 
 #include "base/panic.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <cstdlib>
-#include <functional>
-#include <initializer_list>
-#include <iterator>
-#include <limits>
-#include <optional>
-#include <ranges>
-#include <span>
-#include <string_view>
-#include <variant>
-
 module deluge.music;
+import std.compat;
 
 namespace deluge::music::western {
 

@@ -49,12 +49,8 @@
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
-#include <algorithm>
-#include <bit>
-#include <bitset>
+import std;
 #include <libdeluge/system.h>
-#include <new>
-#include <span>
 #include <string.h>
 
 namespace params = deluge::modulation::params;

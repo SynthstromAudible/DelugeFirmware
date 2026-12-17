@@ -24,8 +24,7 @@
 #include "storage/wave_table/float_table.h"
 #include "storage/wave_table/float_table_cache.h"
 
-#include <expected>
-#include <string_view>
+import std;
 
 namespace deluge::storage {
 

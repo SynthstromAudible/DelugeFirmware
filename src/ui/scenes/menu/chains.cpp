@@ -25,8 +25,7 @@
 
 #include "ui/scenes/menu/bindings.h"
 
-#include <algorithm>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

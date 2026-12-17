@@ -7,14 +7,9 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
 #include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <type_traits>
 
 namespace deluge::bench {
 namespace {

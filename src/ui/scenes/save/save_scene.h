@@ -29,13 +29,7 @@
 #include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::save {
 

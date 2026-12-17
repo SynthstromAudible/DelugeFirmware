@@ -1,8 +1,7 @@
 #pragma once
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief The slicer's slice marks and slot grid over its waveform on the main pads.

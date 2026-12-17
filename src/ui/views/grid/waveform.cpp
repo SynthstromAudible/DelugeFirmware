@@ -1,6 +1,6 @@
 #include "ui/views/grid/waveform.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

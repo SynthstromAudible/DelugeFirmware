@@ -43,10 +43,7 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/effects.h"
 
-#include <algorithm>
-#include <concepts>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

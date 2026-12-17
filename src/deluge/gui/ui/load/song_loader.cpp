@@ -53,9 +53,7 @@
 #include "util/notify.h"
 #include "util/try.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
+import std.compat;
 
 PLACE_SDRAM_DATA SongLoader songLoader{};
 

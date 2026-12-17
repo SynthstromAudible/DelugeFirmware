@@ -18,11 +18,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The seam between the DSP library's typed buffers and raw int32_t buffers.

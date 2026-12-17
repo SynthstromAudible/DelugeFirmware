@@ -2,7 +2,7 @@
 
 #include "gui/colour/colour.h"
 
-#include <utility>
+import std;
 
 namespace deluge::gui {
 

@@ -22,7 +22,7 @@
 #include "runtime/app_loop.h"
 #include "util/c_string.h"
 #include "util/etl_string.h"
-#include <cstdint>
+import std.compat;
 
 enum class RecordingMode {
 	OFF,

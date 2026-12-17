@@ -4,7 +4,7 @@
 
 #include "model/model_stack.h"
 #include "model/song/song.h"
-#include <utility>
+import std;
 
 ConsequenceEdit::ConsequenceEdit(deluge::edits::Inverse inverse) : inverse_(std::move(inverse)) {
 	type = Consequence::CONSEQUENCE_EDIT;

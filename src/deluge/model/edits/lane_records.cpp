@@ -7,9 +7,7 @@
 #include "project/baselines.h"
 #include "project/owner_key.h"
 
-#include <algorithm>
-#include <iterator>
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

@@ -23,8 +23,7 @@
 #include "io/midi/learned_midi.h"
 #include "project/midi_command.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 class Device;

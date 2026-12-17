@@ -24,8 +24,7 @@
 #include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
 #include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
 #include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes
 // from the leaf modulation/action/action_type.h, while Action / Serializer / Deserializer appear only as

@@ -4,8 +4,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

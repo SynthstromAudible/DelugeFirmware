@@ -31,12 +31,7 @@
 #include "serialization/tree.h"
 #include "synth/modulation/envelope_state.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <limits>
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::instruments::classic {
 

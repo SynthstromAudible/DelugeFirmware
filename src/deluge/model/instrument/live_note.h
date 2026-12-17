@@ -14,8 +14,7 @@
 
 #include "definitions_cxx.hpp"
 
-#include <array>
-#include <cstdint>
+import std.compat;
 
 class Drum;
 class Kit;

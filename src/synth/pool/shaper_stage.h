@@ -31,14 +31,8 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/stage.h"
 
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cmath>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <tuple>
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.

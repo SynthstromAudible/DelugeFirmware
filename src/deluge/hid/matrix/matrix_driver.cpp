@@ -35,7 +35,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
-#include <cstring>
+import std.compat;
 
 MatrixDriver matrixDriver{};
 

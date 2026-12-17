@@ -19,14 +19,7 @@
 
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std.compat;
 
 namespace deluge::project {
 

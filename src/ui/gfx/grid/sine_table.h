@@ -1,6 +1,6 @@
 #pragma once
 // Duplicated from dsp/fixed/tables/sine_small.h so gfx stays a leaf; the audio copy is the original.
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 

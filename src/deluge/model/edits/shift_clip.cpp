@@ -6,7 +6,7 @@
 #include "model/song/song.h"
 #include "project/param_edit.h"
 
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

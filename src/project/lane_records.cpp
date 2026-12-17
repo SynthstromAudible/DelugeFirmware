@@ -1,6 +1,6 @@
 #include "project/lane_records.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::project {
 

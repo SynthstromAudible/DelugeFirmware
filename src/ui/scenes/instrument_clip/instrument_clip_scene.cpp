@@ -14,8 +14,7 @@
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::instrument_clip {
 

@@ -86,9 +86,7 @@
 #include "dsp/fixed/dx7/lookup.h"
 #include "dsp/fixed/dx7/tables.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief One DX7 operator: a sine at a phase, scaled by a gain ramped across the block, in either engine.

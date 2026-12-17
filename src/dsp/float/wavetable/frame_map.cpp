@@ -18,11 +18,9 @@
 #include "dsp/float/wavetable/frame_map.h"
 #include "dsp/core/vectorize.h"
 
-#include <algorithm>
+import std.compat;
 #include <argon.hpp>
 #include <cassert>
-#include <cmath>
-#include <numbers>
 
 namespace deluge::dsp::fp::wavetable {
 

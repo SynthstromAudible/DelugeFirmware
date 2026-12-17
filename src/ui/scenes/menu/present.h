@@ -9,9 +9,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/columns.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

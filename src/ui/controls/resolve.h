@@ -24,9 +24,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
 
-#include <array>
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::controls {
 

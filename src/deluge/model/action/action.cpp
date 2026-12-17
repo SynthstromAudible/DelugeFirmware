@@ -44,9 +44,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 #include "util/functions.h"
-#include <cstdint>
-#include <iterator>
-#include <new>
+import std.compat;
 
 Action::Action(ActionType newActionType) {
 	firstConsequence = nullptr;

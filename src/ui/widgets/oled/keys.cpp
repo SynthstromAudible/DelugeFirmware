@@ -1,7 +1,6 @@
 #include "ui/widgets/oled/keys.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::ui::widgets::oled {
 

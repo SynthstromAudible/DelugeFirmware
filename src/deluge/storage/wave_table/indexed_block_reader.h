@@ -24,9 +24,7 @@
 #include "io/file.hpp"
 #include "storage/audio/file_byte_source.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::storage {
 

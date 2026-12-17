@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/setting_context.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

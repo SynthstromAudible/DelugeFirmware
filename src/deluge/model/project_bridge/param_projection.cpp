@@ -29,8 +29,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bridge {
 

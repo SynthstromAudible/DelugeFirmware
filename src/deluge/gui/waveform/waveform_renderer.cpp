@@ -27,11 +27,8 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
-#include <algorithm>
-#include <iterator>
+import std;
 #include <libdeluge/scheduler.h>
-#include <limits>
-#include <optional>
 #include <string.h>
 
 WaveformRenderer waveformRenderer{};

@@ -10,8 +10,7 @@
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
-#include <cstring>
-#include <utility>
+import std.compat;
 
 namespace deluge::gui::ui {
 

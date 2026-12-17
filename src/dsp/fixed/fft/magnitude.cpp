@@ -16,11 +16,7 @@
  */
 #include "dsp/fixed/fft/magnitude.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <limits>
-#include <utility>
+import std;
 
 namespace deluge::dsp::fixed::fft {
 

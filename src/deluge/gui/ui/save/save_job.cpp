@@ -4,7 +4,7 @@
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::gui::save {
 

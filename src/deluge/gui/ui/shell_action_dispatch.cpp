@@ -55,7 +55,7 @@
 #include "ui/shell/scene.h" // SceneKind
 #include "util/notify.h"
 
-#include <optional>
+import std;
 
 namespace deluge::gui::ui {
 

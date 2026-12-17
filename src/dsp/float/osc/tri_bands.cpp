@@ -19,8 +19,7 @@
 #include "board_config.h"
 #include "dsp/float/osc/detail/quarter_sine.h"
 
-#include <array>
-#include <numbers>
+import std;
 
 namespace deluge::dsp::fp {
 

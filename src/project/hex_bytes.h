@@ -3,10 +3,7 @@
 /// @file
 /// @brief Byte arrays as the song file's hex-bytes attributes hold them: two upper-case digits a byte.
 
-#include <cstdint>
-#include <span>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

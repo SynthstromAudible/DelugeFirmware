@@ -2,10 +2,7 @@
 #include "ui/widgets/core/text_wrap.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::shell {
 

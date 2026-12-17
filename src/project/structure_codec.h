@@ -27,9 +27,7 @@
 #include "project/midi_channels.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <expected>
-#include <string_view>
+import std.compat;
 
 namespace deluge::project {
 

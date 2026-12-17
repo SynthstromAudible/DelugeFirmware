@@ -4,8 +4,7 @@
 /// @brief SCALE's commands on an instrument clip: the model's Edits with the device hooks they tell. Nothing is shown:
 ///        the scenes show what each did, and the legacy view's members keep their own display lines.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class InstrumentClip;
 class Song;

@@ -29,10 +29,7 @@
 #include "project/song.h"
 #include "project/topology/topology.h"
 
-#include <algorithm>
-#include <atomic>
-#include <memory>
-#include <utility>
+import std;
 
 namespace deluge::model {
 namespace {

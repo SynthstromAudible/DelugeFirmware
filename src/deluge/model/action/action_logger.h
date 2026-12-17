@@ -21,8 +21,7 @@
 #include "model/action/action.h"
 #include "model/action/step_owner.h"
 #include "project/topology/ids.h"
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 class ParamCollection;
 class Sound;

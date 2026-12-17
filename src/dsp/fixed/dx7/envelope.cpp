@@ -39,9 +39,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/wrapping.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed::dx7 {
 

@@ -14,8 +14,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 
-#include <string>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 

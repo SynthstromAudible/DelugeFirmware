@@ -4,8 +4,7 @@
 #include "ui/widgets/oled/counters.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

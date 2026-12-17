@@ -28,10 +28,7 @@
 #include "project/midi_command.h"
 #include "serialization/value.h"
 
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <vector>
+import std.compat;
 
 class Drum;
 class Kit;

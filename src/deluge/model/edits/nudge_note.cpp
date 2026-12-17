@@ -12,10 +12,7 @@
 #include "model/project_bridge/row_target.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
-#include <iterator>
-#include <span>
-#include <vector>
+import std;
 
 namespace deluge::edits {
 

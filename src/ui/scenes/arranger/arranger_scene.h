@@ -28,12 +28,7 @@
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 struct Song;

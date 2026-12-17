@@ -22,16 +22,10 @@
 #include "storage/audio/peak_sidecars.h"
 #include "storage/cluster/cluster.h"
 #include "util/c_string.h"
-#include <array>
-#include <bitset>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 class Sample;
 class SampleCache;
-#include <string>
 class SampleRecorder;
 class Output;
 

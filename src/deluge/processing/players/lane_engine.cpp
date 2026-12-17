@@ -25,7 +25,7 @@
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
 #include "project/lane_write_scope.h"
-#include <algorithm>
+import std;
 
 namespace deluge::players {
 

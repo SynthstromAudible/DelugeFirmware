@@ -2,9 +2,7 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/timeline_strips.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The arranger's screens: the whole arrangement at rest, and the moment of holding one clip instance.

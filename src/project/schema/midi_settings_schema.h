@@ -24,16 +24,7 @@
 #include "project/schema/param_target_schema.h"
 #include "serialization/schema/fields.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::project::schema {
 namespace midi_settings_detail {

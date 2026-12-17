@@ -21,8 +21,7 @@
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/state_access.h"
 
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::instruments::classic {
 namespace {

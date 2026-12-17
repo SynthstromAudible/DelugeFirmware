@@ -25,7 +25,7 @@
 #include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 class InstrumentClipScene;

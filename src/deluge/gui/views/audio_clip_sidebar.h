@@ -23,7 +23,7 @@
 #include "board_layout.hpp"
 #include "gui/colour/colour.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @brief An audio clip's sidebar: both columns black, with the macros in the first while SESSION is held.
 /// @return True: drawn.

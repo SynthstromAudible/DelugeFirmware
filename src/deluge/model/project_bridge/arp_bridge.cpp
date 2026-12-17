@@ -23,10 +23,7 @@
 #include "project/arp_codec.h"
 #include "storage/storage_manager.h"
 
-#include <array>
-#include <string>
-#include <tuple>
-#include <utility>
+import std;
 
 namespace deluge::bridge {
 

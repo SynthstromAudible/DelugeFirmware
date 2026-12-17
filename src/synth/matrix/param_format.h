@@ -20,10 +20,7 @@
 #include "modulation/params/param.h"
 #include "synth/matrix/descriptors.h" // kParamNeutral
 
-#include <cstdint>
-#include <span>
-#include <type_traits>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief Each patched param's final value in its own format, and the accessors that read it.

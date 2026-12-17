@@ -11,7 +11,7 @@
 #include "model/song/song.h"
 #include "util/exceptions.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::edits {
 

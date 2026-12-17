@@ -22,9 +22,7 @@
 #include "midi/protocol/mpe_zones.h"
 #include "midi/protocol/rpn.h"
 
-#include <array>
-#include <cstdint>
-#include <utility>
+import std.compat;
 
 namespace deluge::midi {
 

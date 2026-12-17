@@ -18,9 +18,7 @@
 
 #include "dsp/core/stereo_sample.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief LevelDetector: a block-rate, smoothed log level per channel.

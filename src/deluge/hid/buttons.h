@@ -19,7 +19,7 @@
 
 #include "button.h"
 #include <stddef.h>
-#include <string>
+import std;
 
 namespace Buttons {
 

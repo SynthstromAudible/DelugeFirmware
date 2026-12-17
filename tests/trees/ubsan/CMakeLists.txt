@@ -32,6 +32,10 @@ add_compile_options(-Wno-unknown-warning-option -m32 -mfpmath=sse -msse2 -Og -gg
 add_link_options(-m32)
 
 set(DELUGE_TEST_TREE ubsan)
+# Every compile checks the standard library's preconditions (span and container bounds among them), so a read past an
+# end fails the spec rather than going unseen at the tree's optimisation level. Tree-wide, not per target: the std
+# module is built once for the tree, and libstdc++'s inline code differs under the macro.
+add_compile_definitions(_GLIBCXX_ASSERTIONS)
 include(${CMAKE_CURRENT_LIST_DIR}/../../support/cmake/specs.cmake)
 
 set(_ubsan -fsanitize=signed-integer-overflow,shift,float-cast-overflow,array-bounds -fno-sanitize-recover=all)
@@ -49,5 +53,3 @@ deluge_spec_directories(${DELUGE_REPO_ROOT}/tests/unit)
 # filter specs compare against (tests/unit/dsp/reference_filters.h) reproduce the legacy plain signed sums,
 # which overflow at full scale as the target's add wraps; each function holding one is marked
 # DELUGE_REFERENCE_LEGACY_ARITHMETIC, which drops the overflow check in that body alone.
-
-deluge_std_module_dependencies()

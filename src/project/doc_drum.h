@@ -22,10 +22,7 @@
 #include "project/drum_type.h"
 #include "project/instrument_slot.h"
 #include "serialization/schema/extras.h"
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

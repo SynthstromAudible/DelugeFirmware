@@ -9,8 +9,7 @@
 /// under one is the hold the other sees, and the view open under one is open under the other. The session and the
 /// performance view keep their own, inside their `ClipLaunch`. Pure: no model, and the clock is the caller's.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

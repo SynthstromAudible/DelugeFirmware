@@ -26,8 +26,7 @@
 #include "effects/params.h"
 #include "effects/state.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::effects {
 

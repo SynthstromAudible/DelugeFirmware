@@ -1,6 +1,6 @@
 #include "ui/scenes/bind/model_reader.h"
 
-#include <variant>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

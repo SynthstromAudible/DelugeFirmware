@@ -25,9 +25,7 @@
 #include "synth/sources/backend.h"
 #include "synth/sources/source_state.h" // kFreeRunningPhase
 #include "synth/types/osc_type.h"
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::synth {
 

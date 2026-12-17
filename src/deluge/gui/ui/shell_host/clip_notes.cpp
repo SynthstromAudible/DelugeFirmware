@@ -25,7 +25,7 @@
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "util/sound_menu_open.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::gui::shell_host {
 

@@ -24,12 +24,7 @@
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.string: fp::String as a slot kind, excited by the mono sum of its input, its pitch a param.

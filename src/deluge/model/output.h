@@ -34,9 +34,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "util/c_string.h"
 #include "util/container/ordered_pos_vector.h"
-#include <cstdint>
-#include <list>
-#include <optional>
+import std.compat;
 
 class InstrumentClip;
 class Song;

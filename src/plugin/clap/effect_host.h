@@ -23,9 +23,7 @@
 #include <clap/ext/params.h>
 #include <clap/host.h>
 
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
+import std.compat;
 
 /// @file
 /// @brief The clap_host_t a plugin's own effects see: their memory comes from the plugin's host, with their placement.

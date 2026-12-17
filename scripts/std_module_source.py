@@ -1,15 +1,23 @@
 """The std and std.compat module sources, copied from the standard library into the build tree.
 
-Usage: std_module_source.py <*.modules.json> <out-dir>
+Usage: std_module_source.py <*.modules.json> <out-dir> [--overlay <dir>]
 
 Writes <out-dir>/std.cppm and <out-dir>/std.compat.cppm from the sources the manifest names (relative to it), only when
 their content changes. libstdc++ 15's std.cc exports thread facilities unconditionally, which a build without gthreads
 (the device's newlib libstdc++) lacks; guard() wraps those exports in the guards GCC 16's std.cc uses.
+
+With --overlay, <dir>/bits/indirect.h is a fixed copy of the library's (libstdc++ 16 and later), for a directory the
+build searches before the library's own: its std::pmr aliases name their targets unqualified
+(`using indirect = indirect<_Tp, ...>;`), which, once `import std;` has brought std::pmr::indirect in, a later textual
+<memory> resolves to the alias itself. qualify_aliases() names std::indirect and std::polymorphic. Without an
+indirect.h in the library the overlay holds none.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -64,13 +72,29 @@ def guard(text: str) -> str:
     return "".join(out)
 
 
+# The libstdc++ std::pmr aliases that name their std template unqualified.
+UNQUALIFIED_ALIAS = re.compile(r"\busing (indirect|polymorphic) = (?=\1<)")
+
+
+def qualify_aliases(text: str) -> str:
+    """@p text with the std::pmr indirect and polymorphic aliases naming std::indirect and std::polymorphic."""
+    return UNQUALIFIED_ALIAS.sub(r"using \1 = std::", text)
+
+
 def write_if_changed(path: Path, text: str) -> None:
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
 
 
 def main(argv: list[str]) -> int:
-    manifest, out = Path(argv[0]), Path(argv[1])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("manifest", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument(
+        "--overlay", type=Path, help="write a fixed bits/indirect.h here"
+    )
+    options = parser.parse_args(argv)
+    manifest, out = options.manifest, options.out
     sources = {
         m["logical-name"]: m["source-path"]
         for m in json.loads(manifest.read_text()).get("modules", [])
@@ -86,6 +110,15 @@ def main(argv: list[str]) -> int:
     for name in ("std", "std.compat"):
         text = (manifest.parent / sources[name]).read_text()
         write_if_changed(out / f"{name}.cppm", guard(text) if name == "std" else text)
+    if options.overlay is not None:
+        bits = options.overlay / "bits"
+        bits.mkdir(parents=True, exist_ok=True)
+        library = (manifest.parent / sources["std"]).parent / "indirect.h"
+        fixed = bits / "indirect.h"
+        if library.exists():
+            write_if_changed(fixed, qualify_aliases(library.read_text()))
+        else:
+            fixed.unlink(missing_ok=True)
     return 0
 
 

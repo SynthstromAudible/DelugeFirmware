@@ -16,12 +16,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <variant>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

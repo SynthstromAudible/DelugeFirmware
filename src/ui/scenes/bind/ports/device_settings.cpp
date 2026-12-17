@@ -4,9 +4,7 @@
 #include "project/device_settings.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <array>
-#include <string>
+import std;
 
 namespace deluge::ui::scenes::bind {
 

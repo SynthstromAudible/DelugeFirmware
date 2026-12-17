@@ -58,6 +58,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/|tests/|include/|scripts/(check_layers\.py|layers\.toml|layers_baseline\.txt|test_check_layers\.py))
+      - id: std-imports
+        name: the standard library by import
+        description: C++ under src/ includes no C++ standard header textually (scripts/check_std_imports.py --fix rewrites)
+        entry: python3 scripts/check_std_imports.py
+        language: system
+        files: ^src/.*\.(h|hpp|cpp|cppm|inl)$
       - id: clang-tidy
         name: clang-tidy on the changed lines of the libraries
         description: every library outside the legacy tree meets .clang-tidy's general lint on every line a commit changes (the shape checks are the shape hook's)

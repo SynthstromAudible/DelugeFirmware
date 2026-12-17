@@ -3,7 +3,7 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::grid {
 

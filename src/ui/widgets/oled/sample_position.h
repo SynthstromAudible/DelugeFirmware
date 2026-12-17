@@ -2,7 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

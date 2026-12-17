@@ -15,8 +15,7 @@
 #include "ui/widgets/grid/sidebar.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::arranger {
 

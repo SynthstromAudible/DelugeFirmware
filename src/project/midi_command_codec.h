@@ -20,7 +20,7 @@
 #include "project/midi_command.h"
 #include "serialization/value.h"
 
-#include <optional>
+import std;
 
 namespace deluge::project {
 

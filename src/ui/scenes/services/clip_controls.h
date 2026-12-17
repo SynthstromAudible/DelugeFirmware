@@ -16,7 +16,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

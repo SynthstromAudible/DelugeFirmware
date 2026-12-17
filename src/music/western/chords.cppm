@@ -1,14 +1,7 @@
 module;
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
-
 export module deluge.music:western.chords;
+import std.compat;
 
 import :pitch_class_set;
 

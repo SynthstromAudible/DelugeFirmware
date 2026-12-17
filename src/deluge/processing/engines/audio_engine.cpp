@@ -30,7 +30,7 @@
 #include "project/edit_keep_alive.h"
 #include "util/notify.h"
 
-#include "chrono"
+import std.compat;
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h" // deluge_resource_stats (loader instrumentation)
@@ -95,23 +95,10 @@
 #include "util/misc.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <etl/vector.h>
-#include <execution>
-#include <iterator>
 #include <libdeluge/scheduler.h>
-#include <limits>
-#include <new>
-#include <numeric>
-#include <optional>
-#include <ranges>
-#include <utility>
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.

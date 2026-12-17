@@ -24,8 +24,7 @@
 #include "dsp/fixed/osc/pulse_oscillator.h"
 #include "dsp/fixed/osc/table_oscillator.h"
 #include "dsp/fixed/sync/sync_windower.h" // Resetter, SyncWindower
-#include <optional>
-#include <type_traits>
+import std;
 
 namespace deluge::dsp::fixed {
 

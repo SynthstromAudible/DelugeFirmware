@@ -24,9 +24,7 @@
 #include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief TrackMonitor: an audio track's monitoring, the input at a ramped amplitude folded into its output, as a mixer

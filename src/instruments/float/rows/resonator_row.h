@@ -21,12 +21,7 @@
 #include "serialization/value.h"
 #include "synth/pool/resonator_voice.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The float instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),

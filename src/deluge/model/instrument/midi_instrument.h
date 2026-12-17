@@ -23,10 +23,7 @@
 #include "project/doc_output.h"
 #include "util/containers.h"
 #include "util/string.h"
-#include <array>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std;
 
 class ModelStack;
 class ModelStackWithThreeMainThings;

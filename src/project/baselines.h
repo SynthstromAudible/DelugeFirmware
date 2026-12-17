@@ -31,12 +31,7 @@
 #include "project/parts.h"
 #include "project/record_store.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

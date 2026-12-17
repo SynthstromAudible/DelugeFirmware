@@ -19,10 +19,7 @@
 
 #include <libdeluge/channel.h>
 
-#include <algorithm>
-#include <array>
-#include <optional>
-#include <string_view>
+import std;
 
 namespace deluge::io {
 

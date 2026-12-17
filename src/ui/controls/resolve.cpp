@@ -17,9 +17,7 @@
 
 #include "ui/controls/resolve.h"
 
-#include <algorithm>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::ui::controls {
 

@@ -45,9 +45,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
 #include "util/notify.h"
-#include <algorithm>
-#include <cstring>
-#include <iterator>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 

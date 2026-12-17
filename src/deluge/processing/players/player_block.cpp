@@ -34,8 +34,7 @@
 #include "processing/sound/sound_instrument.h"
 
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
-#include <algorithm>
-#include <optional>
+import std;
 
 namespace deluge::players {
 

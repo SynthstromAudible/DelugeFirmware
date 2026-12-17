@@ -16,10 +16,7 @@
  */
 
 #pragma once
-#include <cstdint>
-#include <expected>
-#include <utility>
-#include <vector>
+import std.compat;
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
@@ -29,8 +26,6 @@
 #include "modulation/params/staged_repeat.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
-#include <atomic>
-#include <string>
 
 import deluge.music;
 

@@ -17,9 +17,7 @@
 
 #pragma once
 
-#include <atomic>
-#include <optional>
-#include <span>
+import std;
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/stereo_sample.h"

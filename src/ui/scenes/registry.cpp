@@ -45,7 +45,7 @@
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include <array>
+import std;
 
 namespace deluge::ui::scenes {
 

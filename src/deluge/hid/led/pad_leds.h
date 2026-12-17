@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "libdeluge/control_surface.h"
-#include <cstdint>
+import std.compat;
 
 #define FLASH_CURSOR_FAST 0
 #define FLASH_CURSOR_OFF 1

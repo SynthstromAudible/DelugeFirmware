@@ -22,8 +22,7 @@
 
 #include "effects/words.h"
 
-#include <cstddef>
-#include <string_view>
+import std.compat;
 
 namespace deluge::l10n {
 

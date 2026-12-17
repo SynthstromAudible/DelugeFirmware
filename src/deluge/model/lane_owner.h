@@ -21,8 +21,7 @@
 /// @brief The object a set of params belongs to, typed: what an engine stack's owner slot holds, and what a lane
 /// target names.
 
-#include <optional>
-#include <variant>
+import std;
 
 class AudioOutput;
 class Drum;

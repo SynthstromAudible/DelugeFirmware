@@ -20,7 +20,7 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"
 
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief duck_gain: a sidechain's duck as the squared level its owner's volume takes.

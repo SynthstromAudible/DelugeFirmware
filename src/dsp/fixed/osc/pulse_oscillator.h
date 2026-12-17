@@ -21,11 +21,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"
 #include <argon.hpp>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <limits>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

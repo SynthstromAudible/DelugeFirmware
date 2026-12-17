@@ -18,10 +18,8 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
-#include <string>
-#include <string_view>
 
 namespace deluge::ui::scenes::recorder {
 

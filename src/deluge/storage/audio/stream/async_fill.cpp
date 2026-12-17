@@ -26,8 +26,7 @@
 #include "storage/audio/stream/stitch.h"
 #include "storage/cluster/cluster.h"
 #include <cstddef>
-#include <optional>
-#include <span>
+import std;
 
 #include "deluge_storage_resource.h" // deluge_resource_mark_ready
 

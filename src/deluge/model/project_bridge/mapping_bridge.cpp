@@ -35,13 +35,7 @@
 #include "project/arrangement.h"
 #include "project/mapping_codec.h"
 
-#include <algorithm>
-#include <array>
-#include <atomic>
-#include <optional>
-#include <span>
-#include <type_traits>
-#include <variant>
+import std;
 
 namespace deluge::bridge {
 

@@ -1,6 +1,5 @@
 #pragma once
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 /// @file
 /// @brief What the performance view leaves to the session or arranger beneath it, and the roots it leaves for: whether

@@ -22,7 +22,7 @@
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
-#include <algorithm>
+import std;
 #include <string.h>
 
 LearnedMIDI::LearnedMIDI() {

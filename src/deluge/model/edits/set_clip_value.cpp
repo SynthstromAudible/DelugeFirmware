@@ -40,7 +40,7 @@
 #include "project/param_layers.h"
 #include "project/song.h"
 
-#include <utility>
+import std;
 
 namespace deluge::edits {
 

@@ -22,9 +22,7 @@
 #include "dsp/core/mode.h"
 #include "dsp/core/types.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Clip: a hard clamp, one-sided or two-sided, as a processor kernel.

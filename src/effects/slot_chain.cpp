@@ -24,9 +24,7 @@
 #include <clap/ext/params.h>
 #include <clap/process.h>
 
-#include <algorithm>
-#include <cmath>
-#include <utility>
+import std.compat;
 
 namespace deluge::effects {
 

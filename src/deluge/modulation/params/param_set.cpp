@@ -53,8 +53,7 @@
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include <bit>
-#include <new>
+import std;
 
 namespace params = deluge::modulation::params;
 

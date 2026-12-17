@@ -30,8 +30,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "util/menu_entry.h"
 
-#include <iterator>
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

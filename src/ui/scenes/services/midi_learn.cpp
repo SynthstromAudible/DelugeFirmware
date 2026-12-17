@@ -23,10 +23,7 @@
 #include "project/song.h"
 #include "project/track_kind.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

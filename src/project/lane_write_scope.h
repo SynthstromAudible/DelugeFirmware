@@ -1,7 +1,6 @@
 #pragma once
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::project {
 

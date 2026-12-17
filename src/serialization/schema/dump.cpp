@@ -1,10 +1,6 @@
 #include "serialization/schema/dump.h"
 
-#include <algorithm>
-#include <limits>
-#include <string>
-#include <variant>
-#include <vector>
+import std;
 
 namespace deluge::serialization::schema {
 namespace {

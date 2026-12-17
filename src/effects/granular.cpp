@@ -18,9 +18,7 @@
 #include "effects/granular.h"
 
 #include <cassert>
-#include <memory>
-#include <new>
-#include <utility>
+import std;
 
 namespace deluge::effects {
 

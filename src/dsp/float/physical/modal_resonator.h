@@ -23,11 +23,8 @@
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/physical/modal_bank.h"
 
-#include <algorithm>
-#include <array>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 
 /// @file
 /// @brief fp::ModalResonator: one 64-mode resonator as four lanes of ModalBank<16>, its block rendered modes outer and

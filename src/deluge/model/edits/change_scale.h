@@ -21,7 +21,7 @@
 #include "model/edits/scale_change_request.h"
 #include "model/edits/scale_snapshot.h"
 
-#include <variant>
+import std;
 
 class Song;
 

@@ -5,7 +5,7 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "model/sample/last_file_path_loaded.h"
 
-#include <string>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

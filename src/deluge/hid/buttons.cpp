@@ -29,8 +29,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "storage/flash_storage.h"
-#include <map>
-#include <string>
+import std;
 
 #include "io/debug/log.h"
 #include "util/notify.h"

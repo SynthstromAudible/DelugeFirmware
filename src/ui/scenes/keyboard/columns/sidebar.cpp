@@ -3,8 +3,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 
-#include <array>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::keyboard {
 

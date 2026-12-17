@@ -19,9 +19,7 @@
 
 #include "project/topology/topology.h"
 
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 class Clip;
 class Drum;

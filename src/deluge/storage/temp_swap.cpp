@@ -22,7 +22,7 @@
 #include "libdeluge/file_io.h"
 #include "storage/byte_channel.h"
 
-#include <utility>
+import std;
 
 namespace deluge::storage {
 

@@ -19,8 +19,7 @@
 
 #include "modulation/params/param.h" // params::FIRST_GLOBAL
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::synth {
 

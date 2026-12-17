@@ -25,8 +25,7 @@
 #include "plugin/types/sync.h"           // SyncType, SyncLevel
 #include "synth/modulation/lfo_state.h"
 #include "synth/types/lfo_type.h"
-#include <cstdint>
-#include <variant>
+import std.compat;
 
 /// The individual LFO waveform generators.
 ///

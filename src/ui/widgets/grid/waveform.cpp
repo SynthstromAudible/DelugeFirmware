@@ -2,7 +2,7 @@
 
 #include "ui/gfx/grid/palette.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::widgets::grid {
 

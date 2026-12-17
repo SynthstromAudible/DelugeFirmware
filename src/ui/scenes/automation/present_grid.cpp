@@ -15,11 +15,7 @@
 #include "ui/widgets/grid/param_shortcut_overview.h"
 #include "ui/widgets/grid/shortcut_blink.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <utility>
-#include <variant>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::scenes::automation {
 

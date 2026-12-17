@@ -19,9 +19,7 @@
 
 #include "base/sample_rate.h" // base::kSampleRate
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

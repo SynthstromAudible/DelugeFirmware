@@ -7,8 +7,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/views/oled/clip_name.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::keyboard {
 

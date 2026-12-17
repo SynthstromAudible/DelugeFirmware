@@ -20,10 +20,7 @@
 #include "midi/protocol/mpe_zones.h"
 #include "midi/protocol/rpn.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::midi {
 

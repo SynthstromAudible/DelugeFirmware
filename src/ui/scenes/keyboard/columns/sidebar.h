@@ -8,9 +8,7 @@
 
 #include "ui/scenes/keyboard/columns/columns.h"
 
-#include <array>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

@@ -33,14 +33,7 @@
 #include "synth/pool/wfm_kernels.h"
 #include "synth/pool/wfm_topology.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <new>
-#include <span>
-#include <tuple>
-#include <utility>
+import std.compat;
 
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its

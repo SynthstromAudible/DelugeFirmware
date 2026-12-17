@@ -51,9 +51,7 @@
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
 #include "util/misc.h"
-#include <atomic>
-#include <bitset>
-#include <memory>
+import std;
 
 struct CableGroup;
 namespace deluge::dsp {
@@ -95,8 +93,6 @@ class ModelStackWithModControllable;
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/voice_pool.h"
-#include <optional>
-#include <utility>
 
 #define PARAM_LPF_OFF (-1)
 

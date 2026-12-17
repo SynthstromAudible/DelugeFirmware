@@ -11,8 +11,7 @@
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::edits::cables {
 

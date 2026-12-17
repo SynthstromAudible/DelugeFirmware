@@ -13,8 +13,7 @@
 #include "definitions_cxx.hpp"
 #include "project/note_address.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 namespace deluge::model {
 

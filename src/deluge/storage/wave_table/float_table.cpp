@@ -21,10 +21,8 @@
 #include "dsp/float/fft/twiddles.h"
 #include "dsp/float/wavetable/build_transforms.h"
 
-#include <algorithm>
-#include <bit>
+import std.compat;
 #include <climits>
-#include <cstring>
 
 namespace deluge::storage {
 

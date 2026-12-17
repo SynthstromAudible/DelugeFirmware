@@ -17,11 +17,7 @@
 
 #include "project/midi_settings_store.h"
 
-#include <algorithm>
-#include <string_view>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::project {
 

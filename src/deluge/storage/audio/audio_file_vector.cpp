@@ -17,7 +17,7 @@
 
 #include "storage/audio/audio_file_vector.h"
 #include "storage/audio/audio_file.h"
-#include <algorithm>
+import std;
 #include <strings.h>
 
 int32_t AudioFileVector::search(char const* searchString, bool* foundExact) const {

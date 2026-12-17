@@ -1,7 +1,6 @@
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
-#include <cstdlib>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

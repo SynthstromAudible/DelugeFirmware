@@ -23,11 +23,7 @@
 #include "project/midi_command_codec.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <vector>
+import std;
 
 namespace deluge::project {
 

@@ -17,8 +17,7 @@
 
 #include "dsp/fixed/delay/delay_tape.h"
 
-#include <algorithm>
-#include <cmath>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

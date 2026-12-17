@@ -1,7 +1,6 @@
 #include "ui/widgets/grid/sidebar.h"
 
-#include <algorithm>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

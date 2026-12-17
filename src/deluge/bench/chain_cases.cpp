@@ -17,13 +17,7 @@
 #include "processing/render_scratch.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <tuple>
+import std.compat;
 
 namespace deluge::bench {
 

@@ -32,8 +32,7 @@
 #include "dsp/float/shaping/clip_drive.h"
 #include "dsp/float/shaping/folder.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 
 /// @file
 /// @brief The layered-drum list's cases: the layered drum's kernels (the resonators, the FM layer's carrier,

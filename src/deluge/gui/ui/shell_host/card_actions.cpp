@@ -4,8 +4,7 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

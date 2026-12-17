@@ -50,13 +50,9 @@
 #include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
-#include <algorithm>
-#include <array>
+import std;
 #include <cstddef>
 #include <cstring>
-#include <new>
-#include <ranges>
-#include <span>
 
 namespace params = deluge::modulation::params;
 EnumStringMap<AudioOutputMode, kNumAudioOutputModes> aoModeStringMap({{

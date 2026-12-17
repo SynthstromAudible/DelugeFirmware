@@ -43,11 +43,7 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "ui/views/grid/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cstring>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

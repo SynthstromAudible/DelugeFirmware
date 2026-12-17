@@ -34,7 +34,7 @@
 
 #include "ui/shell/profile.h"
 #include "ui/widgets/oled/text.h"
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

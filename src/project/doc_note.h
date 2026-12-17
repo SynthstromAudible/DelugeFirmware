@@ -18,7 +18,7 @@
 #pragma once
 #include "project/note_probability.h"
 
-#include <cstdint>
+import std.compat;
 
 import deluge.music;
 

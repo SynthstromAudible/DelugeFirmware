@@ -17,10 +17,7 @@
 
 #pragma once
 
-#include <functional>
-#include <memory>
-#include <type_traits>
-#include <utility>
+import std;
 
 namespace deluge::base {
 

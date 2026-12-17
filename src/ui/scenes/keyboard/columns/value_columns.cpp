@@ -4,10 +4,7 @@
 
 #include "ui/scenes/keyboard/columns/columns.h"
 
-#include <algorithm>
-#include <array>
-#include <charconv>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::keyboard {
 

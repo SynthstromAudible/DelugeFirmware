@@ -4,13 +4,16 @@
 //! `extern "C"` shim in `cpp/shim.cpp`, in one of three modes chosen by the target:
 //!
 //! 1. **Host** (default): compiles all four TUs for x86 with `cc` and SIMDe, linked into this
-//!    crate so its tests can round-trip them. Also compiles each TU for armv7a-NEON (`-c` only)
-//!    and checks the objects are ARM ELF and that `convert`'s carries real NEON codegen
+//!    crate so its tests can round-trip them. Also compiles each TU for armv7a-NEON (`-c` only, with
+//!    the device's clang flags) and checks the objects are ARM ELF and that `convert`'s carries real NEON codegen
 //!    (`vcvt.s32.f32`); the result is stamped to `OUT_DIR/arm_compile_result.txt` for a test.
 //! 2. **Device** (`target_os = "none"`, as a BSP dependency): compiles only the shim, with the
-//!    device flags and the toolchain's own `<arm_neon.h>`; see [`build_device`].
+//!    device's clang and flags and the toolchain's own `<arm_neon.h>`; see [`build_device`].
 //! 3. **Host with `app_convert`**: compiles only the shim, like the device, for a final link that
 //!    already supplies `convert_word`, `stitch_boundaries` and the helpers.
+//!
+//! The C++ imports std, so every mode compiles with clang and a std module built for that very compile
+//! (`deluge_std_module`): a module built by one compiler, or with other flags, does not load.
 //!
 //! argon and SIMDe are header-only. [`fetch_pinned`] shallow-fetches them into a gitignored
 //! `third_party/` at the revisions `cmake/deps.cmake` pins, so a clean checkout builds without any
@@ -20,18 +23,6 @@
 //! `src/platform/host/CMakeLists.txt` and `scripts/cmake/CMakeToolchainDeluge.cmake`.
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// `CMakeToolchainDeluge.cmake`'s `ARCH_FLAGS`.
-///
-/// Shared by the host verify compile and the device compile so the two cannot drift apart.
-const ARM_ARCH_FLAGS: [&str; 6] = [
-    "-mcpu=cortex-a9",
-    "-mfpu=neon",
-    "-mfloat-abi=hard",
-    "-mthumb",
-    "-mthumb-interwork",
-    "-mlittle-endian",
-];
 
 // Must match the revisions in `cmake/deps.cmake`.
 const ARGON_URL: &str = "https://github.com/stellar-aria/argon";
@@ -132,6 +123,7 @@ fn main() {
             .define("DELUGE_HOST", None)
             .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
             .flag_if_supported("-Wno-unused-parameter");
+        import_std(&mut build, &repo, &out_dir);
         build.compile("deluge_storage_sample_convert_cc");
         return;
     }
@@ -159,9 +151,10 @@ fn main() {
         .define("DELUGE_HOST", None)
         .define("SIMDE_NO_NATIVE", None) // portable NEON, bit-accurate to the device
         .flag_if_supported("-Wno-unused-parameter");
+    import_std(&mut build, &repo, &out_dir);
     build.compile("deluge_storage_sample_convert_cc");
 
-    // ARM verify: compile each TU with the repo's arm-none-eabi-g++ (`-c` only) and check the
+    // ARM verify: compile each TU with clang and the device's flags (`-c` only) and check the
     // objects.
     let arm_result = arm_compile_check(
         &repo,
@@ -178,6 +171,37 @@ fn main() {
     if !arm_result.starts_with("OK") {
         println!("cargo:warning=armv7a-NEON compile/verify FAILED (see test output / stamp)");
     }
+}
+
+/// Compiles `build` with clang and the std module built for its compile.
+fn import_std(build: &mut cc::Build, repo: &Path, out_dir: &Path) {
+    build.compiler("clang++");
+    let tool = build.get_compiler();
+    let flags: Vec<String> = tool
+        .args()
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    for flag in deluge_std_module::std_module(repo, tool.path(), &flags, out_dir) {
+        build.flag(&flag);
+    }
+}
+
+/// The device compile: clang with `DELUGE_DEVICE_CXXFLAGS` when the device build sets them (`dbt build`), else the
+/// device's flags for this checkout's toolchain, plus the std module built for it.
+fn device_compile(repo: &Path, out_dir: &Path) -> (PathBuf, Vec<String>) {
+    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXX");
+    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXXFLAGS");
+    let compiler =
+        std::env::var("DELUGE_DEVICE_CXX").map_or_else(|_| PathBuf::from("clang++"), PathBuf::from);
+    let mut flags: Vec<String> = std::env::var("DELUGE_DEVICE_CXXFLAGS").map_or_else(
+        |_| deluge_std_module::device_flags(gcc_bin(repo).parent().expect("the GCC root")),
+        |s| s.split_whitespace().map(String::from).collect(),
+    );
+    flags.push(deluge_std_module::CXX_STANDARD.into());
+    let module = deluge_std_module::std_module(repo, &compiler, &flags, out_dir);
+    flags.extend(module);
+    (compiler, flags)
 }
 
 /// Shallow-fetches `url` at `sha` into `dest`, unless `dest` already holds that revision (checked
@@ -247,11 +271,8 @@ fn arm_compile_check(
     files: &[&PathBuf],
 ) -> String {
     let bin = gcc_bin(repo);
-    let gxx = bin.join("arm-none-eabi-g++");
     let objdump = bin.join("arm-none-eabi-objdump");
-    if !gxx.is_file() {
-        return format!("FAIL\narm-none-eabi-g++ not found at {}", gxx.display());
-    }
+    let (cxx, flags) = device_compile(repo, out_dir);
 
     let mut log = String::new();
     let mut convert_obj: Option<PathBuf> = None;
@@ -260,9 +281,9 @@ fn arm_compile_check(
             "{}.arm.o",
             f.file_name().unwrap().to_string_lossy()
         ));
-        let out = Command::new(&gxx)
-            .args(["-std=c++26", "-c"])
-            .args(ARM_ARCH_FLAGS)
+        let out = Command::new(&cxx)
+            .arg("-c")
+            .args(&flags)
             // Native <arm_neon.h> — no SIMDe, no compat shim on the real target.
             .arg(format!("-I{}", argon_inc.display()))
             .arg(format!("-I{}", src.display()))
@@ -349,24 +370,10 @@ fn build_device(
     shim_cpp: &Path,
 ) {
     let bin = gcc_bin(repo);
-    // `DELUGE_DEVICE_CXX` must name the compiler that builds the app: GCC mangles `int32_t` as
-    // `long` on arm-none-eabi and clang as `int`, so a mismatched shim's references do not resolve.
-    // `DELUGE_DEVICE_CXXFLAGS` replaces `ARM_ARCH_FLAGS` rather than extending it, because clang
-    // rejects `-mthumb-interwork`.
-    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXX");
-    println!("cargo:rerun-if-env-changed=DELUGE_DEVICE_CXXFLAGS");
-    let gxx = std::env::var("DELUGE_DEVICE_CXX")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| bin.join("arm-none-eabi-g++"));
-    let arch_flags: Vec<String> = std::env::var("DELUGE_DEVICE_CXXFLAGS")
-        .map(|s| s.split_whitespace().map(String::from).collect())
-        .unwrap_or_else(|_| ARM_ARCH_FLAGS.iter().map(|s| s.to_string()).collect());
+    // The compiler must be the one that builds the app, clang: GCC mangles `int32_t` as `long` on
+    // arm-none-eabi and clang as `int`, so a mismatched shim's references do not resolve.
+    let (cxx, flags) = device_compile(repo, out_dir);
     let ar = bin.join("arm-none-eabi-ar");
-    assert!(
-        gxx.is_file(),
-        "device C++ compiler not found at {}",
-        gxx.display()
-    );
     assert!(
         ar.is_file(),
         "arm-none-eabi-ar not found at {}",
@@ -374,9 +381,9 @@ fn build_device(
     );
 
     let obj = out_dir.join("shim.cpp.o");
-    let status = Command::new(&gxx)
-        .args(["-std=c++26", "-c"])
-        .args(&arch_flags)
+    let status = Command::new(&cxx)
+        .arg("-c")
+        .args(&flags)
         // Native <arm_neon.h>, as in `arm_compile_check`.
         .arg(format!("-I{}", argon_inc.display()))
         .arg(format!("-I{}", src.display()))
@@ -386,10 +393,10 @@ fn build_device(
         .arg("-o")
         .arg(&obj)
         .status()
-        .expect("run arm-none-eabi-g++ (device shim.cpp compile)");
+        .expect("run the device compiler (shim.cpp)");
     assert!(
         status.success(),
-        "device build of cpp/shim.cpp failed (see g++ output above)"
+        "device build of cpp/shim.cpp failed (see the compiler output above)"
     );
 
     let archive = out_dir.join("libdeluge_storage_sample_convert_cc.a");

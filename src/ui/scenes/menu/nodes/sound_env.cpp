@@ -27,9 +27,7 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/widgets/oled/column_drawings.h"
 
-#include <algorithm>
-#include <array>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

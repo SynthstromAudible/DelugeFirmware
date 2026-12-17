@@ -49,12 +49,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
-#include <array>
-#include <atomic>
-#include <new>
-#include <optional>
-#include <utility>
-#include <vector>
+import std;
 
 namespace deluge::modulation {
 

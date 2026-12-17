@@ -22,9 +22,7 @@
 #include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief Click: the metronome's tick, a square added to stereo frames, as a processor kernel.

@@ -1,6 +1,6 @@
 #include "ui/widgets/core/knob_indicator.h"
 
-#include <cstdlib>
+import std.compat;
 
 namespace deluge::ui::widgets::core {
 

@@ -23,12 +23,7 @@
 #include "project/instrument_slot.h"
 #include "project/parts.h"
 #include "serialization/schema/extras.h"
-#include <cstdint>
-#include <map>
-#include <optional>
-#include <string>
-#include <tuple>
-#include <vector>
+import std.compat;
 
 namespace deluge::project {
 

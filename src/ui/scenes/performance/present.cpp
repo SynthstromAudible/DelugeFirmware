@@ -3,7 +3,7 @@
 
 #include "gui/l10n/strings.h"
 
-#include <charconv>
+import std;
 
 namespace deluge::ui::scenes::performance {
 

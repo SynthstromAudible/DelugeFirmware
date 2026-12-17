@@ -54,9 +54,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <cstddef>
-#include <optional>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief The fourteen sites that open the menu, and what each one wanted open.

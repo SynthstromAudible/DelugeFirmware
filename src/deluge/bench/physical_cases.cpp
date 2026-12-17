@@ -24,12 +24,8 @@
 #include "dsp/float/physical/voicing.h"
 #include "effects/kinds/sympathetic.h"
 
-#include <algorithm>
-#include <array>
-#include <bit>
+import std.compat;
 #include <cassert>
-#include <cstddef>
-#include <cstdint>
 
 namespace deluge::bench {
 

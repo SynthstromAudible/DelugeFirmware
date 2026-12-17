@@ -29,10 +29,7 @@
 #include "project/param_address.h"
 #include "ui/controls/follow.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::midi {
 class Device;

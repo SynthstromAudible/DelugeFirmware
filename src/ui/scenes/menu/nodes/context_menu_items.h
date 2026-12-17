@@ -33,7 +33,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

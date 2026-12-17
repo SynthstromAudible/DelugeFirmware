@@ -2,8 +2,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief Keyboards for the OLED: one octave showing a scale, and the multisample zones across all 128 notes.

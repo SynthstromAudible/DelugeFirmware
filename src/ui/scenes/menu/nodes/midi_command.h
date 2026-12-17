@@ -41,7 +41,7 @@
 
 #include "project/device_settings.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

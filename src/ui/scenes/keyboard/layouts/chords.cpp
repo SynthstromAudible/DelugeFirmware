@@ -3,9 +3,7 @@
 #include "base/divide.h"
 #include "ui/gfx/grid/palette.h"
 
-#include <algorithm>
-#include <ranges>
-#include <string>
+import std;
 
 import deluge.music;
 

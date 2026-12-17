@@ -21,7 +21,7 @@
 #include "synth/sources/source_state.h"
 #include "synth/types/polyphony_mode.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::synth {
 

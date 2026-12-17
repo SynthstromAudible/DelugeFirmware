@@ -27,10 +27,7 @@
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
 
-#include <algorithm>
-#include <bitset>
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::automation {
 

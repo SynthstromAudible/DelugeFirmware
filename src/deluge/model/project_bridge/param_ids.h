@@ -23,8 +23,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::bridge {
 

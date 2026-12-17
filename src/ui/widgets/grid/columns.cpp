@@ -1,6 +1,6 @@
 #include "ui/widgets/grid/columns.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::widgets::grid {
 

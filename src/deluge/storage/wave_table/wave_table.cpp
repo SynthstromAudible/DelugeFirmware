@@ -27,8 +27,7 @@
 #include "storage/audio/file_byte_source.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
 #include "util/functions.h"
-#include <algorithm>
-#include <limits>
+import std;
 
 using deluge::dsp::fixed::BandBuilder;
 using deluge::dsp::fixed::BandGeometry;

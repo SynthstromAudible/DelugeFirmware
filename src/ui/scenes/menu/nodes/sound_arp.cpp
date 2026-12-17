@@ -25,7 +25,7 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 
-#include <optional>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

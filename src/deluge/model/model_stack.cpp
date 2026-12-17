@@ -30,8 +30,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
-#include <type_traits>
-#include <variant>
+import std;
 
 using namespace deluge::modulation::params;
 

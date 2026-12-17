@@ -55,7 +55,8 @@ fn main() {
         simde_root.display()
     );
 
-    cc::Build::new()
+    let mut build = cc::Build::new();
+    build
         .cpp(true)
         .std("c++26")
         .file(&shim_cpp)
@@ -72,6 +73,18 @@ fn main() {
         // Host markers, mirroring sample_convert's own build.rs.
         .define("DELUGE_HOST", None)
         .define("SIMDE_NO_NATIVE", None) // portable-C NEON fallback = bit-accurate to device NEON
-        .flag_if_supported("-Wno-unused-parameter")
-        .compile("region_fill_diff_cpp");
+        .flag_if_supported("-Wno-unused-parameter");
+    // The shim's headers import std: clang, with the std module built for this compile.
+    build.compiler("clang++");
+    let tool = build.get_compiler();
+    let flags: Vec<String> = tool
+        .args()
+        .iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    for flag in deluge_std_module::std_module(&repo, tool.path(), &flags, &out_dir) {
+        build.flag(&flag);
+    }
+    build.compile("region_fill_diff_cpp");
 }

@@ -1,6 +1,6 @@
 #include "model/favourite/favourites_policy.h"
 
-#include <utility>
+import std;
 
 namespace deluge::favourites {
 

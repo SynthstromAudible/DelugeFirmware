@@ -27,9 +27,7 @@
 #include "processing/players/played_set.h"
 #include "processing/players/published_source.h"
 #include "project/owner_key.h"
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 class ParamManager;
 class Sound;

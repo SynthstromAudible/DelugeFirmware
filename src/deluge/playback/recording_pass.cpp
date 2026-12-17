@@ -17,7 +17,7 @@
 
 #include "playback/recording_pass.h"
 
-#include <atomic>
+import std;
 
 namespace deluge::playback {
 namespace {

@@ -1,7 +1,6 @@
 #include "ui/widgets/grid/accidental_rows.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::ui::widgets::grid {
 

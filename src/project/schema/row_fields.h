@@ -7,9 +7,7 @@
 #include "plugin/types/setting.h"
 #include "serialization/schema/fields.h"
 
-#include <algorithm>
-#include <span>
-#include <string_view>
+import std;
 
 namespace deluge::project::schema {
 

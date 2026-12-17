@@ -26,9 +26,7 @@
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "util/lookuptables/lookuptables.h" // hanningWindow
-#include <algorithm>
-#include <cstddef>
-#include <cstring>
+import std.compat;
 
 namespace deluge::sample {
 

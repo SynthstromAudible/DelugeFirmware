@@ -8,10 +8,7 @@
 #include "ui/widgets/oled/page_drawing.h"
 #include "ui/widgets/oled/waveform.h"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

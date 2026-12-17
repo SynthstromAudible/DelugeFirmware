@@ -30,11 +30,7 @@
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <string>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::scenes::rename {
 

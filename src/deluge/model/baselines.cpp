@@ -26,11 +26,7 @@
 #include "project/baselines.h"
 #include "project/owner_key.h"
 
-#include <bitset>
-#include <optional>
-#include <type_traits>
-#include <utility>
-#include <variant>
+import std;
 
 namespace deluge::model {
 

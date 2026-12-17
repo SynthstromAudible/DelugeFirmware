@@ -21,12 +21,7 @@
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
 
-#include <algorithm>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
-#include <string_view>
+import std.compat;
 
 namespace deluge::ui::gfx::oled {
 

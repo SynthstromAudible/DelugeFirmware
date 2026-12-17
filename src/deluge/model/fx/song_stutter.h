@@ -26,8 +26,7 @@
 #include "effects/stutter.h"
 #include "modulation/params/param.h"
 
-#include <cstdint>
-#include <span>
+import std.compat;
 
 class ParamManager;
 

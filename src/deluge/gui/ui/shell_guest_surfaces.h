@@ -22,11 +22,7 @@
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/surfaces.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <span>
+import std.compat;
 
 namespace deluge::gui::ui {
 

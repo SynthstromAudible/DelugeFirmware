@@ -35,13 +35,8 @@
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <memory>
-#include <new>
-#include <optional>
-#include <tuple>
 
 namespace deluge::bench {
 

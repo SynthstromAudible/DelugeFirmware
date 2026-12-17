@@ -62,14 +62,7 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <atomic>
-#include <cstdint>
-#include <cstring>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+import std.compat;
 
 namespace deluge::gui::ui {
 

@@ -7,10 +7,7 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdlib>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 

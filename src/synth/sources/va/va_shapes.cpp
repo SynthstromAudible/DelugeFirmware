@@ -33,10 +33,7 @@
 #include "dsp/fixed/tables/sine_small.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::synth::va_shape {
 namespace {

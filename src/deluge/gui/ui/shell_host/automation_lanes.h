@@ -22,10 +22,7 @@
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include <algorithm>
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 namespace deluge::gui::shell_host::automation {
 

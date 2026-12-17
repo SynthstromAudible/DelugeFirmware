@@ -40,7 +40,7 @@
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/relevance.h"
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

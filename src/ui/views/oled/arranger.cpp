@@ -3,7 +3,7 @@
 #include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/oled/text.h"
 
-#include <algorithm>
+import std;
 
 namespace deluge::ui::views::oled {
 

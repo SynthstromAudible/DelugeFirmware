@@ -19,8 +19,7 @@
 
 #include "ui/scenes/bind/ports/lister.h"
 
-#include <algorithm>
-#include <utility>
+import std;
 
 namespace deluge::gui {
 

@@ -1,6 +1,6 @@
 #include "serialization/write_json.h"
 
-#include <cstdio>
+import std.compat;
 
 namespace deluge::serialization {
 namespace {

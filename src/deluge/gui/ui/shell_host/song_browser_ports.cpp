@@ -22,10 +22,7 @@
 #include "util/boot.h"
 #include "util/notify.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
-#include <string>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

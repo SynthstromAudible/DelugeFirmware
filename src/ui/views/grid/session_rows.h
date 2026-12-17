@@ -3,9 +3,7 @@
 #include "ui/views/grid/track_sidebar.h"
 #include "ui/widgets/grid/frame.h"
 
-#include <array>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

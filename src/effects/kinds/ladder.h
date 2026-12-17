@@ -25,11 +25,7 @@
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
 
-#include <array>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+import std.compat;
 
 /// @file
 /// @brief deluge.fx.ladder: fp::Ladder as a slot kind, stereo, its cutoff wandering by fp::Drift, its coefficients

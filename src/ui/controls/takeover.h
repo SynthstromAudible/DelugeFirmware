@@ -23,10 +23,7 @@
 
 #include "project/mapping_table.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <optional>
-#include <vector>
+import std.compat;
 
 namespace deluge::ui::controls {
 

@@ -22,8 +22,7 @@
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 
-#include <algorithm>
-#include <array>
+import std;
 
 namespace deluge::instruments::classic {
 

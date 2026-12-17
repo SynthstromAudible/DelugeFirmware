@@ -7,10 +7,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/scalars.h"
 
-#include <optional>
-#include <string_view>
-#include <type_traits>
-#include <variant>
+import std;
 
 namespace deluge::serialization::schema {
 namespace detail {

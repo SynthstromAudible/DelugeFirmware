@@ -3,9 +3,7 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-#include <optional>
-#include <string_view>
+import std.compat;
 
 /// @file
 /// @brief The menu's MIDI command page: which device, channel or MPE zone and message a global command is learned to.

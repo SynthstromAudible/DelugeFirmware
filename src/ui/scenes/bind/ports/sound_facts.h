@@ -10,10 +10,7 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions.h"
-#include <cstdint>
+import std.compat;
 
 #if MEM_GUARD
 

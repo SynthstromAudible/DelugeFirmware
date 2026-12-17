@@ -33,10 +33,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
-#include <algorithm>
-#include <optional>
-#include <span>
-#include <utility>
+import std;
 
 namespace deluge::gui::ui {
 

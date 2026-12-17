@@ -19,7 +19,7 @@
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "synth/sources/sample/stretch_context.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
 
 namespace deluge::synth {

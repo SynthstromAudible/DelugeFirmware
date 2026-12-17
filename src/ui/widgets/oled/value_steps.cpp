@@ -3,7 +3,7 @@
 
 #include "ui/widgets/oled/value_steps.h"
 
-#include <algorithm>
+import std;
 #include <cstdint>
 
 namespace deluge::ui::widgets::oled {

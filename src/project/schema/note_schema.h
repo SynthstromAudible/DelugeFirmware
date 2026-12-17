@@ -10,13 +10,7 @@
 #include "project/schema/row_fields.h"
 #include "project/timeline_limits.h"
 
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <expected>
-#include <optional>
-#include <string_view>
-#include <utility>
+import std.compat;
 
 import deluge.music;
 

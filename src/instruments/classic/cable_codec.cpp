@@ -20,9 +20,7 @@
 #include "instruments/classic/params.h"
 #include "serialization/tree.h"
 
-#include <algorithm>
-#include <optional>
-#include <string_view>
+import std;
 
 namespace deluge::instruments::classic {
 

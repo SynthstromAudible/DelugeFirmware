@@ -19,7 +19,7 @@
 
 #include "model/lane_change.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::bridge {
 struct LaneTarget;

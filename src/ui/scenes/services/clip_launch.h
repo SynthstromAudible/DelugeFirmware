@@ -20,9 +20,7 @@
 #include "ui/scenes/services/record_arming.h"
 #include "ui/shell/scene.h"
 
-#include <cstdint>
-#include <optional>
-#include <utility>
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

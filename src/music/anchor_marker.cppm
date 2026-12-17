@@ -1,9 +1,7 @@
 module;
 
-#include <cstdint>
-#include <limits>
-
 export module deluge.music:anchor_marker;
+import std.compat;
 
 export namespace deluge::music {
 

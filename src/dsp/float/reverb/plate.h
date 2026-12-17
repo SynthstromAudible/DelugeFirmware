@@ -30,13 +30,7 @@
 #include "dsp/float/math/remap.h"
 #include "dsp/float/reverb/plate_lfo.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <limits>
-#include <tuple>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief The plate reverb: the Mutable and Digital loops as one moded processor kernel of stereo frames.

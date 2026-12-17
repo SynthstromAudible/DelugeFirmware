@@ -1,9 +1,7 @@
 #pragma once
 #include "ui/shell/scene.h"
 
-#include <array>
-#include <cstddef>
-#include <span>
+import std.compat;
 
 namespace deluge::ui::shell {
 

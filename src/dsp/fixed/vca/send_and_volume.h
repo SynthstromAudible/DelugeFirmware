@@ -25,10 +25,7 @@
 #include "dsp/core/types.h"
 #include "dsp/fixed/vca/pan.h"
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 /// @file
 /// @brief SendAndVolume: the reverb send, and the post-FX and post-reverb volumes with pan ramped across a block, as a

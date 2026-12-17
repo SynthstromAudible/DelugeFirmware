@@ -17,8 +17,7 @@
 #include "synth/sources/input/live/live_input.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
 
-#include <cstddef>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::synth {
 

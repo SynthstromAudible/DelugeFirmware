@@ -97,11 +97,9 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/shell_slice_out.h"
-#include <atomic>
+import std;
 #include <cassert>
-#include <iterator>
 #include <math.h>
-#include <new>
 
 #include "libdeluge/signals.h"
 #include "model/project_bridge/mapping_bridge.h"

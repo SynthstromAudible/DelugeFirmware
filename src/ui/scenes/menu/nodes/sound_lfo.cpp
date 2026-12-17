@@ -28,8 +28,7 @@
 #include "plugin/types/sync.h"
 #include "serialization/value.h"
 
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

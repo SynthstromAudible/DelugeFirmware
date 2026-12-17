@@ -19,9 +19,7 @@
 
 #include "project/clip_address.h"
 
-#include <cstdint>
-#include <optional>
-#include <variant>
+import std.compat;
 
 import deluge.music;
 

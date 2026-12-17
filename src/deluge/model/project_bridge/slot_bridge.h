@@ -22,11 +22,7 @@
 #include "instruments/classic/sound_state.h"
 #include "project/instrument_slot.h"
 
-#include <expected>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
+import std;
 
 class Kit;
 class Output;

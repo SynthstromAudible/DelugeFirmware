@@ -23,10 +23,7 @@
 #include "synth/pool/blep_voice.h"
 #include "synth/pool/warp_voice.h"
 
-#include <cstdint>
-#include <span>
-#include <string_view>
-#include <tuple>
+import std.compat;
 
 /// @file
 /// @brief The warp engine as a float engine row: the warp source, the shaper slot and the filter/amp (an SVF and an

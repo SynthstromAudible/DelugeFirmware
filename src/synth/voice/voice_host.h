@@ -21,10 +21,7 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/voice/voice_clock.h"
 
-#include <array>
-#include <concepts>
-#include <cstddef>
-#include <cstdint>
+import std.compat;
 
 /// @file
 /// @brief What an instrument's voices need from the host, and what the host's cull asks of them back.

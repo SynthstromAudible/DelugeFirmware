@@ -40,10 +40,7 @@
 #include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString, stringToSource
 
-#include <algorithm>
-#include <charconv>
-#include <string>
-#include <string_view>
+import std;
 
 namespace deluge::bridge {
 

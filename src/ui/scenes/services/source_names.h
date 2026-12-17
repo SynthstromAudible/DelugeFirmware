@@ -7,7 +7,7 @@
 #include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
 
-#include <string_view>
+import std;
 
 namespace deluge::ui::scenes::services {
 

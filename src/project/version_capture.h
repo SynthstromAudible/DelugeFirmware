@@ -28,7 +28,7 @@
 #include "project/shared.h"
 #include "project/topology/topology.h"
 
-#include <cstdint>
+import std.compat;
 
 namespace deluge::project {
 

@@ -11,7 +11,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 
-#include <cstring>
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

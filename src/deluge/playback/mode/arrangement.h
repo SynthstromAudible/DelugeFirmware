@@ -21,7 +21,7 @@
 #include "model/edits/reversible_edit.h"
 #include "playback/mode/playback_mode.h"
 #include "project/topology/ids.h"
-#include <optional>
+import std;
 
 namespace deluge::model {
 struct InstanceView;

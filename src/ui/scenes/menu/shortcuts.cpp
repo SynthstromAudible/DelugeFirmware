@@ -41,8 +41,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

@@ -24,8 +24,7 @@
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/oled/geometry.h"
 
-#include <algorithm>
-#include <iterator>
+import std;
 
 namespace deluge::gui::ui {
 

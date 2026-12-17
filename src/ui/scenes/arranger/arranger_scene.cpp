@@ -13,9 +13,7 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 
-#include <algorithm>
-#include <limits>
-#include <utility>
+import std;
 
 namespace deluge::ui::scenes::arranger {
 

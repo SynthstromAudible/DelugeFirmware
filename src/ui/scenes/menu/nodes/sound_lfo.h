@@ -43,7 +43,7 @@
 
 #include "plugin/types/display_mapping.h" // kMaxCombinedSync
 
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

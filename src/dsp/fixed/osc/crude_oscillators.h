@@ -22,8 +22,7 @@
 #include "dsp/fixed/bandlimited/waves.h"  // square, triangle_half_scale
 #include "dsp/fixed/osc/sine_table.h"     // kSineTable
 #include "dsp/fixed/sync/synced_phasor.h" // SyncedPhasor
-#include <cstdint>
-#include <type_traits>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 

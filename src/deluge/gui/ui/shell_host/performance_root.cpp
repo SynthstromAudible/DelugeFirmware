@@ -33,8 +33,7 @@
 #include "util/menu_entry.h"
 #include "util/notify.h"
 
-#include <optional>
-#include <utility>
+import std;
 
 namespace deluge::gui::shell_host {
 namespace {

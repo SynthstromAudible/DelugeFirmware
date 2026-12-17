@@ -29,13 +29,8 @@
 #include "memory/fast_allocator.h"
 #include "util/functions.h"
 #include "util/segmented_vector.h"
-#include <array>
-#include <atomic>
-#include <cstddef>
+import std.compat;
 #include <gsl/gsl>
-#include <optional>
-#include <span>
-#include <string>
 
 enum class MonitoringAction {
 	NONE = 0,

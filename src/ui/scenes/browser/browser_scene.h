@@ -82,13 +82,8 @@
 #include "ui/views/oled/browser.h"
 #include "ui/views/waveform/view.h"
 
-#include <array>
-#include <cstddef>
+import std.compat;
 #include <cstdint>
-#include <optional>
-#include <span>
-#include <string>
-#include <string_view>
 
 namespace deluge::ui::scenes::browser {
 

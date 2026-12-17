@@ -193,7 +193,9 @@ def flags_for(
 
     An entry whose module map is built keeps it. Any other C++ entry leaves its map behind (a borrowed entry's names
     that entry's imports; an unbuilt one names nothing yet) and takes every module its configuration built instead
-    (built_modules), so the file may import any of them: build_modules() builds them first.
+    (built_modules), so the file may import any of them: build_modules() builds them first. A module the entry's own
+    flags name keeps that file: a tree may build one module more than once (std for Thumb and for ARM), and only the
+    entry's own loads into its compile.
     """
     entry = entry_for(database, config, rel_path)
     if (
@@ -205,8 +207,18 @@ def flags_for(
     flags = compile_flags(entry, keep_module_map=False)
     configuration = configuration_of(entry)
     if Path(rel_path).suffix != ".c" and configuration is not None:
-        flags += built_modules(entry["directory"], configuration)
+        named = {module_name(f) for f in flags if f.startswith("-fmodule-file=")}
+        flags += [
+            f
+            for f in built_modules(entry["directory"], configuration)
+            if module_name(f) not in named
+        ]
     return entry["directory"], flags
+
+
+def module_name(flag: str) -> str:
+    """The module a `-fmodule-file=NAME=PATH` argument names."""
+    return flag.removeprefix("-fmodule-file=").split("=", 1)[0]
 
 
 def output_of(entry: dict) -> str | None:

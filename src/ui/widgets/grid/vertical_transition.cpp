@@ -1,7 +1,6 @@
 #include "ui/widgets/grid/vertical_transition.h"
 
-#include <algorithm>
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

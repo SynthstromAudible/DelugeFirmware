@@ -18,7 +18,7 @@
 #include "effects/chain_core.h"
 
 #include "dsp/core/fixed_point.h"
-#include <algorithm>
+import std;
 
 namespace deluge::effects {
 

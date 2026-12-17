@@ -17,8 +17,7 @@
 #include "ui/widgets/oled/value_steps.h"
 
 #include <cstdint>
-#include <optional>
-#include <span>
+import std;
 
 namespace deluge::ui::scenes::menu {
 

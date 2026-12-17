@@ -1,10 +1,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "util/string.h"
-#include <array>
-#include <optional>
-#include <string_view>
-#include <vector>
+import std;
 
 extern "C" {
 #include "util/cfunctions.h"

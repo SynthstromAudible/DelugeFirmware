@@ -4,8 +4,7 @@
 /// @brief What a scene reads of the transport: playback, the clocks, recording, the metronome, the count-in and what
 ///        undo allows.
 
-#include <cstdint>
-#include <optional>
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 
