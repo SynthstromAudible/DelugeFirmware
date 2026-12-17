@@ -175,9 +175,11 @@ The render walks only the snapshot where it reads the output list: `Song::render
 stem export renders through too), `updateReverbParams`, `killAllVoices`' audio sweep, the session tick's arp pass, the
 player walks and the arrangement's position queries, all through `model::for_each_output`
 (`src/deluge/model/topology/render_walk.h`). A walk takes the snapshot only when `model::render_topology` returns it:
-it is that song's, it reflects every noted change, and it holds every output on the list. With none it visits nothing:
-the render never walks the lists, and host builds count the walk as missing (`RenderWalkCounts::missing`), which fails
-the run (`TOPOLOGY-MISSING`). Two walks stay on the lists: the arrangement's move of the play position
+it is that song's, it reflects every noted change, and it holds every output on the list. With none the render visits nothing:
+it never walks the lists, and host builds count the walk as missing (`RenderWalkCounts::missing`), which fails the run
+(`TOPOLOGY-MISSING`). The interaction tier, which owns the lists, walks them instead (a retire with no spare withdraws
+the snapshot; a swap whose incoming publish failed has none), so ending playback or a recording still reaches every
+track. Two walks stay on the lists: the arrangement's move of the play position
 (`afterMoveToPos`), whose visits begin recordings that make clips, and `letGoOfSong`, which walks a retired song that
 nothing changes. The launch and tick walks over clips stay on the lists, since their loops change those lists as they
 go; they move with the clips.
