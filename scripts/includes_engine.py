@@ -225,6 +225,8 @@ def syntax_errors(
             _compiler(entry),
             *flags,
             "-fsyntax-only",
+            # Every error: a new one must not fall past the limit behind errors the original already had.
+            "-ferror-limit=0",
             DECLARATION_NEEDED,
             "-x",
             kind,

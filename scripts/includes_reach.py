@@ -8,6 +8,7 @@ a missing one without their own text changing."""
 
 from __future__ import annotations
 
+import fnmatch
 import re
 import subprocess
 from pathlib import Path
@@ -15,7 +16,29 @@ from pathlib import Path
 import check_layers
 from tidy_scope import HEADER_SUFFIXES
 
-INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]')
+INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
+
+
+# Changes that can move the verdict on any file: the gate itself, its rules and ignore list, include resolution, and
+# the build files that set flags and pin dependencies (CppSpec's, say).
+EVERYTHING = (
+    "scripts/check_includes.py",
+    "scripts/includes_*.py",
+    "scripts/includes.toml",
+    "scripts/check_layers.py",
+    "scripts/layers.toml",
+    "scripts/tidy_scope.py",
+    ".clangd",
+    "*CMakeLists.txt",
+    "*.cmake",
+)
+
+
+def changes_everything(changed: list[str]) -> bool:
+    """Whether @p changed holds a change that can move the verdict on files it does not reach."""
+    return any(
+        fnmatch.fnmatchcase(f, pattern) for f in changed for pattern in EVERYTHING
+    )
 
 
 def changed_files(repo: Path, ref: str) -> list[str]:
@@ -34,9 +57,10 @@ def changed_files(repo: Path, ref: str) -> list[str]:
     return sorted(names(f"{ref}...HEAD") | names("HEAD"))
 
 
-def _includes(path: Path) -> list[str]:
+def _includes(path: Path) -> list[tuple[str, bool]]:
+    """Each include of @p path: the name it gives, and whether it is written in angle brackets."""
     return [
-        match.group(1)
+        (match.group(2), match.group(1) == "<")
         for line in check_layers.read_lines(path)
         if (match := INCLUDE.match(line))
     ]
@@ -47,9 +71,17 @@ def _resolve(
     layers: check_layers.Config,
     including: Path,
     name: str,
+    angled: bool,
     extra: tuple[str, ...],
     by_suffix: dict[str, list[str]],
 ) -> Path | None:
+    # An angled include is searched for only on the include paths: <string.h> beside a util/string.h is the C library's.
+    if angled:
+        for base in (*layers.tree.include_roots, *extra):
+            candidate = root / base / name
+            if candidate.is_file():
+                return candidate.resolve()
+        return None
     found = check_layers.resolve(root, layers, including, name)
     if found is not None:
         return found
@@ -78,16 +110,18 @@ def includers(
     extra_roots: tuple[str, ...] = (),
 ) -> dict[str, set[str]]:
     """Each file of ours that a file of @p scope includes, mapped to the files of @p scope that include it directly.
-    An include resolves as check_layers resolves a quoted one (beside the includer, then under each include root),
-    whichever delimiters it is written with, then under @p extra_roots, then as the one file of @p scope it is a path
-    suffix of; one naming no file of ours (a standard header) adds nothing."""
+    A quoted include resolves as check_layers resolves one (beside the includer, then under each include root), then
+    under @p extra_roots, then as the one file of @p scope it is a path suffix of; an angled one only under the include
+    roots and @p extra_roots. One naming no file of ours (a standard header) adds nothing."""
     root = repo.resolve()
     by_suffix = _suffix_index(scope)
     found: dict[str, set[str]] = {}
     for rel in scope:
         path = root / rel
-        for name in _includes(path):
-            resolved = _resolve(root, layers, path, name, extra_roots, by_suffix)
+        for name, angled in _includes(path):
+            resolved = _resolve(
+                root, layers, path, name, angled, extra_roots, by_suffix
+            )
             if resolved is not None and resolved.is_relative_to(root):
                 found.setdefault(check_layers.relative(root, resolved), set()).add(rel)
     return found

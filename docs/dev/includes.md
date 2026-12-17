@@ -2,7 +2,8 @@
 
 Every C/C++ file in `src/`, `include/` and `tests/` includes exactly what it uses: no include it doesn't use, no symbol
 it reaches only through another header. `scripts/check_includes.py` enforces it in pre-commit (each staged file, whole)
-and in CI (what a pull request reaches; the whole tree on pushes to `next`).
+and in CI: a pull request checks what its changes reach, or the whole tree when it changes the gate, its rules, include
+resolution or a build file; a push, merge queue run or manual run checks the whole tree.
 
 ## How a file is judged
 
@@ -10,13 +11,15 @@ clang-tidy's `misc-include-cleaner` (clang-tidy 23.1.4, the version `.clang-tidy
 build config in `scripts/includes.toml` that builds it: the device build (RelWithDebInfo), the host test build, and
 the host simulator app (the legacy tree with `DELUGE_HOST`). A source is judged where a config compiles it (a
 unity-built one through the unity source that includes it); a header where it compiles standalone, with the flags of the
-nearest source that includes it, so a config that builds none of its includers does not judge it. A header nothing
+nearest source that includes it, so a config that builds none of its includers does not judge it. A config that
+builds an includer but cannot compile the header standalone cannot say what the header uses there, so nothing is
+removed from that header. A header nothing
 includes takes its library's flags. C files, and headers only C sources include, are judged as C; `c_headers` lists the
 headers that are C whoever includes them (the libdeluge ABI).
 
 - An include is **unused** only when every judging config finds it unused, so one used under any `#if` branch stays.
-- A **missing** include is one any judging config needs. The fixer inserts it only when it resolves under every judging
-  config; otherwise include it under the guard that needs it, or keep it with a pragma.
+- A **missing** include is one any judging config needs. The fixer inserts it only when it resolves under every config
+  that builds the file or an includer; otherwise include it under the guard that needs it, or keep it with a pragma.
 
 The two host configs are trees of their own, `build/includes-host` and `build/includes-host-app`, configured by the
 driver on every run (so a dependency bump, CppSpec's say, reaches the headers they judge against) and never built. The
@@ -49,8 +52,8 @@ misses an enumerator of an opaquely declared enum, a conversion to a forward-dec
 template's alias) stays, marked keep with the compiler's error as its reason. Swap such a keep for the header that
 defines the type, with a plain reason, when the kept one only passes it along. The check compiles each file against the
 tree as it stands, so a file broken by another file's removal (it relied on an include a header it uses just lost) is
-caught by the check run after --fix, and gets the defining header by hand. `--fix` with no files fixes the whole tree; `--no-remove`
-only inserts.
+caught by the check run after --fix, and gets the defining header by hand. `--fix` with no files fixes the whole tree;
+`--fix --no-remove` only inserts, and still reports the removals it leaves.
 
 ## Pragmas
 
@@ -67,7 +70,8 @@ headers the engine must never insert or remove (a vendor's or the sysroot's priv
 by hand. `.clangd`'s `IgnoreHeader` mirrors the ignore list.
 
 A source no build config compiles, or a header that compiles standalone under none, is a finding: build it, make it
-stand alone, or exclude it with a reason.
+stand alone, or exclude it with a reason. A file the build generates into the tree (the l10n strings) is excluded: its
+generator writes its includes.
 
 ## Merging a branch
 

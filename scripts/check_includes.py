@@ -118,7 +118,8 @@ def judge_file(
         repo, layers, cfg, entries, rel_path, includers
     )
     judged: dict[str, includes_engine.Judgement] = {}
-    used: dict[str, dict] = {}
+    used: dict[str, dict] = dict(judging)
+    unjudged: list[str] = []
     findings: list[str] = []
     for name, e in judging:
         verdict = judge(repo, rel_path, e, cfg.ignore_headers, language)
@@ -127,9 +128,9 @@ def judge_file(
                 findings += [
                     f"{rel_path} ({name}): {error}" for error in verdict.errors
                 ]
+            unjudged.append(name)
             continue
         judged[name] = verdict
-        used[name] = e
     if not judged and not findings:
         findings.append(
             (
@@ -141,7 +142,9 @@ def judge_file(
             else f"{rel_path}: no build config builds it; build it or exclude it in scripts/includes.toml"
         )
     outcome = includes_rules.combine(
-        judged, lambda name, h: resolves(used[name], repo / rel_path, h, language)
+        judged,
+        lambda name, h: resolves(used[name], repo / rel_path, h, language),
+        tuple(unjudged),
     )
     return outcome, findings
 
@@ -169,6 +172,32 @@ def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
     return path if path.exists() else None
 
 
+def sort_outcomes(
+    results: list[tuple[str, includes_rules.Outcome, list[str]]],
+    *,
+    fix: bool,
+    no_remove: bool,
+) -> tuple[list[str], list[tuple[str, includes_rules.Outcome, tuple]]]:
+    """The findings @p results leave, and the files to fix with the removals to make in each. An edit not made is a
+    finding: a check reports every edit, --fix --no-remove the removals it holds back."""
+    findings: list[str] = []
+    to_fix: list[tuple[str, includes_rules.Outcome, tuple]] = []
+    for rel, outcome, own in results:
+        findings += own
+        findings += [f"{rel}: {message}" for message in outcome.hand]
+        remove = () if no_remove else outcome.remove
+        if fix and (remove or outcome.insert):
+            to_fix.append((rel, outcome, remove))
+            findings += [f"{rel}: -{r.line}" for r in outcome.remove if r not in remove]
+            continue
+        findings += [f"{rel}: -{r.line}" for r in outcome.remove]
+        findings += [
+            f"{rel}: +{i.header} ({', '.join(outcome.wanted_by[i.header])})"
+            for i in outcome.insert
+        ]
+    return findings, to_fix
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -185,21 +214,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     options = parser.parse_args(argv)
+    if options.no_remove and not options.fix:
+        parser.error("--no-remove applies only with --fix")
+    if options.reach and options.files:
+        parser.error("--reach chooses the files itself; give it no files")
 
     cfg = includes_scope.load(REPO / "scripts" / "includes.toml")
     layers = check_layers.load_config(REPO / "scripts" / "layers.toml")
     scope = includes_scope.scope_files(cfg, REPO)
     graph = includes_reach.includers(REPO, layers, scope, cfg.include_roots)
-    if options.reach:
+    changed = includes_reach.changed_files(REPO, options.reach) if options.reach else []
+    if options.reach and not includes_reach.changes_everything(changed):
         files = includes_reach.reach(
-            REPO,
-            layers,
-            scope,
-            includes_reach.changed_files(REPO, options.reach),
-            cfg.facades,
-            cfg.include_roots,
+            REPO, layers, scope, changed, cfg.facades, cfg.include_roots
         )
-    elif options.files:
+    elif options.files and not options.reach:
         files = [
             f
             for f in options.files
@@ -221,8 +250,13 @@ def main(argv: list[str] | None = None) -> int:
     for build in cfg.configs:
         database = ensure_database(build)
         if database is None:
+            how = (
+                "configuring it failed (its output is above)"
+                if build.configure
+                else "run ./dbt configure"
+            )
             print(
-                f"check_includes: {build.database} is missing; run ./dbt configure",
+                f"check_includes: {build.database} is missing; {how}",
                 file=sys.stderr,
             )
             return 2
@@ -259,19 +293,8 @@ def main(argv: list[str] | None = None) -> int:
         results = list(pool.map(one, files))
 
     edited: list[str] = []
-    to_fix: list[tuple[str, includes_rules.Outcome, tuple]] = []
-    for rel, outcome, own in results:
-        findings += own
-        findings += [f"{rel}: {message}" for message in outcome.hand]
-        remove = () if options.no_remove else outcome.remove
-        if options.fix and (remove or outcome.insert):
-            to_fix.append((rel, outcome, remove))
-            continue
-        findings += [f"{rel}: -{r.line}" for r in remove]
-        findings += [
-            f"{rel}: +{i.header} ({', '.join(outcome.wanted_by[i.header])})"
-            for i in outcome.insert
-        ]
+    owed, to_fix = sort_outcomes(results, fix=options.fix, no_remove=options.no_remove)
+    findings += owed
 
     def fix_one(item) -> tuple[str, int]:
         rel, outcome, remove = item

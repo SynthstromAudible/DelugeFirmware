@@ -5,8 +5,9 @@
 """The include gate's rules: how the build configs' judgements combine, and what a pragma must carry.
 
 An include is removed only when every config that judged the file finds it unused, so one used under any #if branch
-stays. A missing include is inserted when any config misses it, but only when it resolves under every config that
-judged the file; otherwise a human places it under a guard or keeps it with a pragma.
+stays, and nothing is removed from a header a config enters but cannot compile standalone: that config's uses are
+unknown. A missing include is inserted when any config misses it, but only when it resolves under every config that
+enters the file; otherwise a human places it under a guard or keeps it with a pragma.
 """
 
 from __future__ import annotations
@@ -33,15 +34,17 @@ class Outcome:
 
 
 def combine(
-    judged: dict[str, Judgement], resolves: Callable[[str, str], bool]
+    judged: dict[str, Judgement],
+    resolves: Callable[[str, str], bool],
+    unjudged: tuple[str, ...] = (),
 ) -> Outcome:
-    """@p judged holds the verdicts of the configs that judged the file; @p resolves(config, header) says whether a
-    header resolves under a config."""
+    """@p judged holds the verdicts of the configs that judged the file, @p unjudged names the configs that enter it but
+    could not judge it; @p resolves(config, header) says whether a header resolves under a config."""
     if not judged:
         return Outcome((), (), {}, ())
     names = list(judged)
     by_line = [{r.line: r for r in judged[n].removals} for n in names]
-    common = set(by_line[0]).intersection(*by_line[1:])
+    common = set(by_line[0]).intersection(*by_line[1:]) if not unjudged else set()
     remove = tuple(
         sorted((by_line[0][line] for line in common), key=lambda r: r.offset)
     )
@@ -54,7 +57,7 @@ def combine(
     wanted_by: dict[str, tuple[str, ...]] = {}
     hand: list[str] = []
     for header, (insertion, wanting) in sorted(wanted.items()):
-        missing = [n for n in names if not resolves(n, header)]
+        missing = [n for n in (*names, *unjudged) if not resolves(n, header)]
         if missing:
             hand.append(
                 f"{header} is used under {', '.join(wanting)} but does not resolve under "

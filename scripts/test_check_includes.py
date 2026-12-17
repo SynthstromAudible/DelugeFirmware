@@ -414,6 +414,24 @@ class RealEngine(unittest.TestCase):
             self.assertIn("incomplete type", errors[0])
             self.assertEqual(sorted(p.name for p in root.rglob("*.d")), [])
 
+    def test_syntax_errors_reports_every_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "src").mkdir()
+            e = {
+                "directory": d,
+                "file": str(root / "src" / "a.cpp"),
+                "arguments": [
+                    "clang++",
+                    "-std=c++23",
+                    "-c",
+                    str(root / "src" / "a.cpp"),
+                ],
+            }
+            text = "".join(f"static int f{n}() {{ return u{n}; }}\n" for n in range(30))
+            errors = en.syntax_errors(root, "src/a.cpp", e, "c++", text.encode())
+            self.assertGreater(len(errors), 20)
+
     def test_syntax_errors_needs_the_declaration_a_definition_implements(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -498,6 +516,20 @@ class Combining(unittest.TestCase):
         self.assertEqual(out.insert, ())
         self.assertEqual(len(out.hand), 1)
         self.assertIn("<arm_neon.h>", out.hand[0])
+        self.assertIn("host", out.hand[0])
+
+    def test_a_config_that_could_not_judge_withholds_removals(self):
+        out = ru.combine({"device": judgement([LOG])}, always, unjudged=("host",))
+        self.assertEqual(out.remove, ())
+
+    def test_an_insertion_must_resolve_where_the_file_could_not_be_judged(self):
+        neon = en.Insertion("<arm_neon.h>", 5)
+        out = ru.combine(
+            {"device": judgement(insertions=[neon])},
+            lambda config, header: config == "device",
+            unjudged=("host",),
+        )
+        self.assertEqual(out.insert, ())
         self.assertIn("host", out.hand[0])
 
     def test_no_judging_config_means_no_edits(self):
@@ -683,6 +715,32 @@ class Reaching(RepoCase):
             graph, {"tests/integration/scenarios/g.h": {"tests/integration/d/x.cpp"}}
         )
 
+    def test_an_angled_include_is_not_looked_for_beside_the_includer(self):
+        self.repo.plant("src/deluge/util/string.h", "")
+        self.repo.plant("src/deluge/util/pack.c", "#include <string.h>\n")
+        scope = ["src/deluge/util/pack.c", "src/deluge/util/string.h"]
+        self.assertEqual(rc.includers(self.repo.root, self.layers, scope), {})
+
+    def test_an_angled_include_resolves_under_an_include_root(self):
+        self.repo.plant("src/deluge/util/string.h", "")
+        self.repo.plant("src/deluge/a.cpp", "#include <util/string.h>\n")
+        scope = ["src/deluge/a.cpp", "src/deluge/util/string.h"]
+        self.assertEqual(
+            rc.includers(self.repo.root, self.layers, scope),
+            {"src/deluge/util/string.h": {"src/deluge/a.cpp"}},
+        )
+
+    def test_a_change_to_the_gate_or_the_build_reaches_everything(self):
+        for path in (
+            "scripts/includes.toml",
+            "scripts/includes_engine.py",
+            ".clangd",
+            "cmake/deps.cmake",
+            "src/deluge/CMakeLists.txt",
+        ):
+            self.assertTrue(rc.changes_everything(["src/a.cpp", path]), path)
+        self.assertFalse(rc.changes_everything(["src/a.cpp", "docs/dev/includes.md"]))
+
     def test_an_ambiguous_suffix_resolves_to_nothing(self):
         self.repo.plant("tests/a/g.h", "")
         self.repo.plant("tests/b/g.h", "")
@@ -748,6 +806,64 @@ class Databases(unittest.TestCase):
                 self.assertIsNone(ci.ensure_database(build))
 
 
+class Arguments(unittest.TestCase):
+    def refused(self, *argv: str) -> str:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            ci.main(list(argv))
+        self.assertEqual(raised.exception.code, 2)
+        return err.getvalue()
+
+    def test_no_remove_needs_fix(self):
+        self.assertIn("only with --fix", self.refused("--no-remove"))
+
+    def test_reach_takes_no_files(self):
+        self.assertIn("give it no files", self.refused("--reach", "next", "src/a.cpp"))
+
+
+class SortingOutcomes(unittest.TestCase):
+    CSTDDEF = en.Insertion("<cstddef>", 5)
+
+    def outcome(self, remove=(), insert=()):
+        return ru.Outcome(
+            tuple(remove),
+            tuple(insert),
+            {i.header: ("device",) for i in insert},
+            (),
+        )
+
+    def test_a_check_reports_every_edit(self):
+        findings, to_fix = ci.sort_outcomes(
+            [("a.cpp", self.outcome([LOG], [self.CSTDDEF]), [])],
+            fix=False,
+            no_remove=False,
+        )
+        self.assertEqual(
+            findings, ['a.cpp: -#include "log.h"', "a.cpp: +<cstddef> (device)"]
+        )
+        self.assertEqual(to_fix, [])
+
+    def test_fix_owes_nothing_it_makes(self):
+        findings, to_fix = ci.sort_outcomes(
+            [("a.cpp", self.outcome([LOG], [self.CSTDDEF]), [])],
+            fix=True,
+            no_remove=False,
+        )
+        self.assertEqual(findings, [])
+        self.assertEqual(to_fix[0][2], (LOG,))
+
+    def test_no_remove_still_reports_the_removals_it_holds_back(self):
+        results = [
+            ("a.cpp", self.outcome([LOG], [self.CSTDDEF]), []),
+            ("b.cpp", self.outcome([ITER]), []),
+        ]
+        findings, to_fix = ci.sort_outcomes(results, fix=True, no_remove=True)
+        self.assertEqual(
+            findings, ['a.cpp: -#include "log.h"', "b.cpp: -#include <iterator>"]
+        )
+        self.assertEqual([(rel, remove) for rel, _, remove in to_fix], [("a.cpp", ())])
+
+
 class Driving(RepoCase):
     def entries(self, *, device=(), host=()):
         return {
@@ -787,14 +903,14 @@ class Driving(RepoCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("no build config", findings[0])
 
-    def test_a_header_is_judged_where_it_compiles(self):
+    def test_a_header_one_config_cannot_compile_loses_nothing(self):
         self.repo.plant("src/deluge/a.h", "")
         out, findings = self.judge_file(
             "src/deluge/a.h",
             self.entries(device=["src/deluge/b.cpp"], host=["src/deluge/b.cpp"]),
             {"device": judgement([LOG]), "host": BROKEN},
         )
-        self.assertEqual(out.remove, (LOG,))
+        self.assertEqual(out.remove, ())
         self.assertEqual(findings, [])
 
     def test_a_header_compiling_nowhere_is_a_finding(self):
