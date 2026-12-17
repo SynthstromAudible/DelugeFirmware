@@ -162,11 +162,12 @@ namespace {
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
-	// The render reads only published lanes: on the interaction tier a collection not yet published is published
-	// first, before the render is held off (the build allocates); one already published keeps its snapshot until the
-	// operation's publish. The render's own late bind finds what is published.
+	// The render reads only published lanes: on the interaction tier, outside an operation, the bound collections are
+	// published first, before the render is held off (the build allocates). One whose snapshot matches its lanes keeps
+	// it; one whose lanes moved with no walk to see it (held, or hibernating) takes them now. The render's own late
+	// bind finds what is published.
 	if (!memory::onRenderTier() && manager != nullptr) {
-		(void)modulation::publishUnpublished(*manager);
+		(void)modulation::publishParamManager(*manager);
 	}
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;

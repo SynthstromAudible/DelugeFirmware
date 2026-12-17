@@ -333,8 +333,9 @@ into the slot, and resolves it at each use: a `ParamSet`'s store, a MIDI collect
 and cables. On the interaction tier a handle keeps the slot its last lookup found while the stamp of the map it searched
 holds (`project::StampedMap`: every insert, erase, extract, clear, subscript or assignment renews it); the render
 looks it up each time. A slot erased and made again is the one it reads; a slot the model no longer holds reads as
-unbound, and a write then gives the set a store of its own. A player's bind publishes the collections it binds that
-have no snapshot yet (`publishUnpublished`); one already published keeps its snapshot until the operation's publish. A collection frames its lanes by its song's baselines, read at each use.
+unbound, and a write then gives the set a store of its own. A player's bind on the interaction tier, outside an
+operation, publishes the collections it binds: one whose snapshot matches its lanes keeps it, one whose lanes moved
+where no walk reached them (held, or hibernating) takes them. A collection frames its lanes by its song's baselines, read at each use.
 
 The interaction tier publishes (`modulation/params/lane_publication.h`). Every path that hands out a collection's lane
 to write, or rebinds its store, marks the collection. The outermost `LaneOperation` -- an Edit applied, an undo or
