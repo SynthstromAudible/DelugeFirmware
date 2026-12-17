@@ -62,6 +62,74 @@ class Command(unittest.TestCase):
         )
 
 
+class ModuleMap(unittest.TestCase):
+    def test_a_module_map_is_read_in_place_and_its_module_written_aside(self):
+        with tempfile.TemporaryDirectory() as tree:
+            Path(tree, "m.modmap").write_text(
+                '-x c++-module\n-fmodule-output="CMakeFiles/s.dir/std.pcm"\n-fmodule-file="std=CMakeFiles/s.dir/x.pcm"\n'
+            )
+            got = check.remark_command(
+                "clang -c @m.modmap -o x.o a.cppm", tree, "/tmp/u/a.pcm"
+            )
+        self.assertEqual(
+            got[:7],
+            [
+                "clang",
+                "-c",
+                "-x",
+                "c++-module",
+                "-fmodule-output=/tmp/u/a.pcm",
+                "-fmodule-file=std=CMakeFiles/s.dir/x.pcm",
+                "a.cppm",
+            ],
+        )
+
+
+class Prerequisites(unittest.TestCase):
+    def test_a_units_module_map_and_every_module_interfaces_object_are_built_first(
+        self,
+    ):
+        units = [
+            {
+                "directory": "/r/build",
+                "file": "/r/src/music/scales.cpp",
+                "output": "src/music/x.dir/Release/scales.cpp.obj",
+                "command": "clang++ -c @src/music/x.dir/Release/scales.cpp.obj.modmap -o o /r/src/music/scales.cpp",
+            },
+            {
+                "directory": "/r/build",
+                "file": "/r/build/std_module/std.cppm",
+                "output": "/r/build/CMakeFiles/deluge_std.dir/Release/std_module/std.cppm.obj",
+                "command": "clang++ -c @CMakeFiles/deluge_std.dir/Release/std_module/std.cppm.obj.modmap -o o x",
+            },
+            {
+                "directory": "/r/build",
+                "file": "/r/src/a.c",
+                "output": "a.c.obj",
+                "command": "clang -c /r/src/a.c -o a.c.obj",
+            },
+        ]
+        self.assertEqual(
+            check.prerequisites(units),
+            [
+                "CMakeFiles/deluge_std.dir/Release/std_module/std.cppm.obj",
+                "CMakeFiles/deluge_std.dir/Release/std_module/std.cppm.obj.modmap",
+                "src/music/x.dir/Release/scales.cpp.obj.modmap",
+            ],
+        )
+
+    def test_a_tree_without_modules_needs_nothing(self):
+        units = [
+            {
+                "directory": "/r/build",
+                "file": "/r/a.cpp",
+                "output": "a.cpp.obj",
+                "command": "clang++ -c /r/a.cpp -o a.cpp.obj",
+            }
+        ]
+        self.assertEqual(check.prerequisites(units), [])
+
+
 class Remarks(unittest.TestCase):
     def test_counts_the_two_float_refusals_once_a_site(self):
         root = Path("/repo")

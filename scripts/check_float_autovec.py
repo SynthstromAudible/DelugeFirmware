@@ -13,7 +13,7 @@ support". A float reduction (a sum, a dot product) also needs its additions reor
 NEON gate reports as "cannot prove it is safe to reorder floating-point operations"; the check counts both.
 
 This check compiles every Release translation unit of the device build (its compile_commands.json, configuring the
-tree with `./dbt configure` first if it has none) to nothing with -Rpass-analysis=loop-vectorize, without -flto=thin
+tree with `./dbt configure` first if it has none, then building the module maps and modules the units import) to nothing with -Rpass-analysis=loop-vectorize, without -flto=thin
 so that each unit's own pipeline vectorizes (ThinLTO defers it to the link), and fails on any such remark. A loop it
 names either gets DELUGE_VECTORIZE_FLOAT_LOOP (dsp/core/vectorize.h: the vectorize(enable) pragma on an optimised
 ARMv7 build; its lanes then flush denormals, as every NEON float op does, and a reduction's sum is reordered into
@@ -41,6 +41,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -77,11 +78,46 @@ def release_units(commands: list[dict]) -> list[dict]:
     ]
 
 
-def remark_command(command: str) -> list[str]:
-    """@p command compiling to nothing with the vectorizer's analysis remarks, its own warnings silenced."""
+def prerequisites(units: list[dict]) -> list[str]:
+    """What the build must make before @p units compile on their own, as ninja targets of the tree: each unit's module
+    map (its `@….modmap` argument, written by its target's dependency scan) and the object of every module interface
+    among them, whose compile writes the module (BMI) the maps name; each relative to the tree, as ninja names them.
+    A tree without modules needs none."""
+    needed = set()
+    for entry in units:
+        needed.update(
+            token[1:]
+            for token in shlex.split(entry["command"])
+            if token.startswith("@") and token.endswith(".modmap")
+        )
+        if entry["file"].endswith(".cppm"):
+            output = Path(entry["directory"], entry["output"])
+            needed.add(str(output.relative_to(entry["directory"])))
+    return sorted(needed)
+
+
+def remark_command(
+    command: str, directory: str | Path = ".", module_output: str = "/dev/null"
+) -> list[str]:
+    """@p command compiling to nothing with the vectorizer's analysis remarks, its own warnings silenced.
+
+    A module map (`@….modmap`, relative to the unit's @p directory) is read in place, and a module interface's
+    `-fmodule-output=` goes to @p module_output: its own BMI is the build's, which other units load while this one
+    compiles."""
     out: list[str] = []
     skip = False
+    tokens: list[str] = []
     for token in shlex.split(command):
+        if token.startswith("@") and token.endswith(".modmap"):
+            tokens += [
+                f"-fmodule-output={module_output}"
+                if t.startswith("-fmodule-output")
+                else t
+                for t in shlex.split(Path(directory, token[1:]).read_text())
+            ]
+        else:
+            tokens.append(token)
+    for token in tokens:
         if skip:
             skip = False
             continue
@@ -109,13 +145,16 @@ def remarks(output: str, root: Path = ROOT) -> set[str]:
 
 
 def compile_unit(entry: dict) -> tuple[str, int, str]:
-    run = subprocess.run(
-        remark_command(entry["command"]),
-        cwd=entry["directory"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    with tempfile.TemporaryDirectory() as scratch:
+        run = subprocess.run(
+            remark_command(
+                entry["command"], entry["directory"], f"{scratch}/module.pcm"
+            ),
+            cwd=entry["directory"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     return entry["file"], run.returncode, run.stderr
 
 
@@ -136,6 +175,29 @@ def main() -> int:
     if not units:
         print("float-autovec: no Release units to check")
         return 0
+
+    needed = prerequisites(units)
+    if needed:
+        built = subprocess.run(
+            [
+                "cmake",
+                "--build",
+                str(COMMANDS.parent),
+                "--config",
+                "Release",
+                "--",
+                *needed,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if built.returncode:
+            print(
+                f"float-autovec: could not build the modules the units import:\n{built.stdout}{built.stderr}",
+                file=sys.stderr,
+            )
+            return 1
 
     found: set[str] = set()
     failed: list[str] = []
