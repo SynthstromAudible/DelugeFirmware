@@ -120,7 +120,7 @@ void CompareCase<Routine, Bytes>::block(std::size_t n) {
 	}
 }
 
-// The library's routines through their std:: names, and the candidates: every instantiation the memory list makes.
+// The routines through their std:: names: every instantiation the memory list makes.
 #define DELUGE_MEMORY_SIZES(X, ...)                                                                                    \
 	X(__VA_ARGS__, 16) X(__VA_ARGS__, 64) X(__VA_ARGS__, 256) X(__VA_ARGS__, 1024) X(__VA_ARGS__, 4096)
 #define DELUGE_COPY_CASES(routine, bytes)                                                                              \

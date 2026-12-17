@@ -24,7 +24,7 @@
 #include <string_view>
 
 /// @file
-/// @brief Correctness checks of the C library's memory and string routines, and of the memory bench's candidates.
+/// @brief Correctness checks of the memory and string routines the image links.
 /// @details Each check calls one routine over every source and destination alignment from 0 to 15, at every length
 /// from 0 to 64 and at the lengths either side of each power of two up to 4096, and returns how many calls went wrong:
 /// a wrong byte inside the destination, a changed byte in the 16 on either side of it, a wrong return value, or a
@@ -61,9 +61,9 @@ using FindRoutine = const char* (*)(const char* text, int c);
 /// @brief Checks a search for a byte with its high bit set, for one that is absent, and for the terminator: strchr.
 [[nodiscard]] uint32_t check_find(FindRoutine find);
 
-/// @brief Runs every check on the C library's routines, and in a memory bench image on the candidates, passing each
-/// count to @p log as `BENCH-INFO rtcheck_mem_<routine>_failures=0x<count>` as soon as it is known, so a routine that
-/// faults is named by the last line before the fault.
+/// @brief Runs every check on the routines the image links, memcpy, memmove and memset under their run-time ABI names
+/// as well, passing each count to @p log as `BENCH-INFO rtcheck_mem_<routine>_failures=0x<count>` as soon as it is
+/// known, so a routine that faults is named by the last line before the fault.
 void memory_check(void (*log)(std::string_view line));
 
 } // namespace deluge::bench

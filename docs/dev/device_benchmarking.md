@@ -418,17 +418,19 @@ one image and 1,779 in another. `_lib_` cases call the routines the image links.
 firmware's own (`src/platform/mem`: the Arm optimized-routines memcpy and memset and a NEON memmove), under either
 runtime set and under every name the compilers call (`__aeabi_mem*` included). strcmp comes from the C library.
 
-`DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` lines in the capture's records):
+`DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` keys among the capture's `BENCH-INFO` lines, its
+`meta.info`):
 - rounding (`llround`, `lround`, `lroundf`) and text-to-integer conversion (`strtol`, `strtoll`, `atoi`) over fixed
   inputs;
 - float and double `to_chars`/`from_chars` over fixed inputs;
 - 2^19-value round-trip sweeps of float, double and integer text;
-- every memory and string routine over each alignment and the lengths around each power of two.
+- every memory and string routine over each alignment and the lengths around each power of two, memcpy, memmove and
+  memset under their run-time ABI names (`__aeabi_memcpy`, `__aeabi_memmove`, `__aeabi_memset`, `__aeabi_memclr`) too.
 
 Each sweep and check prints a `_failures` count, which must be 0. `tools/runtime_check_compare.py A.json B.json` compares two
 images' captures (one per runtime set). It fails on any `_failures` above 0, on any value that differs, and on any
 group only one image prints. It passes differences in the C standard's unspecified out-of-range results. The check
-prints about 37 lines, so its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) to stay within the
+prints about 35 lines, so its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) to stay within the
 capture's 70 lines.
 
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an

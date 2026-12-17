@@ -346,7 +346,47 @@ uint32_t check_find(FindRoutine find) {
 	return failures;
 }
 
+// The run-time ABI's entries clang and rustc call for copies, moves and fills (src/platform/mem). Each takes its own
+// argument order and returns nothing; the 4- and 8-byte forms share these entries (the image's staging checks).
+// NOLINTBEGIN(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
+extern "C" {
+void __aeabi_memcpy(void* dst, const void* src, std::size_t bytes);
+void __aeabi_memmove(void* dst, const void* src, std::size_t bytes);
+void __aeabi_memset(void* dst, std::size_t bytes, int value);
+void __aeabi_memclr(void* dst, std::size_t bytes);
+}
+// NOLINTEND(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
+
 namespace {
+
+/// @brief __aeabi_memcpy as a CopyRoutine.
+void* abi_copy(void* dst, const void* src, std::size_t bytes) {
+	__aeabi_memcpy(dst, src, bytes);
+	return dst;
+}
+
+/// @brief __aeabi_memmove as a CopyRoutine.
+void* abi_move(void* dst, const void* src, std::size_t bytes) {
+	__aeabi_memmove(dst, src, bytes);
+	return dst;
+}
+
+/// @brief __aeabi_memset as a SetRoutine.
+void* abi_set(void* dst, int value, std::size_t bytes) {
+	__aeabi_memset(dst, bytes, value);
+	return dst;
+}
+
+/// @brief __aeabi_memclr for the zero fills and __aeabi_memset for the rest, as a SetRoutine.
+void* abi_clear(void* dst, int value, std::size_t bytes) {
+	if ((value & 0xFF) == 0) {
+		__aeabi_memclr(dst, bytes);
+	}
+	else {
+		__aeabi_memset(dst, bytes, value);
+	}
+	return dst;
+}
 
 /// @brief The C library's strchr, as a FindRoutine: C++ declares it twice, for a const and a mutable text.
 const char* find_in_library(const char* text, int c) {
@@ -364,6 +404,10 @@ void memory_check(void (*log)(std::string_view line)) {
 	print(log, "rtcheck_mem_memcpy_failures", check_copy(opaque(&std::memcpy)));
 	print(log, "rtcheck_mem_memmove_failures", check_move(opaque(&std::memmove)));
 	print(log, "rtcheck_mem_memset_failures", check_set(opaque(&std::memset)));
+	print(log, "rtcheck_mem_aeabi_memcpy_failures", check_copy(opaque(&abi_copy)));
+	print(log, "rtcheck_mem_aeabi_memmove_failures", check_move(opaque(&abi_move)));
+	print(log, "rtcheck_mem_aeabi_memset_failures", check_set(opaque(&abi_set)));
+	print(log, "rtcheck_mem_aeabi_memclr_failures", check_set(opaque(&abi_clear)));
 	print(log, "rtcheck_mem_memcmp_failures", check_bytes_compare(opaque(&std::memcmp)));
 	print(log, "rtcheck_mem_strcmp_failures", check_compare(opaque(&std::strcmp)));
 	print(log, "rtcheck_mem_strncmp_failures", check_bounded_compare(opaque(&std::strncmp)));

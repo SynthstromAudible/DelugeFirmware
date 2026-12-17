@@ -3268,8 +3268,8 @@ enum class CaseList : uint8_t {
 	/// exact and looking ahead, warm then cold (the sweep alone first among the cold); then 2, 3 and 4 BLEP and warp
 	/// parts each in its own look-ahead Mono bank. Run in batches (tools/sample_lanes_breakover.py look-ahead).
 	LOOK_AHEAD,
-	/// The calibration loop, then the C library's memcpy, memset, memmove and strcmp per call at 16 to 4,096 bytes
-	/// (strcmp at 8, 64 and 256), aligned and misaligned; in a memory bench image also the candidates
+	/// The calibration loop, then the firmware's own memcpy, memset and memmove and the C library's strcmp per call at
+	/// 16 to 4,096 bytes (strcmp at 8, 64 and 256), aligned, misaligned, and at 4 KB with the destination resident
 	/// (bench/memory_cases.h). Too long for one capture: run it in batches (DELUGE_DSP_BENCH_ONLY=memcpy_lib, …).
 	MEMORY,
 };
