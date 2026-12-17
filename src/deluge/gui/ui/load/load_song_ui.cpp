@@ -255,53 +255,72 @@ void LoadSongUI::queueLoadNextSongIfAvailable(int8_t offset) {
 		// If another load is in progress, ignore this request
 		return;
 	}
-	if (fileIndexSelected == -1) {
-		// If no song is loaded/selected yet, we have nothing to do
+	if (currentSong->name.isEmpty()) {
+		// The song has never been saved or loaded, so there's no file to take the next one from
+		return;
+	}
+	if (isAnyBrowserOpen()) {
+		// Finding the next song reads its folder into Browser's file list, which is shared by every browser, so it
+		// would pull the list out from under the open one.
 		return;
 	}
 	doQueueLoadNextSongIfAvailable(offset);
 }
 
-// This method actually executes the loading of next song (by offset)
-void LoadSongUI::doQueueLoadNextSongIfAvailable(int8_t offset) {
+// Selects the song file next to the current song in its folder: the one after it for a positive offset, or before it
+// for a negative one, wrapping around at the ends. Only the direction of the offset matters.
+//
+// This reads the folder afresh rather than stepping through fileItems from the last time the song browser was open.
+// fileItems and fileIndexSelected are shared by every browser and emptied whenever one closes, and they only ever
+// hold a small window of a large folder, so by now they may be empty, list another folder, or end before the next
+// song does.
+bool LoadSongUI::selectSongNextToCurrent(int8_t offset) {
 	outputTypeToLoad = OutputType::NONE;
+	// These are shared too, and another browser may have left its own in them
+	allowedFileExtensions = allowedFileExtensionsXML;
+	allowFoldersSharingNameWithFile = false;
+
 	currentDir.set(&currentSong->dirPath);
 
-	int32_t currentFileIndexSelected = fileIndexSelected;
+	// Song names are stored without their extension, but file items are sorted by their full filenames
+	String currentFilename;
+	currentFilename.set(&currentSong->name);
+	if (!currentFilename.contains(".XML") && currentFilename.concatenate(".XML") != Error::NONE) {
+		return false;
+	}
 
-	bool songFound = false;
-	do {
-		fileIndexSelected = fileIndexSelected + offset;
-		if (fileIndexSelected < 0) {
-			fileIndexSelected = fileItems.getNumElements() - 1;
-		}
-		else if (fileIndexSelected >= fileItems.getNumElements()) {
-			fileIndexSelected = 0;
-		}
-		Browser::setEnteredTextFromCurrentFilename();
+	// A directional search keeps only the files strictly to that side of the current song, culling from the far end
+	// if there are many, so the song we want is at the near end of the list.
+	int32_t searchDirection = (offset >= 0) ? CATALOG_SEARCH_RIGHT : CATALOG_SEARCH_LEFT;
+	Error error = readFileItemsFromFolderAndMemory(nullptr, OutputType::NONE, filePrefix, currentFilename.get(),
+	                                               nullptr, false, Availability::ANY, searchDirection);
 
-		FileItem* currentFileItem = getCurrentFileItem();
+	// Nothing on that side - wrap around to the far end of the folder. With no filename, the same search direction
+	// keeps the files at that end.
+	if (error == Error::NONE && !fileItems.getNumElements()) {
+		error = readFileItemsFromFolderAndMemory(nullptr, OutputType::NONE, filePrefix, nullptr, nullptr, false,
+		                                         Availability::ANY, searchDirection);
+	}
 
-		if (currentFileItem != nullptr) {
-			// Check if it's a directory...
-			if (currentFileItem->isFolder) {
-				// it is a folder
-				// scroll to the next item
-				continue;
-			}
-			else {
-				// if is a file, select it
-				songFound = true;
-				AudioEngine::logAction("performLoad");
-				performLoad();
-				if (FlashStorage::defaultStartupSongMode == StartupSongMode::LASTOPENED) {
-					runtimeFeatureSettings.writeSettingsToFile();
-				}
-			}
+	if (error != Error::NONE || !fileItems.getNumElements()) {
+		emptyFileItems();
+		return false;
+	}
+
+	fileIndexSelected = (offset >= 0) ? 0 : fileItems.getNumElements() - 1;
+	return setEnteredTextFromCurrentFilename() == Error::NONE;
+}
+
+// This method actually executes the loading of next song (by offset)
+void LoadSongUI::doQueueLoadNextSongIfAvailable(int8_t offset) {
+	// If the folder holds no other song, this selects the current one again, which reloads it
+	if (selectSongNextToCurrent(offset)) {
+		AudioEngine::logAction("performLoad");
+		performLoad();
+		if (FlashStorage::defaultStartupSongMode == StartupSongMode::LASTOPENED) {
+			runtimeFeatureSettings.writeSettingsToFile();
 		}
-	} while (currentFileIndexSelected != fileIndexSelected && !songFound);
-	// in case we wrapped around the whole list of files and didn't find a song,
-	// we just exit without doing anything else
+	}
 
 	currentUIMode = UI_MODE_NONE;
 }
