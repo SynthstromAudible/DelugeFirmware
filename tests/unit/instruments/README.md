@@ -17,6 +17,7 @@ instrument tests, by file:
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
+| `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
@@ -210,6 +211,49 @@ DELUGE_RECORD=1 build/tests/unit/instruments/InstrumentTests -g LearnedCCValueTe
 ```
 
 Recording passes whatever's read, so a re-recorded diff is what review checks; CI never records.
+
+## The arp freeze
+
+`arp_freeze_tests.cpp` freezes a clip as the menu does: the sound editor is opened from the clip view, the arp pattern
+menu's FREEZE is selected, which opens its confirmation, and the confirmation's select freezes the clip, leaves the
+sound editor and shows a popup, which each test reads. A refusal leaves the clip as it was and the menu open. The
+clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its keys being rows).
+
+| Test | Shows |
+| --- | --- |
+| `FreezingWritesTheArpeggiatedNotes` | A chord's notes are replaced by the arp's, the arp switched off, and the clip view shown |
+| `EighthsTripletsAndDottedNotesAreFrozenAtTheirPeriod` | 8ths, triplets and dotted notes are frozen at their period |
+| `AnUnsyncedArpIsFrozenEvenlySpaced` | An unsynced arp is frozen at the song's tempo, evenly spaced, up the chord |
+| `NotesFillingAPingPongClipKeepThePatternGoingAsItTurns` | Notes filling a ping-pong clip keep the pattern going as it turns, as when playing |
+| `AReversedClipIsWrittenOutAsItSounds` | A reversed clip is written out as it sounds, playing forwards |
+| `APingPongClipIsWrittenOutForwardsThenBackwards` | A ping-pong clip is written out forwards then backwards, over twice its length |
+| `ARowWithItsOwnLengthIsWrittenOutUntilItLinesUp` | A row of its own length is written out until it lines up with the clip again |
+| `ARowWithItsOwnDirectionIsWrittenOutAsItSounds` | A row playing backwards is written out as it sounds |
+| `APingPongRowWithItsOwnLengthInAReversedClipIsWrittenOut` | Both together, in a reversed clip |
+| `UndoRestoresTheClipAndRedoFreezesItAgain` | Undo brings back the notes, layout and arp; redo freezes again, the same |
+| `AMutedRowInTheWayIsRefused` | The arp playing a note on a muted row is refused |
+| `AutomationRefusesAFreezeWhichChangesTheLayoutAndIsKeptOtherwise` | Automation refuses a freeze writing out a ping-pong clip, and is kept by one keeping the clip's layout |
+| `AutomatedNoteProbabilityIsRefused` | Automated note probability, which would randomize the frozen notes, is refused |
+| `FreezeWithTheArpOffShowsItIsOff` | FREEZE with the arp off shows it is, and freezes nothing |
+| `FreezingIsRefusedWhileRecording` | Freezing while recording is refused |
+| `TooLongOrTooManyNotesIsRefused` | Rows only lining up after about a million ticks, or more notes than a clip holds, are refused |
+| `AKitsArpIsFrozenIntoItsRows` | A kit's arp is frozen into its rows, rows of their own length or direction written out, a row outside the kit arp and the rows' own arps left as they are |
+| `UndoBringsBackAKit` | Undo brings back a kit's notes, rows and kit arp |
+| `AKitArpPlayingARowOutsideItIsRefused` | The kit arp playing a row not in it, or muted, is refused |
+| `AKitWithNothingGoingToItsArpIsRefused` | A kit with no row in its arp has nothing to freeze |
+| `AnEmptyKitRowIsLeftAsItIs` | An empty kit row of its own length and direction doesn't take part, so the clip keeps its length and automation |
+| `FillNotesAreLeftOutOfTheArpAndKept` | Fill notes don't go to the arp, and are kept |
+| `FillNotesOnFrozenRowsAreKept` | Fill notes on rows going to the arp, or which the arp plays, are kept beside the frozen notes |
+| `FillNotesInTheWayOrToBeWrittenOutAreRefused` | A fill note where the arp plays, or on a row to be written out, is refused |
+| `ANoteOutsideTheScaleBecomesAnAccidental` | A note outside the scale (an octave kept at 127) is frozen as an accidental, the scale unchanged |
+| `ChordNotesAbove127AreLeftOut` | Chord notes above 127, which rows can't hold, are left out, on a synth and a MIDI clip |
+| `MidiAndCvClipsAreFrozen` | A MIDI clip's and a CV clip's arps are frozen as a synth's |
+| `AsPlayedChordsKeepTheOrderPlaybackGivesThem` | "As played" chords keep the order playback gives their notes, also frozen again after an undo |
+| `GateAndGlideSetHowLongNotesLast` | A 95% gate's notes end 2 ticks early, a full gate's touch, and glides overlap by a tick |
+| `ArrangementInstancesKeepTheirLengths` | The clip's arrangement instances keep their lengths through the freeze, undo and redo |
+| `AClipArmedToStopStaysArmed` | A playing clip armed to stop stays armed through the freeze, undo and redo |
+| `UndoAfterNewRowsMovedOthersLeavesNoFrozenNotes` | Undo after new rows moved others in memory leaves no frozen notes behind |
+| `AnUnsyncedLockedRandomizerStartsAgainEachPass` | An unsynced arp's locked randomizer starts its sequence again each pass of a ping-pong clip, and is reset once frozen |
 
 ## How it's built
 
