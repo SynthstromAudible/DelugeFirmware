@@ -1,5 +1,5 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h" // IWYU pragma: keep — host: no member named 'gui' in namespace 'deluge'; did you mean 'ui'?
+#include "ui/gfx/grid/palette.h" // IWYU pragma: keep — declares namespace deluge::gui::colours, which the palette alias names
 #include "ui/gfx/grid/rect.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/markers.h"

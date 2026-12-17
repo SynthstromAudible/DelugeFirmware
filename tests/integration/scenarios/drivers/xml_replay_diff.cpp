@@ -15,7 +15,7 @@
 
 #include "serialization/parse_xml.h"
 #include "storage/deserializer.h"
-#include "storage/parse_xml.h" // IWYU pragma: keep — host-app: no member named 'parseXml' in namespace 'deluge::storage'; did you mean 'deluge::serialization::par…
+#include "storage/parse_xml.h" // IWYU pragma: keep — deluge::storage::parse_xml, named by a using-declaration
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>

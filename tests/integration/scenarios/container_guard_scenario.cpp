@@ -102,7 +102,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
-#include "model/voice/voice_part.h" // IWYU pragma: keep — host-app: invalid application of 'sizeof' to an incomplete type 'SoundVoice'
+#include "model/voice/voice_part.h" // IWYU pragma: keep — defines SoundVoice, whose size the voice pool takes
 #include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"

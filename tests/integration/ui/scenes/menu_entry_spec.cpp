@@ -133,7 +133,7 @@
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
-#include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — host-app: member access into incomplete type 'deluge::ui::scenes::keyboard::KeyboardScene'
+#include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the spec reaches through the root scene
 
 #include "support/card_access.h"
 #include "support/feature_setting.h"

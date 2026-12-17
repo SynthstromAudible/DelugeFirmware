@@ -24,8 +24,8 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/triangle.h"
 #include "project/track_kind.h"
-#include "util/cfunctions.h"   // IWYU pragma: export - minimal set of functions which need c linkage
-#include "util/name_compare.h" // IWYU pragma: export - strcmpspecial and friends used to live here
+#include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
+#include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
 #include <bit>
 #include <cstdint>

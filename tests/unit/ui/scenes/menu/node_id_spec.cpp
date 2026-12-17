@@ -1,4 +1,4 @@
-#include "modulation/params/param.h" // IWYU pragma: keep — host: no member named 'modulation' in namespace 'deluge'
+#include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
 #include "plugin/types/param.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"

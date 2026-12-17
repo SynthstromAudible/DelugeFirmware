@@ -13,7 +13,7 @@
 #include "gui/ui/ui.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
-#include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — host-app: expected namespace name
+#include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — declares namespace deluge::ui::scenes::context_menu, which the cm alias names
 
 #include <cstdint>
 #include <format>

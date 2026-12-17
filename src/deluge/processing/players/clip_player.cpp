@@ -32,7 +32,7 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param_collection.h"
-#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — host-app: cannot initialize a variable of type 'ParamCollection *' with an rvalue of type 'ArpParamSet *'
+#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"

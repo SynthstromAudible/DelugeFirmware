@@ -86,7 +86,7 @@
 #include "model/instrument/kit.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
-#include "model/voice/voice_part.h" // IWYU pragma: keep — host-app: invalid application of 'sizeof' to an incomplete type 'SoundVoice'
+#include "model/voice/voice_part.h" // IWYU pragma: keep — defines SoundVoice, whose size the voice pool takes
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/patch/patch_cable_set.h"

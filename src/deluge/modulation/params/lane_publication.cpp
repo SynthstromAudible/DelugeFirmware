@@ -20,7 +20,7 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
-#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — host-app: cannot initialize a variable of type 'const ParamCollection *' with an rvalue of type 'ArpParamSet …
+#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — defines ArpParamSet, whose pointer converts to its base ParamCollection
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"

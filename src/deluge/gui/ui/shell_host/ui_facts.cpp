@@ -1,6 +1,6 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — host-app: comparison of distinct pointer types ('UI *' and 'RootUI *')
+#include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
 #include "gui/ui/shell_host/ui_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
