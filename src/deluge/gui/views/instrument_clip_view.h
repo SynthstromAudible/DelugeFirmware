@@ -382,6 +382,9 @@ public:
 
 	// public for velocity keyboard view to access
 	void enterDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
+	/// The drum creator's first part: gives the row a new drum and sets the sound editor up for it, before the
+	/// browser or the audio recorder opens. False if it couldn't
+	bool setUpDrumCreator(ModelStackWithNoteRow* modelStack, bool doRecording = false);
 
 	ModControllableAudio* getModControllableAudioOrNone() override;
 

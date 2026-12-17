@@ -82,6 +82,8 @@ unnoticed.
 | `AClipMadeForAnInstrumentTakesTheParametersADeletedClipLeft` | A clip is deleted from the song view; a new clip of the synth takes what it left |
 | `AnInstrumentIsReplacedInASongWhichGoesOn` | A new synth replaces the song's; the track keeps its learned knob and its Track Link |
 | `EachContextsMenusAreWalkedAsTheFirmwareShowsThem` | Each context's menus walk, with each selection set to each value, without reaching unbuilt firmware; with `DELUGE_MENU_HIERARCHY_DUMP` set, written there for the website's check |
+| `ADrumsMenuOpenedAfterAffectEntireIsTurnedOffEditsTheDrum` | A drum's menu, opened with select after AFFECT ENTIRE is turned off, edits the drum, and its master menu opens without freezing (E411) |
+| `ADrumsMenuOpenedInTheAutomationEditorAfterAffectEntireIsTurnedOffEditsTheDrum` | The same, with select pressed in the automation editor |
 
 The five from `AnInstrumentsOwnUse...` to `...TrackSolo...` each cover one of the checks which stop a message kept
 for a song's write from doing again what it did as it arrived (`Output::SongWrite::replaying()`): removing any one
