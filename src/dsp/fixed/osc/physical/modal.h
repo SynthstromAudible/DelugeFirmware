@@ -73,12 +73,15 @@ inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
       {{1.f, 1.5f, 1.74f, 1.98f, 2.27f, 2.44f, 2.89f, 3.32f}, {0.45f, 0.3f, 0.1f, 0.15f, 0.08f, 0.08f, 0.05f, 0.04f}}}},
 }};
 
-/// How much faster a mode decays per unit of its ratio above the fundamental
-inline constexpr float kDamping = 0.3f;
+/// How much faster a mode decays per unit of its ratio above the fundamental, for each family in kFamilies' order. A
+/// drum's modes sit close together, so its slope is steep: its upper modes die away soon after the strike, leaving the
+/// low ones to thump where a bell's ring on together. Starting values, to be tuned by ear
+inline constexpr std::array<float, 3> kDamping{0.4f, 0.3f, 4.f};
 
 /// The modes' input level. A mode takes in a pulse's area where a string takes its height, so struck by the same
-/// pulse the modes come out far louder: this brings them down to about the string's level
-inline constexpr float kInput = 1.f / 32.f;
+/// pulse the modes come out far louder: this brings them down to about the string's level. (Not kInput: the input
+/// templates' flag is named that, and would hide it)
+inline constexpr float kInputLevel = 1.f / 32.f;
 
 /// sin and cos of @p x, 0 to π/2, by their Taylor series to x^9 / x^8 (relative error a few 1e-6 at π/2, far less
 /// below): close enough near 0 that 1 − 2·sin²(ω/2), a low mode's cos ω, keeps it in tune
@@ -103,13 +106,14 @@ struct Recurrence {
 	Argon<float> sine;
 };
 
-[[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, float half_angle, float rate) {
+[[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, float half_angle, float rate,
+                                                          float damping) {
 	const Argon<float> half = ratios * half_angle;
 	Argon<float> sine;
 	Argon<float> cosine;
 	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
 	// r = 2^(−rate·(1 + damping·(ratio − 1)))
-	const Argon<float> r = fast_exp2(Argon<float>{1.f - kDamping}.MultiplyAdd(ratios, kDamping) * -rate);
+	const Argon<float> r = fast_exp2(Argon<float>{1.f - damping}.MultiplyAdd(ratios, damping) * -rate);
 	// cos ω = 1 − 2·sin²(ω/2), sin ω = 2·sin(ω/2)·cos(ω/2)
 	const Argon<float> cos_w = Argon<float>{1.f}.MultiplySubtract(sine + sine, sine);
 	const Argon<float> sin_w = (sine + sine) * cosine;
@@ -166,7 +170,7 @@ modal_input_coeffs(Resonator family, uint32_t increment, float structure, float 
 		const Argon<float> r0 = Argon<float>::Load(&from.ratios[4 * h]);
 		const Argon<float> ratios = r0.MultiplyAdd(Argon<float>::Load(&to.ratios[4 * h]) - r0, blend);
 		const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
-		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend);
+		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend) * kInputLevel;
 		if (position > 0.f) {
 			weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
 		}
@@ -227,12 +231,12 @@ template <bool kInput>
 		[[maybe_unused]] Argon<float> weights{0.f};
 		if constexpr (kInput) {
 			const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
-			weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend);
+			weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend) * kInputLevel;
 			if (position > 0.f) {
 				weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
 			}
 		}
-		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate);
+		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate, kDamping[index]);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
 		if constexpr (kInput) {
