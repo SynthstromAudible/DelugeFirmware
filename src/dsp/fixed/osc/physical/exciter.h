@@ -97,30 +97,75 @@ struct Lowpass {
 /// Noise through the lowpass into @p out, eight samples a loop. Both vectors' noise and everything of their lowpass
 /// that doesn't wait on its last output come first; then each vector takes the last output, y_last, in one
 /// multiply-accumulate, the second through pole^5..8 (its own fed sum having the first's lane 3 added through
-/// pole^1..4). So the loop's one chain from loop to loop is a multiply-accumulate and a lane duplicated, where a lane
-/// taken out to the VFP and back would cost the A9 far more. @p noise makes four samples of noise from a stream (called
-/// once more than the block needs: the streams just move on)
+/// pole^1..4). The eight random lanes stay in sample order across calls; shorter tails use scalar samples.
 template <class Noise>
 [[gnu::always_inline]] inline void filtered(int32_t n, const Lowpass& colour, ExciterState& state, float* out,
                                             Noise&& noise) {
-	Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[0]);
-	Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[4]);
 	Argon<float> y{state.lowpass};
-	Argon<float> first_noise = noise(first_stream);
-	Argon<float> second_noise = noise(second_stream);
-	for (int32_t i = 0; i < n; i += 8) {
-		Argon<float> first = feed(colour, first_noise);
-		Argon<float> second = feed(colour, second_noise);
-		first_noise = noise(first_stream); // the next loop's, while this one's multiplies finish
-		second_noise = noise(second_stream);
-		second = second.MultiplyAdd(colour.decay, first.GetLane<3>());
-		first.MultiplyAdd(colour.decay, y).StoreTo(out + i);
-		Argon<float> last = second.MultiplyAdd(colour.decay_far, y);
-		last.StoreTo(out + i + 4);
-		y = Argon<float>{last.GetLane<3>()};
+	int32_t i = 0;
+	uint8_t sample = state.noise_index;
+	float pole = 0.f;
+	float gain = 0.f;
+	if ((sample & 3u) != 0u || (n & 3) != 0) [[unlikely]] {
+		Argon<float> decay = colour.decay;
+		Argon<float> gain_column = colour.column[3];
+		pole = decay.GetLane<0>();
+		gain = gain_column.GetLane<3>();
 	}
-	first_stream.StoreTo(&state.noise[0]);
-	second_stream.StoreTo(&state.noise[4]);
+	while (i < n && (sample & 3u) != 0u) {
+		Argon<uint32_t> random{state.noise[sample]};
+		const float input = noise(random, i).template GetLane<0>();
+		state.noise[sample] = random.GetLane<0>();
+		const float last = (pole * y.GetLane<0>()) + (gain * input);
+		out[i++] = last;
+		y = Argon<float>{last};
+		sample = (sample + 1u) & 7u;
+	}
+	if (i + 8 <= n) {
+		const uint8_t first_index = sample & 4u;
+		const uint8_t second_index = first_index ^ 4u;
+		Argon<uint32_t> first_stream = Argon<uint32_t>::Load(&state.noise[first_index]);
+		Argon<uint32_t> second_stream = Argon<uint32_t>::Load(&state.noise[second_index]);
+		Argon<float> first_noise = noise(first_stream, i);
+		Argon<float> second_noise = noise(second_stream, i + 4);
+		while (i + 8 <= n) {
+			Argon<float> first = feed(colour, first_noise);
+			Argon<float> second = feed(colour, second_noise);
+			if (i + 16 <= n) {
+				first_noise = noise(first_stream, i + 8);
+				second_noise = noise(second_stream, i + 12);
+			}
+			second = second.MultiplyAdd(colour.decay, first.GetLane<3>());
+			first.MultiplyAdd(colour.decay, y).StoreTo(out + i);
+			Argon<float> last = second.MultiplyAdd(colour.decay_far, y);
+			last.StoreTo(out + i + 4);
+			y = Argon<float>{last.GetLane<3>()};
+			i += 8;
+		}
+		first_stream.StoreTo(&state.noise[first_index]);
+		second_stream.StoreTo(&state.noise[second_index]);
+	}
+	while (i + 4 <= n) {
+		const uint8_t index = sample & 4u;
+		Argon<uint32_t> stream = Argon<uint32_t>::Load(&state.noise[index]);
+		const Argon<float> input = noise(stream, i);
+		Argon<float> last = feed(colour, input).MultiplyAdd(colour.decay, y);
+		last.StoreTo(out + i);
+		y = Argon<float>{last.GetLane<3>()};
+		stream.StoreTo(&state.noise[index]);
+		i += 4;
+		sample = (sample + 4u) & 7u;
+	}
+	while (i < n) {
+		Argon<uint32_t> random{state.noise[sample]};
+		const float input = noise(random, i).template GetLane<0>();
+		state.noise[sample] = random.GetLane<0>();
+		const float last = (pole * y.GetLane<0>()) + (gain * input);
+		out[i++] = last;
+		y = Argon<float>{last};
+		sample = (sample + 1u) & 7u;
+	}
+	state.noise_index = sample;
 	state.lowpass = y.GetLane<0>();
 }
 
@@ -157,21 +202,20 @@ template <class Noise>
 			return false;
 		}
 		// Noise fading out across the pluck, straight down to 0
-		Argon<float> envelope =
-		    Argon<float>{1.f}.MultiplySubtract(lanes + static_cast<float>(state.position), Argon<float>{coeffs.step});
-		const Argon<float> envelope_step{4.f * coeffs.step}; // (a vector, as the strike's step)
 		filtered(n, lowpass(coeffs.pole, gain), state, out,
-		         [&](Argon<uint32_t>& random) __attribute__((always_inline)) {
-			         const Argon<float> faded = bipolar(next(random)) * envelope.Max(Argon<float>{0.f});
-			         envelope = envelope - envelope_step;
-			         return faded;
+		         [&](Argon<uint32_t>& random, int32_t offset) __attribute__((always_inline)) {
+			         const Argon<float> envelope = Argon<float>{1.f}.MultiplySubtract(
+			             lanes + (static_cast<float>(state.position) + static_cast<float>(offset)),
+			             Argon<float>{coeffs.step});
+			         return bipolar(next(random)) * envelope.Max(Argon<float>{0.f});
 		         });
 		break;
 	}
 	case Exciter::NOISE:
 		if (coeffs.threshold == 0xFFFFFFFFu) {
 			filtered(n, lowpass(coeffs.pole, gain), state, out,
-			         [](Argon<uint32_t>& random) __attribute__((always_inline)) { return bipolar(next(random)); });
+			         [](Argon<uint32_t>& random, int32_t)
+			             __attribute__((always_inline)) { return bipolar(next(random)); });
 			return true;
 		}
 		{
@@ -179,7 +223,7 @@ template <class Noise>
 			// (an LCG's top bits, which this reads, are its best)
 			const Argon<int32_t> threshold{static_cast<int32_t>(coeffs.threshold)};
 			filtered(n, lowpass(coeffs.pole, gain), state, out,
-			         [threshold](Argon<uint32_t>& random) __attribute__((always_inline)) {
+			         [threshold](Argon<uint32_t>& random, int32_t) __attribute__((always_inline)) {
 				         const Argon<int32_t> r = next(random).As<int32_t>();
 				         const auto through = r.Absolute() >= threshold; // (−2^31 stays negative: never let through)
 				         return through.Select(r.ConvertTo<float, 31>(), Argon<float>{0.f});

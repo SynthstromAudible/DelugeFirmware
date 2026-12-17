@@ -28,14 +28,20 @@
 /// @brief One unison part of the physical engine: two sources, each an exciter driving a resonator of its own.
 ///
 /// Set up as the complex engine is (analog/part.h): the oscillator type pad picks a source's exciter, the warper type
-/// pad its resonator, and they take the same params, ramped the same way (virtual_analog_setup.h). An exciter is
+/// pad its resonator, and they take the paired-source parameter endpoints. An exciter is
 /// worked out into a scratch block, which its resonator's loop then reads; a strike or pluck is over in milliseconds,
 /// and from then the resonator runs alone. A resonator that has died away with nothing coming in is skipped.
 namespace deluge::dsp::fixed::physical {
 
-using analog::BlockParams;
 using analog::kMaxBlock;
 using analog::Output;
+
+/// A physical source uses only the current parameter values, not the virtual-analog ramps.
+struct SourceParams {
+	float timbre;
+	float colour;
+	float shape;
+};
 
 /// A source for a block. No defaults: fill in every field
 struct SourceSetup {
@@ -45,13 +51,13 @@ struct SourceSetup {
 	uint32_t increment;
 	/// The exciter's timbre and colour, −1 to 1, and its shape, 0 to 1: where it strikes or plucks its resonator (0
 	/// off, 1 the middle)
-	BlockParams exciter_params;
+	SourceParams exciter_params;
 	/// The resonator's timbre (its pitch as a ratio of the note's), colour (damping, 0 to 1) and shape (tone or
 	/// structure, 0 to 1)
-	BlockParams resonator_params;
+	SourceParams resonator_params;
 	/// The exciter's level in Q31 units (as analog::OscillatorSetup::gain), its start and end averaged for the block: a
 	/// resonator carries on ringing after it's gone to 0
-	BlockParams::Ramp gain;
+	analog::BlockParams::Ramp gain;
 	SourceState* state; ///< Null to leave it out
 	/// Its string's delay line (kStringFront floats into its kStringStorage). Null if it hasn't one, and then a
 	/// string isn't heard
@@ -71,5 +77,20 @@ struct Scratch {
 /// @param out Q31, its length the block's (kMaxBlock at most). Its storage must have room for that rounded up to 8
 /// @param output Whether to add to @p out or overwrite it
 void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch);
+
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+namespace testing {
+struct CoefficientCacheStats {
+	uint32_t stringRecomputes;
+	uint32_t stringHits;
+	uint32_t modalRecurrenceRecomputes;
+	uint32_t modalRecurrenceHits;
+	uint32_t modalWeightRecomputes;
+	uint32_t modalWeightHits;
+};
+void resetCoefficientCacheStats();
+CoefficientCacheStats coefficientCacheStats();
+} // namespace testing
+#endif
 
 } // namespace deluge::dsp::fixed::physical

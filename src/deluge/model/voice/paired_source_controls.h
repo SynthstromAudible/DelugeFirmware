@@ -114,12 +114,12 @@ constexpr bool analogColourIsOneWay(SynthMode mode, OscType type) {
 	return synth_mode::usesAnalogOscillators(mode) && type == OscType::SINE;
 }
 
-/// What the virtual analog engine reads from a voice's params for a block (see virtual_analog_setup.h). A voice keeps
+/// What a paired-source renderer reads from a voice's params for a block (see paired_source_setup.h). A voice keeps
 /// the last block's, so each block ramps from them. Four to a row, in the order their params come in, so a row is one
 /// vector from the params to here and on to the engine: a voice reads these every block, for every unit, and a float
 /// at a time that was most of what the mode cost a voice beyond its oscillators. Not initialised: a voice's copy is
 /// filled in whole at its first block.
-struct VirtualAnalogControls {
+struct PairedSourceControls {
 	/// Osc 1's timbre, osc 2's, osc 1's colour, osc 2's: about ±1
 	std::array<float, 4> oscillators;
 	/// Warper 1's shape, warper 2's, osc 1's, osc 2's: 0 to 1
@@ -128,23 +128,23 @@ struct VirtualAnalogControls {
 	std::array<float, 4> warpers;
 };
 
-/// What every voice of a virtual analog sound shares for a block: worked out once a block, before its voices render
+/// What every voice of a paired-source sound shares for a block: worked out once before its voices render
 /// (Sound::render), rather than by each voice
-struct VirtualAnalogBlock {
+struct PairedSourceBlock {
 	std::array<uint8_t, kNumSources> models; ///< Each oscillator's core (analog::Model, as its value)
 	/// Each warper's type (analog::WarpType, as its value) for a voice whose modulator's level is down, [0], and up,
 	/// [1]: FM and ring only warp while it's up
 	std::array<std::array<uint8_t, kNumModulators>, 2> warpTypes;
 	uint32_t bandLimitAbove; ///< Band limit an oscillator whose increment is above this
-	/// What a shape param's final value is multiplied by for VirtualAnalogControls::shapes, in its order. 0 for an
+	/// What a shape param's final value is multiplied by for PairedSourceControls::shapes, in its order. 0 for an
 	/// oscillator whose core doesn't use its shape
 	std::array<float, 4> shapeScales;
-	/// The same for VirtualAnalogControls::warpers: a warper's ratio is in its timbre's
+	/// The same for PairedSourceControls::warpers: a warper's ratio is in its timbre's
 	std::array<float, 4> warperScales;
 };
 
-/// @p sound's VirtualAnalogBlock for the block about to render (voice_virtual_analog.cpp)
-VirtualAnalogBlock virtualAnalogBlock(const Sound& sound);
+/// @p sound's PairedSourceBlock for the block about to render (voice_virtual_analog.cpp)
+PairedSourceBlock pairedSourceBlock(const Sound& sound);
 
 /// The same for a physical sound (voice_physical.cpp): its exciters for models, its resonators for warp types
-VirtualAnalogBlock physicalBlock(const Sound& sound);
+PairedSourceBlock physicalBlock(const Sound& sound);

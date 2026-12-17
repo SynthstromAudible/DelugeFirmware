@@ -30,7 +30,7 @@ public:
 	      analog_title_(l10n::String::STRING_FOR_MOD_COLOUR_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
+		return editingSoundWithWarpers() ? analog_title_.title() : FormattedTitle::title();
 	}
 	[[nodiscard]] std::string_view getName() const override { return getTitle(); }
 
@@ -43,7 +43,7 @@ public:
 
 	void getColumnLabel(StringBuf& label) override {
 		// "FM Mod1 level" without its "FM"; the analog name has none
-		label.append(editingAnalogSound() ? getName().data() : getName().substr(2).data());
+		label.append(editingSoundWithWarpers() ? getName().data() : getName().substr(2).data());
 	}
 
 private:

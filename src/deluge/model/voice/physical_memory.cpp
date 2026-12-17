@@ -18,46 +18,124 @@
 
 #include "memory/general_memory_allocator.h"
 #include <algorithm>
-#include <cstring>
+#include <bit>
+#include <limits>
+#include <memory>
 
 using deluge::dsp::fixed::physical::kStringFront;
 using deluge::dsp::fixed::physical::kStringStorage;
 using deluge::dsp::fixed::physical::SourceState;
 
-int32_t PhysicalVoiceMemory::reserve(int32_t numParts) {
-	if (numParts <= numParts_) {
-		return numParts_;
-	}
-	auto* parts = static_cast<Part*>(GeneralMemoryAllocator::get().allocMaxSpeed(numParts * sizeof(Part)));
-	if (parts == nullptr) [[unlikely]] {
-		return numParts_;
-	}
-	// Each source's noise its own: the seeds carry on from voice to voice
-	static uint32_t seed = 0;
-	for (int32_t p = 0; p < numParts; p++) {
-		if (p < numParts_) {
-			parts[p] = parts_[p];
-			continue;
+int32_t PhysicalVoiceMemory::prepare(const SourceRequests& requests) {
+	uint8_t lineMask = 0;
+	for (int32_t source = 0; source < 2; source++) {
+		const SourceRequest& request = requests[source];
+		if (request.active && request.stringSelected && request.baseIncrement != 0
+		    && request.baseIncrement < 0x80000000u) {
+			lineMask |= static_cast<uint8_t>(1u << source);
 		}
-		parts[p] = {.sources = {SourceState::starting(seed), SourceState::starting(seed + 8)}, .lines = {}};
-		seed += 16;
 	}
-	if (parts_ != nullptr) {
-		GeneralMemoryAllocator::get().dealloc(parts_);
+
+	const bool fresh = parts_ == nullptr;
+	if (fresh) {
+		if (!allocateBlock(lineMask)) [[unlikely]] {
+			bool allocated = false;
+			for (int32_t source = 0; source < 2 && !allocated; source++) {
+				const uint8_t sourceMask = static_cast<uint8_t>(1u << source);
+				if (sourceMask != lineMask && (lineMask & sourceMask) != 0) {
+					allocated = allocateBlock(sourceMask);
+				}
+			}
+			if (!allocated && lineMask != 0) {
+				allocated = allocateBlock(0);
+			}
+			if (!allocated) [[unlikely]] {
+				return 0;
+			}
+		}
 	}
-	parts_ = parts;
-	numParts_ = numParts;
+
+	for (int32_t source = 0; source < 2; source++) {
+		parts_[0].selectedStrings[source] = requests[source].stringSelected;
+		if (!fresh && (lineMask & (1u << source)) != 0 && parts_[0].lines[source] == nullptr) [[unlikely]] {
+			allocateSupplementalLine(parts_[0], source);
+		}
+	}
 	return numParts_;
 }
 
-float* PhysicalVoiceMemory::allocateLine(float*& line) {
-	auto* storage = static_cast<float*>(GeneralMemoryAllocator::get().allocMaxSpeed(kStringStorage * sizeof(float)));
-	if (storage == nullptr) [[unlikely]] {
+bool PhysicalVoiceMemory::allocateBlock(uint8_t lineMask) {
+	constexpr size_t kLineBytes = kStringStorage * sizeof(float);
+	static_assert(kLineBytes % alignof(Part) == 0);
+	const size_t lineCount = std::popcount(static_cast<unsigned int>(lineMask));
+	const size_t allocationBytes = sizeof(Part) + lineCount * kLineBytes + alignof(Part) - 1;
+	if (allocationBytes > std::numeric_limits<uint32_t>::max()) [[unlikely]] {
+		return false;
+	}
+	void* allocation = GeneralMemoryAllocator::get().allocMaxSpeed(static_cast<uint32_t>(allocationBytes));
+	if (allocation == nullptr) [[unlikely]] {
+		return false;
+	}
+
+	const uintptr_t address = reinterpret_cast<uintptr_t>(allocation);
+	const uintptr_t alignedAddress = (address + alignof(Part) - 1) & ~(static_cast<uintptr_t>(alignof(Part)) - 1);
+	parts_ = std::construct_at(reinterpret_cast<Part*>(alignedAddress));
+	static uint32_t seed = 0;
+	parts_->sources = {SourceState::starting(seed), SourceState::starting(seed + 8)};
+	seed += 16;
+
+	float* storage = reinterpret_cast<float*>(alignedAddress + sizeof(Part));
+	for (int32_t source = 0; source < 2; source++) {
+		if ((lineMask & (1u << source)) == 0) {
+			continue;
+		}
+		std::fill_n(storage, kStringStorage, 0.f);
+		parts_->lines[source] = storage + kStringFront;
+		storage += kStringStorage;
+	}
+	allocation_ = allocation;
+	numParts_ = 1;
+	return true;
+}
+
+float* PhysicalVoiceMemory::allocateSupplementalLine(Part& part, int32_t source) {
+	constexpr size_t kAlignment = alignof(Part);
+	constexpr size_t kLineBytes = kStringStorage * sizeof(float);
+	const size_t allocationBytes = kLineBytes + kAlignment - 1;
+	if (allocationBytes > std::numeric_limits<uint32_t>::max()) [[unlikely]] {
 		return nullptr;
 	}
+	void* allocation = GeneralMemoryAllocator::get().allocMaxSpeed(static_cast<uint32_t>(allocationBytes));
+	if (allocation == nullptr) [[unlikely]] {
+		return nullptr;
+	}
+	const uintptr_t address = reinterpret_cast<uintptr_t>(allocation);
+	const uintptr_t alignedAddress = (address + kAlignment - 1) & ~(static_cast<uintptr_t>(kAlignment) - 1);
+	auto* storage = reinterpret_cast<float*>(alignedAddress);
 	std::fill_n(storage, kStringStorage, 0.f);
-	line = storage + kStringFront;
-	return line;
+	part.lines[source] = storage + kStringFront;
+	part.supplementalAllocations[source] = allocation;
+	part.sources[source].resonator.line_fresh = true;
+	return part.lines[source];
+}
+
+float* PhysicalVoiceMemory::line(int32_t part, int32_t source) const {
+	if (part < 0 || part >= numParts_ || source < 0 || source >= 2) [[unlikely]] {
+		return nullptr;
+	}
+	return parts_[part].lines[source];
+}
+
+void PhysicalVoiceMemory::selectString(int32_t part, int32_t source, bool selected) {
+	if (part < 0 || part >= numParts_ || source < 0 || source >= 2) [[unlikely]] {
+		return;
+	}
+	Part& selectedPart = parts_[part];
+	const bool changed = selectedPart.selectedStrings[source] != selected;
+	selectedPart.selectedStrings[source] = selected;
+	if (changed && selected && selectedPart.lines[source] == nullptr) [[unlikely]] {
+		allocateSupplementalLine(selectedPart, source);
+	}
 }
 
 void PhysicalVoiceMemory::retrigger() {
@@ -70,15 +148,17 @@ void PhysicalVoiceMemory::retrigger() {
 
 void PhysicalVoiceMemory::release() {
 	for (int32_t p = 0; p < numParts_; p++) {
-		for (float* line : parts_[p].lines) {
-			if (line != nullptr) {
-				GeneralMemoryAllocator::get().dealloc(line - kStringFront);
+		for (void* allocation : parts_[p].supplementalAllocations) {
+			if (allocation != nullptr) {
+				GeneralMemoryAllocator::get().dealloc(allocation);
 			}
 		}
 	}
-	if (parts_ != nullptr) {
-		GeneralMemoryAllocator::get().dealloc(parts_);
+	if (allocation_ != nullptr) {
+		std::destroy_n(parts_, numParts_);
+		GeneralMemoryAllocator::get().dealloc(allocation_);
 	}
+	allocation_ = nullptr;
 	parts_ = nullptr;
 	numParts_ = 0;
 }

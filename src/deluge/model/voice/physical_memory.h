@@ -20,31 +20,36 @@
 #include <array>
 #include <cstdint>
 
-/// A physical voice's engine state (SynthMode::PHYSICAL): each unison part's two sources, and the delay lines of any
-/// strings among them. Allocated when the voice first renders in that mode, rather than kept in its unison parts, so
-/// voices of other modes don't carry it; a string's line (8 KB) only once it's asked for. Freed with the voice.
+/// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.
+/// Prepared at note-on, so rendering doesn't allocate except when a held source changes to string mode.
 class PhysicalVoiceMemory {
 public:
+	struct SourceRequest {
+		bool active = false;
+		uint32_t baseIncrement = 0;
+		bool stringSelected = false;
+	};
+	using SourceRequests = std::array<SourceRequest, 2>;
+
 	PhysicalVoiceMemory() = default;
 	~PhysicalVoiceMemory() { release(); }
 	PhysicalVoiceMemory(const PhysicalVoiceMemory&) = delete;
 	PhysicalVoiceMemory& operator=(const PhysicalVoiceMemory&) = delete;
 
-	/// Room for at least @p numParts unison parts, keeping those there are. Returns how many parts there's room for:
-	/// fewer if there wasn't the memory
-	int32_t reserve(int32_t numParts);
+	/// Prepare the one physical part and the strings active at this note's base pitch. Returns how many parts fit.
+	int32_t prepare(const SourceRequests& requests);
+	[[nodiscard]] int32_t partCount() const { return numParts_; }
 
-	/// Unison part @p part's source @p source. The part must be reserved
+	/// Part @p part's source @p source. The part must have been prepared.
 	[[nodiscard]] deluge::dsp::fixed::physical::SourceState& source(int32_t part, int32_t source) {
 		return parts_[part].sources[source];
 	}
 
-	/// Unison part @p part's source @p source's string line, allocated and silent the first time it's asked for. Null
-	/// if there isn't the memory
-	float* line(int32_t part, int32_t source) {
-		float*& line = parts_[part].lines[source];
-		return line != nullptr ? line : allocateLine(line);
-	}
+	/// Part @p part's source @p source's string line. Does not allocate; null if unavailable.
+	[[nodiscard]] float* line(int32_t part, int32_t source) const;
+
+	/// Remember a selected string; allocate one supplemental line only on a transition to string mode.
+	void selectString(int32_t part, int32_t source, bool selected);
 
 	/// Strike or pluck every source again: a note on
 	void retrigger();
@@ -52,13 +57,18 @@ public:
 	void release();
 
 private:
-	struct Part {
+	struct alignas(16) Part {
 		std::array<deluge::dsp::fixed::physical::SourceState, 2> sources;
-		std::array<float*, 2> lines; ///< kStringFront into each's storage
+		std::array<float*, 2> lines;                  ///< kStringFront into each's storage
+		std::array<void*, 2> supplementalAllocations; ///< Original blocks, when a line wasn't in allocation_
+		std::array<bool, 2> selectedStrings;
 	};
+	static_assert(sizeof(Part) % alignof(Part) == 0);
 
-	static float* allocateLine(float*& line);
+	bool allocateBlock(uint8_t lineMask);
+	static float* allocateSupplementalLine(Part& part, int32_t source);
 
+	void* allocation_ = nullptr; ///< Original block: parts_ may be aligned inside it
 	Part* parts_ = nullptr;
 	int32_t numParts_ = 0;
 };

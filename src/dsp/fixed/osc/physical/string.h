@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "dsp/core/fast_math.h"
 #include "dsp/core/neon_estimates.h"
+#include "dsp/fixed/osc/physical/common.h"
 #include "dsp/fixed/osc/physical/state.h"
 #include <algorithm>
 #include <argon.hpp>
@@ -54,6 +54,13 @@ struct StringCoeffs {
 	float period_samples;                  ///< The loop's samples, fraction and all
 };
 
+[[gnu::always_inline]] inline float legal_string_period(float period) {
+	return Argon<float>{period}
+	    .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
+	    .Min(Argon<float>{static_cast<float>(kMaxStringPeriod)})
+	    .GetLane<0>();
+}
+
 /// Four samples stored into a string's line at @p at (below kStringLength), and copied past the ring's ends
 /// (state.h): if they're among its first 7, past its end (four starting before 8 cover them); if among its last 3,
 /// before its start (four starting in the last 7). So any four samples' read is one contiguous run
@@ -67,22 +74,6 @@ struct StringCoeffs {
 	}
 }
 
-/// 2^x for one value, in NEON so it doesn't wait on the VFP's flags
-[[gnu::always_inline]] inline float exp2_lane(float x) {
-	Argon<float> result = fast_exp2(Argon<float>{x});
-	return result.GetLane<0>();
-}
-
-/// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in
-/// samples). Undamped it rings for 20 s, fully damped for 40 ms: an octave shorter every 50 / 9 of the menu
-[[gnu::always_inline]] inline float decay_rate(float damping) {
-	constexpr float kLongest = 9.96578428f / (20.f * 44100.f); // log2(1000) over 20 s
-	const Argon<float> level = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
-	const Argon<float> menu = level * neon::reciprocal_sqrt<1>(level); // the square law undone: the menu, 0 to 1
-	Argon<float> rate = fast_exp2(menu * 9.f) * kLongest;
-	return rate.GetLane<0>();
-}
-
 /// A string's coefficients: its loop @p period in samples (fractional), its @p damping (0 to 1) and @p tone (0 dark
 /// to 1 bright).
 ///
@@ -92,10 +83,7 @@ struct StringCoeffs {
 /// pitch, as far as the gain allowed for the longest T60 (undamped, 20 s) can. And the tone eases off for high notes,
 /// so that at the fundamental it takes at most a T60 of 2.3 s's worth a second, which that gain can still make up
 [[gnu::always_inline]] inline StringCoeffs string_coeffs(float period, float damping, float tone) {
-	period = Argon<float>{period}
-	             .Max(Argon<float>{static_cast<float>(kMinStringPeriod)})
-	             .Min(Argon<float>{static_cast<float>(kMaxStringPeriod)})
-	             .GetLane<0>();
+	period = legal_string_period(period);
 	const auto whole = static_cast<uint32_t>(period);
 	const float f = period - static_cast<float>(whole);
 	// c·ω0² a period, (fs / period) periods a second, at most 3 a second: c at most 3·period³ / ((2π)²·fs)
@@ -154,14 +142,16 @@ struct StringCoeffs {
 /// power on average).
 ///
 /// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
-/// (state.h), and @p state's comb_primed says whether they're there: if not, the kCombMaxDelay before this block are
-/// cleared first. Only while there's an excitation: a ringing string costs nothing more
+/// (state.h). If the line isn't known freshly zeroed, an unprimed comb clears its preceding kCombMaxDelay samples.
+/// Only while there's an excitation: a ringing string costs nothing more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
 	constexpr uint32_t kMask = kStringLength - 1;
 	const uint32_t history = state.write + kCombOffset; // sample i of the block's kept at history + i
 	if (!state.comb_primed) {
-		for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
-			store_ring(line, Argon<float>{0.f}, (history - kCombMaxDelay + i) & kMask);
+		if (!state.line_fresh) {
+			for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
+				store_ring(line, Argon<float>{0.f}, (history - kCombMaxDelay + i) & kMask);
+			}
 		}
 		state.comb_primed = true;
 	}
@@ -172,6 +162,9 @@ inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale
 		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
 		const Argon<float> before = Argon<float>::Load(line + ((at - delay) & kMask));
 		((x - before) * scale_vector).StoreTo(input + i);
+	}
+	if (n > 0) {
+		state.line_fresh = false;
 	}
 }
 
@@ -280,6 +273,9 @@ template <bool kInput, bool kAdd, bool kWide>
 		write = (write + kStep) & kMask;
 	}
 	state.write = (state.write + static_cast<uint32_t>(n)) & kMask;
+	if (n > 0) {
+		state.line_fresh = false;
+	}
 
 	ArgonHalf<float> top = highest.GetLow().PairwiseMax(highest.GetHigh());
 	top = top.PairwiseMax(top);

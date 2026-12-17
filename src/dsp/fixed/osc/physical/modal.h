@@ -17,8 +17,9 @@
 #pragma once
 
 #include "dsp/core/fast_math.h"
+#include "dsp/core/neon_estimates.h"
+#include "dsp/fixed/osc/physical/common.h"
 #include "dsp/fixed/osc/physical/state.h"
-#include "dsp/fixed/osc/physical/string.h"
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
@@ -44,7 +45,7 @@ namespace deluge::dsp::fixed::physical {
 struct ModalCoeffs {
 	std::array<Argon<float>, 2> a1;
 	std::array<Argon<float>, 2> minus_a2;
-	std::array<Argon<float>, 2> b;
+	std::array<Argon<float>, 2> b{Argon<float>{0.f}, Argon<float>{0.f}}; ///< Read only by the input specialization
 };
 
 namespace modal_internal {
@@ -96,6 +97,96 @@ inline constexpr float kInput = 1.f / 32.f;
 	cosine = Argon<float>{1.f}.MultiplyAdd(c, x2);
 }
 
+struct Recurrence {
+	Argon<float> a1;
+	Argon<float> minus_a2;
+	Argon<float> sine;
+};
+
+[[gnu::always_inline]] inline Recurrence modal_recurrence(Argon<float> ratios, float half_angle, float rate) {
+	const Argon<float> half = ratios * half_angle;
+	Argon<float> sine;
+	Argon<float> cosine;
+	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
+	// r = 2^(−rate·(1 + damping·(ratio − 1)))
+	const Argon<float> r = fast_exp2(Argon<float>{1.f - kDamping}.MultiplyAdd(ratios, kDamping) * -rate);
+	// cos ω = 1 − 2·sin²(ω/2), sin ω = 2·sin(ω/2)·cos(ω/2)
+	const Argon<float> cos_w = Argon<float>{1.f}.MultiplySubtract(sine + sine, sine);
+	const Argon<float> sin_w = (sine + sine) * cosine;
+	const auto heard = half < Argon<float>{0.45f * 3.14159265f};
+	const Argon<float> none{0.f};
+	return {
+	    .a1 = heard.Select((r + r) * cos_w, none),
+	    .minus_a2 = heard.Select(-(r * r), none),
+	    .sine = heard.Select(sin_w, none),
+	};
+}
+
+[[gnu::always_inline]] inline Argon<float> modal_input_weights(Argon<float> ratios, Argon<float> weights,
+                                                               float position, float over_bandwidth,
+                                                               Argon<float>& power, Argon<float>& struck_power) {
+	// |sin(πx)|, x = r·p ≥ 0: x's fraction t, and sin(π·min(t, 1 − t)), its angle within sin_cos()'s 0 to π/2
+	const Argon<float> x = ratios * position;
+	const Argon<float> t = x - x.ConvertTo<int32_t>().ConvertTo<float>();
+	Argon<float> node_sine;
+	Argon<float> node_cosine;
+	sin_cos(t.Min(Argon<float>{1.f} - t) * 3.14159265f, node_sine, node_cosine);
+	// 1 / (1 + (ratio / bandwidth)²): how much of each mode the excitation reaches
+	const Argon<float> over = ratios * over_bandwidth;
+	const Argon<float> reached = neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(over, over));
+	const Argon<float> counted = weights * reached;
+	power = power.MultiplyAdd(counted, weights);
+	weights = weights * node_sine;
+	struck_power = struck_power.MultiplyAdd(counted * node_sine, weights);
+	return weights;
+}
+
+[[gnu::always_inline]] inline Argon<float> modal_sine(Argon<float> ratios, float half_angle) {
+	const Argon<float> half = ratios * half_angle;
+	Argon<float> sine;
+	Argon<float> cosine;
+	sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
+	const Argon<float> sin_w = (sine + sine) * cosine;
+	return (half < Argon<float>{0.45f * 3.14159265f}).Select(sin_w, Argon<float>{0.f});
+}
+
+[[gnu::always_inline]] inline std::array<Argon<float>, 2>
+modal_input_coeffs(Resonator family, uint32_t increment, float structure, float position, float bandwidth) {
+	const float blend = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
+	const auto index = std::clamp<int32_t>(static_cast<int32_t>(family) - static_cast<int32_t>(Resonator::BAR), 0, 2);
+	const Structure& from = kFamilies[index][0];
+	const Structure& to = kFamilies[index][1];
+	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
+	const float over_bandwidth =
+	    position > 0.f && bandwidth > 0.f ? neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>() : 0.f;
+	Argon<float> power{0.f};
+	Argon<float> struck_power{0.f};
+	std::array<Argon<float>, 2> b;
+	for (size_t h = 0; h < 2; h++) {
+		const Argon<float> r0 = Argon<float>::Load(&from.ratios[4 * h]);
+		const Argon<float> ratios = r0.MultiplyAdd(Argon<float>::Load(&to.ratios[4 * h]) - r0, blend);
+		const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
+		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend);
+		if (position > 0.f) {
+			weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
+		}
+		b[h] = modal_sine(ratios, half_angle) * weights;
+	}
+	if (position > 0.f) {
+		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
+		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
+		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
+		Argon<float> both{sums, sums};
+		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f}));
+		const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
+		                         .Min(Argon<float>{8.f})
+		                         .GetLane<0>();
+		b[0] = b[0] * makeup;
+		b[1] = b[1] * makeup;
+	}
+	return b;
+}
+
 } // namespace modal_internal
 
 /// A modal resonator's coefficients: its @p family (BAR, BELL or DRUM), its fundamental's phase @p increment (UQ32 per
@@ -110,6 +201,7 @@ inline constexpr float kInput = 1.f / 32.f;
 /// in its lowest modes, and it's those a position near the end takes out)
 ///
 /// Works out the coefficients once per block, each block just continues with the decaying sine wave filters
+template <bool kInput>
 [[gnu::always_inline]] inline ModalCoeffs modal_coeffs(Resonator family, uint32_t increment, float damping,
                                                        float structure, float position, float bandwidth) {
 	using namespace modal_internal;
@@ -120,58 +212,46 @@ inline constexpr float kInput = 1.f / 32.f;
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
 	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
 	const float rate = decay_rate(damping);
-	const bool struck_along = position > 0.f;
-	Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
-	Argon<float> struck_power{0.f}; // ... and as they're struck at the position
-	const float over_bandwidth = bandwidth > 0.f ? neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>() : 0.f;
+	[[maybe_unused]] Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
+	[[maybe_unused]] Argon<float> struck_power{0.f}; // ... and as they're struck at the position
+	[[maybe_unused]] float over_bandwidth = 0.f;
+	if constexpr (kInput) {
+		if (position > 0.f && bandwidth > 0.f) {
+			over_bandwidth = neon::reciprocal<2>(Argon<float>{bandwidth}).GetLane<0>();
+		}
+	}
 	ModalCoeffs coeffs;
 	for (size_t h = 0; h < 2; h++) {
 		const Argon<float> r0 = Argon<float>::Load(&from.ratios[4 * h]);
 		const Argon<float> ratios = r0.MultiplyAdd(Argon<float>::Load(&to.ratios[4 * h]) - r0, blend);
-		const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
-		Argon<float> weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend) * kInput;
-		if (struck_along) {
-			// |sin(πx)|, x = r·p ≥ 0: x's fraction t, and sin(π·min(t, 1 − t)), its angle within sin_cos()'s 0 to π/2
-			const Argon<float> x = ratios * position;
-			const Argon<float> t = x - x.ConvertTo<int32_t>().ConvertTo<float>();
-			Argon<float> node_sine;
-			Argon<float> node_cosine;
-			sin_cos(t.Min(Argon<float>{1.f} - t) * 3.14159265f, node_sine, node_cosine);
-			// 1 / (1 + (ratio / bandwidth)²): how much of each mode the excitation reaches
-			const Argon<float> over = ratios * over_bandwidth;
-			const Argon<float> reached = neon::reciprocal<2>(Argon<float>{1.f}.MultiplyAdd(over, over));
-			const Argon<float> counted = weights * reached;
-			power = power.MultiplyAdd(counted, weights);
-			weights = weights * node_sine;
-			struck_power = struck_power.MultiplyAdd(counted * node_sine, weights);
+		[[maybe_unused]] Argon<float> weights{0.f};
+		if constexpr (kInput) {
+			const Argon<float> w0 = Argon<float>::Load(&from.weights[4 * h]);
+			weights = w0.MultiplyAdd(Argon<float>::Load(&to.weights[4 * h]) - w0, blend);
+			if (position > 0.f) {
+				weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
+			}
 		}
-		const Argon<float> half = ratios * half_angle;
-		Argon<float> sine;
-		Argon<float> cosine;
-		sin_cos(half.Min(Argon<float>{1.5707963f}), sine, cosine);
-		// r = 2^(−rate·(1 + damping·(ratio − 1)))
-		const Argon<float> r = fast_exp2(Argon<float>{1.f - kDamping}.MultiplyAdd(ratios, kDamping) * -rate);
-		// cos ω = 1 − 2·sin²(ω/2), sin ω = 2·sin(ω/2)·cos(ω/2)
-		const Argon<float> cos_w = Argon<float>{1.f}.MultiplySubtract(sine + sine, sine);
-		const Argon<float> sin_w = (sine + sine) * cosine;
-		// Modes past 0.45 of the sample rate (ω/2 past 0.45π/2) are left out: all three coefficients 0
-		const auto heard = half < Argon<float>{0.45f * 3.14159265f};
-		const Argon<float> none{0.f};
-		coeffs.a1[h] = heard.Select((r + r) * cos_w, none);
-		coeffs.minus_a2[h] = heard.Select(-(r * r), none);
-		coeffs.b[h] = heard.Select(sin_w * weights, none);
+		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate);
+		coeffs.a1[h] = recurrence.a1;
+		coeffs.minus_a2[h] = recurrence.minus_a2;
+		if constexpr (kInput) {
+			coeffs.b[h] = recurrence.sine * weights;
+		}
 	}
-	if (struck_along) {
-		// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
-		ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
-		sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
-		Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
-		Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
-		const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
-		                         .Min(Argon<float>{8.f})
-		                         .GetLane<0>();
-		coeffs.b[0] = coeffs.b[0] * makeup;
-		coeffs.b[1] = coeffs.b[1] * makeup;
+	if constexpr (kInput) {
+		if (position > 0.f) {
+			// √(power / struck power), at most 8: power·(1/√power)·(1/√struck power), with no divide
+			ArgonHalf<float> sums = power.GetLow().PairwiseAdd(power.GetHigh());
+			sums = sums.PairwiseAdd(struck_power.GetLow().PairwiseAdd(struck_power.GetHigh())); // [power, struck]
+			Argon<float> both{sums, sums}; // (not const: GetLane() needs it so)
+			Argon<float> roots = neon::reciprocal_sqrt<2>(both.Max(Argon<float>{1e-12f})); // 1/√power, 1/√struck
+			const float makeup = Argon<float>{both.GetLane<0>() * roots.GetLane<0>() * roots.GetLane<1>()}
+			                         .Min(Argon<float>{8.f})
+			                         .GetLane<0>();
+			coeffs.b[0] = coeffs.b[0] * makeup;
+			coeffs.b[1] = coeffs.b[1] * makeup;
+		}
 	}
 	return coeffs;
 }
@@ -193,8 +273,12 @@ template <bool kInput, bool kAdd>
 	const Argon<float> a1b = coeffs.a1[1];
 	const Argon<float> ma2a = coeffs.minus_a2[0];
 	const Argon<float> ma2b = coeffs.minus_a2[1];
-	const Argon<float> ba = coeffs.b[0];
-	const Argon<float> bb = coeffs.b[1];
+	Argon<float> ba{0.f};
+	Argon<float> bb{0.f};
+	if constexpr (kInput) {
+		ba = coeffs.b[0];
+		bb = coeffs.b[1];
+	}
 
 	// One sample, @p x its input: the modes moved on, and the sample before's sum in a vector still to be added
 	// across. (The sample before's: added as the modes start their next sample, it's long since ready, where the one
