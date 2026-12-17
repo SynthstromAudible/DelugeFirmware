@@ -38,6 +38,31 @@
 /// found before the next non-digit), "Level 3.wav" (the "vel" is inside a word).
 bool tryParseVelocityFromFilename(char const* filename, uint8_t* outVelocity);
 
+/// The longest name getSampleTakeName() needs room for: FatFS's longest file name.
+constexpr int32_t kMaxSampleTakeNameLength = 255;
+
+/// Writes into `out` (`outSize` bytes, including the terminating null) the name of the sound a sample file is a
+/// take of: its file name without the extension, velocity tags (as tryParseVelocityFromFilename() reads them) or
+/// round-robin tags ("rr", "var", "vari" or "variation" starting a word, then optional '_', '-' or ' ' separators
+/// and a 1-3 digit take number), along with the separator that joined each tag on. Returns the name's length.
+///
+/// Examples: "Snare_rr2.wav" -> "Snare", "Snare_vel40_RR1.wav" -> "Snare", "rr3 Kick.wav" -> "Kick",
+/// "Clap_var2.wav", "Clap Variation 2.wav" -> "Clap", "Tom1.wav" -> "Tom1" (a bare number is no tag: Tom1 and Tom2
+/// are different drums).
+int32_t getSampleTakeName(char const* filename, char* out, int32_t outSize);
+
+/// Whether two sample files are takes of the same sound: their getSampleTakeName()s match, ignoring case.
+bool areTakesOfSameSample(char const* filenameA, char const* filenameB);
+
+/// Whether a sample file is a take of the sound whose getSampleTakeName() is `takeName`. For checking many files
+/// against one, without working out its name each time.
+bool isTakeOfSample(char const* takeName, char const* filename);
+
+/// A number worked out from a sample file's getSampleTakeName(), ignoring case, so it's the same for every take of a
+/// sound. Files whose numbers differ are not takes of one sound, which is quick to check across a whole folder. Two
+/// different sounds can have the same number too, so isTakeOfSample() has the last word.
+uint32_t getSampleTakeKey(char const* filename);
+
 /// Given `count` (1..kMaxSampleTable + 1) velocity values - one per round-robin slot, in
 /// slot order - fills outMin/outMax (each `count` entries, indexed the same as `velocities`) with
 /// each slot's band, and returns how many distinct layers there are.

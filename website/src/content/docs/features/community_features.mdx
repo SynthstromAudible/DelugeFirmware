@@ -1311,6 +1311,13 @@ For a detailed description of this feature, please refer to the feature document
   sample plus up to 3 alternates, played in rotation each time the zone is triggered - the classic
   multi-sample-per-pad workflow known from MPC-style samplers, useful for removing the "machine gun" effect on
   repeated drum hits.
+- (#XXXX) Loading a whole folder now groups each sound's takes into one row or zone. Files whose names match once
+  a take tag (`rr`, `var`, `vari` or `variation` and a number, e.g. `Snare_rr1.wav`, `Snare_rr2.wav`) or a velocity
+  tag (`vel` or `velocity` and 1-127, e.g. `Snare_vel40.wav`, `Snare_vel100.wav`) is taken out become its variants:
+  - In a kit, `LOAD ALL` puts each drum's takes into one row, named after the drum.
+  - In a synth, `MULTISAMPLES` puts a sound's takes into one zone, even when pitch detection hears them on
+    different notes.
+  - Takes that all have velocity tags become velocity layers. Files without tags load as before.
 - For a detailed description of this feature, please refer to the feature documentation:
   [Round-Robin Sample Variants Documentation](/features/round_robin_sample_variants)
 
