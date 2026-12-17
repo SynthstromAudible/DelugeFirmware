@@ -15,6 +15,7 @@ pub fn link(repo_root: &Path, manifest_dir: &Path, out_dir: &Path) {
     emit_forced_link_roots();
     let (build_dir, cfg, ar) = resolve_build_dir(repo_root);
     emit_bench_cfg(&build_dir);
+    emit_measurement_floor(&build_dir);
     let app_archives = archive_app_objects(repo_root, &build_dir, &cfg, &ar, out_dir);
     link_app_closure(&build_dir, &cfg, &app_archives);
     emit_runtime_link_args();
@@ -52,14 +53,6 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
         ("__exidx_end", "__sdram_exidx_end"),
     ] {
         println!("cargo:rustc-link-arg=-Wl,--defsym={sym}={at}");
-    }
-    // The rig harness's code lives in SRAM; its images are never shipped, so they may take a few
-    // KB more of the heap than a shipping image may.
-    if env::var("CARGO_FEATURE_RIG_HARNESS").is_ok() {
-        println!(
-            "cargo:rustc-link-arg=-Wl,--defsym=__sram_heap_floor_test={}",
-            96 * 1024
-        );
     }
     println!("cargo:rerun-if-changed=linker/memory.x");
     println!("cargo:rerun-if-changed=linker/memory_rtt.x");
@@ -106,17 +99,41 @@ fn resolve_build_dir(repo_root: &Path) -> (PathBuf, String, PathBuf) {
 /// Sets `cfg(dsp_bench)` when the C++ tree at `build_dir` was configured with `DELUGE_DSP_BENCH`,
 /// so a normal image carries none of the bench's boot path.
 fn emit_bench_cfg(build_dir: &Path) {
-    let cache = build_dir.join("CMakeCache.txt");
-    println!("cargo:rerun-if-changed={}", cache.display());
-    let on = fs::read_to_string(&cache).is_ok_and(|text| {
-        text.lines()
-            .filter_map(|line| line.strip_prefix("DELUGE_DSP_BENCH:"))
-            .filter_map(|rest| rest.split_once('=').map(|(_, value)| value))
-            .any(cmake_true)
-    });
-    if on {
+    if cmake_option(build_dir, "DELUGE_DSP_BENCH") {
         println!("cargo::rustc-cfg=dsp_bench");
     }
+}
+
+/// The SRAM heap's floor for an image that is never shipped, in bytes.
+const MEASUREMENT_HEAP_FLOOR: usize = 80 * 1024;
+
+/// Lowers the SRAM heap's floor (`__sram_heap_floor`, 100 KiB in `linker/sdram_sections.x`) for an image that is never
+/// shipped: the rig harness, the audio-timing probe, USB rings in SDRAM, the DSP bench and the streaming bench. Their
+/// code and buffers take SRAM a shipping image does not carry, so they may leave a smaller heap than one may.
+fn emit_measurement_floor(build_dir: &Path) {
+    let feature = ["RIG_HARNESS", "AUDIO_TIMING", "USB_RINGS_SDRAM"]
+        .iter()
+        .any(|f| env::var_os(format!("CARGO_FEATURE_{f}")).is_some());
+    let bench = ["DELUGE_DSP_BENCH", "DELUGE_STREAM_BENCH"]
+        .iter()
+        .any(|option| cmake_option(build_dir, option));
+    if feature || bench {
+        println!(
+            "cargo:rustc-link-arg=-Wl,--defsym=__sram_heap_floor_test={MEASUREMENT_HEAP_FLOOR}"
+        );
+    }
+}
+
+/// Whether the C++ tree at `build_dir` was configured with the CMake option `name` on.
+fn cmake_option(build_dir: &Path, name: &str) -> bool {
+    let cache = build_dir.join("CMakeCache.txt");
+    println!("cargo:rerun-if-changed={}", cache.display());
+    fs::read_to_string(&cache).is_ok_and(|text| {
+        text.lines()
+            .filter_map(|line| line.strip_prefix(name)?.strip_prefix(':'))
+            .filter_map(|rest| rest.split_once('=').map(|(_, value)| value))
+            .any(cmake_true)
+    })
 }
 
 /// CMake's true constants: `1`, `ON`, `YES`, `TRUE`, `Y`, case-insensitive.

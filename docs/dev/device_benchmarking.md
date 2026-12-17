@@ -157,7 +157,8 @@ A `rig-harness` image takes level-3 UI scripts' gestures and reports what its pa
 script runs on the real Deluge with nobody at it:
 
 1. Build it: `tools/bench_image.py --out harness.elf --no-bench --features rig-harness`. The feature is never in
-   a shipping image; its images link with a 96 KiB SRAM heap floor instead of 100 KiB.
+   a shipping image; its images link with an 80 KiB SRAM heap floor instead of 100 KiB, as every image that is
+   never shipped does (the DSP and streaming benches, `audio-timing`, `usb-rings-sdram`).
 2. Check it boots: `tools/device_check.py harness.elf --expect-harness`.
 3. Compare it with delugemu: `tools/ui_flows.py compare --a-backend device --b-backend emu --build harness.elf
    --out DIR flows…` (the card is the one the flows' headers name); `./dbt test ui-device` runs the device flows this
