@@ -729,7 +729,8 @@ void SongLoader::runFinishSegment() {
 		actionLogger.deleteAllLogs();
 		// Handed to the render, which lets go of it before it is freed.
 		AudioEngine::retire(loadToDelete_);
-		// Wait until it is freed: the retry below loads samples into the RAM the old song gives back.
+		// Wait until it is freed: the retry below loads samples into the RAM the old song gives back (its model
+		// payloads follow two render blocks later, through the reclaim job).
 		AudioEngine::awaitRetired();
 		loadToDelete_ = nullptr;
 	}

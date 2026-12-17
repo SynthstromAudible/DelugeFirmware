@@ -824,8 +824,10 @@ void deleteOldSongBeforeLoadingNew() {
 	}
 
 	// Hand the old song to the render, then wait -- bounded, on the render -- until it has been freed, so the new song
-	// is built in the memory it gave back. currentSong stays null until the swap: the song loader reads the new song
-	// over many jobs, and every other job that runs between them must find no song, not the freed one.
+	// is built in the memory it gave back. Its model payloads are let go of as it is freed: they wait two render blocks
+	// more, for the reclaim job, which runs between the loader's jobs. currentSong stays null until the swap: the song
+	// loader reads the new song over many jobs, and every other job that runs between them must find no song, not the
+	// freed one.
 	Song* toDelete = currentSong;
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;

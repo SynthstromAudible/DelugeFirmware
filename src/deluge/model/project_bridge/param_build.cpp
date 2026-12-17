@@ -491,7 +491,7 @@ void clip_destroyed(::Song& song, Clip& clip) {
 			auto node = entries.extract(project::BackedParamKey{owner_key, clipId});
 			node.key().clip_id = std::nullopt;
 			node.mapped().expression.reset(); // a clip's expression set owns its store once parked
-			entries.insert(std::move(node));  // re-linked, not moved: a manager bound to it stays bound
+			entries.insert(std::move(node));  // under its clipless key: a manager bound to the clip's key finds none
 		}
 		if (owner) {
 			rebuild_clipless(project, *owner, owner_key);
