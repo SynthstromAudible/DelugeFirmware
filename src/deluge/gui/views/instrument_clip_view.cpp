@@ -2771,19 +2771,13 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						}
 					}
 
-					// Edit mod knob values for this Note's region
-					int32_t distanceToNextNote = clip->getDistanceToNextNote(lastNote, modelStackWithNoteRow);
-
 					if (instrument->type == OutputType::KIT) {
 						setSelectedDrum(noteRow->drum);
 					}
 
-					// Can only set the mod region after setting the selected drum! Otherwise the params' currentValues
-					// don't end up right
-					view.setModRegion(
-					    firstNote->pos,
-					    std::max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos, squareWidth),
-					    modelStackWithNoteRow->noteRowId);
+					// Edit mod knob values for the pad's step, as the automation view's pad does. Can only set the mod
+					// region after setting the selected drum! Otherwise the params' currentValues don't end up right
+					view.setModRegion(squareStart, squareWidth, modelStackWithNoteRow->noteRowId);
 
 					// Knob turns while this is held can lock the note's params; arm its slot before the audition
 					// below, so the auditioned voice can be found and updated as they come in
@@ -7770,28 +7764,10 @@ doCompareNote:
 		return;
 	}
 
-	// If multiple presses, just abandon the mod region
+	// If multiple presses, just abandon the mod region. A single press keeps its pad's step, which the knobs edit as
+	// the automation view's pad does, wherever the note moves.
 	if (numEditPadPresses > 1) {
-abandonModRegion:
 		view.setModRegion();
-	}
-
-	// Otherwise, update it for what they actually intend
-	else {
-
-		int32_t i = noteRow->notes.search(newPos, GREATER_OR_EQUAL);
-		Note* note = noteRow->notes.getElement(i);
-		if (!note || note->pos != newPos) {
-			goto abandonModRegion;
-		}
-
-		// Edit mod knob values for this Note's region
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(noteRowId, noteRow);
-		int32_t distanceToNextNote = currentClip->getDistanceToNextNote(note, modelStackWithNoteRow);
-		// view.setModRegion(newPos, max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos,
-		// squareWidth));
-		// // This is what happens with initial press, kinda different...
-		view.setModRegion(newPos, distanceToNextNote, modelStackWithNoteRow->noteRowId);
 	}
 
 	uiNeedsRendering(this, 0xFFFFFFFF, 0);

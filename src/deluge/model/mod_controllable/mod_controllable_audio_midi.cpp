@@ -212,9 +212,12 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				if (noteLock) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength));
+				}
 				else {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 
 				// if you're in automation view and editing the same parameter that was just updated
@@ -322,9 +325,12 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 				if (noteLock) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength));
+				}
 				else {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 
 				// check if you're currently editing the same learned param in automation view or
@@ -408,9 +414,12 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 				if (held == HeldNoteLock::LOCK) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (held == HeldNoteLock::NONE && modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength));
+				}
 				else if (held == HeldNoteLock::NONE) {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 				return true;
 			}

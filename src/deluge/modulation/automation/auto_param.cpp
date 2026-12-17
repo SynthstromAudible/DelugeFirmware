@@ -1191,6 +1191,24 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, true, true, isAutomated());
 }
 
+bool AutoParam::isNodeInterpolatedBeside(int32_t pos, bool left) const {
+	if (nodeCount() == 0) {
+		return false;
+	}
+	int32_t right_i = searchNodes(pos + static_cast<int32_t>(!left), GREATER_OR_EQUAL);
+	if (right_i >= nodeCount()) {
+		right_i = 0;
+	}
+	if (!left) {
+		return nodeAt(right_i)->interpolated;
+	}
+	int32_t left_i = right_i - 1;
+	if (left_i < 0) {
+		left_i += nodeCount();
+	}
+	return nodeAt(left_i)->interpolated;
+}
+
 void AutoParam::holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
                                    RegionInterpolation interpolation) {
 	int64_t offset = getOffsetAtPos(pos, modelStack);

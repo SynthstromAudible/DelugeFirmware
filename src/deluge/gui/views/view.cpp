@@ -926,10 +926,9 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 
 	int32_t new_value = modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
-	// Perform the actual change
+	// Perform the actual change: a pad held in the clip view sets its step, as the automation view's pad does
 	if (editing_region) {
-		modelStackWithParam->paramCollection->setValueFromControl(
-		    new_value, modelStackWithParam, static_cast<int32_t>(modPos), static_cast<int32_t>(modLength));
+		modelStackWithParam->paramCollection->setStepFromControl(new_value, modelStackWithParam, modPos, modLength);
 	}
 	else {
 		modelStackWithParam->paramCollection->setValueFromControl(new_value, modelStackWithParam);
@@ -1555,8 +1554,8 @@ void View::setKnobIndicatorLevel(uint8_t whichModEncoder) {
 			lowerLimit = std::min(-64_i32, knob_pos);
 		}
 		knob_pos = std::clamp(knob_pos, lowerLimit, 64_i32);
-		if (isParamQuantizedStutter(kind, modelStackWithParam->paramId,
-		                            (ModControllableAudio*)modelStackWithParam->modControllable)
+		// A MIDI or CV clip's knob turns no audio controls, whose stutter it would read (activeAudioControls()).
+		if (isParamQuantizedStutter(kind, modelStackWithParam->paramId, activeAudioControls())
 		    && !isUIModeActive(UI_MODE_STUTTERING)) {
 			if (knob_pos < -39) { // 4ths stutter: no leds turned on
 				knob_pos = -64;
