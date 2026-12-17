@@ -2607,7 +2607,11 @@ void reclaimRetired() {
 	// request holds back only itself and later ones, never an older entry.
 	const uint64_t letGoUpTo = retireSequenceLetGo.load(std::memory_order_acquire);
 	retireList.reclaim([letGoUpTo](uint64_t sequence) { return sequence <= letGoUpTo; });
-	modelRetired.reclaim();
+	// A backlog of model payloads (a song cleared, a history dropped) is freed with the render running: inside a
+	// section holding it off (an operation's end) the payloads wait for the reclaim job
+	if (deluge_audio_excluded_depth() == 0) {
+		modelRetired.reclaim();
+	}
 }
 
 std::size_t retireViolations() {
