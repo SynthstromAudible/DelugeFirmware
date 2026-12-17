@@ -19,7 +19,10 @@
 #include "gui/menu_item/selection.h"
 #include "gui/ui/sound_editor.h"
 #include "gui/views/view.h"
+#include "hid/display/display.h"
+#include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -33,11 +36,20 @@ public:
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
 		auto current_value = this->getValue<::SynthMode>();
+		// A sound switched into the physical mode gets the cables and params it wants there (Sound's
+		// setupPhysicalPatching()): in this clip, its params and cables being the clip's own, and, with Track Link, in
+		// every clip sharing the sound. Each drum of a kit gets its cables all or none, by itself. The mode switches
+		// either way; where cables didn't fit, the first reason shows, once
+		Error error = Error::NONE;
+		const auto entering = [current_value](const Sound& sound) {
+			return current_value == ::SynthMode::PHYSICAL && sound.synthMode != ::SynthMode::PHYSICAL;
+		};
 
 		// If affect-entire button held, do whole kit
 		if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR && soundEditor.editingKitRow()) {
 
 			Kit* kit = getCurrentKit();
+			InstrumentClip* clip = getCurrentInstrumentClip();
 
 			for (Drum* thisDrum = kit->firstDrum; thisDrum != nullptr; thisDrum = thisDrum->next) {
 				// Note: we need to apply the same filtering as stated in the isRelevant() function
@@ -46,17 +58,39 @@ public:
 					// Note: we need to apply the same filtering as stated in the isRelevant() function
 					if (soundDrum->sources[0].oscType <= kLastRingmoddableOscType
 					    && soundDrum->sources[1].oscType <= kLastRingmoddableOscType) {
+						const bool patch = entering(*soundDrum);
 						soundDrum->setSynthMode(current_value, currentSong);
+						// (A drum with no row in this clip has no params here)
+						if (patch && clip->getNoteRowForDrum(soundDrum) != nullptr) {
+							char modelStackMemory[MODEL_STACK_MAX_SIZE];
+							const Error drum_error = soundDrum->setupPhysicalPatching(
+							    getModelStackFromSoundDrum(modelStackMemory, soundDrum));
+							if (error == Error::NONE) {
+								error = drum_error;
+							}
+						}
 					}
 				}
 			}
 		}
 		// Or, the normal case of just one sound
 		else {
+			const bool patch = entering(*soundEditor.currentSound);
 			soundEditor.currentSound->setSynthMode(current_value, currentSong);
+			if (patch) {
+				char modelStackMemory[MODEL_STACK_MAX_SIZE];
+				error =
+				    soundEditor.currentSound->setupPhysicalPatching(soundEditor.getCurrentModelStack(modelStackMemory));
+			}
+		}
+		cables_refused_ = error != Error::NONE;
+		if (cables_refused_) {
+			display->displayError(error);
 		}
 		view.setKnobIndicatorLevels();
 	}
+	// So a horizontal menu leaves the error showing, not the mode's name
+	[[nodiscard]] bool lastEditRefused() const override { return cables_refused_; }
 
 	/// One name per SynthMode, in enum order (the option index is the enum value)
 	static constexpr std::array kOptionNames{
@@ -82,5 +116,9 @@ public:
 		return (sound->sources[0].oscType <= kLastRingmoddableOscType
 		        && sound->sources[1].oscType <= kLastRingmoddableOscType);
 	}
+
+private:
+	// Whether the last switch into the physical mode left out the cables, showing why
+	bool cables_refused_ = false;
 };
 } // namespace deluge::gui::menu_item

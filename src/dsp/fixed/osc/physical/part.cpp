@@ -42,6 +42,35 @@ constexpr float kQuietFloor = 3.16e-6f;
 	resonator.quiet = !excited && resonator.level < std::max(resonator.struck * kQuietBelowStruck, kQuietFloor);
 }
 
+/// Where an exciter strikes or plucks its resonator, 0 to 0.5 of the way along it, from its shape (0 to 1). 0 is off:
+/// struck at an end, as if the position weren't there
+/// From 0.05 at the knob's first step, so that step isn't so near the end that hardly anything's left
+[[gnu::always_inline]] inline float strike_position(float shape) {
+	if (shape <= 0.f) {
+		return 0.f;
+	}
+	return 0.05f + (0.45f * Argon<float>{shape}.Min(Argon<float>{1.f}).GetLane<0>());
+}
+
+/// What a string's comb (string.h's comb_excitation()) is scaled by, for an excitation reaching @p bandwidth of the
+/// note's harmonics struck @p position of the way along, so it's about as loud wherever it's struck. The comb's
+/// power gain, averaged over a flat spectrum up to the bandwidth, is 2·(1 − sinc(2·bandwidth·position)): 2 for a
+/// bright excitation, which its dips and peaks average out to, and far less for a dull one near the end, whose
+/// harmonics all sit in the comb's dip at 0 Hz. Made up by as much as 8 times
+[[gnu::always_inline]] inline float comb_makeup(float bandwidth, float position) {
+	const float x = 2.f * bandwidth * position;
+	if (x >= 1.f) {
+		return 0.70710678f; // 1 / √2, the average
+	}
+	Argon<float> sine;
+	Argon<float> cosine;
+	modal_internal::sin_cos(Argon<float>{3.14159265f * std::min(x, 1.f - x)}, sine, cosine); // sin(πx)
+	Argon<float> pi_x{3.14159265f * x};
+	const float sinc = sine.GetLane<0>() * neon::reciprocal<2>(pi_x.Max(Argon<float>{1e-6f})).GetLane<0>();
+	const Argon<float> gain{2.f * (1.f - sinc)};
+	return neon::reciprocal_sqrt<2>(gain.Max(Argon<float>{1.f / 64.f})).GetLane<0>();
+}
+
 /// Samples in a period at phase @p increment (UQ32)
 [[gnu::always_inline]] inline float period_of(uint32_t increment) {
 	// 1/x by NEON's estimate and two Newton steps (a VFP divide would hold the A9 up), times 2^32
@@ -76,6 +105,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const BlockParams& params, uint32_t i
 		                         .GetLane<0>();
 		coeffs.length = static_cast<uint32_t>(length);
 		coeffs.step = 1.f / length;
+		coeffs.bandwidth = 2.f * period_of(increment) * neon::reciprocal<2>(Argon<float>{length}).GetLane<0>();
 		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end: a string
 		// takes a pulse's height, the modes its area
 		coeffs.level =
@@ -98,6 +128,9 @@ ExciterCoeffs exciter_coeffs(Exciter type, const BlockParams& params, uint32_t i
 		}
 		coeffs.level = 0.125f * makeup.GetLane<0>(); // it doesn't stop: a resonator builds it up
 		break;
+	}
+	if (type != Exciter::STRIKE) {
+		coeffs.bandwidth = harmonics; // the colour lowpass's corner
 	}
 	return coeffs;
 }
@@ -130,9 +163,11 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 	SourceState& state = *setup.state;
 	float* excitation = scratch.excitation.data();
 	bool excited = false;
+	float bandwidth = 0.f; // the exciter's, if there is one this block
 	const bool over = setup.exciter != Exciter::NOISE && state.exciter.position == ExciterState::kOver;
 	if (!setup.gain.is_zero() && !over) {
 		const ExciterCoeffs coeffs = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
+		bandwidth = coeffs.bandwidth;
 		constexpr float kQ31 = 1.f / 2147483648.f;
 		excited =
 		    render_exciter(coeffs, (setup.gain.start + setup.gain.end) * (0.5f * kQ31), n, state.exciter, excitation);
@@ -154,19 +189,59 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			return false;
 		}
 		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre.end);
-		const StringCoeffs coeffs = string_coeffs(period_of(increment), params.colour.end, params.shape.end);
+		// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
+		const Argon<float> clear{static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb)};
+		const float period = Argon<float>{period_of(increment)}.Min(clear).GetLane<0>();
+		const StringCoeffs coeffs = string_coeffs(period, params.colour.end, params.shape.end);
+		// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
+		// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
+		// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
+		// long before it's due
+		const float position = strike_position(setup.exciter_params.shape.end);
+		const uint32_t delay = comb_delay(position, coeffs);
+		const bool feeding = excited || (resonator.comb_primed && resonator.cancel_left > 0.f);
+		const bool combed = delay != 0 && (feeding || resonator.comb_left > 0);
+		if (combed) {
+			const int32_t rounded = (n + 7) & ~7; // as far as render_string() reads
+			if (!excited) {
+				std::fill_n(excitation, rounded, 0.f);
+			}
+			const float dc = excited ? cancel_dc<true>(excitation, n, coeffs, resonator)
+			                         : cancel_dc<false>(excitation, n, coeffs, resonator);
+			const Argon<float> dc_vector{dc};
+			for (int32_t i = 0; i < rounded; i += 4) {
+				(Argon<float>::Load(excitation + i) + dc_vector).StoreTo(excitation + i);
+			}
+			if (!resonator.comb_primed) {
+				// Held for the run, so the copy comes back out at the scale it went in at
+				resonator.comb_scale = comb_makeup(bandwidth, position);
+			}
+			comb_excitation(excitation, n, delay, resonator.comb_scale, setup.line, resonator);
+			resonator.comb_left = feeding ? delay : resonator.comb_left - std::min<uint32_t>(resonator.comb_left, n);
+		}
+		else {
+			resonator.comb_primed = false;
+			resonator.comb_left = 0;
+		}
+		resonator.since_comb =
+		    combed ? 0 : std::min<uint32_t>(resonator.since_comb + static_cast<uint32_t>(n), kStringLength);
+		const bool input = excited || combed;
 		float loudest = 0.f;
-		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
-			loudest = coeffs.period >= kMinWideStringPeriod
-			              ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator)
-			              : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator);
+		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
+			loudest =
+			    coeffs.period >= kMinWideStringPeriod
+			        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
+			        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator, !combed);
 		});
-		measure(resonator, loudest, excited);
+		measure(resonator, loudest, input);
 		return true;
 	}
-	case Resonator::MODAL: {
+	case Resonator::BAR:
+	case Resonator::BELL:
+	case Resonator::DRUM: {
 		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre.end);
-		const ModalCoeffs coeffs = modal_coeffs(increment, params.colour.end, params.shape.end);
+		const ModalCoeffs coeffs = modal_coeffs(setup.resonator, increment, params.colour.end, params.shape.end,
+		                                        strike_position(setup.exciter_params.shape.end), bandwidth);
 		float loudest = 0.f;
 		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
 			loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);

@@ -51,7 +51,7 @@ std::array<MenuItem*, 3> child4 = {
     &unisonDetuneMenu,
     &unison::stereoSpreadMenu,
 };
-HorizontalMenu unisonMenu{STRING_FOR_UNISON, child4, HorizontalMenu::Layout::FIXED};
+submenu::Unison unisonMenu{STRING_FOR_UNISON, child4, HorizontalMenu::Layout::FIXED};
 osc::AudioRecorder sample0RecorderMenu{STRING_FOR_RECORD_TO_SAMPLE, 0};
 osc::AudioRecorder sample1RecorderMenu{STRING_FOR_RECORD_TO_SAMPLE, 1};
 std::array<MenuItem*, 2> child5 = {
