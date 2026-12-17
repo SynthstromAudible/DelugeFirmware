@@ -5,7 +5,6 @@
 
 #include "midi/device_id.h"
 #include "project/device_settings.h"
-#include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 
 #include <array>

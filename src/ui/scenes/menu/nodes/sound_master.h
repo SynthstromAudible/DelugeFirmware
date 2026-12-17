@@ -40,8 +40,6 @@
 #include "ui/scenes/menu/nodes/dx.h" // the mode's select chain into "DX7 source"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // `vibrato` is a fixed patch cable
-#include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/relevance.h"
 
 #include <span>
 

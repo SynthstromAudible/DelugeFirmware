@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
@@ -30,7 +29,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 #include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"

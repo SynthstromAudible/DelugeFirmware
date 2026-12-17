@@ -45,7 +45,6 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/grid/favourites.h"
 
 #include "ui/gfx/oled/icons.h"
 

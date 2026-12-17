@@ -7,7 +7,6 @@
 #include "ui/scenes/bind/knob_focus.h"
 
 #include <cstdint>
-#include <optional>
 #include <string_view>
 #include <variant>
 

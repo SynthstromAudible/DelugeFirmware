@@ -24,8 +24,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 
-#include "base/notify/notice_queue.h"
-
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"

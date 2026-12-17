@@ -30,7 +30,6 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "serialization/value.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include <cstddef>
 #include <cstdint>

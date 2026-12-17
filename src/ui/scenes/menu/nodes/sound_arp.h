@@ -64,7 +64,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
 #include "ui/scenes/menu/nodes/sound_lfo.h"    // kSyncLevelRange
 #include "ui/scenes/menu/relevance.h"

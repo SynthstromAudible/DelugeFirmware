@@ -26,13 +26,10 @@
 
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/profile.h"
 
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
 
 #include "ui/gfx/oled/icons.h"
 

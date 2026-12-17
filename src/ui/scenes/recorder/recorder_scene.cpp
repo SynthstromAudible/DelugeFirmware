@@ -25,9 +25,7 @@
 
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
-#include "project/song.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>

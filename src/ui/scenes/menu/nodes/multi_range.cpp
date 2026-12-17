@@ -29,7 +29,6 @@
 #include "project/song.h"
 
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -46,17 +45,13 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
 
-#include "project/device_settings.h"
-#include "ui/scenes/bind/device_reader.h"
 #include "ui/widgets/oled/value_steps.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <optional>
 #include <span>
 #include <string_view>

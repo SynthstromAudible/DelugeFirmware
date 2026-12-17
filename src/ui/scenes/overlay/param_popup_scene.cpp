@@ -3,7 +3,6 @@
 
 #include "ui/scenes/overlay/param_popup_scene.h"
 
-#include "arp/params.h"
 #include "plugin/types/param_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"

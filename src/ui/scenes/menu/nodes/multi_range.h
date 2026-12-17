@@ -65,7 +65,6 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/value_steps.h"
-#include "ui/widgets/oled/values.h" // RangeEdge
 
 #include "ui/shell/profile.h" // ui::shell::TextScratch
 

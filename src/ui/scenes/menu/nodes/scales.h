@@ -57,7 +57,6 @@
 /// three patch-cable pages use, and the one place in the scene where a write is allowed.
 
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/detail.h"
 
 #include "music/scales.h"
 #include "ui/shell/profile.h"

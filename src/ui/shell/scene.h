@@ -4,7 +4,6 @@
 #include "midi/device_id.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/effects.h"

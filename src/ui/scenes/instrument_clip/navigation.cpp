@@ -34,7 +34,6 @@
 #include "project/note_params.h"
 #include "project/timeline_limits.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -44,12 +43,9 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <variant>
-#include <vector>
 
 namespace deluge::ui::scenes::instrument_clip {
 

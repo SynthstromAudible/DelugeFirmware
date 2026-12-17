@@ -18,7 +18,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
@@ -57,7 +56,6 @@
 #include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace deluge::ui::scenes::marker {

@@ -29,15 +29,10 @@
 
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/l10n_bridge.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/profile.h"
 
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
-#include "ui/widgets/oled/values.h"
 
 #include <algorithm>
 #include <array>

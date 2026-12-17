@@ -35,7 +35,6 @@
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>

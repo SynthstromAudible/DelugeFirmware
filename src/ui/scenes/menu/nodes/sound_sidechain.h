@@ -41,12 +41,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // the volume-ducking item is a fixed patch cable
-#include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/relevance.h"
-
-#include "plugin/types/sync.h"
 
 #include <cstdint>
 #include <span>

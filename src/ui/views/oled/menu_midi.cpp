@@ -1,6 +1,5 @@
 #include "ui/views/oled/menu_midi.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/response.h"

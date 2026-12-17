@@ -6,15 +6,12 @@
 #include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
-#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h" // DxBrowseItem::on_focus opens this
 #include "ui/scenes/l10n_bridge.h"
-#include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -35,8 +32,6 @@
 #include "ui/widgets/oled/list.h" // select_delta
 
 #include "instruments/classic/state_access.h"
-#include "project/device_settings.h"
-#include "project/features.h"
 
 #include <algorithm>
 #include <array>

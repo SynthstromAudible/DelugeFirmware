@@ -34,7 +34,6 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

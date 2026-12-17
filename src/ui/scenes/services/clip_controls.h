@@ -16,7 +16,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/oled/frame.h"
 
 #include <cstdint>
 

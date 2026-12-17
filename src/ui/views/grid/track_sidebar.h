@@ -5,7 +5,6 @@
 #include "ui/widgets/grid/sidebar.h"
 
 #include <array>
-#include <cstdint>
 #include <variant>
 
 namespace deluge::ui::views::grid {

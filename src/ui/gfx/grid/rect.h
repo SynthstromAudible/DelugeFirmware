@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/gfx/contract.h"
 #include <cstdint>
 #include <utility>
 

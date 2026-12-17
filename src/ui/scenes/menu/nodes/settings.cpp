@@ -38,7 +38,6 @@
 #include "ui/scenes/menu/menu_scene.h" // MenuState, kMenuDepth -- for the CustomItems below
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/profile.h"  // deluge_profile() -- ditto
 #include "ui/scenes/registry.h" // menu_scene()
 
 #include "music/western/note_names.h"
@@ -49,12 +48,9 @@
 
 #include "ui/shell/scene.h" // UiEvent/UiContext/Result -- CustomItem::handle's signature
 #include "ui/views/oled/menu_readout.h"
-#include "ui/widgets/core/metrics.h" // kReadoutValueY
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/detail/int_to_string.h" // format_range_integer -- the port of intToString
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
 
 #include <algorithm>

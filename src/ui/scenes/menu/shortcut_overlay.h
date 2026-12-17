@@ -6,7 +6,6 @@
 ///        `renderMainPads` while `should_render_shortcut_overlay()`.
 
 #include "project/device_settings.h"
-#include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -14,7 +13,6 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/frame.h"
 
 #include <array>
 #include <cstdint>

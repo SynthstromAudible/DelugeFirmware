@@ -1,7 +1,6 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
-#include <cstdint>
 
 namespace deluge::ui::shell {
 

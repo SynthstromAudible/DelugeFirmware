@@ -4,7 +4,6 @@
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/input_lowering.h"
-#include "ui/shell/leds.h"
 #include "ui/shell/loading_scene.h"
 #include "ui/shell/mirror.h"
 #include "ui/shell/notices.h"

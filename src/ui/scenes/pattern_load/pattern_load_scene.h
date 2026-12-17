@@ -14,14 +14,12 @@
 /// The reads and the undo actions are `bind::PatternLoad`'s; the loader shows a read's error itself.
 /// `bind::PatternRow` is the table's index.
 
-#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
@@ -29,7 +27,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text_edit.h"
 
 #include "ui/gfx/oled/icon.h"
 #include "ui/views/grid/keyboard.h"

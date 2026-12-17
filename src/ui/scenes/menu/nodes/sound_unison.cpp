@@ -21,10 +21,8 @@
 
 #include "ui/scenes/menu/nodes/sound_unison.h"
 
-#include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "serialization/value.h"
 #include <span>
 
 namespace deluge::ui::scenes::menu::nodes {

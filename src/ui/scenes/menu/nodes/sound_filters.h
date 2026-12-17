@@ -57,7 +57,6 @@
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
-#include "ui/scenes/menu/relevance.h"
 
 #include <span>
 

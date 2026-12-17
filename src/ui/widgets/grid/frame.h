@@ -8,7 +8,6 @@
 #include "ui/widgets/core/response.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

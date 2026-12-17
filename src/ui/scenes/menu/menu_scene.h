@@ -32,16 +32,13 @@
 #include "project/mapping_table.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/action.h"
-#include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/learn.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/pads.h"
-#include "ui/scenes/menu/page_buttons.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
@@ -55,13 +52,11 @@
 #include "ui/widgets/core/encoder_acceleration.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

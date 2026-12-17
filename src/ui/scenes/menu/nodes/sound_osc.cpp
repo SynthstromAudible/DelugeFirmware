@@ -25,16 +25,12 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 
-#include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h" // MenuState, for the placeholder `CustomItem`
-#include "ui/scenes/profile.h"
 
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/text.h"
 
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -44,7 +40,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 #include <vector>
 
 namespace deluge::ui::scenes::menu::nodes {

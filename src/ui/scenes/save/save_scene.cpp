@@ -9,7 +9,6 @@
 #include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_save.h"
-#include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/browser/naming.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"

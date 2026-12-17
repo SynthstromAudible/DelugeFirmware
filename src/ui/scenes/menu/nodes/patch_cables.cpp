@@ -36,11 +36,9 @@
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
@@ -53,8 +51,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 

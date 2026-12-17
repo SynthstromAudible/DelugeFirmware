@@ -4,8 +4,6 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstdint>
-
 namespace deluge::ui::shell {
 
 /// @brief Shown while a song is being read from disk: the "busy" corner animation, and nothing

@@ -21,14 +21,9 @@
 
 #include "ui/scenes/menu/nodes/sound_master.h"
 
-#include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "instruments/classic/words.h"
-#include "serialization/value.h"
-
 #include <span>
-#include <string>
 
 namespace deluge::ui::scenes::menu::nodes {
 

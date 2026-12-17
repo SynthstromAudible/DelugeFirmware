@@ -81,7 +81,6 @@
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/detail.h"
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"

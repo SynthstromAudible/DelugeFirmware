@@ -14,7 +14,6 @@
 #include "ui/scenes/keyboard/layout.h"
 #include "ui/scenes/keyboard/notes.h"
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>

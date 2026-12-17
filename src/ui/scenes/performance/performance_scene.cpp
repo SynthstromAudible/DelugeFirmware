@@ -18,13 +18,11 @@
 #include "ui/widgets/core/state.h"
 
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

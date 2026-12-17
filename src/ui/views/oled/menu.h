@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/column_drawings.h"

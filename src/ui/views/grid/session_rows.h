@@ -4,7 +4,6 @@
 #include "ui/widgets/grid/frame.h"
 
 #include <array>
-#include <cstdint>
 #include <optional>
 
 namespace deluge::ui::views::grid {

@@ -11,20 +11,16 @@
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/mode_column.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "ui/views/grid/session_rows.h"
-#include "ui/views/oled/session_main.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>

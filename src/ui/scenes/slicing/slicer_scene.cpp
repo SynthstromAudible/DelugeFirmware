@@ -3,9 +3,7 @@
 
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "project/device_settings.h"
 #include "ui/gfx/grid/rect.h"
-#include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -25,8 +23,6 @@
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
-
-#include "ui/gfx/grid/palette.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/pad_grid.h"

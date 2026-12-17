@@ -99,10 +99,8 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 #include "ui/widgets/core/metrics.h"
-#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/markers.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/grid/zoom_transition.h"
 
@@ -115,7 +113,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
 #include <string_view>
 
 namespace deluge::synth {

@@ -14,7 +14,6 @@
 #include <optional>
 #include <string_view>
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"

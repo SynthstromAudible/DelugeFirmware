@@ -70,7 +70,6 @@
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
-#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "ui/shell/profile.h"
@@ -83,7 +82,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <utility>
 #include <variant>
 

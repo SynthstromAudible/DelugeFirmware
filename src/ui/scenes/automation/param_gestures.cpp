@@ -13,10 +13,8 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
-#include "music/note_length.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
-#include "ui/gfx/grid/exp_table.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -37,13 +35,11 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 #include <variant>
 
 namespace deluge::ui::scenes::automation {

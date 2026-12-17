@@ -6,7 +6,6 @@
 #include "ui/widgets/core/text_wrap.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
-#include "ui/widgets/oled/text.h"
 
 #include <algorithm>
 #include <array>

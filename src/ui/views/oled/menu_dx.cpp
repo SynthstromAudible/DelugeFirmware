@@ -11,7 +11,6 @@
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string_view>

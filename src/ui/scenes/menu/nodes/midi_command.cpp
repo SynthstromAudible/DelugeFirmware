@@ -27,7 +27,6 @@
 #include "ui/shell/scene.h"
 #include "ui/views/oled/menu_midi.h"
 
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
 
@@ -46,7 +45,6 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>

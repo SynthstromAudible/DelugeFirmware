@@ -57,14 +57,12 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
-#include "project/device_settings.h"
 #include "ui/scenes/bind/ports/favourites.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/waveform/peaks.h"
@@ -78,10 +76,8 @@
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/oled/icon.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
@@ -93,7 +89,6 @@
 #include "ui/views/waveform/view.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

@@ -78,9 +78,7 @@
 #include "ui/scenes/services/mod_target.h"
 
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"

@@ -28,7 +28,6 @@
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h" // MidiDeviceLinkedItem's link arm opens this
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/profile.h"
@@ -40,9 +39,7 @@
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/text.h"
 
-#include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/icons.h" // MidiDeviceLinkedItem::row_icon -- the two checkbox icons
 // `ui/gfx/oled/font.h` above carries `string_width_px` -- `stringLengthPixels <= OLED_MAIN_WIDTH_PIXELS`
 

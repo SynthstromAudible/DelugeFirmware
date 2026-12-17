@@ -39,7 +39,6 @@
 #include "ui/scenes/menu/nodes/context_menu_items.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"

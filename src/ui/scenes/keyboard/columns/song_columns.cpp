@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <ranges>
 #include <variant>
 
 namespace deluge::ui::scenes::keyboard {

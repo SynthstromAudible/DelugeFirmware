@@ -8,7 +8,6 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
-#include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/ports/root_views.h"

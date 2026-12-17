@@ -25,10 +25,8 @@
 #include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h" // node_text, for the formatted names the level columns cut
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/dx.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "effects/words.h"
 #include "gui/l10n/effect_names.h"
@@ -56,7 +54,6 @@
 #include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 namespace deluge::ui::scenes::menu::nodes {

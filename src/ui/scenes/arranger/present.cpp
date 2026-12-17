@@ -8,7 +8,6 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
-#include "ui/scenes/arranger/results.h"
 
 #include "base/divide.h"
 #include "project/song.h"

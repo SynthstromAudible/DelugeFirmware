@@ -41,10 +41,8 @@
 #include "ui/widgets/grid/rows.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
 
 #include <array>
-#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

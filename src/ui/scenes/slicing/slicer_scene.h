@@ -130,7 +130,6 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
 
 namespace deluge::ui::scenes::slicing {
