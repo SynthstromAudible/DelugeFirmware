@@ -12,7 +12,7 @@
 /// The read runs on the instrument-load job, staged through the card's byte channel. The newest request replaces one
 /// still out. A preview is dropped when the browser closes; a paste is not.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 

@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's ClipWrites, built in `shell_host/clip_writes.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class ClipWrites;
 } // namespace deluge::ui::scenes::bind

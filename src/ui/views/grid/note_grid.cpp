@@ -1,10 +1,17 @@
 #include "ui/views/grid/note_grid.h"
 
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/widgets/grid/accidental_rows.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/rows.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include <algorithm>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

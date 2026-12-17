@@ -1,7 +1,10 @@
 #include "ui/views/oled/performance.h"
 
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
+#include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::views::oled {
 

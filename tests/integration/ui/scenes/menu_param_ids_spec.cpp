@@ -2,18 +2,21 @@
 // as it did, whatever spelling its tables use.
 
 #include "menu_param_ids_reference.h"
+#include "project/param_address.h"
 #include "support/main_numbering.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;
 using reference::MenuParamCell;

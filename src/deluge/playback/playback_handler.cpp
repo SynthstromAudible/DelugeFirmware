@@ -16,10 +16,14 @@
  */
 
 #include "playback/playback_handler.h"
+#include "base/function_ref.h"
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "base/panic.h"
 #include "control/midi_dispatch.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
@@ -37,8 +41,8 @@
 #include "io/debug/log.h"
 #include "io/midi/learned_dispatch.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_bindings.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -46,7 +50,10 @@
 #include "libdeluge/audio_io.h"
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
-#include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
+#include "midi/message.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/reversion.h"
@@ -59,6 +66,7 @@
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_swing.h"
 #include "model/edits/set_tempo.h"
 #include "model/edits/setting_edit.h"
@@ -69,15 +77,19 @@
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/sync.h"
 #include "playback/clock_output_scheduler.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
 #include "playback/render_requests.h"
 #include "playback/trigger_clock_input.h"
+#include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -87,25 +99,38 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
+#include "project/device_settings.h"
+#include "project/midi_settings.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
-#include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
-#include "util/cfunctions.h"
+#include "util/c_string.h"
 #include "util/etl_string.h"
 #include "util/functions.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include "util/shell_slice_out.h"
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <etl/string.h>
 #include <iterator>
 #include <math.h>
 #include <new>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <variant>
 
 #include "libdeluge/signals.h"
 #include "model/project_bridge/mapping_bridge.h"
-#include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 

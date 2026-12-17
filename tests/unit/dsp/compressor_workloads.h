@@ -26,11 +26,13 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h" // CompressorKnobs
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "filter_workloads.h"
 #include "raw_frame.h"
+#include "raw_words.h"
 #include "reference_compressor.h"
+#include "reference_filters.h"
 
 #include <algorithm>
 #include <array>

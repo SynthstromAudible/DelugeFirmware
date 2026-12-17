@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/clip_address.h"
 #include <cstdint>

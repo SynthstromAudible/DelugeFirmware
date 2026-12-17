@@ -20,6 +20,7 @@
 /// @file
 /// @brief The names an `expressionData` element (or an older clip's flat attributes) gives the MPE dimensions.
 
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 
 #include <array>

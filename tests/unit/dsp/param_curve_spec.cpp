@@ -17,15 +17,16 @@
 
 // The param curves in the DSP library against verbatim copies of the app's functions they replace.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "param_curve_reference.h"
 #include "synth/matrix/descriptors.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace curves = deluge::dsp::fixed;
 namespace ref = param_curve_reference;

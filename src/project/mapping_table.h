@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "plugin/types/param.h"
 #include "project/controller_mapping.h"
 #include "project/midi_command.h"
 #include "project/model_memory.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
+#include "project/shared.h"
 #include "serialization/schema/extras.h"
 
 #include <algorithm>

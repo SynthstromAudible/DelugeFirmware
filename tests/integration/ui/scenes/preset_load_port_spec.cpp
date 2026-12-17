@@ -17,14 +17,15 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "definitions_cxx.hpp"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

@@ -21,16 +21,19 @@
 /// its amount is read (ported from #5425's tests/unit/parameters/dropped_cable_read_tests.cpp).
 
 #include "instruments/classic/cable_codec.h"
+#include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-
-#include <cppspec.hpp>
+#include "serialization/value.h"
 
 #include <array>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

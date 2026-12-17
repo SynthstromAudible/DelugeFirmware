@@ -6,6 +6,7 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
 #include "midi/device.h"
+#include "midi/endpoint.h"
 
 #include <algorithm>
 #include <array>

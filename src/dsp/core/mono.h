@@ -17,7 +17,6 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"
@@ -25,7 +24,6 @@
 #include <algorithm>
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
-#include <array>
 #include <cassert>
 #include <concepts>
 #include <cstddef>

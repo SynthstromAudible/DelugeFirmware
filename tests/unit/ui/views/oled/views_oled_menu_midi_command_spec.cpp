@@ -3,16 +3,21 @@
 ///        binding, and a press reported as `entered`.
 
 #include "ui/views/oled/menu_midi.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/views/oled/support/fixtures.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

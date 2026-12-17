@@ -21,8 +21,11 @@
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/phasor.h"
 #include "dsp/fixed/bandlimited/saw.h"
 #include "dsp/fixed/bandlimited/square.h"
+#include "dsp/fixed/bandlimited/table.h"
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
@@ -30,10 +33,12 @@
 #include "oscillator_kernels.h"
 #include "phase_words.h"
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Phasor;

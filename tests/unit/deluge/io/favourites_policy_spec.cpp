@@ -1,10 +1,12 @@
 // tests/unit/deluge/io/favourites_policy_spec.cpp
 #include "model/favourite/favourites_policy.h"
 
-#include "cppspec.hpp"
+#include "storage/byte_channel.h"
 
+#include <cstdint>
 #include <deque>
-#include <string>
+
+#include "cppspec.hpp"
 
 using deluge::favourites::BankState;
 using deluge::favourites::editAllowed;

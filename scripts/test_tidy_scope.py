@@ -338,3 +338,21 @@ class StagedLines(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompileArgs(unittest.TestCase):
+    def test_drops_compiler_input_output_and_refused_flags(self):
+        entry = {
+            "directory": "/b",
+            "file": "/r/src/a.cpp",
+            "command": "/usr/bin/clang -DX=1 -I/r/src -mthumb-interwork -o a.o -c /r/src/a.cpp",
+        }
+        self.assertEqual(ts.compile_args(entry), ["-DX=1", "-I/r/src"])
+
+    def test_reads_the_arguments_form(self):
+        entry = {
+            "directory": "/b",
+            "file": "/r/src/a.cpp",
+            "arguments": ["clang++", "-MF", "a.d", "-std=c++26", "/r/src/a.cpp"],
+        }
+        self.assertEqual(ts.compile_args(entry), ["-std=c++26"])

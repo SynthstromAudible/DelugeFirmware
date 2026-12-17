@@ -17,6 +17,8 @@
 
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
+#include <cstdint>
 
 SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t productId) {
 	if (lumi_keys::matches_vendor_product(vendorId, productId)) {

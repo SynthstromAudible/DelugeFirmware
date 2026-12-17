@@ -16,16 +16,23 @@
  */
 
 #include "instruments/classic/cable_records.h"
+#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 
 #include "modulation/params/param.h"
 #include "support/printers/cable_target_printer.h"
 
-#include <cppspec.hpp>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
+#include "synth/modulation/patch_source.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using deluge::instruments::classic::CableRecords;

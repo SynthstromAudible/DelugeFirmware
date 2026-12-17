@@ -23,12 +23,17 @@
 /// document opened, and knows nothing else. That is what lets a host test link the parser without
 /// linking the instrument model behind it.
 
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
-#include "memory/general_memory_allocator.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "memory/heaps.h"
 #include "processing/engines/audio_engine.h"
+#include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 #include "storage/cluster/cluster.h"
 #include "storage/document_format.h"
@@ -37,7 +42,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <optional>
+#include <span>
 
 FileReader::FileReader() {
 	fileClusterBufferBase = static_cast<char*>(deluge::memory::alloc_sdram(32768 + CACHE_LINE_SIZE * 2));

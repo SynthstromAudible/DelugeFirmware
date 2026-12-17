@@ -23,14 +23,18 @@
 /// sample_claim scenario, which runs those claims against a card. For those rows it pins mod button 6's lower knob and
 /// the record, not that the pitch adjust survives: that is pinned here, on the clip view's new row.
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/pages.h"
+#include "instruments/classic/params.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/naming.h"
 #include "model/clip/instrument_clip.h"
@@ -58,9 +62,11 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
 #include "project/controls_codec.h"
+#include "project/setting_group.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "util/functions.h"
 
@@ -70,17 +76,17 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.

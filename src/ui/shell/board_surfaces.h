@@ -1,5 +1,11 @@
 #pragma once
+#include "libdeluge/board.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::shell {
 

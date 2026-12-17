@@ -19,6 +19,7 @@
 #include "modulation/midi/midi_param_collection.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 

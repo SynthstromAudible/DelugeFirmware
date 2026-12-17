@@ -4,12 +4,14 @@
 /// @brief The optional, list and variant ops for standard containers.
 
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/function_ref.h"
 
 #include <array>
 #include <cstddef>
 #include <list>
 #include <map>
 #include <optional>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>

@@ -1,10 +1,14 @@
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
 
 namespace deluge::edits {
 

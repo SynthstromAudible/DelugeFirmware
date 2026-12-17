@@ -22,9 +22,11 @@
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>

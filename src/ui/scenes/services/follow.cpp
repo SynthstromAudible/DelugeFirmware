@@ -1,8 +1,11 @@
 #include "ui/scenes/services/follow.h"
 
 #include "base/divide.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::services {
 

@@ -22,12 +22,15 @@
 // 128-sample tape resampling just below 1x (delay_frame_order_spec pins the delay line's order).
 
 #include "delay_workloads.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/delay/delay_processor.h"
+#include "dsp/fixed/delay/delay_tape.h"
 #include "reference_delay_processor.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -37,6 +40,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::StereoSample;
 using deluge::dsp::fixed::DelayBlock;

@@ -20,15 +20,19 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "dsp/core/stereo_sample.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "storage/cluster/cluster.h"
 #include "util/functions.h"
 
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <span>
 #include <vector>
 
 namespace {

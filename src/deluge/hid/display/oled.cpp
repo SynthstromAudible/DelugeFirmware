@@ -16,25 +16,30 @@
  */
 
 #include "oled.h"
+#include "base/error.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/error_messages.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
 #include "io/debug/log.h"
-#include "io/midi/sysex.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/display.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "util/c_string.h"
-#include "util/cfunctions.h"
 #include "util/etl_string.h"
 #include <algorithm>
+#include <cstdint>
+#include <etl/string.h>
+#include <optional>
 #include <string.h>
 #include <string_view>
 

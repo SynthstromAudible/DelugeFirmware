@@ -20,17 +20,26 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/phasor.h"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine.h" // deluge::dsp::fixed::sine / sine_fm_operator
 #include "dsp/fixed/vca/pan.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/slot_engine.h"
+#include "synth/engines/source_levels.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
+#include "synth/sources/source_state.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 #include <algorithm>
-#include <utility>
+#include <array>
+#include <cstdint>
+#include <span>
 
 using namespace deluge;
 

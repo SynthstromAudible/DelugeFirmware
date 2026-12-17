@@ -22,6 +22,7 @@
 #include "serialization/value.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <vector>

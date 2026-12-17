@@ -1,22 +1,31 @@
+#include "effects/words.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
+#include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
 #include "support/sound_matrix.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
-#include <ostream>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

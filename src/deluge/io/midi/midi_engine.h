@@ -17,13 +17,17 @@
 
 #pragma once
 
+#include "midi/protocol/group_protocol.h"
+#include "model/lane_owner.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #ifdef __cplusplus
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "playback/playback_handler.h"
 #include <libdeluge/midi_io.h>
-#include <libdeluge/scheduler.h>
 #include <libdeluge/timed_output.h>
 #include <span>
 

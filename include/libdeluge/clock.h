@@ -23,7 +23,7 @@
 #define LIBDELUGE_CLOCK_H
 
 #include "abi.h"
-#include "types.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

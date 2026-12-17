@@ -53,12 +53,13 @@
 /// @note The spec may include `gui/` and `hid/`; the library may not.
 ///       Same rule `marker_scene_spec.cpp` runs under.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "support/oracle_table.h"
 #include "ui/scenes/timeline/timeline.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
@@ -75,18 +76,16 @@
 
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
 #include <charconv>
-#include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <format>
-#include <functional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::timeline::BarsBeats;

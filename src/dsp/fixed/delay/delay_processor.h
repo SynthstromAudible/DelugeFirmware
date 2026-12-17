@@ -17,11 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_kernel.h"
 #include "dsp/fixed/delay/delay_tape.h"
-#include "dsp/fixed/delay/feedback_shaper.h"
 
 #include <cstdint>
 #include <span>

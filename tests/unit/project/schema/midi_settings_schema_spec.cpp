@@ -15,20 +15,31 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "plugin/types/param.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
 #include "project/midi_settings.h"
+#include "project/param_address.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
 #include "support/printers/schema_report_printer.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

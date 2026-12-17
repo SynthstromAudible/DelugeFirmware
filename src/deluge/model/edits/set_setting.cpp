@@ -1,7 +1,11 @@
 #include "model/edits/set_setting.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/setting_projection.h"
-#include "model/song/song.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include <optional>
 
 namespace deluge::edits {
 

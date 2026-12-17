@@ -4,21 +4,34 @@
 /// @brief The fixtures and port-side predicates of the third menu tables: the ten roots, each with the context it is
 ///        opened over, and the facts the spec and the menu oracle freezer both need to decide what to ask.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "io/midi/learned_midi.h"
+#include "io/midi/midi_settings_app.h"
+#include "midi/device_id.h"
+#include "midi/endpoint.h"
+#include "project/midi_settings_store.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 
-#include "ui/shell/shell.h"
+#include "ui/shell/profile.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -27,6 +40,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/instrument/kit.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -40,6 +54,7 @@
 #include "support/spec_device.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -47,6 +62,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace deluge::ui::scenes::spec::tables3 {

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/pack.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/envelope/curve.h"
 #include "dsp/float/envelope/envelope.h"
@@ -29,6 +28,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 
 /// @file
 /// @brief EnvBank: envelopes stepped a block at a time, each lane of V its own Program. A stage's level comes from its

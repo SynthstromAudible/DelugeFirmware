@@ -1,12 +1,19 @@
 #include "project/arp_codec.h"
 
+#include "plugin/types/arp.h"
+#include "project/arp_record.h"
+#include "project/boxed.h"
 #include "project/hex_bytes.h"
 
 #include "plugin/types/sync.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>

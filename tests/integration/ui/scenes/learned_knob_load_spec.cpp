@@ -4,9 +4,9 @@
 ///        knob is in the table, still on its owner before the table takes it, or handed over by a preset change.
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
-#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/learn_mapping.h"
 #include "model/fx/chain_params.h"
@@ -21,13 +21,18 @@
 #include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
 
 #include "integration/scenarios/drivers/driver.h"
-#include "integration/scenarios/drivers/tree_load.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,9 +44,9 @@
 #include "support/printers/param_target_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "support/song_load.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

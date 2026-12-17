@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
 #include "plugin/plugin.h"
@@ -27,12 +28,15 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <variant>
 
 /// @file

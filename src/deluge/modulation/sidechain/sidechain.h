@@ -18,6 +18,7 @@
 #pragma once
 
 #include "effects/state.h"
+#include <cstdint>
 
 namespace deluge::modulation {
 

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "base/error.h"
 #include "instruments/classic/sound_state.h"
 #include "model/edits/edit.h"
 #include "project/instrument_slot.h"
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace deluge::edits {

@@ -19,14 +19,16 @@
 
 // fixed::fft's factor and twiddle tables at every size the firmware transforms, against the recorded tables.
 
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/twiddles.h"
 #include "real_fft_records.h"
 #include "real_fft_workloads.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

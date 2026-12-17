@@ -1,6 +1,9 @@
 #include "ui/views/grid/pad_image.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

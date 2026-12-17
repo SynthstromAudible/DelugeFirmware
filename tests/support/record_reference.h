@@ -19,6 +19,16 @@
 
 // CppSpec spells `context` as a macro; a spec that includes this after cppspec.hpp must still see the instrument's
 // headers as written.
+#include "effects/state.h"
+#include "instruments/classic/cables.h"
+#include "instruments/classic/composed_state.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include <cstddef>
+#include <ranges>
 #pragma push_macro("context")
 #undef context
 

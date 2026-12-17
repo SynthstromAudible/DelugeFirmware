@@ -1,4 +1,10 @@
+#include "music/western/spelling.h"
 #include "util/string.h"
+#include <bits/basic_string.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+
 #include <cppspec.hpp>
 
 extern "C" void putchar_(char c) {

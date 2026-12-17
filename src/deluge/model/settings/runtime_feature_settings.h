@@ -17,15 +17,12 @@
 
 #pragma once
 
-#include "gui/l10n/strings.h"
 #include "project/features.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"
 #include <array>
 #include <cstdint>
 #include <string>
-#include <string_view>
-#include <vector>
 
 // State declarations
 enum RuntimeFeatureStateToggle : uint32_t { Off = 0, On = 1 };

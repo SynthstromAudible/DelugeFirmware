@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/gather.h"
@@ -27,10 +28,12 @@
 
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
 #include <span>
+#include <type_traits>
 #include <variant>
 
 namespace deluge::dsp::fixed::sample_read {

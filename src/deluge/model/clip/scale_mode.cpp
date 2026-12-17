@@ -3,14 +3,19 @@
 
 #include "model/clip/scale_mode.h"
 
+#include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/scale_change_request.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "music/pitch.h"
-#include "util/notify.h"
+#include "project/clip_address.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::model {
 

@@ -23,7 +23,6 @@
 
 #include "time_stretcher_records.h"
 
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

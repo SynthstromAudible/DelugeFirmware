@@ -20,12 +20,15 @@
 #include "project/containers.h"
 #include "project/parts.h"
 #include "project/record_store.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <ranges>
+#include <tuple>
 #include <utility>
 
 namespace deluge::project {

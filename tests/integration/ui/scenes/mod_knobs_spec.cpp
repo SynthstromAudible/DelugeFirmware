@@ -29,25 +29,44 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/words.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/instrument_clip_root.h"
+#include "io/midi/learned_midi.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/arp_param_set.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "project/device_settings.h"
@@ -57,19 +76,19 @@
 #include "ui/controls/knob_math.h"
 
 #include "gui/ui/shell_host/knob_focus.h"
-#include "ui/scenes/bind/knob_assignment.h"
 
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "effects/plugin.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/params.h"
@@ -85,7 +104,6 @@
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
@@ -104,7 +122,6 @@
 
 #include "support/fake_host_rig.h"
 #include "support/global_guest_menu.h"
-#include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/printers/fx_chain_printer.h"
 #include "support/printers/knob_focus_printer.h"
@@ -115,24 +132,33 @@
 
 #include "support/plugin_param.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <etl/string.h>
 #include <format>
 #include <functional>
 #include <limits>
 #include <optional>
 #include <ostream>
+#include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "support/current_song.h"
 #include "support/menu_context.h"
+#include "ui/shell/service.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::effects::LpfMode;

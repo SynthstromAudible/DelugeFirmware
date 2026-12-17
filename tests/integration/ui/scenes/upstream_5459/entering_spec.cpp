@@ -6,19 +6,30 @@
 ///        ramp entered with a long press, the steps and what the grid, the rings and the screen show checked after
 ///        each.
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "upstream_5459/main_editor.h"
-#include "upstream_5459/playback.h"
-
-#include "cppspec.hpp"
+#include "instruments/classic/params.h"
+#include "model/song/song.h"
+#include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
+#include "playback/playback_handler.h"
+#include "plugin/types/param.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "support/automation_view_check.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <string>
 #include <vector>
 
+#include "upstream_5459/main_editor.h"
+#include "upstream_5459/playback.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

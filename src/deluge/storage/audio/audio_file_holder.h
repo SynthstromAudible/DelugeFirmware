@@ -17,11 +17,11 @@
 
 #pragma once
 
+#include <cstdint>
 #include <utility>
 
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_load_context.h"
-#include "util/c_string.h"
 
 class Sample;
 class AudioFile;

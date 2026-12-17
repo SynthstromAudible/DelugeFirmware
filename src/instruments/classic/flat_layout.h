@@ -17,14 +17,15 @@
 
 #pragma once
 
-#include "instruments/classic/codec.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
+#include "plugin/plugin.h"
+#include "serialization/value.h"
+#include "synth/sources/source_state.h"
 
+#include <cstdint>
 #include <expected>
-#include <optional>
-#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>

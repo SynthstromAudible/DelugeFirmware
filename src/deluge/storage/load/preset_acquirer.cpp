@@ -5,9 +5,9 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -20,12 +20,11 @@
 #include "project/instrument_slot.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
+#include "storage/preset_acquisition.h"
 #include "ui/controls/knob_focus.h"
 #include "util/functions.h"
 #include <cstdint>
-#include <expected>
 #include <optional>
-#include <string>
 #include <variant>
 
 namespace deluge::gui {

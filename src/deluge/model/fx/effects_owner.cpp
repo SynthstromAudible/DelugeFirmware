@@ -16,13 +16,18 @@
  */
 
 #include "model/fx/effects_owner.h"
+#include "definitions_cxx.hpp"
 #include "effects/plugin.h"
+#include "effects/state.h"
+#include "effects/words.h"
 #include "instruments/classic/state_access.h"
 #include "libdeluge/system.h" // AudioExcludedSection
 #include "model/fx/stutter_gesture.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
+#include "project/chain_writer.h"
+#include "project/fx_chain.h"
 #include "util/structural_edit_probe.h"
 
 #include <cstddef>

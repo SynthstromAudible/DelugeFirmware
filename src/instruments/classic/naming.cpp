@@ -22,9 +22,16 @@
 #include "instruments/classic/pages.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/set_layout.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::instruments::classic {
 

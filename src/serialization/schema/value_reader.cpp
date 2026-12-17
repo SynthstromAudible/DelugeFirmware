@@ -1,6 +1,10 @@
 #include "serialization/schema/value_reader.h"
+#include "serialization/schema/reader.h"
+#include "serialization/value.h"
 
-#include <charconv>
+#include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 

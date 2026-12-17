@@ -1,6 +1,10 @@
 #include "serialization/schema/plugin_node.h"
 
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::serialization::schema {
 

@@ -3,6 +3,7 @@
 // cable's sources with one.
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
@@ -14,22 +15,26 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
 #include "synth/matrix/descriptors.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "processing/players/player_commands.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
+#include "synth/modulation/patch_routing.h"
 
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

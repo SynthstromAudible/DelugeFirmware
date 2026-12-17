@@ -1,22 +1,34 @@
 #include "effects/settings.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
 #include "plugin/types/arp.h"
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/plugin_result_printer.h"
 #include "support/printers/value_printer.h"
 #include "support/record_state.h"
+#include "synth/sources/source_state.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::DisplayMappingKind;

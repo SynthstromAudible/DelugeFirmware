@@ -1,6 +1,8 @@
 #include "project/lane_write_scope.h"
 
 #include "project/node_state.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::project {
 

@@ -2,17 +2,31 @@
 
 #include "controls_test_plugins.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
 #include "project/clean_codec.h"
+#include "project/controller_mapping.h"
+#include "project/document.h"
+#include "project/instrument_slot.h"
 #include "project/main_keys.h"
+#include "project/preset_document.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 namespace {

@@ -11,6 +11,11 @@
 /// UI timers never fire in this harness, so a side drives what they would: the pattern read's, the instrument load's
 /// and the save job's runs after every step, and the long-press time once where a case holds a button.
 
+#include "board_layout.hpp"
+#include "gui/l10n/language.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "libdeluge/control_surface.h"
+#include "libdeluge/file_io.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -25,7 +30,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/lister.h"
@@ -34,7 +38,6 @@
 #include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
@@ -53,28 +56,36 @@
 #include "storage/save/document_jobs.h"
 #include "storage/save/save_job.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
-#include "unit/ui/gfx/support/pbm.h"
-
-#include "cppspec.hpp"
+#include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <functional>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -82,14 +93,15 @@
 #include <vector>
 
 #include "board_layout.hpp"
-#include "project/note_address.h"
 #include "serialization/value.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"
 #include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

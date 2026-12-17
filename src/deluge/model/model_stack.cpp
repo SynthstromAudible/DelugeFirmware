@@ -16,22 +16,26 @@
  */
 
 #include "model/model_stack.h"
+#include "base/panic.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
-#include "model/drum/non_audio_drum.h"
-#include "model/fx/master_channel.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/lane_owner.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
-#include <type_traits>
-#include <variant>
+#include <cstdint>
+#include <cstring>
 
 using namespace deluge::modulation::params;
 

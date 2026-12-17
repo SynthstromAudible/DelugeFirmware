@@ -26,7 +26,10 @@
 #include "project/clip_params.h"
 #include "project/clip_structure.h"
 #include "project/controller_mapping.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
 #include "project/drum_structure.h"
+#include "project/fx_chain.h"
 #include "project/groove.h"
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
@@ -34,11 +37,17 @@
 #include "project/output_structure.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/record_store.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
+#include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/transport.h"
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace deluge::project {
 

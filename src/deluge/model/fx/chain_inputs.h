@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include "dsp/fixed/curves/exp_curve.h"
+#include "effects/chain_core.h"
+#include "effects/delay.h"
+#include "effects/state.h"
 #include "processing/players/param_reads.h"
 
 #include "definitions_cxx.hpp"

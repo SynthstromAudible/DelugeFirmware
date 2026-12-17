@@ -2,6 +2,7 @@
 
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include <cstdint>
 
 namespace deluge::edits {
 

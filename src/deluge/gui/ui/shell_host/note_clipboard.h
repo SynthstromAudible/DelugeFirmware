@@ -10,11 +10,9 @@
 /// lane edits' host (`automation_edits()`).
 
 #include "base/error.h"
-#include "project/param_address.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 
 #include <cstdint>
-#include <optional>
 
 class Deserializer;
 class Serializer;

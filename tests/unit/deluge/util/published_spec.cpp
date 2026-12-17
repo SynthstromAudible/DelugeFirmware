@@ -1,7 +1,9 @@
 #include "util/published.h"
 
-#include "cppspec.hpp"
+#include <cstddef>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using deluge::util::Published;
 using deluge::util::SnapshotDomain;

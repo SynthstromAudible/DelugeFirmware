@@ -2,9 +2,10 @@
 #include "storage/existence_policy.h"
 #include "storage/startup_song_policy.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <string>
+
+#include "cppspec.hpp"
 
 using deluge::storage::kTemplatePaths;
 using deluge::storage::nextStartupPhase;

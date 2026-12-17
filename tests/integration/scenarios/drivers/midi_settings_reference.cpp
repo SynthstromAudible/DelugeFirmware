@@ -37,9 +37,16 @@
 #include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/device_settings.h"
 #include "project/midi_command_codec.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_projection.h"
+#include "project/midi_settings_store.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
 #include "serialization/parse_json.h"
@@ -53,11 +60,15 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace {

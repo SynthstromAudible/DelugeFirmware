@@ -2,27 +2,25 @@
 /// @brief Selecting a kit's drum, and applying the rows a kit's MIDI input posted.
 
 #include "gui/ui/shell_host/drum_selection.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
-#include "project/drum_type.h"
 #include "util/note_editor_open.h"
-#include "util/notify.h"
 #include "util/sound_menu_open.h"
 #include <optional>
 #include <string>

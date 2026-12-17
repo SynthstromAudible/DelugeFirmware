@@ -17,10 +17,12 @@
 #pragma once
 
 #include "base/function_ref.h"
-#include "definitions_cxx.hpp"
+#include "definitions.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
 
 #include <cstdint>
 

@@ -13,11 +13,13 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 #include <span>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

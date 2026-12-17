@@ -17,6 +17,9 @@
 
 // fixed::ExpoDecay: idle, triggered, on time, done; and against the FM drum's envelopes as MI computes them.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/envelope/expo_decay.h"
 
 #include "analog_drum_kernel_records.h"
@@ -25,17 +28,20 @@
 #include "dsp/fixed/tables/decay_small.h"
 #include "reference_mi_drums.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>
 #include <vector>
 
+#include "reference_mi_drums_tables.h"
+
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

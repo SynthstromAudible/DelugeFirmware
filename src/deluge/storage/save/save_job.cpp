@@ -5,6 +5,7 @@
 #include "storage/save/song_saver.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace deluge::gui::save {
 

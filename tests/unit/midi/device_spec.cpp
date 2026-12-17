@@ -18,16 +18,19 @@
 #include "midi/device.h"
 #include "midi/endpoint.h"
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace deluge::midi {
 /// A failed comparison prints its routes.

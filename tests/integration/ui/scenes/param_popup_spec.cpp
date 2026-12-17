@@ -26,12 +26,21 @@
 ///
 /// No `SongFixture` (unlike every other file in this directory): no code path here reads `currentSong`.
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "hid/display/display.h"
+#include "libdeluge/board.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "hid/display/oled.h"
@@ -45,19 +54,19 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "support/plugin_param.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -226,7 +235,6 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		while (deluge::base::notify::notices().pop(notice)) {
 		}
 	});
-
 
 	it("draws exactly what the real legacy OLED::displayNotification draws, at both panel geometries", _ {
 		// The legacy display draws the scene's own title and value: what is compared is the strip's pixels.
@@ -449,7 +457,6 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 		expect(std::string{scene.shown_value()}).to_equal("-25");
 		expect(scene.remaining_ms()).to_equal(2000u);
 	});
-
 
 	it("expires on its own after a quiet tick and removes itself with Action::Kind::Remove, never Pop", _ {
 		ParamPopupScene& scene = param_popup_scene();

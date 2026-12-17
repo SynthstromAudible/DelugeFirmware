@@ -17,14 +17,15 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/shaping/bit_depth.h"
 #include "dsp/fixed/shaping/sample_rate_reducer.h"
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 
 #include <array>
-#include <cstdint>
 #include <span>
 
 namespace deluge::effects {

@@ -4,12 +4,19 @@
 #include "plugin/effect.h"
 
 #include "effect_fixtures.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <span>
+#include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

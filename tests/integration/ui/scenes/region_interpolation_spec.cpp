@@ -6,13 +6,14 @@
 /// what the automation view leaves with its interpolation toggle on: a learned knob's region write steps, and the
 /// param editor's own range ramps.
 
+#include "definitions_cxx.hpp"
+#include "project/param_address.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
@@ -20,14 +21,11 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "project/interpolation.h"
-#include "project/owner_plugin.h"
 #include "project/param_node.h"
-#include "project/song.h"
 #include "ui/scenes/automation/value_scale.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -35,11 +33,16 @@
 #include <type_traits>
 #include <vector>
 
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/shell/profile.h"
+
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace am = deluge::ui::test::automation;

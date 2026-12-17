@@ -6,6 +6,7 @@
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/frame_context.h"
 

@@ -16,7 +16,13 @@
  */
 
 #include "mock_slicer_env.h"
+#include "base/error.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "model/edits/edit.h"
+#include "model/instrument/instrument.h"
+#include "model/lane_change.h"
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
@@ -35,19 +41,33 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/sample/sample.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
+#include "plugin/types/setting.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
 #include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_file.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <new>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace {
 

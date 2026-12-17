@@ -18,13 +18,13 @@
 #include "deluge_storage_sample_peaks.h"
 #include "test/peaks_test_support.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <vector>
+
+#include "cppspec.hpp"
 
 // The peak index driven through its C ABI from C++: the calls the app makes, the answers it reads.
 

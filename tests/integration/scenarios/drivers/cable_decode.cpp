@@ -23,14 +23,20 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
-#include "storage/value_tree_deserializer.h"
+#include "synth/modulation/cable.h"
 
+#include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {

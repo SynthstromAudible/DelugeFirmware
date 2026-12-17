@@ -1,12 +1,14 @@
+#include "project/midi_channels.h"
 #include "project/track_kind.h"
 
-#include <cppspec.hpp>
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

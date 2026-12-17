@@ -1,11 +1,18 @@
+#include "base/notify/notice_queue.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/text.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,7 +25,10 @@
 
 #include "support/printers/rgb_printer.h"
 #include "support/printers/scene_printer.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 using namespace deluge::ui::shell;
 using deluge::base::notify::Notice;
 using deluge::base::notify::NoticeQueue;

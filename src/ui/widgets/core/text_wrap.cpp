@@ -1,8 +1,11 @@
 #include "ui/widgets/core/text_wrap.h"
 
+#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::widgets::core {
 

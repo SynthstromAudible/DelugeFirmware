@@ -1,5 +1,7 @@
 #include "modulation/params/tick_interpolation.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 

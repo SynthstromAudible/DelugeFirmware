@@ -2,12 +2,23 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::ui::scenes::services {
 

@@ -45,12 +45,16 @@
  */
 
 #include "dsp/fixed/fft/real_fft.h"
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/radix.h"
+#include "dsp/fixed/fft/twiddles.h"
 
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::dsp::fixed::fft {
 

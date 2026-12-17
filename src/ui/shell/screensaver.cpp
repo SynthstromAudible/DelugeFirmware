@@ -1,4 +1,8 @@
 #include "ui/shell/screensaver.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::shell {
 

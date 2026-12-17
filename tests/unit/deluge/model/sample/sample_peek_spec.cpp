@@ -16,10 +16,12 @@
 #include "deluge_storage_sample_fill.h"
 #include "deluge_storage_sample_reader.h"
 
-#include "cppspec.hpp"
+#include "storage/audio/stream/chunk_residency.h"
 
 #include <cstdint>
 #include <cstdlib>
+
+#include "cppspec.hpp"
 
 namespace {
 

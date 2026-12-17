@@ -18,7 +18,10 @@
 #include "scenarios/support/scenario_report.h"
 
 #include <cstdarg>
+#include <cstddef>
+#include <cstdio>
 #include <ostream>
+#include <string>
 
 namespace deluge::scenarios {
 

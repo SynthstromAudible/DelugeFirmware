@@ -1,17 +1,23 @@
 #include "model/edits/paste_param_automation.h"
 
+#include "base/error.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
-#include "model/model_stack.h"
+#include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_selection.h"
-#include "model/project_bridge/param_stack.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
-#include "modulation/params/param.h"
-#include "project/param_edit.h"
+#include "project/param_address.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace deluge::edits {
 

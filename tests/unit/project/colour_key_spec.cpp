@@ -2,10 +2,14 @@
 // key, so the same seed gives the same colours however many other random draws came before.
 #include "project/colour_key.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <set>
 #include <vector>
 
+#include "project/topology/ids.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::ClipColourKey;

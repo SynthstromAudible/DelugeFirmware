@@ -17,10 +17,13 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/filter_set.h"
+#include "dsp/fixed/noise/cong.h"
 #include "effects/saturation.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/engine_set.h"
 #include "synth/engines/source_levels.h"
 #include "synth/matrix/evaluator.h"
@@ -29,17 +32,22 @@
 #include "synth/matrix/param_format.h"
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo.h"
+#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
+#include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/types/limits.h"
 #include "synth/types/midi_characteristic.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
+#include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
+#include <array>
 #include <bitset>
 #include <compare>
-#include <memory>
+#include <cstddef>
+#include <cstdint>
 #include <span>
 #include <utility>
 

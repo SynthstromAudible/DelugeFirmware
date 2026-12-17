@@ -1,4 +1,9 @@
 #include "music/pitch_class_set.h"
+#include "base/panic.h"
+#include "music/pitch.h"
+#include <bit>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::music {
 

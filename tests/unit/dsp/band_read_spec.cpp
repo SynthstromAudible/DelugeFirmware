@@ -18,13 +18,14 @@
 // The triangle bands' spectrum, and read_band from u32 phase: exact at whole indices, linear between, lane for lane.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/band_read.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <cmath>
-#include <cppspec.hpp>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 #include <span>
@@ -32,6 +33,7 @@
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

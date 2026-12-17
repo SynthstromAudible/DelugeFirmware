@@ -38,7 +38,7 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
 #include "raw_curves.h"
 #include "raw_frame.h"

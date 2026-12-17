@@ -3,6 +3,7 @@
 ///        implode starts from the image on the LEDs.
 
 #include "gui/ui/shell_host/clip_frames.h"
+#include "project/clip_address.h"
 
 namespace deluge::gui::shell_host {
 

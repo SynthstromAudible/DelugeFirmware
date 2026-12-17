@@ -19,13 +19,18 @@
 #include "model/output.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_walk.h"
+#include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
+#include "project/topology/ids.h"
 
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 
 namespace deluge::model {
 

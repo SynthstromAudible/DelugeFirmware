@@ -2,11 +2,10 @@
 // SDRAM). The scene specs are the host specs that link the app's own heaps.
 #include "memory/heaps.h"
 
-#include "cppspec.hpp"
-
 #include <cstddef>
 #include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 // clang-format off

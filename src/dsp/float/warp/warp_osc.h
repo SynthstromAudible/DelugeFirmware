@@ -18,6 +18,7 @@
 
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/filter/allpass_halfband.h"
 #include "dsp/float/math/blep.h"

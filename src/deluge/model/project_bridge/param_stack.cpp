@@ -17,9 +17,13 @@
 
 #include "model/project_bridge/param_stack.h"
 
+#include "definitions_cxx.hpp"
 #include "model/edits/cable_model.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "project/baselines.h"
 
@@ -50,10 +54,18 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/knob_focus.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <utility>
+#include <variant>
 
 namespace deluge::bridge {
 

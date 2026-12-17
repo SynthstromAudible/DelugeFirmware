@@ -19,6 +19,7 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 
 #include <array>
 #include <concepts>

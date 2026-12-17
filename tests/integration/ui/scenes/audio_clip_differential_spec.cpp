@@ -8,7 +8,13 @@
 /// (`support/differential/differential.h`). The input alphabet holds the arms the scene has ported, so a case that
 /// differs is a bug in the scene or a quirk the scene fixes on purpose, masked with its D-row.
 
-#include "support/audio_clip_rig.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "hid/led/pad_leds.h"
+#include "libdeluge/control_surface.h"
+#include "playback/playback_handler.h"
+#include "project/arrangement.h"
+#include "support/audio_clip_answers.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
@@ -16,12 +22,26 @@
 #include "hid/matrix/matrix_driver.h"
 #include "processing/engines/audio_engine.h"
 
-#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <format>
+#include <initializer_list>
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/profile.h"
+#include "ui/shell/input_lowering.h"
+#include "ui/widgets/core/input.h"
+
+#include "support/audio_clip_rig.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

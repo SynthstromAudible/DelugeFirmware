@@ -45,6 +45,17 @@ repos:
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
+      - id: includes
+        name: includes
+        description: >-
+          every staged C/C++ file, whole, includes exactly what it uses: misc-include-cleaner over the device and host
+          builds together; pragmas keep and export carry a reason, exports only in scripts/includes.toml's facades
+        entry: python3 scripts/check_includes.py
+        language: python
+        additional_dependencies: ["clang-tidy==23.1.4", "pyyaml==6.0.5"]
+        types_or: [c, c++]
+        files: ^(src|include|tests)/
+        require_serial: true
 
   # ---- ratchets: counts against a baseline that may only shrink --------------------------------------------------
   - repo: local

@@ -20,7 +20,11 @@
 ///        the view makes.
 
 #include "gui/views/keyboard_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -33,6 +37,8 @@
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "ui/views/grid/note_keyboard.h"
+#include <cstdint>
 
 namespace {
 

@@ -26,14 +26,24 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <numbers>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+
 #include "support/matchers/value_matchers.h"
+#include <cppspec.hpp>
 
 namespace {
 

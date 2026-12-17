@@ -25,6 +25,7 @@
 #include "processing/players/set_kind.h"
 #include "project/lane_view.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
 
 #include <atomic>
 #include <cstdint>

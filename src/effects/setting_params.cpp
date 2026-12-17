@@ -16,8 +16,16 @@
  */
 
 #include "effects/setting_params.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::effects {

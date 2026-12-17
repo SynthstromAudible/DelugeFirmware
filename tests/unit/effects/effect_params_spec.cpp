@@ -19,20 +19,23 @@
 // and mod FX inputs, the reverb sends, the delay working state, the stutter rate), each param's neutral written out:
 // param_table_check pins those literals to the instrument's neutral table.
 
+#include "dsp/fixed/curves/param_curve.h"
 #include "effects/bitcrush.h"
 #include "effects/compressor.h"
 #include "effects/delay.h"
 #include "effects/equalizer.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
+#include "effects/param_fragment.h"
 #include "effects/reverb.h"
 #include "effects/stutter.h"
 #include "raw_words.h"
 
 #include "raw_curves.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using namespace deluge::effects;

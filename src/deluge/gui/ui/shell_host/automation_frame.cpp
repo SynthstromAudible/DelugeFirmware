@@ -2,6 +2,7 @@
 /// @brief The automation view's transition frame: its pads in the clip's context, the clip's sidebar where the use
 ///        takes it, and the instrument clip's rows just off the screen (none for an audio clip).
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_frames.h"
 
 #include "board_layout.hpp"

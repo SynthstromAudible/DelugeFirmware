@@ -1,11 +1,12 @@
 #include "base/fixed_vector.h"
 #include "ui/shell/profile.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 

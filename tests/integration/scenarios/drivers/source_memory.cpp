@@ -38,6 +38,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
+#include "project/instrument_slot.h"
 #include "scenarios/drivers/driver.h"
 #include "serialization/value.h"
 #include "storage/audio/audio_file_holder.h"
@@ -47,6 +48,8 @@
 #include "support/sound_fixtures.h"
 
 #include <cstdio>
+#include <optional>
+#include <utility>
 
 namespace {
 

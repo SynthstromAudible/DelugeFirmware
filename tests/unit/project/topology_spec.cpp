@@ -1,4 +1,10 @@
+#include "project/parts.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 

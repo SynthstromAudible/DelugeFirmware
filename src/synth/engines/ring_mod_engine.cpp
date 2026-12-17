@@ -17,15 +17,27 @@
 
 #include "synth/engines/ring_mod_engine.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/types.h" // std::span<dsp::Q<31>>
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h" // make_block_controls
+#include "synth/engines/dual_source_engine.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/source.h" // add_panned
 #include "synth/sources/source_slot.h"
+#include "synth/sources/supersaw/supersaw_source.h"
+#include "synth/sources/va/virtual_analog_source.h"
+#include "synth/sources/wavetable/wavetable_source.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/voice/block_values.h"
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <type_traits>
-#include <utility>
+#include <variant>
 
 using namespace deluge;
 

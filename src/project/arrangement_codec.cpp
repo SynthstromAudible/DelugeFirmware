@@ -17,14 +17,22 @@
 
 #include "project/arrangement_codec.h"
 
+#include "project/arrangement.h"
+#include "project/codec.h"
 #include "project/main_keys.h"
 #include "project/mapping_codec.h"
 
+#include "project/mapping_table.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
+#include <cstdint>
 #include <cstdio>
+#include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace deluge::project {
 

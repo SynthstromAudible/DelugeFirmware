@@ -1,10 +1,18 @@
 #include "model/edits/expression_set.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
+#include "project/param_address.h"
+#include <expected>
+#include <optional>
 
 namespace deluge::edits {
 

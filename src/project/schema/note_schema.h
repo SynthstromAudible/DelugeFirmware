@@ -6,11 +6,15 @@
 
 #include "music/anchor_marker.h"
 #include "project/doc_note.h"
-#include "project/iterance.h"
 #include "project/note_probability.h"
-#include "project/schema/row_fields.h"
 #include "project/timeline_limits.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
 #include <algorithm>
 #include <array>
@@ -21,6 +25,8 @@
 #include <utility>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 
 /// A note's fill condition, by FillMode.
 inline constexpr std::array<std::string_view, 3> kFillWords{"off", "notFill", "fill"};

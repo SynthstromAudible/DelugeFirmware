@@ -16,29 +16,12 @@
  */
 
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
-#include "memory/general_memory_allocator.h"
-#include "model/clip/instrument_clip.h"
-#include "model/drum/gate_drum.h"
-#include "model/drum/midi_drum.h"
-#include "model/instrument/cv_instrument.h"
-#include "model/instrument/kit.h"
-#include "model/instrument/midi_instrument.h"
-#include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
-#include "modulation/midi/midi_param_collection.h"
-#include "processing/engines/audio_engine.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 #include "serialization/json_escape.h"
-#include "serialization/release_version.h"
 #include "serialization/value.h"
-#include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
-#include "util/try.h"
+#include "util/c_string.h"
+#include <cstdint>
 #include <string.h>
 #include <string>
 

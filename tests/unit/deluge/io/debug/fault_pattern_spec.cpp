@@ -1,13 +1,16 @@
+#include "base/panic.h"
 #include "io/debug/fault_pattern.h"
 #include "libdeluge/build_identity.h"
 #include "libdeluge/fault.h"
 
-#include "cppspec.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
 
 // The board side of libdeluge/fault.h, recording what the renderer sends to the pad driver. Code is
 // [kCodeStart, kCodeEnd) and [kAltCodeStart, kAltCodeEnd); the stack is whichever array a spec walks.

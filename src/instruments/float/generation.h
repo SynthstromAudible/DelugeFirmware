@@ -17,15 +17,25 @@
 
 #pragma once
 
+#include "dsp/core/pack_f32.h"
 #include "dsp/float/envelope/block_envelope.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/osc/u32_pack.h"
 #include "effects/slot_chain.h"
+#include "effects/slot_state.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
 #include "instruments/float/state.h"
+#include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/evaluator.h"
 #include "synth/matrix_float/lfo.h"
+#include "synth/matrix_float/program.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
 #include <algorithm>
@@ -33,16 +43,20 @@
 #include <atomic>
 #include <bit>
 #include <charconv>
+#include <clap/host.h>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
 #include <memory>
-#include <new>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <system_error>
+#include <tuple>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 /// @file

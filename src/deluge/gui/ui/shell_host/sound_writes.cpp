@@ -1,10 +1,15 @@
-#include "gui/ui/shell_host/sound_writes.h"
-#include "gui/ui/shell_host/ports.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "base/error.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
+#include "gui/ui/shell_host/ports.h"
+#include "gui/ui/shell_host/sound_writes.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "io/midi/device_registry.h"
+#include "midi/device_id.h"
 #include "model/edits/attach_recorded_sample.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_engine_setting.h"
@@ -20,9 +25,10 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/instrument_slot.h"
 #include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
-#include "storage/browse/dx_cartridge_bank.h"
+#include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
 #include "base/error.h"
@@ -30,14 +36,11 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
 #include "midi/device_id.h"
-#include "project/drum_type.h"
 #include "project/instrument_slot.h"
+#include "storage/browse/dx_cartridge_bank.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
-#include "ui/scenes/bind/target.h"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

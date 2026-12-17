@@ -15,11 +15,16 @@
 //
 // Exit: 0 = edit persisted; 1 = load error; 2 = usage/IO; 3 = edit not applied / not persisted.
 
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/pitch/fine_tune.h"
+#include "effects/words.h"
+#include "instruments/classic/composed_state.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -27,7 +32,9 @@
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -38,14 +45,24 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "modulation/sync.h"
+#include "plugin/types/param.h"
+#include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
 #include "project/codec.h"
+#include "project/groove.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 #include "support/record_state.h"
@@ -70,11 +87,14 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
+#include "synth/voice/sound_config.h"
 #include <cctype>
 #include <optional>
 #include <regex>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

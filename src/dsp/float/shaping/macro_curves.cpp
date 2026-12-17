@@ -18,11 +18,13 @@
 #include "dsp/float/shaping/macro_curves.h"
 
 #include "board_config.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 

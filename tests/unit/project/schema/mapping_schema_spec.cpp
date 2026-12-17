@@ -1,20 +1,30 @@
+#include "plugin/types/param.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "project/schema/mapping_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/report.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <array>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

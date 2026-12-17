@@ -1,5 +1,11 @@
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/plugin_result_printer.h"
+
+#include <cstdint>
+#include <expected>
 
 #include <cppspec.hpp>
 

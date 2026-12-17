@@ -21,10 +21,12 @@
 #include "project/doc_note_row.h"
 #include "project/launch_style.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
 #include <algorithm>
 #include <cstdint>
 #include <list>
+#include <optional>
 #include <string>
 
 namespace deluge::project {

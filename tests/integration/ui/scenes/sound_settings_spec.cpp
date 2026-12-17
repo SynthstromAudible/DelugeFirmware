@@ -4,12 +4,12 @@
 
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
+#include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "instruments/classic/settings.h"
 #include "model/edits/setting_edit.h"
@@ -20,17 +20,23 @@
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

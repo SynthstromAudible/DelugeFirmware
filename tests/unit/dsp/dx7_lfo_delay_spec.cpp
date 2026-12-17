@@ -4,13 +4,14 @@
 #include "dsp/core/control.h"
 #include "dsp/fixed/dx7/lfo_delay.h"
 #include "dx7_workloads.h"
+#include "instruments/classic/dx7_init_voice.h"
 #include "reference_dx7.h"
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

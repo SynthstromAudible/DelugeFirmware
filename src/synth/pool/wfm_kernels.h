@@ -23,8 +23,8 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 
-#include <bit>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 

@@ -22,9 +22,11 @@
 /// it.
 
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "plugin/types/set_layout.h"
 
 #include <array>
+#include <string_view>
 
 namespace deluge::instruments::classic {
 

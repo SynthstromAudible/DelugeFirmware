@@ -83,13 +83,17 @@
 ///       `nodes/sound_actions.h`'s existing node, reused here unchanged: its note-row arm
 ///       (`bindings.cpp`'s `read_sequence_direction`) reads the selected row through the same port.
 
+#include "gui/l10n/strings.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/sound_actions.h" // &sequence_direction, note_row_editor_root's first child
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string_view>
 #include <utility>
 
 namespace deluge::ui::scenes::menu::nodes {

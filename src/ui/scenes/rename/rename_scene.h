@@ -21,16 +21,19 @@
 /// allocates: the edited name lives in a fixed buffer on the scene.
 
 #include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/rename.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text_edit.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

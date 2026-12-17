@@ -1,4 +1,11 @@
 #include "model/edits/arp_setting_for.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "io/debug/log.h"
+#include "model/song/song.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 
 #include "model/clip/instrument_clip.h"
@@ -9,7 +16,13 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/clip_iterators.h"
 #include "modulation/arpeggiator.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 namespace deluge::edits {

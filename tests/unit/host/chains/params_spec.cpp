@@ -1,12 +1,17 @@
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <string>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::host::chains;
 using deluge::plugin::ParamId;

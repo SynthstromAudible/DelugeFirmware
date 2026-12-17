@@ -35,9 +35,8 @@
 
 #include "definitions_cxx.hpp" // kSampleRate
 #include "dsp/core/kernel.h"   // EmptyBlock
-#include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
+#include "dsp/fixed/dynamics/compressor_kernel.h"
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h" // CompressorKnobs, RmsFeedbackCompressor::View
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"

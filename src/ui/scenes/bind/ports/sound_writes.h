@@ -5,6 +5,7 @@
 ///        transpose.
 
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "midi/device_id.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"

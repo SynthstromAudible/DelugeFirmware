@@ -1,4 +1,6 @@
 #include "model/edits/param_address_for.h"
+#include "definitions.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
@@ -20,8 +22,16 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace deluge::edits {
 

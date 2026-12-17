@@ -3,10 +3,10 @@
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::fixed::FineTune;
 using deluge::test::oracle::PhaseIncrementFineTuner;

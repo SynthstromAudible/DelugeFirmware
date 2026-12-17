@@ -16,8 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/filter/svf.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/bank_shapes.h"

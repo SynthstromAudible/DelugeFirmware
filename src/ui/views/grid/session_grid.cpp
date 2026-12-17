@@ -1,6 +1,12 @@
 #include "ui/views/grid/session_grid.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/grid_cell.h"
+#include "ui/widgets/grid/mode_column.h"
+#include "ui/widgets/grid/section_pad.h"
+#include <cstdint>
+#include <variant>
 
 namespace deluge::ui::views::grid {
 

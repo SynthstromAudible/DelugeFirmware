@@ -3,19 +3,23 @@
 ///        from the song and the transport as legacy's session view reads them.
 
 #include "gui/ui/shell_host/session_facts.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "playback/mode/playback_mode.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/global_controls.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/sample/sample.h"
@@ -30,12 +34,12 @@
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 
+#include <cstdint>
 #include <etl/string.h>
 
 #include "board_layout.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "project/sequence_direction.h"
 #include "project/track_kind.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -43,8 +47,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
-#include <ranges>
-#include <span>
 #include <string>
 #include <vector>
 

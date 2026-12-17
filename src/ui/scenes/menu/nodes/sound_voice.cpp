@@ -21,12 +21,10 @@
 
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
-#include "ui/scenes/l10n_bridge.h"
-#include "ui/scenes/menu/bindings.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "instruments/classic/words.h"
-#include "serialization/value.h"
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

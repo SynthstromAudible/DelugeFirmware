@@ -1,9 +1,14 @@
 #include "ui/widgets/oled/text_edit.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::widgets::oled {
 

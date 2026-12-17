@@ -4,6 +4,7 @@
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
 #include "music/western/letter_mapping.h"
+#include "music/western/spelling.h"
 
 #include <array>
 #include <cstdint>

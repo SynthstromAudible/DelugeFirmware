@@ -25,12 +25,20 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "board_layout.hpp"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "io/midi/midi_settings_app.h"
+#include "memory/heaps.h"
 #include "model/project_bridge/param_held.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "session_clips.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -51,11 +59,9 @@
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
-#include "libdeluge/control_surface.h"
+#include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
-#include "memory/fast_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -96,6 +102,9 @@
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 
+#include "synth/modulation/cable.h"
+#include "synth/voice/sound_config.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/notice_queue.h"
@@ -114,22 +123,18 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/misc.h"
+#include "util/shell_slice_out.h"
 
-#include "base/error.h"
 #include "board_layout.hpp"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "memory/heaps.h"
-#include "plugin/types/interpolation_mode.h"
-#include "plugin/types/param_kind.h"
+#include "model/instrument/sound_target.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
-#include "project/drum_type.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/sample_repeat_mode.h"
 #include "util/misc.h"
 #include <cstdint>
 #include <cstdio>

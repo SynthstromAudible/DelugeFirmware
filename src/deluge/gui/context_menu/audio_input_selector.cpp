@@ -16,14 +16,21 @@
  */
 
 #include "gui/context_menu/audio_input_selector.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/context_menu/context_menu.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/display/oled.h"
 #include "model/edits/audio_input_for.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 extern AudioInputChannel defaultAudioOutputInputChannel;
 

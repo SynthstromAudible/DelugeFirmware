@@ -17,11 +17,16 @@
 
 #include "ui/gfx/oled/canvas.h"
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/fonts/fonts.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #include <utility>
 
 using deluge::ui::gfx::oled::Canvas;

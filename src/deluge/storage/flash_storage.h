@@ -21,9 +21,7 @@
 #include "libdeluge/usb.h"
 #include "music/scales.h"
 #include "ui/widgets/core/encoder_acceleration.h"
-#include <bitset>
 #include <cstdint>
-#include <span>
 
 #define PREVIEW_OFF 0
 #define PREVIEW_ONLY_WHILE_NOT_PLAYING 1

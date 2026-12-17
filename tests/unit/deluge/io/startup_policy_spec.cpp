@@ -2,9 +2,9 @@
 #include "io/file.hpp"
 #include "storage/existence_policy.h"
 
-#include "cppspec.hpp"
-
 #include <expected>
+
+#include "cppspec.hpp"
 
 using deluge::storage::startup_action;
 using deluge::storage::StartupPresence;

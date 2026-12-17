@@ -1,4 +1,8 @@
 #include "base/notify/dirty_set.h"
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 
 namespace deluge::base::notify {
 

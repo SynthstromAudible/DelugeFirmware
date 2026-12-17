@@ -25,13 +25,15 @@
 // The stutter mirror below follows Stutterer::processStutter (src/deluge/model/fx/stutterer.cpp) call for call; a
 // change to that function's use of its tape is a change to this mirror.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_tape.h"
 
 #include "raw_frame.h"
 #include "raw_words.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <ios>
 #include <limits>
 #include <ostream>
 #include <span>
@@ -40,6 +42,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;

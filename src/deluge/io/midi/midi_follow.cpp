@@ -16,9 +16,12 @@
  */
 
 #include "io/midi/midi_follow.h"
+#include "arp/params.h"
 #include "base/notify/dirty_set.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
@@ -26,10 +29,9 @@
 #include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
-#include "io/file.hpp"
 #include "io/midi/follow_host.h"
 #include "io/midi/midi_bindings.h"
-#include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -41,32 +43,41 @@
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
-#include "modulation/params/param_set.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
+#include "plugin/types/plugin_id.h"
 #include "processing/engines/audio_engine.h"
 #include "project/edit_keep_alive.h"
+#include "project/midi_settings.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_notices.h"
-#include "storage/byte_channel.h"
-#include "storage/existence_policy.h"
-#include "storage/flash_storage.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/follow.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
-#include "util/c_string.h"
-#include "util/etl_string.h"
+#include "util/misc.h"
 #include "util/notify.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <cstdlib>
+#include <etl/string.h>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 using namespace deluge;

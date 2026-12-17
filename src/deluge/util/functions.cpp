@@ -16,23 +16,32 @@
  */
 
 #include "util/functions.h"
+#include "base/string_format.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "dsp/fixed/curves/instant_tan.h"
+#include "effects/words.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/display.h"
+#include "instruments/classic/words.h"
 #include "libdeluge/clock.h"
-#include "modulation/arpeggiator.h"
+#include "libdeluge/types.h"
+#include "modulation/params/param.h"
 #include "music/note_length.h"
+#include "music/western/spelling.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound.h"
-#include "storage/flash_storage.h"
-#include "ui/gfx/grid/rgb.h"
+#include "project/midi_channels.h"
+#include "project/track_kind.h"
 #include "util/lookuptables/lookuptables.h"
-#include "util/name_compare.h"
-#include <cmath>
+#include "util/synth_noise.h"
 #include <cstdint>
+#include <cstring>
+#include <etl/string.h>
+#include <optional>
 #include <string.h>
+#include <string_view>
+#include <strings.h>
 
 namespace params = deluge::modulation::params;
 using namespace deluge;

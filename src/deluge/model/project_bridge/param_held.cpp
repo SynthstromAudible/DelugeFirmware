@@ -16,6 +16,8 @@
  */
 
 #include "model/project_bridge/param_held.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/controls_bridge.h"
 
 #include "model/clip/clip.h"
@@ -25,17 +27,21 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
-#include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_output.h"
+#include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "util/exceptions.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <list>
 #include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::bridge {
 

@@ -16,6 +16,17 @@
  */
 
 #include "model/project_bridge/mapping_bridge.h"
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "io/midi/mapping_index_stale.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/knob_carrier.h"
+#include "model/lane_owner.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 
 #include "io/midi/mapping_index.h"
@@ -29,19 +40,24 @@
 #include "model/project_bridge/midi_command.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
-#include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
-#include "project/arrangement.h"
 #include "project/mapping_codec.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <type_traits>
+#include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::bridge {
 

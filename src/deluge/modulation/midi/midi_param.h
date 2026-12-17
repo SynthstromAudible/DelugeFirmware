@@ -18,6 +18,8 @@
 #pragma once
 
 #include "modulation/automation/auto_param.h"
+#include "project/param_automation.h"
+#include <cstdint>
 
 class MIDIParam {
 public:

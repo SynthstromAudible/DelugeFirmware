@@ -11,8 +11,21 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
 ///       `menu_scene_spec.cpp` runs under.
 
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/language.h"
+#include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
+#include "hid/led/indicator_leds.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
 #include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
@@ -25,17 +38,29 @@
 #include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "support/session_rig.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/oled/rename.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
@@ -58,10 +83,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 
 #include <algorithm>
 #include <array>
@@ -74,23 +95,29 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/fixed_vector.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 #include <span>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

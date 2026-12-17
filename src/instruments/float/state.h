@@ -18,7 +18,7 @@
 #pragma once
 
 #include "effects/slot_state.h"
-#include "plugin/types/param.h"
+#include "plugin/types/mod_space.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/envelope.h"

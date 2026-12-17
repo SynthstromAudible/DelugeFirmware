@@ -19,13 +19,15 @@
 // their documentation says so.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

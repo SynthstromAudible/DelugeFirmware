@@ -17,6 +17,8 @@
 
 #include "io/midi/mapping_index.h"
 
+#include "definitions_cxx.hpp"
+#include "io/midi/mapping_index_stale.h"
 #include "libdeluge/system.h"
 
 #include "model/clip/clip.h"
@@ -26,12 +28,23 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/topology/topology.h"
+#include "ui/controls/takeover.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <optional>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace deluge::midi {
 

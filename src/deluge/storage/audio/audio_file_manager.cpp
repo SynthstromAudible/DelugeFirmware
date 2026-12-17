@@ -16,27 +16,39 @@
  */
 
 #include "storage/audio/audio_file_manager.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "dsp/float/wavetable/table.h"
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/stream/sample_stream.h"
+#include "util/audio_format_helpers.h"
+#include "util/exceptions.h"
+#include "util/functions.h"
+#include "util/misc.h"
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #include "runtime/app_loop.h"
 #endif
 #include "definitions_cxx.hpp"
-#include "extern.h"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/debug/log.h"
 #include "io/file.hpp"
-#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_settings_app.h"
-#include "io/stream.hpp"
 #include "libdeluge/audio_load.h" // the async loader's request/collect pair
 #include "libdeluge/block_device.h"
 #include "libdeluge/card.h" // deluge_card_flush
 #include "libdeluge/file_directory.h"
 #include "libdeluge/file_io.h" // deluge_efatfs_cluster_size
-#include "libdeluge/stream_io.h"
-#include "libdeluge/system.h" // deluge_in_interrupt
+#include "libdeluge/system.h"  // deluge_in_interrupt
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
@@ -52,8 +64,6 @@
 #include "libdeluge/storage_busy.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_reader_bridge.h"
-#include "model/song/song.h"
-#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_load_abi.h" // deluge::storage::errorFromAbiByte
 #include "storage/audio/file_byte_source.h"

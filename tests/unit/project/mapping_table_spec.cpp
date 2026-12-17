@@ -20,17 +20,29 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_codec.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "project/song.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_target_printer.h"
 #include "support/printers/value_printer.h"
 
-#include <cppspec.hpp>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

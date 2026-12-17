@@ -18,14 +18,20 @@
 #include "project/param_edit.h"
 #include "project/edit_guard.h"
 #include "project/lane_records.h"
+#include "project/lane_view.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <expected>
 #include <limits>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace deluge::project {
 

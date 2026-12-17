@@ -6,9 +6,14 @@
 ///        the edits record each call as a line and answer their refusals from public fields.
 
 #include "project/clip_address.h"
+#include "project/interpolation.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
 #include <array>

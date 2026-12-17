@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "io/file.hpp"
 #include "model/instrument/sound_target.h"
 #include "model/sample/pitch_scan.h"

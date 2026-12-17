@@ -70,13 +70,16 @@
 ///          is unreachable (`input_transparent()` is true) and nothing here blocks on the card.
 
 #include "gui/l10n/param_names.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "project/owner_plugin.h"
 
 #include "effects/state.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/widgets/oled/frame.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

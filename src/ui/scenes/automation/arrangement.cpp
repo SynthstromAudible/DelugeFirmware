@@ -2,16 +2,24 @@
 /// @brief The arrangement context's own parts: the tracks' sidebar (each row's status pad and audition pad, the
 ///        arranger's), and its frame, the screen following the play cursor.
 
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/automation/automation_scene.h"
 
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
-#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 

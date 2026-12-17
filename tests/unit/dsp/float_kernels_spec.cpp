@@ -19,9 +19,13 @@
 // Linked runs each lane exactly as Mono does.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/frame.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/filter/one_pole.h"
 #include "dsp/float/filter/dc_blocker.h"
 #include "dsp/float/filter/one_pole.h"
@@ -34,15 +38,17 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
 #include <random>
+#include <span>
 #include <tuple>
 #include <type_traits>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

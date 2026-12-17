@@ -1,7 +1,10 @@
 #include "storage/audio/stream/stitch.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/convert.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <span>
 #include <utility>
 
 namespace deluge::audio::stream {

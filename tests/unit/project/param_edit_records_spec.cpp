@@ -2,12 +2,14 @@
 // it gives back the lane node for node (pos, offset, interpolation), its clip offset and its node-state id; redoing it
 // gives back the edited lane the same way, reading nothing but the record.
 #include "project/lane_records.h"
+#include "project/node_state.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
 #include "model_hooks_for_tests.h"
+#include "project/param_layers.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -17,7 +19,10 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

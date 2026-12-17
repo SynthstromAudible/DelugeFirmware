@@ -3,7 +3,11 @@
 
 #include "ui/scenes/menu/nodes/detail.h"
 
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
+#include "ui/shell/profile.h"
+#include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -1,6 +1,8 @@
+#include "project/clip_values.h"
 #include "project/schema/values_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/report.h"
 #include "serialization/write_json.h"
 #include "support/printers/clip_values_printer.h"
 #include "support/printers/optional_printer.h"
@@ -9,12 +11,14 @@
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
+#include <optional>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

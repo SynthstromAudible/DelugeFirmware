@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's MidiDevices, built in `shell_host/midi_devices.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class MidiDevices;
 } // namespace deluge::ui::scenes::bind

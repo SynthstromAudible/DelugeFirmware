@@ -15,15 +15,19 @@
 // wrote -- i.e. the JSON read path is faithful to the JSON write path. Exit: 0 = settled JSON round
 // trip; 1 = load error; 2 = usage/IO; 3 = JSON fixed-point mismatch.
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
 #include "model/output.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/parse_json.h"
+#include "storage/document_format.h"
 #include "storage/parse_json.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
 #include "serialization/write_json.h"

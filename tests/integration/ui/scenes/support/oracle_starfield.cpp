@@ -28,6 +28,8 @@
 
 #include "oracle_starfield.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 namespace screensaver_oracle {
 

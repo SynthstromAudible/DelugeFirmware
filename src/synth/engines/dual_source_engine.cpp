@@ -16,17 +16,27 @@
  */
 
 #include "synth/engines/dual_source_engine.h"
-#include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/phasor.h"
 #include "dsp/fixed/vca/pan.h"
 #include "synth/engines/block_controls.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/sources/interpolation_buffer_size.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
+#include "synth/types/limits.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/unison_part.h"
+#include "synth/voice/voice_inputs.h"
 #include <algorithm>
+#include <array>
 #include <cassert>
+#include <cstdint>
 #include <optional>
-#include <utility>
+#include <span>
 
 namespace deluge::synth {
 

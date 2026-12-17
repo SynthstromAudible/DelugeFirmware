@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
 #include "dsp/fixed/delay/delay_tape.h"
@@ -40,6 +41,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <ios>
 #include <limits>
 #include <optional>
 #include <ostream>

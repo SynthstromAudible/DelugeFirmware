@@ -1,6 +1,12 @@
 #include "ui/views/grid/track_sidebar.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/section_pad.h"
+#include "ui/widgets/grid/sidebar.h"
+#include <cstdint>
+#include <variant>
 
 namespace deluge::ui::views::grid {
 

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/sample.h"
 
 #include <algorithm>
 #include <cstdint>

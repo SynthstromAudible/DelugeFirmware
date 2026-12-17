@@ -3,6 +3,7 @@
 #include "ui/widgets/core/repaint_gate.h"
 
 #include <cstdint>
+#include <span>
 
 namespace deluge::ui::widgets::core {
 

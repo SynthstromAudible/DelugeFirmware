@@ -2,9 +2,9 @@
 // nothing but its private state, so that when note rows become model records only its insides change.
 #include "model/edits/scale_snapshot.h"
 
-#include "cppspec.hpp"
-
 #include <type_traits>
+
+#include "cppspec.hpp"
 
 using deluge::edits::ScaleSnapshot;
 

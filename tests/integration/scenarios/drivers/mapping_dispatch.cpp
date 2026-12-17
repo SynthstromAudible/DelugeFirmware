@@ -66,13 +66,18 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
+#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "midi/endpoint.h"
 #include "midi/message.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
@@ -93,16 +98,19 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
-#include "project/arrangement.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
@@ -110,10 +118,12 @@
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 #include "support/midi_live_group.h"
+#include "synth/modulation/cable.h"
 #include "util/output_trace.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 #include <map>
@@ -121,6 +131,8 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 using deluge::midi::Message;

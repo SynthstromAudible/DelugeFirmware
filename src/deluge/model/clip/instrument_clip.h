@@ -18,22 +18,28 @@
 #pragma once
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
+#include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
 #include "music/accidentals.h"
 #include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scale_change.h"
+#include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
-#include <atomic>
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include <string>
 
 struct DetachedRow;

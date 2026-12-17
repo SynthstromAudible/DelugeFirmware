@@ -2,9 +2,11 @@
 /// @brief `MenuScene`'s AFFECT ENTIRE: the hold mode the host enters on a kit row's item that uses it
 ///        (`SoundEditor::buttonAction`'s AFFECT_ENTIRE arm), its fast LED blink, and the whole-kit writes it allows.
 
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
 #include "model/instrument/kit.h"
+#include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -12,9 +14,15 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -22,10 +30,10 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
-
 #include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

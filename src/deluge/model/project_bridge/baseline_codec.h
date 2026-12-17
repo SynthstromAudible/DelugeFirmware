@@ -23,9 +23,11 @@
 /// `presetMidiValues` keyed `p<cc>`. A baseline of 0 (a route's: amount 0, bipolar) is left out: one a file does not
 /// hold reads as that.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "project/baseline_names.h"
 #include "project/baselines.h"
+#include "project/containers.h"
+#include "project/param_address.h"
 
 #include <cstdint>
 #include <map>

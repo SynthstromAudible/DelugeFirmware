@@ -45,18 +45,43 @@
 /// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
 
 #include "gui/ui/menu_view_of.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/midi_settings_app.h"
+#include "libdeluge/control_surface.h"
+#include "midi/device_id.h"
+#include "midi/endpoint.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
+#include "midi/protocol/mpe_zones.h"
+#include "model/edits/edit.h"
+#include "model/model_stack.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "definitions_cxx.hpp"
@@ -66,9 +91,7 @@
 #include "gui/ui/shell_host/learn_sink.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -103,17 +126,17 @@
 #include "support/printers/mapping_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
-#include "base/error.h"
 #include "midi/device_id.h"
 #include "model/edits/edit.h"
 #include "plugin/types/param.h"
@@ -122,14 +145,14 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
+#include "ui/widgets/core/led_frame.h"
+#include "util/misc.h"
+
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -139,6 +162,9 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

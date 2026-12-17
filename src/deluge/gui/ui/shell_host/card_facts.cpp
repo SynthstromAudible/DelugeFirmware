@@ -1,3 +1,4 @@
+#include "ui/scenes/bind/ports/card_facts.h"
 #include "gui/ui/shell_host/card_facts.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "model/sample/last_file_path_loaded.h"

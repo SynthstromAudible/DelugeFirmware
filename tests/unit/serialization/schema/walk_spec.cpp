@@ -1,23 +1,33 @@
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 #include "serialization/schema/lookup.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 #include "test_schemas.h"
 
-#include <cppspec.hpp>
-
+#include <algorithm>
 #include <array>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+
+#include <array>
 #include <new>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 /// Every plain allocation in this binary, counted.

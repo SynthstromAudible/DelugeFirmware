@@ -7,13 +7,19 @@
 // Prints `HOST-EFFECTS OK=<n> FAIL=<n>` and each failure as `HOST-EFFECTS-FAIL <song> <owner> <path> <value>: <why>`.
 // Exit: 0 every check holds; 1 the file does not load; 2 usage/IO; 3 a check fails.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "effects/mod_fx.h"
 #include "effects/plugin.h"
 #include "effects/settings.h"
+#include "effects/words.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_effect_setting.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/master_channel.h"
 #include "model/instrument/kit.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/output.h"
@@ -25,23 +31,27 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
+#include "plugin/types/setting.h"
 #include "processing/audio_output.h"
 #include "project/fx_chain.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/tree.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 
-#include "model/mod_controllable/filters/filter_config.h"
 #include "support/current_song.h"
-#include <charconv>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
+#include <optional>
+#include <ratio>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 using deluge::effects::LpfMode;

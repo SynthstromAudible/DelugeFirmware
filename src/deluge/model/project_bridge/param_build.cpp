@@ -19,6 +19,10 @@
 #include "model/project_bridge/param_store_handle.h"
 
 #include "arp/params.h"
+#include "base/error.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -29,9 +33,11 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -39,8 +45,19 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/edit_guard.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "synth/modulation/cable.h"
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::bridge {
 

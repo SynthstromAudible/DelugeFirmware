@@ -17,14 +17,24 @@
 
 #include "storage/wave_table/float_table.h"
 
+#include "base/error.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
-#include "dsp/float/fft/twiddles.h"
+#include "dsp/float/fft/complex.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/build_transforms.h"
+#include "dsp/float/wavetable/table.h"
+#include "dsp/float/wavetable/table_builder.h"
+#include "storage/wave_table/float_table_cache.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
-#include <climits>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <expected>
+#include <span>
 
 namespace deluge::storage {
 

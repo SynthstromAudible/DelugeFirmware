@@ -16,14 +16,14 @@
  */
 
 #include "storage/browse/sample_claim.h"
+#include "base/error.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "storage/browse/folder_import.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
@@ -36,6 +36,7 @@
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/sample/pitch_scan.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -44,9 +45,13 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
-#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/notify.h"
@@ -56,12 +61,11 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include <cstdint>
 #include <cstring>
 #include <iterator>
 #include <optional>
+#include <string.h>
 #include <string>
 #include <utility>
 

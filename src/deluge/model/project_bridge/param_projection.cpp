@@ -16,12 +16,14 @@
  */
 
 #include "model/project_bridge/param_projection.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -29,8 +31,13 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
-#include <algorithm>
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <optional>
+#include <vector>
 
 namespace deluge::bridge {
 

@@ -1,12 +1,18 @@
 #include "instruments/classic/voice_pool.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/voice_priority.h"
 #include "support/fake_voice_host.h"
+#include "synth/voice/voice_host.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using namespace deluge::instruments::classic::test;

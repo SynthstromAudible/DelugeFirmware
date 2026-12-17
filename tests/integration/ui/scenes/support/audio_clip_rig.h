@@ -24,76 +24,77 @@
 ///
 /// @note Each spec file is its own process, so the helpers stay in an anonymous namespace here.
 
-#include "gui/ui/menu_view_of.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/playback_mode.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
+#include "support/oracle_table.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
-#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/timeline/timeline.h"
 
-#include "base/notify/dirty_set.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/input.h"
 
 #include "board_config.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
-#include "model/edits/audio_input_for.h"
 #include "model/edits/setting_edit.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
-#include "processing/audio_output.h"
 #include "project/setting_group.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "storage/flash_storage.h"
 
-#include "fakes.h"
 #include "support/audio_clip_answers.h"
-#include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
-#include <algorithm>
-#include <array>
 #include <charconv>
-#include <climits>
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <system_error>
+#include <utility>
 
-#include "support/menu_context.h"
+#include "util/functions.h"
+
+#include "cppspec.hpp"
+
+#include "support/matchers/value_matchers.h"
+#include "unit/ui/gfx/support/golden.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch
 ///        (`currentlyActioningSwungTickOrResettingPlayPos` in `playback/playback_handler.cpp`, read at

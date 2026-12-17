@@ -4,6 +4,10 @@
 ///        it plays on, the seeded walks, and the transition images' songs; the live differential, the freezer and the
 ///        frozen legs read them from here.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/note_probability.h"
 #include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -18,15 +22,22 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/iterance.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 

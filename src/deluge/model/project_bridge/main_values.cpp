@@ -18,13 +18,16 @@
 #include "model/project_bridge/main_values.h"
 
 #include "effects/words.h"
+#include "instruments/classic/codec.h"
 #include "instruments/classic/words.h"
 #include "project/main_keys.h"
+#include "serialization/schema/extras.h"
+#include "serialization/value.h"
 
 #include <array>
-#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace deluge::bridge {
 

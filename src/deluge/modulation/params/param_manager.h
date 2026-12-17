@@ -18,6 +18,7 @@
 #pragma once
 
 #include "arp/params.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
 #include "project/owner_key.h"

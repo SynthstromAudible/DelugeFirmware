@@ -17,9 +17,14 @@
 #include "synth/engines/subtractive_engine.h"
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
+#include "synth/engines/source_levels.h"
 #include "synth/types/limits.h"
+#include "synth/voice/block_values.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <span>
 
 namespace deluge::synth {

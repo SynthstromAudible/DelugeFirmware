@@ -1,7 +1,18 @@
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/support/fake_legacy_hid.h"
+#include "gui/support/fake_legacy_ui.h"
+#include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "hid/button.h"
 #include "support/shell_host_ui_rig.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/scene.h"
+#include <cstddef>
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

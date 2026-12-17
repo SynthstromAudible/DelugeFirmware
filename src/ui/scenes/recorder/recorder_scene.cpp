@@ -4,8 +4,17 @@
 #include "ui/scenes/recorder/recorder_scene.h"
 
 #include "base/error.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/recorder.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/frame.h"
 
 #include "base/notify/notice_queue.h"
@@ -16,10 +25,9 @@
 
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
-#include "project/song.h"
 
-#include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 

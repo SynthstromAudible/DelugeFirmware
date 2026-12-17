@@ -2,6 +2,7 @@
 // adopts it, and by the owner itself until then, so a backup made while a song is read (before its ids are final)
 // keeps them and moves under the owner's id with the adoption.
 
+#include "definitions_cxx.hpp"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
 #include "processing/players/playing_value.h"
@@ -19,19 +20,18 @@
 #include "modulation/params/param_set.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 
-#include "integration/scenarios/drivers/tree_load.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "support/song_load.h"
 
-#include "support/spec_main.h"
-
-#include <string>
+#include <cstdint>
 #include <string_view>
+
+#include "cppspec.hpp"
 
 namespace {
 

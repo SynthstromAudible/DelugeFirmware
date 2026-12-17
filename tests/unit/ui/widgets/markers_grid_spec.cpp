@@ -1,17 +1,20 @@
 #include "support/frames.h"
-#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/palette.h" // IWYU pragma: keep — declares namespace deluge::gui::colours, which the palette alias names
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/markers.h"
 #include "ui/widgets/grid/waveform.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
 
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
-#include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;

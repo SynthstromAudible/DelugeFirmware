@@ -1,12 +1,18 @@
 /// @file
 /// @brief The session scene's MIDI learn (held LEARN, or the song menu's) and the song menu's macros mode.
 
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "project/setting_group.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/mode_column.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::session {
 

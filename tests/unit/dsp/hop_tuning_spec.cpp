@@ -23,11 +23,11 @@
 
 #include "time_stretcher_records.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <type_traits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::timestretch::hop_shape;

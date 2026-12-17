@@ -1,11 +1,12 @@
 /// @file
 /// @brief The keyboard's transition frame: the keyboard scene's pads, with no rows off its screen.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/clip_frames.h"
 
-#include "definitions_cxx.hpp"
 #include "gui/views/keyboard_root.h"
 #include "hid/led/pad_leds.h"
+#include "project/clip_address.h"
 
 #include <cstring>
 

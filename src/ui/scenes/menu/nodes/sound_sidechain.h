@@ -35,15 +35,13 @@
 ///       two arrays `extern` and transcribes `getLookupIndexFromValue` (`util/functions.cpp`) locally. The same
 ///       treatment `sound_compressor.cpp` gives `lshiftAndSaturate<24>`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
 #include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // the volume-ducking item is a fixed patch cable
-#include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/relevance.h"
-
-#include "plugin/types/sync.h"
 
 #include <cstdint>
 #include <span>

@@ -1,8 +1,23 @@
+#include "board_layout.hpp"
+#include "gui/support/fake_legacy_hid.h"
+#include "gui/support/fake_legacy_ui.h"
+#include "hid/button.h"
+#include "hid/led/pad_leds.h"
 #include "support/shell_host_ui_rig.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/marker/marker_scene.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/frame.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

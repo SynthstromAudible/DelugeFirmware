@@ -20,7 +20,11 @@
 #include "host/chains/element_names.h"
 #include "host/chains/params.h"
 #include "host/chains/set_layout.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
+#include <optional>
+#include <string_view>
 
 namespace deluge::host::chains {
 

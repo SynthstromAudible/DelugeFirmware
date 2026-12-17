@@ -23,19 +23,27 @@
 // after the send and volume, before the filter.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/filter/filter_set.h"
 #include "effects/chain.h"
+#include "effects/chain_core.h"
+#include "effects/delay_arena.h"
 #include "effects/fx_section.h"
 #include "effects/master_chain.h"
+#include "effects/mod_fx.h"
+#include "effects/state.h"
+#include "effects/stutter.h"
 #include "effects/track_chain.h"
 
 #include "bench/reference_chains.h"
 #include "chain_workloads.h"
+#include "effects/words.h"
 #include "util/synth_noise.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -47,6 +55,7 @@ using namespace deluge::effects;
 using deluge::dsp::StereoSample;
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

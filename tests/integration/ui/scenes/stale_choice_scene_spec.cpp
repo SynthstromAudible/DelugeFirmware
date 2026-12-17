@@ -3,6 +3,10 @@
 // leaves the list.
 
 #include "gui/ui/menu_view_of.h"
+#include "instruments/classic/state_access.h"
+#include "libdeluge/control_surface.h"
+#include "serialization/value.h"
+#include "synth/types/polyphony_mode.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -15,22 +19,23 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "instruments/classic/sound_state.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
-#include "processing/sound/sound_drum.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/record_state.h"
-
+#include <cstdint>
 #include <string>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

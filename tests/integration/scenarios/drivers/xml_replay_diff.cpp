@@ -13,7 +13,9 @@
 //     ValueTreeDeserializer's XML replay must read exactly as XMLDeserializer does: each fragment's readFromFile-shaped
 //     script, run against both, must return the same transcript token for token
 
-#include "storage/parse_xml.h"
+#include "serialization/parse_xml.h"
+#include "storage/deserializer.h"
+#include "storage/parse_xml.h" // IWYU pragma: keep — deluge::storage::parse_xml, named by a using-declaration
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>

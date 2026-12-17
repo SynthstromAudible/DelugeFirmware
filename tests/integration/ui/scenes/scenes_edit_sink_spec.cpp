@@ -2,13 +2,28 @@
 // its Edit on the sound's slot, fans out over a kit's sound drums where the row applies, and is refused for a slot that
 // does not resolve. Against legacy ::Song fixtures, as the sink applies Edits to a running song.
 
+#include "definitions_cxx.hpp"
+#include "effects/words.h"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/arpeggiator.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -19,11 +34,9 @@
 
 #include "effects/settings.h"
 #include "gui/ui/shell_host/edit_sink.h"
-#include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
-#include "instruments/classic/sound_state.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -34,54 +47,45 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/audio/audio_file_holder.h"
-#include "storage/multi_range/multi_range.h"
 
 #include "support/menu_engine.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/record_state.h"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
 #include "instruments/classic/words.h"
 #include "plugin/state_handle.h"
-#include "plugin/types/param.h"
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voicing_state.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
-#include <cstdint>
-#include <optional>
 #include <span>
-#include <string>
 #include <string_view>
-#include <utility>
-#include <variant>
-#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

@@ -2,11 +2,15 @@
 // device, a clip's values, an audio clip's, a kit row's note row, a clip's arp or a kit lane's; and the root fills the
 // addresses and the instrument the target resolves against. The host's facts answer as the engine does.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "modulation/params/param.h"
 #include "project/lane_write_scope.h"
-#include "ui/scenes/bind/dispatch.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
@@ -29,13 +33,17 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <array>
+#include <cstdint>
+#include <initializer_list>
 #include <limits>
+#include <optional>
 #include <string>
+#include <string_view>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::plugin::SettingContext;

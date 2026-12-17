@@ -3,14 +3,15 @@
 // `./dbt test --update unit -- -R dx7_reference_spec` re-records the records (dx7_workload_records.h); the components'
 // specs confirm them on the next plain run.
 #include "dx7_workload_records.h"
+#include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include "support/golden_update.h"
-#include <cppspec.hpp>
 #include <cstdio>
 #include <string>
 #include <string_view>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dw = dx7_workloads;
 namespace golden = deluge::test::golden;

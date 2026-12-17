@@ -17,21 +17,36 @@
 
 #include "model/project_bridge/chain_bridge.h"
 
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
-#include "effects/settings.h"
 #include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "plugin/plugin.h"
+#include "plugin/state_handle.h"
 #include "plugin/types/sync.h"
 #include "processing/audio_output.h"
+#include "project/chain_writer.h"
+#include "project/fx_chain.h"
 #include "serialization/tree.h"
-#include "util/functions.h"
+#include "serialization/value.h"
+#include "util/misc.h"
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::bridge {
 

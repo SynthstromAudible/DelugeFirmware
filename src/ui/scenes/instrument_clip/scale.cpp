@@ -14,17 +14,27 @@
 /// | any entry or exit                         | the moved rows slide to their new pad rows; pads wait it out         |
 /// | SCALE with LOAD held                      | not this view's                                                      |
 
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/row_collapse.h"
 
 #include <algorithm>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>

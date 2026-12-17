@@ -1,5 +1,6 @@
 #include "pad.h"
-#include "definitions_cxx.hpp"
+#include "board_layout.hpp"
+#include <cstdint>
 
 Pad::Pad(int32_t x_, int32_t y_) : x(x_), y(y_) {
 }

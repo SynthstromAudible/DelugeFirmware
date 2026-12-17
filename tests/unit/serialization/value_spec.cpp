@@ -1,9 +1,13 @@
 #include "serialization/value.h"
 
 #include "support/printers/value_printer.h"
-#include <cppspec.hpp>
+#include <cstddef>
+
+#include <cstdint>
 #include <limits>
 #include <optional>
+
+#include <cppspec.hpp>
 
 // clang-format off
 describe value("deluge::serialization::Value", ${

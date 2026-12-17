@@ -1,10 +1,12 @@
 #include "synth/engines/ring_mod_engine.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 
+#include "synth/types/osc_type.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::synth::RingModEngine;
 

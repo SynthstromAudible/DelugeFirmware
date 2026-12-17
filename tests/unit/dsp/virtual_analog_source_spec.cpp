@@ -21,6 +21,10 @@
 // with apply_amplitude=false (the raw "standalone" wave) and cross-check against the DSP library kernel built
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/ramp.h"
+#include "synth/sources/source.h"
+#include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
 
 #include "dsp/core/buffer_view.h"
@@ -32,13 +36,14 @@
 #include "dsp/fixed/sync/synced_phasor.h"
 #include "dsp/fixed/tables/sine_small.h"
 #include "oscillator_kernels.h"
-#include "util/lookuptables/lookuptables.h" // sineWaveSmall
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Phasor;

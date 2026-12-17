@@ -1,7 +1,10 @@
 #include "model/edits/set_kit_param_value.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/slot_bridge.h"

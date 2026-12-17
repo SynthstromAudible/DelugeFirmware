@@ -22,6 +22,7 @@
 ///        view feeds it, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
@@ -32,15 +33,22 @@
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "libdeluge/control_surface.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
 #include "board_layout.hpp"
@@ -49,6 +57,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

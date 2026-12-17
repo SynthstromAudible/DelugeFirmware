@@ -16,12 +16,16 @@
  */
 
 #include "model/sample/sample_cache.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
-#include "util/misc.h"
+#include <cstddef>
+#include <cstdint>
 #include <new>
 
 #include "deluge_storage_resource.h" // resource manager: cache clusters are a construct-only Asset

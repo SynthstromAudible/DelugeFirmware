@@ -16,6 +16,8 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include "dsp/fixed/osc/table_oscillator.h"

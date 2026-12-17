@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's DeviceActions, built in `shell_host/device_actions.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class DeviceActions;
 } // namespace deluge::ui::scenes::bind

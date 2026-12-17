@@ -21,18 +21,21 @@
 /// @brief The Deluge synth as a plugin: its state and codec, what its state makes of a sound (its config), and which
 /// parts of the state an edit changed.
 
-#include "effects/filter_slots.h"
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/voice_pool.h"
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
+#include "synth/voice/voice_host.h"
 
 #include <bitset>
 #include <cstdint>
+#include <expected>
 #include <utility>
 
 namespace deluge::instruments::classic {

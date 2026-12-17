@@ -28,7 +28,12 @@
 #include "modulation/params/param_collection.h"
 #include "processing/players/address_index.h"
 #include "processing/players/binding.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::players {
 

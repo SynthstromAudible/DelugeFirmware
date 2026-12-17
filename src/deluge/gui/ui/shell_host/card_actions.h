@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's CardActions, built in `shell_host/card_actions.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class CardActions;
 } // namespace deluge::ui::scenes::bind

@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "util/c_string.h"
+#include <string>
+#include <string_view>
 
 class DrumName {
 public:

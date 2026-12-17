@@ -38,9 +38,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <ios>
 #include <memory>
 #include <ostream>
-#include <span>
 #include <vector>
 
 namespace pitch_shift_workloads {

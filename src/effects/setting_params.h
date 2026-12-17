@@ -18,7 +18,6 @@
 #pragma once
 
 #include "effects/state.h"
-#include "effects/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/value.h"

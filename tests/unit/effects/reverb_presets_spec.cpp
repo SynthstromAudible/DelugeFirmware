@@ -19,6 +19,9 @@
 
 #include "effects/reverb_presets.h"
 
+#include <cstddef>
+#include <cstdint>
+
 #include <cppspec.hpp>
 
 using namespace deluge::effects;

@@ -36,6 +36,7 @@
 /// `SF-CHANNEL` is reported and not asserted here: a build without the byte channel honestly answers
 /// 0, so it is `tests/integration/checks/startup_failsafe.py` that requires it non-zero.
 
+#include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -47,6 +48,7 @@
 #include "storage/startup_song.h"
 #include "storage/startup_song_policy.h"
 
+#include <cstdint>
 #include <cstdio>
 
 // The headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded `printf_`.

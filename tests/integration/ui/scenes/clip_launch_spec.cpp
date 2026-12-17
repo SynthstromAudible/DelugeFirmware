@@ -3,37 +3,46 @@
 ///        stands for leaves, on the eight-clip song, stopped and playing. Its track members against the arranger's
 ///        frozen frames: the status pads' mutes and solos made through the port leave the frames legacy's presses left.
 
+#include "board_layout.hpp"
+#include "hid/button.h"
+#include "project/clip_address.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/popup_capture.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "support/session_song.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 
 #include "board_layout.hpp"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
-#include "support/spec_main.h"
 #include <cstdint>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ss = deluge::ui::test::session;

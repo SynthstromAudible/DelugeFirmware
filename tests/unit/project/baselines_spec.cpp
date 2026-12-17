@@ -1,21 +1,27 @@
 // Each owner's baselines: the values its clips' params, cable routes and CCs are offsets from. An owner with none for
 // a param reads 0, and a route's polarity is kept with its amount.
-#include "model_hooks_for_tests.h"
+#include "plugin/types/param.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/document.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "project/param_layers.h"
+#include "project/param_automation.h"
+#include "project/parts.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "support/printers/param_state_printer.h"
 
 #include <array>
+#include <cstddef>
+#include <optional>
 #include <vector>
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using deluge::plugin::ParamId;
 using deluge::project::BackedParamKey;

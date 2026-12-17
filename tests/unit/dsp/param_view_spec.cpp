@@ -1,9 +1,14 @@
+#include "dsp/core/fixed_point.h"
+#include "synth/modulation/patch_routing.h"
+#include "synth/modulation/patch_source.h"
 #include "synth/voice/param_view.h"
 #include "util/misc.h"
 
-#include <cppspec.hpp>
+#include <array>
+#include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::synth::param_view;
 using deluge::synth::PatchSource;

@@ -4,15 +4,34 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/preset_load.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 #include <variant>
 

@@ -1,12 +1,16 @@
 #include "effect_test_states.h"
 #include "effects/codec.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/sync.h"
 #include "serialization/parse_xml.h"
-#include "serialization/tree.h"
+#include "serialization/value.h"
 
-#include <cppspec.hpp>
-#include <ostream>
 #include <string>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::serialization::Value;

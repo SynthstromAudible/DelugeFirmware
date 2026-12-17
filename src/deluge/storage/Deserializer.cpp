@@ -19,14 +19,17 @@
 // Sound, the drums, the clips) is the business of whoever reads THROUGH this, never of the reader
 // itself -- which is what lets a host test link the parser without linking the instrument model
 // behind it.
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
+#include <algorithm>
+#include <cstdint>
 #include <string.h>
 
 /*******************************************************************************

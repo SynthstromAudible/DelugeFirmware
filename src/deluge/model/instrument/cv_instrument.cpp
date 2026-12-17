@@ -16,15 +16,23 @@
  */
 
 #include "model/instrument/cv_instrument.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
+#include "model/drum/drum.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/timeline_counter.h"
+#include "modulation/arpeggiator.h"
 #include "modulation/params/param_set.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/playing_value.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "storage/storage_manager.h"
+#include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <utility>
 
 CVInstrument::CVInstrument() : NonAudioInstrument(OutputType::CV) {
 	monophonicPitchBendValue = 0;

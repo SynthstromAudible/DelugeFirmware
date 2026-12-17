@@ -18,6 +18,7 @@
 #include "model/sample/sample_transpose.h"
 
 #include <cmath>
+#include <cstdint>
 
 namespace deluge::sample {
 

@@ -3,10 +3,8 @@
 ///        drawn in steps plays each step, a long press's ramp plays smoothly, and a gold knob turned while recording is
 ///        recorded, played back, undone and redone.
 
-#include "upstream_5459/main_editor.h"
-#include "upstream_5459/playback.h"
-
-#include "cppspec.hpp"
+#include "playback/playback_handler.h"
+#include "support/automation_view_check.h"
 
 #include <array>
 #include <cstdint>
@@ -14,6 +12,11 @@
 #include <string>
 #include <vector>
 
+#include "support/automation_ledger.h"
+#include "upstream_5459/main_editor.h"
+#include "upstream_5459/playback.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

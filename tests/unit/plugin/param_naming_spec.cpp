@@ -1,8 +1,12 @@
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <optional>
 #include <ostream>
+
+#include <cppspec.hpp>
 
 using namespace deluge::plugin;
 

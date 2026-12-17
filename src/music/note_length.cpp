@@ -4,6 +4,9 @@
 #include "plugin/types/sync.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace deluge::music {
 

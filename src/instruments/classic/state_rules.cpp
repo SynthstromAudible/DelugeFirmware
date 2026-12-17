@@ -17,13 +17,22 @@
 
 #include "instruments/classic/state_rules.h"
 
+#include "effects/state.h"
+#include "effects/words.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/dx7_init_voice.h"
+#include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/record_edit.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "synth/sources/source_state.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <utility>
-#include <variant>
 
 namespace deluge::instruments::classic {
 namespace {

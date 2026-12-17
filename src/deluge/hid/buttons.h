@@ -18,8 +18,10 @@
 #pragma once
 
 #include "button.h"
+#include "definitions_cxx.hpp"
+#include <cstdint>
+#include <initializer_list>
 #include <stddef.h>
-#include <string>
 
 namespace Buttons {
 

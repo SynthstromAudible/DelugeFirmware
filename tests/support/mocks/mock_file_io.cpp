@@ -2,6 +2,8 @@
 // for host-only deluge::io tests. Not a real filesystem -- no FatFS, no disk
 // I/O, no real handle-table locking.
 #include "mock_file_io.h"
+#include "libdeluge/types.h"
+#include <cstdint>
 
 extern "C" {
 #include "libdeluge/file_io.h"

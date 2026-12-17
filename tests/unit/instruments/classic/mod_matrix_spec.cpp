@@ -1,5 +1,9 @@
+#include "instruments/classic/cable_records.h"
 #include "instruments/classic/mod_matrix.h"
 #include "support/printers/cable_target_printer.h"
+#include "synth/modulation/cable.h"
+
+#include <cstdint>
 
 #include <cppspec.hpp>
 

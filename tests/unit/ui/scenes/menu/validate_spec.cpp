@@ -9,7 +9,11 @@
 /// tree that breaks four rules at once, and one that breaks none -- with the shortcut lookup the
 /// `ShortcutToNothing` rule sweeps supplied by `tests/unit/ui/scenes/menu/support/fake_shortcuts.h`.
 
-#include "modulation/params/param.h"
+#include "base/fixed_vector.h"
+#include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
+#include "plugin/types/param.h"
+#include "project/device_settings.h"
+#include "project/setting_group.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
@@ -18,13 +22,17 @@
 
 #include "support/fake_shortcuts.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <span>
 #include <vector>
 
-#include "support/spec_main.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/value_steps.h"
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

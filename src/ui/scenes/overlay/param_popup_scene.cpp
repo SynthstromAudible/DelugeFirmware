@@ -3,10 +3,16 @@
 
 #include "ui/scenes/overlay/param_popup_scene.h"
 
-#include "arp/params.h"
+#include "plugin/types/param_mapping.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/param_facts.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
@@ -21,8 +27,10 @@
 #include "project/midi_command.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string_view>
 #include <utility>
 

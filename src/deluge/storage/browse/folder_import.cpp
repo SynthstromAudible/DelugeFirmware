@@ -16,16 +16,20 @@
  */
 
 #include "storage/browse/folder_import.h"
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
@@ -37,9 +41,12 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
+#include "model/sample/pitch_scan.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "music/pitch.h"
@@ -47,6 +54,12 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "project/param_address.h"
+#include "runtime/app_loop.h"
+#include "serialization/value.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/browse/sample_claim.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
@@ -54,8 +67,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
+#include <utility>
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;

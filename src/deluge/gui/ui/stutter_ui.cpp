@@ -17,10 +17,12 @@
 
 #include "model/fx/stutter_ui.h"
 #include "gui/ui/ui.h"
+#include "project/owner_key.h"
 #include "util/played_automation.h"
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace deluge::model::stutter_ui {
 

@@ -1,17 +1,24 @@
+#include "project/doc_note_row.h"
+#include "project/iterance.h"
+#include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/doc_note_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

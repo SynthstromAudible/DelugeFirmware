@@ -6,7 +6,6 @@
 #include "ui/widgets/grid/section_pad.h"
 
 #include <array>
-#include <cstdint>
 #include <optional>
 #include <variant>
 

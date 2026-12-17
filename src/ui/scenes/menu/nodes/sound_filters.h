@@ -48,13 +48,15 @@
 ///       `showNotification()` are false (`origin/main:src/deluge/gui/menu_item/filter_route.h`), so `filter_routing` is
 ///       `without_column_label` and `without_notification`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
-#include "ui/scenes/menu/relevance.h"
 
 #include <span>
 

@@ -1,13 +1,17 @@
 #include "dsp/fixed/noise/noise.h"
 #include "dsp/float/dynamics/level_detector.h"
+#include "raw_frame.h"
 #include "reference_level_follower.h"
 
 #include <bit>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <span>
+#include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

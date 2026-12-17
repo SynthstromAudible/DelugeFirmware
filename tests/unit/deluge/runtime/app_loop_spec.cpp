@@ -1,9 +1,11 @@
 // tests/unit/deluge/runtime/app_loop_spec.cpp
 #include "runtime/app_loop.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using deluge::runtime::JobId;
 using deluge::runtime::kNever;

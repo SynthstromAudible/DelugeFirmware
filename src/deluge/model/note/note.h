@@ -20,7 +20,6 @@
 #include "model/positionable.h"
 #include "music/anchor_marker.h"
 #include "project/iterance.h"
-#include "project/note_probability.h"
 #include <cstdint>
 
 class Note : public Positionable {

@@ -1,13 +1,13 @@
-#include "music/scales.h"
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
+#include "project/features.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "serialization/value.h"
 #include "support/scale_presets.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -16,6 +16,9 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

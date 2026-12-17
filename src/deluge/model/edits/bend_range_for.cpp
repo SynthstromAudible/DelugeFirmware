@@ -5,6 +5,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include <cstdint>
 
 namespace deluge::edits {
 

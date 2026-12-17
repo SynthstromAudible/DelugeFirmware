@@ -19,6 +19,7 @@
 
 #include "dsp/float/envelope/envelope.h"
 #include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/math.h"
 
 #include <array>
 #include <cstdint>

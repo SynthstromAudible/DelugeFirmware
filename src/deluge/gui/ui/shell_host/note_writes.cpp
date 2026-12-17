@@ -4,11 +4,14 @@
 ///        held notes' semitone move and their ride on the clip view's scroll, each one `MoveNotes` that carries the
 ///        presses to where their notes went.
 
-#include "gui/ui/shell_host/note_writes.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/note_edits.h"
 #include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 
 #include "base/fixed_vector.h"
 #include "board_config.h"
@@ -16,8 +19,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_note_mode.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -25,6 +26,7 @@
 #include "model/edits/add_note.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/pad_notes.h"
@@ -38,6 +40,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "music/western/accidental_display.h"
 #include "playback/move_section.h"
@@ -46,6 +49,8 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
 #include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "util/notify.h"
 
@@ -54,7 +59,6 @@
 #include "gui/ui/shell_host/note_popup.h"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
-#include "project/drum_type.h"
 #include "project/iterance.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
@@ -62,6 +66,7 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

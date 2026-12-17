@@ -24,10 +24,12 @@
 //     nothing: it prints a loaded song's param managers, unpatched and arp sets, each set's size and the SRAM and
 //     SDRAM heaps' bytes the load took
 
+#include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_held.h"
@@ -39,15 +41,16 @@
 #include "modulation/params/param_set.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace {
 

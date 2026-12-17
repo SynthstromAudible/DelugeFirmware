@@ -6,9 +6,13 @@
 
 #include "model_hooks_for_tests.h"
 
+#include <cstdint>
 #include <new>
 #include <utility>
 
+#include "project/shared.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::LaneWrite;

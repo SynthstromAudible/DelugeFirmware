@@ -20,15 +20,14 @@
 #include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/param_tree.h"
 #include "project/backed_params.h"
+#include "project/param_address.h"
 #include "project/song.h"
-
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 #include <cstdint>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 namespace {
 

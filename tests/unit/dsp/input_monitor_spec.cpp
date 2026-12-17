@@ -20,16 +20,19 @@
 // frozen track loop, its input copied out of the ring in the two segments a wrap leaves, as the track copies it, over
 // blocks of every size read from near the ring's end so they wrap.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/wrapping.h"
 #include "dsp/fixed/mix/output_fold.h"
 #include "dsp/fixed/mix/track_monitor.h"
 
 #include "dsp/core/mono.h"
 #include "effects_workloads.h"
+#include "raw_frame.h"
 #include "reference_effects.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -38,6 +41,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

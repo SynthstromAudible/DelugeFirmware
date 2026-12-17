@@ -1,6 +1,7 @@
 #pragma once
-#include "cppspec.hpp"
 #include <span>
+
+#include "cppspec.hpp"
 
 namespace deluge_spec {
 

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "support/printers/expected_printer.h"
 
 #include <expected>

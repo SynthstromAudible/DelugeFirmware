@@ -15,17 +15,19 @@
 #include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
+#include "project/node_state.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
 #include "support/lane_values.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

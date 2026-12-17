@@ -16,13 +16,16 @@
  */
 #include "dsp/core/buffer_view.h"
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>
 
+#include "dsp/core/fixed_point.h"
 #include "support/printers/fixed_point_printer.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

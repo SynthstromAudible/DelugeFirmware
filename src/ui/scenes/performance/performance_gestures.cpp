@@ -3,16 +3,27 @@
 ///        `PerformanceView`'s `padAction`, `normalPadAction`, `padPressAction`, `padReleaseAction` and
 ///        `selectEncoderAction` run them.
 
+#include "base/notify/dirty_set.h"
+#include "host/chains/params.h"
+#include "plugin/types/param.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace deluge::ui::scenes::performance {

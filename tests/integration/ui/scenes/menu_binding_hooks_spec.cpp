@@ -17,7 +17,10 @@
 /// this file's subject is the three hooks, not column focus, which
 /// `menu_horizontal_controls_spec.cpp` already covers.
 
+#include "base/notify/dirty_set.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -25,24 +28,24 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/widgets/oled/columns.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "model/song/song.h"
 
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -51,6 +54,8 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

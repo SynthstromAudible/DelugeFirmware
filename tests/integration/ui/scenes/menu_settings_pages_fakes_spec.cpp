@@ -3,8 +3,12 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
+#include "definitions_cxx.hpp"
+#include "fakes.h"
+#include "gui/l10n/strings.h"
 #include "music/pitch_class_set.h"
 #include "project/song.h"
+#include "serialization/value.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -13,33 +17,27 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/midi_command.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/walk.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "midi/device_id.h"
-#include "music/scales.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/instrument_slot.h"
 #include "project/midi_command.h"
 #include "ui/gfx/oled/glyphs.h"
 #include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
@@ -47,10 +45,8 @@
 #include "support/popup_capture.h"
 #include "support/printers/learned_binding_printer.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -59,6 +55,10 @@
 #include <utility>
 #include <vector>
 
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

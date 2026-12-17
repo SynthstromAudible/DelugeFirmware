@@ -1,12 +1,18 @@
 #include "model/edits/set_chain_view.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "effects/chain.h"
+#include "model/edits/edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/project_bridge/chain_bridge.h"
-#include "model/song/song.h"
+#include "project/fx_chain.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <span>
+#include <string_view>
 
 namespace deluge::edits {
 

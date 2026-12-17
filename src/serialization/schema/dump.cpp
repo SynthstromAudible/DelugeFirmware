@@ -1,8 +1,15 @@
 #include "serialization/schema/dump.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 

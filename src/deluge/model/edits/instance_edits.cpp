@@ -1,17 +1,27 @@
 #include "model/edits/instance_edits.h"
 
+#include "base/error.h"
 #include "libdeluge/system.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
+#include "project/containers.h"
+#include "project/shared.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <iterator>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::edits {

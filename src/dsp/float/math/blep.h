@@ -17,9 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
-
 /// @file
 /// @brief The polyBLEP residuals over V (f32 or Pack<f32, N>): the corrections an event-BLEP oscillator adds to the
 /// sample an edge falls in and to the next. Heavily based on Mutable Instruments' code, copyright 2017 Emilie Gillet

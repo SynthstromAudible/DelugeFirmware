@@ -17,12 +17,18 @@
 
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "model/clip/clip.h"
+#include "model/consequence/consequence.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <utility>
 
 ConsequenceClipBeginLinearRecord::ConsequenceClipBeginLinearRecord(deluge::project::ClipId clip) : clip_(clip) {
 	type = Consequence::CLIP_BEGIN_LINEAR_RECORD;

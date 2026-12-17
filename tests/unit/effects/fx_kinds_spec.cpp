@@ -1,6 +1,8 @@
 // The slot kinds: each renders what its kernel renders run directly with the same settings, glides a changed param
 // across the next block, mixes dry and wet at equal power (0 the input exactly), and the kind list makes each by id.
 
+#include "dsp/float/delay/delay_line.h"
+#include "effects/kinds/kind_support.h"
 #include "effects/kinds/kinds.h"
 #include "effects/kinds/ladder.h"
 #include "effects/kinds/modal.h"
@@ -18,18 +20,27 @@
 #include "plugin/clap/hosted.h"
 
 #include "../plugin/effect_fixtures.h"
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/param.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <numbers>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

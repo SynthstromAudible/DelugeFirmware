@@ -18,10 +18,21 @@
 
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/topology_snapshot.h"
+#include "model/topology/track_table.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace deluge::model {
 

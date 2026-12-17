@@ -1,0 +1,9 @@
+# The include gate (scripts/check_includes.py) is authoritative: it also judges the host build, which clangd does not
+# see, so clangd can call an include unused that only the host build needs. Angled includes are judged as the gate
+# judges them, and IgnoreHeader mirrors scripts/includes.toml's ignore list (a unit test holds them equal).
+Diagnostics:
+  UnusedIncludes: Strict
+  MissingIncludes: Strict
+  Includes:
+    AnalyzeAngledIncludes: true
+    IgnoreHeader: ["simde/.*", "/compare", "cppspec-src/include/.*", "support/printers/.*", "support/matchers/.*", "argon(/.*)?\\.hpp"]

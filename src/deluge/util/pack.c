@@ -1,4 +1,5 @@
 #include "pack.h"
+#include <stdint.h>
 #include <string.h>
 
 // This is the same packing format as used by Sequential synthesizers

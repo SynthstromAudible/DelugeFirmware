@@ -1,6 +1,12 @@
 #include "model/project_bridge/setting_projection.h"
 #include "arp/params.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/sync.h"
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
 #include "effects/reverb.h"
@@ -36,9 +42,20 @@
 #include "project/audio_input.h"
 #include "project/fraction.h"
 #include "project/sequence_direction.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "serialization/tree.h"
+#include "util/misc.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
 
 namespace deluge::bridge {
 

@@ -17,9 +17,20 @@
 
 #include "model/edits/change_scale.h"
 
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/scale_change_request.h"
+#include "model/edits/scale_snapshot.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include <cstddef>
+#include <expected>
+#include <optional>
+#include <utility>
+#include <variant>
 
 namespace deluge::edits {
 

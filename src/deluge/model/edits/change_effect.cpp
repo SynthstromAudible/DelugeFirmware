@@ -17,20 +17,29 @@
 
 #include "model/edits/change_effect.h"
 
+#include "base/error.h"
 #include "base/panic.h"
 #include "io/debug/log.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_chain_view.h"
 #include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "serialization/value.h"
 #include "util/functions.h"
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::edits {
 

@@ -16,12 +16,13 @@
  */
 
 #include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "model/instrument/slice_core.h"
 
-#include "mock_display.h"
 #include "mock_slicer_env.h"
 
-#include <utility>
+#include <cstddef>
+#include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

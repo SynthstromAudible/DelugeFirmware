@@ -1,12 +1,18 @@
-#include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
-#include "serialization/tree.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/setting.h"
+#include "serialization/value.h"
 #include "support/record_state.h"
+#include "synth/sources/source_state.h"
 
-#include <cppspec.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::SettingKind;

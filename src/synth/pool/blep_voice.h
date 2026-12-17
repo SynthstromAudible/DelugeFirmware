@@ -28,6 +28,7 @@
 #include "synth/pool/stage.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <tuple>
 

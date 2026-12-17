@@ -6,9 +6,16 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side, so it stays valid when the legacy view is gone.
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "libdeluge/control_surface.h"
+#include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
+#include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
@@ -21,15 +28,21 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/root_views.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/input.h"
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -38,7 +51,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -52,12 +64,10 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
-#include "project/owner_plugin.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "base/fixed_vector.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -66,6 +76,7 @@
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>

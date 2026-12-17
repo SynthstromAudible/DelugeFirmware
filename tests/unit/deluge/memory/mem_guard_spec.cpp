@@ -5,7 +5,6 @@
 #include "memory/alloc_metadata.h"
 
 #include <cstdint>
-#include <cstdlib>
 #include <set>
 #include <utility>
 #include <vector>

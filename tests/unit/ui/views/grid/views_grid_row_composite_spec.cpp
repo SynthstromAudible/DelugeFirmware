@@ -1,13 +1,17 @@
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/row_composite.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
+#include "ui/widgets/grid/rows.h"
 #include <array>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
+#include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::views::grid;
 namespace wg = deluge::ui::widgets::grid;

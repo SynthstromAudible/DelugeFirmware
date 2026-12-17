@@ -13,6 +13,7 @@
 // The song is loaded beside the booted one, from the host file and never through the card. The view selection
 // is cleared before save, because writeToFile serialises UI state.
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -26,10 +27,12 @@
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/slot_coherence.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

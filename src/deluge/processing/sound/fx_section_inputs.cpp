@@ -16,6 +16,11 @@
  */
 
 #include "processing/sound/fx_section_inputs.h"
+#include "dsp/core/fixed_point.h"
+#include "effects/delay.h"
+#include "effects/fx_section.h"
+#include "instruments/classic/params.h"
+#include "processing/players/param_reads.h"
 #include "util/synth_noise.h"
 
 #include "model/fx/effect_reads.h"
@@ -26,6 +31,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "synth/matrix/param_format.h"
+#include <cstdint>
 
 namespace params = deluge::modulation::params;
 

@@ -1,6 +1,10 @@
 #include "ui/views/grid/marker.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/markers.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

@@ -15,16 +15,24 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/channel/instance_copy.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/clip_writes.h"
 #include "model/clip/unlisted_clips.h"
+#include "model/consequence/consequence.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
+#include "model/topology/instance_list.h"
+#include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 #include "project/lane_write_scope.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "project/version_capture.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
@@ -46,10 +54,11 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <new>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>

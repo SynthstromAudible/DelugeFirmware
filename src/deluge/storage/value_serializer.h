@@ -20,6 +20,7 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <optional>
 
 /// @brief A Serializer whose output is a Value: what the JSON writer would write, as the tree the JSON reader would

@@ -20,19 +20,21 @@
 // morph between presets, and its stability at every setting.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/frame.h"
 #include "dsp/core/linked.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/math/detail.h"
 
 #include "float_kernel_records.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <complex>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -40,10 +42,12 @@
 #include <numbers>
 #include <random>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

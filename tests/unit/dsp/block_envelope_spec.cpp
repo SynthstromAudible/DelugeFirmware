@@ -22,19 +22,23 @@
 #include "dsp/core/mono.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/block_envelope.h"
 #include "dsp/float/envelope/envelope.h"
 #include "synth/matrix_float/envelope.h"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace mf = deluge::synth::matrix_float;

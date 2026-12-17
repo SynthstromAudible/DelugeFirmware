@@ -1,8 +1,12 @@
 #include "model/edits/set_tempo.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/restore_tempo.h"
+#include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
 #include "project/song.h"
+#include <expected>
 
 namespace deluge::edits {
 

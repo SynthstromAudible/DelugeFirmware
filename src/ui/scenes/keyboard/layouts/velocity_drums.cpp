@@ -2,9 +2,15 @@
 
 #include "base/divide.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
+#include <span>
 #include <string>
 
 namespace deluge::ui::scenes::keyboard {

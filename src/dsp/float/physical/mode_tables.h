@@ -25,9 +25,7 @@
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/physical/modal_voice.h"
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>

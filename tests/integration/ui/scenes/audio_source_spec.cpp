@@ -20,27 +20,35 @@
 /// address the *same* `AudioOutput` -- a comparison that forgot step 3 would be reading legacy's own
 /// answer back.
 
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "serialization/value.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/context_menu_items.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "gui/context_menu/audio_input_selector.h"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/oled.h"
 #include "model/song/song.h"
@@ -49,15 +57,16 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/core/style.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <ostream>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -65,7 +74,10 @@
 
 #include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 /// `defaultAudioOutputInputChannel`, defined in `model/song/song.cpp`. Both sides write it
 /// (`AudioInputSelector::selectEncoderAction`), so an example that drives either half has to put it back.

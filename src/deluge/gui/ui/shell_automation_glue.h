@@ -29,9 +29,9 @@
 /// forwarded ahead of the menu. `src/ui/scenes` may not name the view; this file may.
 
 #include "definitions_cxx.hpp" // ActionResult
-#include "gui/ui/note_edit_seam.h"
 #include "hid/button.h"
 #include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "synth/types/synth_mode.h"
 
 #include <cstdint>

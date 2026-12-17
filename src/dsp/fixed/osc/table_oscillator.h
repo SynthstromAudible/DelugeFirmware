@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/constexpr_for.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/bandlimited/table.h"

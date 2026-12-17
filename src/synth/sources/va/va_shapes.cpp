@@ -17,6 +17,7 @@
 #include "synth/sources/va/va_shapes.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/phasor.h"
 #include "dsp/core/ramp.h"
 #include "dsp/fixed/bandlimited/analog_saw.h"
 #include "dsp/fixed/bandlimited/analog_square.h"
@@ -27,15 +28,18 @@
 #include "dsp/fixed/osc/band_limited_table_oscillator.h"
 #include "dsp/fixed/osc/crude_oscillators.h"
 #include "dsp/fixed/osc/pulse_oscillator.h"
-#include "dsp/fixed/sync/resetter.h"
+#include "dsp/fixed/sync/sync_windower.h"
 #include "dsp/fixed/sync/synced_oscillator.h"
 #include "dsp/fixed/sync/synced_phasor.h"
 #include "dsp/fixed/tables/sine_small.h"
 #include "dsp/fixed/vca/amplitude.h"
 #include "dsp/fixed/vca/crude_amplitude.h"
+#include "synth/sources/source.h"
+#include "synth/types/osc_type.h"
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::synth::va_shape {

@@ -12,7 +12,10 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "model/clip/scale_mode.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/scale_change_request.h"
 #include "model/song/song.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::gui::shell_host::scale_commands {
 

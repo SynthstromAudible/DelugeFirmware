@@ -19,19 +19,32 @@
 // head phase, its hops in hopEnd's order, its failed hops (S4), its end past the waveform (B6), its restart (S5), its
 // reservations, its lent cache tails, its end from any phase, a saturated ratio, and its exit (E1).
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/cache_tail.h"
+#include "dsp/fixed/timestretch/hop_tuning.h"
+#include "synth/sources/sample/hop_clock.h"
+#include "synth/sources/sample/sample_stretch_port.h"
 #include "synth/sources/sample/sample_stretcher.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
-#include <memory>
+#include <optional>
 #include <type_traits>
 #include <vector>
 
 #include "fake_stretch_port.h"
+#include "synth/sources/sample/stretch_context.h"
+#include "synth/sources/sample/stretch_leases.h"
+#include "synth/sources/sample/stretch_mix.h"
+#include "synth/sources/sample/stretch_position.h"
+#include "synth/types/loop_type.h"
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;

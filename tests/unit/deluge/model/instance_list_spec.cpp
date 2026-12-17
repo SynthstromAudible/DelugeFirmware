@@ -3,8 +3,12 @@
 
 #include "model/topology/instance_list.h"
 
-#include "cppspec.hpp"
+#include "model/topology/topology_snapshot.h"
+#include "project/topology/ids.h"
+#include <span>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

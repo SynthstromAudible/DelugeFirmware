@@ -17,16 +17,17 @@
 
 #include "modulation/params/param.h"
 #include "arp/params.h"
-#include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "effects/words.h"
 #include "gui/l10n/param_names.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/song/song.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound.h"
-#include "util/container/enum_to_string_map.hpp"
+#include "util/misc.h"
+#include <cstdint>
 #include <cstring>
+#include <optional>
 #include <span>
 
 namespace deluge::modulation::params {

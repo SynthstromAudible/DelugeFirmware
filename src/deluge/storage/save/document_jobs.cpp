@@ -1,9 +1,11 @@
 #include "storage/save/document_jobs.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "project/lane_write_scope.h"
 
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -11,6 +13,7 @@
 #include "model/preset_rebase.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "util/notify.h"
 #include "util/string.h"

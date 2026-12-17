@@ -19,14 +19,23 @@
 
 #include "arp/params.h"
 
+#include "plugin/types/param_naming.h"
+#include "project/controller_mapping.h"
 #include "project/knob_ref.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 #include "project/midi_command_codec.h"
+#include "project/param_address.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::project {

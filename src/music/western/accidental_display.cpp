@@ -1,5 +1,8 @@
 #include "music/western/accidental_display.h"
 #include "music/pitch.h"
+#include "music/western/spelling.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::music::western {
 

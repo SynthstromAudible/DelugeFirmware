@@ -23,7 +23,6 @@ namespace deluge::midi {
 class Device;
 class GroupRef;
 } // namespace deluge::midi
-#include "definitions_cxx.hpp"
 
 namespace Debug {
 

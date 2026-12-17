@@ -17,6 +17,7 @@
 #include "model/channel/working_copy_table.h"
 
 #include "processing/engines/audio_engine.h"
+#include <cstddef>
 
 namespace deluge::channel {
 

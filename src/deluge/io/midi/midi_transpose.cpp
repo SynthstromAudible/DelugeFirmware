@@ -1,19 +1,23 @@
 #include "midi_transpose.h"
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "memory/heaps.h"
-#include "midi_device.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/scale_mode.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/scale_change_request.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "music/pitch.h"
 #include "playback/render_requests.h"
-#include "util/notify.h"
+#include <cstdint>
+#include <cstdlib>
 #include <optional>
 
 namespace MIDITranspose {

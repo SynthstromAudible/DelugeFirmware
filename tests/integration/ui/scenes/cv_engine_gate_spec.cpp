@@ -3,14 +3,17 @@
 ///        at once, and a gate-on waits the minimum off time after its off. Read from the host output service's log
 ///        (`support/cv_gate_out_tap.h`).
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/timed_output.h"
 #include "processing/engines/cv_engine.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
-#include "cppspec.hpp"
 #include "support/cv_gate_out_tap.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace cv_gate_out = deluge::ui::scenes::spec::cv_gate_out;

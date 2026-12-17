@@ -1,8 +1,12 @@
 #include "project/midi_command.h"
 #include "project/midi_command_codec.h"
+#include "project/midi_device_ref.h"
 #include "serialization/parse_json.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
+
+#include <cstddef>
+#include <optional>
 
 #include <cppspec.hpp>
 

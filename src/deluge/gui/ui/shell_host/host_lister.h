@@ -4,7 +4,8 @@
 /// @brief The host's `bind::Lister`: one folder listed through the directory channel, walked whole from its snapshot,
 ///        merged with the song's instruments, sorted and de-duplicated as main's browser lists.
 
-#include "definitions_cxx.hpp"
+#include "base/error.h"
+#include "io/file.hpp"
 #include "storage/directory_open.h"
 #include "ui/scenes/bind/ports/lister.h"
 

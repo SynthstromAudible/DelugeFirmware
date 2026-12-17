@@ -79,6 +79,10 @@
 ///       (`Type::showColumnLabel` and `Type::showNotification` in
 ///       `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`).
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -90,8 +94,15 @@
 #include "ui/scenes/menu/relevance.h"
 
 #include "plugin/types/display_mapping.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/values.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

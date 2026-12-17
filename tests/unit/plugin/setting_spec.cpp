@@ -1,6 +1,9 @@
 #include "plugin/types/setting.h"
 
 #include <array>
+#include <cstddef>
+#include <string_view>
+
 #include <cppspec.hpp>
 
 using namespace deluge::plugin;

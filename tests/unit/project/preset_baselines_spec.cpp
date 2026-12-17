@@ -2,21 +2,26 @@
 // SavingPresetRebasesClipsWithoutChangingScalarOrCurve, SavingAPresetWhichReplacesARouteFitsAFullClip,
 // SavingAPresetWhoseRouteAFullClipLacksIsTooManyPatchCables).
 
-#include "model_hooks_for_tests.h"
+#include "plugin/types/param.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/preset_baselines.h"
 #include "project/song.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using deluge::plugin::ParamId;
 using deluge::project::BackedParamKey;

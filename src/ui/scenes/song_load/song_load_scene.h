@@ -12,26 +12,27 @@
 /// the load, and comes back to browsing if the stage fails (its error shown). Once the loader has begun, it takes
 /// every UI down, this one with it; the rest of the load has no browser.
 
-#include "ui/scenes/bind/ports/song_load.h"
-#include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
-#include "ui/widgets/core/blink.h"
 #include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/scroll_transition.h"
 #include "ui/widgets/grid/vertical_transition.h"
 
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/views/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <cstdint>
 #include <optional>
-#include <string>
+#include <string_view>
 
 namespace deluge::ui::scenes::song_load {
 

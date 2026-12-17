@@ -17,16 +17,11 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
-#include <cctype>
+#include "base/string_format.h"
 #include <cstdint>
-#include <cstring>
-#include <string>
 #include <string_view>
 
-extern "C" {
-#include "util/cfunctions.h"
-}
+extern "C" {}
 
 [[gnu::always_inline]] static inline void intToString(int32_t number, char* buffer) {
 	intToString(number, buffer, 1);

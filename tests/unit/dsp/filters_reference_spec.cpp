@@ -23,7 +23,10 @@
 // end; the firmware's renders must equal the same pins.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/core/wrapping.h"
 #include "dsp/fixed/filter/fade_in.h"
+#include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/filter/filter_set.h"
 #include "filter_workload_records.h"
 #include "filter_workloads.h"
@@ -33,7 +36,6 @@
 
 #include <algorithm>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -46,6 +48,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

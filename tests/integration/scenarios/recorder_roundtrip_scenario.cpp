@@ -33,14 +33,17 @@
 
 #include "deluge_storage_sample_peaks.h"
 #include "harness/level3/host_script.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_directory.h"
+#include "libdeluge/file_io.h"
 #include "libdeluge/file_stream.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h" // DELUGE_REGION_LOADING
-#include "dsp/core/stereo_sample.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
+#include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
@@ -53,6 +56,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -64,6 +68,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Regression-gate probes (see harness/recorder_readback_probe.h), driven one step per call below.

@@ -16,9 +16,12 @@
  */
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "model/edits/cable_model.h"
 #include "project/param_address.h"
+#include "project/param_node.h"
+#include <cstddef>
 
 /// @brief The undo record of one cable topology edit on one sound: reverting puts the model's cable list as the edit
 /// had it (edits::cables::apply), the sound found by its address; the player follows at the publish.

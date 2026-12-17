@@ -24,6 +24,7 @@
 #include "synth/modulation/patch_source.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 /// @file

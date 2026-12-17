@@ -1,11 +1,15 @@
 #include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <limits>
+#include <string_view>
 
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::plugin;
 

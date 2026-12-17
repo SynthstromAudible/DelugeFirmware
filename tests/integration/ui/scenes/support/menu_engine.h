@@ -4,7 +4,13 @@
 // `SoundEditor::setup` resolves for the same visit. The scenes hold addresses only; a spec comparing against legacy
 // items, or setting a fixture up through an engine object, resolves them here.
 
+#include "definitions_cxx.hpp"
+#include "model/lane_owner.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
+#include "project/mapping_table.h"
+#include "storage/multi_range/multi_range.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
@@ -21,6 +27,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 
 namespace deluge::ui::scenes::spec {

@@ -5,21 +5,28 @@
 ///        card, the per-example reset of the process's listing globals, a `Shell` over the scene with a dispatcher
 ///        that parks the listing op, and one side's answer (the navigation numbers, the text and the panel).
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/lister.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
 #include "util/name_compare.h"
@@ -35,12 +42,10 @@
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <filesystem>
-#include <span>
 #include <string>
 #include <string_view>
 

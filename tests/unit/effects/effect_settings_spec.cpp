@@ -1,10 +1,20 @@
 #include "dsp/core/fixed_point.h"
 #include "effects/settings.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 #include "support/printers/value_printer.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::serialization::Value;

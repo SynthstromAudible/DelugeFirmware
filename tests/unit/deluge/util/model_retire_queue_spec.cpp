@@ -1,13 +1,15 @@
 // The model's retire queue: a payload let go of while the render may read it waits until the render has begun two
 // blocks since, threaded through the payload's own link so no retire allocates.
+#include "project/model_memory.h"
 #include "util/model_retire_queue.h"
 
 #include "util/published.h"
 
-#include "cppspec.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using deluge::project::RetireLink;
 using deluge::util::ModelRetireQueue;

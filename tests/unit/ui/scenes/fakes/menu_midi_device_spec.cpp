@@ -9,10 +9,9 @@
 
 #include "fakes.h"
 
+#include <cstddef>
+
 #include "cppspec.hpp"
-
-#include <cstdint>
-
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::test::FakeHost;

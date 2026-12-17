@@ -18,11 +18,19 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"
 #include "model/output.h"
+#include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
 #include "synth/modulation/envelope.h"
-#include "util/container/enum_to_string_map.hpp"
-#include "util/notify.h"
+#include "util/misc.h"
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 class ModelStackWithTimelineCounter;
 

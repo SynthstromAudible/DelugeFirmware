@@ -17,11 +17,11 @@
 #pragma once
 
 #include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/math.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 
 /// @file
 /// @brief The float mod matrix's compiled program: a layer's cables per scope, as structures of arrays, depth cables

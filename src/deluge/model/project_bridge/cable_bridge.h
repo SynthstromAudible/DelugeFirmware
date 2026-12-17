@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
 

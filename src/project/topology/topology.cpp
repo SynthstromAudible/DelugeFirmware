@@ -16,8 +16,13 @@
  */
 
 #include "project/topology/topology.h"
+#include "project/edit_guard.h"
+#include "project/record_store.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 
 namespace deluge::project {

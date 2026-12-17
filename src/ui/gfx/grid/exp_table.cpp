@@ -1,4 +1,5 @@
 #include "ui/gfx/grid/exp_table.h"
+#include <cstdint>
 
 namespace deluge::ui::gfx::grid {
 

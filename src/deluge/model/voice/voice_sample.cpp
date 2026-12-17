@@ -16,18 +16,25 @@
  */
 
 #include "model/voice/voice_sample.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/divide.h"
+#include "deluge_storage_sample_source.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/sample_read/mixed_in.h"
+#include "dsp/fixed/sample_read/read_head.h"
+#include "dsp/fixed/timestretch/cache_tail.h"
 #include "harness/streaming_underrun.h"
 #include "io/debug/log.h"
 #include "libdeluge/memory.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/stack_guard.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_controls.h"
+#include "model/sample/sample_read_lease.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "model/voice/voice_sample_stretch_port.h"
 #include "playback/playback_handler.h"
@@ -37,7 +44,15 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/sample/sample_stretcher.h"
+#include "synth/sources/sample/stretch_mix.h"
+#include "synth/sources/sample/stretch_position.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+#include <span>
+#include <variant>
 
 extern "C" {}
 

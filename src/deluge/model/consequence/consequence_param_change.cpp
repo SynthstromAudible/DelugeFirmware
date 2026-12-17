@@ -25,11 +25,10 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
-#include "modulation/params/param_node_vector.h"
 #include "processing/players/playing_value.h"
-#include "util/exceptions.h"
-#include "util/functions.h"
-#include <new>
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include <optional>
 
 ConsequenceParamChange::ConsequenceParamChange(deluge::project::ParamAddress address, ::Song& song,
                                                deluge::project::DocAutoParam& lane, bool stealData)

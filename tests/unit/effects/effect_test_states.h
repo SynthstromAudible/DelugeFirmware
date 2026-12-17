@@ -3,7 +3,11 @@
 // The effect states the effects specs share: a state with every setting away from its default, and the printers a
 // failing comparison uses.
 
-#include "effects/codec.h"
+#include "dsp/core/fixed_point.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/sync.h"
 #include "support/printers/effect_states_printer.h"
 
 #include <ostream>

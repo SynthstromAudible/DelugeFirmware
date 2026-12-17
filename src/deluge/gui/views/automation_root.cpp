@@ -19,9 +19,21 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/arranger_root.h"
+#include "model/edits/clip_address_for.h"
+#include "modulation/params/param.h"
+#include "playback/mode/playback_mode.h"
+#include "project/note_address.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/param_facts.h"
 
 #include "base/notify/dirty_set.h"
@@ -34,7 +46,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
@@ -57,19 +68,20 @@
 #include "playback/playback_handler.h"
 #include "storage/load/randomize_drums.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include "project/clip_address.h"
 #include "project/note_address.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <variant>

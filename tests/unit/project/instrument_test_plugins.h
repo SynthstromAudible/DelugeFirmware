@@ -6,13 +6,19 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/route_key.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/state_handle.h"
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
+#include "project/param_automation.h"
+#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
+#include <cstdint>
 #include <string>
-
 #include <utility>
+#include <vector>
 
 namespace deluge::project::test {
 

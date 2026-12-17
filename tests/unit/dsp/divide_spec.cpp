@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/core/divide.h"
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::divide_by_small;
 

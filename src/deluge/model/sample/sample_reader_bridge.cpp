@@ -17,7 +17,10 @@
 
 #include "model/sample/sample_reader_bridge.h"
 
+#include "deluge_storage_sample_reader.h"
 #include "storage/audio/stream/chunk_residency.h" // deluge_streaming_define_asset()
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::sample {
 

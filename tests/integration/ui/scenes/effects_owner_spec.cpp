@@ -2,6 +2,8 @@
 /// @brief `deluge::model::EffectsOwner` and the functions over it: what each owner kind's `effectsOwner()` names, and
 ///        how a store, a bind and a projection reach the settings and the render's copy.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -11,29 +13,38 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/sync.h"
 #include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
+#include "project/song.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "model/mod_controllable/filters/filter_config.h"
 #include "support/printers/effect_states_printer.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

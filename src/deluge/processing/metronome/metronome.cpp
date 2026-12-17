@@ -17,8 +17,11 @@
 
 #include "processing/metronome/metronome.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 
 #include <cmath>
+#include <cstdint>
+#include <span>
 
 void Metronome::render(std::span<deluge::dsp::StereoSample> buffer, deluge::dsp::Q<27> volume_post_fx) {
 	if (!sounding()) {

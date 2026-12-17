@@ -17,11 +17,11 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <span>
 
 /// @file

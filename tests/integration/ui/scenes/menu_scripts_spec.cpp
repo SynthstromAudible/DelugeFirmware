@@ -109,14 +109,24 @@
 /// **Still owed, as a named edit:** seed `svc.mod_target` and re-record (`led Mod1 on` on the frames that install the
 /// services).
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/take_actions.h"
+#include "io/midi/midi_settings_app.h"
+#include "memory/heaps.h"
+#include "midi/protocol/expression_config.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
+#include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
+#include "project/midi_settings_store.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -124,23 +134,32 @@
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/scales.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/rename/rename_scene.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "io/midi/device_registry.h"
@@ -180,28 +199,31 @@
 // different keyword.
 #include "support/real_services.h"
 
-#include "unit/ui/shell/support/script_runner.h"
-
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
-#include "synth/modulation/patch_source.h"
+
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include <optional>
 #include <span>
 #include <utility>
+
+#include "unit/ui/shell/support/script_runner.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge;
 

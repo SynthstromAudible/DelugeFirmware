@@ -1,10 +1,12 @@
 #include "storage/load/preset_load_session.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -21,11 +23,15 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
 #include "storage/load/preset_load_queries.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 
 namespace deluge::gui {
 

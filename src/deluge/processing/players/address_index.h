@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"

@@ -22,7 +22,6 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_transpose.h"
 #include "libdeluge/tier.h"

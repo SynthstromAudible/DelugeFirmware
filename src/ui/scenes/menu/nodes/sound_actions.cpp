@@ -22,13 +22,19 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 
 #include "gui/l10n/setting_names.h"
+#include "gui/l10n/strings.h"
+#include "plugin/types/setting.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "serialization/value.h"
+#include "ui/scenes/menu/nodes/detail.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
 
 namespace deluge::ui::scenes::menu::nodes {
 

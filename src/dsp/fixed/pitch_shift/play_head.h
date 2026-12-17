@@ -24,6 +24,7 @@
 #include "dsp/fixed/interpolation/limits.h" // kInterpolationMaxNumSamples
 #include "dsp/fixed/pitch_shift/input_history.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 

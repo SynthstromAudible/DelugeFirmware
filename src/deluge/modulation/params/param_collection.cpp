@@ -16,9 +16,11 @@
  */
 
 #include "modulation/params/param_collection.h"
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/lane_change.h"
 #include "model/lane_changes.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -30,17 +32,19 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "playback/move_section.h"
-#include "plugin/types/param_mapping.h"
 #include "processing/players/binding.h"
-#include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
 #include "project/baselines.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "project/song.h"
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace {

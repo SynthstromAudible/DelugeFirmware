@@ -3,6 +3,7 @@
 ///        pad and its landings call the same functions, so each has one copy.
 
 #include "gui/ui/shell_host/track_audition.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
 
@@ -22,13 +23,11 @@
 #include "music/key.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_drum.h"
-#include "project/drum_type.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "util/string.h"
 #include <cstdint>
 #include <optional>
-#include <string>
-#include <vector>
 
 namespace deluge::gui::shell_host {
 

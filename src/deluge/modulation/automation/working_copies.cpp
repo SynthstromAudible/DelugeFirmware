@@ -16,7 +16,11 @@
  */
 
 #include "modulation/automation/working_copies.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
 
 #include "model/channel/working_copy_table.h"
@@ -51,6 +55,8 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
+#include <cstdint>
 #include <new>
 #include <optional>
 #include <utility>

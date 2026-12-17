@@ -2,9 +2,15 @@
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
+#include <string_view>
 
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/param_naming.h"
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;

@@ -24,6 +24,7 @@
 #pragma once
 
 #include "dsp/core/chain.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
@@ -40,6 +41,7 @@
 #include <functional>
 #include <ranges>
 #include <span>
+#include <utility>
 #include <vector>
 
 #ifndef DELUGE_REFERENCE_LEGACY_ARITHMETIC

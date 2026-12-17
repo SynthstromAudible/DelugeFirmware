@@ -19,7 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "pad.h"
 #include <cstdint>
 
 class AudioClip;

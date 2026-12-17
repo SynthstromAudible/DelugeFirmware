@@ -17,11 +17,15 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_engine.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "modulation/midi/midi_param_vector.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
+#include "processing/players/set_kind.h"
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>

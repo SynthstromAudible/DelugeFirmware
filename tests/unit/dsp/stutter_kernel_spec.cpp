@@ -19,18 +19,22 @@
 // stutter reference (reference_stutter.h) over every workload (stutter_workloads.h): block by block, and as recorded.
 
 #include "dsp/core/mono.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/delay/delay_tape.h"
 #include "dsp/fixed/stutter/stutter_kernel.h"
+#include "effects/state.h"
+#include "raw_frame.h"
 #include "reference_stutter.h"
 #include "stutter_workload_records.h"
 #include "stutter_workloads.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

@@ -16,18 +16,22 @@
  */
 #include "modulation/automation/lane_ops.h"
 
+#include "base/error.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "model/lane_change.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/automation/lane_command.h"
 #include "modulation/params/param_behaviour.h"
-#include "project/automation_codec.h"
+#include "project/interpolation.h"
+#include "project/lane_records.h"
 #include "project/lane_write_scope.h"
 
-#include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/buttons.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -37,7 +41,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/record_events.h"
@@ -48,7 +51,6 @@
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/playback_mode.h"
-#include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "playback/recording_pass.h"
@@ -59,17 +61,18 @@
 #include "processing/players/playing_value.h"
 #include "project/edit_guard.h"
 #include "project/lane_play.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
-#include "storage/storage_manager.h"
-#include "util/exceptions.h"
-#include "util/functions.h"
+#include "project/param_layers.h"
+#include "util/container/ordered_pos_vector.h"
 #include "util/notify.h"
 #include "util/played_automation.h"
-#include "util/structural_edit_probe.h"
 #include <algorithm>
 #include <cstdint>
 #include <math.h>
+#include <optional>
 #include <string>
 #include <utility>
 

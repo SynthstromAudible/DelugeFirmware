@@ -10,7 +10,6 @@
 /// Everything here is a pure function of a param index, a row or a value, transcribed from legacy's own tables and
 /// compared with them row for row in `dx_pages_spec`.
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

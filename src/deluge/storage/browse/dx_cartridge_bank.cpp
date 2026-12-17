@@ -16,22 +16,28 @@
  */
 
 #include "storage/browse/dx_cartridge_bank.h"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/source_constants.h"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "memory/allocate_unique.h"
 #include "memory/sdram_allocator.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
-#include "processing/sound/source_resources.h"
+#include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/try.h"
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
 
 namespace {
 

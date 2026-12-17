@@ -15,12 +15,22 @@
 //     poisoning: any use-after-free, overflow or undefined behaviour the scenario reaches is fatal (a sound plays its
 //     record's state, so a record freed under it would read freed memory)
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/dx7/operator.h"
+#include "effects/words.h"
+#include "instruments/classic/source_constants.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/edit.h"
 #include "model/fx/chain_params.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 
 #include "memory/general_memory_allocator.h"
@@ -38,12 +48,28 @@
 #include "model/note/note_row.h"
 #include "model/snapshot/param_snapshot.h"
 #include "model/song/song.h"
+#include "model/topology/topology_generation.h"
+#include "modulation/action/action_type.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
+#include "modulation/knob_target.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/setting.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/interpolation.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h" // setNodeAtPos
-#include "project/song.h"       // deluge::project::Song::resolveParam (equivalence spec)
+#include "project/param_layers.h"
+#include "project/shared.h"
+#include "project/song.h" // deluge::project::Song::resolveParam (equivalence spec)
+#include "project/topology/ids.h"
 #include "scenarios/gold_knob_gestures.h"
 #include <array>
 #include <cstring>
@@ -74,7 +100,6 @@
 #include "model/edits/set_source_ranges.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
@@ -100,7 +125,10 @@
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/tree.h"
+#include "storage/document_format.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
+#include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
@@ -109,6 +137,9 @@
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "util/misc.h"
 
 using deluge::effects::LpfMode;
 

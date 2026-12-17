@@ -2,6 +2,7 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -18,16 +19,20 @@
 #include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_clip_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
@@ -35,17 +40,26 @@
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
+#include "processing/players/played_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/instrument_slot.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
+#include "project/node_state.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "project/param_node.h"
+#include "storage/document_format.h"
 #include "support/lane_stacks.h"
+#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
@@ -58,33 +72,22 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
-#include "plugin/types/param_kind.h"
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/edit_guard.h"
-#include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/interpolation.h"
 #include "project/node_state.h"
-#include "project/note_address.h"
 #include "project/param_layers.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
 #include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
-#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>
 #include <cstdint>
@@ -97,6 +100,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

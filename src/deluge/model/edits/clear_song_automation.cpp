@@ -1,9 +1,16 @@
 #include "model/edits/clear_song_automation.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
+#include "project/param_address.h"
 
 #include <array>
+#include <expected>
+#include <optional>
+#include <utility>
 
 namespace deluge::edits {
 

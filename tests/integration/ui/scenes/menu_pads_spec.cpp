@@ -1,26 +1,30 @@
 /// @file
 /// @brief The menu's shortcut blinks under a scene that covers it, and the exclusive blink a pushed scene plays.
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_state.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/pads.h"
 #include "ui/scenes/menu/shortcut_blink.h"
-
-#include "gui/l10n/l10n.h"
 
 #include "support/song_fixture.h"
 
 #include "support/printers/pad_flash_printer.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

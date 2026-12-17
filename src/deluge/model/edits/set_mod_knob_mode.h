@@ -1,10 +1,10 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/setting_group.h"
 
 #include <cstdint>
-#include <variant>
 
 namespace deluge::edits {
 

@@ -20,7 +20,7 @@
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
 #include "ui/gfx/grid/palette.h"
-#include "ui/gfx/grid/rgb.h"
+#include <cstdint>
 
 class InstrumentClip;
 class Clip;

@@ -18,7 +18,10 @@
 #include "storage/value_serializer.h"
 
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 
+#include <cstddef>
+#include <optional>
 #include <string_view>
 
 ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {

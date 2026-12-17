@@ -1,4 +1,10 @@
 #include "ui/widgets/grid/favourites.h"
+#include "ui/gfx/grid/rgb.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace deluge::ui::widgets::grid {
 

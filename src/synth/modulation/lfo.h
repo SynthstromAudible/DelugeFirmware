@@ -22,9 +22,9 @@
 #include "dsp/fixed/bandlimited/waves.h" // square, triangle
 #include "dsp/fixed/noise/cong.h"        // the noise stream the random waves draw from
 #include "dsp/fixed/osc/sine_table.h"    // kSineTable
-#include "plugin/types/sync.h"           // SyncType, SyncLevel
 #include "synth/modulation/lfo_state.h"
 #include "synth/types/lfo_type.h"
+#include <cstddef>
 #include <cstdint>
 #include <variant>
 

@@ -17,16 +17,18 @@
 #include "dsp/core/fixed_point.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
 #include "support/printers/fixed_point_printer.h"
+
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

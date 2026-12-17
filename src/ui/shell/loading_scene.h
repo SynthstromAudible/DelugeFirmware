@@ -1,8 +1,8 @@
 #pragma once
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/state.h"
-
-#include <cstdint>
+#include "ui/widgets/oled/frame.h"
 
 namespace deluge::ui::shell {
 

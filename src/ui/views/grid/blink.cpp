@@ -1,4 +1,6 @@
 #include "ui/views/grid/blink.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/shortcut_blink.h"
 
 namespace deluge::ui::views::grid {
 

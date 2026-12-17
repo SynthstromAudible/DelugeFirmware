@@ -18,18 +18,20 @@
 // The wavetable's frame-axis map: a mirrored DCT-I that interpolates through the input frames, keeps a constant, and
 // cuts frame-axis content above its cutoff with a raised cosine.
 
+#include "dsp/core/sample.h"
 #include "dsp/float/wavetable/frame_map.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;

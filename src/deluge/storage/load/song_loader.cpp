@@ -17,16 +17,28 @@
 
 #include "storage/load/song_loader.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
+#include "hid/button.h"
+#include "libdeluge/scheduler.h"
+#include "memory/heaps.h"
 #include "model/fx/chain_params.h"
+#include "runtime/app_loop.h"
+#include "storage/load/cancel_result.h"
+#include "util/c_string.h"
+#include <atomic>
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
 #if DELUGE_STREAM_BENCH
 #include "bench/stream_bench.h"
 #endif
 #include "board_config.h"            // PLACE_SDRAM_BSS
 #include "deluge_storage_resource.h" // deluge_resource_loader_has_lowest
-#include "extern.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -53,7 +65,6 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/notify.h"
-#include "util/try.h"
 
 #include <algorithm>
 #include <cmath>

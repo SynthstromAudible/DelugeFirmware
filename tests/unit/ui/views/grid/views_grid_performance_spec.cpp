@@ -3,12 +3,15 @@
 ///        chose, the sidebar left alone.
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/performance.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::views::grid;

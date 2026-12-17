@@ -16,6 +16,12 @@
  */
 
 #include "storage/load/randomize_drums.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "hid/button.h"
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
 #include "model/edits/setting_edit.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
@@ -25,23 +31,28 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <optional>
 #include <string>
 
 namespace deluge::gui {

@@ -1,22 +1,38 @@
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "libdeluge/board.h"
 #include "support/fake_legacy_hid.h"
 
 #include "gui/ui/shell_guest_surfaces.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/board_surfaces.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 #include "support/printers/rgb_printer.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::gui::ui::GuestSurfaceSet;

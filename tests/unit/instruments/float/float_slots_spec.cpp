@@ -2,24 +2,43 @@
 // added to the output; slot params published by stable id and modulated from the layer pass (LastNote included); a
 // ringing slot keeps the layer live; a kind change rescans and crossfades; a chain the host cannot allocate is refused.
 
+#include "dsp/float/warp/warp_osc.h"
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
+#include "effects/slot_state.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/matrix.h"
 #include "instruments/float/rows/warp_row.h"
 
+#include "instruments/float/slot_edits.h"
+#include "instruments/float/state.h"
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "serialization/value.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

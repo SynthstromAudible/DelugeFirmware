@@ -2,6 +2,9 @@
 // while held and ending on release or on leaving the view, its value shown as a length when the song's stutter is
 // quantized, and the gold knob's popup suppressed for the param the view already shows.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
@@ -13,11 +16,11 @@
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
-#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "support/popup_capture.h"
@@ -25,21 +28,18 @@
 
 #include "ui/scenes/session/session_scene.h"
 
-#include "cppspec.hpp"
-
-#include "support/current_song.h"
-#include "support/spec_main.h"
-
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "plugin/types/param.h"
+#include "support/current_song.h"
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 
@@ -244,8 +244,6 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(0, 4, 0);
 	});
-
-
 
 	it("lets a stutter go on the stutter knob's push, and keeps the push while a stutter column is held", _ {
 		PerformanceRig rig;

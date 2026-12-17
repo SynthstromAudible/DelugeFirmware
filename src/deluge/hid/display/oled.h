@@ -17,14 +17,17 @@
 
 #pragma once
 
+#include "base/error.h"
+#include "board_config.h"
 #include "gui/l10n/language.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
 #ifdef __cplusplus
-#include "definitions_cxx.hpp"
 #include "display.h"
 #include "oled_canvas/canvas.h"
 #include "ui/gfx/oled/icons.h"
-#include <sys/types.h>
-#include <vector>
 
 #define OLED_LOG_TIMING (0 && ENABLE_TEXT_OUTPUT)
 

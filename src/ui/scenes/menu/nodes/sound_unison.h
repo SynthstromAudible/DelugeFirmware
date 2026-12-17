@@ -25,6 +25,8 @@
 ///       keeps `Number`'s default knob (`Number::getRenderingStyle` in
 ///       `origin/main:src/deluge/gui/menu_item/number.h`).
 
+#include "gui/l10n/strings.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"

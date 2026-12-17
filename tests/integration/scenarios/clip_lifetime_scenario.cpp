@@ -38,26 +38,25 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "libdeluge/app.h"
 #include "libdeluge/types.h"
-#include "memory/fast_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -84,7 +83,9 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/document_format.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_actions.h"
 #include "storage/load/song_loader.h"
@@ -100,7 +101,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
-#include <expected>
 #include <initializer_list>
 #include <new>
 #include <optional>

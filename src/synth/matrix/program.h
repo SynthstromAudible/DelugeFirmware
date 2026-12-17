@@ -18,7 +18,6 @@
 #pragma once
 
 #include "synth/matrix/descriptors.h"
-#include "synth/modulation/cable.h"
 
 #include <array>
 #include <cstddef>

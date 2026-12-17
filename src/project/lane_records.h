@@ -5,12 +5,11 @@
 // NodeWriter; the record holds the version the lane had before and the one it left, shared with the lane, so undo and
 // redo read nothing but the record and allocate nothing.
 
-#include "project/node_state.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace deluge::project {
 

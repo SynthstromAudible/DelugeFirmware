@@ -31,6 +31,9 @@
 ///       fall back to `FlashStorage::defaultBendRange` when there is none. That is a `ParamManager` call, not a param
 ///       *read*, so these are `get`/`set` items rather than `ParamRef` ones.
 
+#include "gui/l10n/strings.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/relevance.h"

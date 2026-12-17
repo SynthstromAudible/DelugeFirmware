@@ -49,10 +49,15 @@
 #include "project/timeline_limits.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/tween.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 #include <algorithm>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 namespace deluge::ui::scenes::timeline {

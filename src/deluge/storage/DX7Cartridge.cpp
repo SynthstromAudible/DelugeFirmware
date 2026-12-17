@@ -22,11 +22,12 @@
 #include "DX7Cartridge.h"
 #include "util/misc.h"
 
+#include <algorithm>
+#include <array>
 #include <climits>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <ranges>
+#include <cstring>
 #include <span>
 
 std::byte sysexChecksum(std::span<std::byte> sysex) {

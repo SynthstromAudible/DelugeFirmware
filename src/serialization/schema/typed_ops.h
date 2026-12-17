@@ -10,11 +10,18 @@
 /// parameters, so a schema names no `void*` and casts nothing.
 
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/function_ref.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <cassert>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <limits>
 #include <span>
 #include <string_view>

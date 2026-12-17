@@ -20,22 +20,38 @@
 ///        `nodes/patch_cables.h` for the map from legacy globals and for what did not come across.
 
 #include "ui/scenes/menu/nodes/patch_cables.h"
+#include "base/notify/dirty_set.h"
+#include "effects/state.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patching.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_cables.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 #include "gui/l10n/param_names.h"
@@ -53,6 +69,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 

@@ -1,4 +1,9 @@
 #include "ui/shell/router.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::ui::shell {
 

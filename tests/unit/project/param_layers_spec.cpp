@@ -1,14 +1,15 @@
 // The layers' node and arithmetic: a node is its offset from its lane's clip value, packed with its interpolation in
 // 12 bytes; offsets saturate rather than wrap; a resolved value clamps to its param's range; a file's value loads
 // only within 2^52 (upstream #5425's limit).
-#include "model_hooks_for_tests.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+
+#include <cppspec.hpp>
 
 using deluge::project::add_saturating;
 using deluge::project::clamp_to;

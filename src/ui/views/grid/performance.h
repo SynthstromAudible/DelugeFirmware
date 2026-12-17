@@ -1,4 +1,5 @@
 #pragma once
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
 
 #include <array>

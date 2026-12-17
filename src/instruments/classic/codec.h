@@ -24,6 +24,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>

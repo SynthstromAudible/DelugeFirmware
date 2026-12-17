@@ -1,6 +1,11 @@
 #include "ui/scenes/automation/fold.h"
 
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/widgets/grid/row_colour.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::automation {
 

@@ -1,10 +1,16 @@
 #include "snapshot.h"
 
 #include <algorithm>
+#include <array>
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <ios>
+#include <span>
+#include <string>
+#include <string_view>
 #include <sys/stat.h>
 #include <vector>
 

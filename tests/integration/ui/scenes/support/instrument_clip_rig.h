@@ -7,26 +7,27 @@
 /// repaint digest, the LEDs), then the clip view's state (`view_digest`: scroll, scale mode, root and scale, each row's
 /// colour offset and kit row), then the notes the case has added to the clip so far (`note_log`), exact to the tick.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
+#include "model/action/action_logger.h"
+#include "model/edits/edit.h"
+#include "model/edits/instance_edits.h"
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
-#include "support/mocks/fake_surfaces.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
-#include "support/real_services.h"
+#include "support/session_rig.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/pad_leds.h"
 #include "model/edits/clip_address_for.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
-#include "ui/scenes/profile.h"
-#include "ui/scenes/registry.h"
-#include "ui/shell/input_lowering.h"
 #include "ui/shell/shell.h"
 
 #include "model/clip/instrument_clip.h"
@@ -40,7 +41,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
-#include <memory>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <tuple>

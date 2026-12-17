@@ -1,9 +1,11 @@
 // base/error.h: the codes keep the numbers they cross the libdeluge ABI with, and the type keeps its size.
 #include "base/error.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::Error;

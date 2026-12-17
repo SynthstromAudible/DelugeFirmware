@@ -12,7 +12,8 @@
 /// Every reset is run from `kPerturbed`, where each field is off the value its own reset writes, so "the reset ran" and
 /// "the reset did not run" are always distinguishable. Swapping two resets' hooks changes the witness of both.
 
-#include "gui/l10n/l10n.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_engine.h"
 #include "model/settings/runtime_feature_settings.h"

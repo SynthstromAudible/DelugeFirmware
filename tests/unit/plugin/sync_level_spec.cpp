@@ -1,10 +1,10 @@
 #include "plugin/types/sync.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 using namespace deluge::plugin;
 

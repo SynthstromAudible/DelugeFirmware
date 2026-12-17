@@ -12,6 +12,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
+#include <cstdint>
 
 extern bool allowResyncingDuringClipLengthChange; // song.cpp: lowered across the undo of a run a lengthening replaces
 

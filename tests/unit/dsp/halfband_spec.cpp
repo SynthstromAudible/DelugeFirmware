@@ -19,11 +19,11 @@
 // double, and each lane equal to the scalar run.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/halfband.h"
 
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <numbers>
 #include <span>
@@ -32,6 +32,7 @@
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

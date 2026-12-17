@@ -1,9 +1,12 @@
 #include "project/sound_routing_codec.h"
 
+#include "project/instrument_slot.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace deluge::project {
 

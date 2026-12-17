@@ -4,6 +4,7 @@
 /// @brief A clip's note rows as the row widgets take them, and a clip drawn as one row from its notes: the session's
 ///        row of an instrument clip and the clip screen's rows just off its edges.
 
+#include "project/clip_address.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/row_composite.h"

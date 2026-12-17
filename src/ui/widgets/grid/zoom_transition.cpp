@@ -1,4 +1,7 @@
 #include "ui/widgets/grid/zoom_transition.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/tween.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
 #include <cstdint>

@@ -18,20 +18,25 @@
 // The mod FX's reference (reference_mod_fx.h) over every workload (mod_fx_workloads.h): that each runs clean under the
 // signed-overflow sanitizer, that the workloads reach what they are for, and the reference's own rules.
 
+#include "definitions_cxx.hpp"
 #include "dsp/fixed/noise/congruential_step.h"
 #include "mod_fx_workloads.h"
+#include "raw_words.h"
 #include "reference_mod_fx.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
+#include "util/synth_noise.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

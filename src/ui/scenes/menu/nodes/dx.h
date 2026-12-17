@@ -24,6 +24,7 @@
 /// `MenuWalkState` (`pending_dx_patch`, `pending_dx_program`) and the item's `commit_pending` writes it after the
 /// render.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
@@ -31,10 +32,14 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_dx.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 

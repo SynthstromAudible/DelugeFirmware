@@ -1,9 +1,13 @@
 #include "ui/widgets/grid/instance_row.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::ui::widgets::grid {
 

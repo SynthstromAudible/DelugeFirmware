@@ -1,9 +1,30 @@
 // clang-format off
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
 #include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/owner_id_printer.h"
+#include "ui/controls/takeover.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include <cppspec.hpp>
 
 using namespace deluge;

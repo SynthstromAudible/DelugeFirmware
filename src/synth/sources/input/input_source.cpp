@@ -17,11 +17,16 @@
 #include "synth/sources/input/input_source.h"
 #include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
 #include "dsp/core/fixed_point.h"
+#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_format.h"
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/live_pitch_shifter.h"
+#include "synth/sources/source.h"
+#include "synth/types/osc_type.h"
 #include <algorithm> // std::fill_n
+#include <cstdint>
 #include <tuple>
 
 namespace deluge::synth {

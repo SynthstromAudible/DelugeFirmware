@@ -22,10 +22,14 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 
 #include <algorithm>
 #include <bitset>
+#include <cstdint>
+#include <optional>
+#include <vector>
 
 namespace deluge::modulation {
 

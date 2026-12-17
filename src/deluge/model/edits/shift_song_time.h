@@ -3,9 +3,13 @@
 /// @file
 /// @brief The song's own lanes moved with arrangement time inserted or deleted, or cut at a position.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 
 namespace deluge::edits {
 

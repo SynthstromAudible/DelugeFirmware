@@ -20,11 +20,11 @@
 #include "model/output.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 
 #include <concepts>
 #include <cstdint>
 #include <functional>
-#include <utility>
 
 namespace deluge::model {
 

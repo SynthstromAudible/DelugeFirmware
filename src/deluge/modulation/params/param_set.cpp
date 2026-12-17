@@ -16,22 +16,23 @@
  */
 
 #include "modulation/params/param_set.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "deluge/model/settings/runtime_feature_settings.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/fx/song_stutter.h"
-#include "model/instrument/expression_receiver.h"
-#include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/lane_change.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
-#include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
-#include "model/song/song.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -39,22 +40,25 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
-#include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
-#include "processing/players/reaction_counts.h"
 #include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
-#include "project/param_edit.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
-#include "util/functions.h"
 #include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
+#include <memory>
 #include <new>
+#include <optional>
+#include <utility>
 
 namespace params = deluge::modulation::params;
 

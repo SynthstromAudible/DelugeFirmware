@@ -16,13 +16,21 @@
  */
 
 #include "model/project_bridge/source_bridge.h"
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 
-#include "processing/dx7/dx_patch.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/source_constants.h"
+#include "libdeluge/system.h"
+#include "model/sample/sample_holder_for_voice.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
+#include "synth/sources/source_state.h"
 
 #include <vector>
 

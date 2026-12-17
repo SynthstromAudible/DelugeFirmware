@@ -4,6 +4,8 @@
 /// @brief `FakeMenuShell`: a real `Shell` and `MenuScene` over fake surfaces, with the menu's contexts over
 ///        `FakeHostRig`'s fakes, and the walk's read-backs a fake-only menu spec asserts on.
 
+#include "gui/l10n/language.h"
+#include "libdeluge/control_surface.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -18,14 +20,18 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/fake_host_rig.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/widgets/core/input.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

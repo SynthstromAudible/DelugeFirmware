@@ -2,6 +2,8 @@
 // with a row in the clip takes the value, a sound drum with no row and the MIDI and gate drums are left alone, and one
 // undo step restores every drum it wrote.
 
+#include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -19,6 +21,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
@@ -27,11 +30,10 @@
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

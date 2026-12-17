@@ -18,6 +18,7 @@
 #pragma once
 
 #include "processing/players/played_set.h"
+#include "project/lane_play.h"
 #include <cstdint>
 #include <optional>
 

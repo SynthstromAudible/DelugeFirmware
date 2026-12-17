@@ -2,12 +2,17 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
 #include "project/track_kind.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -15,6 +20,8 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
@@ -24,13 +31,21 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/scale_outcome.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
+#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <bitset>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
+#include <variant>
 
 namespace deluge::ui::scenes::automation {
 

@@ -16,9 +16,17 @@
  */
 
 #include "dsp/fixed/delay/delay_tape.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/sample_format.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
 
 namespace deluge::dsp::fixed {
 

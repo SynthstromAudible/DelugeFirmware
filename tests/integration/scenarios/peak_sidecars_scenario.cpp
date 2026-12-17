@@ -25,6 +25,8 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -43,12 +45,12 @@
 #include "storage/audio/sidecar_policy.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this

@@ -23,7 +23,6 @@
 #include "serialization/value.h"
 
 #include <cstdint>
-#include <string>
 
 namespace deluge::project {
 

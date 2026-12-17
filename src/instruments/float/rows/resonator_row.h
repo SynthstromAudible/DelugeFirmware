@@ -16,10 +16,19 @@
  */
 #pragma once
 
+#include "dsp/core/sample.h"
+#include "dsp/float/envelope/envelope.h"
 #include "instruments/float/engine_row.h"
+#include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/param.h"
 #include "serialization/value.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/resonator_stage.h"
 #include "synth/pool/resonator_voice.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/stage.h"
 
 #include <array>
 #include <cstddef>

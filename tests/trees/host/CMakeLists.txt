@@ -7,6 +7,8 @@
 
 cmake_minimum_required(VERSION 3.24)
 project(DelugeTests)
+# scripts/check_includes.py judges the host build from this tree's compile database.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 
 # MAINTAINER_MODE, DELUGE_C_STANDARD / DELUGE_CXX_STANDARD and DELUGE_COMMON_COMPILE_OPTIONS,

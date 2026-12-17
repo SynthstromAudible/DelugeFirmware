@@ -18,6 +18,7 @@
 #include "instruments/classic/settings.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/record_edit.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 
 #include "plugin/settings.h"
@@ -26,17 +27,30 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/arp.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/sources/source_state.h"
+#include "synth/voice/voicing_state.h"
 
 #include <algorithm>
 #include <array>
-#include <charconv>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace deluge::instruments::classic {
 

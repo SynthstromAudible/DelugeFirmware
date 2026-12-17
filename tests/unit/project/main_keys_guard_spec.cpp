@@ -2,15 +2,23 @@
 // spec fails until the port deletes its row: a kept key and a read key would both be written.
 #include "effects/words.h"
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "project/arrangement.h"
 #include "project/arrangement_codec.h"
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
+#include <initializer_list>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;

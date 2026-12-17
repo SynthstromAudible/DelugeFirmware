@@ -1,11 +1,24 @@
 #include "model/edits/shift_clip.h"
 
+#include "base/error.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "project/baselines.h"
+#include "project/lane_records.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace deluge::edits {

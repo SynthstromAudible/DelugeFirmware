@@ -20,10 +20,12 @@
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
+#include "synth/matrix_float/descriptors.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>

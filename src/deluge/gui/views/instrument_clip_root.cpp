@@ -19,7 +19,15 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "gui/views/instrument_clip_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "hid/button.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -50,9 +58,10 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/core/input.h"
 
 #include "project/clip_address.h"
-#include "project/drum_type.h"
 #include "project/note_address.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/ports.h"

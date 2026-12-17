@@ -24,9 +24,12 @@
 // and a ring-mod sound's sample oscillator loads as a wavetable one. A kit's affect-entire leg sets one path on all its
 // sound drums at once. Exit: 0 every check holds; 1 the file does not load; 2 usage/IO; 3 a check fails (printed).
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "extern.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -46,6 +49,7 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
+#include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
@@ -58,17 +62,23 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "storage/value.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {

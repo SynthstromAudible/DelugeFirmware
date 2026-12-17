@@ -21,18 +21,29 @@
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
+#include "project/backed_params.h"
 #include "project/baseline_names.h"
+#include "project/baselines.h"
+#include "project/document.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <expected>
 #include <format>
 #include <initializer_list>
+#include <iterator>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 

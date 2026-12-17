@@ -17,7 +17,6 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/noise/cong.h"
 
 #include <cstdint>

@@ -43,12 +43,14 @@
 /// point runs. A same-tick read would prove nothing, so each stage has
 /// a `*Check` successor a tick later.
 
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
 #include "gui/ui/shell_host/performance_layouts.h"
 #include "io/file.hpp"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_settings_app.h"
@@ -62,14 +64,14 @@
 #include "runtime/app_loop.h"
 #include "serialization/parse_json.h"
 #include "storage/byte_channel.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_state.h"
 
-#include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
-#include "serialization/schema/extras.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

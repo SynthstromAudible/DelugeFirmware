@@ -7,11 +7,9 @@
 
 #include "project/clip_address.h"
 #include "project/drum_type.h"
-#include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "ui/scenes/bind/ports/track_facts.h"
 
 #include <cstdint>
 #include <optional>

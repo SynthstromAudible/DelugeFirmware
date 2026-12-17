@@ -25,11 +25,13 @@
 // delay_echo_spec measures the frame order's echoes against where the tape puts them.
 
 #include "delay_workloads.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/delay/delay_processor.h"
+#include "dsp/fixed/delay/delay_tape.h"
 #include "reference_delay_processor.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -44,6 +46,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::StereoSample;
 using deluge::dsp::fixed::DelayBlock;

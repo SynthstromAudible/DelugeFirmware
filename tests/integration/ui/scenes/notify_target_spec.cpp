@@ -1,8 +1,10 @@
 /// @file
 /// @brief A param change's notify, made through a lane target: what the owner, its delay and its clip are told.
 
+#include "definitions_cxx.hpp"
 #include "effects/words.h"
 #include "model/clip/instrument_clip.h"
+#include "model/lane_change.h"
 #include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -18,16 +20,19 @@
 #include "processing/players/binding.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/lane_play.h"
+#include "project/param_address.h"
 #include "util/structural_edit_probe.h"
 
+#include <cstdint>
 #include <limits>
 #include <optional>
 
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

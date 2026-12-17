@@ -34,6 +34,9 @@
 ///     voice sample whose clip's file is gone rather than render it through the null file (ACS-ORPHAN): the state a
 ///     render block landing between the two would leave a playing audio clip in as it is cleared
 
+#include "dsp/core/fixed_point.h"
+#include "model/edits/edit.h"
+#include "project/clip_address.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -52,6 +55,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <new>
 #include <optional>

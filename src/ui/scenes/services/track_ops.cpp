@@ -1,6 +1,13 @@
 #include "ui/scenes/services/track_ops.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/track_edits.h"
 
+#include <cstdint>
 #include <expected>
+#include <optional>
 
 namespace deluge::ui::scenes::services {
 

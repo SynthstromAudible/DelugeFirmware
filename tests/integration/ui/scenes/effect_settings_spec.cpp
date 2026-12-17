@@ -2,13 +2,15 @@
 // targets, and every one that applies reads, ranges and writes through the binding library and the app's sink, landing
 // on the owner the root names.
 
+#include "effects/state.h"
 #include "gui/ui/menu_view_of.h"
+#include "model/fx/effects_owner.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "effects/settings.h"
 #include "model/instrument/kit.h"
@@ -21,15 +23,20 @@
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 
 #include <array>
+#include <cstdint>
+#include <initializer_list>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;

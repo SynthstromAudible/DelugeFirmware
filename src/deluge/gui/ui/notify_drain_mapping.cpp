@@ -1,3 +1,4 @@
+#include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
 #include <initializer_list>
 

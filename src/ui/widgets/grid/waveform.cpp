@@ -1,8 +1,13 @@
 #include "ui/widgets/grid/waveform.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace deluge::ui::widgets::grid {
 

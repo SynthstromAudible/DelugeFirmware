@@ -17,17 +17,16 @@
 
 #pragma once
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <concepts>
-#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <span>
 #include <string>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 /// @file
 /// @brief Value-printing matchers CppSpec does not have: an inclusive bound on either side and byte-buffer equality.

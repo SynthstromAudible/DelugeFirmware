@@ -58,6 +58,7 @@
 ///       `Node::selection_is_toggle` -- see its own definition below and `node.h`'s doc.
 
 #include "arp/params.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"

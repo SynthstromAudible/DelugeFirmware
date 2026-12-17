@@ -19,26 +19,36 @@
 
 #include "effects/kinds/kinds.h"
 #include "effects/slot_chain.h"
+#include "effects/slot_state.h"
 #include "instruments/float/codec.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
-#include "instruments/float/slot_edits.h"
 #include "instruments/float/state.h"
 #include "plugin/clap/effect_host.h"
+#include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/pool/stage.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <climits>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <tuple>
 #include <variant>
 
 /// @file

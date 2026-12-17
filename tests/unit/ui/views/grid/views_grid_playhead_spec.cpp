@@ -1,16 +1,20 @@
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/playhead.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/views/grid/support/flashes.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using deluge::ui::widgets::grid::PadFlash;

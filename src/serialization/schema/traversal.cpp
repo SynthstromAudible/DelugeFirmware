@@ -1,12 +1,24 @@
 #include "serialization/schema/traversal.h"
 
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/extras.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace deluge::serialization::schema {

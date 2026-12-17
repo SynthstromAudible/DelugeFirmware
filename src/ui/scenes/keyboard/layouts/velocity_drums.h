@@ -2,9 +2,13 @@
 /// @file
 /// @brief Velocity drums: a kit's rows as pads of a chosen size, each pad's place in it its velocity.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 #include <array>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes::keyboard {
 

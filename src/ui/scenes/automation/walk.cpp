@@ -3,17 +3,24 @@
 ///        (`AutomationFacts::walk`), five at a time with SHIFT, and a push opens the clip's (or the song's) menu with
 ///        the selection cleared.
 
+#include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <optional>
+#include <variant>
 #include <vector>
 
 namespace deluge::ui::scenes::automation {

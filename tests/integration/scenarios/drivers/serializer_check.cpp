@@ -20,6 +20,7 @@
 // attributes and elements the streaming calls would. Exit: 0 agree; 1 load failure; 2
 // usage/IO; 3 they differ (the output and the first differing path are printed).
 
+#include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_params.h"
 #include "model/output.h"
@@ -27,18 +28,22 @@
 #include "model/song/song.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 

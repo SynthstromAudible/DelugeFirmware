@@ -17,12 +17,22 @@
 
 #include "gui/l10n/setting_names.h"
 
+#include "effects/words.h"
+#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
+#include "project/setting_group.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <string_view>
 #include <tuple>
 #include <utility>
 

@@ -15,11 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/note_row.h"
+#include "arp/params.h"
+#include "base/panic.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum_name.h"
@@ -31,6 +37,8 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
@@ -42,6 +50,7 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -53,25 +62,37 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note.h"
 #include "project/doc_note_row.h"
+#include "project/interpolation.h"
 #include "project/iterance.h"
 #include "project/main_keys.h"
+#include "project/note_address.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
+#include "project/param_address.h"
+#include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/c_string.h"
+#include "util/container/ordered_pos_vector.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
-#include "util/lookuptables/preset_tables.h"
-#include "util/note_editor_open.h"
 #include "util/notify.h"
+#include "util/string.h"
 #include "util/structural_edit_probe.h"
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <new>
+#include <optional>
+#include <span>
 #include <string.h>
 #include <utility>
+#include <vector>
 
 using deluge::project::Iterance;
 

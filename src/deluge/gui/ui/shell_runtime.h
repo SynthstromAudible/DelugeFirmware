@@ -17,17 +17,22 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "board_layout.hpp"
 #include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace deluge::midi {
 class Device;

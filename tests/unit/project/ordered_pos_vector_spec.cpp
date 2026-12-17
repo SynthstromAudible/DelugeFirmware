@@ -1,11 +1,14 @@
 #include "model_hooks_for_tests.h"
+#include "project/containers.h"
 #include "project/ordered_pos_vector.h"
 #include "project/param_node.h"
 #include "support/printers/project_result_printer.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using deluge::project::AllocError;
 using deluge::project::OrderedPosVector;

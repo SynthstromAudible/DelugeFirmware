@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_byte_source.h"
 #include "storage/audio/stream/read_source.h"
 #include <cstddef>

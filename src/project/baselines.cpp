@@ -16,20 +16,27 @@
  */
 
 #include "project/baselines.h"
+#include "plugin/types/param.h"
 #include "project/document.h"
 #include "project/lane_write_scope.h"
 #include "project/param_holder.h"
 
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
+#include "project/record_store.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <ranges>
+#include <span>
 #include <utility>
 #include <vector>
 

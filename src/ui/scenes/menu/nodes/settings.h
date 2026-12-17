@@ -85,13 +85,18 @@
 #include "ui/scenes/menu/nodes/roots.h"        // swing_interval_turn
 #include "ui/scenes/menu/nodes/scales.h"       // kDefaultActiveScalesItem
 #include "ui/scenes/menu/relevance.h"
+#include "ui/shell/profile.h"
 #include "ui/views/oled/menu_readout.h"
 
-#include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "project/setting_group.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
 
+#include <array>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <span>

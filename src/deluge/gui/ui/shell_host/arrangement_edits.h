@@ -5,8 +5,6 @@
 ///        id, each through the instance Edits and filed as one undo step as `main` files the arranger's gesture, with
 ///        the arrangement's playback told of every span an edit changes.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class ArrangementEdits;
 } // namespace deluge::ui::scenes::bind

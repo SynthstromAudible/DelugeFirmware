@@ -2,8 +2,11 @@
 // writes an arranger row's backed-up params where the row has no clip, writes the take while the arrangement records
 // (and a read follows the take without making one), and marks the instrument edited.
 
+#include "definitions_cxx.hpp"
 #include "model/edits/set_param_value.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 
 #include "gui/ui/shell_host/host_ports.h"
@@ -23,20 +26,23 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 
 #include "support/song_fixture.h"
 #include "support/take_instance.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include "support/current_song.h"
-#include "support/spec_main.h"
-
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
 
 namespace {
 

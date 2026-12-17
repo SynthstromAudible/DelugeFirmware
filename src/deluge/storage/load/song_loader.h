@@ -33,6 +33,7 @@
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/browse/walks/next_song_listing.h"
+#include "storage/directory_open.h"
 #include "storage/load/cancel_result.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"

@@ -22,6 +22,7 @@
 #include "dsp/fixed/shaping/tanh.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 

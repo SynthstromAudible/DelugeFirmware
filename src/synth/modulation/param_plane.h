@@ -20,6 +20,7 @@
 #include "modulation/params/param.h" // params::LOCAL_LAST, kNumParams, FIRST_GLOBAL
 #include "synth/modulation/patch_source.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 

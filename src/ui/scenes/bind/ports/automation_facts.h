@@ -22,6 +22,7 @@
 #include "ui/scenes/bind/ports/root_views.h" // ShortcutPad
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "model/drum/gate_drum.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include <cstdint>
 #include <libdeluge/timed_output.h>
 

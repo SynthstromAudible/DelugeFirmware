@@ -16,8 +16,11 @@
  */
 
 #include "synth/engines/block_controls.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h" // deluge::dsp::Phasor
 #include "dsp/core/ramp.h"   // deluge::dsp::Ramp
+#include "synth/sources/source.h"
+#include <cstdint>
 #include <optional>
 
 namespace deluge::synth {

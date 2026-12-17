@@ -16,15 +16,19 @@
  */
 
 #include "model/drum/gate_drum.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "model/drum/non_audio_drum.h"
+#include "model/model_stack.h"
+#include "modulation/arpeggiator.h"
 #include "processing/engines/cv_engine.h"
 #include "project/lane_write_scope.h"
+#include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
 
-#include <cstring>
+#include <cstdint>
+#include <string>
 
 GateDrum::GateDrum() : NonAudioDrum(DrumType::GATE) {
 	// The gate channel default (2) is applied by adoptDrum when it binds the DocDrum — the ctor runs before the drum is

@@ -18,19 +18,21 @@
 // Frame<T, N>: N samples, one per lane. Its layout is N T's in lane order, so a block of frames is N interleaved
 // streams; Frame<q31, 2> is StereoSample's layout, and the two convert both ways without changing a bit.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/frame.h"
 
+#include "dsp/core/sample.h"
 #include "dsp/core/stereo_sample.h"
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

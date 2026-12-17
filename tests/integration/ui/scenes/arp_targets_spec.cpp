@@ -2,12 +2,12 @@
 // MIDI or gate) lane arp; the whole kit's clip arp. Each node shown on a root reads and writes that owner's record,
 // never another root's, and choosing the Custom preset still opens the octave and note pages.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
-#include "ui/scenes/bind/dispatch.h"
+#include "modulation/params/param.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
@@ -24,15 +24,15 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::project::SettingAddress;

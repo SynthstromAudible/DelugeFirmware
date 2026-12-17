@@ -8,17 +8,33 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
+#include "plugin/types/voice_priority.h"
 #include "synth/matrix/compiler.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/envelope.h"
+#include "synth/modulation/envelope_state.h"
 #include "synth/modulation/patch_routing.h"
 
+#include "synth/modulation/patch_source.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
+#include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

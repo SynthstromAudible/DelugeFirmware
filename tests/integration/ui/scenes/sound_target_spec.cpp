@@ -4,7 +4,11 @@
 ///        rule `SourceResources::setOscType` applies to the legacy editor's range: only a reallocation moves it, by its
 ///        index, and a reallocation that had to clear the ranges starts again from range 0.
 
+#include "instruments/classic/words.h"
 #include "model/instrument/sound_target.h"
+#include "model/lane_owner.h"
+#include "processing/ranges_retype.h"
+#include "serialization/value.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -15,12 +19,11 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <iterator>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

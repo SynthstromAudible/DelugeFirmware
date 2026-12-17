@@ -18,9 +18,11 @@
 #include "midi/message.h"
 #include "midi/protocol/held_notes.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

@@ -4,26 +4,34 @@
 // its undo gives back with its polarity. A route the edit creates takes the edited clip's polarity, else the menu's,
 // else the baseline's.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
+#include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
 #include "project/doc_output.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
@@ -33,16 +41,15 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

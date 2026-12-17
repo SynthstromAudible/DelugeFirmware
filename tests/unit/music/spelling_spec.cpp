@@ -1,11 +1,11 @@
 #include "music/key.h"
-#include "music/scales.h"
+#include "music/pitch_class_set.h"
 #include "music/western/spelling.h"
 #include "support/scale_presets.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 using namespace deluge::music::western;

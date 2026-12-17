@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/owner_key.h"
@@ -26,6 +27,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <utility>
 
 namespace deluge::edits {
 

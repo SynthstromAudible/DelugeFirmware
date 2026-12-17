@@ -18,16 +18,17 @@
 // curve_frequency: the filters' cutoff warp (filter_modes.h) against its verbatim legacy copy (reference_filters.h),
 // field by field, over every 2^16th cutoff and the edges.
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/filter/filter_modes.h"
 
 #include "reference_filters.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::fixed::curve_frequency;
 

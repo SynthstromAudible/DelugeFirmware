@@ -16,18 +16,44 @@
  */
 
 #include "processing/engines/audio_engine.h"
-#include "bench/render_profile.h"
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "board_config.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/vca/pan.h"
+#include "dsp/float/dynamics/level_detector.h"
+#include "effects/master_chain.h"
+#include "effects/state.h"
+#include "host/chains/params.h"
+#include "libdeluge/audio_ports.h"
+#include "libdeluge/timed_output.h"
+#include "libdeluge/types.h"
 #include "model/channel/instance_copy.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/chain_inputs.h"
+#include "model/fx/reverb_candidate.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/param_reads.h"
 #include "modulation/params/lane_publication.h"
+#include "modulation/params/param_set.h"
 #include "modulation/params/staged_repeat.h"
+#include "modulation/patch/patch_cable.h"
+#include "plugin/clap/ext/budget.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "processing/engines/input_monitor.h"
+#include "processing/engines/voice_budget.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "project/edit_keep_alive.h"
+#include "project/model_memory.h"
+#include "project/param_layers.h"
+#include "synth/voice/voice_host.h"
+#include "util/audio_owned_list.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
 #include "util/notify.h"
 
 #include "chrono"
@@ -40,10 +66,7 @@
 #include "dsp/fixed/mix/output_fold.h"
 #include "dsp/fixed/sample_read/stage.h"
 #include "effects/reverb.h"
-#include "effects/sidechain.h"
 #include "extern.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_engine.h"
@@ -52,8 +75,6 @@
 #include "libdeluge/app.h"
 #include "libdeluge/audio_io.h"
 #include "libdeluge/clock.h"
-#include "libdeluge/file_stream.h"
-#include "libdeluge/signals.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_resource_manager()
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
@@ -65,14 +86,13 @@
 #include "model/instrument/kit.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
-#include "model/voice/voice_part.h"
+#include "model/voice/voice_part.h" // IWYU pragma: keep — defines SoundVoice, whose size the voice pool takes
 #include "model/voice/voice_sample.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/sidechain/sidechain.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
-#include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
 #include "processing/engines/cull_participants.h"
 #include "processing/engines/cv_engine.h"
@@ -83,7 +103,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
-#include "storage/audio/load_trace.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
@@ -92,32 +111,32 @@
 #include "synth/sources/sample/stretch_context.h"
 #include "util/boot.h"
 #include "util/functions.h"
-#include "util/misc.h"
+#include "util/published.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <clap/plugin.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <etl/vector.h>
-#include <execution>
+#include <functional>
 #include <iterator>
 #include <libdeluge/scheduler.h>
 #include <limits>
 #include <new>
 #include <numeric>
 #include <optional>
-#include <ranges>
+#include <span>
 #include <utility>
+#include <vector>
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
 #include "deluge/util/retire_list.h"
 #include "deluge/util/spsc_ring.h"
-#include "instruments/classic/state_access.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"

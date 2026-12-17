@@ -6,15 +6,21 @@
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
+#include "board_layout.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
@@ -41,8 +47,6 @@
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -53,22 +57,23 @@
 #include <initializer_list>
 #include <iterator>
 #include <optional>
+#include <stdio.h>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "base/error.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
-#include "project/arp_record.h"
-#include "project/controller_mapping.h"
-#include "project/instrument_slot.h"
 #include "project/note_params.h"
-#include "project/param_address.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/ports.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

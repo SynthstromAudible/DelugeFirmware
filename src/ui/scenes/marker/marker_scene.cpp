@@ -2,11 +2,22 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/marker/pins.h"
 
 #include "instruments/classic/words.h"
 #include "project/sample_marker.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/peak_retry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
@@ -33,6 +44,9 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/tree.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/grid/zoom_transition.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
 #include <array>
@@ -41,7 +55,7 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <utility>
+#include <string_view>
 #include <vector>
 
 namespace deluge::ui::scenes::marker {

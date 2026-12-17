@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 #include "dsp/fixed/shaping/tanh.h" // kTanhCentre

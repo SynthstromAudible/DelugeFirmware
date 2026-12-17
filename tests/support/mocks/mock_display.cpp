@@ -1,5 +1,10 @@
 #include "mock_display.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "hid/display/display.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <iostream>
 
 namespace deluge::test {

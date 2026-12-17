@@ -1,7 +1,8 @@
 #include "effects/words.h"
 
-#include <cppspec.hpp>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 

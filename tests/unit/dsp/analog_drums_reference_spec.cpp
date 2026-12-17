@@ -25,15 +25,20 @@
 
 #include "bench/analog_drums.h"
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/sample.h"
+#include "dsp/fixed/envelope/strike.h"
+#include "dsp/fixed/filter/chamberlin_svf.h"
 #include "dsp/fixed/shaping/analog_drum_overdrive.h"
 
 #include "analog_drum_exact_models.h"
 #include "analog_drum_spec_helpers.h"
+#include "dsp/fixed/voicing/analog_drum_voicing.h"
 #include "reference_mi_drums.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -41,8 +46,11 @@
 #include <span>
 #include <vector>
 
+#include "reference_mi_drums_tables.h"
+
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::analog_drum;

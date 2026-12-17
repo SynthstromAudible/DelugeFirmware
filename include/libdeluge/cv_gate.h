@@ -26,7 +26,8 @@
 #define LIBDELUGE_CV_GATE_H
 
 #include "abi.h"
-#include "types.h"
+#include "types.h" // IWYU pragma: keep — the ABI's bool and fixed-width types, under C as well as C++
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {

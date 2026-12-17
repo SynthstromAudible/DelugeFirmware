@@ -2,6 +2,22 @@
 /// @brief `InstrumentClipScene` on fake ports: what it claims, what it draws opened on a clip, and what its edit pads
 ///        and the held notes' encoders ask of the model.
 
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/note_edit_fakes.h"
@@ -20,16 +36,17 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ic = deluge::ui::scenes::instrument_clip;

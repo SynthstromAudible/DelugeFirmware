@@ -3,21 +3,21 @@
 ///        read back.
 
 #include "model/clip/keyboard_columns_file.h"
+#include "project/keyboard_state.h"
+#include "serialization/parse_json.h"
+#include "serialization/parse_xml.h"
 #include "serialization/value.h"
-#include "storage/parse_json.h"
-#include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
-#include "cppspec.hpp"
-
 #include <array>
-#include <cstdint>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

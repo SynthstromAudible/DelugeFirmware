@@ -1,7 +1,11 @@
 // clang-format off
+#include "plugin/types/param.h"
+#include "project/param_address.h"
 #include "ui/controls/knob_math.h"
 #include "instruments/classic/cables.h"
 #include "support/printers/controls_printer.h"
+#include <cstdint>
+
 #include <cppspec.hpp>
 
 using namespace deluge;

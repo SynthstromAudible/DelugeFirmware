@@ -22,11 +22,13 @@
 /// publishes no lane again; and a save writes each track's baselines and each held lane's offset, which a load reads
 /// back as they were.
 
+#include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "model/baselines.h"
+#include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -38,33 +40,43 @@
 #include "modulation/params/param_set.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/automation_codec.h"
 #include "project/baselines.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
+#include "project/param_node.h"
 #include "serialization/release_version.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
+#include "storage/value.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

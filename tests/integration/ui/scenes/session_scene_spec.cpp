@@ -4,24 +4,40 @@
 ///        the follow of a linear recording): legacy hands its tick squares to the PIC beside the pad
 ///        image, so the differential's frames never carry it.
 
+#include "project/clip_address.h"
+#include "project/launch_style.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "support/fake_song_ports.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/repaint_gate.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
+#include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::ClipAddress;

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "storage/browse/walks/preset_walk.h"
 #include "storage/browse/walks/walk_listing.h"

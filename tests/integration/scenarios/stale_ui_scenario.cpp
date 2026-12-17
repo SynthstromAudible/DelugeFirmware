@@ -69,7 +69,12 @@
 ///     flag or the outgoing song's auditioning (SU-SWAP, all six counts 0: the writers that are functions count a call
 ///     made on the audio tier, the globals are compared across each render block).
 
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "libdeluge/file_io.h"
+#include "model/lane_owner.h"
+#include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -87,7 +92,6 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/encoder_input.h"
 #include "hid/encoders.h"
 #include "hid/matrix/matrix_driver.h"
@@ -107,18 +111,20 @@
 #include "playback/render_requests.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "util/menu_entry.h"
-#include "util/misc.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unistd.h>
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.

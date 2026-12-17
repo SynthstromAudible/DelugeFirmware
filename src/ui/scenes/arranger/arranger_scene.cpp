@@ -3,19 +3,34 @@
 ///        timers.
 
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "base/notify/dirty_set.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/arranger/results.h"
 
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/oled/session_main.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
-#include <limits>
+#include <cstdint>
+#include <optional>
 #include <utility>
+#include <vector>
 
 namespace deluge::ui::scenes::arranger {
 

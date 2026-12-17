@@ -8,10 +8,20 @@
 /// each case with no file there. The port's call, from the same setup, must leave the same lanes, and raise the
 /// popups the edit raised (a gesture's other popups, its zoom or its scroll, are the gesture's).
 
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "model/edits/set_param_value.h"
+#include "plugin/types/param.h"
+#include "project/baselines.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/param_edit.h"
+#include "project/param_node.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/midi_out_tap.h"
+#include "support/note_edit_rig.h"
 #include "support/transport_ticks.h"
 
 #include "gui/ui/shell_automation_glue.h"
@@ -21,7 +31,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -50,16 +59,15 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "support/automation_ledger.h"
 #include "support/lane_stacks.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
@@ -81,19 +89,25 @@
 #include <variant>
 #include <vector>
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
-#include "project/note_address.h"
 #include "project/param_node.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
 namespace am_ledger = deluge::ui::test::automation_ledger;

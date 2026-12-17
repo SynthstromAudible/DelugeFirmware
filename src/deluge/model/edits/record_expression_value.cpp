@@ -1,8 +1,11 @@
 #include "model/edits/record_expression_value.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
+#include <optional>
 
 namespace deluge::edits {
 

@@ -25,6 +25,7 @@
 #include "io/midi/midi_device_manager.h"
 #include "midi/connection.h"
 #include "midi/device.h"
+#include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
 
 #include <cstdint>

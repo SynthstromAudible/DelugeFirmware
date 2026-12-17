@@ -1,5 +1,9 @@
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+
+#include <cstdint>
 
 #include <cppspec.hpp>
 

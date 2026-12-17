@@ -21,11 +21,15 @@
 
 #include "ui/scenes/menu/nodes/sound_arp.h"
 
+#include "project/setting_group.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
+#include <cstdint>
 #include <optional>
+#include <span>
 
 namespace deluge::ui::scenes::menu::nodes {
 

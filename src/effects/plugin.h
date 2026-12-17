@@ -23,6 +23,9 @@
 #include "effects/codec.h"
 #include "effects/state.h"
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
+#include <expected>
 
 namespace deluge::effects {
 

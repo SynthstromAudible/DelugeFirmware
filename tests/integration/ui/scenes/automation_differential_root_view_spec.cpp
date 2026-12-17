@@ -5,12 +5,11 @@
 /// One leg of the automation differential (`support/automation_ledger.h`), each half of the written cases run in a
 /// process of its own, so each file stays well inside the scenes-spec timeout.
 
+#include <vector>
+
 #include "support/automation_ledger.h"
 
 #include "cppspec.hpp"
-
-#include <vector>
-
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

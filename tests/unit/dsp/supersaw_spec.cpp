@@ -20,20 +20,24 @@
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/ramp.h"
 #include "dsp/fixed/osc/supersaw.h"
+#include "synth/sources/source.h"
 #include "synth/sources/supersaw/supersaw_source.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::Q;

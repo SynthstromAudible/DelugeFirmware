@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/encoder_input.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -13,8 +14,11 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ne = deluge::ui::test::note_edit;

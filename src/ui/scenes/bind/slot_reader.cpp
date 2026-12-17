@@ -1,6 +1,13 @@
 #include "ui/scenes/bind/slot_reader.h"
 
 #include "instruments/classic/settings.h"
+#include "plugin/types/setting.h"
+#include "project/instrument_slot.h"
+#include "project/song.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include <cstdint>
+#include <optional>
+#include <string_view>
 
 namespace deluge::ui::scenes::bind {
 

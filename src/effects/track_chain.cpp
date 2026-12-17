@@ -16,8 +16,21 @@
  */
 
 #include "effects/track_chain.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/dynamics/duck_gain.h"
+#include "effects/chain_core.h"
+#include "effects/delay_arena.h"
+#include "effects/granular.h"
+#include "effects/mod_fx.h"
+#include "effects/saturation.h"
+#include "effects/state.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
 
 namespace deluge::effects {
 

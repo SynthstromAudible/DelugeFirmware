@@ -1,8 +1,8 @@
 #include "ui/scenes/bind/ports/audition_voices.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "extern.h"
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_screen.h"
@@ -14,9 +14,8 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -29,12 +28,17 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "music/western/spelling.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/services/auditions.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
@@ -47,7 +51,6 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <utility>
 #include <variant>
 
 namespace deluge::gui::shell_host {

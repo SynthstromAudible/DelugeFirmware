@@ -4,8 +4,6 @@
 /// @brief The host's `SessionFacts`: the session clips, the grid's tracks, the sections and the resting screen, read
 ///        from the song and the transport as legacy's session view reads them.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class SessionFacts;
 } // namespace deluge::ui::scenes::bind

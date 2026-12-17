@@ -32,9 +32,14 @@
 
 #include "ui/scenes/menu/relevance.h"
 
+#include "instruments/classic/sound_state.h"
+#include "plugin/types/setting.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/device_settings.h"
 #include "project/features.h"
@@ -42,8 +47,12 @@
 #include "project/song.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/menu/node.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 namespace deluge::ui::scenes::menu::relevance {
 

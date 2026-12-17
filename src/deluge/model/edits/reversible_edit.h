@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "memory/heaps.h"
 #include "model/action/step_owner.h"
 #include "model/edits/edit.h"
@@ -10,7 +11,6 @@
 #include <cstdint>
 #include <expected>
 #include <memory>
-#include <new>
 #include <optional>
 #include <utility>
 

@@ -1,16 +1,28 @@
 #include "effects/settings.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "fakes.h"
 #include "gui/l10n/setting_names.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
+#include "project/fx_chain.h"
 #include "support/model_fixture.h"
 #include "ui/scenes/bind/chain_reader.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"
 
-#include "support/record_state.h"
-#include <cppspec.hpp>
+#include "ui/scenes/bind/target.h"
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;
 using deluge::effects::HpfMode;

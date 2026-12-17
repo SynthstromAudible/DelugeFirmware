@@ -1,7 +1,12 @@
 #include "music/scales.h"
+#include "music/pitch.h"
 
 #include <algorithm>
-#include <utility>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <variant>
 
 namespace deluge::music {
 

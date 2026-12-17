@@ -1,17 +1,23 @@
 #include "codec_support.h"
+#include "music/key.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
+#include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
 #include "support/scale_presets.h"
 
-#include <cppspec.hpp>
-
 #include <bit>
 #include <cstddef>
+#include <cstdint>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::music::built_in_scales;

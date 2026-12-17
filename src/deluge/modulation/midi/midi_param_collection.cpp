@@ -16,9 +16,11 @@
  */
 
 #include "modulation/midi/midi_param_collection.h"
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/midi_cc_model.h"
@@ -29,20 +31,30 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/midi/midi_param.h"
+#include "modulation/midi/midi_param_vector.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/unplayed_reactions.h"
 #include "project/edit_guard.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_edit.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <new>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
 
 using deluge::project::EditGuard;
 using deluge::project::ModelEdit;

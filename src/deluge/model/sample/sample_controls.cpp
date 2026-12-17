@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/interpolation_buffer_size.h"
+#include <cstdint>
 
 SampleControls::SampleControls() {
 	interpolationMode = InterpolationMode::Smooth;

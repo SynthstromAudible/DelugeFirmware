@@ -5,6 +5,7 @@
 ///        output recording, fill and the tempo grab.
 
 #include "project/clip_address.h"
+#include <cstdint>
 
 namespace deluge::ui::scenes::bind {
 

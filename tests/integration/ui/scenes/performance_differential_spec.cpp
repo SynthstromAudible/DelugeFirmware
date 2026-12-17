@@ -6,14 +6,39 @@
 /// frames, the layout files legacy wrote and its answers to outside writes and exits were recorded from the live view
 /// before it was deleted (`tests/golden/ui/performance_oracle/`).
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "gui/views/performance_root.h"
+#include "hid/led/pad_leds.h"
+#include "host/chains/params.h"
+#include "model/song/song.h"
+#include "plugin/types/param.h"
+#include "processing/engines/audio_engine.h"
+#include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
+#include "support/session_rig.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/performance_layouts.h"
+#include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
 
 #include "gui/ui/shell_host/performance_layouts.h"
@@ -23,9 +48,8 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -35,14 +59,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "plugin/types/param.h"
-#include "project/clip_address.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/performance_params.h"
@@ -51,6 +74,9 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include <cstdint>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
 namespace perf = deluge::ui::test::performance;

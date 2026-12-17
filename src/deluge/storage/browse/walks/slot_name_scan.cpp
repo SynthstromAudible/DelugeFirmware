@@ -17,9 +17,15 @@
 
 #include "storage/browse/walks/slot_name_scan.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "storage/browse/default_name.h"
 #include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <string_view>
 
 namespace deluge::gui {
 

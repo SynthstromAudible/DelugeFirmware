@@ -21,9 +21,11 @@
 /// @brief A preset save's values become its owners' baselines (#5425's "What moves"): the writers record what they
 /// write (save::WrittenValues, through the serializer), and a successful save rebases (model::rebase_to_preset).
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "plugin/types/param.h"
 #include "project/baselines.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/preset_baselines.h"
 
 #include <cstdint>

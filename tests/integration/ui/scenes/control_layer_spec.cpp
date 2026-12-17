@@ -20,11 +20,9 @@
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

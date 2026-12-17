@@ -3,7 +3,13 @@
 #include "plugin/types/plugin_id.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/plugin_node.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
+#include <optional>
 
 namespace deluge::project::schema {
 namespace {

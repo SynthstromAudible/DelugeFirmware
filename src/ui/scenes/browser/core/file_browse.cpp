@@ -2,11 +2,19 @@
 
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/icon.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/views/oled/browser.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/oled/text.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace deluge::ui::scenes::browser {

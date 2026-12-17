@@ -20,7 +20,6 @@
 #include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
-#include <algorithm>
 #include <cstdint>
 
 /// @file

@@ -1,6 +1,8 @@
 #include "ui/scenes/menu/nodes/note.h"
 
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"
@@ -10,9 +12,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 #include <variant>

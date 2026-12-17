@@ -1,13 +1,14 @@
+#include "serialization/value.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 #include "test_schemas.h"
-
-#include <cppspec.hpp>
 
 #include <cstdlib>
 
 #include <cstdint>
 #include <string>
+
+#include <cppspec.hpp>
 
 using deluge::serialization::Value;
 using namespace deluge::serialization::schema;

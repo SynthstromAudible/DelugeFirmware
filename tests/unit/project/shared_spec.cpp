@@ -4,6 +4,7 @@
 
 #include "model_hooks_for_tests.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::Shared;

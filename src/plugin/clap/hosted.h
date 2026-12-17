@@ -25,6 +25,9 @@
 #include "plugin/types/param.h"
 #include "serialization/value.h"
 
+#include <algorithm>
+#include <clap/audio-buffer.h>
+#include <clap/events.h>
 #include <clap/ext/params.h>
 #include <clap/plugin.h>
 #include <clap/process.h>

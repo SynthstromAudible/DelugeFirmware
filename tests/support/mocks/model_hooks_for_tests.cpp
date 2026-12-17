@@ -4,6 +4,7 @@
 #include "project/model_memory.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <new>
 #include <utility>
 

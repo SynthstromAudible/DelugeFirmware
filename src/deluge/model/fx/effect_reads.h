@@ -26,16 +26,11 @@
 #include "effects/equalizer.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
-#include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/project_bridge/param_reads.h"
-#include "modulation/params/param.h"
-#include "modulation/params/param_set.h"
 #include "plugin/types/param.h"
 
 #include <array>
 #include <cassert>
-#include <cstdint>
 
 namespace deluge::model {
 

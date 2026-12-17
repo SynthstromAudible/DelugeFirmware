@@ -3,10 +3,10 @@
 
 #include "support/oracle_table.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

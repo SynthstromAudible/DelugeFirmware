@@ -1,4 +1,7 @@
 #include "music/key.h"
+#include "music/pitch.h"
+#include "music/pitch_class_set.h"
+#include "music/scales.h"
 
 #include <cstdint>
 #include <optional>

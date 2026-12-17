@@ -8,14 +8,17 @@
 // The voice seam's concepts: what a kernel and a host must offer, checked at compile time against a minimal fake and
 // against synth::Voice itself.
 
+#include "plugin/types/voice_priority.h"
 #include "synth/voice/voice.h"
+#include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_host.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 

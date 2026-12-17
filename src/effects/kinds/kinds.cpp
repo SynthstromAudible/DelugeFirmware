@@ -24,6 +24,14 @@
 #include "effects/kinds/sympathetic.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
+#include "plugin/instrument.h"
+#include <array>
+#include <clap/host.h>
+#include <clap/plugin.h>
+#include <clap/version.h>
+#include <cstddef>
+#include <span>
+#include <string_view>
 
 namespace deluge::effects::kinds {
 

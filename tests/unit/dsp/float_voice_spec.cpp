@@ -20,8 +20,12 @@
 
 #include "dsp/core/chain.h"
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/filter/smoother.h"
@@ -35,16 +39,17 @@
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <span>
-#include <type_traits>
 #include <vector>
 
 #include "scalar_lanes.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

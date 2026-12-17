@@ -24,12 +24,14 @@
 #include "effects/bitcrush.h"
 #include "effects/compressor.h"
 #include "effects/delay.h"
+#include "effects/delay_arena.h"
 #include "effects/equalizer.h"
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
 #include "effects/send_and_volume.h"
 #include "effects/sidechain.h"
 #include "effects/state.h"
+#include "effects/words.h"
 
 #include <cstddef>
 #include <cstdint>

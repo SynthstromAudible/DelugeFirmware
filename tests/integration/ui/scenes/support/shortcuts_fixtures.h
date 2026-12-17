@@ -5,10 +5,13 @@
 /// are
 ///        read over, the cables the source blinks find on it, and the names that make two blink plans compare as text.
 
+#include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -22,6 +25,7 @@
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <optional>

@@ -1,12 +1,21 @@
 #include "model/edits/shift_song_time.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
+#include "project/lane_records.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
 #include <array>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace deluge::edits {
 

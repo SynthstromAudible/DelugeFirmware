@@ -19,7 +19,8 @@
 #include "plugin/types/setting.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -27,6 +28,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 using deluge::plugin::ChoiceCondition;

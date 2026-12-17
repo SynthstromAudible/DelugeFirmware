@@ -19,17 +19,25 @@
 // uncabled params untouched, and every refusal.
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
+#include "plugin/types/mod_space.h"
 #include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/evaluator.h"
 
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <vector>
 
+#include "synth/matrix_float/math.h"
+#include "synth/matrix_float/program.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

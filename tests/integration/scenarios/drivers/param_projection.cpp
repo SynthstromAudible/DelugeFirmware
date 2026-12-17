@@ -15,35 +15,41 @@
 //     MIDI-CC collections, param backup, backed params) is run against the real AutoParam/ParamSet as its oracle and
 //     must produce the same nodes, values and serialized bytes (self-checking)
 
+#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_codec.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_ids.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h" // engine clipboard type for the copy/paste oracle
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/types/param_naming.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "project/backed_params.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
 #include "support/param_values.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -55,6 +61,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
 
 namespace {
 

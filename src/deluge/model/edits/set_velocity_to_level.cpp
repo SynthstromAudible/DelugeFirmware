@@ -1,12 +1,16 @@
 #include "model/edits/set_velocity_to_level.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
 
 namespace deluge::edits {
 

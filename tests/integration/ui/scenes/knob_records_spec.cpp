@@ -2,6 +2,8 @@
 // song and saved from the record, and every change to them is an Edit that takes no undo step, but a knob's CC move,
 // which carries the clips' lanes and is one (P5-4a2c3b3, decision 6; see midi_cc_model_spec).
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_cc.h"
@@ -12,7 +14,6 @@
 
 #include "board_controls.hpp"
 #include "instruments/classic/pages.h"
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -24,32 +25,43 @@
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "plugin/types/remote_controls.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/parts.h"
+#include "project/setting_group.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
 
 #include "integration/scenarios/drivers/driver.h"
-#include "integration/scenarios/drivers/tree_load.h"
 #include "support/learned_fixture.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/mod_knob_cc_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/song_load.h"
 
 #include "support/current_song.h"
-#include "support/spec_main.h"
-
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 
 namespace {
 

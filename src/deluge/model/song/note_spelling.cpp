@@ -18,6 +18,7 @@
 #include "model/song/note_spelling.h"
 
 #include "model/song/song.h"
+#include "music/western/spelling.h"
 
 deluge::music::western::Spelling songSpelling() {
 	return currentSong != nullptr ? deluge::music::western::spelling_of(currentSong->project.scale.key)

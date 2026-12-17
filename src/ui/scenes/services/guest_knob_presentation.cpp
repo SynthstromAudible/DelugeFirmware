@@ -20,14 +20,26 @@
 
 #include "ui/scenes/services/guest_knob_presentation.h"
 
+#include "gui/l10n/strings.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/services/mod_target.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 #include <utility>
 
 namespace deluge::ui::scenes::services {

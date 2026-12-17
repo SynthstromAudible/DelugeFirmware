@@ -1,6 +1,8 @@
 // tests/unit/deluge/io/status_spec.cpp
 #include "io/file.hpp"
 
+#include "libdeluge/types.h"
+
 #include "cppspec.hpp"
 
 // clang-format off

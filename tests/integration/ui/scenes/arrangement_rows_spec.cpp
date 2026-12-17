@@ -5,11 +5,12 @@
 ///        arranger's status pad left (before it called the host), and the pad's own gesture on the arranger is pinned
 ///        by the arranger's frozen frames (`arranger_differential_spec`).
 
-#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -17,31 +18,37 @@
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "ui/scenes/bind/ports/launch_actions.h"
+
 #include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace ar = deluge::ui::test::arranger;
 namespace bind = deluge::ui::scenes::bind;

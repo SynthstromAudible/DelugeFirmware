@@ -1,15 +1,30 @@
 // Params are the instance's: a plugin whose state changes its param list asks its CLAP host to restart while active
 // and rescans everything once deactivated (CLAP lets a param list change only then); one deactivated rescans at once.
 
+#include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/tree.h"
+#include "serialization/value.h"
 #include "test_clap_host.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <clap/ext/params.h>
+#include <clap/plugin.h>
+#include <clap/version.h>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
+#include <span>
+
+#include <cppspec.hpp>
 
 namespace {
 

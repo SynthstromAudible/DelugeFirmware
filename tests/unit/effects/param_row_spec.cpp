@@ -1,10 +1,15 @@
+#include "effects/param_fragment.h"
 #include "effects/param_row.h"
 #include "effects/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <limits>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::plugin::ParamFlag;

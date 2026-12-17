@@ -18,11 +18,13 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/countdown.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
+#include <cstddef>
 
 // The reference polyBLEP (and the spec's own arithmetic) round in their written order under the unsafe-math twin too.
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
@@ -32,7 +34,6 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 #include <numbers>
@@ -42,6 +43,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

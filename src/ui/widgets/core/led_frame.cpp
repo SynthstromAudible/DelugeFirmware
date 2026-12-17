@@ -1,4 +1,5 @@
 #include "ui/widgets/core/led_frame.h"
+#include <cstddef>
 
 namespace deluge::ui::widgets::core {
 

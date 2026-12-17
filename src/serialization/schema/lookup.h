@@ -5,7 +5,6 @@
 
 #include "serialization/schema/containers.h"
 #include "serialization/schema/descriptor.h"
-#include "serialization/schema/scalars.h"
 
 #include <optional>
 #include <string_view>

@@ -8,7 +8,11 @@
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "serialization/firmware_version.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <cstdint>
 

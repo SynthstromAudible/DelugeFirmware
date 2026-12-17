@@ -5,6 +5,7 @@
 ///        `tests/golden/ui/note_row_oracle/square_info.txt`; with `SQUARE_INFO_DUMP` set, the spec writes what it got
 ///        to that path.
 
+#include "board_layout.hpp"
 #include "support/song_fixture.h"
 
 #include "model/clip/instrument_clip.h"
@@ -12,16 +13,18 @@
 #include "model/song/song.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <span>
 #include <sstream>
 #include <string>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

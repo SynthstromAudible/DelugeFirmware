@@ -1,15 +1,18 @@
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/profile.h"
 
-#include "gui/l10n/l10n.h"
 #include "ui/scenes/l10n_bridge.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 
-#include "cppspec.hpp"
 #include "support/matchers/address_of.h"
 
 #include <cstdint>
+#include <span>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge;

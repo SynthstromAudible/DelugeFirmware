@@ -16,10 +16,16 @@
  */
 
 #include "synth/matrix/evaluator.h"
+#include "modulation/params/param.h"
+#include "synth/matrix/descriptors.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/cable.h"
 
 #include <array>
-#include <utility>
+#include <cstddef>
+#include <cstdint>
 
 namespace deluge::synth::matrix {
 

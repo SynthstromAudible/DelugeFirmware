@@ -1,4 +1,10 @@
 #include "storage/browse/walks/next_song_listing.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
 
 namespace deluge::gui::shell_host {
 

@@ -16,7 +16,10 @@
  */
 
 #include "processing/sound/sound_drum.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "mem_functions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -31,12 +34,18 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "processing/engines/audio_engine.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/misc.h"
-#include <new>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <utility>
 
 const std::string& SoundDrum::path() const {
 	return doc() != nullptr ? doc()->path : unbound_path_;

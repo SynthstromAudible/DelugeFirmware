@@ -4,8 +4,6 @@
 /// @brief The performance scene's song params, read and written as `PerformanceView`'s `getParameterValue` and
 ///        `setParameterValue` do.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class PerformanceParams;
 } // namespace deluge::ui::scenes::bind

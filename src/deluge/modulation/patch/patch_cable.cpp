@@ -17,8 +17,10 @@
 
 #include "modulation/patch/patch_cable.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
 
 #include <storage/flash_storage.h>
+#include <string_view>
 
 std::string_view polarityToString(const Polarity polarity) {
 	return deluge::instruments::classic::to_string(polarity);

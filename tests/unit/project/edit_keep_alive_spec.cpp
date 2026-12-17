@@ -1,10 +1,14 @@
 // project::EditKeepAlive: what the UI is editing, published for the model: the reclaim spares it, the render matches
 // automation against its owner, and the model asks through it for the knobs to move.
 #include "project/edit_keep_alive.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/song.h"
 
+#include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::EditKeepAlive;

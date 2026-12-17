@@ -36,6 +36,9 @@
 ///       (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `STRING_FOR_LFO_SYNC` its menus pass; both nodes
 ///       carry that number as their `title_arg`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"

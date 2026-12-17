@@ -17,8 +17,10 @@
 
 #include "dsp/float/physical/voicing.h"
 
+#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>

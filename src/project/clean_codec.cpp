@@ -2,18 +2,30 @@
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/clean_header.h"
+#include "project/controller_mapping.h"
+#include "project/doc_note_row.h"
+#include "project/document.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
 #include "project/note_codec.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
+#include "project/preset_document.h"
+#include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
 #include "serialization/schema/codec.h"
-#include "serialization/tree.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <optional>
 #include <set>
-#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 

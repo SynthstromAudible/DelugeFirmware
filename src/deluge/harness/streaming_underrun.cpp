@@ -16,6 +16,7 @@
  */
 
 #include "harness/streaming_underrun.h"
+#include <cstdint>
 
 #if DELUGE_UNDERRUN_COUNTERS
 

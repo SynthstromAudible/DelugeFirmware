@@ -18,8 +18,15 @@
 #include "model/project_bridge/param_selection.h"
 
 #include "definitions_cxx.hpp"
+#include "model/project_bridge/owner_plugin.h"
+#include "model/project_bridge/param_ids.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "util/misc.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::bridge {
 

@@ -1,6 +1,7 @@
 #include "project/node_state.h"
 
 #include <atomic>
+#include <cstdint>
 
 namespace deluge::project {
 

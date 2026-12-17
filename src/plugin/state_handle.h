@@ -22,6 +22,7 @@
 /// instrument a track or kit row plays.
 
 #include "plugin/plugin.h"
+#include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 
 #include <concepts>

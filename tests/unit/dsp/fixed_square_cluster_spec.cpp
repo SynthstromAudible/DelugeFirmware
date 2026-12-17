@@ -17,6 +17,9 @@
 
 // fixed::SquareCluster: each square's frequency, the output's levels, and MI's six hat squares exactly.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/fixed/osc/square_cluster.h"
 
 #include "analog_drum_kernel_records.h"
@@ -24,16 +27,18 @@
 #include "dsp/core/mono.h"
 #include "reference_mi_drums.h"
 
+#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <type_traits>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

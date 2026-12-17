@@ -5,17 +5,22 @@
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "instruments/classic/sound_state.h"
+#include "model/drum/midi_drum.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "serialization/value.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/value_session.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -24,19 +29,26 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "storage/multi_range/multi_range.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/doc_clip_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

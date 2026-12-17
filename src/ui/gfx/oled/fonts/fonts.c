@@ -18,6 +18,7 @@
 // clang-format off
 
 #include "fonts.h"
+#include <stdint.h>
 
 
 // Fonts in this file were generated with https://lvgl.io/tools/font_conv_v5_3

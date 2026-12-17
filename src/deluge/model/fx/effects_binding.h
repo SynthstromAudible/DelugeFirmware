@@ -22,6 +22,7 @@
 #include "effects/state.h"
 #include "serialization/schema/extras.h"
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 
 namespace deluge::model {

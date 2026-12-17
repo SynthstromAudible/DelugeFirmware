@@ -21,6 +21,7 @@
 /// @brief The audio clip view: `AudioClipScene` as the legacy root view `audioClipView`, hosted on the shared shell.
 
 #include "gui/ui/shell_root_view.h"
+#include <cstdint>
 
 namespace deluge::ui::scenes::audio_clip {
 class AudioClipScene;

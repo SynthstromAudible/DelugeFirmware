@@ -19,7 +19,10 @@
 /// @brief The performance view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/performance_root.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "plugin/types/param.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "base/notify/dirty_set.h"

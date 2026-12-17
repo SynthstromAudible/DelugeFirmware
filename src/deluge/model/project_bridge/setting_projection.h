@@ -10,7 +10,9 @@
 /// and its follow-ups for one owner: the projection calls them with the record's value, and a gesture on an owner
 /// outside the current song (being loaded, previewed, built) calls them directly, there being no record to write.
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
 

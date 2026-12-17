@@ -1,5 +1,7 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include <cstdint>
 #include <span>
 
 namespace deluge::ui::gfx::grid {

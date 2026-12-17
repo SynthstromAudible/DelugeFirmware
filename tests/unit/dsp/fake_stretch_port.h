@@ -19,12 +19,18 @@
 // The time stretcher specs' sample port: a synthetic 16-bit stereo saw of a given length, every frame resident unless
 // missing_from is set, with scripted seats and a log of every call the stretcher makes.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/hop_planner.h"
+#include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
+#include "synth/types/loop_type.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace fake_stretch_port {

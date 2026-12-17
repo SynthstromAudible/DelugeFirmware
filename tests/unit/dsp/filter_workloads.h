@@ -38,7 +38,6 @@
 #pragma once
 
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/noise/congruential_step.h"
 #include "reference_filters.h"
@@ -49,11 +48,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <ios>
 #include <optional>
 #include <ostream>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace filter_workloads {

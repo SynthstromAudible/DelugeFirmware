@@ -17,7 +17,9 @@
 #include "runtime/app_loop.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <libdeluge/app.h>
 #include <libdeluge/scheduler.h>
 

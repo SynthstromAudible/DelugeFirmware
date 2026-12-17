@@ -1,8 +1,8 @@
 #include "project/sequence_direction.h"
 
-#include "cppspec.hpp"
-
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::project::parse_sequence_direction;
 using deluge::project::SequenceDirection;

@@ -1,8 +1,12 @@
 #include "ui/views/oled/menu_output_source.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
+#include <cstdint>
 
 namespace deluge::ui::views::oled {
 

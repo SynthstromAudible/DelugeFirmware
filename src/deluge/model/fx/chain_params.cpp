@@ -20,12 +20,15 @@
 #include "instruments/classic/params.h"
 #include "model/fx/effect_reads.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <span>
 
 namespace deluge::model {

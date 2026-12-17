@@ -97,6 +97,10 @@
 ///       distinct `CustomItem` instances).
 
 #include "arp/params.h"
+#include "gui/l10n/strings.h"
+#include "host/chains/params.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/actions.h" // the five action items
 #include "ui/scenes/menu/nodes/column_hooks.h"
@@ -107,6 +111,7 @@
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/sample.h" // kAudioClipWaveform
 #include "ui/scenes/menu/nodes/scales.h" // kSongActiveScalesItem
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
 #include "ui/scenes/menu/nodes/sound_bend.h"
 #include "ui/scenes/menu/nodes/sound_compressor.h"
@@ -126,6 +131,8 @@
 #include "project/device_settings.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::ui::scenes::menu {

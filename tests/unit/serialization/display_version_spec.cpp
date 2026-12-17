@@ -1,8 +1,8 @@
 #include "serialization/display_version.h"
 
-#include <cppspec.hpp>
-
 #include <string>
+
+#include <cppspec.hpp>
 
 namespace ds = deluge::serialization;
 

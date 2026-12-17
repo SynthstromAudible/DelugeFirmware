@@ -3,16 +3,30 @@
 ///        AutomationViewTests at 2516a216c): CLIP goes to the clip view and back to the editor on the same param, and a
 ///        save and a load keep the lane and the clip's chosen param.
 
+#include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
+#include "model/clip/clip.h"
+#include "model/song/song.h"
+#include "modulation/params/param_targets.h"
+#include "processing/sound/sound_instrument.h"
+#include "project/param_address.h"
+#include "storage/document_format.h"
+#include "support/automation_view_check.h"
 #include "support/song_load.h"
-#include "upstream_5459/main_editor.h"
-
-#include "cppspec.hpp"
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 #include "gui/ui/shell_host/automation_facts.h"
 #include "support/current_song.h"
+#include <array>
+#include <string>
+
+#include "support/automation_ledger.h"
+#include "upstream_5459/main_editor.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

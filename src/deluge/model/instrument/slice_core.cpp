@@ -16,18 +16,20 @@
  */
 
 #include "model/instrument/slice_core.h"
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
-#include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/sound_target.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
@@ -35,19 +37,33 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "storage/audio/async_sample_load.h"
+#include "storage/audio/audio_file_holder.h"
+#include "storage/audio/latest_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
+#include "synth/sources/source_slot.h"
+#include "synth/sources/source_state.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/string.h"
 #include <algorithm>
-#include <cstring>
+#include <cstdint>
 #include <iterator>
+#include <optional>
+#include <ranges>
+#include <utility>
 
 namespace params = deluge::modulation::params;
 

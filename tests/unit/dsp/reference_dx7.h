@@ -194,6 +194,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <math.h>
 
 /// @brief Marks a reference function whose legacy signed sums may overflow or whose shifts may take a negative or
 /// over-wide amount: UBSan's overflow and shift checks are off in its body (and only there), wherever it is inlined.

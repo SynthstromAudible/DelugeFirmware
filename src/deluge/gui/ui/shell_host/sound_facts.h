@@ -3,8 +3,6 @@
 /// @file
 /// @brief The host's SoundFacts, built in `shell_host/sound_facts.cpp`.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class SoundFacts;
 } // namespace deluge::ui::scenes::bind

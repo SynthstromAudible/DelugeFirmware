@@ -17,19 +17,23 @@
 
 #include "scenarios/drivers/driver.h"
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/synth_noise.h"
 
-#include <bitset>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <stdio.h>
 #include <string>
 #include <vector>
 

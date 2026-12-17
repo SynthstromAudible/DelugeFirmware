@@ -20,13 +20,14 @@
 // itself -- which is what lets a host test link the parser without linking the instrument model
 // behind it.
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
 #include "storage/cluster/cluster.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
+#include <algorithm>
+#include <cstdint>
 #include <string.h>
 
 /*******************************************************************************

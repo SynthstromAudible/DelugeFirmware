@@ -1,6 +1,7 @@
 // A kit's drums are pooled by id and read in its rows' order: the pool finds a drum by its id, and the accessors walk
 // the rows record, which a reorder of the rows reorders.
 
+#include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -8,11 +9,17 @@
 #include "model/drum/gate_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "modulation/action/action_type.h"
+#include "project/doc_drum.h"
+#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
@@ -20,11 +27,13 @@
 #include "support/printers/kit_rows_printer.h"
 #include "support/printers/optional_printer.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

@@ -12,9 +12,11 @@
 
 #include "nav_cases.h"
 #include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>

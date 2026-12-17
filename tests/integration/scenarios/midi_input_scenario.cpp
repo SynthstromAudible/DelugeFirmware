@@ -27,10 +27,18 @@
 ///     one corrupt USB packet costs only itself; undefined statuses and malformed packets are dropped; a SysEx ends
 ///     DIN running status; a USB tune request arrives; a short message carries no stale data bytes; SysEx interleaved
 ///     on two cables, or with a clock byte inside, still arrives whole; a USB detach abandons the SysEx being rebuilt.
+#include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "midi/device.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
+#include "midi/protocol/sysex_router.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
@@ -40,6 +48,7 @@
 #include "storage/smsysex.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
+#include "util/misc.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>

@@ -1,13 +1,15 @@
 #include "clean/clean_check.h"
-
-#include <cppspec.hpp>
+#include "project/document.h"
 
 #include <cstdlib>
 
 #include <fstream>
+#include <ios>
 #include <sstream>
 #include <string>
-#include <vector>
+#include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

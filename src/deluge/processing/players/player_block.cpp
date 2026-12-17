@@ -16,6 +16,9 @@
  */
 
 #include "processing/players/player_block.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -31,13 +34,23 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/binding.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
+#include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "project/lane_play.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <iterator>
 #include <optional>
+#include <utility>
 
 namespace deluge::players {
 

@@ -70,9 +70,13 @@
  */
 
 #include "dsp/fixed/fft/twiddles.h"
+#include "dsp/fixed/fft/complex.h"
 
 #include <cassert>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::dsp::fixed::fft {
 

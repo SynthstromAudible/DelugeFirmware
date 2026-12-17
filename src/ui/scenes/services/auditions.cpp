@@ -1,4 +1,10 @@
 #include "ui/scenes/services/auditions.h"
+#include "ui/scenes/bind/ports/audition_voices.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/services/note_edit_session.h"
+#include <bitset>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::ui::scenes::services {
 

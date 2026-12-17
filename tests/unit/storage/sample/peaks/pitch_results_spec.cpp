@@ -17,9 +17,13 @@
 
 #include "model/sample/pitch_results.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <vector>
+
+#include "cppspec.hpp"
 
 // A sample's remembered pitches: one per search, round-tripped through the sidecar's PTCH section.
 

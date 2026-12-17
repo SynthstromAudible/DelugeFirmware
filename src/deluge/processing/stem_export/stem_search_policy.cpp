@@ -17,7 +17,8 @@
 
 #include "processing/stem_export/stem_search_policy.h"
 
-#include "libdeluge/file_stream.h"
+#include "libdeluge/channel.h"
+#include "storage/existence_policy.h"
 
 namespace deluge::storage {
 

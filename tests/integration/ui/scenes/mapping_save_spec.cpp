@@ -4,8 +4,10 @@
 ///        binding the table holds is written even when the engine has lost it, and one it does not hold is not. An
 ///        owner the song does not hold writes the knobs it holds outside any table, if any.
 
+#include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
+#include "midi/endpoint.h"
 #include "model/clip/clip.h"
 #include "model/drum/midi_drum.h"
 #include "model/instrument/kit.h"
@@ -13,16 +15,25 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.

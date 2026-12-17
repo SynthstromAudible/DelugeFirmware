@@ -16,9 +16,16 @@
  */
 
 #include "synth/matrix/compiler.h"
+#include "modulation/params/param.h"
+#include "synth/matrix/descriptors.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/patch_routing.h"
+#include "synth/modulation/patch_source.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <utility>
 
 namespace deluge::synth::matrix {

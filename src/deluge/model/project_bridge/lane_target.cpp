@@ -19,13 +19,18 @@
 
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
+#include "model/lane_change.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
 #include "project/baselines.h"
+#include "project/param_address.h"
+#include "project/param_layers.h"
 
 #include <atomic>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::bridge {
 

@@ -19,13 +19,14 @@
 // missing key or an unknown word keeps the default.
 
 #include "instruments/float/rows/tone_codec.h"
-#include "serialization/tree.h"
+#include "serialization/value.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
 #include "synth/pool/tone.h"
 
-#include <cppspec.hpp>
 #include <string>
 
-#include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using namespace deluge::instruments::fp;

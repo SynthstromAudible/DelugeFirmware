@@ -1,9 +1,16 @@
 #include "model/consequence/consequence_edit.h"
 
+#include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
 
+#include "model/consequence/consequence.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "project/baselines.h"
+#include <expected>
+#include <optional>
 #include <utility>
 
 ConsequenceEdit::ConsequenceEdit(deluge::edits::Inverse inverse) : inverse_(std::move(inverse)) {

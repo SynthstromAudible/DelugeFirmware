@@ -1,7 +1,10 @@
-#include "cppspec.hpp"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // deluge::l10n::String enumerators -- util/notify.h only forward-declares the type
-#include "support/spec_main.h"
 #include "util/notify.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 

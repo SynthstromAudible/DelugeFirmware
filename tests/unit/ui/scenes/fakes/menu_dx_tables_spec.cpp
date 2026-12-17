@@ -4,12 +4,13 @@
 
 #include "ui/scenes/menu/nodes/dx_tables.h"
 
-#include "cppspec.hpp"
 #include "support/printers/dx_pad_printer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace dx = deluge::ui::scenes::menu::dx;

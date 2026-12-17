@@ -8,7 +8,6 @@
 /// block. The render injection at `InjectAt::StartBeforeClock` stands in for that block and runs the render's sequencer
 /// step, `AudioEngine::tickSongFinalizeWindows`, at the point the device's render can land.
 
-#include "model/song/song.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -16,12 +15,12 @@
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <cstddef>
 #include <cstdint>
 
 #include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

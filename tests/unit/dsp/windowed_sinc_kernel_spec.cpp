@@ -23,10 +23,10 @@
 // were unified). Run on x86 (SIMDe) and ARM/QEMU via CTest — pure index logic, dual-arch for parity.
 
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::kSincKernelPhaseSteps;

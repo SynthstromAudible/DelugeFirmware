@@ -1,8 +1,9 @@
 // schema_lock — prints the clean format's schema, every record a song or a preset reaches, as JSON: what
 // tests/golden/schema/schema.lock.json records.
-#include "project/clean_codec.h"
+#include "project/clean_header.h"
 #include "project/schema/midi_settings_schema.h"
 #include "project/schema/song_schema.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/dump.h"
 #include "serialization/write_json.h"
 

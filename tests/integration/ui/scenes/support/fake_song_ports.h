@@ -4,6 +4,7 @@
 /// @brief Scripted song-browser ports for the scene specs: each records what it was asked and answers what the
 ///        example sets.
 
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
@@ -11,6 +12,7 @@
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <optional>

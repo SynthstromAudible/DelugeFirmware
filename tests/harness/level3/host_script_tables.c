@@ -22,6 +22,7 @@
 
 #include "host_script_tables.h"
 
+#include <stdint.h>
 #include <string.h>
 
 typedef struct HostScriptButton {

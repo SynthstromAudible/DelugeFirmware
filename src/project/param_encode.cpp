@@ -19,12 +19,22 @@
 
 #include "arp/element_names.h"
 #include "arp/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/set_layout.h"
 #include "project/automation_codec.h"
+#include "project/baseline_names.h"
+#include "project/baselines.h"
 #include "project/expression_names.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 

@@ -20,14 +20,13 @@
 // note to fit its longest line, sweeps its macros without jumps, and clamps its settings.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/physical/fdn.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 #include <numbers>
 #include <random>
@@ -36,6 +35,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

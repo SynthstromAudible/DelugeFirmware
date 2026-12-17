@@ -1,7 +1,13 @@
 #include "ui/views/grid/clip_sidebar.h"
 
-#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/row_blink.h"
+#include "ui/widgets/grid/sidebar.h"
+#include <array>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

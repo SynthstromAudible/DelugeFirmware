@@ -5,8 +5,8 @@
 ///        legacy views' audition members.
 
 #include "project/clip_address.h"
-#include "project/note_address.h"
 
+#include "project/note_params.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/services/auditions.h"
 #include <cstdint>

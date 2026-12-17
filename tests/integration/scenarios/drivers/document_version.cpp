@@ -23,10 +23,13 @@
 //     it has none -- never the stamp of whatever was read before it, which would skip an unstamped file's old-file
 //     rules
 
+#include "definitions_cxx.hpp"
 #include "scenarios/drivers/driver.h"
+#include "serialization/firmware_version.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <span>
 #include <string_view>

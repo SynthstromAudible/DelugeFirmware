@@ -6,7 +6,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "ui/shell/scene.h"
 #include "util/notify.h"
 

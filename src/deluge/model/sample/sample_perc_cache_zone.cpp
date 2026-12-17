@@ -16,7 +16,7 @@
  */
 
 #include "model/sample/sample_perc_cache_zone.h"
-#include <string.h>
+#include <cstdint>
 
 SamplePercCacheZone::SamplePercCacheZone(int32_t newStartPos) {
 	startPos = newStartPos;

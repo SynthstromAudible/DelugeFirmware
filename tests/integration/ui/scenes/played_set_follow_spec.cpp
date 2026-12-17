@@ -20,12 +20,12 @@
 /// write's command): a lane that gained nodes since the set was bound, with no rebind and no render follow since, is an
 /// automated lane, and keeps what it plays when another param is written.
 
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/set_param_value.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -39,19 +39,16 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
-#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/current_song.h"
-#include "support/spec_main.h"
-
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

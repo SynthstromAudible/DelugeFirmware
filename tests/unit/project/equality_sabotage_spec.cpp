@@ -1,17 +1,26 @@
 #include "controls_test_plugins.h"
 #include "effects/plugin.h"
+#include "effects/words.h"
 #include "equality/equality.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
+#include "project/controller_mapping.h"
+#include "project/document.h"
+#include "project/param_address.h"
+#include "project/song_codec.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/record_state.h"
 
-#include <cppspec.hpp>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

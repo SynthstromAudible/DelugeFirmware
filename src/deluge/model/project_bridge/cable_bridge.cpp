@@ -17,16 +17,22 @@
 
 #include "model/project_bridge/cable_bridge.h"
 
+#include "base/error.h"
 #include "instruments/classic/cable_codec.h"
 #include "model/project_bridge/param_ids.h"
-#include "model/project_bridge/param_serialization.h"
-#include "modulation/automation/auto_param.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/automation_codec.h"
 #include "project/lane_write_scope.h"
+#include "project/param_automation.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace deluge::bridge {
 

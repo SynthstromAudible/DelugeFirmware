@@ -16,15 +16,19 @@
  */
 
 #include "runtime_feature_settings.h"
-#include "gui/l10n/l10n.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "io/file.hpp"
 #include "model/song/song.h"
+#include "project/features.h"
 #include "storage/byte_channel.h"
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
-#include "util/c_string.h"
+#include "util/exceptions.h"
 #include "util/notify.h"
+#include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>

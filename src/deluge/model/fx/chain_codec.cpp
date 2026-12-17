@@ -16,6 +16,11 @@
  */
 
 #include "model/fx/chain_codec.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "io/midi/learned_midi.h"
+#include "model/fx/effects_owner.h"
 #include "model/project_bridge/main_values.h"
 
 #include "arp/params.h"
@@ -31,16 +36,29 @@
 #include "model/project_bridge/param_serialization.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/sync.h"
+#include "plugin/plugin.h"
 #include "processing/sound/sound.h"
+#include "project/controller_mapping.h"
+#include "project/main_keys.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "serialization/schema/extras.h"
 #include "storage/storage_manager.h"
+#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "synth/modulation/cable.h"
 #include "util/functions.h"
 
-#include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 namespace deluge::model {

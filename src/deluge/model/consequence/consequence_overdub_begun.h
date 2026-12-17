@@ -17,8 +17,10 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "project/topology/ids.h"
+#include <cstddef>
 
 /// @brief A pending overdub's recording begun, by id: what that does to the session's play state. Its existence is the
 ///        RemoveClip inverse recorded beside it (older in the step: undo removes the overdub after this has stopped

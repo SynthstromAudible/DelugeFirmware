@@ -1,6 +1,12 @@
 #include "ui/shell/surfaces.h"
+#include "libdeluge/board.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/shell/profile.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::shell {
 

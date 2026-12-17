@@ -17,6 +17,7 @@
 #include "sine.h"
 #include "dsp/core/fixed_point_neon.h"
 #include <array>
+#include <cstdint>
 #include <limits>
 
 namespace {

@@ -5,23 +5,35 @@
 // engine showed it.
 
 #include "arp/params.h"
+#include "board_config.h"
 #include "board_controls.hpp"
+#include "board_layout.hpp"
+#include "effects/state.h"
 #include "gui/l10n/param_names.h"
+#include "instruments/classic/sound_state.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/song.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/scenes/bind/knob_assignment.h"
 
 #include "base/notify/notice_queue.h"
 #include "effects/chain.h"
 #include "effects/words.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
-#include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -38,21 +50,25 @@
 #include "support/recorded_knob_pushes.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "instruments/classic/state_access.h"
 #include "support/current_song.h"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];

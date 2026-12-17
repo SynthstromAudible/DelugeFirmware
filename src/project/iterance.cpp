@@ -3,6 +3,10 @@
 #include "base/divide.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
 
 namespace deluge::project {
 

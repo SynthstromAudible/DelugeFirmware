@@ -2,18 +2,30 @@
 /// @brief The session scene's grid layout: a track a column, a section a row; the mode column (Launch, Edit, the loop
 ///        pads), the section column, the pads' launch, selection and copy, and the selected clip's pulse.
 
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include <array>
+#include <cstdint>
+#include <optional>
 #include <string_view>
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/grid_cell.h"
+#include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace deluge::ui::scenes::session {
 

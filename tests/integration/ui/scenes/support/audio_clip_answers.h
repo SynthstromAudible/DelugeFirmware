@@ -13,12 +13,16 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <ios>
 #include <map>
 #include <memory>
 #include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 
 namespace deluge::ui::scenes::spec {
 

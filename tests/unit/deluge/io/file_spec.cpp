@@ -1,11 +1,15 @@
 // tests/unit/deluge/io/file_spec.cpp
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "mock_file_io.h"
 #include "support/printers/io_result_printer.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <cstring>
+#include <span>
+#include <utility>
+
+#include "cppspec.hpp"
 
 // clang-format off
 describe file("deluge::io::File", $ {

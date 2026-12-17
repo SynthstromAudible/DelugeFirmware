@@ -3,8 +3,11 @@
 
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
+#include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_root.h"
 #include "model/song/song.h"
+#include "model/song/song_view_state.h"
+#include "ui/scenes/timeline/timeline.h"
 
 namespace deluge::gui::shell_host {
 

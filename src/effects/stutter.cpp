@@ -16,6 +16,12 @@
  */
 
 #include "effects/stutter.h"
+#include "dsp/core/stereo_sample.h"
+#include "effects/delay.h"
+#include "effects/mod_fx.h"
+#include "effects/state.h"
+#include <cstdint>
+#include <span>
 
 namespace deluge::effects {
 

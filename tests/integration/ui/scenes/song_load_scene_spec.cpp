@@ -3,36 +3,42 @@
 ///        that it waits for the loader once the load has begun, and BACK dropping a load still staging. On
 ///        `tests/fixtures/card-song-browsers.card`, through the app's own catalogue.
 
+#include "libdeluge/control_surface.h"
 #include "support/board_buttons.h"
 #include "support/fake_song_ports.h"
 #include "support/mocks/fake_surfaces.h"
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "cppspec.hpp"
 #include "fakes.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
-#include "base/fixed_vector.h"
-#include "project/note_address.h"
-#include "support/spec_main.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/menu/context.h"
 #include <optional>
-#include <string_view>
-#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

@@ -15,12 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+#include "dsp/core/sample.h"
+#include <type_traits>
 #pragma once
 
 #include "dsp/core/kernel.h"
 #include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
-#include "dsp/core/poly_kernel.h"
 
 #include <algorithm>
 #include <array>

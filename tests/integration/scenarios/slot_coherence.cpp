@@ -17,6 +17,12 @@
 
 #include "scenarios/slot_coherence.h"
 
+#include "definitions_cxx.hpp"
+#include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "model/clip/clip_array.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/song/song.h"
 
@@ -41,19 +47,36 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
 #include "model/topology/track_table.h"
+#include "modulation/knob.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "plugin/plugin.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "serialization/tree.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
+#include <optional>
 #include <set>
+#include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace deluge::harness {
 

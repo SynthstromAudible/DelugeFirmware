@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/pack_f32.h"
-#include "dsp/core/sample.h"
 #include "dsp/float/math/blep.h"
 
 /// @file

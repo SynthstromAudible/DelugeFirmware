@@ -17,13 +17,17 @@
 #include "dsp/fixed/osc/supersaw.h"
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
+#include "dsp/core/types.h"
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace deluge::dsp::fixed {
 // Named rather than anonymous: the DSP library is a unity build

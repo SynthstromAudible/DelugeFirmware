@@ -34,6 +34,8 @@
 /// pass for a request path that stopped replying altogether, which is exactly the failure deferring a
 /// reply risks.
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host_ui.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -49,9 +51,7 @@
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
-#include "hid/button.h"
 #include "io/file.hpp"
-#include "io/midi/midi_device.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/tier.h"
 #include "model/song/song.h"
@@ -60,12 +60,12 @@
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/shell/scene.h"
 #include "util/string.h"
 
-#include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "project/note_address.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/context.h"

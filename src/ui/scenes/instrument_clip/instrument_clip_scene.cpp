@@ -3,18 +3,37 @@
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
+#include "project/clip_address.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/rect.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/clip_commands.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/row_collapse.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace deluge::ui::scenes::instrument_clip {

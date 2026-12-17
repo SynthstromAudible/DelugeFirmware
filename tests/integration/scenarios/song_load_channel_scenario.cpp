@@ -45,6 +45,9 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
+#include "runtime/app_loop.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
@@ -55,11 +58,8 @@
 #include "gui/ui/shell_host/song_browser_ports.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -71,9 +71,9 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "scenarios/guest_drive.h"
-#include "storage/audio/audio_file_holder.h"
 #include "storage/browse/walks/next_song_listing.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/directory_open.h"
 #include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "storage/load/cancel_result.h"
@@ -81,7 +81,6 @@
 #include "storage/load/song_loader.h"
 #include "storage/save/document_saver.h"
 #include "storage/save/song_saver.h"
-#include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"

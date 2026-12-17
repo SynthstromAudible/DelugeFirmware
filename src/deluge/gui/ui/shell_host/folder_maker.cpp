@@ -1,10 +1,13 @@
+#include "base/error.h"
 #include "gui/ui/shell_host/card_answers.h"
 
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"
 
 #include <cstdint>
+#include <expected>
 #include <string>
+#include <string_view>
 
 namespace deluge::gui::shell_host {
 

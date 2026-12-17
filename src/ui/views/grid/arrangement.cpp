@@ -1,8 +1,12 @@
 #include "ui/views/grid/arrangement.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/instance_row.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

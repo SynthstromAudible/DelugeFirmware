@@ -3,6 +3,7 @@
 // element only when one was set, read back, and carried by the track's set to its first clip. A range never set writes
 // nothing.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
@@ -18,10 +19,13 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
+#include "storage/document_format.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/model_reader.h"
 
@@ -29,22 +33,22 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/current_song.h"
-#include "support/spec_main.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "serialization/value.h"
+#include "support/current_song.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
-#include "ui/scenes/bind/ports/automation_types.h"
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

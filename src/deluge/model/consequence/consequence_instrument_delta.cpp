@@ -16,11 +16,19 @@
  */
 #include "model/consequence/consequence_instrument_delta.h"
 
+#include "definitions_cxx.hpp"
+#include "instruments/classic/mod_matrix.h"
+#include "model/consequence/consequence.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/lane_states.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "project/baselines.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 
+#include <optional>
 #include <utility>
 
 ConsequenceInstrumentDelta::ConsequenceInstrumentDelta(deluge::project::ParamAddress owner, CableEdit edit)

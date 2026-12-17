@@ -16,15 +16,16 @@
  */
 
 #pragma once
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/reverb/freeverb.h"
 #include "dsp/float/reverb/plate.h"
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/sidechain.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>

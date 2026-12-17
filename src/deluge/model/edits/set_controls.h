@@ -1,8 +1,10 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/controller_mapping.h"
 
+#include <utility>
 #include <vector>
 
 namespace deluge::edits {

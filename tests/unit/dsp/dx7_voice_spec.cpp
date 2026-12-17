@@ -5,21 +5,24 @@
 
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/control.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/lfo.h"
+#include "dsp/fixed/dx7/operator.h"
 #include "dsp/fixed/dx7/patch.h"
 #include "dsp/fixed/dx7/tables.h"
 #include "dsp/fixed/dx7/voice.h"
 #include "dx7_workload_records.h"
+#include "dx7_workloads.h"
 #include "reference_dx7.h"
-#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 namespace dw = dx7_workloads;

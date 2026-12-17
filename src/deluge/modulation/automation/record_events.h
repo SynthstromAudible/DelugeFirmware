@@ -28,7 +28,7 @@
 /// note's MPE values) and before every job it commits: what is still queued is written with the render excluded, and
 /// what the render wrote is copied into the model.
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 #include "modulation/automation/lane_command.h"
 #include "modulation/automation/working_copies.h"
 #include "project/param_node.h"

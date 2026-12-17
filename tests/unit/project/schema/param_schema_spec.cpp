@@ -5,24 +5,28 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/clean_codec.h"
+#include "project/controller_mapping.h"
+#include "project/doc_clip.h"
 #include "project/document.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "project/preset_document.h"
 #include "project/schema/param_schema.h"
+#include "project/song_codec.h"
+#include "project/topology/ids.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_document_printer.h"
 
-#include <cppspec.hpp>
-
 #include <algorithm>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -33,7 +37,10 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::parse_json;

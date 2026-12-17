@@ -17,7 +17,12 @@
 
 #include "model/voice/voice_sample_stretch_port.h"
 
+#include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/sample_read/read_head.h"
+#include "dsp/fixed/timestretch/hop_planner.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_playback_guide.h"
 #include "model/sample/sample_reader_bridge.h"
@@ -25,8 +30,15 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
+#include "synth/sources/sample/perc_fill.h"
+#include "synth/sources/sample/sample_stretch_port.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <variant>
 
 using deluge::dsp::fixed::sample_read::FrameRun;
 using deluge::synth::HeadGain;

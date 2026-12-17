@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 class Sound;

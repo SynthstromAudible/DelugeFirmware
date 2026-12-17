@@ -16,9 +16,13 @@
  */
 
 #include "io/debug/print.h"
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/system.h" // deluge_log (debug-channel sink)
+#include "util/c_string.h"
+#include <cstdint>
+#include <cstring>
 
 namespace {
 // Route a finished debug line to the board's debug channel, preserving the

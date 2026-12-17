@@ -1,6 +1,7 @@
 #include "model/clip/row_colours.h"
 
 #include "io/midi/device_specific/specific_midi_device.h"
+#include <cstdint>
 
 namespace deluge::gui::ui {
 

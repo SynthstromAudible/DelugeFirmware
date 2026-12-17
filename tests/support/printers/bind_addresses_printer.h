@@ -21,7 +21,6 @@
 #include "support/printers/project_address_printer.h"
 #include "ui/scenes/bind/target.h"
 
-#include <optional>
 #include <ostream>
 #include <utility>
 

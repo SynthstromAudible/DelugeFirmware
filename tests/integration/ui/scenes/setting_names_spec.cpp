@@ -8,14 +8,40 @@
 /// Every param of the two engine tables has a name equal to `getParamDisplayName`'s, the morph params under each pair
 /// of filter modes included, and an id outside an engine's table has none.
 
-#include "support/descriptor_cases.h"
+#include "effects/settings.h"
+#include "effects/words.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/settings.h"
+#include "model/edits/setting_edit.h"
+#include "model/fx/effects_owner.h"
+#include "model/lane_owner.h"
+#include "modulation/params/param.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "processing/engines/audio_engine.h"
+#include "project/setting_group.h"
 #include "support/menu_engine.h"
 
 #include "gui/l10n/setting_names.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "support/descriptor_cases.h"
+
+#include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 
 namespace {
 

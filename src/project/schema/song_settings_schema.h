@@ -4,28 +4,35 @@
 /// @brief The schemas of the song's transport, groove, scale and reverb, and the codecs of a key, a note set and a
 ///        set of scales.
 
+#include "music/key.h"
 #include "music/pitch_class_set.h"
 #include "music/scales.h"
 #include "plugin/types/sync.h"
 #include "project/groove.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
-#include "project/schema/row_fields.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
+#include "serialization/value.h"
 
 #include <array>
 #include <charconv>
-#include <cstddef>
 #include <cstdint>
 #include <expected>
-#include <optional>
 #include <string_view>
 #include <system_error>
 #include <utility>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace settings_detail {
 
 /// Writes @p value, a tree of maps, lists and scalars, through @p out.

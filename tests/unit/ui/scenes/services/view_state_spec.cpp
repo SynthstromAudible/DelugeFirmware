@@ -1,7 +1,8 @@
 #include "ui/scenes/services/view_state.h"
 
-#include "cppspec.hpp"
+#include <cstdint>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::services;

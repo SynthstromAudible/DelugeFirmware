@@ -17,9 +17,11 @@
 
 #include "serialization/json_escape.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <string>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using deluge::serialization::json_escaped;
 

@@ -4,7 +4,12 @@
 
 #include "fake_shortcuts.h"
 
+#include "project/device_settings.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/shortcuts.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes::menu {
 

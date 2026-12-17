@@ -28,6 +28,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/sample_lanes.h"
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/filter/svf.h"
@@ -39,7 +40,6 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -49,6 +49,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dsp = deluge::dsp;
 namespace fp = deluge::dsp::fp;

@@ -4,13 +4,17 @@
 /// @brief The arrangement's schema: every section's repeats and every session macro.
 
 #include "project/arrangement.h"
-#include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 
 /// The words of a session macro's kind, by SessionMacroKind.
 inline constexpr std::array<std::string_view, 4> kSessionMacroWords{"none", "clipLaunch", "outputCycle", "section"};

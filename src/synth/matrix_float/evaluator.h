@@ -16,10 +16,15 @@
  */
 #pragma once
 
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/math.h"
 #include "synth/matrix_float/program.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <span>
+#include <utility>
 
 /// @file
 /// @brief Evaluates one scope's pass of a layer's Program: once a block for the layer, once a block for each part.

@@ -16,24 +16,42 @@
  */
 
 #include "modulation/arpeggiator.h"
+#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/arp_ratchet.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
+#include "modulation/sync.h"
+#include "music/key.h"
 #include "music/pitch.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/arp_rhythm.h"
+#include "plugin/types/sync.h"
 #include "project/arp_record.h"
+#include "project/topology/ids.h"
+#include "serialization/firmware_version.h"
 #include "storage/flash_storage.h"
+#include "storage/storage_manager.h"
 #include "synth/matrix/param_format.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
+#include "util/lookuptables/lookuptables.h"
+#include "util/misc.h"
+#include "util/synth_noise.h"
 #include "util/value_scaling.h"
+#include <algorithm>
+#include <array>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <iterator>
+#include <limits>
 #include <optional>
+#include <string_view>
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false

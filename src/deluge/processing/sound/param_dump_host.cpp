@@ -18,6 +18,8 @@
 // The parameter dump's host writer: the stream tools/audible_window/dump.py reads.
 
 #include "processing/sound/param_dump.h"
+#include <cstdint>
+#include <span>
 
 #if defined(DELUGE_PARAM_DUMP)
 

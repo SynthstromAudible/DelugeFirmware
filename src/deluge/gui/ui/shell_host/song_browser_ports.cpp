@@ -2,13 +2,13 @@
 /// @brief The host's song-browser ports: the song loader, the song saver and the song preview reader, each over the
 ///        legacy machine that does the work.
 
-#include "gui/ui/shell_host/song_browser_ports.h"
+#include "base/error.h"
+#include "board_layout.hpp"
 
-#include "board_config.h" // PLACE_SDRAM_BSS
-#include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "board_config.h"     // PLACE_SDRAM_BSS
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/card_answers.h"
-#include "hid/display/display.h"
+#include "gui/ui/shell_host/song_browser_ports.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"
@@ -17,8 +17,13 @@
 #include "storage/load/song_loader.h"
 #include "storage/save/save_job.h"
 #include "storage/save/song_saver.h"
+#include "storage/save_dispatch.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
 #include "util/boot.h"
 #include "util/notify.h"
 
@@ -29,6 +34,7 @@
 #include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>

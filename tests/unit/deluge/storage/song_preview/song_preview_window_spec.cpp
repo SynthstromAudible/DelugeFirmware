@@ -1,5 +1,6 @@
 #include "storage/song_preview.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

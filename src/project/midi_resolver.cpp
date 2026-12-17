@@ -16,10 +16,17 @@
  */
 
 #include "project/midi_resolver.h"
+#include "project/midi_settings.h"
 
 #include <algorithm>
-#include <ranges>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 namespace deluge::project {
 namespace {

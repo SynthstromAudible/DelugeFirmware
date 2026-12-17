@@ -1,7 +1,9 @@
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/glyphs.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::gfx::oled;
 

@@ -7,7 +7,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <new>
 #include <utility>
 
 namespace deluge::project {

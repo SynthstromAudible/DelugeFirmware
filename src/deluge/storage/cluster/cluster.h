@@ -17,11 +17,7 @@
 
 #pragma once
 
-#include "definitions.h"
-#include "definitions_cxx.hpp"
-#include "memory/general_memory_allocator.h"
-#include <algorithm>
-#include <array>
+#include "board_config.h"
 #include <cstddef>
 #include <cstdint>
 #include <span>

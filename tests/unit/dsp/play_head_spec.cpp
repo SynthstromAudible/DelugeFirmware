@@ -20,6 +20,12 @@
 // changing ramps, direct and repitching through each interpolation, mono and stereo, at shifts up and down. Every
 // output word, the cursor and the phase must match after each segment.
 
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/pitch_shift/input_history.h"
 #include "pitch_shift_workloads.h"
 #include "reference_live_pitch_shifter.h"
 
@@ -28,15 +34,16 @@
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/pitch_shift/play_head.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <random>
-#include <span>
 #include <type_traits>
 #include <vector>
 
+#include "synth/sources/input/input_channel.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace pw = pitch_shift_workloads;

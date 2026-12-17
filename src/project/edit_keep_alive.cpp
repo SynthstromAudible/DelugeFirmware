@@ -1,4 +1,7 @@
 #include "project/edit_keep_alive.h"
+#include "project/owner_key.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::project {
 

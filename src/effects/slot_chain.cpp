@@ -19,13 +19,27 @@
 
 #include "dsp/core/vectorize.h"
 
+#include "effects/slot_state.h"
+#include "plugin/clap/hosted.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/param.h"
+#include "serialization/value.h"
 
+#include <array>
 #include <clap/ext/params.h>
+#include <clap/host.h>
+#include <clap/plugin.h>
 #include <clap/process.h>
 
 #include <algorithm>
-#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <utility>
 
 namespace deluge::effects {

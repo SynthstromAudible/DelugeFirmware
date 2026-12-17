@@ -19,6 +19,9 @@
 // retire, steals, culls and cost.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/pack.h"
+#include "dsp/core/sample.h"
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
@@ -30,16 +33,17 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 

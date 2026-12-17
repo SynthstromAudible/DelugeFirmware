@@ -98,6 +98,10 @@
 ///       false (`origin/main:src/deluge/gui/menu_item/osc/audio_recorder.h`), and is
 ///       `without_column_label`/`without_notification`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -107,8 +111,11 @@
 #include "ui/scenes/menu/nodes/sample.h"       // the six bespoke items this subtree's nodes point at
 #include "ui/scenes/menu/nodes/sound_dx7.h"    // the DX7's columns, OSC1's in DX7 mode
 #include "ui/scenes/menu/relevance.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/response.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 

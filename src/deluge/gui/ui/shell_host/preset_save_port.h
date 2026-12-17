@@ -4,8 +4,6 @@
 /// @brief The host's `PresetSave`: the preset and kit-row saves, through `documentSaver`. See
 ///        `ui/scenes/bind/ports/preset_save.h`.
 
-#include <cstdint>
-
 namespace deluge::gui::save {
 struct DocumentJob;
 } // namespace deluge::gui::save

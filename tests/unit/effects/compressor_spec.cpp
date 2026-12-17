@@ -1,10 +1,10 @@
 #include "effects/compressor.h"
 
 #include "dsp/fixed/dynamics/rms_feedback_compressor.h"
+#include "effects/state.h"
 #include "support/printers/compressor_knobs_printer.h"
 
 #include <cppspec.hpp>
-#include <cstdint>
 
 using namespace deluge::effects;
 using deluge::dsp::fixed::compressor_attack_ms;

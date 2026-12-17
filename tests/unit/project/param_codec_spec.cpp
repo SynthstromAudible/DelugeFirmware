@@ -1,19 +1,28 @@
+#include "arp/params.h"
 #include "controls_test_plugins.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
 #include "project/automation_codec.h"
+#include "project/controller_mapping.h"
+#include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "project/timeline_limits.h"
+#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
-
-#include <cppspec.hpp>
+#include "serialization/value.h"
 
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;

@@ -1,12 +1,17 @@
 #include "storage/load/pattern_loader.h"
+#include "base/error.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <utility>
 
 namespace deluge::gui {

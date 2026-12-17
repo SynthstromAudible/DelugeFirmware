@@ -11,6 +11,7 @@
 #include "unit/ui/gfx/support/grid_state.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include <cstdint>
 #include <string>
 
 namespace deluge::ui::test {

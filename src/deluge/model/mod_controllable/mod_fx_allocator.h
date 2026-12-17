@@ -23,6 +23,7 @@
 #include "memory/memory_allocator_interface.h"
 
 #include <cstddef>
+#include <cstdint>
 
 namespace deluge::model {
 

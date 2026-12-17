@@ -2,10 +2,17 @@
 
 #include "host/chains/pages.h"
 #include "instruments/classic/pages.h"
+#include "plugin/remote_controls_publisher.h"
 #include "project/fx_chain.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/pages.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes::bind {
 

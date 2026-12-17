@@ -20,17 +20,20 @@
 // the menu's volumes and the song's, with a trigger mid-click and one after the click has stopped; whether it sounds
 // after each block equals the frozen one's.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/osc/click.h"
 
 #include "dsp/core/mono.h"
 #include "effects_workloads.h"
 #include "processing/metronome/metronome.h"
+#include "raw_frame.h"
 #include "raw_words.h"
 #include "reference_effects.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -38,6 +41,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

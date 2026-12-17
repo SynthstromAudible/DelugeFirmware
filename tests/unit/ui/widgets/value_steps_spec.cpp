@@ -4,11 +4,10 @@
 
 #include "ui/widgets/oled/value_steps.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::widgets::oled;
 

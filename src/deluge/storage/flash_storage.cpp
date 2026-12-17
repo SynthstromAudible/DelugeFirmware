@@ -16,10 +16,10 @@
  */
 
 #include "storage/flash_storage.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "io/debug/log.h"
@@ -28,16 +28,23 @@
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/flash.h"
+#include "libdeluge/usb.h"
+#include "modulation/sync.h"
 #include "music/scales.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <modulation/patch/patch_cable.h>
+#include <span>
 
 using namespace deluge;
 

@@ -21,7 +21,6 @@
 
 #include "dsp/fixed/bandlimited/band_limited_table.h"
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -30,6 +29,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::Band;

@@ -1,6 +1,9 @@
 #include "storage/build_value.h"
+#include "storage/deserializer.h"
+#include "storage/value.h"
 
 #include <string>
+#include <utility>
 
 namespace deluge::storage {
 

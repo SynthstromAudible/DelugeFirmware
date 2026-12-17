@@ -31,11 +31,17 @@
 /// (`EnvelopeMenu`'s `FIXED`), and its segments' page is the envelope's graph. Names and titles with a `*` carry the
 /// envelope's number as the node's `title_arg` (`FormattedTitle`).
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
+#include "ui/views/oled/menu.h"
 
+#include <cstdint>
 #include <span>
 
 namespace deluge::ui::scenes::menu::nodes {

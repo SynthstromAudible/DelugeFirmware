@@ -8,12 +8,14 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"
+#include "project/setting_group.h"
 #include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <span>
 #include <string_view>
 #include <utility>

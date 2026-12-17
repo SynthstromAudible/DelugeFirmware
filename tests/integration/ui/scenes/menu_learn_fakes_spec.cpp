@@ -3,12 +3,13 @@
 ///        the menu: what learn mode does with a note-on, a CC, a pitch bend and a gold knob on a param, a note-on on a
 ///        global command, and SHIFT + LEARN's unlearn, each as the learn fake records it.
 
+#include "fakes.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
-#include "ui/scenes/bind/ports/learn_sink.h"
+#include "support/fake_host_rig.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
 #include "midi/device_id.h"
@@ -16,19 +17,21 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
-#include "ui/shell/profile.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/registry.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
 #include "support/fake_menu_shell.h"
 
-#include "cppspec.hpp"
 #include "support/printers/learned_binding_printer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

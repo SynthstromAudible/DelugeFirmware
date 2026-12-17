@@ -8,11 +8,14 @@
 /// walk reads the channel's in-memory snapshot, and the merge, sort and de-duplication touch no card at all.
 
 #include "gui/ui/shell_host/lister.h"
+#include "base/error.h"
+#include "definitions.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/listing_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -26,11 +29,13 @@
 
 #include "base/error.h"
 #include "definitions.h"
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <expected>
 #include <optional>
 #include <string>
+#include <strings.h>
 #include <utility>
 
 namespace deluge::gui::shell_host {

@@ -7,6 +7,7 @@
 #include "model/drum/midi_drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/kit_row_edits.h"
+#include "model/edits/reversible_edit.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -17,14 +18,17 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "support/printers/project_address_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <optional>
+#include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::bridge::address_of;
@@ -144,7 +148,6 @@ describe row_stack("the row bridge", ${
 		expect(row_through_stack(*f.song, address)).not_().to_equal(f.clip->getNoteRowForDrum(first));
 	});
 });
-
 
 describe drum_stack("the row bridge's drum stacks", ${
 	it("holds a lane's row in the clip and the row's params, for each drum kind", _ {

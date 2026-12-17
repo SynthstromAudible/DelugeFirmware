@@ -17,16 +17,28 @@
 
 #pragma once
 
+#include "dsp/core/sample.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
 #include "instruments/float/engine_row.h"
+#include "instruments/float/state.h"
 #include "plugin/instrument.h"
+#include "plugin/types/param.h"
 #include "serialization/value.h"
-#include "synth/pool/blep_voice.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/warp_voice.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 /// @file
 /// @brief The warp engine as a float engine row: the warp source, the shaper slot and the filter/amp (an SVF and an

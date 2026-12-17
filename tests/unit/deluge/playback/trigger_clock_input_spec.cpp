@@ -1,5 +1,7 @@
 #include "playback/trigger_clock_input.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 

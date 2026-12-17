@@ -22,6 +22,7 @@
 /// one writer the firmware's song save and the document's encode share. Each lane is written as encode_layered_lane
 /// writes it, and only while held unless its member says otherwise.
 
+#include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/set_layout.h"
 #include "project/baseline_names.h"
@@ -30,6 +31,7 @@
 #include "project/param_automation.h"
 #include "serialization/value.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>

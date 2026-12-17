@@ -5,8 +5,6 @@
 ///        it; its transitions out deferred to `dispatchPerformanceRootOpens`, after the scene's turn. The sidebar, its
 ///        pads and the select and vertical turns are the session's or arranger's scene's own.
 
-#include <cstdint>
-
 namespace deluge::ui::scenes::bind {
 class PerformanceRoot;
 } // namespace deluge::ui::scenes::bind

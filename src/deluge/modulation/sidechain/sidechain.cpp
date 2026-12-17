@@ -16,12 +16,12 @@
  */
 
 #include "modulation/sidechain/sidechain.h"
-#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "model/song/song.h"
-#include "modulation/params/param.h"
 #include "modulation/sync.h"
 #include "storage/flash_storage.h"
-#include "util/functions.h"
+#include "util/lookuptables/lookuptables.h"
+#include <cstdint>
 
 namespace deluge::modulation {
 

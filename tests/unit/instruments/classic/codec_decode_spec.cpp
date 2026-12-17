@@ -1,4 +1,8 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/composed_state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
@@ -6,12 +10,15 @@
 
 #include "instruments/classic/state_access.h"
 #include "support/record_state.h"
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

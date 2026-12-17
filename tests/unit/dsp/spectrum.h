@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "dsp/core/types.h"
+#include "dsp/core/sample.h"
 
 #include <algorithm>
 #include <cassert>

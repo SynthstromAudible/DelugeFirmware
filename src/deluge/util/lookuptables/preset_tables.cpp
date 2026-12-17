@@ -19,7 +19,8 @@
 // TU stays a gui-free leaf of numeric DSP tables. See util/lookuptables/preset_tables.h.
 
 #include "util/lookuptables/preset_tables.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+#include "util/lookuptables/lookuptables.h"
 #include <array>
 
 const std::array<deluge::l10n::String, MAX_CHORD_TYPES> chordNames = {

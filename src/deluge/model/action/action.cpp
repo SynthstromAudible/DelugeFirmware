@@ -17,8 +17,8 @@
 
 #include "model/action/action.h"
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -31,22 +31,23 @@
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
+#include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "processing/engines/audio_engine.h"
-#include "storage/audio/audio_file_manager.h"
-#include "util/functions.h"
+#include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <new>
+#include <optional>
 
 Action::Action(ActionType newActionType) {
 	firstConsequence = nullptr;

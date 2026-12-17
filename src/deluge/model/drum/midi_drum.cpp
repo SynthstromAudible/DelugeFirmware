@@ -17,18 +17,25 @@
 
 #include "model/drum/midi_drum.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "io/midi/midi_engine.h"
+#include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"
+#include "model/model_stack.h"
 #include "model/song/note_spelling.h"
+#include "modulation/arpeggiator.h"
 #include "project/doc_drum.h"
 #include "project/lane_write_scope.h"
+#include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/string.h"
 
+#include <cstdint>
 #include <string.h>
+#include <string>
 
 // The channel (0) and note (0) defaults come from DocDrum's member initializers, applied when adoptDrum binds the
 // record (the ctor runs before the drum is bound, so it can't write the model here).

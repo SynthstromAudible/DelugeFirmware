@@ -6,6 +6,8 @@
 #include "project/clip_values.h"
 #include "project/instrument_slot.h"
 #include "project/schema/arp_schema.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 #include "serialization/schema/lookup.h"
 
 #include <array>
@@ -14,6 +16,8 @@
 #include <string_view>
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace values_detail {
 
 /// A MIDI program, bank or sub-bank: 0..127, or kNoMidiProgram for none.

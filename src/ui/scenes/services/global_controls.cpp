@@ -21,12 +21,21 @@
 
 #include "ui/scenes/services/global_controls.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
+#include "project/clip_address.h"
+#include "project/setting_group.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/scenes/menu/context.h"
@@ -39,9 +48,13 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/song.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace deluge::ui::scenes::services {

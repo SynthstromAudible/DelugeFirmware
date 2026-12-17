@@ -1,7 +1,8 @@
 #include "serialization/firmware_version.h"
 
-#include <cppspec.hpp>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 // clang-format off
 describe firmware_version("a document's firmware version", ${

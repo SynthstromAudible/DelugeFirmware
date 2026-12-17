@@ -21,12 +21,15 @@
 
 #include <array>
 #include <charconv>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

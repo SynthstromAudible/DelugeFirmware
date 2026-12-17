@@ -18,9 +18,19 @@
 #include "effects/chain.h"
 
 #include "effects/codec.h"
+#include "effects/state.h"
+#include "plugin/plugin.h"
+#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::effects {
 namespace {

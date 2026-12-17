@@ -1,20 +1,29 @@
 #include "model/edits/nudge_note.h"
 
+#include "base/error.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
+#include "project/lane_records.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <expected>
 #include <iterator>
+#include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace deluge::edits {

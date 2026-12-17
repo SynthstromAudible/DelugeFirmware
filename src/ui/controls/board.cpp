@@ -16,6 +16,7 @@
  */
 
 #include "ui/controls/board.h"
+#include <optional>
 
 namespace deluge::ui::controls {
 

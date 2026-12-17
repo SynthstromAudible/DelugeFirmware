@@ -15,7 +15,6 @@
 //     same single-param edits, and prints the table (DRV-OUT lines) that answers the incremental-vs-rebuild granularity
 //     question
 
-#include "definitions_cxx.hpp"
 #include "model/clip/clip_writes.h"
 #include "model/fx/chain_params.h"
 #include <chrono>
@@ -25,11 +24,16 @@
 #include "model/edits/param_address_for.h"
 #include "model/model_stack.h"
 #include "model/snapshot/param_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "project/interpolation.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h" // setNodeAtPos
-#include "project/song.h"       // deluge::project::Song::resolveParam
+#include "project/param_layers.h"
 #include <cstring>
+#include <optional>
+#include <ratio>
 
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"

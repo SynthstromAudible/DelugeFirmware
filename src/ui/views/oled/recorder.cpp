@@ -1,6 +1,10 @@
 #include "ui/views/oled/recorder.h"
 
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/threshold_meter.h"
 
 namespace deluge::ui::views::oled {
 

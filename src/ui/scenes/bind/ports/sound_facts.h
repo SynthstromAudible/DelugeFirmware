@@ -6,6 +6,7 @@
 
 #include "instruments/classic/cables.h"
 #include "instruments/classic/sound_state.h"
+#include "plugin/types/param.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"

@@ -48,11 +48,23 @@
 /// The stub claims nothing, so `UI::buttonAction`'s base (`return ActionResult::NOT_DEALT_WITH`, `gui/ui/ui.h`)
 /// hands every button on to the transport tail in `Buttons::buttonAction`.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "hid/button.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "libdeluge/control_surface.h"
+#include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
+#include "project/setting_group.h"
 #include "project/song.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/global_controls.h"
@@ -61,7 +73,9 @@
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "gui/l10n/strings.h"
@@ -83,15 +97,20 @@
 #include "support/printers/transport_action_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "ui/widgets/core/led_frame.h"
+
 #include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

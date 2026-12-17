@@ -7,6 +7,7 @@
 /// `AudioInputChannel` (from NONE) for the channel.
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>

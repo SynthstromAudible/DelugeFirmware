@@ -3,9 +3,20 @@
 // MENU-WRITE-COST lines; the budget is judged from them (a wall-clock assertion would be as flaky as the machine
 // running it).
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/cables.h"
+#include "model/lane_owner.h"
+#include "plugin/types/param.h"
+#include "project/instrument_slot.h"
+#include "project/sample_marker.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
@@ -27,17 +38,21 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
+#include <ratio>
+#include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;

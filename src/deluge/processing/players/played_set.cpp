@@ -16,11 +16,15 @@
  */
 
 #include "processing/players/played_set.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "memory/heaps.h"
-#include "modulation/automation/auto_param.h"
-#include "modulation/params/param_collection.h"
+#include "processing/players/published_source.h"
+#include "project/lane_play.h"
+#include "project/lane_view.h"
+#include "project/param_layers.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::players {
 

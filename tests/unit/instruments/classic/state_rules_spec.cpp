@@ -1,12 +1,20 @@
+#include "effects/state.h"
+#include "effects/words.h"
 #include "instruments/classic/dx7_init_voice.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/sync.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;

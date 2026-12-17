@@ -17,14 +17,22 @@
 
 #include "project/preset_baselines.h"
 
+#include "plugin/types/param.h"
 #include "project/backed_params.h"
+#include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/song.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <span>
 #include <utility>
 
 namespace deluge::project {

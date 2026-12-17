@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "base/error.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
 #include "model/sample/recorder_write_policy.h" // UnproductiveSpan

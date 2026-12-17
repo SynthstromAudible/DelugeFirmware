@@ -17,14 +17,20 @@
 #pragma once
 
 #include "effects/kinds/kinds.h"
+#include "effects/slot_state.h"
 #include "instruments/float/state.h"
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/envelope.h"
 #include "synth/matrix_float/lfo.h"
+#include "synth/matrix_float/program.h"
 
 #include <algorithm>
 #include <array>

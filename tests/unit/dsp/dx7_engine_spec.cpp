@@ -14,13 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
+#include "synth/types/limits.h"
+#include "synth/types/osc_type.h"
+#include "synth/types/synth_mode.h"
+#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/voice/unison.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <functional>
@@ -31,6 +37,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

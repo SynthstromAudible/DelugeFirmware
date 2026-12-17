@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
@@ -34,7 +33,6 @@
 #include <array>
 #include <cassert>
 #include <cmath>
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <span>

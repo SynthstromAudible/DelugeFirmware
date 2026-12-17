@@ -1,11 +1,15 @@
 #include "ui/views/oled/session.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/views/oled/detail/layout.h"
 #include "ui/widgets/oled/counters.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/timeline_strips.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <string_view>
 
 namespace deluge::ui::views::oled {
 

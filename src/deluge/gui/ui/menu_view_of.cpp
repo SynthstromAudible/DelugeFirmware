@@ -1,5 +1,8 @@
 #include "gui/ui/menu_view_of.h"
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/setting_group.h"
 #include "project/track_kind.h"
 
 #include "gui/ui/root_ui.h"
@@ -11,6 +14,8 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/view_state.h"
 #include "util/functions.h"
 
 namespace deluge::gui {

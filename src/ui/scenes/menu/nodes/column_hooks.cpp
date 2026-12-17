@@ -20,10 +20,13 @@
 
 #include "ui/scenes/menu/nodes/column_hooks.h"
 
+#include "instruments/classic/sound_state.h"
+#include "project/doc_audio_clip.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h" // node_text, for the formatted names the level columns cut
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/dx.h"
 
 #include "effects/words.h"
 #include "gui/l10n/effect_names.h"
@@ -35,14 +38,23 @@
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/widgets/oled/column_drawings.h"
+#include "ui/widgets/oled/columns.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <span>
 #include <string_view>
-#include <utility>
+#include <vector>
 
 namespace deluge::ui::scenes::menu::nodes {
 

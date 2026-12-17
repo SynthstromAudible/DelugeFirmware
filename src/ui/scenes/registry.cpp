@@ -20,6 +20,8 @@
 
 #include "ui/scenes/registry.h"
 
+#include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/save/save_scene.h"
@@ -44,8 +46,12 @@
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/scene.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
 namespace deluge::ui::scenes {
 

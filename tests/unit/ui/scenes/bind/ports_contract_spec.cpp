@@ -1,6 +1,20 @@
 #include "fakes.h"
+#include "midi/device_id.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "port_contracts.h"
 
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
 #include "support/printers/bind_addresses_printer.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/learn_input_printer.h"
@@ -10,16 +24,37 @@
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/transport.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/ports/waveforms.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/views/waveform/peaks.h"
 
-#include <cppspec.hpp>
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
+#include <variant>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;
 using device_path = deluge::project::device_path;

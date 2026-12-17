@@ -4,13 +4,15 @@
 /// @brief A project::Song with a synth track and a sound kit row, each with an instrument slot, and fake ports
 /// holding each sound's typed state.
 
-#include "effects/state.h"
 #include "fakes.h"
 #include "instruments/classic/sound_state.h"
+#include "project/clip_address.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
+#include "project/note_address.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/ports.h"
 
 #include <cstdint>

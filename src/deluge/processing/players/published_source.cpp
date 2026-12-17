@@ -21,7 +21,11 @@
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
+#include "project/lane_view.h"
 #include "project/param_automation.h"
+#include "project/param_layers.h"
+#include <cstdint>
+#include <optional>
 
 namespace deluge::players {
 

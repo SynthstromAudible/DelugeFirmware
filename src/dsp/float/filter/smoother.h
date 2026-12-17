@@ -23,7 +23,6 @@
 #include "dsp/float/math/detail.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>

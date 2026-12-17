@@ -1,20 +1,37 @@
+#include "music/scales.h"
+#include "plugin/types/setting.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
+#include "project/clip_address.h"
 #include "project/clip_values.h"
+#include "project/doc_clip.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
+#include "project/reverb_settings.h"
 #include "project/schema/values_schema.h"
+#include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/structure_codec.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
 #include "support/scale_presets.h"
 
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
-
-#include <bit>
-#include <string>
-#include <vector>
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

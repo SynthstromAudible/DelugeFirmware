@@ -21,10 +21,16 @@
 ///     that could hide a regression here.
 ///
 
+#include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
+#include "project/setting_group.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
@@ -32,8 +38,10 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/output_items.h"
+#include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_osc.h" // kPending -- the mechanism that must outlive its users
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/validate.h"
@@ -41,10 +49,12 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -61,14 +71,14 @@
 #include "support/card_access.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/gfx/support/pbm.h"
-
-#include "cppspec.hpp"
+#include "ui/widgets/core/led_frame.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -79,7 +89,10 @@
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::outputitems;

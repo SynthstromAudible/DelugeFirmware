@@ -2,8 +2,12 @@
 
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace deluge::ui::views::grid {
 

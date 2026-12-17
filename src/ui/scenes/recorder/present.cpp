@@ -3,8 +3,14 @@
 ///        writes the scene or reads a frame.
 
 #include "base/sample_rate.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/take_actions.h"
 #include "ui/scenes/recorder/recorder_scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/oled/recorder.h"
+#include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/oled/threshold_meter.h"
 
 #include <algorithm>
 #include <cstdint>

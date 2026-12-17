@@ -3,8 +3,17 @@
 // `instruments::classic::cable_allowed` over the sound's typed state agrees with `Sound::maySourcePatchToParam`
 // refusing the cable or not.
 
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cable_acceptance.h"
+#include "instruments/classic/cable_records.h"
+#include "instruments/classic/sound_state.h"
+#include "model/edits/edit.h"
+#include "model/fx/effects_owner.h"
+#include "modulation/sync.h"
+#include "plugin/types/param.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
@@ -15,7 +24,6 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
@@ -23,21 +31,23 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/record_state.h"
-
-#include "support/spec_main.h"
-
-#include <array>
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
