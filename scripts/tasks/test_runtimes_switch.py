@@ -103,6 +103,7 @@ def arch_flags(toolchain_file: Path) -> list[str]:
 
 
 PACK_FLAGS = ROOT / "toolchain/current/llvm-runtimes/flags.txt"
+GCC_SYSROOT = ROOT / "toolchain/current/arm-none-eabi-gcc"
 
 
 class RuntimeFlags(unittest.TestCase):
@@ -131,7 +132,8 @@ class RuntimeFlags(unittest.TestCase):
             self.assertEqual(arch_flags(path), ["--target=a", "-mthumb"])
 
     @unittest.skipUnless(
-        PACK_FLAGS.is_file(), "the toolchain pack has no llvm-runtimes/"
+        PACK_FLAGS.is_file() and GCC_SYSROOT.is_dir(),
+        "the toolchain pack has no llvm-runtimes/ or no arm-none-eabi-gcc/",
     )
     def test_shim_flags_carry_the_target_flags(self):
         """sample_convert's build script compiles a device shim with DELUGE_DEVICE_CXXFLAGS; a shim built for another

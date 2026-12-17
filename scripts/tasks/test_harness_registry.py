@@ -1474,7 +1474,9 @@ class ProbeTest(unittest.TestCase):
 
     def _toolchain(self, *headers: str) -> Path:
         """A fake toolchain checkout: toolchain/current with ATfE's clang++ and @p headers, relative to current/."""
-        root = Path(tempfile.mkdtemp())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
         current = root / "toolchain/current"
         for path in ("atfe/bin/clang++", *headers):
             (current / path).parent.mkdir(parents=True, exist_ok=True)

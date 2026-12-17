@@ -131,6 +131,9 @@ deluge_optimise_sources_for_size(${_deluge_cold_sources})
 # objects: under ThinLTO lld would see only its own anonymous backend outputs.
 if(NOT DELUGE_HOST)
   set_property(SOURCE ${_deluge_sdram_sources} APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
+  # malloc and its family, out of LTO: the code generator may make calls to them after LTO has run (malloc and memset
+  # fused into calloc, say), so their definitions must be ordinary objects, as src/platform/mem's are.
+  set_property(SOURCE ${CMAKE_CURRENT_LIST_DIR}/memory/c_allocator.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-lto)
 endif()
 
 target_include_directories(deluge_app PUBLIC
