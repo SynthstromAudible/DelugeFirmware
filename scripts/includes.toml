@@ -124,5 +124,9 @@ regex = "simde/.*"
 reason = "SIMDe's internal headers, which the host build's <arm_neon.h> reaches; code includes <arm_neon.h>"
 
 [[ignore]]
+regex = "/compare"
+reason = "a defaulted operator<=> needs <compare>, which the engine does not see; it is kept by hand"
+
+[[ignore]]
 regex = "argon(/.*)?\\.hpp"
 reason = "Argon, whose public interface is <argon.hpp> (the layers allow nothing else); code includes it by hand"
