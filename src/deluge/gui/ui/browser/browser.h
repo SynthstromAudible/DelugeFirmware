@@ -70,6 +70,7 @@ public:
 	Browser();
 
 	void close();
+	bool isBrowser() final { return true; }
 	virtual Error getCurrentFilePath(String* path) = 0;
 	ActionResult buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) override;
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
