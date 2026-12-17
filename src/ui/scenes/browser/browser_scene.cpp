@@ -816,7 +816,7 @@ Result BrowserScene::enter_key_press(bool shift) {
 		// One load at a time: each legacy browser's load refuses a second Enter until it ends.
 		if (!awaiting_deferred_) {
 			awaiting_deferred_ = true;
-			host().perform(BrowserChoice{id_, std::move(path)});
+			host().perform(BrowserChoice{.id = id_, .path = std::move(path)});
 		}
 		Result r;
 		r.handled = true;

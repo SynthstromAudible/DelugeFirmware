@@ -229,3 +229,6 @@ set_target_properties(deluge_ui_scenes PROPERTIES CXX_STANDARD 26 CXX_STANDARD_R
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_ui_scenes)
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_scenes)

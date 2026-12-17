@@ -3,7 +3,6 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/style.h"
-#include <span>
 
 namespace deluge::ui::shell {
 
@@ -18,10 +17,6 @@ static_assert(sizeof(kRoles) / sizeof(kRoles[0]) == 3);
 static constexpr const widgets::core::Style* kStyles[] = {
     &widgets::core::kDelugeStyle64, &widgets::core::kDelugeStyle64, &widgets::core::kDelugeStyle64};
 static_assert(sizeof(kStyles) / sizeof(kStyles[0]) == 3);
-
-// Export test-board-specific spans.
-const std::span<const SurfaceRole> kTestBoardOledRoles = kRoles;
-const std::span<const widgets::core::Style* const> kTestBoardOledStyles = kStyles;
 
 // Test board descriptor: same as Deluge for pads/buttons/encoders, but 3 OLEDs 128×64.
 static constexpr DelugeDisplayDesc kDisplays[] = {

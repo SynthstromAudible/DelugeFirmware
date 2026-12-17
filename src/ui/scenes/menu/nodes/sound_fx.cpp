@@ -58,13 +58,6 @@ using deluge::l10n::String;
 
 namespace {
 
-/// @brief A float-backed reverb setting as its menu shows it: `round(x * kMaxMenuValue)`
-///        (`origin/main:src/deluge/gui/menu_item/reverb/room_size.h` readCurrentValue and siblings). Writes go through
-///        the row's user scale.
-int32_t reverb_float_to_menu(float value) {
-	return static_cast<int32_t>(std::lround(value * plugin::kMaxMenuSteps));
-}
-
 /// @brief `stutter::StutterDirection`'s own enumerators.
 enum StutterOption : uint8_t { kUseSong = 0, kForward, kReversed, kForwardPingPong, kReversedPingPong };
 

@@ -123,14 +123,14 @@ void legacy_switch(Canvas& c, int32_t startY, bool bi_uni, bool unipolar) {
 	c.draw_pixel(endX + 1, startY - 1);
 
 	if (bi_uni) {
-		c.draw_string_centered("BI", startX, startY, 6, 9, biSlotWidth);
-		c.draw_string_centered("UNI", startX + biSlotWidth + 1, startY, 6, 9, uniSlotWidth);
+		c.draw_string_centered("BI", startX, startY, 9, biSlotWidth);
+		c.draw_string_centered("UNI", startX + biSlotWidth + 1, startY, 9, uniSlotWidth);
 		const int32_t x = unipolar ? startX + biSlotWidth : startX;
 		const int32_t width = unipolar ? uniSlotWidth : biSlotWidth;
 		c.invert_area_rounded(x, width, startY, endY);
 	}
 	else {
-		c.draw_string_centered("BIPOLAR", startX, startY, 6, 9, biSlotWidth + uniSlotWidth);
+		c.draw_string_centered("BIPOLAR", startX, startY, 9, biSlotWidth + uniSlotWidth);
 	}
 }
 

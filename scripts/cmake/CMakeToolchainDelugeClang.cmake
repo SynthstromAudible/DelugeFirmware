@@ -127,8 +127,9 @@ set(ARCH_FLAGS
 set(SYSROOT_FLAGS
   --sysroot=${DELUGE_SYSROOT}
   --gcc-toolchain=${ARM_TOOLCHAIN_ROOT}
-  -stdlib=libstdc++
 )
+# The C++ library is C++'s alone: a C compile ignores -stdlib and warns that it did.
+set(CXX_LIBRARY_FLAGS -stdlib=libstdc++)
 
 # Per-flag genexes rather than one wrapping the whole list: a list inside a
 # generator expression keeps its semicolons and arrives as a single argument.
@@ -139,8 +140,11 @@ endforeach()
 foreach(flag IN LISTS SYSROOT_FLAGS)
   add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:${flag}>")
 endforeach()
+foreach(flag IN LISTS CXX_LIBRARY_FLAGS)
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:${flag}>")
+endforeach()
 
-add_link_options(${ARCH_FLAGS} ${SYSROOT_FLAGS})
+add_link_options(${ARCH_FLAGS} ${SYSROOT_FLAGS} ${CXX_LIBRARY_FLAGS})
 
 # The shared warning set names GCC-only options (-Warray-bounds=1,
 # -Wstack-usage=). They are harmless but produce a warning per translation unit.

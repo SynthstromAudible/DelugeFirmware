@@ -14,3 +14,7 @@ add_library(deluge_ui_gfx_grid STATIC grid/rgb.cpp grid/sine_table.cpp grid/exp_
 target_include_directories(deluge_ui_gfx_grid PUBLIC ${SHARED_INCLUDE})
 target_compile_options(deluge_ui_gfx_grid PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 set_target_properties(deluge_ui_gfx_grid PROPERTIES CXX_STANDARD 26 CXX_STANDARD_REQUIRED YES)
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_gfx_oled)
+deluge_library_warnings(deluge_ui_gfx_grid)

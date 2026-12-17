@@ -479,7 +479,7 @@ bool InstrumentClipScene::held_vertical(int8_t offset, const UiContext& ctx) {
 	return false;
 }
 
-bool InstrumentClipScene::held_select(int8_t offset, const UiContext& ctx) {
+bool InstrumentClipScene::held_select(int8_t offset) {
 	// Only notes held, nothing else: the X mode turns the select encoder to the presets.
 	services::NoteEditSession* s = session();
 	if (s == nullptr || s->count() == 0 || s->auditioning() || state_.session_held || state_.x_mode) {

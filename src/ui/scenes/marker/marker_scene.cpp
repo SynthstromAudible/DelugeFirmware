@@ -60,9 +60,8 @@
 
 namespace deluge::ui::scenes::marker {
 
-/// @brief The pad grid's main columns and rows.
+/// @brief The pad grid's main columns.
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
-constexpr int32_t kRows = deluge::ui::gfx::grid::kDelugeGrid.rows;
 
 using deluge::l10n::String;
 using deluge::ui::shell::Action;

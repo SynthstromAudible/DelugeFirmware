@@ -311,7 +311,7 @@ shell::Result InstrumentClipScene::encoder_input(const shell::UiEvent& event, co
 		gold_knob_turned();
 		break;
 	case widgets::core::EncoderRole::Select:
-		held = held_select(event.delta, ctx) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
+		held = held_select(event.delta) || kit_row_select(event.delta, ctx) || audition_select(event.delta, ctx)
 		       || preset_select(event.delta, ctx);
 		break;
 	default:

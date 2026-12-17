@@ -516,9 +516,8 @@ private:
 	/// @param result Where a refusal popup is appended.
 	void handle_sync_scaling(bool on, const deluge::ui::shell::UiContext& ctx, deluge::ui::shell::Result& result);
 	/// @brief The `SELECT_ENC`+shift arm of `View::buttonAction`: open the settings menu.
-	/// @param ctx    The world around it.
 	/// @param result Where the refusal popup or the push is appended.
-	void handle_settings_menu(const deluge::ui::shell::UiContext& ctx, deluge::ui::shell::Result& result);
+	void handle_settings_menu(deluge::ui::shell::Result& result);
 
 	/// @brief Bump @p which's counter -- see `song_opens()` -- and open it through `bind::RootViews`, when the host
 	///        gives one.

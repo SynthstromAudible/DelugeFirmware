@@ -317,7 +317,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	}
 }
 
-void GlobalControls::handle_settings_menu(const UiContext& ctx, Result& result) {
+void GlobalControls::handle_settings_menu(Result& result) {
 	// Press only, and only from a clean mode.
 	if (effective_ui_mode() != UiMode::None) {
 		return;
@@ -441,7 +441,7 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 			return ViewArm::NotAnArm;
 		}
 		if (on) {
-			handle_settings_menu(ctx, r);
+			handle_settings_menu(r);
 		}
 		return ViewArm::Handled;
 

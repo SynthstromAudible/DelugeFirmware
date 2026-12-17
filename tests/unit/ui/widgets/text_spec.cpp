@@ -188,8 +188,8 @@ describe text_widgets("ui::widgets::oled text & title", $ {
 		expect(r.lit(17, 11)).to_be_true();
 		expect(r.lit(8, 11)).to_be_false();
 
-		r.reference.draw_string_centered("PORTAMENTO ON THE SLOT", 10, 25, 6, 9, 60);
-		r.reference.draw_string_centered("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", 0, 10, 4, 5, 128);
+		r.reference.draw_string_centered("PORTAMENTO ON THE SLOT", 10, 25, 9, 60);
+		r.reference.draw_string_centered("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123", 0, 10, 5, 128);
 		expect(r.pbm()).to_equal(r.reference_pbm());
 		expect_golden(self, "ui/widgets/text_truncate_48.pbm", r.pbm());
 	});

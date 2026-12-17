@@ -230,11 +230,10 @@ public:
 	/// @param string A null-terminated C string
 	/// @param start_x Beginning X coordinate for center calculation
 	/// @param start_y Y coordinate of the top side of the string
-	/// @param text_spacing_x Base width in pixels of each character
-	/// @param text_spacing_y Height in pixels of each character
+	/// @param text_spacing_y Height in pixels of each character; the font at that height sets the width
 	/// @param total_width Total width for center calculation
-	void draw_string_centered(char const* string, int32_t start_x, int32_t start_y, int32_t text_spacing_x,
-	                          int32_t text_spacing_y, int32_t total_width);
+	void draw_string_centered(char const* string, int32_t start_x, int32_t start_y, int32_t text_spacing_y,
+	                          int32_t total_width);
 
 	/// Draw a string, reducing its height so the string fits within the specified width
 	///

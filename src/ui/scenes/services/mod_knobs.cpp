@@ -96,16 +96,6 @@ using deluge::ui::shell::Result;
 using deluge::ui::shell::UiEvent;
 using deluge::ui::widgets::core::EncoderRole;
 
-namespace {
-
-/// @brief Which `EncoderRole` mod encoder @p which_encoder is: 0 is `mod0`, the lower (`hid/encoders.h`'s
-/// `mod0`/`mod1`).
-EncoderRole role_of(int32_t which_encoder) {
-	return which_encoder == 0 ? EncoderRole::GoldLower : EncoderRole::GoldUpper;
-}
-
-} // namespace
-
 bool is_clip_context(const bind::KnobFocus& focus) {
 	// `View::knobsOnClipContext`: an owner, in a clip.
 	if (const auto* sound = std::get_if<bind::SoundFocus>(&focus.owner)) {

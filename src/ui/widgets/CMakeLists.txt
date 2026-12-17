@@ -84,3 +84,8 @@ set_target_properties(deluge_ui_widgets_grid PROPERTIES
   CXX_STANDARD 26
   CXX_STANDARD_REQUIRED YES
 )
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_ui_widgets_core)
+deluge_library_warnings(deluge_ui_widgets_oled)
+deluge_library_warnings(deluge_ui_widgets_grid)

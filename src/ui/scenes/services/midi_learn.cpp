@@ -52,8 +52,6 @@ namespace {
 constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
 
-constexpr uint32_t kFlashMs = MidiLearn::kFlashMs;
-
 /// @brief `LedId` for a `ButtonId`, exactly as `global_controls.cpp` spells it: the Deluge profile
 ///        numbers its LEDs by their button (`ui/shell/profiles/deluge.h`'s `kDelugeLedByButton`).
 /// @param b The button.

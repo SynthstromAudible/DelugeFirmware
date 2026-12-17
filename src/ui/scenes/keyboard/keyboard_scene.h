@@ -34,7 +34,7 @@
 #include <optional>
 
 namespace deluge::project {
-struct Song;
+class Song;
 }
 
 namespace deluge::ui::scenes::keyboard {

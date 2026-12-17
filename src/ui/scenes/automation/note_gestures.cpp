@@ -57,9 +57,8 @@ using shell::Result;
 using shell::UiContext;
 using shell::UiEvent;
 
-/// @brief The sidebar's columns: the mute pads, then the audition pads.
+/// @brief The sidebar's mute-pad column.
 constexpr uint8_t kMuteX = 16;
-constexpr uint8_t kAuditionX = 17;
 using bind::kVelocityShortcut;
 /// @brief How long a select turn's probability or iterance popup stays up after the last turn.
 constexpr uint32_t kProbabilityPopupMs = 500;
@@ -226,7 +225,6 @@ Result AutomationScene::audition(uint8_t y, uint8_t velocity, const UiContext& c
 	}
 	if (!on && ports_->clip_commands != nullptr) {
 		// The tempo encoder's quantize, if one runs, ends with the last audition let go.
-		const services::NoteEditSession* s = session();
 		quantize_.release(*context_.clip, s != nullptr && s->auditioning(), *ports_->clip_commands);
 	}
 	auditions.show(press, done, /*again=*/true);

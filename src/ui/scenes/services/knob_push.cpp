@@ -612,7 +612,7 @@ std::string mod_button_popup(const project::Song& song, const bind::KnobFocus& f
                              const PushInputs& gesture) {
 	const Reads inputs = reads_of(focus, gesture);
 	const effects::EffectStates& fx = inputs.effects;
-	if (const auto* sound = std::get_if<bind::SoundFocus>(&focus.owner)) {
+	if (std::holds_alternative<bind::SoundFocus>(focus.owner)) {
 		const ui::controls::Page current = ui::controls::current_page(song, focus, inputs.pages);
 		// The engine param a knob is on: the pairs below are the instrument's
 		const auto param_at = [&current](size_t knob) -> std::optional<plugin::ParamId> {

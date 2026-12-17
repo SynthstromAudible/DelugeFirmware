@@ -14,3 +14,6 @@ if(DEFINED DELUGE_CXX_STANDARD)
 endif()
 target_link_libraries(deluge_control PUBLIC deluge_midi deluge_project deluge_base)
 target_compile_options(deluge_control PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
+
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
+deluge_library_warnings(deluge_control)
