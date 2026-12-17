@@ -1819,9 +1819,10 @@ void report() {
 #if ALPHA_OR_BETA_VERSION
 	const uint32_t storeEdits = deluge::renderStructuralEdits(deluge::StructuralContainer::PARAM_STORE);
 	printf("RS-STORE render_edits=%u\n", storeEdits);
-	printf("RS-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n", deluge::modulation::renderModelReads,
-	       deluge::modulation::renderModelWrites, deluge::modulation::laneRequestOverflows);
-	if (deluge::modulation::renderModelReads != 0 || deluge::modulation::renderModelWrites != 0) {
+	printf("RS-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n",
+	       deluge::modulation::renderUnpublishedReads, deluge::modulation::renderModelWrites,
+	       deluge::modulation::laneRequestOverflows);
+	if (deluge::modulation::renderUnpublishedReads != 0 || deluge::modulation::renderModelWrites != 0) {
 		g_report.fail("SNAPSHOT the render read or wrote a lane in the model");
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {

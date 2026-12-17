@@ -25,6 +25,7 @@
 #include "cppspec.hpp"
 
 #include "processing/players/player_commands.h"
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 #include <cstdint>
@@ -82,7 +83,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 	it("is the base the matrix reads for the arp-rate destination", _ {
 		deluge::ui::scenes::spec::SongFixture f = make_playing_synth();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		ParamManager& manager = f.clip->paramManager;
 		manager.getArpParamSet()->set_word(arp::param::kRate, kArpWord);
@@ -95,13 +96,13 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		                            kPatchedWord);
 		const deluge::synth::matrix::MatrixBlock block = synth->matrixBlock(manager, Sound::PresetGather::ALL);
 		expect(block.preset_value(params::GLOBAL_ARP_RATE).raw()).to_equal(kArpWord);
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("repatches at once when its rate is turned and nothing is patched to it", _ {
 		deluge::ui::scenes::spec::SongFixture f = make_playing_synth();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		ParamManager& manager = f.clip->paramManager;
 		synth->performInitialPatching(synth->matrixBlock(manager, Sound::PresetGather::ALL));
@@ -111,25 +112,25 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		expect(manager.getArpParamSet()->word(arp::param::kRate)).to_equal(kArpWord);
 		expect(final_arp_rate(*synth)).not_().to_equal(at_start);
 		expect(final_arp_rate(*synth)).to_equal(uncabled_arp_rate(kArpWord));
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("leaves the matrix alone when its rate is turned on a clip the sound is not playing", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		synth->performInitialPatching(synth->matrixBlock(f.clip->paramManager, Sound::PresetGather::ALL));
 		const int32_t at_start = final_arp_rate(*synth);
 		expect(turn_arp_rate(f, kArpWord)).to_equal(Error::NONE);
 		expect(final_arp_rate(*synth)).to_equal(at_start);
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("marks the cable's sources changed when its rate is turned with a cable patched to it", _ {
 		deluge::ui::scenes::spec::SongFixture f = make_playing_synth();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const std::optional<deluge::plugin::ParamId> depth =
 		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
@@ -151,7 +152,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 				expect(synth->sourcesChanged.load() & destination->sources).to_equal(destination->sources);
 			}
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 });
 // clang-format on

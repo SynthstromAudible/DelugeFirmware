@@ -51,6 +51,7 @@
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -332,7 +333,7 @@ int run(Check check, int argc, char** argv, Io driverIo) {
 	std::fclose(f);
 
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	std::vector<SoundEntry> sounds;
 	if (kind == "SONG") {
 		const auto format = deluge::storage::formatOfPath(argv[1]);
@@ -352,7 +353,7 @@ int run(Check check, int argc, char** argv, Io driverIo) {
 			return 1;
 		}
 		song = loaded;
-		currentSong = song;
+		deluge::test::make_current(song);
 		song->setCurrentClip(nullptr);
 		// The elements as read: the song's outputs as its file lists them.
 		const Value* songElement = tree->find("song");

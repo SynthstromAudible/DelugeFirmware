@@ -30,6 +30,7 @@
 #include "serialization/release_version.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "support/current_song.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -98,7 +99,7 @@ Song* freshSong();
 /// Writes the preset in @p bytes, loaded, to @p path as a JSON preset stamped with this firmware's version, as a
 /// preset save stamps it.
 bool writeJson(std::string_view bytes, OutputType type, bool isJson, const char* path) {
-	currentSong = freshSong();
+	deluge::test::make_current(freshSong());
 	constexpr uint32_t kCap = 4u * 1024 * 1024;
 	char* json = static_cast<char*>(std::malloc(kCap));
 	Error error = Error::NONE;
@@ -131,7 +132,7 @@ Song* freshSong() {
 
 int preset_roundtrip_main(int argc, char** argv, Io driverIo) {
 	io = driverIo;
-	currentSong = freshSong(); // the driver step puts the booted song back afterwards
+	deluge::test::make_current(freshSong()); // the driver step puts the booted song back afterwards
 	if (argc < 3) {
 		std::fprintf(io.err, "usage: %s <preset.XML> <SYNTH|KIT> [gen1_out_path]\n", argv[0]);
 		return 2;
@@ -162,7 +163,7 @@ int preset_roundtrip_main(int argc, char** argv, Io driverIo) {
 	}
 	// A drum's id is its song's serial: the second generation is read into a song of its own, as the first was, so the
 	// ids it mints are the first's.
-	currentSong = freshSong();
+	deluge::test::make_current(freshSong());
 	const long n2 = loadThenSave(std::string_view{gen1, static_cast<size_t>(n1)}, type, true, gen2, kCap, &e2);
 	if (n2 < 0) {
 		std::fprintf(io.err, "LOADFAIL gen1 -> Error %d\n", static_cast<int>(e2));

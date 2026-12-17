@@ -82,6 +82,7 @@
 #include "project/note_address.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -201,7 +202,7 @@ struct Rig {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
@@ -304,7 +305,7 @@ spec::SongFixture kit_fixture() {
 }
 
 MenuContext context_of(spec::SongFixture& f) {
-	currentSong = f.song;
+	deluge::test::make_current(f.song);
 	return spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false,
 	                    /*kit_global_fx=*/false);
 }

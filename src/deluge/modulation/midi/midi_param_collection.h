@@ -19,9 +19,11 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_engine.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/midi/midi_param_vector.h"
 #include "modulation/params/param_collection.h"
 #include <memory>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -83,7 +85,7 @@ public:
 	void writeToFile(Serializer& writer);
 	int32_t moveAutomationToDifferentCC(int32_t oldCC, int32_t newCC, ModelStackWithParamCollection* modelStack);
 
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Midi; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::Midi; }
 
 	MIDIParamVector params;
 
@@ -95,15 +97,13 @@ public:
 	/// @return Always nullptr: this collection is never bound to a shared positional store.
 	deluge::project::DocParamSet* domStore();
 
-	/// @brief Bind this collection's CC automation to an external, identity-keyed (by cc) persistent store (the
-	///        clip's project-tree `DocParamManager::midi_params`).
+	/// @brief Bind this collection's CC automation to the CC list of the model's param manager @p store names (the
+	///        clip's tree slot), found again at each use.
 	///
-	/// Once bound, docForParam resolves a CC's nodes from the tree entry matching its cc (save and runtime edits
+	/// Once bound, docForParam resolves a CC's nodes from the list's entry matching its cc (save and runtime edits
 	/// share it) instead of the CC's inline `nodes_`. Matched by identity, not index, so a newly-learned CC's
 	/// reorder of the MIDIParamVector is transparent.
-	///
-	/// @param ext The project-tree CC store; non-owning, must outlive this collection.
-	void bindDomMidiExternal(std::vector<deluge::project::DocMidiParam>* ext);
+	void bindTreeMidi(const deluge::bridge::ParamStoreHandle& store);
 	/// @brief [interaction] Take the CCs the bound model list has and this collection lacks (none removed), telling a
 	///        player playing the collection. A create-on-edit calls it so the write finds its lane before the publish.
 	///        Transitional (P5-4a2c3b3, decision 5): the collection goes private with the automation view's move
@@ -113,10 +113,10 @@ public:
 	///        collection: the structure-follow step's CC kind (modulation::followStructureNow). Transitional, as
 	///        takeListAdditions().
 	void followList();
-	/// @brief The bound external CC store (test / inspection accessor).
-	/// @return The store, or nullptr if unbound.
-	std::vector<deluge::project::DocMidiParam>* domMidi() { return domMidiRef_; }
-	[[nodiscard]] bool domStoreIsExternal() const override { return domMidiRef_ != nullptr; }
+	/// @brief The model's CC list this collection is bound to.
+	/// @return The list, or nullptr if unbound or the model holds no manager for it.
+	std::vector<deluge::project::DocMidiParam>* domMidi() { return boundList(); }
+	[[nodiscard]] bool domStoreIsExternal() const override { return treeMidi_.has_value(); }
 
 	/// @brief Resolve the node store of the CC at vector index @p i.
 	/// @param i Index into `params`.
@@ -138,10 +138,14 @@ private:
 	/// DOM-owned node store (nullptr = unbound). RAII-freed with the collection.
 	std::unique_ptr<deluge::project::DocParamSet> domStore_;
 
-	/// External, identity-keyed (by cc) persistent CC store (the clip's project-tree `midi_params` vector), or
-	/// nullptr when this collection resolves its CCs inline. Non-owning — the project tree owns it and outlives
-	/// this engine collection. See bindDomMidiExternal().
-	std::vector<deluge::project::DocMidiParam>* domMidiRef_ = nullptr;
+	/// Where the collection's CC list is in the model (the clip's tree slot), found again at each use; nullopt when
+	/// this collection resolves its CCs inline. See bindTreeMidi().
+	std::optional<deluge::bridge::ParamStoreHandle> treeMidi_;
+
+	/// @brief The model's CC list the handle finds, or nullptr.
+	[[nodiscard]] std::vector<deluge::project::DocMidiParam>* boundList() const {
+		return treeMidi_ ? treeMidi_->midiParams() : nullptr;
+	}
 
 	/// A load read a CC lane and no playback start has sent the automated CCs since (noteLaneRead()).
 	bool unsentSinceLoad_ = false;
@@ -152,7 +156,7 @@ private:
 
 	/// @brief The tree entry for @p cc in the bound external store. Never made here: a CC joins the model's list by a
 	///        model edit (edits::midi_ccs) and the collection follows.
-	/// @pre domMidiRef_ != nullptr.
+	/// @pre boundList() != nullptr.
 	/// @param cc The CC number.
 	/// @return The entry, or null where the list holds none.
 	deluge::project::DocMidiParam* findDomMidi(uint8_t cc) const;

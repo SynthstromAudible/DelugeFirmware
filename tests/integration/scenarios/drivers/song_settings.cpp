@@ -36,6 +36,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -72,7 +73,7 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	// The engine's one reverb takes the current song's, as when a loaded song becomes the one playing.
 	AudioEngine::getReverbParamsFromSong(song);
@@ -231,7 +232,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		else {
 			std::fprintf(io.out, "SONG-SETTINGS-SAVE audioSource ok\n");
 		}
-		currentSong = &song;
+		deluge::test::make_current(&song);
 	}
 	if (midi != nullptr) {
 		const SettingAddress device{SettingGroupId::INSTRUMENT_DEVICE, deluge::project::TrackAddress{*midi->id()}};
@@ -250,7 +251,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		else {
 			std::fprintf(io.out, "SONG-SETTINGS-SAVE midiDevice ok\n");
 		}
-		currentSong = &song;
+		deluge::test::make_current(&song);
 	}
 	::InstrumentClip* midiClip = nullptr;
 	for (::Clip* clip : AllClips::everywhere(&song)) {
@@ -294,7 +295,7 @@ int32_t saveLegs(Song& song, deluge::scenarios::driver::Io io) {
 		else {
 			std::fprintf(io.out, "SONG-SETTINGS-SAVE arpLock ok\n");
 		}
-		currentSong = &song;
+		deluge::test::make_current(&song);
 	}
 	return failures;
 }
@@ -468,7 +469,7 @@ int32_t mappingsLeg(Song& song, deluge::scenarios::driver::Io io) {
 			std::fprintf(io.out, "SONG-SETTINGS-SAVE audioKnob ok\n");
 		}
 	}
-	currentSong = &song;
+	deluge::test::make_current(&song);
 	return what.empty() ? 0 : 1;
 }
 

@@ -20,6 +20,7 @@
 #include "project/topology/ids.h"
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -73,9 +74,15 @@ private:
 	std::vector<std::pair<project::KitRowId, int32_t>> holds_; ///< Each row undo steps hold, and how many hold it.
 };
 
+/// @brief [interaction] The track of @p kit in @p song's records, its rows taken from the kit's own the first time the
+///        records see the kit on it; nullopt for a kit not on @p song's list or with no id. Writes only to seed.
+[[nodiscard]] std::optional<project::TrackId> seed_kit_rows(::Song& song, const ::Kit& kit);
 /// @brief [interaction] The records' rows of @p kit (its track record's kit), taken from the kit's own rows the first
 ///        time the records see the kit on its track; nullptr for a kit not on @p song's list or with no id.
 [[nodiscard]] project::Kit* kit_record(::Song& song, const ::Kit& kit);
+/// @brief [interaction] The records' rows of @p kit, to read: kit_record's, seeded as it seeds them the first time,
+///        with the track's version kept (nothing copied).
+[[nodiscard]] const project::Kit* kit_rows_record(::Song& song, const ::Kit& kit);
 
 /// @brief [interaction] @p kit leaves its track (it hibernates, is taken off the song's list, is replaced or is
 ///        deleted): it holds its rows itself from now, and its track's record holds none (a kit put on the track

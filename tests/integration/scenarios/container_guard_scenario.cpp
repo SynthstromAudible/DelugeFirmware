@@ -87,6 +87,7 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/track_table.h"
@@ -1907,6 +1908,7 @@ void editLeg() {
 		deluge::model::initGlobalParams(&preLoadedSong->paramManager);
 		preLoadedSong->setupDefault();
 		std::ignore = preLoadedSong->ensureAtLeastOneSessionClip();
+		(void)deluge::bridge::publish_incoming(*preLoadedSong); // as a load publishes it before arming the swap
 		const bool playing = playbackHandler.isEitherClockActive();
 		playbackHandler.doSongSwap(true);
 		const bool ended = !outgoing->live.stutter.active();

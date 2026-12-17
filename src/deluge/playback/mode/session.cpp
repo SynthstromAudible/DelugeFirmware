@@ -403,10 +403,11 @@ void Session::doLaunch(bool isFillLaunch) {
 	// Clip launching. But in the case where soloing is stopping entirely, other Clips are going to be launching, so
 	// we'll need to actually set these on all Outputs.
 	if (!anySoloingAfter && currentSong->anyClipsSoloing) {
-		for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+		deluge::model::for_each_output(*currentSong, [&](Output& each) {
+			Output* const output = &each;
 			output->alreadyGotItsNewClip = false;
 			output->isGettingSoloingClip = false;
-		}
+		});
 	}
 	int32_t distanceTilLaunchEvent = 0; // For if clips automatically armed cos they just started recording a loop
 

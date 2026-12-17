@@ -46,6 +46,7 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "support/current_song.h"
 #include "support/golden_update.h"
 #include "synth/voice/voice_host.h"
 
@@ -423,10 +424,13 @@ int32_t factsCase(Io io) {
 		}
 		// The preset's param collections went to its clip, out of the song's backup, so they are freed here, or the
 		// presets would not fit the heap; the song frees the instrument at a later block, and the clip, which the
-		// instrument still names as its active clip until then, stays allocated
+		// instrument still names as its active clip until then, stays allocated. The model payloads the preset let go
+		// of wait for two render blocks, as on the device, where the render is always running.
 		sound.killAllVoices();
 		clip->paramManager.destructAndForgetParamCollections();
 		currentSong->deleteOutput(instrument);
+		renderBlocks(2);
+		AudioEngine::reclaimRetired();
 		checked++;
 	}
 	return checked;
@@ -434,7 +438,7 @@ int32_t factsCase(Io io) {
 
 int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	for (size_t s = 0; s < kNumSynths; s++) {
 		Synth& synth = g_synths[s];
 		synth.name = std::format("s{}", s);

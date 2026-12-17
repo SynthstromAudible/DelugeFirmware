@@ -20,6 +20,7 @@
 #include "processing/audio_output.h"
 #include "storage/storage_manager.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
@@ -56,14 +57,14 @@ struct ClipRig {
 	ClipRig& operator=(const ClipRig&) = delete;
 
 	~ClipRig() {
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
 	ClipRig() {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		song.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
 		synth_a = add_synth("A");
 		midi = add_midi();
@@ -112,9 +113,9 @@ struct MidiRig {
 
 	MidiRig(const MidiRig&) = delete;
 	MidiRig& operator=(const MidiRig&) = delete;
-	MidiRig() { currentSong = song.song; }
+	MidiRig() { deluge::test::make_current(song.song); }
 	~MidiRig() {
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 

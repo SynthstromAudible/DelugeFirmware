@@ -25,6 +25,8 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/render_walk.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
@@ -160,6 +162,13 @@ namespace {
 template <class Player, class Sources>
 void bind_with(Player& player, ParamManagerForTimeline* manager, bool of_clip, const Position& at,
                const std::optional<project::OwnerKey>& owner, Sources (*sources_of)(ParamManagerForTimeline&)) {
+	// The render reads only published lanes: on the interaction tier, outside an operation, the bound collections are
+	// published first, before the render is held off (the build allocates). One whose snapshot matches its lanes keeps
+	// it; one whose lanes moved with no walk to see it (held, or hibernating) takes them now. The render's own late
+	// bind finds what is published.
+	if (!memory::onRenderTier() && manager != nullptr) {
+		(void)modulation::publishParamManager(*manager);
+	}
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
@@ -192,7 +201,8 @@ ParamManagerForTimeline* own_sets(Output& output) {
 /// it stands, worked out only when needed), and its switch routine.
 template <class Visit>
 void forEachPlayer(::Song& song, Visit visit) {
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+	deluge::model::for_each_output(song, [&](Output& each) {
+		Output* const output = &each;
 		Clip* clip = output->getActiveClip();
 		if (output->type == OutputType::SYNTH) {
 			auto& synth = *static_cast<SoundInstrument*>(output);
@@ -224,7 +234,7 @@ void forEachPlayer(::Song& song, Visit visit) {
 			auto& audio = *static_cast<AudioOutput*>(output);
 			visit(audio.track_player(), own_sets(*output), clip, nullptr, [&] { audio.bindPlayer(); });
 		}
-	}
+	});
 	// The sample preview's drum, on its own params
 	if (AudioEngine::sampleForPreview != nullptr) {
 		visit(AudioEngine::sampleForPreview->player(), AudioEngine::paramManagerForSamplePreview, nullptr, nullptr,
@@ -235,16 +245,17 @@ void forEachPlayer(::Song& song, Visit visit) {
 /// Call @p visit with each instrument's expression player and the clip it should play (its active instrument clip).
 template <class Visit>
 void forEachClipPlayer(::Song& song, Visit visit) {
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+	deluge::model::for_each_output(song, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type != OutputType::SYNTH && output->type != OutputType::KIT && output->type != OutputType::MIDI_OUT
 		    && output->type != OutputType::CV) {
-			continue;
+			return;
 		}
 		auto& instrument = *static_cast<Instrument*>(output);
 		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
 			visit(instrument.clip_player(), *clip);
 		}
-	}
+	});
 }
 
 } // namespace
@@ -312,7 +323,8 @@ void countOwnerMismatches(::Song& song) {
 		const std::optional<project::OwnerKey> key = ownerKeyOf(output);
 		return key ? std::optional{key->owner} : std::nullopt;
 	};
-	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+	deluge::model::for_each_output(song, [&](Output& each) {
+		Output* const output = &each;
 		if (output->type == OutputType::SYNTH) {
 			const SoundPlayer& player = static_cast<SoundInstrument*>(output)->player();
 			if (player.bound()) {
@@ -337,7 +349,7 @@ void countOwnerMismatches(::Song& song) {
 				agree(player.sources().playing().owner, ownerOf(*output));
 			}
 		}
-	}
+	});
 }
 } // namespace
 #endif

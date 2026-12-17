@@ -16,15 +16,19 @@
  */
 #include "model/topology/track_table.h"
 
+#include "libdeluge/tier.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
+#include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
 #include "project/song.h"
 #include "project/topology/topology.h"
@@ -82,55 +86,83 @@ std::span<const InstanceView> TrackTable::of(const Output& output) const noexcep
 	return track != nullptr ? std::span<const InstanceView>{track->views} : std::span<const InstanceView>{};
 }
 
+namespace {
+/// [interaction] @p song's table, from its records and lists.
+/// @throws The allocator's exception when there is no room.
+[[nodiscard]] std::unique_ptr<TrackTable> build_table(::Song& song) {
+	// Every clip either list holds, by id, so each instance's clip is found once per publish
+	std::vector<std::pair<uint32_t, Clip*>> clips;
+	clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
+	for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (Clip* clip : *list) {
+			clips.emplace_back(clip->id(), clip);
+		}
+	}
+	std::ranges::sort(clips, {}, &std::pair<uint32_t, Clip*>::first);
+	const auto clip_for = [&](project::ClipId id) -> Clip* {
+		const auto at = std::ranges::lower_bound(clips, std::to_underlying(id), {}, &std::pair<uint32_t, Clip*>::first);
+		return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
+	};
+
+	auto table = std::make_unique<TrackTable>();
+	table->song = &song;
+	table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
+	for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
+		const project::TrackId id{output->id().value_or(0)};
+		TrackEntry& track = table->tracks.emplace_back(TrackEntry{.id = id, .runtime = output});
+		const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
+		if (record == nullptr) {
+			continue; // an output the records do not hold yet holds no instance
+		}
+		if (record->device.kit && output->type == OutputType::KIT) {
+			const auto& kit = static_cast<const ::Kit&>(*output);
+			track.rows.reserve(record->device.kit->rows.size());
+			for (const project::KitRow& row : record->device.kit->rows) {
+				if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
+					track.rows.push_back(drum);
+				}
+			}
+		}
+		track.views.reserve(record->instances.size());
+		for (const project::Instance& instance : record->instances) {
+			track.views.push_back(
+			    InstanceView{.id = instance.id,
+			                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
+			                 .pos = instance.pos,
+			                 .length = instance.length});
+		}
+	}
+	return table;
+}
+
+/// The table of a song a swap is about to make current; the swap moves it into the slot.
+std::atomic<TrackTable*> g_incoming{nullptr};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_track_swaps_let_go{0};
+#endif
+/// The table a swap moved out of the slot, for the interaction tier to retire.
+std::atomic<TrackTable*> g_swapped_out{nullptr};
+
+/// [interaction] Retires the table a swap moved out, if any.
+void retire_swapped_out() {
+	if (g_swapped_out.load(std::memory_order_acquire) == nullptr) {
+		return;
+	}
+	AudioEngine::reserveRetirements(1);
+	if (TrackTable* old = g_swapped_out.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_table);
+	}
+}
+} // namespace
+
 void publish_tracks(::Song& song) noexcept {
 	// Room on the retire list and the table first, with the render running; on a failure the table is withdrawn, so
 	// readers read the records rather than a table that is no longer theirs
 	try {
 		AudioEngine::reclaimRetired(); // the tables earlier publishes retired, freed once the render is past them
+		retire_swapped_out();
 		AudioEngine::reserveRetirements(1);
-		// Every clip either list holds, by id, so each instance's clip is found once per publish
-		std::vector<std::pair<uint32_t, Clip*>> clips;
-		clips.reserve(song.live.clips.session_clips.size() + song.live.clips.arrangement_only_clips.size());
-		for (const ClipArray* list : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
-			for (Clip* clip : *list) {
-				clips.emplace_back(clip->id(), clip);
-			}
-		}
-		std::ranges::sort(clips, {}, &std::pair<uint32_t, Clip*>::first);
-		const auto clip_for = [&](project::ClipId id) -> Clip* {
-			const auto at =
-			    std::ranges::lower_bound(clips, std::to_underlying(id), {}, &std::pair<uint32_t, Clip*>::first);
-			return at != clips.end() && at->first == std::to_underlying(id) ? at->second : nullptr;
-		};
-
-		auto table = std::make_unique<TrackTable>();
-		table->song = &song;
-		table->tracks.reserve(static_cast<std::size_t>(song.getNumOutputs()));
-		for (Output* output = song.live.media.first_output; output != nullptr; output = output->next) {
-			const project::TrackId id{output->id().value_or(0)};
-			TrackEntry& track = table->tracks.emplace_back(TrackEntry{.id = id, .runtime = output});
-			const project::Track* record = output->id() ? song.project.topology.track(id) : nullptr;
-			if (record == nullptr) {
-				continue; // an output the records do not hold yet holds no instance
-			}
-			if (record->device.kit && output->type == OutputType::KIT) {
-				const auto& kit = static_cast<const ::Kit&>(*output);
-				track.rows.reserve(record->device.kit->rows.size());
-				for (const project::KitRow& row : record->device.kit->rows) {
-					if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
-						track.rows.push_back(drum);
-					}
-				}
-			}
-			track.views.reserve(record->instances.size());
-			for (const project::Instance& instance : record->instances) {
-				track.views.push_back(
-				    InstanceView{.id = instance.id,
-				                 .clip = std::to_underlying(instance.clip) != 0 ? clip_for(instance.clip) : nullptr,
-				                 .pos = instance.pos,
-				                 .length = instance.length});
-			}
-		}
+		std::unique_ptr<TrackTable> table = build_table(song);
 		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
 		swap_in(std::move(table));
 #ifdef DELUGE_HOST
@@ -143,6 +175,57 @@ void publish_tracks(::Song& song) noexcept {
 	}
 }
 
+bool publish_incoming_tracks(::Song& song) {
+	retire_swapped_out();
+	AudioEngine::reserveRetirements(1);
+	std::unique_ptr<TrackTable> table = build_table(song);
+	if (TrackTable* old = g_incoming.exchange(table.release(), std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_table);
+	}
+	return true;
+}
+
+void discard_incoming_tracks() {
+	AudioEngine::reserveRetirements(1);
+	if (TrackTable* old = g_incoming.exchange(nullptr, std::memory_order_acq_rel); old != nullptr) {
+		AudioEngine::retireMemory(old, &destroy_table);
+	}
+}
+
+void promote_incoming_tracks(const ::Song& song) noexcept {
+	TrackTable* in = g_incoming.load(std::memory_order_acquire);
+	if (in == nullptr || in->song != &song) {
+		return;
+	}
+	g_incoming.store(nullptr, std::memory_order_release);
+	TrackTable* old = g_published.exchange(in, std::memory_order_acq_rel);
+	TrackTable* none = nullptr;
+	if (old != nullptr && !g_swapped_out.compare_exchange_strong(none, old, std::memory_order_acq_rel)) {
+		// A swap the interaction tier has not caught up with yet holds the slot: this one is let go of, not freed
+#ifdef DELUGE_HOST
+		g_track_swaps_let_go.fetch_add(1, std::memory_order_relaxed);
+#endif
+	}
+}
+
+#ifdef DELUGE_HOST
+bool incoming_tracks_held() noexcept {
+	return g_incoming.load(std::memory_order_acquire) != nullptr;
+}
+
+bool swapped_out_tracks_held() noexcept {
+	return g_swapped_out.load(std::memory_order_acquire) != nullptr;
+}
+
+uint32_t track_swaps_let_go() noexcept {
+	return g_track_swaps_let_go.load(std::memory_order_relaxed);
+}
+#endif
+
+void retire_swapped_out_tracks() {
+	retire_swapped_out();
+}
+
 bool published_tracks_name(const Drum* drum) noexcept {
 	const TrackTable* table = published_tracks();
 	return table != nullptr && std::ranges::any_of(table->tracks, [&](const TrackEntry& track) {
@@ -150,7 +233,32 @@ bool published_tracks_name(const Drum* drum) noexcept {
 	       });
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_kit_rows_missing{0};
+} // namespace
+
+uint32_t kit_rows_missing() noexcept {
+	return g_kit_rows_missing.load(std::memory_order_relaxed);
+}
+#endif
+
+std::span<Drum* const> published_rows(const ::Song& song, const ::Kit& kit) noexcept {
+	if (const TrackTable* table = tracks_table_of(song)) {
+		if (const TrackEntry* track = table->find(kit); track != nullptr) {
+			return track->rows;
+		}
+	}
+#ifdef DELUGE_HOST
+	g_kit_rows_missing.fetch_add(1, std::memory_order_relaxed);
+#endif
+	return {};
+}
+
 std::span<Drum* const> kit_rows_of(const ::Song& song, const ::Kit& kit, std::vector<Drum*>& scratch) {
+	if (memory::onRenderTier()) {
+		return published_rows(song, kit);
+	}
 	// The table's rows, when they are the whole kit: a kit the table does not hold yet, or holds behind its pool, reads
 	// its own rows and pool
 	if (const TrackTable* table = tracks_table_of(song)) {
@@ -197,8 +305,18 @@ RecordOperation::~RecordOperation() {
 		// The runtime follows the records before anyone reads them
 		reconcile(*song_);
 	}
-	// The table is the current song's: a write to a song not yet current (a load) publishes nothing
+	// What the render reads is the current song's: a write to a song not yet current (a load) publishes nothing. A
+	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
+	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
+		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !memory::onRenderTier()
+		    && !modulation::laneOperationOpen()) {
+			try {
+				bridge::publish_topology_at_operation_end(*song_);
+			} catch (...) {
+				// No room to refresh: the change stays noted for the next publish point
+			}
+		}
 		publish_tracks(*song_);
 	}
 }

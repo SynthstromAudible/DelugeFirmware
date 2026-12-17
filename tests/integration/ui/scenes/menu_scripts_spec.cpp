@@ -193,6 +193,7 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/spec_main.h"
 #include "synth/modulation/patch_source.h"
@@ -1100,7 +1101,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// not". One more is added here so the list is a real list rather than a pair -- the same cable
 		// `tables_2_spec`'s own mod-matrix goldens install.
 		Song* const previous_song = currentSong;
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(ctx, plain, 1234)).to_be_true();
 		PatchCableSet* const set = spec::menu_engine(ctx, *song.song).params->getPatchCableSetAllowJibberish();
@@ -1141,7 +1142,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// port that somehow wrote through the wrong `patch_cables_chain` entry would show up here.
 		expect(cableValueForTest(*set, set->patchCables[added])).to_equal(added_before);
 		expect(menu_scene().focused()).to_equal(&nodes::patch_cables);
-		currentSong = previous_song;
+		deluge::test::make_current(previous_song);
 	});
 
 	it("ActionItem: the press files a MenuAction and leaves the parent list exactly where it was", _ {

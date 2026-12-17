@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "support/current_song.h"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -87,7 +88,7 @@ describe playback_start_spec_body("PlaybackHandler start-up under a preempting r
 	it("a render block that lands while internal-clock playback starts actions no timer tick", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		expect(fixture.song).not_().to_be_null();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
 		reset_to_stopped();
 
@@ -110,7 +111,7 @@ describe playback_start_spec_body("PlaybackHandler start-up under a preempting r
 
 	it("a render block that lands while external-clock playback starts is held off the clock and schedules nothing", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
 		reset_to_stopped();
 		const bool midiOut = playbackHandler.midiOutClockEnabled;

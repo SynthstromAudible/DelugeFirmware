@@ -99,7 +99,7 @@ public:
 	void shiftHorizontally(ModelStackWithParamCollection* modelStack, int32_t amount,
 	                       int32_t effectiveLength) override {}
 	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override {}
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::Patched; }
 };
 
 FakeParamCollection* g_paramCollection = nullptr;

@@ -42,7 +42,7 @@ void follow_baselines(::Song& song, const project::OwnerId& owner) {
 			if (collection == nullptr) {
 				break;
 			}
-			if (!collection->hasBaselineOwner(&song.project.baselines, owner)) {
+			if (!collection->hasBaselineOwner(&song.project, owner)) {
 				continue;
 			}
 			followed = true;

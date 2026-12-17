@@ -16,7 +16,9 @@
 // Built and run by run.sh beside the other stress binaries.
 #include "deluge/util/container/ordered_pos_vector.h"
 #include "libdeluge/system.h"
+#include "libdeluge/tier.h"
 #include "model/instrument/rendering_drums.h"
+#include "processing/engines/model_retire.h"
 #include "processing/sound/sound_drum.h" // the stub in stubs/: a link and a magic
 #include "util/structural_edit_probe.h"
 
@@ -40,6 +42,14 @@ extern "C" void EXIT_CRITICAL_SECTION() noexcept {
 }
 extern "C" bool deluge_in_audio_context() noexcept {
 	return false;
+}
+// The model's retire hook: every thread here is the storage tier, whose payloads go at once, so the render's deferred
+// retire is never reached.
+extern "C" DelugeTier deluge_tier_current() noexcept {
+	return DELUGE_TIER_STORAGE;
+}
+void AudioEngine::retireModel(deluge::project::RetireLink* link) noexcept {
+	link->destroy(link);
 }
 // The firmware's panic, reached by RenderingDrums' misuse checks: a stress run that hits one fails loudly.
 extern "C" void freezeWithError(char const* errmsg) {

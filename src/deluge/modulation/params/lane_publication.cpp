@@ -60,7 +60,7 @@
 namespace deluge::modulation {
 
 #if ALPHA_OR_BETA_VERSION
-uint32_t renderModelReads = 0;
+uint32_t renderUnpublishedReads = 0;
 uint32_t staleLanes = 0;
 uint32_t publishFailures = 0;
 uint32_t renderModelWrites = 0;
@@ -254,16 +254,12 @@ void applyLaneRequests() {
 	}
 }
 
-void noteRenderModelRead() {
+void noteRenderUnpublishedRead() {
 #if ALPHA_OR_BETA_VERSION
 	if (deluge::memory::onRenderTier()) {
-		renderModelReads++;
+		renderUnpublishedReads++;
 	}
 #endif
-}
-
-const LaneSnapshot* snapshotToPlay(const ParamCollection& collection) {
-	return deluge::memory::onRenderTier() ? collection.published() : nullptr;
 }
 
 void noteRenderLaneWrite() {
@@ -643,6 +639,10 @@ int32_t checkPublished(Song& song) {
 	return LanePublication::check(song);
 }
 
+bool laneOperationOpen() noexcept {
+	return g_operations != 0;
+}
+
 LaneOperation::LaneOperation() {
 	if (!deluge::memory::onRenderTier()) {
 		g_operations++;
@@ -669,7 +669,7 @@ void publishOperationNow() {
 
 void markLanesChanged(ParamCollection& collection) {
 	if (deluge::memory::onRenderTier()) {
-		noteRenderModelRead(); // the render reached a lane in the model
+		noteRenderUnpublishedRead(); // the render reached a lane in the model
 	}
 	else {
 		LanePublication::mark(collection);

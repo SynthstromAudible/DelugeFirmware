@@ -60,6 +60,7 @@
 #include "instruments/classic/settings.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/mapping_index.h"
+#include "memory/heaps.h"
 #include "model/drum/drum.h"
 #include "model/drum/gate_drum.h"
 #include "model/edits/change_effect.h"
@@ -104,6 +105,7 @@
 #include "storage/tree_document.h"
 #include "storage/value_serializer.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
@@ -1751,11 +1753,40 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	other->~Song();
 	delugeDealloc(memory);
 
-	// A noted change not yet published leaves the render on the lists until the next publish point
+	// The render trusts its song's newest snapshot: a noted change does not send it to the lists
 	deluge::bridge::mark_topology_dirty();
-	check(model::render_topology(ctx.song) == nullptr, "render topology: a stale snapshot is not walked");
+	check(model::render_topology(ctx.song) != nullptr
+	          && model::render_topology(ctx.song) == model::published_topology(),
+	      "render topology: a stale generation still renders its song's snapshot");
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: the republished snapshot is walked");
+
+	// An output added inside an operation is in the snapshot when the operation ends, with no publish point run
+	{
+		ParamManagerForTimeline added_params;
+		Instrument* added = StorageManager::createNewInstrument(OutputType::KIT, &added_params);
+		{
+			model::RecordOperation operation{ctx.song};
+			ctx.song.addOutput(added);
+		}
+		const model::TopologySnapshot* snapshot = model::render_topology(ctx.song);
+		check(snapshot != nullptr
+		          && std::ranges::any_of(snapshot->tracks,
+		                                 [&](const model::TrackView& track) { return track.runtime == added; }),
+		      "render topology: an output added in an operation is published when it ends");
+		{
+			model::RecordOperation operation{ctx.song};
+			ctx.song.removeOutputFromMainList(added);
+		}
+		snapshot = model::render_topology(ctx.song);
+		check(snapshot != nullptr
+		          && std::ranges::none_of(snapshot->tracks,
+		                                  [&](const model::TrackView& track) { return track.runtime == added; }),
+		      "render topology: an output removed in an operation is gone from the snapshot when it ends");
+		void* added_memory = dynamic_cast<void*>(added);
+		added->~Instrument();
+		delugeDealloc(added_memory);
+	}
 
 	// A kit's drums are the track table's rows; a kit the table does not hold (one not yet on the song's list) is read
 	// from its own rows and its pool
@@ -1781,6 +1812,33 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	deluge::bridge::refresh_topology_if_dirty();
 	check(model::render_topology(ctx.song) != nullptr, "render topology: whole again without the kit");
 
+	// A retire republishes the snapshot without what goes, with no publish point and no allocation
+	for (const bool starved : {false, true}) {
+		ParamManagerForTimeline going_params;
+		Instrument* going = StorageManager::createNewInstrument(OutputType::KIT, &going_params);
+		{
+			model::RecordOperation operation{ctx.song};
+			ctx.song.addOutput(going);
+		}
+		ctx.song.removeOutputFromMainList(going); // off the list outside an operation: the snapshot still names it
+		if (starved) {
+			deluge::memory::failNextAllocationOfSize(sizeof(model::TopologySnapshot));
+		}
+		AudioEngine::retire(going);
+		const bool armed = deluge::memory::allocationFailurePending();
+		if (armed) {
+			(void)deluge::memory::injectedAllocationFailure(sizeof(model::TopologySnapshot));
+		}
+		const model::TopologySnapshot* snapshot = model::render_topology(ctx.song);
+		check(snapshot != nullptr
+		          && std::ranges::none_of(snapshot->tracks,
+		                                  [&](const model::TrackView& track) { return track.runtime == going; }),
+		      starved ? "render topology: a retire with no room to allocate republishes without the output"
+		              : "render topology: a retired output leaves a snapshot without it");
+		check(model::topology_retired_while_named() == 0, "render topology: nothing retired while a snapshot named it");
+		deluge::bridge::refresh_topology_if_dirty();
+	}
+
 	// Two outputs on one id resolve to one: the counts agree, the objects do not, and the lists are walked
 	ParamManagerForTimeline first_params;
 	ParamManagerForTimeline second_params;
@@ -1793,9 +1851,11 @@ void test_render_topology(deluge::edits::Context& ctx) {
 	const uint32_t second_id = second->id().value_or(0);
 	second->setId(first->id().value_or(0));
 	deluge::bridge::mark_topology_dirty(); // a later id changes no list: the test notes it to republish
+	const model::TopologySnapshot* whole = model::published_topology();
+	const uint32_t incomplete_before = model::incomplete_publishes();
 	deluge::bridge::refresh_topology_if_dirty();
-	check(model::render_topology(ctx.song) == nullptr,
-	      "render topology: a snapshot naming one output twice and another not at all is not walked");
+	check(model::render_topology(ctx.song) == whole && model::incomplete_publishes() == incomplete_before + 1,
+	      "render topology: a snapshot naming one output twice and another not at all is not published");
 	second->setId(second_id);
 	for (Instrument* instrument : {first, second}) {
 		ctx.song.removeOutputFromMainList(instrument);
@@ -1833,7 +1893,7 @@ int edit_substrate_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	Song* song = new (mem) Song();
 	song->paramManager.setupUnpatched();
 	deluge::model::initGlobalParams(&song->paramManager);
-	currentSong = song;
+	deluge::test::make_current(song);
 
 	// A real song always has clips: give the harness one AUDIO clip (it keeps no view state in an undo step) so the
 	// undo path the SetParamValue edit exercises behaves as it does on-device.

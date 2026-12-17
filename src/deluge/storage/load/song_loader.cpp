@@ -37,8 +37,10 @@
 #include "model/action/action_logger.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
@@ -525,6 +527,7 @@ fail:
 		// into (and later freeing) songMemory would leave currentSong dangling and crash the next load.
 		if (preLoadedSong && preLoadedSong != currentSong) {
 			// A half-loaded song may still occupy songMemory (e.g. we arrived from a read failure) - free it.
+			deluge::model::discard_incoming(); // no swap will make it current
 			void* toDealloc = dynamic_cast<void*>(preLoadedSong);
 			preLoadedSong->~Song(); // Will also delete paramManager
 			delugeDealloc(toDealloc);
@@ -640,6 +643,7 @@ void SongLoader::tickEssential() {
 void SongLoader::runArmSegment() {
 	preLoadedSong->project.metadata.name = stagedName();
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap, armed or now, hands it to the render
+	(void)deluge::bridge::publish_incoming(*preLoadedSong);     // and its outputs, read from the swap's first block
 	// Read and its essential samples in: a launch event or a stop may swap it in from here on, and not before.
 	preLoadedSongIsComplete.store(true, std::memory_order_release);
 
@@ -725,7 +729,8 @@ void SongLoader::runFinishSegment() {
 		actionLogger.deleteAllLogs();
 		// Handed to the render, which lets go of it before it is freed.
 		AudioEngine::retire(loadToDelete_);
-		// Wait until it is freed: the retry below loads samples into the RAM the old song gives back.
+		// Wait until it is freed: the retry below loads samples into the RAM the old song gives back (its model
+		// payloads follow two render blocks later, through the reclaim job).
 		AudioEngine::awaitRetired();
 		loadToDelete_ = nullptr;
 	}

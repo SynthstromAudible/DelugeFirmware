@@ -25,6 +25,7 @@
 #include "model/output.h"
 #include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
+#include "processing/engines/model_retire.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
 #include "synth/voice/voice_clock.h"
@@ -74,7 +75,7 @@ enum class ReverbModel : uint8_t;
 } // namespace deluge::effects
 namespace deluge::project {
 struct ReverbSettings;
-}
+} // namespace deluge::project
 
 /*
  * ================== Audio rendering ==================

@@ -37,6 +37,7 @@
 #include "scenarios/drivers/driver.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
 #include <algorithm>
 #include <array>
@@ -77,7 +78,7 @@ std::pair<double, double> summary(std::vector<double> micros) {
 
 int edit_cost_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline paramManager;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	if (synth == nullptr) {
