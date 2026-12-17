@@ -96,3 +96,40 @@ class CheckingTheSetting(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def arch_flags(toolchain_file: Path) -> list[str]:
+    """The `set(ARCH_FLAGS ...)` list of the device toolchain file, one flag per entry."""
+    text = toolchain_file.read_text()
+    start = text.index("set(ARCH_FLAGS")
+    body = text[start + len("set(ARCH_FLAGS") : text.index(")", start)]
+    return body.split()
+
+
+PACK_FLAGS = ROOT / "toolchain/current/llvm-runtimes/flags.txt"
+
+
+class RuntimeFlags(unittest.TestCase):
+    @unittest.skipUnless(
+        PACK_FLAGS.is_file(), "the toolchain pack has no llvm-runtimes/"
+    )
+    def test_runtime_flags_match(self):
+        """The pack builds its runtimes with the firmware's ARCH_FLAGS, then the section and ident flags; a firmware
+        built with other target flags would link libraries made for another target."""
+        built_with = [
+            flag
+            for flag in PACK_FLAGS.read_text().split()
+            if flag not in {"-ffunction-sections", "-fdata-sections", "-fno-ident"}
+        ]
+        self.assertEqual(
+            arch_flags(ROOT / "scripts/cmake/CMakeToolchainDelugeClang.cmake"),
+            built_with,
+        )
+
+    def test_arch_flags_reads_the_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "toolchain.cmake"
+            path.write_text(
+                "set(OTHER x)\nset(ARCH_FLAGS\n  --target=a\n  -mthumb\n)\nset(Y z)\n"
+            )
+            self.assertEqual(arch_flags(path), ["--target=a", "-mthumb"])

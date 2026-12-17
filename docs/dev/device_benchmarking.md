@@ -407,6 +407,30 @@ twice (built and cached, then adopted from the cache) through the audio file man
 its `WT-LOAD` lines (documented in `src/deluge/bench/wavetable_load_bench.h`). `--no-bench` matters: the streaming bench
 takes the app loop's bench slot first. Reset the option after (`./dbt configure -DDELUGE_WAVETABLE_LOAD_BENCH=OFF`).
 
+**The memory list and the runtime self-check.** `DELUGE_DSP_BENCH_CASES=memory` times memcpy, memset, memmove and
+strcmp per call (a case's cycles are cycles per call) at 16 B to 4 KB: `_a` with both pointers aligned, `_u` with
+neither word-aligned nor aligned to each other, and `_r` aligned with every line of the destination loaded into L1
+first. The `_r` cases are the ones to compare routines with. A store that misses the A9's L1 does not bring its line
+in: it goes out to the L2 and stalls the core. So an `_a` case's time depends on which destination lines earlier code
+left in L1, and that changes with the image's layout and the cases before it. One 4 KB memset measured 665 cycles in
+one image and 1,779 in another. `_lib_` cases call the routines the image links. These are Rust's `compiler_builtins`
+under either runtime set, because clang lowers memcpy, memset and memmove to `__aeabi_mem*`. strcmp comes from the
+C library. A memory image also builds the candidates in `src/deluge/bench/candidates/`: the Arm optimized-routines
+memcpy, memset and strcmp and the NEON memmove (`_old_`), and newlib's memcpy and memset (`_newlib_`).
+
+`DELUGE_RUNTIME_CHECK=ON` prints what the libraries compute (`rtcheck_` lines in the capture's records):
+- rounding (`llround`, `lround`, `lroundf`) and text-to-integer conversion (`strtol`, `strtoll`, `atoi`) over fixed
+  inputs;
+- float and double `to_chars`/`from_chars` over fixed inputs;
+- 2^19-value round-trip sweeps of float, double and integer text;
+- every memory and string routine, candidates included, over each alignment and the lengths around each power of two.
+
+Each sweep and check prints a `_failures` count, which must be 0. `tools/runtime_check_compare.py A.json B.json` compares two
+images' captures (one per runtime set). It fails on any `_failures` above 0, on any value that differs, and on any
+group only one image prints. It passes differences in the C standard's unspecified out-of-range results. The check
+prints about 37 lines, so its image times one case (`DELUGE_DSP_BENCH_ONLY=strcmp_lib_8`) to stay within the
+capture's 70 lines.
+
 **Filters.** A bench image builds one list (`DELUGE_DSP_BENCH_CASES`), and each list owns its cases as statics, so an
 image carries only its own list's code and data. `DELUGE_DSP_BENCH_ONLY` keeps only the cases whose names contain it
 and `DELUGE_DSP_BENCH_SKIP` (a comma-separated list) drops those whose names contain any of its entries (the

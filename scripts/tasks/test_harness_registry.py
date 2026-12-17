@@ -1472,6 +1472,51 @@ class ProbeTest(unittest.TestCase):
     def test_cargo_is_present(self):
         self.assertTrue(hr.probe("cargo", Path.cwd()))
 
+    def _toolchain(self, *headers: str) -> Path:
+        """A fake toolchain checkout: toolchain/current with ATfE's clang++ and @p headers, relative to current/."""
+        root = Path(tempfile.mkdtemp())
+        current = root / "toolchain/current"
+        for path in ("atfe/bin/clang++", *headers):
+            (current / path).parent.mkdir(parents=True, exist_ok=True)
+            (current / path).write_text("")
+        return root
+
+    GNU_HEADER = "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
+    LLVM_HEADER = "llvm-runtimes/include/c++/v1/version"
+
+    def test_dbt_toolchain_under_gnu_needs_the_gcc_sysroot(self):
+        root = self._toolchain(self.LLVM_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "gnu"}
+        ):
+            self.assertFalse(hr.probe("dbt-toolchain", root))
+        root = self._toolchain(self.GNU_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "gnu"}
+        ):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
+    def test_dbt_toolchain_under_llvm_needs_the_llvm_runtimes(self):
+        root = self._toolchain(self.GNU_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "llvm"}
+        ):
+            self.assertFalse(hr.probe("dbt-toolchain", root))
+        root = self._toolchain(self.LLVM_HEADER)
+        with mock.patch.dict(
+            os.environ, {"DBT_TOOLCHAIN_PATH": str(root), "DELUGE_RUNTIMES": "llvm"}
+        ):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
+    def test_dbt_toolchain_follows_the_configured_tree_without_the_variable(self):
+        root = self._toolchain(self.LLVM_HEADER)
+        (root / "build").mkdir()
+        (root / "build/CMakeCache.txt").write_text("DELUGE_RUNTIMES:STRING=llvm\n")
+        env = {k: v for k, v in os.environ.items() if k != "DELUGE_RUNTIMES"}
+        env["DBT_TOOLCHAIN_PATH"] = str(root)
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertTrue(hr.probe("dbt-toolchain", root))
+
     def test_every_requirement_key_has_a_fix_hint(self):
         for key in hr.PROBES:
             self.assertTrue(hr.PROBES[key], f"{key} has no fix hint")
