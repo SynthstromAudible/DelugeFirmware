@@ -44,9 +44,10 @@ inline constexpr std::size_t kSpareRenderingRows = 4;
 /// ring-mod engines work in rows 2 and 3. A voice holds them only while it renders.
 [[nodiscard]] std::array<std::span<dsp::Q<31>>, kSpareRenderingRows> voice_rows();
 
-/// @brief Rows 1 and 2 as one span of 2 × SSI_TX_BUFFER_NUM_SAMPLES samples: a time-stretched sample's heads mix into
-/// it while it writes its cache, a stereo source's frames interleaved, held inside one voice's sample render. It
-/// overlaps the second half of a stereo osc buffer (row 1) and the first half of the stereo scratch (row 2).
+/// @brief 2 × SSI_TX_BUFFER_NUM_SAMPLES samples of its own, apart from the rows: a time-stretched sample's heads mix
+/// into it while it writes its cache, a stereo source's frames interleaved, held inside one voice's sample render. It
+/// aliases nothing the render writes, so the sample's output (the osc buffer or the stereo scratch) and a second read
+/// of the block (split at a cache cluster) cannot reach it.
 [[nodiscard]] std::span<dsp::Q<31>> stretch_temp();
 
 /// @brief Rows 2 and 3 as one span of 2 × SSI_TX_BUFFER_NUM_SAMPLES samples: a voice's stereo source renders mono into

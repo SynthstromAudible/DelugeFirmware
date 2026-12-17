@@ -45,6 +45,9 @@ PLACE_INTERNAL_FRUNK dsp::Q<31> voice_scratch[kSpareRenderingRows][SSI_TX_BUFFER
 /// A Sound's voice mix (sound_mix()).
 alignas(CACHE_LINE_SIZE) std::array<dsp::Q<31>, SSI_TX_BUFFER_NUM_SAMPLES * 2> sound_mix_storage{};
 
+/// A time-stretched sample's heads, mixed while it writes its cache (stretch_temp()).
+alignas(CACHE_LINE_SIZE) std::array<dsp::Q<31>, SSI_TX_BUFFER_NUM_SAMPLES * 2> stretch_temp_storage{};
+
 } // namespace
 
 dsp::fixed::FilterScratch filter_scratch() {
@@ -60,8 +63,7 @@ std::array<std::span<dsp::Q<31>>, kSpareRenderingRows> voice_rows() {
 }
 
 std::span<dsp::Q<31>> stretch_temp() {
-	// Rows 1 and 2 are adjacent in the one array, so they read as one span
-	return {&voice_scratch[1][0], SSI_TX_BUFFER_NUM_SAMPLES * 2};
+	return stretch_temp_storage;
 }
 
 std::span<dsp::Q<31>> stereo_scratch() {
