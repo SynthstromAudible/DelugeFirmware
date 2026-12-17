@@ -27,7 +27,7 @@ target_include_directories(deluge_spec PUBLIC ../../src/deluge ../../src ../32bi
 
 # Turns every DelayLine read outside its own reserved region into a hard failure.
 # Compiled out of the firmware; see dsp/reverb/fx_engine.hpp.
-target_compile_definitions(deluge_spec PUBLIC DELUGE_DSP_BOUNDS_CHECK=1)
+target_compile_definitions(deluge_spec PUBLIC DELUGE_DSP_BOUNDS_CHECK=1 DELUGE_PHYSICAL_TEST_INSTRUMENTATION=1)
 
 set_target_properties(deluge_spec PROPERTIES
   CXX_STANDARD 23

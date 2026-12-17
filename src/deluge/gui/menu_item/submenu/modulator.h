@@ -26,10 +26,10 @@ public:
 
 	// In SynthMode::VIRTUAL_ANALOG a modulator isn't only FM (it has a type), so it's just "Modulator 1"
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(analogName()) : HorizontalMenu::getName();
+		return editingSoundWithWarpers() ? l10n::getView(analogName()) : HorizontalMenu::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? l10n::getView(analogName()) : HorizontalMenu::getTitle();
+		return editingSoundWithWarpers() ? l10n::getView(analogName()) : HorizontalMenu::getTitle();
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {

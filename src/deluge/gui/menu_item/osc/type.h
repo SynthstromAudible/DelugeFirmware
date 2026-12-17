@@ -21,6 +21,7 @@
 #include "gui/menu_item/submenu.h"
 #include "gui/ui/sound_editor.h"
 #include "model/song/song.h"
+#include "model/voice/physical_exciter_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/source.h"
@@ -48,9 +49,8 @@ public:
 
 	/// SynthMode::VIRTUAL_ANALOG offers only the waves its engine has a core for, in this order
 	static constexpr std::array kAnalogTypes{OscType::SINE, OscType::SQUARE, OscType::SAW};
-	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those (voice_physical.cpp's exciterFor()): pluck,
-	/// strike, noise
-	static constexpr std::array kPhysicalTypes{OscType::SAW, OscType::SINE, OscType::SQUARE};
+	/// SynthMode::PHYSICAL offers its exciters, each stored as one of those: pluck, strike, noise
+	static constexpr auto kPhysicalTypes = deluge::model::voice::kPhysicalOscillatorTypes;
 
 	/// Whether the mode offers its own short list of types (kAnalogTypes or kPhysicalTypes)
 	static bool analog() { return synth_mode::hasWarpers(soundEditor.currentSound->synthMode); }
@@ -71,15 +71,7 @@ public:
 
 	/// Which of kPhysicalTypes @p type plays as
 	static int32_t physicalIndex(OscType type) {
-		switch (type) {
-		case OscType::SINE:
-			return 1;
-		case OscType::SQUARE:
-		case OscType::ANALOG_SQUARE:
-			return 2;
-		default:
-			return 0;
-		}
+		return static_cast<int32_t>(deluge::model::voice::physicalExciterFor(type));
 	}
 
 	void readCurrentValue() override {

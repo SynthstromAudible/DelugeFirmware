@@ -37,21 +37,21 @@ public:
 	      ratio_title_(l10n::String::STRING_FOR_MOD_RATIO_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
-		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_RATIO) : source::Transpose::getName();
+		return editingSoundWithWarpers() ? l10n::getView(l10n::String::STRING_FOR_RATIO) : source::Transpose::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
-		return editingAnalogSound() ? ratio_title_.title() : FormattedTitle::title();
+		return editingSoundWithWarpers() ? ratio_title_.title() : FormattedTitle::title();
 	}
 
 	[[nodiscard]] int32_t getMinValue() const override {
-		return editingAnalogSound() ? 1 : source::Transpose::getMinValue();
+		return editingSoundWithWarpers() ? 1 : source::Transpose::getMinValue();
 	}
 	[[nodiscard]] int32_t getMaxValue() const override {
-		return editingAnalogSound() ? kMaxWarpRatio : source::Transpose::getMaxValue();
+		return editingSoundWithWarpers() ? kMaxWarpRatio : source::Transpose::getMaxValue();
 	}
 
 	void selectEncoderAction(int32_t offset) override {
-		if (editingAnalogSound() && getNumberEditSize() == kHalf) {
+		if (editingSoundWithWarpers() && getNumberEditSize() == kHalf) {
 			// From between halves, the first step lands on the next half that way
 			const int32_t value = this->getValue();
 			const int32_t past = value % kHalf;
@@ -64,7 +64,7 @@ public:
 
 	void readCurrentValue() override {
 		const Sound& sound = *soundEditor.currentSound;
-		if (editingAnalogSound()) {
+		if (editingSoundWithWarpers()) {
 			this->setValue(warpRatioHundredths(sound.analogWarpRatios[source_id_], sound.modulatorTranspose[source_id_],
 			                                   sound.modulatorCents[source_id_]));
 			return;
@@ -75,7 +75,7 @@ public:
 
 	bool usesAffectEntire() override { return true; }
 	void writeCurrentValue() override {
-		if (editingAnalogSound()) {
+		if (editingSoundWithWarpers()) {
 			writeRatio(this->getValue());
 			return;
 		}
@@ -122,7 +122,7 @@ protected:
 	/// The digit turning changes: a whole ratio's becomes a half's
 	int32_t getNumberEditSize() override {
 		const int32_t size = source::Transpose::getNumberEditSize();
-		return editingAnalogSound() && size == 2 * kHalf ? kHalf : size;
+		return editingSoundWithWarpers() && size == 2 * kHalf ? kHalf : size;
 	}
 
 private:

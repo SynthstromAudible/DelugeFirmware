@@ -2663,7 +2663,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	std::span sound_stereo{(StereoSample*)sound_memory, output.size()};
 
 	if (synth_mode::hasWarpers(synthMode) && !voices_.empty()) [[unlikely]] {
-		analogBlock = synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : virtualAnalogBlock(*this);
+		pairedSourceBlock =
+		    synth_mode::usesPhysicalModels(synthMode) ? physicalBlock(*this) : ::pairedSourceBlock(*this);
 	}
 
 	// Which saturation the voices run. The smooth one's ramp is updated even with no voices, so the next voice doesn't

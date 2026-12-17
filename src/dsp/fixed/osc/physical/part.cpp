@@ -19,6 +19,7 @@
 #include "dsp/core/buffer_view.h"
 #include "dsp/core/neon_estimates.h"
 #include "dsp/fixed/osc/analog/warp.h"
+#include "dsp/fixed/osc/physical/common.h"
 #include "dsp/fixed/osc/physical/modal.h"
 #include "dsp/fixed/osc/physical/string.h"
 #include <algorithm>
@@ -32,10 +33,32 @@ namespace physical_part_internal {
 /// was struck, or below −110 dBFS
 constexpr float kQuietBelowStruck = 3.16e-5f;
 constexpr float kQuietFloor = 3.16e-6f;
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+static testing::CoefficientCacheStats cache_stats{};
+#endif
 
-/// A resonator's level moved on by a block whose loudest sample was @p loudest, and whether it's now quiet
-[[gnu::always_inline]] inline void measure(ResonatorState& resonator, float loudest, bool excited) {
-	resonator.level = std::max(loudest, resonator.level * (15.f / 16.f));
+/// Decay over four samples, with the 32-sample reference kept exact at each eighth entry
+constexpr float kDecayFourSamples = 0.991965138315f;
+constexpr float kDecayOneSample = 0.997985203647f;
+constexpr std::array<float, 4> kDecayRemainder{1.f, kDecayOneSample, kDecayOneSample* kDecayOneSample,
+                                               kDecayOneSample* kDecayOneSample* kDecayOneSample};
+constexpr std::array<float, kMaxBlock / 4 + 1> kDecayByFourSamples = [] {
+	std::array<float, kMaxBlock / 4 + 1> decay{};
+	decay[0] = 1.f;
+	for (size_t i = 1; i < decay.size(); i++) {
+		decay[i] = i % 8 == 0 ? decay[i - 8] * (15.f / 16.f) : decay[i - 1] * kDecayFourSamples;
+	}
+	return decay;
+}();
+
+/// (15/16)^(samples/32), without a per-block pow
+[[gnu::always_inline]] inline float decay_for_samples(int32_t samples) {
+	return kDecayByFourSamples[static_cast<size_t>(samples) / 4] * kDecayRemainder[samples % 4];
+}
+
+/// A resonator's level moved on by @p samples whose loudest sample was @p loudest, and whether it's now quiet
+[[gnu::always_inline]] inline void measure(ResonatorState& resonator, float loudest, bool excited, int32_t samples) {
+	resonator.level = std::max(loudest, resonator.level * decay_for_samples(samples));
 	if (excited) {
 		resonator.struck = std::max(resonator.struck, resonator.level);
 	}
@@ -80,12 +103,27 @@ constexpr float kQuietFloor = 3.16e-6f;
 
 /// An exciter's settings from its params. Timbre is how hard (strike, pluck) or how dense (noise); colour how bright,
 /// as a lowpass at 1 to 64 times the note's frequency
-ExciterCoeffs exciter_coeffs(Exciter type, const BlockParams& params, uint32_t increment) {
-	const float timbre = std::clamp(params.timbre.end, -1.f, 1.f);
+ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t increment) {
+	const float timbre = std::clamp(params.timbre, -1.f, 1.f);
 	const float hard = (timbre + 1.f) * 0.5f; // 0 to 1
 	ExciterCoeffs coeffs{.type = type, .length = 0, .step = 0.f, .threshold = 0xFFFFFFFFu, .pole = 0.f, .level = 1.f};
+	if (type == Exciter::STRIKE) {
+		const float period = period_of(increment);
+		// 400 samples (9 ms, a felt mallet) down to 2 (a click), never longer than the note's period
+		const float octaves = 7.64385619f * (1.f - hard);
+		const float length =
+		    Argon<float>{exp2_lane(octaves + 1.f)}.Min(Argon<float>{period}).Max(Argon<float>{2.f}).GetLane<0>();
+		coeffs.length = static_cast<uint32_t>(length);
+		coeffs.step = 1.f / length;
+		coeffs.bandwidth = 2.f * period * neon::reciprocal<2>(Argon<float>{length}).GetLane<0>();
+		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end.
+		coeffs.level =
+		    (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f}).GetLane<0>();
+		return coeffs;
+	}
+
 	// The lowpass's pole for a cutoff of 2^(3 + 3·colour) harmonics of the note: e^(−2π·fc/fs)
-	const float colour = std::clamp(params.colour.end, -1.f, 1.f);
+	const float colour = std::clamp(params.colour, -1.f, 1.f);
 	const float harmonics = exp2_lane(3.f + (3.f * colour));
 	const float cutoff = harmonics * static_cast<float>(increment) * (1.f / 4294967296.f); // over the sample rate
 	coeffs.pole = exp2_lane(std::min(cutoff, 1.f) * (-6.28318531f * 1.44269504f));
@@ -95,23 +133,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const BlockParams& params, uint32_t i
 	const Argon<float> power = (Argon<float>{1.f} - pole) * neon::reciprocal<1>(Argon<float>{1.f} + pole);
 	Argon<float> makeup = neon::reciprocal_sqrt<1>(power.Max(Argon<float>{1.f / 256.f}));
 	switch (type) {
-	case Exciter::STRIKE: {
-		// 400 samples (9 ms, a felt mallet) down to 2 (a click)
-		// No longer than the note's period: longer, it's mostly a push, which a string piles up past full scale
-		const float octaves = 7.64385619f * (1.f - hard);
-		const float length = Argon<float>{exp2_lane(octaves + 1.f)}
-		                         .Min(Argon<float>{period_of(increment)})
-		                         .Max(Argon<float>{2.f})
-		                         .GetLane<0>();
-		coeffs.length = static_cast<uint32_t>(length);
-		coeffs.step = 1.f / length;
-		coeffs.bandwidth = 2.f * period_of(increment) * neon::reciprocal<2>(Argon<float>{length}).GetLane<0>();
-		// Taller the shorter it is, as √(28 / length) (at most 2), so it's about as loud at either end: a string
-		// takes a pulse's height, the modes its area
-		coeffs.level =
-		    (neon::reciprocal_sqrt<1>(Argon<float>{length}) * 5.29150262f).Min(Argon<float>{2.f}).GetLane<0>();
+	case Exciter::STRIKE:
 		break;
-	}
 	case Exciter::PLUCK: {
 		// Two of the note's periods down to a quarter of one
 		const float length = std::clamp(exp2_lane(1.f - (3.f * hard)) * period_of(increment), 4.f, 16384.f);
@@ -129,10 +152,128 @@ ExciterCoeffs exciter_coeffs(Exciter type, const BlockParams& params, uint32_t i
 		coeffs.level = 0.125f * makeup.GetLane<0>(); // it doesn't stop: a resonator builds it up
 		break;
 	}
-	if (type != Exciter::STRIKE) {
-		coeffs.bandwidth = harmonics; // the colour lowpass's corner
-	}
+	coeffs.bandwidth = harmonics; // the colour lowpass's corner
 	return coeffs;
+}
+
+[[gnu::always_inline]] inline StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping,
+                                                                float tone) {
+	CoefficientCache& cache = source.coefficients;
+	const float effectivePeriod = legal_string_period(period);
+	const float effectiveDamping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
+	const float effectiveTone = Argon<float>{tone}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+	if (cache.kind != CoefficientCache::Kind::STRING) {
+		cache.payload.string = {};
+		cache.kind = CoefficientCache::Kind::STRING;
+	}
+	CoefficientCache::String& saved = cache.payload.string;
+	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != effectiveTone) {
+		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, effectiveTone);
+		for (size_t i = 0; i < 4; i++) {
+			saved.taps[i] = computed.taps[i];
+		}
+		saved.period = computed.period;
+		saved.period_samples = computed.period_samples;
+		saved.period_input = effectivePeriod;
+		saved.damping = effectiveDamping;
+		saved.tone = effectiveTone;
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+		++cache_stats.stringRecomputes;
+#endif
+	}
+	else {
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+		++cache_stats.stringHits;
+#endif
+	}
+	return {
+	    .taps = {saved.taps[0], saved.taps[1], saved.taps[2], saved.taps[3]},
+	    .period = saved.period,
+	    .period_samples = saved.period_samples,
+	};
+}
+
+template <bool kInput>
+[[gnu::always_inline]] inline ModalCoeffs cached_modal_coeffs(SourceState& source, Resonator family, uint32_t increment,
+                                                              float damping, float structure, float position,
+                                                              float bandwidth) {
+	CoefficientCache& cache = source.coefficients;
+	if (cache.kind != CoefficientCache::Kind::MODAL) {
+		cache.payload.modal = {};
+		cache.kind = CoefficientCache::Kind::MODAL;
+	}
+	CoefficientCache::Modal& saved = cache.payload.modal;
+	const float effectiveDamping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
+	const float effectiveStructure = Argon<float>{structure}.Min(Argon<float>{1.f}).GetLane<0>();
+	const float effectivePosition = position > 0.f ? position : 0.f;
+	const float effectiveBandwidth = bandwidth > 0.f ? bandwidth : 0.f;
+	const uint8_t familyKey = static_cast<uint8_t>(family);
+	const bool recurrenceChanged = !saved.recurrence_valid || saved.family != familyKey || saved.increment != increment
+	                               || saved.damping != effectiveDamping || saved.structure != effectiveStructure;
+	if (recurrenceChanged) {
+		ModalCoeffs computed =
+		    modal_coeffs<kInput>(family, increment, effectiveDamping, effectiveStructure,
+		                         kInput ? effectivePosition : 0.f, kInput ? effectiveBandwidth : 0.f);
+		for (size_t h = 0; h < 2; h++) {
+			computed.a1[h].StoreTo(&saved.a1[4 * h]);
+			computed.minus_a2[h].StoreTo(&saved.minus_a2[4 * h]);
+		}
+		saved.family = familyKey;
+		saved.increment = increment;
+		saved.damping = effectiveDamping;
+		saved.structure = effectiveStructure;
+		saved.recurrence_valid = true;
+		saved.weights_valid = false;
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+		++cache_stats.modalRecurrenceRecomputes;
+#endif
+		if constexpr (kInput) {
+			for (size_t h = 0; h < 2; h++) {
+				computed.b[h].StoreTo(&saved.b[4 * h]);
+			}
+			saved.position = effectivePosition;
+			saved.bandwidth = effectiveBandwidth;
+			saved.weights_valid = true;
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+			++cache_stats.modalWeightRecomputes;
+#endif
+		}
+	}
+	else {
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+		++cache_stats.modalRecurrenceHits;
+#endif
+		if constexpr (kInput) {
+			if (!saved.weights_valid || saved.position != effectivePosition || saved.bandwidth != effectiveBandwidth) {
+				std::array<Argon<float>, 2> weights = modal_internal::modal_input_coeffs(
+				    family, increment, effectiveStructure, effectivePosition, effectiveBandwidth);
+				for (size_t h = 0; h < 2; h++) {
+					weights[h].StoreTo(&saved.b[4 * h]);
+				}
+				saved.position = effectivePosition;
+				saved.bandwidth = effectiveBandwidth;
+				saved.weights_valid = true;
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+				++cache_stats.modalWeightRecomputes;
+#endif
+			}
+			else {
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+				++cache_stats.modalWeightHits;
+#endif
+			}
+		}
+	}
+
+	ModalCoeffs result{};
+	for (size_t h = 0; h < 2; h++) {
+		result.a1[h] = Argon<float>::Load(&saved.a1[4 * h]);
+		result.minus_a2[h] = Argon<float>::Load(&saved.minus_a2[4 * h]);
+		if constexpr (kInput) {
+			result.b[h] = Argon<float>::Load(&saved.b[4 * h]);
+		}
+	}
+	return result;
 }
 
 /// The exciter's block, from @p excitation, into @p out as it is (no resonator)
@@ -158,8 +299,45 @@ template <class F>
 	}
 }
 
+/// Prepare the string's comb history and cancellation for this block, then return whether the input was combed.
+[[gnu::always_inline]] inline bool prepare_string_comb(float* excitation, int32_t n, const StringCoeffs& coeffs,
+                                                       float bandwidth, float position, bool excited, float* line,
+                                                       ResonatorState& resonator) {
+	const uint32_t delay = comb_delay(position, coeffs);
+	const bool feeding = excited || (resonator.comb_primed && resonator.cancel_left > 0.f);
+	const bool combed = delay != 0 && (feeding || resonator.comb_left > 0);
+	if (combed) {
+		const int32_t rounded = (n + 7) & ~7; // as far as render_string() reads
+		if (!excited) {
+			std::fill_n(excitation, rounded, 0.f);
+		}
+		const float dc = excited ? cancel_dc<true>(excitation, n, coeffs, resonator)
+		                         : cancel_dc<false>(excitation, n, coeffs, resonator);
+		const Argon<float> dc_vector{dc};
+		for (int32_t i = 0; i < rounded; i += 4) {
+			(Argon<float>::Load(excitation + i) + dc_vector).StoreTo(excitation + i);
+		}
+		if (!resonator.comb_primed) {
+			// Held for the run, so the copy comes back out at the scale it went in at
+			resonator.comb_scale = comb_makeup(bandwidth, position);
+		}
+		comb_excitation(excitation, n, delay, resonator.comb_scale, line, resonator);
+		resonator.comb_left = feeding ? delay : resonator.comb_left - std::min<uint32_t>(resonator.comb_left, n);
+	}
+	else {
+		resonator.comb_primed = false;
+		resonator.comb_left = 0;
+	}
+	resonator.since_comb =
+	    combed ? 0 : std::min<uint32_t>(resonator.since_comb + static_cast<uint32_t>(n), kStringLength);
+	return combed;
+}
+
 /// A source into @p out, adding to it if @p add. Returns whether it wrote anything
 bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
+	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
+		return false;
+	}
 	SourceState& state = *setup.state;
 	float* excitation = scratch.excitation.data();
 	bool excited = false;
@@ -171,12 +349,16 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		constexpr float kQ31 = 1.f / 2147483648.f;
 		excited =
 		    render_exciter(coeffs, (setup.gain.start + setup.gain.end) * (0.5f * kQ31), n, state.exciter, excitation);
+		if (excited && (n & 7) != 0) {
+			const int32_t rounded = (n + 7) & ~7;
+			std::fill(excitation + n, excitation + rounded, 0.f);
+		}
 	}
 	ResonatorState& resonator = state.resonator;
 	if (!excited && resonator.quiet) {
 		return false; // nothing coming in, nothing left ringing
 	}
-	const BlockParams& params = setup.resonator_params;
+	const SourceParams& params = setup.resonator_params;
 	switch (setup.resonator) {
 	case Resonator::OFF:
 		if (!excited) {
@@ -185,46 +367,18 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		add ? write_excitation<true>(out, n, excitation) : write_excitation<false>(out, n, excitation);
 		return true;
 	case Resonator::STRING: {
-		if (setup.line == nullptr) {
-			return false;
-		}
-		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre.end);
+		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
 		// Its taps kept off what the comb's kept, till it's written over it (state.h's kCombClearPeriod)
 		const Argon<float> clear{static_cast<float>(kCombClearPeriod - 1 + resonator.since_comb)};
 		const float period = Argon<float>{period_of(increment)}.Min(clear).GetLane<0>();
-		const StringCoeffs coeffs = string_coeffs(period, params.colour.end, params.shape.end);
+		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, params.shape);
 		// Struck or plucked along its length: what goes in combed, the excitation and the DC its area's taken back out
 		// with (string.h's cancel_dc()) both, so the comb takes the same harmonics out of each. That goes on while
 		// either's still coming in, and for the comb's delay after, so its copy goes in whole: a strike can be over
 		// long before it's due
-		const float position = strike_position(setup.exciter_params.shape.end);
-		const uint32_t delay = comb_delay(position, coeffs);
-		const bool feeding = excited || (resonator.comb_primed && resonator.cancel_left > 0.f);
-		const bool combed = delay != 0 && (feeding || resonator.comb_left > 0);
-		if (combed) {
-			const int32_t rounded = (n + 7) & ~7; // as far as render_string() reads
-			if (!excited) {
-				std::fill_n(excitation, rounded, 0.f);
-			}
-			const float dc = excited ? cancel_dc<true>(excitation, n, coeffs, resonator)
-			                         : cancel_dc<false>(excitation, n, coeffs, resonator);
-			const Argon<float> dc_vector{dc};
-			for (int32_t i = 0; i < rounded; i += 4) {
-				(Argon<float>::Load(excitation + i) + dc_vector).StoreTo(excitation + i);
-			}
-			if (!resonator.comb_primed) {
-				// Held for the run, so the copy comes back out at the scale it went in at
-				resonator.comb_scale = comb_makeup(bandwidth, position);
-			}
-			comb_excitation(excitation, n, delay, resonator.comb_scale, setup.line, resonator);
-			resonator.comb_left = feeding ? delay : resonator.comb_left - std::min<uint32_t>(resonator.comb_left, n);
-		}
-		else {
-			resonator.comb_primed = false;
-			resonator.comb_left = 0;
-		}
-		resonator.since_comb =
-		    combed ? 0 : std::min<uint32_t>(resonator.since_comb + static_cast<uint32_t>(n), kStringLength);
+		const float position = strike_position(setup.exciter_params.shape);
+		const bool combed =
+		    prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
 		const bool input = excited || combed;
 		float loudest = 0.f;
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
@@ -233,20 +387,21 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
 			        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator, !combed);
 		});
-		measure(resonator, loudest, input);
+		measure(resonator, loudest, input, n);
 		return true;
 	}
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM: {
-		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre.end);
-		const ModalCoeffs coeffs = modal_coeffs(setup.resonator, increment, params.colour.end, params.shape.end,
-		                                        strike_position(setup.exciter_params.shape.end), bandwidth);
+		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
 		float loudest = 0.f;
 		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
+			const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
+			    state, setup.resonator, increment, params.colour, params.shape,
+			    kInput ? strike_position(setup.exciter_params.shape) : 0.f, kInput ? bandwidth : 0.f);
 			loudest = render_modal<kInput, kAdd>(out, n, excitation, coeffs, resonator);
 		});
-		measure(resonator, loudest, excited);
+		measure(resonator, loudest, excited, n);
 		return true;
 	}
 	}
@@ -254,6 +409,16 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 }
 
 } // namespace physical_part_internal
+
+#if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
+void testing::resetCoefficientCacheStats() {
+	physical_part_internal::cache_stats = {};
+}
+
+testing::CoefficientCacheStats testing::coefficientCacheStats() {
+	return physical_part_internal::cache_stats;
+}
+#endif
 
 void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch) {
 	using namespace physical_part_internal;

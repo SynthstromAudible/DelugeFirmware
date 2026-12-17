@@ -25,15 +25,17 @@
 #include "dsp/fixed/osc/physical/string.h"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <iterator>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace engine = deluge::dsp::fixed::physical;
-using engine::BlockParams;
 using engine::Exciter;
 using engine::Resonator;
 
@@ -60,8 +62,8 @@ struct Voice {
 		    .exciter = exciter,
 		    .resonator = resonator,
 		    .increment = increment_of(hz),
-		    .exciter_params = {.timbre = {timbre, timbre}, .colour = {colour, colour}, .shape = {0.f, 0.f}},
-		    .resonator_params = {.timbre = {1.f, 1.f}, .colour = {damping, damping}, .shape = {shape, shape}},
+		    .exciter_params = {.timbre = timbre, .colour = colour, .shape = 0.f},
+		    .resonator_params = {.timbre = 1.f, .colour = damping, .shape = shape},
 		    .gain = {0x1p30f, 0x1p30f}, // half scale
 		    .state = &state,
 		    .line = line.data() + engine::kStringFront,
@@ -76,13 +78,18 @@ struct Voice {
 	Voice& operator=(const Voice&) = delete;
 
 	/// @p samples more, in blocks of @p block (gain set to @p gain for them), as floats at full scale 1
-	std::vector<double> render(int samples, int block = 128, float gain = 0x1p30f) {
+	template <class BeforeBlock>
+	std::vector<double> render(int samples, int block, float gain, bool forceRecompute, BeforeBlock&& beforeBlock) {
 		setup.gain = {gain, gain};
 		engine::Scratch scratch{};
 		std::vector<double> out;
 		alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
 		for (int done = 0; done < samples; done += block) {
 			const int n = std::min(block, samples - done);
+			beforeBlock(*this, done);
+			if (forceRecompute) {
+				state.coefficients.kind = engine::CoefficientCache::Kind::NONE;
+			}
 			engine::render_part({&setup, nullptr},
 			                    std::span{reinterpret_cast<deluge::dsp::q31*>(buffer.data()), static_cast<size_t>(n)},
 			                    engine::Output::REPLACE, scratch);
@@ -92,7 +99,86 @@ struct Voice {
 		}
 		return out;
 	}
+
+	std::vector<double> render(int samples, int block = 128, float gain = 0x1p30f, bool forceRecompute = false) {
+		return render(samples, block, gain, forceRecompute, [](Voice&, int) {});
+	}
 };
+
+bool same_rendered_state(const Voice& a, const Voice& b) {
+	const auto& ae = a.state.exciter;
+	const auto& be = b.state.exciter;
+	const auto& ar = a.state.resonator;
+	const auto& br = b.state.resonator;
+	return ae.noise == be.noise && ae.position == be.position && ae.lowpass == be.lowpass
+	       && ae.noise_index == be.noise_index && ar.modes == br.modes && ar.previous == br.previous
+	       && ar.write == br.write && ar.cancel == br.cancel && ar.cancel_left == br.cancel_left && ar.level == br.level
+	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.line_fresh == br.line_fresh
+	       && ar.comb_primed == br.comb_primed && ar.comb_left == br.comb_left && ar.comb_scale == br.comb_scale
+	       && ar.since_comb == br.since_comb && a.line == b.line;
+}
+
+struct RenderTiming {
+	double nanosecondsPerSample;
+	double worstBlockNanoseconds;
+};
+
+void set_bench_controls(Voice& voice, int block, bool modulated) {
+	voice.setup.increment = increment_of(220.);
+	if (!modulated) {
+		return;
+	}
+	voice.setup.increment += static_cast<uint32_t>(block % 31) * 12000u;
+	voice.setup.resonator_params.colour = 0.1f + static_cast<float>(block % 13) * 0.001f;
+	voice.setup.resonator_params.shape = 0.4f + static_cast<float>(block % 17) * 0.001f;
+	voice.setup.exciter_params.colour = static_cast<float>(block % 9) * 0.01f;
+	voice.setup.exciter_params.shape = static_cast<float>(block % 11) * 0.02f;
+}
+
+double render_timed(Voice& voice, engine::Scratch& scratch, std::array<int32_t, engine::kMaxBlock>& output, int block,
+                    bool forceRecompute) {
+	if (forceRecompute) {
+		voice.state.coefficients.kind = engine::CoefficientCache::Kind::NONE;
+	}
+	const auto start = std::chrono::steady_clock::now();
+	engine::render_part({&voice.setup, nullptr},
+	                    std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(block)},
+	                    engine::Output::REPLACE, scratch);
+	return std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
+}
+
+RenderTiming measure_onset(Voice& voice, int block, bool forceRecompute, bool modulated) {
+	constexpr int kIterations = 128;
+	engine::Scratch scratch{};
+	alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
+	double total = 0.;
+	double worst = 0.;
+	for (int i = 0; i < kIterations; i++) {
+		set_bench_controls(voice, i, modulated);
+		voice.state = engine::SourceState::starting(static_cast<uint32_t>(i * 16));
+		voice.state.retrigger();
+		std::fill(voice.line.begin(), voice.line.end(), 0.f);
+		const double elapsed = render_timed(voice, scratch, output, block, forceRecompute);
+		total += elapsed;
+		worst = std::max(worst, elapsed);
+	}
+	return {total / (kIterations * block), worst};
+}
+
+RenderTiming measure_steady(Voice& voice, int block, bool forceRecompute, bool modulated) {
+	constexpr int kIterations = 256;
+	engine::Scratch scratch{};
+	alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
+	double total = 0.;
+	double worst = 0.;
+	for (int i = 16; i < 16 + kIterations; i++) {
+		set_bench_controls(voice, i, modulated);
+		const double elapsed = render_timed(voice, scratch, output, block, forceRecompute);
+		total += elapsed;
+		worst = std::max(worst, elapsed);
+	}
+	return {total / (kIterations * block), worst};
+}
 
 double rms(std::span<const double> x) {
 	double sum = 0;
@@ -156,6 +242,27 @@ double t60(std::span<const double> x, double from, double to) {
 	return 60. * (to - from) / db;
 }
 
+struct ExciterRender {
+	engine::ExciterState state;
+	std::vector<float> output;
+	std::vector<float> next;
+};
+
+ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int samples, int block) {
+	ExciterRender result{.state = engine::SourceState::starting(17).exciter,
+	                     .output = std::vector<float>(samples),
+	                     .next = std::vector<float>(128)};
+	alignas(16) std::array<float, engine::kMaxBlock> output{};
+	for (int done = 0; done < samples; done += block) {
+		const int n = std::min(block, samples - done);
+		engine::render_exciter(coeffs, 0.75f, n, result.state, output.data());
+		std::copy_n(output.begin(), n, result.output.begin() + done);
+	}
+	engine::render_exciter(coeffs, 0.75f, 128, result.state, output.data());
+	std::copy_n(output.begin(), 128, result.next.begin());
+	return result;
+}
+
 } // namespace
 
 describe physical(
@@ -203,6 +310,29 @@ describe physical(
 			        voice.render(static_cast<int>(kSampleRate * 0.37), 128, gain);
 			        expect(voice.state.resonator.quiet).to_be_false();
 		        }
+	        });
+
+	    it(
+	        "keeps a low string alive across short blocks until its first delayed pulse", _ {
+		        Voice voice{Exciter::STRIKE, Resonator::STRING, 21.6, 0.1f, 0.5f};
+		        voice.render(4096, 4);
+		        expect(voice.state.resonator.quiet).to_be_false();
+	        });
+
+	    it(
+	        "measures quiet time by samples rather than block count", _ {
+		        bool same = true;
+		        for (const int block : {4, 8, 32, 36, 37, 125, 128}) {
+			        Voice voice{Exciter::PLUCK, Resonator::STRING, 21.6, 0.1f, 0.5f};
+			        voice.setup.gain = {0.f, 0.f};
+			        voice.state.resonator.level = 1.f;
+			        voice.state.resonator.struck = 1.f;
+			        voice.render(4096, block, 0.f);
+			        same = same && !voice.state.resonator.quiet;
+			        voice.render(4096, block, 0.f);
+			        same = same && voice.state.resonator.quiet;
+		        }
+		        expect(same).to_be_true();
 	        });
 
 	    it(
@@ -277,7 +407,7 @@ describe physical(
 		        Voice off{Exciter::STRIKE, Resonator::BELL, 220., 0.1f, 0.f, 1.f};
 		        const std::vector<double> o = off.render(16384);
 		        Voice middle{Exciter::STRIKE, Resonator::BELL, 220., 0.1f, 0.f, 1.f};
-		        middle.setup.exciter_params.shape = {1.f, 1.f}; // position 0.5: the mode at ratio 2 has a node there
+		        middle.setup.exciter_params.shape = 1.f; // position 0.5: the mode at ratio 2 has a node there
 		        const std::vector<double> m = middle.render(16384);
 		        const double before = level_at(o, 440.) / level_at(o, 220.);
 		        const double after = level_at(m, 440.) / level_at(m, 220.);
@@ -293,7 +423,7 @@ describe physical(
 					        const double reference = rms(off.render(8192));
 					        for (const float shape : {0.02f, 0.1f, 0.5f, 1.f}) {
 						        Voice voice{exciter, family, 220.5, 0.5f, 0.5f, timbre};
-						        voice.setup.exciter_params.shape = {shape, shape};
+						        voice.setup.exciter_params.shape = shape;
 						        expect(rms(voice.render(8192)) / reference).to_be_between(0.5, 2.);
 					        }
 				        }
@@ -355,6 +485,239 @@ describe physical(
 	        });
 
 	    it(
+	        "keeps noise, dust and pluck output continuous across block sizes", _ {
+		        const std::array<engine::ExciterCoeffs, 3> exciters{{
+		            {.type = Exciter::NOISE,
+		             .length = 0,
+		             .step = 0.f,
+		             .threshold = 0xFFFFFFFFu,
+		             .pole = 0.73f,
+		             .level = 1.f},
+		            {.type = Exciter::NOISE,
+		             .length = 0,
+		             .step = 0.f,
+		             .threshold = 0x60000000u,
+		             .pole = 0.73f,
+		             .level = 1.f},
+		            {.type = Exciter::PLUCK,
+		             .length = 4096,
+		             .step = 1.f / 4096.f,
+		             .threshold = 0xFFFFFFFFu,
+		             .pole = 0.73f,
+		             .level = 1.f},
+		        }};
+		        constexpr int kSamples = 1024;
+		        bool same = true;
+		        for (const auto& exciter : exciters) {
+			        const ExciterRender reference = render_exciter_blocks(exciter, kSamples, 128);
+			        for (const int block : {4, 8, 32, 36, 37, 125, 128}) {
+				        const ExciterRender rendered = render_exciter_blocks(exciter, kSamples, block);
+				        same = same && rendered.state.noise == reference.state.noise;
+				        same = same && rendered.state.noise_index == reference.state.noise_index;
+				        same = same && rendered.state.position == reference.state.position;
+				        same = same && std::abs(rendered.state.lowpass - reference.state.lowpass) < 1e-6f;
+				        for (int i = 0; i < kSamples; i++) {
+					        same = same && std::abs(rendered.output[i] - reference.output[i]) < 1e-6f;
+				        }
+				        for (int i = 0; i < 128; i++) {
+					        same = same && std::abs(rendered.next[i] - reference.next[i]) < 1e-6f;
+				        }
+			        }
+		        }
+		        Voice voice{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f};
+		        engine::Scratch scratch{};
+		        scratch.excitation.fill(123.f);
+		        alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
+		        engine::render_part(
+		            {&voice.setup, nullptr},
+		            std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(37)},
+		            engine::Output::REPLACE, scratch);
+		        for (int i = 37; i < 40; i++) {
+			        same = same && scratch.excitation[i] == 0.f;
+		        }
+		        expect(same).to_be_true();
+	        });
+
+	    it(
+	        "does not consume a strike for a string without storage and preserves mix mode", _ {
+		        Voice missing{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        missing.setup.line = nullptr;
+		        const auto noise = missing.state.exciter.noise;
+		        alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
+		        output.fill(1234);
+		        auto out = std::span{reinterpret_cast<deluge::dsp::q31*>(output.data()), static_cast<size_t>(128)};
+		        engine::Scratch scratch{};
+		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::ADD, scratch);
+		        bool untouched = missing.state.exciter.position == 0 && missing.state.exciter.noise == noise;
+		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
+			                    return sample == 1234;
+		                    });
+		        output.fill(1234);
+		        engine::render_part({&missing.setup, nullptr}, out, engine::Output::REPLACE, scratch);
+		        untouched = untouched && missing.state.exciter.position == 0;
+		        untouched = untouched && std::all_of(output.begin(), output.begin() + 128, [](int32_t sample) {
+			                    return sample == 0;
+		                    });
+		        expect(untouched).to_be_true();
+	        });
+
+	    it(
+	        "cached coefficient renders match forced recomputation after bends and renewed excitation", _ {
+		        Voice stringCached{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        stringCached.setup.exciter_params.shape = 0.5f;
+		        Voice stringRecomputed{stringCached};
+		        const auto bend = [](Voice& voice, int done) {
+			        if (done >= 512) {
+				        voice.setup.increment = increment_of(110.);
+			        }
+		        };
+		        const auto stringOutput = stringCached.render(2048, 32, 0x1p30f, false, bend);
+		        const auto stringReference = stringRecomputed.render(2048, 32, 0x1p30f, true, bend);
+		        bool same = stringOutput == stringReference && same_rendered_state(stringCached, stringRecomputed);
+
+		        Voice modalCached{Exciter::STRIKE, Resonator::BAR, 220., 0.2f, 0.4f};
+		        Voice modalRecomputed{modalCached};
+		        const auto familyAndRenewal = [](Voice& voice, int done) {
+			        if (done >= 128 && done < 256) {
+				        voice.state.exciter.position = engine::ExciterState::kOver;
+			        }
+			        if (done == 256) {
+				        voice.setup.resonator = Resonator::BELL;
+				        voice.setup.increment = increment_of(180.);
+				        voice.setup.resonator_params.colour = 0.6f;
+				        voice.setup.resonator_params.shape = 0.8f;
+			        }
+			        if (done == 512) {
+				        voice.state.exciter.position = 0;
+			        }
+		        };
+		        const auto modalOutput = modalCached.render(1024, 32, 0x1p30f, false, familyAndRenewal);
+		        const auto modalReference = modalRecomputed.render(1024, 32, 0x1p30f, true, familyAndRenewal);
+		        same = same && modalOutput == modalReference && same_rendered_state(modalCached, modalRecomputed);
+
+		        Voice inputCached{Exciter::NOISE, Resonator::BAR, 220., 0.2f, 0.4f};
+		        Voice inputRecomputed{inputCached};
+		        const auto inputChanges = [](Voice& voice, int done) {
+			        if (done == 128) {
+				        voice.setup.exciter_params.shape = 0.6f;
+			        }
+			        if (done == 256) {
+				        voice.setup.exciter_params.colour = 0.5f;
+			        }
+		        };
+		        const auto inputOutput = inputCached.render(512, 32, 0x1p30f, false, inputChanges);
+		        const auto inputReference = inputRecomputed.render(512, 32, 0x1p30f, true, inputChanges);
+		        same = same && inputOutput == inputReference && same_rendered_state(inputCached, inputRecomputed);
+		        expect(same).to_be_true();
+	        });
+
+	    it(
+	        "reuses static coefficients and skips modal input setup on tails", _ {
+		        engine::testing::resetCoefficientCacheStats();
+		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        string.render(256, 32);
+		        auto stats = engine::testing::coefficientCacheStats();
+		        bool same = stats.stringRecomputes == 1 && stats.stringHits == 7;
+
+		        engine::testing::resetCoefficientCacheStats();
+		        Voice modal{Exciter::NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
+		        modal.render(256, 32);
+		        stats = engine::testing::coefficientCacheStats();
+		        same = same && stats.modalRecurrenceRecomputes == 1 && stats.modalRecurrenceHits == 7
+		               && stats.modalWeightRecomputes == 1 && stats.modalWeightHits == 7;
+
+		        Voice tail{Exciter::STRIKE, Resonator::BAR, 220., 0.1f, 0.5f};
+		        tail.render(128, 128);
+		        tail.state.exciter.position = engine::ExciterState::kOver;
+		        engine::testing::resetCoefficientCacheStats();
+		        tail.render(256, 32);
+		        stats = engine::testing::coefficientCacheStats();
+		        same = same && stats.modalWeightRecomputes == 0 && stats.modalWeightHits == 0;
+		        expect(same).to_be_true();
+	        });
+
+	    it(
+	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
+		        engine::testing::resetCoefficientCacheStats();
+		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        string.render(96, 32);
+		        string.setup.resonator_params.colour = 0.4f;
+		        string.render(32, 32);
+		        string.setup.resonator_params.shape = 0.7f;
+		        string.render(32, 32);
+		        string.setup.increment = increment_of(110.);
+		        string.render(32, 32);
+		        auto stats = engine::testing::coefficientCacheStats();
+		        bool same = stats.stringRecomputes == 4 && stats.stringHits == 2;
+
+		        engine::testing::resetCoefficientCacheStats();
+		        Voice modal{Exciter::NOISE, Resonator::BAR, 220., 0.1f, 0.5f};
+		        modal.render(32, 32);
+		        modal.setup.exciter_params.shape = 0.6f;
+		        modal.render(32, 32);
+		        modal.setup.exciter_params.colour = 0.5f;
+		        modal.render(32, 32);
+		        modal.setup.resonator_params.colour = 0.4f;
+		        modal.render(32, 32);
+		        modal.setup.resonator_params.shape = 0.7f;
+		        modal.render(32, 32);
+		        modal.setup.increment = increment_of(330.);
+		        modal.render(32, 32);
+		        modal.setup.resonator = Resonator::BELL;
+		        modal.render(32, 32);
+		        stats = engine::testing::coefficientCacheStats();
+		        same = same && stats.modalRecurrenceRecomputes == 5 && stats.modalRecurrenceHits == 2
+		               && stats.modalWeightRecomputes == 7;
+		        expect(same).to_be_true();
+	        });
+
+	    it(
+	        "prints relative host cache timings when requested", _ {
+		        if (std::getenv("DELUGE_PHYSICAL_BENCH") == nullptr) {
+			        return;
+		        }
+		        constexpr size_t kPartStateBytes32 =
+		            ((2 * sizeof(engine::SourceState) + 2 * 4 + 2 * 4 + 2 + 15) / 16) * 16;
+		        constexpr size_t kTwoStringVoiceBytes32 =
+		            kPartStateBytes32 + 15 + (2 * engine::kStringStorage * sizeof(float));
+		        std::printf("physical-cache-size source=%zu cache=%zu part32=%zu two-string-voice32=%zu voices16=%zu\n",
+		                    sizeof(engine::SourceState), sizeof(engine::CoefficientCache), kPartStateBytes32,
+		                    kTwoStringVoiceBytes32, 16 * kTwoStringVoiceBytes32);
+
+		        constexpr std::array<int, 4> kBlocks{16, 32, 64, 128};
+		        for (const Resonator resonator : {Resonator::STRING, Resonator::BAR}) {
+			        const char* family = resonator == Resonator::STRING ? "string" : "modal";
+			        for (const int block : kBlocks) {
+				        for (const bool modulated : {false, true}) {
+					        Voice onsetCached{Exciter::NOISE, resonator, 220., 0.1f, 0.5f};
+					        Voice onsetForced{onsetCached};
+					        const RenderTiming onsetHit = measure_onset(onsetCached, block, false, modulated);
+					        const RenderTiming onsetMiss = measure_onset(onsetForced, block, true, modulated);
+
+					        Voice steadyCached{Exciter::NOISE, resonator, 220., 0.1f, 0.5f};
+					        engine::Scratch scratch{};
+					        alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
+					        for (int warm = 0; warm < 16; warm++) {
+						        set_bench_controls(steadyCached, warm, modulated);
+						        render_timed(steadyCached, scratch, output, block, false);
+					        }
+					        Voice steadyForced{steadyCached};
+					        const RenderTiming steadyHit = measure_steady(steadyCached, block, false, modulated);
+					        const RenderTiming steadyMiss = measure_steady(steadyForced, block, true, modulated);
+					        std::printf("physical-cache %s block=%d controls=%s onset_ns/sample=%.1f/%.1f "
+					                    "onset_worst_ns=%.0f/%.0f "
+					                    "steady_ns/sample=%.1f/%.1f steady_worst_ns=%.0f/%.0f\n",
+					                    family, block, modulated ? "modulated" : "static",
+					                    onsetHit.nanosecondsPerSample, onsetMiss.nanosecondsPerSample,
+					                    onsetHit.worstBlockNanoseconds, onsetMiss.worstBlockNanoseconds,
+					                    steadyHit.nanosecondsPerSample, steadyMiss.nanosecondsPerSample,
+					                    steadyHit.worstBlockNanoseconds, steadyMiss.worstBlockNanoseconds);
+				        }
+			        }
+		        }
+	        });
+
+	    it(
 	        "thins noise to dust at the bottom of its timbre", _ {
 		        Voice dust{Exciter::NOISE, Resonator::OFF, 220., 0.f, 0.f, -1.f, 1.f};
 		        const std::vector<double> out = dust.render(static_cast<int>(kSampleRate));
@@ -408,7 +771,7 @@ describe physical(
 		        Voice off{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 1.f, 1.f};
 		        const std::vector<double> o = off.render(16384);
 		        Voice middle{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 1.f, 1.f};
-		        middle.setup.exciter_params.shape = {1.f, 1.f};
+		        middle.setup.exciter_params.shape = 1.f;
 		        const std::vector<double> m = middle.render(16384);
 		        const double before = level_at(o, 441.) / level_at(o, 220.5);
 		        const double after = level_at(m, 441.) / level_at(m, 220.5);
@@ -426,7 +789,7 @@ describe physical(
 					        Voice off{exciter, Resonator::STRING, hz, 0.3f, 1.f, 1.f};
 					        const std::vector<double> o = off.render(32768, block);
 					        Voice middle{exciter, Resonator::STRING, hz, 0.3f, 1.f, 1.f};
-					        middle.setup.exciter_params.shape = {1.f, 1.f};
+					        middle.setup.exciter_params.shape = 1.f;
 					        const std::vector<double> m = middle.render(32768, block);
 					        const double before = level_at(o, 2. * hz) / level_at(o, hz);
 					        const double after = level_at(m, 2. * hz) / level_at(m, hz);
@@ -458,7 +821,7 @@ describe physical(
 			        Voice a{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
 			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
 			        for (Voice* voice : {&a, &b}) {
-				        voice->setup.exciter_params.shape = {1.f, 1.f};
+				        voice->setup.exciter_params.shape = 1.f;
 				        voice->render(block * 40, block);
 			        }
 			        // Every sample the comb wrote that the string hasn't yet, ring copies and all: up to its last
@@ -490,7 +853,7 @@ describe physical(
 				        const double reference = rms(off.render(8192));
 				        for (const float shape : {0.02f, 0.1f, 0.5f, 1.f}) {
 					        Voice voice{exciter, Resonator::STRING, 220.5, 0.5f, 0.5f, timbre};
-					        voice.setup.exciter_params.shape = {shape, shape};
+					        voice.setup.exciter_params.shape = shape;
 					        expect(rms(voice.render(8192)) / reference).to_be_between(0.5, 2.);
 				        }
 			        }
@@ -504,14 +867,14 @@ describe physical(
 		        // samples, which fill the line where its history's to go, as the strike's: before it, it's silence
 		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
 			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f, 1.f};
-			        ringing.setup.exciter_params.shape = {1.f, 1.f}; // combed, so its own history's in the line too
+			        ringing.setup.exciter_params.shape = 1.f; // combed, so its own history's in the line too
 			        ringing.render(8192, 128, 0x1p29f);
 			        Voice rung{ringing};
 			        Voice struck{ringing};
 			        Voice fresh{exciter, Resonator::STRING, 220., 0.1f, 0.5f, 1.f};
 			        for (Voice* voice : {&struck, &fresh}) {
 				        voice->setup.exciter = exciter;
-				        voice->setup.exciter_params.shape = {1.f, 1.f};
+				        voice->setup.exciter_params.shape = 1.f;
 			        }
 			        struck.state.retrigger();
 			        struck.state.exciter = fresh.state.exciter;
@@ -542,7 +905,7 @@ describe physical(
 			        for (Voice* voice : {&struck, &fresh}) {
 				        voice->setup.exciter = exciter;
 				        voice->setup.exciter_params = fresh.setup.exciter_params;
-				        voice->setup.exciter_params.shape = {0.2f, 0.2f};
+				        voice->setup.exciter_params.shape = 0.2f;
 			        }
 			        struck.state.retrigger();
 			        struck.state.exciter = fresh.state.exciter;
@@ -550,7 +913,7 @@ describe physical(
 			        std::vector<double> s = struck.render(32, 32, 0x1p27f);
 			        std::vector<double> f = fresh.render(32, 32, 0x1p27f);
 			        for (Voice* voice : {&struck, &fresh}) {
-				        voice->setup.exciter_params.shape = {1.f, 1.f};
+				        voice->setup.exciter_params.shape = 1.f;
 			        }
 			        std::ranges::copy(rung.render(2048, 128, 0.f), std::back_inserter(l));
 			        std::ranges::copy(struck.render(2048, 128, 0x1p27f), std::back_inserter(s));
