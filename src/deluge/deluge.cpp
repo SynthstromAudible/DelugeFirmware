@@ -589,6 +589,7 @@ PLACE_SDRAM_TEXT void setupBlankSong() {
 
 	currentSong = preLoadedSong;
 	preLoadedSong = nullptr;
+	midiFollow.trackFeedbackChanged();
 
 	AudioEngine::getReverbParamsFromSong(currentSong);
 

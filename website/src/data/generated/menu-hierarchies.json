@@ -3955,6 +3955,29 @@
                 }
               ],
               "tag": "c1.3"
+            },
+            {
+              "varName": "menuLaunchControlXLFeedback",
+              "token": "STRING_FOR_COMMUNITY_FEATURE_LAUNCH_CONTROL_XL_FEEDBACK",
+              "oled": "LCXL Mute/Solo LEDs",
+              "code": "LCXL",
+              "children": [
+                {
+                  "varName": "virtualSelector_menuLaunchControlXLFeedback_0",
+                  "token": "LITERAL_virtualSelector_menuLaunchControlXLFeedback_0",
+                  "oled": "Off",
+                  "code": "Off",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_menuLaunchControlXLFeedback_1",
+                  "token": "LITERAL_virtualSelector_menuLaunchControlXLFeedback_1",
+                  "oled": "On",
+                  "code": "On",
+                  "children": []
+                }
+              ],
+              "tag": "c1.4"
             }
           ],
           "tag": "c1.0"

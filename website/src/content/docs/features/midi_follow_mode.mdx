@@ -187,6 +187,26 @@ In <Badge text="c1.3" variant="tip" /> additional MIDI's CC's (89 and 90) have b
 - Added new default CC 90 to toggle solo of the active clip in a specific track.
   - Toggle solo: CC Value > 0 (Send a CC Value greater than 0 to toggle mute for the active clip in a specific track)
 
+#### Launch Control XL Mute/Solo LEDs
+
+In <Badge text="c1.4" variant="tip" /> the Deluge can light the mute and solo buttons of a Novation Launch Control XL (MK2)
+for the specific track channels, so the controller shows which tracks are playing, muted and soloed. Turn on
+`SETTINGS > COMMUNITY FEATURES > LCXL MUTE/SOLO LEDS` (`LCXL` on 7SEG) to enable it.
+
+- The Deluge sends the LED states as SysEx on its USB MIDI port 3, the port that carries SysEx. Route that port to
+  the Launch Control XL on your computer or USB host.
+- It covers Track 1 to Track 8, one per column of the controller. A track only lights if its MIDI Follow track channel
+  is set and the song has that track.
+- The top row of buttons under the faders shows mute: green when the track's active clip is playing, dim red when it is
+  muted. The bottom row shows solo: yellow when the track's active clip is soloed, and its mute button is then off.
+- The LEDs are set in all 16 templates (8 user and 8 factory), so whichever template is selected shows them.
+- They update when you launch, mute or solo clips, add, remove or reorder tracks, and load a song. A change to the
+  MIDI Follow channels shows at the next of these; turning the setting off and on again sends the state straight away.
+- The LEDs only show the state. For the same buttons to mute and solo the tracks, set them in the controller's
+  template (with Novation Components) to send the track mute and solo CCs described above: CC 89 from each button in
+  the top row and CC 90 from each button in the bottom row, each column on the same MIDI channel as that track's MIDI
+  Follow track channel (column 1 on the `TRACK 1` channel, and so on).
+
 #### Adjust MIDI CC Mappings
 
 MIDI CC mappings for MIDI Follow Mode are saved to the `SETTINGS` folder in the root of your SD card in an XML file called `MIDIFollow.XML`
