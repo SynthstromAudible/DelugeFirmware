@@ -49,6 +49,9 @@ public:
 	/// @brief Step into the value at @p key.
 	/// @param key The key; it outlives the step.
 	void enter(std::string_view key) { push(key); }
+	/// @brief Step into the value at @p key, keeping a copy of it.
+	/// @param key The key; it may end before the step does, as a key a plugin read built for its own path does.
+	void enter_copy(std::string_view key) { push(std::string{key}); }
 	/// @brief Step into a list's item @p index.
 	/// @param index The item's index.
 	void enter(std::size_t index) { push(index); }
@@ -72,8 +75,8 @@ private:
 	const void* caller_{nullptr};      ///< erased; read only through caller<C>()
 	const char* caller_type_{nullptr}; ///< &kTypeTag<C> of the caller's type C
 	/// One step of the path: a key (a view of the descriptor's key or the reader's current key, both of which outlive
-	/// the step), or a list index.
-	using Step = std::variant<std::string_view, std::size_t>;
+	/// the step), a key the step keeps itself (enter_copy()), or a list index.
+	using Step = std::variant<std::string_view, std::size_t, std::string>;
 	/// The depth the path is made room for at once, on its first step, so that a walk's steps allocate nothing more
 	/// below it and an encode, which takes none, nothing at all.
 	static constexpr std::size_t kDepth = 16;
