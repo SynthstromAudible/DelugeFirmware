@@ -6,7 +6,6 @@
 #include "model/edits/edit.h"
 #include "model/fx/effects_owner.h"
 #include "model/project_bridge/chain_bridge.h"
-#include "model/song/song.h"
 #include "project/fx_chain.h"
 
 #include <algorithm>

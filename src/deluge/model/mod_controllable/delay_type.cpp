@@ -46,7 +46,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "util/functions.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>

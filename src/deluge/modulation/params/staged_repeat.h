@@ -17,7 +17,6 @@
 #pragma once
 
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 
 #include <atomic>
 #include <cstdint>

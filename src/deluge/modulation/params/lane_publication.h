@@ -18,7 +18,6 @@
 
 #include "base/function_ref.h"
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
 #include "project/owner_key.h"

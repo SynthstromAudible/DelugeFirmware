@@ -77,7 +77,6 @@
 ///     items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), `Screensaver::settingsChanged()`.
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp" // ActionResult
 #include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>

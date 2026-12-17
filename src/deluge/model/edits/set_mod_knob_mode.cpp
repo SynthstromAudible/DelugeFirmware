@@ -2,7 +2,6 @@
 
 #include "base/error.h"
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"

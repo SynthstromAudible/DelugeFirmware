@@ -18,10 +18,8 @@
 #include "io/midi/midi_engine.h"
 #include "board_config.h" // PLACE_SDRAM_DATA: the group a gone connection's SysEx answers on
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/hid_sysex.h"
-#include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -30,7 +28,6 @@
 #include "io/midi/sysex.h"
 #include "io/midi/usb_endpoints.h"
 #include "libdeluge/midi_io.h"
-#include "libdeluge/system.h"
 #include "libdeluge/timed_output.h"
 #include "mem_functions.h"
 #include "midi/device.h"

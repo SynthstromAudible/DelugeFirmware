@@ -5,7 +5,6 @@
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
-#include "model/song/song.h"
 #include "project/baselines.h"
 #include "project/lane_records.h"
 #include "project/owner_key.h"

@@ -17,7 +17,6 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
-#include "util/notify.h"
 #include <cstdint>
 
 namespace deluge::model::live_note {

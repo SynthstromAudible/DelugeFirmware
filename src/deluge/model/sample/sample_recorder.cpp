@@ -25,13 +25,11 @@
 #include "dsp/float/dynamics/level_detector.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
 #include "libdeluge/channel.h"
 #include "libdeluge/clock.h"
-#include "libdeluge/control_surface.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/file_stream.h"
 #include "libdeluge/stream_io.h"
@@ -56,7 +54,6 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <algorithm>
 #include <array>
 #include <atomic>

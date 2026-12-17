@@ -34,10 +34,8 @@
 #include "project/midi_settings_projection.h"
 #include "project/midi_settings_store.h"
 #include "ui/controls/follow.h"
-#include "util/functions.h"
 #include "util/misc.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>

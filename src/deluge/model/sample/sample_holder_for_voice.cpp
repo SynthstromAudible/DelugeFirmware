@@ -20,13 +20,10 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
-#include "io/debug/log.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_transpose.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
-#include "storage/storage_manager.h"
-#include <cmath>
 #include <cstdint>
 
 SampleHolderForVoice::SampleHolderForVoice() {

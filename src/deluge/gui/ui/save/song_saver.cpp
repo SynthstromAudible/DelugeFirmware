@@ -17,11 +17,8 @@
 #include "gui/ui/save/song_saver.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_browser_seams.h"
 #include "gui/ui/save/save_job.h"
-#include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
@@ -50,8 +47,6 @@
 #include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
-#include "util/try.h"
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

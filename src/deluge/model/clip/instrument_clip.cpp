@@ -23,11 +23,10 @@
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/buttons.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
@@ -108,7 +107,6 @@
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
 #include "serialization/firmware_version.h"
-#include "serialization/release_version.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -124,7 +122,6 @@
 #include "util/notify.h"
 #include "util/render_model_writes.h"
 #include "util/string.h"
-#include "util/try.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -136,13 +133,13 @@
 #include <iterator>
 #include <new>
 #include <optional>
-#include <ranges>
 #include <string_view>
 #include <strings.h>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "model/drum/gate_drum.h" // IWYU pragma: keep — it makes GateDrums and passes them as Drum*; kit.h declares the class opaquely
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"

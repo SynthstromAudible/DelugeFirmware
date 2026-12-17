@@ -16,7 +16,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
@@ -44,7 +43,6 @@
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "util/c_string.h" // snprintf
 #include "util/note_editor_open.h"
 #include "util/notify.h"
 

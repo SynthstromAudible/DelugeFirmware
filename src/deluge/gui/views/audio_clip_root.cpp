@@ -26,7 +26,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 
-#include "base/notify/notice_queue.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"

@@ -23,7 +23,6 @@
 ///        a clip's view and back.
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "ui/gfx/grid/rgb.h"
 

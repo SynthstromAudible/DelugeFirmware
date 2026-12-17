@@ -10,8 +10,7 @@
 #include "gui/ui/shell_host/instance_lookup.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -34,7 +33,6 @@
 #include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"

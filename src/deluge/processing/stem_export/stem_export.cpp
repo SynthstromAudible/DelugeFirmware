@@ -19,19 +19,12 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "deluge_storage_resource.h"
-#include "extern.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "io/file.hpp"
 #include "libdeluge/channel.h"
-#include "libdeluge/file_bytes.h"
-#include "libdeluge/file_io.h"
-#include "libdeluge/file_stream.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
 #include "libdeluge/types.h"
 #include "model/clip/clip.h"
@@ -68,8 +61,6 @@
 #include <cstdio>
 #include <etl/string.h>
 #include <iterator>
-#include <libdeluge/scheduler.h>
-#include <new>
 #include <string.h>
 
 using namespace deluge;

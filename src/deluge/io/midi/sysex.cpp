@@ -19,13 +19,10 @@
 
 #include "io/midi/sysex.h"
 #include "definitions.h"
-#include "hid/display/screensaver.h"
 #include "io/debug/log.h"
 #include "io/debug/print.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
 #include "memory/alloc_metadata.h"
-#include "storage/flash_storage.h"
 
 #include "util/pack.h"
 #include <algorithm>

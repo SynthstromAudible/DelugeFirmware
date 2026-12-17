@@ -17,7 +17,6 @@
 
 #include "hid/encoder_input.h"
 #include "definitions_cxx.hpp"
-#include "extern.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -25,9 +24,7 @@
 #include "hid/display/screensaver.h"
 #include "hid/encoders.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "libdeluge/encoder_io.h"
-#include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"

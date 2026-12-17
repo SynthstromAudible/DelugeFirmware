@@ -33,7 +33,6 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
-#include "util/functions.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>

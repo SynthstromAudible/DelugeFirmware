@@ -15,13 +15,10 @@
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -51,7 +48,6 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/timeline/timeline.h"
-#include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
 

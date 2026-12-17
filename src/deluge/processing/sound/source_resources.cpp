@@ -19,9 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/system.h" // AudioExcludedSection
-#include "memory/memory_allocator_interface.h"
 #include "model/sample/sample.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/ranges_retype.h"
 #include "storage/audio/audio_file_manager.h"
@@ -31,9 +29,7 @@
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/wave_table/wave_table.h"
-#include "util/functions.h"
 #include <cstdint>
-#include <cstring>
 #include <iterator>
 #include <utility>
 #include <vector>

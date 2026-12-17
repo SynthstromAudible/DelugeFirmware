@@ -13,7 +13,6 @@
 /// still out. A preview is dropped when the browser closes; a paste is not.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 

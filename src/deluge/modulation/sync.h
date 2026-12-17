@@ -1,10 +1,7 @@
 #pragma once
 
-#include "util/etl_string.h"
 #include <cstdint>
 #include <etl/string.h>
-
-#include "util/c_string.h"
 
 #include "plugin/types/sync.h"
 

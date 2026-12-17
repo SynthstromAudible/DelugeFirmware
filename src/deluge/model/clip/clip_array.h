@@ -21,7 +21,6 @@
 #include "libdeluge/system.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
-#include "util/structural_edit_probe.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

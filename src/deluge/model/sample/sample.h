@@ -35,7 +35,6 @@
 #include "storage/cluster/cluster.h" // Cluster::size_magnitude, for geometricClusterCount()
 #include "synth/sources/sample/perc_fill.h"
 #include "util/containers.h"
-#include "util/functions.h"
 #include <array>
 #include <cstdint>
 #include <span>

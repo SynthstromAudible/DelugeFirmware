@@ -2,7 +2,6 @@
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h" // the global `display` (was previously seen transitively via lookuptables.h)
 #include "music/western/spelling.h"
 #include "printf.h"
 #include "util/c_string.h" // intToHex
@@ -12,7 +11,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <etl/string.h>
@@ -22,9 +20,7 @@
 #include <strings.h> // strncasecmp
 #include <system_error>
 
-extern "C" {
-#include "util/cfunctions.h" // intToString, floatToString
-}
+extern "C" {}
 
 namespace deluge {
 std::expected<char*, std::errc> to_chars(char* first, char* last, float value, int precision) {

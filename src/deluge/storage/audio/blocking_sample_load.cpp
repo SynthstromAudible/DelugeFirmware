@@ -19,7 +19,6 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_holder.h"

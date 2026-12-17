@@ -18,7 +18,6 @@
 #include "model/sample/recorder_write_policy.h"
 
 #include "libdeluge/channel.h"
-#include "libdeluge/file_stream.h"
 #include <cstdint>
 
 namespace deluge::storage {

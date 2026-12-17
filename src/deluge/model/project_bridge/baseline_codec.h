@@ -24,7 +24,6 @@
 /// hold reads as that.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "project/baselines.h"
 #include "project/containers.h"
 #include "project/param_address.h"

@@ -19,7 +19,6 @@
 
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "midi/device.h"

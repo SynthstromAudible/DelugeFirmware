@@ -34,7 +34,6 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/preset_baselines.h"
 #include "project/song.h"
@@ -45,7 +44,6 @@
 #include <expected>
 #include <optional>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace deluge::edits {

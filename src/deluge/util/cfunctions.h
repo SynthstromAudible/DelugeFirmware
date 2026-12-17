@@ -22,8 +22,6 @@
 // existing includers keep working; new code should include the base headers
 // directly. Only the busy-wait delays are here — they wrap the libdeluge clock
 // boundary, so they sit above base.
-#include "base/string_format.h"
-#include "base/timer_count.h"
 #include <stdint.h>
 
 #ifdef __cplusplus

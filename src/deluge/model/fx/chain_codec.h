@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
 #include "project/main_keys.h"

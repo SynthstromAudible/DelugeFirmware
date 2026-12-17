@@ -15,7 +15,7 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
@@ -26,7 +26,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"

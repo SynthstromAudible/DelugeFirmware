@@ -10,7 +10,6 @@
 #include "project/topology/ids.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 #include <optional>
 #include <utility>

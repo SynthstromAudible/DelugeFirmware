@@ -19,7 +19,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "model/drum/gate_drum.h"
 #include <cstdint>
 #include <libdeluge/timed_output.h>
 

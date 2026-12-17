@@ -4,7 +4,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/mapping_index.h"
-#include "io/midi/midi_device.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "project/controller_mapping.h"

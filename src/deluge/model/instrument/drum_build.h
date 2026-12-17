@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
 
 #include <expected>

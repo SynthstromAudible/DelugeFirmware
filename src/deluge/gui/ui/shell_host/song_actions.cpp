@@ -30,8 +30,6 @@
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/fx/chain_params.h"
 #include "model/song/song.h"

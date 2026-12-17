@@ -27,7 +27,6 @@
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/sample_read/frame_source.h"
-#include "dsp/fixed/shaping/tanh.h"
 #include "dsp/fixed/timestretch/hop_planner.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 #include "io/debug/log.h"

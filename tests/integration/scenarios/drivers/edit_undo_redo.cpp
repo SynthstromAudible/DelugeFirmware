@@ -34,6 +34,7 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "libdeluge/system.h"
+#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"

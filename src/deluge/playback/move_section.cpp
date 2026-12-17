@@ -19,7 +19,6 @@
 
 #include "board_config.h"
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include "memory/heaps.h"
 #include "model/mod_controllable/delay_type.h"

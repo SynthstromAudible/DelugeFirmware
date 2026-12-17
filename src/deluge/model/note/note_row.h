@@ -24,7 +24,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "io/midi/learned_midi.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"

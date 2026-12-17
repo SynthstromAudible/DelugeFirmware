@@ -39,8 +39,6 @@
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "gui/waveform/waveform_renderer.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/draw_square.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -69,7 +67,6 @@ using deluge::dsp::fixed::kLinearTableInterpolator;
 using deluge::dsp::fixed::kSineTable;
 
 #include "libdeluge/control_surface.h"
-#include "util/notify.h"
 
 using namespace deluge;
 

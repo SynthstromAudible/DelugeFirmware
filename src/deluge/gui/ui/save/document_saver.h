@@ -13,7 +13,6 @@
 /// One save at a time, across the song save too: a document save started while the song saves would build itself in
 /// the serialiser the song's document uses.
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/save/document_jobs.h"
 #include "gui/ui/save/document_save_seam.h"
 #include "io/stall_bound.h"

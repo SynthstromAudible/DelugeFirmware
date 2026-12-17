@@ -19,8 +19,6 @@
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
-#include "model/drum/non_audio_drum.h"
-#include "model/fx/master_channel.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/lane_owner.h"
@@ -38,8 +36,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <type_traits>
-#include <variant>
 
 using namespace deluge::modulation::params;
 

@@ -16,8 +16,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_note_mode.h"
-#include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"

@@ -26,14 +26,12 @@
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "processing/players/playing_value.h"
-#include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
 #include <cstdint>
 #include <optional>
 #include <string_view>
-#include <utility>
 #include <variant>
 
 namespace deluge::gui::shell_host {

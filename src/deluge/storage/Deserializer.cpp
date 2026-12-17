@@ -22,7 +22,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "io/debug/log.h"
 #include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"

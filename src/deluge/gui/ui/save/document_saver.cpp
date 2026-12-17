@@ -6,7 +6,6 @@
 #include "gui/ui/save/save_job.h"
 
 #include "gui/ui/save/song_saver.h"
-#include "hid/display/display.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/types.h"

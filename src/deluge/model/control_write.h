@@ -23,7 +23,6 @@
 /// editor's encoders and a performance pad agree on what they change and what they show.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "model/control_layer.h"
 #include "project/param_address.h"

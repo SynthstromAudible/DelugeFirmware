@@ -40,7 +40,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "project/lane_play.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"

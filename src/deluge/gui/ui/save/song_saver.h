@@ -34,7 +34,6 @@
 #include "storage/readback_policy.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
-#include "util/boot.h"
 
 #include <cstddef>
 #include <cstdint>

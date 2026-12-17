@@ -30,8 +30,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/randomize_drums.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

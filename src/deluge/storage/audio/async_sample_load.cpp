@@ -29,7 +29,6 @@
 #include "runtime/app_loop.h"
 #endif
 
-#include "hid/display/display.h"
 #include "libdeluge/audio_load.h"
 #include "model/clip/audio_clip.h"
 #include "model/drum/drum.h"

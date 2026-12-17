@@ -6,7 +6,6 @@
 
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
-#include "gui/ui/shell_host/audition_voices.h"
 #include "model/edits/note_params.h"
 #include "plugin/types/sync.h"
 #include "project/clip_address.h"
@@ -64,7 +63,6 @@
 #include "ui/scenes/bind/ports/performance_params.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/played_automation.h"
-#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/preset_save.h"
 #include "ui/scenes/bind/ports/root_views.h"

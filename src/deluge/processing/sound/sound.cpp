@@ -53,14 +53,11 @@
 #include "project/slot_writer.h"
 #include "project/song.h"
 
-#include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
-#include "effects/filter_slots.h"
 #include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
@@ -79,7 +76,6 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
@@ -107,7 +103,6 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/render_scratch.h"
@@ -142,7 +137,6 @@
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
 #include "synth/voice/voice_host.h"
-#include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
@@ -155,9 +149,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
-#include <limits>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <string_view>
 #include <tuple>

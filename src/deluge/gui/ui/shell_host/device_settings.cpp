@@ -27,7 +27,6 @@
 #include "processing/metronome/metronome.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/features.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_settings.h"

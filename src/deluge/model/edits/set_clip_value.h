@@ -22,7 +22,6 @@
 /// automated curve moves with it. Its undo holds the clip value alone, never the nodes, and a turn's run is one step.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/param_address.h"

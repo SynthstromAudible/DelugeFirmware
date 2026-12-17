@@ -13,7 +13,6 @@
 #include "storage/existence_policy.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
-#include "util/functions.h"
 
 #include "definitions_cxx.hpp"
 

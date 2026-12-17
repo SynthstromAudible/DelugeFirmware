@@ -2,14 +2,12 @@
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -32,7 +30,6 @@
 #include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_kit_lane_setting.h"
-#include "model/edits/set_kit_param_value.h"
 #include "model/edits/set_kit_setting.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/set_param_value.h"
@@ -46,7 +43,6 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -54,11 +50,9 @@
 #include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
-#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
-#include "playback/recording_pass.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
@@ -75,14 +69,11 @@
 #include "project/topology/ids.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
-#include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

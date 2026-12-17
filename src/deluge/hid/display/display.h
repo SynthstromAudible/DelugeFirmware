@@ -1,18 +1,12 @@
 #pragma once
 #include "base/error.h"
 #include "base/string_format.h"
-#include "definitions_cxx.hpp"
-#include "util/string.h"
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string_view>
-#include <vector>
 
-extern "C" {
-#include "util/cfunctions.h"
-}
+extern "C" {}
 
 enum class PopupType {
 	NONE,

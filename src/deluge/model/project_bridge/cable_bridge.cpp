@@ -20,8 +20,6 @@
 #include "base/error.h"
 #include "instruments/classic/cable_codec.h"
 #include "model/project_bridge/param_ids.h"
-#include "model/project_bridge/param_serialization.h"
-#include "modulation/automation/auto_param.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/automation_codec.h"

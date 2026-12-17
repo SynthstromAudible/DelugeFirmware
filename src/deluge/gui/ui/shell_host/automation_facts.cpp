@@ -17,7 +17,6 @@
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -72,12 +71,10 @@
 #include <cstddef>
 #include <etl/string.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 #include <vector>
 
 namespace deluge::gui::shell_host::automation {

@@ -9,7 +9,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
 #include "gui/views/arranger_root.h"
-#include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"

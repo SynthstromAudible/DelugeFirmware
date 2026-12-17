@@ -3,7 +3,6 @@
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/output_stage_gain.h"
 #include "model/song/song.h"

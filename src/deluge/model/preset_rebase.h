@@ -22,7 +22,6 @@
 /// write (save::WrittenValues, through the serializer), and a successful save rebases (model::rebase_to_preset).
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 #include "plugin/types/param.h"
 #include "project/baselines.h"
 #include "project/param_address.h"

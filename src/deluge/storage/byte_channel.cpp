@@ -19,9 +19,6 @@
 
 #include "base/panic.h"
 #include "definitions.h"
-#include "definitions_cxx.hpp"
-#include "hid/display/display.h"
-#include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 
 class Song;
 class Serializer;

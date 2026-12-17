@@ -25,7 +25,6 @@
 #include "ui/gfx/oled/font.h"
 #include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icon.h"
-#include "util/etl_string.h"
 #include <cstdint>
 #include <etl/string.h>
 #include <string_view>

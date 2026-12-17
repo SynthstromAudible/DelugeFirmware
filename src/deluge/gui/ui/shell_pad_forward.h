@@ -50,7 +50,6 @@
 /// for the same `deluge_ui_scenes` closure reason `shell_action_dispatch.h` gives.
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp" // kDisplayWidth, kSideBarWidth
 #include "ui/gfx/grid/rgb.h"
 
 #include <cstdint>

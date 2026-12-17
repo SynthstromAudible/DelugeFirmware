@@ -17,10 +17,8 @@
 
 #include "processing/sound/sound_instrument.h"
 #include "base/panic.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "libdeluge/system.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/reverb_candidate.h"
@@ -35,7 +33,6 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/arpeggiator.h"
-#include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"

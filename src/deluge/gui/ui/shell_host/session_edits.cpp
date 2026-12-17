@@ -21,7 +21,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_host/output_blink.h"
@@ -30,7 +30,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
@@ -64,7 +63,6 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_menus.h"
 #include "ui/scenes/services/follow.h"
-#include "util/functions.h"
 #include "util/notify.h"
 #include "util/string.h"
 

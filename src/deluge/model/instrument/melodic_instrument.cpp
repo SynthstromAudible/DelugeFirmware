@@ -56,7 +56,6 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>

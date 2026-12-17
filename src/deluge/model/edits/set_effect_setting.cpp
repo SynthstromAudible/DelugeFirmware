@@ -10,7 +10,6 @@
 #include "model/project_bridge/main_values.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
-#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "project/fx_chain.h"

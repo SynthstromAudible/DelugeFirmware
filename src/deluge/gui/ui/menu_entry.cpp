@@ -21,7 +21,6 @@
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/colour/colour.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h" // publishMenuTarget
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
@@ -37,7 +36,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -53,7 +51,6 @@
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
@@ -63,10 +60,8 @@
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 
 /// @file
 /// @brief The fourteen sites that open the menu, and what each one wanted open.

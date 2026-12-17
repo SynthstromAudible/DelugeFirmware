@@ -24,7 +24,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 #include <cstdint>
 
 namespace deluge::storage {

@@ -10,7 +10,6 @@
 /// only until the next answer displaces it and the driver closes it.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 

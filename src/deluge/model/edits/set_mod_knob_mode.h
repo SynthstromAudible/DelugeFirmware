@@ -5,7 +5,6 @@
 #include "project/setting_group.h"
 
 #include <cstdint>
-#include <variant>
 
 namespace deluge::edits {
 

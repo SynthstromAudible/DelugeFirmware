@@ -14,7 +14,6 @@
 #include "model/song/song.h"
 #include "music/pitch.h"
 #include "project/clip_address.h"
-#include "util/notify.h"
 #include <cstdint>
 #include <optional>
 

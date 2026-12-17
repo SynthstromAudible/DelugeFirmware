@@ -30,7 +30,6 @@ class ParamManagerForTimeline;
 class WaveTable;
 class SampleHolder;
 
-#include <optional>
 #include <vector>
 
 class SourceResources {

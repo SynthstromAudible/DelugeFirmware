@@ -31,7 +31,6 @@
 #include "model/song/song.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
-#include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"

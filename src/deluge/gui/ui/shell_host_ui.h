@@ -18,9 +18,7 @@
 #pragma once
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
-#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -28,7 +26,6 @@
 #include "libdeluge/control_surface.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/geometry.h"
-#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"

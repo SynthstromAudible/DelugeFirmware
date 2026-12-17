@@ -21,9 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/curves/exp_curve.h"
-#include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/mix/track_monitor.h"
 #include "instruments/classic/params.h"
 #include "memory/general_memory_allocator.h"
@@ -58,7 +56,6 @@
 #include "synth/modulation/envelope_state.h" // kInstantAttack
 #include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
-#include "util/lookuptables/lookuptables.h"
 #include "util/misc.h"
 #include <algorithm>
 #include <array>
@@ -67,7 +64,6 @@
 #include <cstring>
 #include <new>
 #include <optional>
-#include <ranges>
 #include <span>
 
 namespace params = deluge::modulation::params;

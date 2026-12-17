@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/latest_sample_load.h"

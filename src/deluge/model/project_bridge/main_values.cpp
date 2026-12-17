@@ -25,7 +25,6 @@
 #include "serialization/value.h"
 
 #include <array>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>

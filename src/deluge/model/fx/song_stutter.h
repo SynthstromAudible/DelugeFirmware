@@ -20,15 +20,11 @@
 #include "base/error.h"
 #include "processing/players/param_reads.h"
 
-#include "definitions_cxx.hpp" // Error
-#include "dsp/core/stereo_sample.h"
 #include "effects/chain_core.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
-#include "modulation/params/param.h"
 
 #include <cstdint>
-#include <span>
 
 class ParamManager;
 

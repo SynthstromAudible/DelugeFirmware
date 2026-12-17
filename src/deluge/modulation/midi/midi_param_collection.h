@@ -19,7 +19,6 @@
 
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/midi_engine.h"
 #include "modulation/midi/midi_param_vector.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"

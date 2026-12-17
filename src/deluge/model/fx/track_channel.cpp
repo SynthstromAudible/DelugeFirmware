@@ -19,7 +19,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/curves/param_curve.h"
 #include "effects/delay.h"
 #include "effects/mod_fx.h"
 #include "effects/param_fragment.h"

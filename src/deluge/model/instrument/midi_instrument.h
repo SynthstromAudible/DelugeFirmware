@@ -33,7 +33,6 @@
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
-#include "util/string.h"
 #include <array>
 #include <cstdint>
 #include <etl/string.h>

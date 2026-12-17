@@ -18,7 +18,6 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
 #include "project/lane_records.h"
 #include "project/note_address.h"

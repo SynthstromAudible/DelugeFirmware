@@ -10,7 +10,6 @@
 #include "project/param_address.h"
 #include "project/param_edit.h"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <expected>

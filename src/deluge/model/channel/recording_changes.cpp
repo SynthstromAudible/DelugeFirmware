@@ -37,7 +37,6 @@
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
 #include "project/note_address.h"
-#include "project/song.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 

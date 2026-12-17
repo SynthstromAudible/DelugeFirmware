@@ -43,12 +43,10 @@
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "hid/encoder_input.h"
-#include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/debug/log.h"
-#include "io/file.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -77,7 +75,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
-#include "libdeluge/file_io.h"
 #include "libdeluge/signals.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/memory_report.h"
@@ -110,7 +107,6 @@
 #include "storage/storage_manager.h"
 #include "util/misc.h"
 #include "util/notify.h"
-#include <libdeluge/scheduler.h>
 #include <stdlib.h>
 
 #include "gui/ui/shell_guest_services.h"

@@ -8,8 +8,6 @@
 #include "gui/ui/save/document_saver.h"
 #include "gui/ui/save/save_job.h"
 #include "gui/ui/shell_host/card_answers.h"
-#include "hid/display/display.h"
-#include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"

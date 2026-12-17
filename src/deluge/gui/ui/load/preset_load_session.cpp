@@ -10,7 +10,6 @@
 #include "gui/ui/shell_host/output_swaps.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"

@@ -21,7 +21,6 @@
 #include "model/edits/reversible_edit.h"
 #include "plugin/types/param.h"
 #include "project/baseline_address.h"
-#include "project/lane_write_scope.h"
 
 #include "model/baselines.h"
 #include "model/edits/cable_model.h"

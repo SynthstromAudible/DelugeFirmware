@@ -16,7 +16,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action_logger.h"
 #include "ui/gfx/grid/rgb.h"

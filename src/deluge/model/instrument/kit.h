@@ -26,7 +26,6 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/stereo_sample.h"
 #include "midi/device.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
@@ -43,7 +42,6 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
-#include "util/containers.h"
 #include "util/functions.h"
 class InstrumentClip;
 class Drum;

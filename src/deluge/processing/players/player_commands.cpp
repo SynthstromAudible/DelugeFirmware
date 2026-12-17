@@ -16,7 +16,6 @@
  */
 
 #include "processing/players/player_commands.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
 #include "libdeluge/system.h"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/params/param_collection.h"

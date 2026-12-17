@@ -25,7 +25,6 @@
 /// Both functions run on the app loop's task only (a MIDI learn offer reaches the shell from
 /// `PlaybackHandler::midiRoutine`, an app-loop job, and the menu runs on the same loop), so the table takes no lock.
 
-#include "io/midi/midi_device.h" // deluge::midi::Device: `cable_of`'s callers read and write the cable it returns
 #include "midi/device.h"
 #include "midi/device_id.h"
 

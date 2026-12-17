@@ -41,7 +41,6 @@
 
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h" // nodes::firmware_version
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/shortcuts.h"

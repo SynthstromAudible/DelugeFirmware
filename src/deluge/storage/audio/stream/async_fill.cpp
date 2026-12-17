@@ -20,16 +20,9 @@
 #include "deluge_storage_sample_fill.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_resource_manager
 
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
-#include "model/sample/sample.h"
-#include "storage/audio/stream/sample_stream.h"
-#include "storage/audio/stream/stitch.h"
-#include "storage/cluster/cluster.h"
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <span>
 
 #include "deluge_storage_resource.h" // deluge_resource_mark_ready
 

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/sound_target.h"
 #include "io/file.hpp"
 #include "model/sample/pitch_scan.h"

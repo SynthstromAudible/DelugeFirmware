@@ -9,7 +9,6 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
-#include "model/song/song.h"
 #include "plugin/plugin.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"

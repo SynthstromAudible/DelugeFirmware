@@ -18,7 +18,6 @@
 #include "memory/stack_guard.h"
 #include "base/panic.h"
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 #include <cstdint>
 

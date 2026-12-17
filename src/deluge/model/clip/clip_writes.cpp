@@ -20,7 +20,6 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_tree.h"
 
-#include "libdeluge/system.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"

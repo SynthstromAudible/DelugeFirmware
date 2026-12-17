@@ -1,7 +1,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
-#include "util/misc.h"
 #include <string_view>
 
 namespace deluge::l10n {

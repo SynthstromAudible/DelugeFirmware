@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp"
-#include "memory/heaps.h" // deluge::memory heaps (+ opaque DelugeHeap)
 #include <cstdint>
 
 struct DelugeSlab;     // deluge_base_alloc.h — opaque here; full C ABI included in the .cpp

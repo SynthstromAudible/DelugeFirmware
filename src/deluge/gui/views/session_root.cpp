@@ -46,7 +46,6 @@
 #include "playback/playback_handler.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
-#include "util/etl_string.h"
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>

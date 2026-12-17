@@ -21,8 +21,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
-#include "util/c_string.h"
-#include "util/etl_string.h"
 #include <cstdint>
 #include <etl/string.h>
 

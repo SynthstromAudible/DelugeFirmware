@@ -33,7 +33,6 @@
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/working_copy_table.h"
@@ -60,7 +59,6 @@
 #include <expected>
 #include <new>
 #include <optional>
-#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>

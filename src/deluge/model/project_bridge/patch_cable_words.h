@@ -22,12 +22,8 @@
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "model/project_bridge/param_ids.h"
-#include "modulation/patch/patch_cable.h"
 #include "plugin/types/param.h"
-#include "project/param_automation.h"
 #include "synth/modulation/cable.h"
-#include "util/misc.h"
 #include <cstdint>
 
 namespace deluge::bridge {

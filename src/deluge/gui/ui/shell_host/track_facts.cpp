@@ -5,7 +5,6 @@
 #include "gui/ui/shell_host/shell_host.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/row_stack.h"

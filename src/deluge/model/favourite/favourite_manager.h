@@ -21,7 +21,6 @@
 #include "model/favourite/favourites_policy.h"
 #include "storage/byte_channel.h"
 #include "storage/deserializer.h"
-#include "storage/storage_manager.h"
 #include <array>
 #include <atomic>
 #include <cstddef>

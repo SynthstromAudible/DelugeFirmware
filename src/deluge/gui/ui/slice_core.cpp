@@ -23,8 +23,6 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -62,7 +60,6 @@
 #include "util/string.h"
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <iterator>
 #include <optional>
 #include <ranges>

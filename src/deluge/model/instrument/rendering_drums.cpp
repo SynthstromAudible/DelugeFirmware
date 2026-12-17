@@ -16,7 +16,6 @@
  */
 
 #include "model/instrument/rendering_drums.h"
-#include "definitions.h"
 #include "libdeluge/system.h"
 #include "processing/sound/sound_drum.h"
 #include "util/structural_edit_probe.h"

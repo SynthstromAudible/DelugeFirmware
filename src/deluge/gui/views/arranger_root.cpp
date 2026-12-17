@@ -65,7 +65,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "util/pattern_load_open.h"
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>

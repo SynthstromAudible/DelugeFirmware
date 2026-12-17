@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "processing/players/played_set.h"
 #include "processing/players/set_kind.h"
 
 #include <cstdint>

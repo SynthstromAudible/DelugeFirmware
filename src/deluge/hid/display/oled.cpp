@@ -29,15 +29,12 @@
 #include "hid/display/screensaver.h"
 #include "hid/hid_sysex.h"
 #include "io/debug/log.h"
-#include "io/midi/sysex.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/display.h"
 #include "playback/playback_handler.h"
 #include "playback/render_requests.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
-#include "util/c_string.h"
-#include "util/cfunctions.h"
 #include "util/etl_string.h"
 #include <algorithm>
 #include <cstdint>

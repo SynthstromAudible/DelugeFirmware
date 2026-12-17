@@ -55,7 +55,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 
 #include "libdeluge/audio_load.h" // DelugeAudioLoadGeometry, DELUGE_PATH_MAX
 #include "libdeluge/types.h"

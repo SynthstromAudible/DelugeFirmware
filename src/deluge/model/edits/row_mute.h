@@ -6,7 +6,6 @@
 #include "project/note_address.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <expected>
 
 class InstrumentClip;

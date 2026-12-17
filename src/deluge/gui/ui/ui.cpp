@@ -24,7 +24,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
@@ -33,7 +32,6 @@
 #include "libdeluge/control_surface.h"
 #include "midi/device.h"
 #include "model/song/song.h"
-#include "util/misc.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>

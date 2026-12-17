@@ -25,7 +25,6 @@
 /// clip views all read through `waveform_columns`; `WaveformRenderer` draws the answers into a `PadLEDs`-shaped
 /// `RGB[][]`.
 
-#include "definitions_cxx.hpp"
 #include "ui/views/waveform/peaks.h"
 
 #include <cstdint>

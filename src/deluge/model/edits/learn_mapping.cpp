@@ -31,7 +31,6 @@
 #include "modulation/knob_target.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
-#include "processing/sound/sound_drum.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"

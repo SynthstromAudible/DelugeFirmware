@@ -22,7 +22,6 @@
 // kit change), the sections' launch commands, and the table's entries projected onto the engine fields that play them.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"

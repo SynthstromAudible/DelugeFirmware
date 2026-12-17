@@ -22,10 +22,7 @@
 #include "model/drum/expression_combine.h"
 #include "model/song/song.h"
 
-#include "base/panic.h" // FREEZE_WITH_ERROR (unbound-read guard)
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
-#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
@@ -38,9 +35,7 @@
 #include "project/doc_drum.h" // complete DocDrum type — the authoritative store for the drum name
 #include "project/mapping_table.h"
 #include "storage/storage_manager.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
-#include "util/functions.h"
 #include <cstdint>
 #include <string.h>
 #include <string_view>

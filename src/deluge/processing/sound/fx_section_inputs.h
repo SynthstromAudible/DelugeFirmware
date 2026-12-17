@@ -23,8 +23,6 @@
 
 #include "effects/fx_section.h"
 
-#include <cstdint>
-
 class ParamManager;
 class Sound;
 

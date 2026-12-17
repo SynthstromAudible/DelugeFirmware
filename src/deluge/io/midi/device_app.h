@@ -22,7 +22,6 @@
 
 #include "midi/device.h"
 #include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
 #include <cstdint>
 

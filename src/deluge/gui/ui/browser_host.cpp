@@ -48,7 +48,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/instrument/midi_instrument.h"

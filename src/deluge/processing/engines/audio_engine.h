@@ -35,8 +35,6 @@
 #include <clap/plugin.h>
 #include <cstddef>
 #include <cstdint>
-#include <libdeluge/scheduler.h>
-#include <memory>
 
 class Song;
 namespace deluge::dsp {
@@ -58,7 +56,6 @@ struct HopBudget;
 namespace deluge::dsp::fixed::sample_read {
 struct Staging;
 } // namespace deluge::dsp::fixed::sample_read
-#include <string>
 class VoiceVector;
 class Metronome;
 namespace deluge::instruments::classic {

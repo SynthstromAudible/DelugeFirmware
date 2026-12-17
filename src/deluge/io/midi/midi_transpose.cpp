@@ -4,9 +4,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "memory/heaps.h"
-#include "midi_device.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/scale_mode.h"
@@ -18,7 +16,6 @@
 #include "modulation/action/action_type.h"
 #include "music/pitch.h"
 #include "playback/render_requests.h"
-#include "util/notify.h"
 #include <cstdint>
 #include <cstdlib>
 #include <optional>

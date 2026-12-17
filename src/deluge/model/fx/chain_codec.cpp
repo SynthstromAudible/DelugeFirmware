@@ -55,7 +55,6 @@
 #include "synth/modulation/cable.h"
 #include "util/functions.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <optional>

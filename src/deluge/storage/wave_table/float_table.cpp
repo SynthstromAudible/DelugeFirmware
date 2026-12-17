@@ -21,7 +21,6 @@
 #include "dsp/core/sample.h"
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/fft/complex.h"
-#include "dsp/float/fft/twiddles.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/build_transforms.h"
 #include "dsp/float/wavetable/table.h"
@@ -31,7 +30,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

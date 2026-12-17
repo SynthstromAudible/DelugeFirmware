@@ -9,7 +9,6 @@
 #include "model/project_bridge/source_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
-#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"

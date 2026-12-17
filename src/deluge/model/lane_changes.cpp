@@ -2,14 +2,12 @@
 
 #include "arp/params.h"
 #include "base/panic.h"
-#include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "model/clip/clip.h"
 #include "model/lane_change.h"
-#include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/project_bridge/lane_target.h"
+#include "model/timeline_counter.h" // IWYU pragma: keep — it reaches TimelineCounter members through pointers its headers declare opaquely
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
@@ -19,7 +17,6 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
-#include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"

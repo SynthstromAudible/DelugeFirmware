@@ -26,7 +26,6 @@
 #include "midi/protocol/mpe_zones.h"
 #include "storage/storage_manager.h"
 #include <cstdint>
-#include <cstring>
 #include <optional>
 
 using deluge::midi::Device;

@@ -31,7 +31,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"

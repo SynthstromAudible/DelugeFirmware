@@ -21,30 +21,23 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/views/session_root.h"
 
-#include "board_controls.hpp"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/controls/board.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "model/project_bridge/param_ids.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
@@ -59,7 +52,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <variant>
 

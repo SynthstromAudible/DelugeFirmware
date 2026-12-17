@@ -6,7 +6,6 @@
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/baselines.h"
 #include "project/lane_records.h"

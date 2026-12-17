@@ -38,10 +38,7 @@
 #endif
 #include "board_config.h"            // PLACE_SDRAM_BSS
 #include "deluge_storage_resource.h" // deluge_resource_loader_has_lowest
-#include "extern.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -66,7 +63,6 @@
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/notify.h"
-#include "util/try.h"
 
 #include <algorithm>
 #include <cmath>

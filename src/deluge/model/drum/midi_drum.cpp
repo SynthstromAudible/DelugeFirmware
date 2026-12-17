@@ -20,7 +20,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "io/midi/midi_engine.h"
 #include "model/drum/drum.h"
 #include "model/drum/non_audio_drum.h"

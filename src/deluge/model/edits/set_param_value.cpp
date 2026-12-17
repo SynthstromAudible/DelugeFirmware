@@ -26,7 +26,6 @@
 #include "modulation/automation/lane_command.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
-#include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"

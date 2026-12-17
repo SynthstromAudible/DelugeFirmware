@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include <cstdint>
 #include <string>
 
 namespace deluge::storage {

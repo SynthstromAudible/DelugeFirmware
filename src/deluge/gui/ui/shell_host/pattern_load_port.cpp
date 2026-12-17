@@ -5,11 +5,9 @@
 #include "base/error.h"
 #include "gui/ui/shell_host/shell_host.h"
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "storage/byte_channel.h"
 #include "storage/make_folder.h"
 #include "ui/scenes/bind/ports/pattern_load.h"

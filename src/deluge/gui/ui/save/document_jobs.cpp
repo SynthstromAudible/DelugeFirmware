@@ -4,9 +4,8 @@
 #include "definitions_cxx.hpp"
 #include "project/lane_write_scope.h"
 
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"

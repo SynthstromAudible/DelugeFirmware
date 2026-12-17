@@ -11,7 +11,6 @@
 /// outside the current song (being loaded, previewed, built) calls them directly, there being no record to write.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp" // Error
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/setting_group.h"

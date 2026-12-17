@@ -15,7 +15,7 @@
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load/preset_acquirer.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
@@ -26,9 +26,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/edit.h"
@@ -47,7 +45,6 @@
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/notify.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <expected>
 #include <optional>

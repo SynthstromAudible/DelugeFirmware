@@ -28,7 +28,6 @@
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
-#include "effects/settings.h"
 #include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
@@ -42,7 +41,6 @@
 #include "project/fx_chain.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "util/functions.h"
 #include "util/misc.h"
 #include <cstdint>
 #include <optional>

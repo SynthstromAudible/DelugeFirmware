@@ -4,7 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/browser/dx_cartridge_bank.h"
-#include "hid/display/display.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"

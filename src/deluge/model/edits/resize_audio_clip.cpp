@@ -9,7 +9,6 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/set_setting.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
@@ -18,14 +17,12 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "project/clip_address.h"
-#include "project/setting_group.h"
 #include "project/topology/ids.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
-#include <string>
 
 namespace deluge::edits {
 

@@ -26,7 +26,6 @@
 #include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -71,7 +70,6 @@
 #include <atomic>
 #include <cstdint>
 #include <initializer_list>
-#include <new>
 #include <optional>
 
 using namespace deluge;

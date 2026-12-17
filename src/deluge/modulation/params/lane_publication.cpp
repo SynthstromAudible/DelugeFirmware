@@ -20,17 +20,15 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
-#include "modulation/params/arp_param_set.h"
+#include "modulation/params/arp_param_set.h" // IWYU pragma: keep — host-app: cannot initialize a variable of type 'const ParamCollection *' with an rvalue of type 'ArpParamSet …
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/structure_follow.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/address_index.h"
-#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <optional>
-#include <variant>
 #include <vector>
 
 #include "libdeluge/system.h"

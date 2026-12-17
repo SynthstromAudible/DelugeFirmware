@@ -15,10 +15,8 @@
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/mod_matrix.h"
@@ -41,7 +39,6 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/shift_lane.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"

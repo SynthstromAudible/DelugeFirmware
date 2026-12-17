@@ -16,7 +16,6 @@
  */
 
 #include "base/panic.h"
-#include "definitions_cxx.hpp"
 
 #include "dsp/fixed/dx7/tables.h"
 #include "memory/fast_allocator.h"

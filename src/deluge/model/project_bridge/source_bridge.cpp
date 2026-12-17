@@ -25,7 +25,6 @@
 #include "instruments/classic/source_constants.h"
 #include "libdeluge/system.h"
 #include "model/sample/sample_holder_for_voice.h"
-#include "processing/dx7/dx_patch.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"

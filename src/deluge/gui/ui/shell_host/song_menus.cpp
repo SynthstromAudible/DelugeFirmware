@@ -14,7 +14,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 

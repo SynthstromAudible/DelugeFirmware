@@ -14,13 +14,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
-#include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/sample/sample.h"
@@ -40,8 +38,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <ranges>
-#include <span>
 #include <vector>
 
 namespace deluge::gui::shell_host {

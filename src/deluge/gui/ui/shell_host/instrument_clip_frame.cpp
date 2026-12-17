@@ -4,10 +4,8 @@
 
 #include "gui/ui/shell_host/clip_frames.h"
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"

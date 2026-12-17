@@ -46,7 +46,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/randomize_drums.h"
@@ -76,7 +75,6 @@
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

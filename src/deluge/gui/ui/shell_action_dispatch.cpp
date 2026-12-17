@@ -24,7 +24,6 @@
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI
@@ -34,15 +33,11 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // Screensaver::settingsChanged, for reapplyLiveSettingsAfterReset
-#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
-#include "model/clip/audio_clip.h"
-#include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h" // getCurrentOutputType
 #include "processing/stem_export/stem_export.h"

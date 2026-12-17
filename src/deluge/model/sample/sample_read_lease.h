@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
 #include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"

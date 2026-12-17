@@ -22,7 +22,6 @@
 #include "util/algorithm/quick_sorter.h"
 #include "base/panic.h"
 #include "definitions.h"
-#include "hid/display/display.h"
 #include <cstdint>
 #include <string.h>
 

@@ -48,7 +48,6 @@
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
 #include "project/slot_writer.h"
-#include "serialization/value.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "synth/engines/engine_table.h"
@@ -62,14 +61,12 @@
 #include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_host.h"
 #include "util/containers.h"
-#include "util/misc.h"
 #include <array>
 #include <atomic>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <span>
 
 struct CableGroup;

@@ -29,7 +29,6 @@
 /// what the render wrote is copied into the model.
 
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "modulation/automation/lane_command.h"
 #include "modulation/automation/working_copies.h"
 #include "project/param_node.h"

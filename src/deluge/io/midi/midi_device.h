@@ -19,15 +19,10 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/device_app.h" // IWYU pragma: export — the legacy tree's name for io/midi/device_app.h
-#include "midi/device.h"
-#include "midi/message.h"
 #include "midi/protocol/expression_config.h"
 #include "midi/protocol/expression_input.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
-#include "model/model_stack.h"
-#include "util/c_string.h"
-#include <array>
 #include <cstdint>
 #include <optional>
 

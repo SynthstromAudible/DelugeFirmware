@@ -33,7 +33,6 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>

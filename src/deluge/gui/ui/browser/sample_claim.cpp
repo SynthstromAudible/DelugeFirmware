@@ -22,10 +22,9 @@
 #include "gui/ui/shell_host/shell_host.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/sound_target.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
@@ -50,7 +49,6 @@
 #include "project/setting_group.h"
 #include "runtime/app_loop.h"
 #include "storage/audio/async_sample_load.h"
-#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/latest_sample_load.h"

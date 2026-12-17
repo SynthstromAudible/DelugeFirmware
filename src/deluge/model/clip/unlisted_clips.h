@@ -20,7 +20,6 @@
 #include "project/topology/ids.h"
 
 #include <cstddef>
-#include <utility>
 #include <vector>
 
 class Clip;

@@ -3,7 +3,6 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "project/note_address.h"
 #include "project/note_params.h"
 
 #include <cstddef>

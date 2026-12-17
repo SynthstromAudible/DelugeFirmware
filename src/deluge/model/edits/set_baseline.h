@@ -24,7 +24,6 @@
 /// BaselineLanes' shift), so undo moves every value by what the edit did.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/baseline_address.h"

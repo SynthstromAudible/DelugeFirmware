@@ -29,7 +29,6 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 
-#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>

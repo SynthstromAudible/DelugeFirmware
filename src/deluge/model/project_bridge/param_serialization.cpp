@@ -48,7 +48,6 @@
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
 #include "synth/types/synth_mode.h"
-#include "util/c_string.h"  // intToHex
 #include "util/functions.h" // sourceToString
 #include <algorithm>
 #include <cstddef>

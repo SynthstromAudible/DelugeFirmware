@@ -48,7 +48,6 @@
 #include "modulation/params/param.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param_naming.h"
-#include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"

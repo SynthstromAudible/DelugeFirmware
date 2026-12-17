@@ -42,7 +42,6 @@
 #include "project/track_kind.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
 
 #include <cstdint>
 #include <cstring>

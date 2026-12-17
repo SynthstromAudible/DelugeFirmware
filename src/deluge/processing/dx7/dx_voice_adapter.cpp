@@ -17,7 +17,6 @@
 #include "processing/dx7/dx_voice_adapter.h"
 #include "board_config.h" // CACHE_LINE_SIZE
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/graph.h"
 #include "dsp/fixed/dx7/lfo.h"
 #include "dsp/fixed/noise/cong.h"

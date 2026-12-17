@@ -17,7 +17,6 @@
 
 #include "io/midi/device_registry.h"
 
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "midi/device.h"
 #include "midi/device_id.h"

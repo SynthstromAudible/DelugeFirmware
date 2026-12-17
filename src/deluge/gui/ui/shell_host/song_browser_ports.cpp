@@ -6,14 +6,12 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_host/shell_host.h"
 
-#include "board_config.h" // PLACE_SDRAM_BSS
-#include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "board_config.h"     // PLACE_SDRAM_BSS
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load/song_loader.h"
 #include "gui/ui/save/save_job.h"
 #include "gui/ui/save/song_saver.h"
 #include "gui/ui/shell_host/card_answers.h"
-#include "hid/display/display.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"

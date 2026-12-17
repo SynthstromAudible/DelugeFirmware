@@ -18,7 +18,6 @@
 #include "model/fx/chain_inputs.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/chain_core.h"
 #include "effects/delay.h"
@@ -43,11 +42,9 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/render_scratch.h"
-#include "util/functions.h"
 
 #include <cstdint>
 #include <limits>

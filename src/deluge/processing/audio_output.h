@@ -26,9 +26,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 #include "synth/modulation/envelope.h"
-#include "util/container/enum_to_string_map.hpp"
 #include "util/misc.h"
-#include "util/notify.h"
 #include <algorithm>
 #include <cstdint>
 #include <optional>

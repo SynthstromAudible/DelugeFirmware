@@ -24,7 +24,6 @@
 #include <concepts>
 #include <cstdint>
 #include <functional>
-#include <utility>
 
 namespace deluge::model {
 

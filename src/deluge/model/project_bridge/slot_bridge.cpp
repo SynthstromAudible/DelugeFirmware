@@ -21,7 +21,6 @@
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/system.h"
 #include "model/edits/edit.h"
-#include "model/edits/set_dx_patch.h"
 #include "model/edits/set_source_ranges.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
@@ -46,11 +45,9 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/slot_writer.h"
-#include "project/structure_codec.h"
 #include "serialization/firmware_version.h"
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
-#include "storage/value_serializer.h"
 
 #include <algorithm>
 #include <cstddef>

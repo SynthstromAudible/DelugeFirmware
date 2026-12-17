@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
-#include <span>
 
 namespace params = deluge::modulation::params;
 using deluge::synth::NoteSetup;

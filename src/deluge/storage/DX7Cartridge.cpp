@@ -25,11 +25,9 @@
 #include <algorithm>
 #include <array>
 #include <climits>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <ranges>
 #include <span>
 
 std::byte sysexChecksum(std::span<std::byte> sysex) {

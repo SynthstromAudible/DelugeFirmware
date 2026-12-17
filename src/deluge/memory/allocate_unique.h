@@ -1,6 +1,5 @@
 #pragma once
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "util/exceptions.h"
 #include <cstddef>
 #include <expected>

@@ -30,7 +30,6 @@
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
-#include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound.h"

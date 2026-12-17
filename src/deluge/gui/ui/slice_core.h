@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/sound_target.h"
 #include "storage/audio/latest_sample_load.h"
 

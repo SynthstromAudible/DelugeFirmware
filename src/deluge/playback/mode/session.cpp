@@ -63,8 +63,6 @@
 #include <utility>
 // #include <algorithm>
 #include "gui/ui/load/song_loader.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"
@@ -74,7 +72,6 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "util/containers.h"
-#include "util/notify.h"
 
 Session session{};
 

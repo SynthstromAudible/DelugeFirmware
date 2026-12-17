@@ -4,7 +4,6 @@
 ///        recording.
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 
 class InstrumentClip;
 class NoteRow;

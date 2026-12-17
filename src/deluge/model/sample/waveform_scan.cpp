@@ -17,7 +17,6 @@
 
 #include "model/sample/waveform_scan.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread mode, once a render or an idle tick
-#include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
 #include "libdeluge/scheduler.h"

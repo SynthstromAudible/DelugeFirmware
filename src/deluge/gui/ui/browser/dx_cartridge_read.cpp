@@ -18,10 +18,8 @@
 
 #include "gui/ui/browser/dx_cartridge_read.h"
 #include "board_config.h"
-#include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/browser/dx_cartridge_bank.h"
-#include "hid/display/display.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"

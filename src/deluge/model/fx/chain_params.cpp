@@ -26,7 +26,6 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "project/param_automation.h"
-#include "project/param_layers.h"
 
 #include <algorithm>
 #include <cstdint>

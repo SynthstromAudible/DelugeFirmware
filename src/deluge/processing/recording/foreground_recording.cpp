@@ -20,7 +20,6 @@
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/sample/sample_recorder.h"
 #include "playback/playback_handler.h"

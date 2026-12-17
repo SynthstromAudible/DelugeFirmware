@@ -18,7 +18,6 @@
 #pragma once
 
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "processing/players/binding.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"

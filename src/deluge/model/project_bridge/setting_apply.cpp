@@ -29,15 +29,12 @@
 #include "effects/settings.h"
 #include "effects/words.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/dx7_init_voice.h"
-#include "instruments/classic/settings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/sync.h"
@@ -51,7 +48,6 @@
 #include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "util/comparison.h"
-#include "util/notify.h"
 #include <cstdint>
 #include <optional>
 #include <string>

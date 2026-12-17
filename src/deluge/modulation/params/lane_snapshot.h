@@ -17,7 +17,6 @@
 #pragma once
 
 #include "definitions.h"
-#include "definitions_cxx.hpp"
 #include "modulation/params/cable_structure.h"
 #include "project/lane_view.h"
 #include "project/node_state.h"

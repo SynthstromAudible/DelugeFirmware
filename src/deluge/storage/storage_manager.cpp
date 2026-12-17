@@ -19,11 +19,9 @@
 #include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "libdeluge/block_device.h"
-#include "libdeluge/control_surface.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
@@ -32,7 +30,6 @@
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
 #include "model/edits/setting_edit.h"
-#include "model/favourite/favourite_manager.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
@@ -40,7 +37,6 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
-#include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -50,7 +46,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
 #include "storage/tree_document.h"
-#include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/exceptions.h"
 #include "util/notify.h"
@@ -58,7 +53,6 @@
 #include "etl/string.h"
 #include "serialization/release_version.h"
 #include "util/functions.h"
-#include "util/try.h"
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -66,11 +60,7 @@
 #include <string.h>
 #include <utility>
 
-#include "libdeluge/display.h"
-
-extern "C" {
-#include <libdeluge/scheduler.h>
-}
+extern "C" {}
 
 FirmwareVersion song_firmware_version = current_firmware_version();
 PLACE_SDRAM_BSS XMLSerializer smSerializer;

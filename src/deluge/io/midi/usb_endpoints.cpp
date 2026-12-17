@@ -31,7 +31,6 @@
 #include "midi/protocol/expression_config.h"
 #include "midi/protocol/group_protocol.h"
 #include "midi/protocol/mpe_zones.h"
-#include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "util/notify.h"
 #include <algorithm>

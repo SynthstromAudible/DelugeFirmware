@@ -40,7 +40,6 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "ui/gfx/grid/rgb.h"
-#include <atomic>
 #include <string>
 
 struct DetachedRow;
