@@ -32,7 +32,7 @@
 #include "ui/widgets/oled/frame.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::gui::ui::GuestSurfaceSet;

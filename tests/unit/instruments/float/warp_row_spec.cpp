@@ -35,7 +35,7 @@
 #include "synth/pool/voice_pool.h"
 #include "synth/pool/warp_voice.h"
 
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
+#include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
 namespace {

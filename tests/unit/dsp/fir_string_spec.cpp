@@ -34,7 +34,7 @@
 #include <span>
 #include <vector>
 
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 

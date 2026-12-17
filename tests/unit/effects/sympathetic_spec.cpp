@@ -42,7 +42,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_least'
+#include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
 namespace {

@@ -110,7 +110,7 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 

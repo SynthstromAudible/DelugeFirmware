@@ -20,4 +20,4 @@ Diagnostics:
   MissingIncludes: Strict
   Includes:
     AnalyzeAngledIncludes: true
-    IgnoreHeader: ["simde/.*", "/compare", "cppspec-src/include/.*", "support/printers/.*", "argon(/.*)?\\.hpp"]
+    IgnoreHeader: ["simde/.*", "/compare", "cppspec-src/include/.*", "support/printers/.*", "support/matchers/.*", "argon(/.*)?\\.hpp"]

@@ -12,7 +12,7 @@
 
 #include "cppspec.hpp"
 #include "support/golden.h"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_equal_bytes'
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 using deluge::hid::display::Icon;

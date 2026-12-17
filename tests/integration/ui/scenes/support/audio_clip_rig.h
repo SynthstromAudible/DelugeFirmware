@@ -93,7 +93,7 @@
 
 #include "cppspec.hpp"
 
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
+#include "support/matchers/value_matchers.h"
 #include "unit/ui/gfx/support/golden.h" // IWYU pragma: keep — its templates call it with dependent arguments, which resolve only where they are instantiated
 
 /// @brief `PlaybackHandler`'s "the swung-tick answer is zero" latch

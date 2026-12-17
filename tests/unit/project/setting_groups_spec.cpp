@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host: use of undeclared identifier 'to_be_at_most'
+#include "support/matchers/value_matchers.h"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

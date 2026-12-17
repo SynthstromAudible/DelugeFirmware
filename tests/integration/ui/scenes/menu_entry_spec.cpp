@@ -173,7 +173,7 @@
 #include <utility>
 
 #include "cppspec.hpp"
-#include "support/matchers/value_matchers.h" // IWYU pragma: keep — host-app: use of undeclared identifier 'to_be_at_least'
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
 /// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads
