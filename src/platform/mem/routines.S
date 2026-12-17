@@ -2,6 +2,9 @@
 @ and copies in NEON blocks. Each also takes the run-time ABI's names (__aeabi_memcpy, __aeabi_memset, __aeabi_memclr
 @ and their 4- and 8-byte-aligned forms), which clang and rustc call, so every copy and fill the compilers emit lands
 @ here rather than in the C library or Rust's compiler_builtins (whose definitions are weak and give way).
+@ For Normal memory only, with SCTLR.A clear: memcpy loads unaligned words when the two pointers disagree in alignment,
+@ which faults on Device or Strongly-ordered memory (the flash window's uncached mirror) whatever the app is built
+@ with.
 @ ---------------------------------------------------------------------------
 @ Taken from https://github.com/ARM-software/optimized-routines/blob/master/string/arm/memset.S
 /*
