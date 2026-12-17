@@ -1505,6 +1505,13 @@ For a detailed description of this feature, please refer to the feature document
   - You can also manually unlink the song file / preset file from the `MIDI Device Definition File` by searching for `definitionFile`. You should see `name="***"` right under it. Do not delete the name line from the preset. Instead replace the name with `name=""`
   - You can also use the `MIDI > Device Definition` menu as another way to link / load a `MIDI Device Definition File`. When clicking on the `File Linked (LINK)` setting, it will prompt you to select a `MIDI Device Definition File` to load. After successfully loading the file, the file name will be displayed (on OLED only) below the `File Linked` setting.
 
+### 4.7.3 - Add Additional Output Channels to MIDI Tracks
+
+- <Badge text="c1.3" variant="tip" /> Added ability to output on additional MIDI
+  channels beyond the main one. Configurable in the MIDI clip's Select menu,
+  under "Additional Channel." Notes, Pitch bend, and Modwheel are sent, but not
+  CCs.
+
 ## 4.8 - Instrument Clip View - CV Clip Features
 
 ### 4.8.1 - Expression
