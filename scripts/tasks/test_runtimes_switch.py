@@ -45,8 +45,8 @@ class ConfiguredRuntimes(unittest.TestCase):
         write_cache(self.build, "CMAKE_CXX_COMPILER:FILEPATH=/x/clang++")
         self.assertEqual(util.configured_runtimes(self.build), "gnu")
 
-    def test_no_tree_is_gnu(self):
-        self.assertEqual(util.configured_runtimes(self.build), "gnu")
+    def test_no_tree_is_the_default_llvm(self):
+        self.assertEqual(util.configured_runtimes(self.build), "llvm")
 
 
 class EnvironmentAgrees(unittest.TestCase):

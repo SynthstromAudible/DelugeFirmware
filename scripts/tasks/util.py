@@ -140,14 +140,16 @@ def get_git_root() -> Path:
 
 
 def configured_runtimes(build_dir: Path) -> str:
-    """The device runtimes (DELUGE_RUNTIMES) the C++ tree at @p build_dir was configured with; "gnu" for a tree
-    configured before the setting existed, or no tree yet."""
+    """The device runtimes (DELUGE_RUNTIMES) the C++ tree at @p build_dir was configured with: "gnu" for a tree
+    configured before the setting existed (its objects were compiled against GCC's headers), "llvm", the default, for
+    no tree yet."""
     cache = Path(build_dir) / "CMakeCache.txt"
     if cache.is_file():
         for line in cache.read_text().splitlines():
             if line.startswith("DELUGE_RUNTIMES:"):
                 return line.split("=", 1)[-1].strip()
-    return "gnu"
+        return "gnu"
+    return "llvm"
 
 
 # from https://stackoverflow.com/a/34482761

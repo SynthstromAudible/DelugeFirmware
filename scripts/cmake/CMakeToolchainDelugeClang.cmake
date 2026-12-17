@@ -38,7 +38,7 @@ set(DELUGE_ATFE_BIN ${DELUGE_TOOLCHAIN_DIR}/atfe/bin)
 # The device's C and C++ runtimes (cmake/deluge_runtimes.cmake). try_compile re-reads this file with only the
 # variables CMAKE_TRY_COMPILE_PLATFORM_VARIABLES names, so the setting is passed on there too.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/deluge_runtimes.cmake)
-set(DELUGE_RUNTIMES gnu CACHE STRING "The device's C and C++ runtimes: gnu (GCC's newlib, libgcc, libstdc++) or llvm (picolibc, libc++)")
+set(DELUGE_RUNTIMES llvm CACHE STRING "The device's C and C++ runtimes: gnu (GCC's newlib, libgcc, libstdc++) or llvm (picolibc, libc++)")
 set_property(CACHE DELUGE_RUNTIMES PROPERTY STRINGS ${DELUGE_RUNTIMES_CHOICES})
 deluge_check_runtimes("${DELUGE_RUNTIMES}")
 list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES DELUGE_RUNTIMES)

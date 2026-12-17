@@ -17,12 +17,12 @@ If you'd like to use our suggested config, just copy the folder from IDE_configs
 
 The device links one of two sets of C and C++ runtimes, picked when the tree is configured:
 
-- `gnu` (the default): newlib, libgcc and libstdc++, from the toolchain's `arm-none-eabi-gcc/`.
-- `llvm`: picolibc, compiler-rt, libunwind, libc++abi and libc++. The toolchain pack builds them for the firmware's
-  exact target flags into `llvm-runtimes/`.
+- `llvm` (the default): picolibc, compiler-rt, libunwind, libc++abi and libc++. The toolchain pack builds them for the
+  firmware's exact target flags into `llvm-runtimes/`.
+- `gnu`: newlib, libgcc and libstdc++, from the toolchain's `arm-none-eabi-gcc/`.
 
 ```shell
-./dbt configure -f --runtimes llvm
+./dbt configure -f --runtimes gnu
 ./dbt build release
 ```
 

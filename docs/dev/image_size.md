@@ -4,9 +4,9 @@ Where the device image's on-chip SRAM goes, and the levers that shrink it, each 
 image (code, read-only data, initialised data and `.bss`) lives in the RZ/A1L's 2.875 MB of on-chip SRAM, and whatever
 it leaves over becomes the internal heap. Measured on 2026-10-11 at `10e2f7133`. Every figure in
 [Measured levers](#measured-levers) comes from a full `dbt build RelWithDebInfo`. Figures marked *estimate* do not.
-Every figure here is for the `gnu` runtimes: newlib, libgcc and libstdc++. With the `llvm` runtimes (picolibc and
-libc++), the SRAM heap measured 128,352 B against `gnu`'s 227,568 B at the same commit. Most of the difference is libc++
-header code compiled at the app's flags: `std::sort`'s introsort instantiations (+64.5 KB) and other `std`
+Every figure here is for the `gnu` runtimes: newlib, libgcc and libstdc++. With the default `llvm` runtimes (picolibc
+and libc++), the SRAM heap measured 128,352 B against `gnu`'s 227,568 B at the same commit. Most of the difference is
+libc++ header code compiled at the app's flags: `std::sort`'s introsort instantiations (+64.5 KB) and other `std`
 templates (+57.8 KB), against −18.2 KB of exception handling and RTTI and −5.9 KB of C library.
 
 ## Measuring
