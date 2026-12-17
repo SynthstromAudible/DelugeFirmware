@@ -105,6 +105,17 @@ public:
 	bool switchToArrangementAtLaunchEvent;
 
 private:
+	// Predictions of what the next normal (non-fill) launch event will do, mirroring considerLaunchEvent() and
+	// doLaunch(). Keep them in step with those. No allocation: they're called from willClipContinuePlayingAtEnd() on
+	// the sequencer/audio path.
+	ArmState armStateAtLaunch(Clip const* clip, bool rearmAllToStop) const;
+	bool clipWillTakeOutputAtLaunch(Clip* clip, ArmState armState) const;
+	bool clipWillBeSoloingAfterLaunch(Clip* clip, ArmState armState) const;
+	bool clipKeepsPlaybackGoing(Clip* clip, ArmState armState, bool loopSongSelfWrap) const;
+	bool willAnyClipBeSoloingAfterLaunch(bool rearmAllToStop) const;
+	bool willAnyClipKeepPlaybackGoing(bool rearmAllToStop, bool loopSongSelfWrap) const;
+	bool willClipBeActiveAfterLaunch(Clip* clip) const;
+
 	bool giveClipOpportunityToBeginLinearRecording(Clip* clip, int32_t clipIndex, int32_t buttonPressLatency);
 	void armClipToStopAction(Clip* clip);
 	void cancelArmingForClip(Clip* clip, int32_t* clipIndex);

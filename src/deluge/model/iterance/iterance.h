@@ -43,6 +43,9 @@ struct Iterance {
 		return other.divisor == divisor && other.iteranceStep == iteranceStep;
 	}
 
+	/// Whether passesCheck() reads its ending argument - only LAST does
+	[[nodiscard]] bool needsEnding() const { return divisor == 0 && iteranceStep != 1; }
+
 	[[nodiscard]] bool passesCheck(int32_t repeatCount, bool ending) const {
 		// these aren't valid divisors so overloaded to be first/last instead
 		if (divisor == 0) {
