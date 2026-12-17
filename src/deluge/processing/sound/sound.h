@@ -284,6 +284,12 @@ public:
 	// TOO_MANY_PATCH_CABLES without the cable slots its routes need, and INSUFFICIENT_RAM without the memory.
 	Error templateFits(deluge::SoundTemplate soundTemplate, ModelStackWithThreeMainThings const* modelStack,
 	                   PatchingReservation& reservation) const;
+	/// What a sound gets on switching into SynthMode::PHYSICAL that lives in its params and cables rather than in the
+	/// sound (setSynthMode() does the rest): velocity patched to each exciter's hardness, and to its brightness if it
+	/// has one, and the exciters' position off. The cables all or none: none without the slots for them, in this clip
+	/// or, with Track Link, in any clip sharing the sound, or without the memory to rebuild the patching. Returns why
+	/// none went in (TOO_MANY_PATCH_CABLES, INSUFFICIENT_RAM), for the caller to show, or NONE
+	[[nodiscard]] Error setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack);
 
 	virtual bool isDrum() { return false; }
 	void setupAsSample(ParamManagerForTimeline* paramManager);
@@ -432,6 +438,10 @@ private:
 
 	bool renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack);
 	void setupDefaultExpressionPatching(ParamManager* paramManager);
+	/// A cable from @p source to @p p at @p userAmount (0 to 50), unless there's one already. False if there wasn't
+	/// the slot for it
+	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
+	                       int32_t userAmount);
 	void pushSwitchActionOnEncoderForParam(int32_t p, bool on, ModelStackWithThreeMainThings* modelStack);
 	ModelStackWithAutoParam* getParamFromModEncoderDeeper(int32_t whichModEncoder,
 	                                                      ModelStackWithThreeMainThings* modelStack,

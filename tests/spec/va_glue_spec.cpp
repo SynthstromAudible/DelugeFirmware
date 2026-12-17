@@ -301,6 +301,18 @@ describe va_glue(
 			        expect(modulatorControlApplies(SynthMode::RINGMOD, t, WarperControl::RATIO)).to_be_false();
 		        }
 	        });
+
+	    it(
+	        "saves and loads every warp type by its word, and a word it doesn't know as FM", _ {
+		        for (const AnalogWarpType type :
+		             {AnalogWarpType::OFF, AnalogWarpType::FM, AnalogWarpType::SYNC, AnalogWarpType::RING,
+		              AnalogWarpType::STRING, AnalogWarpType::BAR, AnalogWarpType::BELL, AnalogWarpType::DRUM}) {
+			        expect(stringToWarpType(warpTypeToString(type)) == type).to_be_true();
+		        }
+		        // "modal" was a draft's: draft files aren't kept working
+		        expect(stringToWarpType("modal") == AnalogWarpType::FM).to_be_true();
+		        expect(stringToWarpType("") == AnalogWarpType::FM).to_be_true();
+	        });
     });
 
 CPPSPEC_SPEC(va_glue)

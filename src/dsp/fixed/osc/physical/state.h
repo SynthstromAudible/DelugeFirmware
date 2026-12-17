@@ -39,8 +39,41 @@ inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 inline constexpr size_t kMinStringPeriod = 5;
 /// From this period up, eight at once (string.h): 4.9 kHz and below
 inline constexpr size_t kMinWideStringPeriod = 9;
+/// A string struck or plucked along its length (string.h's comb_excitation()) keeps its excitation's last samples in
+/// its own line, this far ahead of where the string writes: in the stretch the string has finished with and won't
+/// write again until it gets there. Three things bound it, with a block's 128 samples (and 3 more, a vector's) written
+/// ahead at once and the taps reaching a period and 3 back:
+/// - the string mustn't write over a sample before it's read, kCombMaxDelay later: the string writes up to 7 past
+///   where it's at, so the delay is at most kCombOffset − 8;
+/// - the samples kept mustn't land where the taps are still to read: kCombOffset + period + 134 < 2048, so the comb
+///   is left off past kCombMaxPeriod (below about 35 Hz);
+/// - the middle of the string, a delay of half a period, wants 0.5 · period ≤ kCombMaxDelay: every position for
+///   periods up to 1264, the nearer the middle the more it's held back between there and kCombMaxPeriod.
+///
+/// Once the comb's left off, what it kept stays in the line until the string writes over it: up to kCombOffset + 2
+/// past where the string had got to at the end of the comb's last block (whose n samples it keeps four at a time). e
+/// samples later the taps' furthest read, a whole period + 2 back, is a lap behind that only while the whole period
+/// is under kCombClearPeriod + e, so it's held there till then (ResonatorState::since_comb): a note bent or glided
+/// below 31.4 Hz just after a strike or pluck along its string gets there up to 637 samples (14 ms) late
+inline constexpr uint32_t kCombOffset = 640;
+inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
+inline constexpr uint32_t kCombMaxPeriod = 1272;
+inline constexpr uint32_t kCombClearPeriod = kStringLength - kCombOffset - 4;
+static_assert(kCombOffset + kCombMaxPeriod + 134 < kStringLength);
+static_assert(kCombMaxPeriod < kCombClearPeriod); // so the comb's own periods are never held
+static_assert(kCombMaxDelay % 4 == 0);            // cleared four at a time
+
 /// Modes in a modal resonator: two vectors of four
 inline constexpr size_t kNumModes = 8;
+
+/// The warper type pad
+enum class Resonator : uint8_t {
+	OFF,    ///< The exciter heard as it is
+	STRING, ///< A comb filter (string.h)
+	BAR,    ///< Eight modes (modal.h): a free bar's to a marimba's
+	BELL,   ///< Eight modes: a church bell's to a glass's
+	DRUM,   ///< Eight modes: an ideal membrane's to a timpani's
+};
 
 /// What an exciter keeps between blocks
 struct ExciterState {
@@ -70,6 +103,17 @@ struct ResonatorState {
 	/// Its level fell far enough below how loud it was struck, with nothing coming in: it's skipped until it's
 	/// excited again
 	bool quiet;
+	/// A string's comb (string.h's comb_excitation()) has kept every sample of its excitation since it last cleared
+	/// what came before. Unset whenever a block goes by without the comb, so the next one starts from silence
+	bool comb_primed;
+	/// Samples the comb still has to run for after its excitation's over: its copy of the excitation comes in that
+	/// long after it
+	uint32_t comb_left;
+	/// What the comb scales what it lets through by, for its run (part.cpp's comb_makeup())
+	float comb_scale;
+	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
+	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
+	uint32_t since_comb;
 };
 
 /// A source: an exciter and the resonator it drives
@@ -84,6 +128,7 @@ struct SourceState {
 			state.exciter.noise[lane] = ((seed + lane) * 0x9E3779B9u) | 1u; // odd, for the full period
 		}
 		state.resonator.quiet = true;
+		state.resonator.since_comb = kStringLength; // a new line's silent: nothing kept to keep off
 		return state;
 	}
 
@@ -92,6 +137,8 @@ struct SourceState {
 		exciter.position = 0;
 		resonator.quiet = false;
 		resonator.struck = 0.f;
+		resonator.comb_primed = false;
+		resonator.comb_left = 0;
 	}
 };
 

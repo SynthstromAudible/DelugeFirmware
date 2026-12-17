@@ -37,20 +37,14 @@ using analog::BlockParams;
 using analog::kMaxBlock;
 using analog::Output;
 
-/// The warper type pad
-enum class Resonator : uint8_t {
-	OFF,    ///< The exciter heard as it is
-	STRING, ///< A comb filter (string.h)
-	MODAL,  ///< Eight modes (modal.h)
-};
-
 /// A source for a block. No defaults: fill in every field
 struct SourceSetup {
 	Exciter exciter;
 	Resonator resonator;
 	/// The note's phase increment, UQ32, below 2^31. An exciter times itself by it, a resonator tunes to it
 	uint32_t increment;
-	/// The exciter's timbre and colour, −1 to 1 (its shape isn't used)
+	/// The exciter's timbre and colour, −1 to 1, and its shape, 0 to 1: where it strikes or plucks its resonator (0
+	/// off, 1 the middle)
 	BlockParams exciter_params;
 	/// The resonator's timbre (its pitch as a ratio of the note's), colour (damping, 0 to 1) and shape (tone or
 	/// structure, 0 to 1)

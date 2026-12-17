@@ -90,7 +90,9 @@ constexpr std::array<WarpType, 2> warpTypesFor(AnalogWarpType type) {
 		return {WarpType::SYNC, WarpType::SYNC};
 	case AnalogWarpType::OFF:
 	case AnalogWarpType::STRING: // the physical mode's
-	case AnalogWarpType::MODAL:
+	case AnalogWarpType::BAR:
+	case AnalogWarpType::BELL:
+	case AnalogWarpType::DRUM:
 		break;
 	}
 	return {WarpType::OFF, WarpType::OFF};

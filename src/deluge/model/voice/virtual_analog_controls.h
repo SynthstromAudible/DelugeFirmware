@@ -34,12 +34,15 @@ enum class AnalogWarpType : uint8_t {
 	SYNC,   ///< Restarts its target's phase every cycle
 	RING,   ///< Multiplies its target's output, while its level is up
 	STRING, ///< Physical: a string its exciter plucks or strikes or bows
-	MODAL,  ///< Physical: a bar or bell's modes
+	BAR,    ///< Physical: a bar's modes, free to a marimba's
+	BELL,   ///< Physical: a bell's modes, a church bell's to a glass's
+	DRUM,   ///< Physical: a drum's modes, a membrane's to a timpani's
 };
 /// The complex mode's warp types, in its menu's order: the enum's first four
 inline constexpr int32_t kNumAnalogWarpTypes = 4;
 /// The physical mode's, in its menu's order
-inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::MODAL};
+inline constexpr std::array kPhysicalWarpTypes{AnalogWarpType::OFF, AnalogWarpType::STRING, AnalogWarpType::BAR,
+                                               AnalogWarpType::BELL, AnalogWarpType::DRUM};
 
 /// A modulator's controls, as a virtual analog warper's: what its menus, its shortcut pads and its cables are for
 enum class WarperControl : uint8_t {
@@ -93,8 +96,12 @@ constexpr char const* warpTypeToString(AnalogWarpType type) {
 		return "ring";
 	case AnalogWarpType::STRING:
 		return "string";
-	case AnalogWarpType::MODAL:
-		return "modal";
+	case AnalogWarpType::BAR:
+		return "bar";
+	case AnalogWarpType::BELL:
+		return "bell";
+	case AnalogWarpType::DRUM:
+		return "drum";
 	}
 	return "fm";
 }
@@ -112,8 +119,14 @@ inline AnalogWarpType stringToWarpType(char const* string) {
 	if (!strcmp(string, "string")) {
 		return AnalogWarpType::STRING;
 	}
-	if (!strcmp(string, "modal")) {
-		return AnalogWarpType::MODAL;
+	if (!strcmp(string, "bar")) {
+		return AnalogWarpType::BAR;
+	}
+	if (!strcmp(string, "bell")) {
+		return AnalogWarpType::BELL;
+	}
+	if (!strcmp(string, "drum")) {
+		return AnalogWarpType::DRUM;
 	}
 	return AnalogWarpType::FM;
 }

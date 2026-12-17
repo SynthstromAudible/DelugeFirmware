@@ -28,7 +28,7 @@ stereo_spread = Menu(
 )
 
 menu = Submenu(
-    "HorizontalMenu",
+    "submenu::Unison",
     "unisonMenu",
     ["{name}", "%%CHILDREN%%", "HorizontalMenu::Layout::FIXED"],
     "oscillator/unison/index.md",

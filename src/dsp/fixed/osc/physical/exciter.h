@@ -43,6 +43,9 @@ struct ExciterCoeffs {
 	uint32_t threshold; ///< Noise: a sample is let through when its random number's magnitude, Q31, is this or more
 	float pole;         ///< The colour lowpass's pole (0 lets everything through)
 	float level;        ///< The type's own level, so they come out about as loud as each other
+	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe): how much of
+	/// a comb's dip near 0 Hz it meets (part.cpp's comb_makeup())
+	float bandwidth = 0.f;
 };
 
 namespace exciter_internal {
