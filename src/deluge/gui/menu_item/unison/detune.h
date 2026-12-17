@@ -22,6 +22,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 namespace deluge::gui::menu_item::unison {
 class Detune final : public Integer {
@@ -58,6 +59,12 @@ public:
 			soundEditor.currentSound->setUnisonDetune(current_value, modelStack);
 		}
 	}
+	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
+		// No unison in the physical mode yet (Sound::setSynthMode())
+		return !synth_mode::usesPhysicalModels(static_cast<Sound*>(modControllable)->synthMode);
+	}
+	// Not a "-" either, so with all three gone the chained VOICE menus (voiceMenuGroup) skip the UNISON page
+	[[nodiscard]] bool hideWhenIrrelevant() const override { return true; }
 	[[nodiscard]] int32_t getMaxValue() const override { return kMaxUnisonDetune; }
 
 	void renderInHorizontalMenu(const SlotPosition& slot) override {

@@ -23,14 +23,14 @@
 ///
 /// | Unit          | timbre                        | colour                         | shape                       |
 /// |---------------|-------------------------------|--------------------------------|-----------------------------|
-/// | Exciter s     | Osc s PW: how hard (strike,   | Osc s wave index: how bright   | (not used)                  |
-/// |               | pluck) or how dense (noise)   | (pluck, noise), ±              |                             |
+/// | Exciter s     | Osc s PW: how hard (strike,   | Osc s wave index: how bright   | Osc s feedback (Position):  |
+/// |               | pluck) or how dense (noise)   | (pluck, noise), ±              | where it strikes, 0 off     |
 /// | Resonator m   | Mod m ratio: its pitch as a   | Mod m level: its damping: it   | Mod m feedback: a string's  |
 /// |               | ratio of the note's           | rings 20 s at 0, 40 ms at 50   | tone, the modes' structure  |
 ///
 /// - Osc s's type picks its exciter (exciterFor()): pluck for SAW, strike for SINE, noise for SQUARE.
-/// - Mod s's warp type picks its resonator: off (the exciter heard as it is), string or modal. Resonator 1 is on
-///   exciter 1 and resonator 2 on exciter 2, always.
+/// - Mod s's warp type picks its resonator: off (the exciter heard as it is), string, bar, bell or drum. Resonator 1
+///   is on exciter 1 and resonator 2 on exciter 2, always.
 /// - Mod m's level damps its resonator, so a new sound's (level 0) rings: the envelope and lowpass gate end it.
 /// - Osc s's volume is how hard its exciter drives its resonator: a resonator rings on after it's gone to 0, so an
 ///   envelope on it bows or blows.
@@ -71,8 +71,12 @@ Resonator resonatorFor(AnalogWarpType type) {
 	switch (type) {
 	case AnalogWarpType::STRING:
 		return Resonator::STRING;
-	case AnalogWarpType::MODAL:
-		return Resonator::MODAL;
+	case AnalogWarpType::BAR:
+		return Resonator::BAR;
+	case AnalogWarpType::BELL:
+		return Resonator::BELL;
+	case AnalogWarpType::DRUM:
+		return Resonator::DRUM;
 	case AnalogWarpType::OFF:
 	case AnalogWarpType::FM:
 	case AnalogWarpType::SYNC:
@@ -94,8 +98,8 @@ VirtualAnalogBlock physicalBlock(const Sound& sound) {
 	               util::to_underlying(exciterFor(sound.sources[1].oscType))},
 	    .warpTypes = {},
 	    .bandLimitAbove = 0,
-	    // Each resonator's shape, 0 to 1; the exciters don't use theirs
-	    .shapeScales = {kShapeScale, kShapeScale, 0.f, 0.f},
+	    // Each resonator's shape (tone or structure) and each exciter's (its position), 0 to 1
+	    .shapeScales = {kShapeScale, kShapeScale, kShapeScale, kShapeScale},
 	    .warperScales = {},
 	};
 	for (int32_t m = 0; m < kNumModulators; m++) {

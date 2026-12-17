@@ -350,9 +350,9 @@ public:
 	///
 	/// true by default, but can be overridden
 	[[nodiscard]] virtual bool showNotification() const { return true; }
-	/// Whether the item refused its last edit, showing why, e.g. a patch cable without a free slot. A horizontal menu
-	/// then leaves the reason showing, rather than replacing it with a notification of the value the edit didn't
-	/// change.
+	/// Whether the item refused its last edit, or part of it, showing why, e.g. a patch cable without a free slot, or
+	/// the cables of a synth mode switched into. A horizontal menu then leaves the reason showing, rather than
+	/// replacing it with a notification of the value.
 	[[nodiscard]] virtual bool lastEditRefused() const { return false; }
 
 	/// @brief Allow entering menu session by selecting the menu item twice in Horizontal menu

@@ -23,17 +23,24 @@
 
 namespace deluge::gui::menu_item::osc::source {
 /// In SynthMode::VIRTUAL_ANALOG this is the oscillator's shape: the saw's bend, the sine's own feedback. The square
-/// doesn't use it
+/// doesn't use it. In SynthMode::PHYSICAL it's the exciter's position: where it strikes or plucks its resonator
 class Feedback final : public menu_item::source::PatchedParam, public FormattedTitle {
 public:
 	Feedback(l10n::String name, l10n::String title_format_str, int32_t newP, uint8_t source_id)
 	    : PatchedParam(name, newP, source_id), FormattedTitle(title_format_str, source_id + 1),
-	      analog_title_(l10n::String::STRING_FOR_OSC_SHAPE_MENU_TITLE, source_id + 1) {}
+	      analog_title_(l10n::String::STRING_FOR_OSC_SHAPE_MENU_TITLE, source_id + 1),
+	      physical_title_(l10n::String::STRING_FOR_OSC_POSITION_MENU_TITLE, source_id + 1) {}
 
 	[[nodiscard]] std::string_view getName() const override {
+		if (editingPhysicalSound()) {
+			return l10n::getView(l10n::String::STRING_FOR_POSITION);
+		}
 		return editingAnalogSound() ? l10n::getView(l10n::String::STRING_FOR_SHAPE) : PatchedParam::getName();
 	}
 	[[nodiscard]] std::string_view getTitle() const override {
+		if (editingPhysicalSound()) {
+			return physical_title_.title();
+		}
 		return editingAnalogSound() ? analog_title_.title() : FormattedTitle::title();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
@@ -41,7 +48,7 @@ public:
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
 		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
-			return false; // no exciter has a shape (voice_physical.cpp)
+			return true; // every exciter's position (voice_physical.cpp)
 		}
 		if (synth_mode::usesAnalogOscillators(sound->synthMode)) {
 			// The saw's shape and the sine's feedback; the square doesn't use it (voice_virtual_analog.cpp)
@@ -53,6 +60,7 @@ public:
 
 private:
 	FormattedTitle analog_title_;
+	FormattedTitle physical_title_;
 };
 
 } // namespace deluge::gui::menu_item::osc::source

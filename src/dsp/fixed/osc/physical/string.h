@@ -54,6 +54,19 @@ struct StringCoeffs {
 	float period_samples;                  ///< The loop's samples, fraction and all
 };
 
+/// Four samples stored into a string's line at @p at (below kStringLength), and copied past the ring's ends
+/// (state.h): if they're among its first 7, past its end (four starting before 8 cover them); if among its last 3,
+/// before its start (four starting in the last 7). So any four samples' read is one contiguous run
+[[gnu::always_inline]] inline void store_ring(float* line, Argon<float> y, uint32_t at) {
+	y.StoreTo(line + at);
+	if (at < 8) [[unlikely]] {
+		y.StoreTo(line + at + kStringLength);
+	}
+	if (at + 8 > kStringLength) [[unlikely]] {
+		y.StoreTo(line + at - kStringLength);
+	}
+}
+
 /// 2^x for one value, in NEON so it doesn't wait on the VFP's flags
 [[gnu::always_inline]] inline float exp2_lane(float x) {
 	Argon<float> result = fast_exp2(Argon<float>{x});
@@ -124,6 +137,44 @@ struct StringCoeffs {
 	return coeffs;
 }
 
+/// The comb's delay for a string struck or plucked @p position (0 to 0.5) of the way along it: that much of its period,
+/// to the nearest sample, at least 1. 0 (no comb) at position 0, and past kCombMaxPeriod (state.h), where there's no
+/// room in the line for its history; held to kCombMaxDelay
+[[gnu::always_inline]] inline uint32_t comb_delay(float position, const StringCoeffs& coeffs) {
+	if (position <= 0.f || coeffs.period > kCombMaxPeriod) {
+		return 0;
+	}
+	const auto delay = static_cast<uint32_t>((position * coeffs.period_samples) + 0.5f);
+	return std::clamp<uint32_t>(delay, 1, kCombMaxDelay);
+}
+
+/// A string struck or plucked along its length: each of @p n samples (rounded up to 4) of @p input, x, becomes
+/// (x − x @p delay samples before) · @p scale, in place. Striking at p of the way along takes out the harmonics with
+/// a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright excitation, the comb doubling the
+/// power on average).
+///
+/// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
+/// (state.h), and @p state's comb_primed says whether they're there: if not, the kCombMaxDelay before this block are
+/// cleared first. Only while there's an excitation: a ringing string costs nothing more
+inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
+	constexpr uint32_t kMask = kStringLength - 1;
+	const uint32_t history = state.write + kCombOffset; // sample i of the block's kept at history + i
+	if (!state.comb_primed) {
+		for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
+			store_ring(line, Argon<float>{0.f}, (history - kCombMaxDelay + i) & kMask);
+		}
+		state.comb_primed = true;
+	}
+	const Argon<float> scale_vector{scale};
+	for (int32_t i = 0; i < n; i += 4) {
+		const uint32_t at = (history + static_cast<uint32_t>(i)) & kMask;
+		const Argon<float> x = Argon<float>::Load(input + i);
+		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
+		const Argon<float> before = Argon<float>::Load(line + ((at - delay) & kMask));
+		((x - before) * scale_vector).StoreTo(input + i);
+	}
+}
+
 /// The excitation's area, @p n samples of @p input, taken back out over the next period: @p state's cancel, moved on
 /// to take in this block's input, if kInput, and to the end of this block. Returns what to add to every sample of the
 /// block for it (over the block, as near as that gets: the period's end needn't fall at a block's)
@@ -156,15 +207,16 @@ template <bool kInput>
 /// whose chains of multiply-accumulates interleave (the A9's NEON unit issues in order, so one chain on its own leaves
 /// it waiting), if every tap of the second is far enough back not to need the first (kWide); four otherwise. @p out
 /// and @p input must have room for the block rounded up to 8. Returns half its swing (highest less lowest), full
-/// scale 1: how loud it is, whatever DC it has
+/// scale 1: how loud it is, whatever DC it has. Unless @p cancels_dc, the caller has already taken the excitation's
+/// area back out (cancel_dc()), into @p input: so the comb (comb_excitation()) can treat that as it does the rest
 template <bool kInput, bool kAdd, bool kWide>
 [[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
-                                      float* line, ResonatorState& state) {
+                                      float* line, ResonatorState& state, bool cancels_dc = true) {
 	constexpr uint32_t kMask = kStringLength - 1;
 	constexpr uint32_t kStep = kWide ? 8 : 4;
 	Argon<float> taps = Argon<float>::Load(coeffs.taps.data()); // (not const: GetLane() needs it so)
 	// The excitation's area coming back out (cancel_dc())
-	const Argon<float> dc{cancel_dc<kInput>(input, n, coeffs, state)};
+	const Argon<float> dc{cancels_dc ? cancel_dc<kInput>(input, n, coeffs, state) : 0.f};
 	Argon<float> highest{-1e30f};
 	Argon<float> lowest{1e30f};
 	uint32_t write = state.write;
@@ -181,17 +233,7 @@ template <bool kInput, bool kAdd, bool kWide>
 		}
 		return near + far;
 	};
-	// Four samples stored at @p at, and copied (state.h): if they're among the ring's first 7, past its end (four
-	// starting before 8 cover them); if among its last 3, before its start (four starting in the last 7)
-	const auto store = [&](Argon<float> y, uint32_t at) __attribute__((always_inline)) {
-		y.StoreTo(line + at);
-		if (at < 8) [[unlikely]] {
-			y.StoreTo(line + at + kStringLength);
-		}
-		if (at + 8 > kStringLength) [[unlikely]] {
-			y.StoreTo(line + at - kStringLength);
-		}
-	};
+	const auto store = [&](Argon<float> y, uint32_t at) __attribute__((always_inline)) { store_ring(line, y, at); };
 	// Four samples out, and measured
 	const auto emit = [&](Argon<float> y, int32_t* o) __attribute__((always_inline)) {
 		Argon<int32_t> sample = y.ConvertTo<int32_t, 31>(); // saturates

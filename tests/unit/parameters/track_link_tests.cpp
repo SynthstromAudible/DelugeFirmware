@@ -3962,6 +3962,75 @@ TEST(TrackLinkTests, ATemplateWhoseCablesAreAllThereNeedsNoPatchingMemory) {
 	CHECK(fits == Error::NONE);
 }
 
+namespace {
+// The routes switching into the physical mode adds (Sound::setupPhysicalPatching()), for the pluck on source 1 and the
+// strike on source 2 that mode starts with (Sound::setSynthMode()): velocity to each exciter's hardness, and to the
+// pluck's brightness (a strike's hardness is its brightness)
+constexpr std::array kPhysicalRoutes{routeId(PatchSource::VELOCITY, params::LOCAL_OSC_A_PHASE_WIDTH),
+                                     routeId(PatchSource::VELOCITY, params::LOCAL_OSC_B_PHASE_WIDTH),
+                                     routeId(PatchSource::VELOCITY, params::LOCAL_OSC_A_WAVE_INDEX)};
+constexpr int32_t kStrikeBrightness = routeId(PatchSource::VELOCITY, params::LOCAL_OSC_B_WAVE_INDEX);
+
+// A synth switched into the physical mode as its menu switches it, editing clip a: the mode, then the routes
+Error switchToPhysical(LinkedWorld& world) {
+	world.sound.setSynthMode(SynthMode::PHYSICAL, &world.song);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = setupModelStackWithThreeMainThingsButNoNoteRow(memory.data(), &world.song, &world.sound, &world.a,
+	                                                             &world.a.paramManager);
+	return world.sound.setupPhysicalPatching(stack);
+}
+} // namespace
+
+// Switching into the physical mode adds its velocity routes with Track Link to every clip sharing the sound, all or
+// none: with another clip's slots all used, it shows too many patch cables and no clip gets any of them, the edited
+// one included.
+TEST(TrackLinkTests, PhysicalRoutesThatDontFitInALinkedClipGoInNone) {
+	LinkedWorld world;
+	world.fill(world.b);
+	const std::vector<int32_t> a_before = LinkedWorld::routesOf(world.a.paramManager);
+	const std::vector<int32_t> b_before = LinkedWorld::routesOf(world.b.paramManager);
+	CHECK(switchToPhysical(world) == Error::TOO_MANY_PATCH_CABLES);
+	for (InstrumentClip* clip : world.clips()) {
+		for (int32_t id : kPhysicalRoutes) {
+			CHECK_FALSE(LinkedWorld::hasRoute(clip->paramManager, id));
+		}
+	}
+	CHECK(LinkedWorld::routesOf(world.a.paramManager) == a_before);
+	CHECK(LinkedWorld::routesOf(world.b.paramManager) == b_before);
+}
+
+// With room in every clip, each gets every route.
+TEST(TrackLinkTests, PhysicalRoutesGoInEveryLinkedClip) {
+	LinkedWorld world;
+	CHECK(switchToPhysical(world) == Error::NONE);
+	for (InstrumentClip* clip : world.clips()) {
+		for (int32_t id : kPhysicalRoutes) {
+			CHECK(LinkedWorld::hasRoute(clip->paramManager, id));
+		}
+		CHECK_FALSE(LinkedWorld::hasRoute(clip->paramManager, kStrikeBrightness));
+	}
+}
+
+// A physical sound's modulators are its resonators: their damping (whose minimum rings longest), tone or structure,
+// and pitch are heard at every level, so they take cables at their defaults, where the complex mode's warpers, silent
+// at a level of 0, only offer them.
+TEST(TrackLinkTests, PhysicalResonatorsTakeCablesAtTheirDefaults) {
+	LinkedWorld world;
+	constexpr std::array kResonatorParams{
+	    params::LOCAL_MODULATOR_0_VOLUME, params::LOCAL_MODULATOR_0_FEEDBACK, params::LOCAL_MODULATOR_0_PITCH_ADJUST,
+	    params::LOCAL_MODULATOR_1_VOLUME, params::LOCAL_MODULATOR_1_FEEDBACK, params::LOCAL_MODULATOR_1_PITCH_ADJUST};
+	world.sound.setSynthMode(SynthMode::VIRTUAL_ANALOG, &world.song);
+	for (int32_t p : kResonatorParams) {
+		CHECK(world.sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, p, &world.a.paramManager)
+		      == PatchCableAcceptance::EDITABLE);
+	}
+	world.sound.setSynthMode(SynthMode::PHYSICAL, &world.song);
+	for (int32_t p : kResonatorParams) {
+		CHECK(world.sound.maySourcePatchToParam(PatchSource::LFO_GLOBAL_1, p, &world.a.paramManager)
+		      == PatchCableAcceptance::ALLOWED);
+	}
+}
+
 // The sample and DX7 templates change the sound's oscillators and filters, which every clip sharing it rebuilds its
 // patching for. Without memory for another clip's rebuild, the template refuses before changing anything, rather than
 // applying and leaving that clip without its patching, with Track Link off as on: each allocation fails in turn, and
