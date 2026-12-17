@@ -193,7 +193,7 @@ DELUGE_ITERANCE_STEP_DECL(note_row, 8);
 
 inline constexpr Node note_iterance_divisor =
     with_permitted(int_item(sid(deluge::l10n::String::STRING_FOR_ITERANCE_DIVISOR), get_note_iterance_divisor,
-	                        set_note_iterance_divisor, IntRange{1, 8, 1}),
+	                        set_note_iterance_divisor, IntRange{.min = 1, .max = 8, .step = 1}),
 	               permitted_note);
 
 /// @brief One custom-iterance step `Node`, both families -- see the prototypes' own doc.
@@ -220,7 +220,7 @@ inline constexpr Node note_custom_iterance_root =
 
 inline constexpr Node note_velocity =
     with_permitted(with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_EDITOR_VELOCITY), get_note_velocity,
-	                                    nullptr, IntRange{1, 127, 1}, Hint::None),
+	                                    nullptr, IntRange{.min = 1, .max = 127, .step = 1}, Hint::None),
 	                           adjust_note_velocity),
 	               permitted_note);
 
@@ -228,7 +228,9 @@ inline constexpr Node note_editor_probability = with_leaf_text(
     with_permitted(
         with_value_text(
             with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_EDITOR_PROBABILITY), get_note_probability,
-			                     nullptr, IntRange{1, deluge::project::kProbabilityValueCount | 127, 1}, Hint::None),
+			                     nullptr,
+			                     IntRange{.min = 1, .max = deluge::project::kProbabilityValueCount | 127, .step = 1},
+			                     Hint::None),
 			            adjust_note_probability),
             value_text_probability),
         permitted_note),
@@ -239,8 +241,9 @@ inline constexpr Node note_fill = with_value_names(
         with_permitted(
             with_value_text(
                 with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_EDITOR_FILL), get_note_fill, nullptr,
-				                     IntRange{std::to_underlying(deluge::project::FillMode::OFF),
-				                              std::to_underlying(deluge::project::FillMode::FILL), 1},
+				                     IntRange{.min = std::to_underlying(deluge::project::FillMode::OFF),
+				                              .max = std::to_underlying(deluge::project::FillMode::FILL),
+				                              .step = 1},
 				                     Hint::None),
 				            adjust_note_fill),
                 value_text_fill),
@@ -264,7 +267,9 @@ inline constexpr Node note_iterance = with_leaf_text(
         with_permitted(
             with_value_text(
                 with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_EDITOR_ITERANCE), get_note_iterance,
-				                     nullptr, IntRange{0, deluge::project::kIterancePresetCount + 1, 1}, Hint::None),
+				                     nullptr,
+				                     IntRange{.min = 0, .max = deluge::project::kIterancePresetCount + 1, .step = 1},
+				                     Hint::None),
 				            adjust_note_iterance),
                 value_text_iterance),
             permitted_note),
@@ -282,7 +287,7 @@ inline constexpr Node note_editor_root =
 
 inline constexpr Node note_row_iterance_divisor =
     with_permitted(int_item(sid(deluge::l10n::String::STRING_FOR_ITERANCE_DIVISOR), get_note_row_iterance_divisor,
-	                        set_note_row_iterance_divisor, IntRange{1, 8, 1}),
+	                        set_note_row_iterance_divisor, IntRange{.min = 1, .max = 8, .step = 1}),
 	               permitted_row);
 
 DELUGE_ITERANCE_STEP_NODE(note_row, 1);
@@ -305,11 +310,13 @@ inline constexpr Node note_row_custom_iterance_root =
 
 inline constexpr Node note_row_probability = with_leaf_text(
     with_permitted(
-        with_value_text(with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_ROW_EDITOR_PROBABILITY),
-		                                     get_note_row_probability, nullptr,
-		                                     IntRange{1, deluge::project::kProbabilityValueCount | 127, 1}, Hint::None),
-		                            adjust_note_row_probability),
-		                value_text_probability),
+        with_value_text(
+            with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_ROW_EDITOR_PROBABILITY),
+			                     get_note_row_probability, nullptr,
+			                     IntRange{.min = 1, .max = deluge::project::kProbabilityValueCount | 127, .step = 1},
+			                     Hint::None),
+			            adjust_note_row_probability),
+            value_text_probability),
         permitted_row),
     leaf_text_probability);
 
@@ -318,8 +325,9 @@ inline constexpr Node note_row_fill = with_value_names(
         with_permitted(
             with_value_text(with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_ROW_EDITOR_FILL),
 			                                     get_note_row_fill, nullptr,
-			                                     IntRange{std::to_underlying(deluge::project::FillMode::OFF),
-			                                              std::to_underlying(deluge::project::FillMode::FILL), 1},
+			                                     IntRange{.min = std::to_underlying(deluge::project::FillMode::OFF),
+			                                              .max = std::to_underlying(deluge::project::FillMode::FILL),
+			                                              .step = 1},
 			                                     Hint::None),
 			                            adjust_note_row_fill),
 			                value_text_fill),
@@ -340,11 +348,13 @@ inline const Node* chain_note_row_iterance(const MenuContext& ctx, const MenuSta
 inline constexpr Node note_row_iterance = with_leaf_text(
     with_select_chain(
         with_permitted(
-            with_value_text(with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_ROW_EDITOR_ITERANCE),
-			                                     get_note_row_iterance, nullptr,
-			                                     IntRange{0, deluge::project::kIterancePresetCount + 1, 1}, Hint::None),
-			                            adjust_note_row_iterance),
-			                value_text_iterance),
+            with_value_text(
+                with_adjust(int_item(sid(deluge::l10n::String::STRING_FOR_NOTE_ROW_EDITOR_ITERANCE),
+				                     get_note_row_iterance, nullptr,
+				                     IntRange{.min = 0, .max = deluge::project::kIterancePresetCount + 1, .step = 1},
+				                     Hint::None),
+				            adjust_note_row_iterance),
+                value_text_iterance),
             permitted_row),
         chain_note_row_iterance, kNoteRowIteranceChain),
     leaf_text_iterance);

@@ -1037,19 +1037,21 @@ void set_voice_usage_count(const MenuContext& ctx, int32_t value);
 bool voice_usage_permitted(const MenuContext& ctx);
 inline constexpr Node voice_usage_live = with_permitted(
     with_column_name(int_item(sid(String::STRING_FOR_LIVE_VOICE_COUNT), get_voice_usage_live, set_voice_usage_count,
-	                          IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
+	                          IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
 	                 sid(String::STRING_FOR_LIVE)),
     voice_usage_permitted);
-inline constexpr Node voice_usage_average = with_permitted(
-    with_column_name(int_item(sid(String::STRING_FOR_AVERAGE_VOICE_COUNT), get_voice_usage_average,
-	                          set_voice_usage_count, IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
-	                 sid(String::STRING_FOR_AVG)),
-    voice_usage_permitted);
-inline constexpr Node voice_usage_maximum = with_permitted(
-    with_column_name(int_item(sid(String::STRING_FOR_MAXIMUM_VOICE_COUNT), get_voice_usage_maximum,
-	                          set_voice_usage_count, IntRange{0, std::numeric_limits<int32_t>::max(), 1}),
-	                 sid(String::STRING_FOR_MAX)),
-    voice_usage_permitted);
+inline constexpr Node voice_usage_average =
+    with_permitted(with_column_name(int_item(sid(String::STRING_FOR_AVERAGE_VOICE_COUNT), get_voice_usage_average,
+	                                         set_voice_usage_count,
+	                                         IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
+	                                sid(String::STRING_FOR_AVG)),
+	               voice_usage_permitted);
+inline constexpr Node voice_usage_maximum =
+    with_permitted(with_column_name(int_item(sid(String::STRING_FOR_MAXIMUM_VOICE_COUNT), get_voice_usage_maximum,
+	                                         set_voice_usage_count,
+	                                         IntRange{.min = 0, .max = std::numeric_limits<int32_t>::max(), .step = 1}),
+	                                sid(String::STRING_FOR_MAX)),
+	               voice_usage_permitted);
 inline constexpr const Node* kVoiceUsageChildren[] = {&voice_usage_live, &voice_usage_average, &voice_usage_maximum};
 /// `voiceUsageMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): a FIXED page the scene samples every 500 ms
 /// (`MenuScene::tick`).

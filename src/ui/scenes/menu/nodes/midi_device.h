@@ -288,10 +288,10 @@ inline constexpr Node mpe_direction = with_select_chain(
 /// `DefaultVelocityToLevel::getMaxValue` is `kMaxMenuValue`
 /// (`origin/main:src/deluge/gui/menu_item/midi/default_velocity_to_level.h`); `IntegerWithOff` draws 0 as "OFF"
 /// (`origin/main:src/deluge/gui/menu_item/integer.cpp`), which is `ValueStyle::off_at_zero`.
-inline constexpr Node device_default_velocity_to_level =
-    with_value_style(int_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), get_device_velocity_to_level,
-	                          set_device_velocity_to_level, IntRange{0, plugin::kMaxMenuSteps, 1}),
-	                 deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
+inline constexpr Node device_default_velocity_to_level = with_value_style(
+    int_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), get_device_velocity_to_level, set_device_velocity_to_level,
+	         IntRange{.min = 0, .max = plugin::kMaxMenuSteps, .step = 1}),
+    deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
 
 inline constexpr Node device_send_clock =
     toggle_item(sid(deluge::l10n::String::STRING_FOR_CLOCK_OUT), get_device_send_clock, set_device_send_clock);

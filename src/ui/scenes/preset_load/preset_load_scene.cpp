@@ -306,10 +306,10 @@ Result PresetLoadScene::long_press() {
 	}
 	context_menu::context_menu_scene().open(ctx_);
 	Result r = handled();
-	(void)r.actions.push_back(
-	    Action{.kind = Action::Kind::Push,
-		       .id = SceneId{context_menu::kContextMenuSceneKind,
-		                     static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::LoadPreset))}});
+	(void)r.actions.push_back(Action{
+	    .kind = Action::Kind::Push,
+	    .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+		              .arg = static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::LoadPreset))}});
 	return r;
 }
 
@@ -425,10 +425,10 @@ Result PresetLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
-			(void)r.actions.push_back(Action{
-			    .kind = Action::Kind::Push,
-			    .id = SceneId{context_menu::kContextMenuSceneKind,
-				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+			(void)r.actions.push_back(Action{.kind = Action::Kind::Push,
+			                                 .id = SceneId{.kind = context_menu::kContextMenuSceneKind,
+			                                               .arg = static_cast<uint16_t>(std::to_underlying(
+			                                                   context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Synth:

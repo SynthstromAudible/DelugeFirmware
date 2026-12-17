@@ -577,8 +577,8 @@ Result SessionScene::open_clip_settings(project::ClipAddress clip) {
 	Result r = handled();
 	(void)r.actions.push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
-		              .id = shell::SceneId{context_menu::kContextMenuSceneKind,
-		                                   static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
+		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
+		                                   .arg = static_cast<uint16_t>(context_menu::DescriptorId::ClipSettings)}});
 	return r;
 }
 
