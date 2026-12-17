@@ -97,7 +97,7 @@ void ParamSet::bindTreeStore(const deluge::bridge::ParamStoreHandle& store) {
 	std::unique_ptr<deluge::project::DocParamSet> dropped;
 	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 	dropped = std::move(domStore_);
-	treeStore_ = store;
+	treeStore_.emplace(store);
 	deluge::modulation::markLanesChanged(*this);
 }
 

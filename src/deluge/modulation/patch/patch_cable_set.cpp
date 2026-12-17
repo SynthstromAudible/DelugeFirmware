@@ -449,7 +449,7 @@ void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& s
 		*slot = std::move(current);
 		current.clear();
 	}
-	treeDepths_ = store;
+	treeDepths_.emplace(store);
 }
 
 void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
@@ -466,7 +466,7 @@ void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
 		*model = std::move(current);
 		current.clear();
 	}
-	treeCables_ = store;
+	treeCables_.emplace(store);
 }
 
 bool PatchCableSet::rebuildFromList() {
@@ -557,7 +557,7 @@ bool PatchCableSet::takeListAdditions() {
 void PatchCableSet::bindDepthsExternal(const deluge::bridge::ParamStoreHandle& store) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	ownDepths_.clear();
-	treeDepths_ = store;
+	treeDepths_.emplace(store);
 }
 
 void PatchCableSet::ownExternalStores() {

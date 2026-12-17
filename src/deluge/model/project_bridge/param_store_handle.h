@@ -37,11 +37,12 @@ struct SongMaster {
 };
 
 /// @brief Where a runtime param collection's lanes are in the model: a song and the owner of a tree slot in it (or the
-/// song's master store). It holds no pointer into the song's stores: each use finds the slot again, so a slot erased
-/// and made again, or moved, is the one it reads.
+/// song's master store). The render finds the slot at each use; the interaction tier keeps the slot it found while the
+/// map it searched holds the same entries, so a slot erased and made again, or moved, is the one it reads. The song and
+/// owner are fixed for the handle's life (a holder names another owner with a new handle), so what it kept is theirs.
 struct ParamStoreHandle {
-	project::Song* model{};
-	std::variant<ParamOwnerKey, SongMaster> owner;
+	project::Song* const model{};
+	const std::variant<ParamOwnerKey, SongMaster> owner;
 
 	/// @brief The owner's param manager in the model, or nullptr when the model holds none.
 	[[nodiscard]] project::DocParamManager* manager() const;

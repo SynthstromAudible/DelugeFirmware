@@ -168,7 +168,7 @@ void MIDIParamCollection::followList() {
 void MIDIParamCollection::bindTreeMidi(const deluge::bridge::ParamStoreHandle& store) {
 	// The render resolves the CCs' lanes through the handle: it sees the inline lanes or the tree's, never neither.
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	treeMidi_ = store;
+	treeMidi_.emplace(store);
 	deluge::modulation::markLanesChanged(*this);
 }
 
