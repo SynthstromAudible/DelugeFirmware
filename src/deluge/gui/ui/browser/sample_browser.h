@@ -71,6 +71,10 @@ public:
 	bool renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea = true) override;
 	void exitAndNeverDeleteDrum();
+	/// Leaves the browser for the horizontal menu it was opened from, if any, once a file is chosen
+	void exitToMenuHeadingTo();
+	/// Opens the horizontal menu a file was chosen from, if any, focused on the item it was chosen with
+	static void openMenuHeadingTo(deluge::gui::menu_item::HorizontalMenu* parentMenu, MenuItem* menuItem);
 
 	String lastFilePathLoaded;
 	uint8_t targetRoundRobinSlot{0};

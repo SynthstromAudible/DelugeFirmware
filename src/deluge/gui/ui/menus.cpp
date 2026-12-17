@@ -97,6 +97,7 @@
 #include "gui/menu_item/master_transpose.h"
 #include "gui/menu_item/menu_item.h"
 #include "gui/menu_item/mic_velocity/mic_velocity.h"
+#include "gui/menu_item/midi/additional_channels.h"
 #include "gui/menu_item/midi/after_touch_to_mono.h"
 #include "gui/menu_item/midi/bank.h"
 #include "gui/menu_item/midi/command.h"
@@ -756,6 +757,49 @@ midi::device_definition::DeviceDefinitionSubmenu midiDeviceDefinitionMenu{
     },
 };
 
+midi::AdditionalChannelsAllToggle additionalChannelsAllMenu{STRING_FOR_ADDITIONAL_CHANNELS_ALL,
+                                                            STRING_FOR_ADDITIONAL_CHANNELS_ALL};
+midi::AdditionalChannelToggle additionalChannel1Menu{STRING_FOR_CHANNEL, 0};
+midi::AdditionalChannelToggle additionalChannel2Menu{STRING_FOR_CHANNEL, 1};
+midi::AdditionalChannelToggle additionalChannel3Menu{STRING_FOR_CHANNEL, 2};
+midi::AdditionalChannelToggle additionalChannel4Menu{STRING_FOR_CHANNEL, 3};
+midi::AdditionalChannelToggle additionalChannel5Menu{STRING_FOR_CHANNEL, 4};
+midi::AdditionalChannelToggle additionalChannel6Menu{STRING_FOR_CHANNEL, 5};
+midi::AdditionalChannelToggle additionalChannel7Menu{STRING_FOR_CHANNEL, 6};
+midi::AdditionalChannelToggle additionalChannel8Menu{STRING_FOR_CHANNEL, 7};
+midi::AdditionalChannelToggle additionalChannel9Menu{STRING_FOR_CHANNEL, 8};
+midi::AdditionalChannelToggle additionalChannel10Menu{STRING_FOR_CHANNEL, 9};
+midi::AdditionalChannelToggle additionalChannel11Menu{STRING_FOR_CHANNEL, 10};
+midi::AdditionalChannelToggle additionalChannel12Menu{STRING_FOR_CHANNEL, 11};
+midi::AdditionalChannelToggle additionalChannel13Menu{STRING_FOR_CHANNEL, 12};
+midi::AdditionalChannelToggle additionalChannel14Menu{STRING_FOR_CHANNEL, 13};
+midi::AdditionalChannelToggle additionalChannel15Menu{STRING_FOR_CHANNEL, 14};
+midi::AdditionalChannelToggle additionalChannel16Menu{STRING_FOR_CHANNEL, 15};
+
+midi::AdditionalChannelsSubmenu midiAdditionalChannelsMenu{
+    STRING_FOR_ADDITIONAL_CHANNEL,
+    STRING_FOR_ADDITIONAL_CHANNEL_MENU_TITLE,
+    {
+        &additionalChannelsAllMenu,
+        &additionalChannel1Menu,
+        &additionalChannel2Menu,
+        &additionalChannel3Menu,
+        &additionalChannel4Menu,
+        &additionalChannel5Menu,
+        &additionalChannel6Menu,
+        &additionalChannel7Menu,
+        &additionalChannel8Menu,
+        &additionalChannel9Menu,
+        &additionalChannel10Menu,
+        &additionalChannel11Menu,
+        &additionalChannel12Menu,
+        &additionalChannel13Menu,
+        &additionalChannel14Menu,
+        &additionalChannel15Menu,
+        &additionalChannel16Menu,
+    },
+};
+
 midi::Bank midiBankMenu{STRING_FOR_BANK, STRING_FOR_MIDI_BANK};
 midi::Sub midiSubMenu{STRING_FOR_SUB_BANK_SHORT, STRING_FOR_MIDI_SUB_BANK};
 midi::PGM midiPGMMenu{STRING_FOR_PGM, STRING_FOR_MIDI_PGM_NUMB_MENU_TITLE};
@@ -1166,6 +1210,8 @@ usb::Audio usbAudioEnabledMenu{STRING_FOR_MODE, STRING_FOR_USB_AUDIO};
 usb::TrackBus usbTrackBusMenu{STRING_FOR_USB_BUS};
 usb::DirectMonitoring usbAudioInputMenu{STRING_FOR_USB_SMART_MONITORING, STRING_FOR_USB_INPUT};
 usb::OutputSource usbAudioOutputMenu{STRING_FOR_OUTPUT, STRING_FOR_USB_OUTPUT};
+// In the song menu
+usb::ReverbSend reverbSendUSBMenu{STRING_FOR_REVERB_SEND_ROUTING};
 Submenu usbAudioMenu{
     STRING_FOR_USB_AUDIO,
     {
@@ -1820,6 +1866,7 @@ menu_item::Submenu soundEditorRootMenuMIDIOrCV{
         &soundEditorRootActionsMenuMIDIOrCV,
         &midiDeviceDefinitionMenu,
         &midiProgramMenu,
+        &midiAdditionalChannelsMenu,
         &arpMenuMIDIOrCV,
         &randomizerMenu,
         &bendMenu,
@@ -1977,6 +2024,7 @@ menu_item::Submenu soundEditorRootMenuSongView{
         &activeScaleMenu,
         &songThresholdRecordingSubmenu,
         &loopSongMenu,
+        &reverbSendUSBMenu,
         &configureSongMacrosMenu,
         &midiLearnMenu,
         &stemExportMenu,

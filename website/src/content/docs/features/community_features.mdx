@@ -1505,6 +1505,13 @@ For a detailed description of this feature, please refer to the feature document
   - You can also manually unlink the song file / preset file from the `MIDI Device Definition File` by searching for `definitionFile`. You should see `name="***"` right under it. Do not delete the name line from the preset. Instead replace the name with `name=""`
   - You can also use the `MIDI > Device Definition` menu as another way to link / load a `MIDI Device Definition File`. When clicking on the `File Linked (LINK)` setting, it will prompt you to select a `MIDI Device Definition File` to load. After successfully loading the file, the file name will be displayed (on OLED only) below the `File Linked` setting.
 
+### 4.7.3 - Add Additional Output Channels to MIDI Tracks
+
+- <Badge text="c1.3" variant="tip" /> Added ability to output on additional MIDI
+  channels beyond the main one. Configurable in the MIDI clip's Select menu,
+  under "Additional Channel." Notes, Pitch bend, and Modwheel are sent, but not
+  CCs.
+
 ## 4.8 - Instrument Clip View - CV Clip Features
 
 ### 4.8.1 - Expression
@@ -1565,6 +1572,9 @@ for the Lumi Keys Studio Edition, described below.
     multitrack: 8 channels of 16-bit audio to the computer - the main mix plus three stereo buses that tracks can be
     routed to with each track's `USB BUS` setting, as a stereo pair or in mono to a single channel - and 4 back, a
     second stereo input being `USB INPUT 3/4`.
+  - In multitrack mode, the song menu's `REVERB SEND TO` can send the reverb send - every track's, before the reverb -
+    to a bus or one of its channels instead of the Deluge's reverb, for a reverb in your DAW. The Deluge's own reverb
+    then doesn't run at all.
   - See [USB Audio](/features/usb_audio) for details.
 
 ## 4.12 - Mic Velocity <Badge text="c1.4" variant="tip" />

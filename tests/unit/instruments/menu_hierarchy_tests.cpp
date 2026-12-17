@@ -291,15 +291,12 @@ TEST(MenuHierarchyTests, EachContextsMenusAreWalkedAsTheFirmwareShowsThem) {
 
 		instruments.kit->selectedDrum = instruments.drum;
 		instruments.kit_clip->affectEntire = false;
-		soundEditor.setupKitGlobalFXMenu = false;
 		openOn(&instrumentClipView, song, instruments.kit_clip);
 		dump.addEachSound("kitSoundDrumMenu", instruments.kit_clip, *instruments.drum);
 
 		instruments.kit_clip->affectEntire = true;
-		soundEditor.setupKitGlobalFXMenu = true;
 		dump.add("kitFxMenu", instruments.kit_clip);
 		instruments.kit_clip->affectEntire = false;
-		soundEditor.setupKitGlobalFXMenu = false;
 
 		instruments.kit->selectedDrum = midi_drum;
 		dump.add("kitMidiDrumMenu", instruments.kit_clip);
