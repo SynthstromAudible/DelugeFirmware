@@ -30,9 +30,9 @@
 /// destination lines an earlier load happened to leave in L1 depends on the image's layout and on the cases before, and
 /// a 4 KB memset measured 665 or 1779 cycles for that alone. RESIDENT cases time the routine with every line a hit.
 ///
-/// The routines: the C library's, whichever runtimes the image links (case names `<routine>_lib_…`), and, in a memory
-/// bench image, the candidates in bench/candidates/: the Arm optimized-routines memset, memcpy and strcmp and the NEON
-/// memmove the firmware once carried (`_old_`), and newlib's memcpy and memset taken from the GNU runtimes
+/// The routines: the ones the image links (case names `<routine>_lib_…`): the firmware's own memcpy, memset and memmove
+/// (src/platform/mem) and the C library's strcmp; and, in a memory bench image, the candidates: the Arm
+/// optimized-routines strcmp (`_old_`, bench/candidates/) and newlib's memcpy and memset taken from the GNU runtimes
 /// (`_newlib_`).
 namespace deluge::bench {
 
@@ -86,11 +86,8 @@ public:
 } // namespace deluge::bench
 
 #ifdef DELUGE_BENCH_MEMORY_CANDIDATES
-/// The candidates (bench/candidates/), under names of their own so that none displaces the C library's.
+/// The candidates, under names of their own so that none displaces the routines the image links.
 extern "C" {
-void* bench_old_memcpy(void* dst, const void* src, std::size_t bytes);
-void* bench_old_memset(void* dst, int value, std::size_t bytes);
-void* bench_old_memmove(void* dst, const void* src, std::size_t bytes);
 int bench_old_strcmp(const char* a, const char* b);
 void* bench_newlib_memcpy(void* dst, const void* src, std::size_t bytes);
 void* bench_newlib_memset(void* dst, int value, std::size_t bytes);

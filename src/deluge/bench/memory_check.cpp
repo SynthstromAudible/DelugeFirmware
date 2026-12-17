@@ -370,9 +370,6 @@ void memory_check(void (*log)(std::string_view line)) {
 	print(log, "rtcheck_mem_strlen_failures", check_length(opaque(&std::strlen)));
 	print(log, "rtcheck_mem_strchr_failures", check_find(opaque(&find_in_library)));
 #ifdef DELUGE_BENCH_MEMORY_CANDIDATES
-	print(log, "rtcheck_mem_old_memcpy_failures", check_copy(opaque(&bench_old_memcpy)));
-	print(log, "rtcheck_mem_old_memmove_failures", check_move(opaque(&bench_old_memmove)));
-	print(log, "rtcheck_mem_old_memset_failures", check_set(opaque(&bench_old_memset)));
 	print(log, "rtcheck_mem_old_strcmp_failures", check_compare(opaque(&bench_old_strcmp)));
 	print(log, "rtcheck_mem_newlib_memcpy_failures", check_copy(opaque(&bench_newlib_memcpy)));
 	print(log, "rtcheck_mem_newlib_memset_failures", check_set(opaque(&bench_newlib_memset)));

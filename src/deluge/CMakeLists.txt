@@ -255,7 +255,7 @@ if(_dsp_bench_on)
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_WFM=1)
     elseif(DELUGE_DSP_BENCH_CASES STREQUAL "memory")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_MEMORY=1 DELUGE_BENCH_MEMORY_CANDIDATES=1)
-        # The memory list's candidates (bench/memory_cases.h): the routines in bench/candidates/, and newlib's memcpy
+        # The memory list's candidates (bench/memory_cases.h): the strcmp in bench/candidates/, and newlib's memcpy
         # and memset, whose code is taken here from the GNU runtimes' NEON hard-float libc.a and assembled back under
         # names of their own. Neither object has a relocation in its code, so the bytes stand alone.
         set(_newlib_dir ${CMAKE_CURRENT_BINARY_DIR}/bench_newlib)
@@ -287,11 +287,11 @@ bench_newlib_memset:
     .size bench_newlib_memset, . - bench_newlib_memset
 ")
         target_sources(deluge_app PRIVATE
-            ${CMAKE_CURRENT_LIST_DIR}/bench/candidates/optimized_routines.S
-            ${CMAKE_CURRENT_LIST_DIR}/bench/candidates/memmove_neon.c
+            ${CMAKE_CURRENT_LIST_DIR}/bench/candidates/strcmp.S
             ${_newlib_dir}/newlib_routines.S)
-        set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/bench/candidates/memmove_neon.c
-            PROPERTIES COMPILE_OPTIONS "-fno-lto;-fno-builtin")
+        # strcmp.S takes its macros from the device's own memory routines' asmdefs.h.
+        set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/bench/candidates/strcmp.S
+            PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_SOURCE_DIR}/src/platform/mem)
     elseif(NOT DELUGE_DSP_BENCH_CASES STREQUAL "kernels")
         message(FATAL_ERROR "DELUGE_DSP_BENCH_CASES is kernels, lanes, chain, delay, filters, compressor, mod_fx, granular, stutter, \
 reverb, dx7, fm, fx_chains, fft_forward, fft_inverse, mod_matrix, va_shapes, pitch_shift, float_filters, float_voice, float_warp, float_pool, float_pool_warp, float_instrument, physical, resonator, macro, float_pool_stages, layered_drum, analog_drum, wfm, sample_lanes or memory, \

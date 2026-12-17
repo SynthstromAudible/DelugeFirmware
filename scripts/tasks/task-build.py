@@ -34,6 +34,7 @@ import zero_sections
 CPP_TARGETS = [
     "deluge_app",
     "eyalroz_printf",
+    "deluge_platform_mem",
     "deluge_dsp_fixed",
     "deluge_dsp_float",
     "deluge_instruments_float",

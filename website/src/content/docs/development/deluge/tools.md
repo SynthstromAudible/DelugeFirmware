@@ -28,7 +28,7 @@ The device links one of two sets of C and C++ runtimes, picked when the tree is 
 
 The C++ objects are compiled against one set's headers, so a build refuses to link the other: setting
 `DELUGE_RUNTIMES` to the other value stops it with the configure command to run. memcpy, memset and memmove come from
-neither set. clang lowers them to `__aeabi_mem*`, which Rust's `compiler_builtins` supplies.
+neither set: the firmware has its own (`src/platform/mem`), under every name clang and rustc call.
 
 ### Loading new firmware via USB (loadfw)
 

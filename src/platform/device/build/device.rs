@@ -59,10 +59,32 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
     println!("cargo:rerun-if-changed=linker/sdram_sections.x");
 }
 
+/// The memory routines' names (`src/platform/mem`). Rust's `compiler_builtins` defines each weakly, and the linker
+/// pulls no archive member for a symbol a weak definition already satisfies, so each is forced: the archive's strong
+/// definition then replaces the weak one.
+const MEMORY_ROUTINE_ROOTS: [&str; 15] = [
+    "memcpy",
+    "memset",
+    "memmove",
+    "__aeabi_memcpy",
+    "__aeabi_memcpy4",
+    "__aeabi_memcpy8",
+    "__aeabi_memmove",
+    "__aeabi_memmove4",
+    "__aeabi_memmove8",
+    "__aeabi_memset",
+    "__aeabi_memset4",
+    "__aeabi_memset8",
+    "__aeabi_memclr",
+    "__aeabi_memclr4",
+    "__aeabi_memclr8",
+];
+
 /// Forces the device entry points that no strong reference would pull into the link.
 fn emit_forced_link_roots() {
     force_link_roots(&SAMPLE_STREAM_ROOTS);
     force_link_roots(&EFATFS_ROOTS);
+    force_link_roots(&MEMORY_ROUTINE_ROOTS);
 }
 
 /// Resolves the CMake build dir, build config and archiver for the device link, each overridable
@@ -254,8 +276,9 @@ fn is_sdram_source(entries: &[String], source: &str) -> bool {
 /// Emits the app archive and its static libraries as one `--start-group`, because the references
 /// are mutual: the C++ app calls the `deluge_*` services, and this crate calls `deluge_app_init`.
 fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
-    let deps: [(&str, &str); 26] = [
+    let deps: [(&str, &str); 27] = [
         ("printf", "libeyalroz_printf.a"),
+        ("src/platform/mem", "libdeluge_platform_mem.a"),
         ("src/dsp", "libdeluge-dsp-fixed.a"),
         ("src/dsp", "libdeluge-dsp-float.a"),
         ("src/instruments/float", "libdeluge_instruments_float.a"),

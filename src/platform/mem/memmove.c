@@ -15,18 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// A bench candidate (bench/memory_cases.h): a memmove that copies in the widest NEON blocks the two pointers' common
-// alignment allows, forwards when the destination is below the source and backwards when it is above, and calls
-// bench_old_memcpy when the ranges do not overlap.
+// The firmware's memmove: copies in the widest NEON blocks the two pointers' common alignment allows, forwards when the
+// destination is below the source and backwards when it is above, and calls memcpy when the ranges do not overlap.
 //
 // Each block is loaded whole before it is stored, and the copy runs away from the bytes it has not read yet, so a
 // store never lands on source bytes still to be loaded. Built with -fno-builtin: the byte loops must stay loops, not
-// become calls to the C library's memcpy or memmove.
+// become calls to memcpy or memmove, which would be this function or recurse into it.
 #include <arm_neon.h>
 #include <stddef.h>
 #include <stdint.h>
 
-void* bench_old_memcpy(void* dst, const void* src, size_t len);
+void* memcpy(void* dst, const void* src, size_t len);
 
 /// The widest block both pointers can be aligned to at once: 16 or 8 bytes, or 1 when they disagree in their low
 /// three bits.
@@ -123,12 +122,12 @@ static void copy_backwards(uint8_t* dst, const uint8_t* src, size_t len) {
 	}
 }
 
-void* bench_old_memmove(void* dst, const void* src, size_t len) {
+void* memmove(void* dst, const void* src, size_t len) {
 	uint8_t* const to = dst;
 	const uint8_t* const from = src;
 	// Unsigned differences: each is at least len when the ranges are disjoint, whichever lies lower.
 	if ((uintptr_t)to - (uintptr_t)from >= len && (uintptr_t)from - (uintptr_t)to >= len) {
-		return bench_old_memcpy(dst, src, len);
+		return memcpy(dst, src, len);
 	}
 	if (to < from) {
 		copy_forwards(to, from, len);
@@ -138,3 +137,8 @@ void* bench_old_memmove(void* dst, const void* src, size_t len) {
 	}
 	return dst;
 }
+
+// The run-time ABI's moves, which clang and rustc call: memmove's arguments, a void result.
+void __aeabi_memmove(void* dst, const void* src, size_t len) __attribute__((alias("memmove")));
+void __aeabi_memmove4(void* dst, const void* src, size_t len) __attribute__((alias("memmove")));
+void __aeabi_memmove8(void* dst, const void* src, size_t len) __attribute__((alias("memmove")));

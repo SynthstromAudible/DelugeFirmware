@@ -141,16 +141,11 @@ template class CopyCase<std::memcpy, 4096, Alignment::RESIDENT>;
 template class SetCase<std::memset, 4096, Alignment::RESIDENT>;
 
 #ifdef DELUGE_BENCH_MEMORY_CANDIDATES
-DELUGE_MEMORY_SIZES(DELUGE_COPY_CASES, bench_old_memcpy)
-DELUGE_MEMORY_SIZES(DELUGE_SET_CASES, bench_old_memset)
-DELUGE_MEMORY_SIZES(DELUGE_OVERLAP_CASES, bench_old_memmove)
 DELUGE_MEMORY_SIZES(DELUGE_COPY_CASES, bench_newlib_memcpy)
 DELUGE_MEMORY_SIZES(DELUGE_SET_CASES, bench_newlib_memset)
 template class CompareCase<bench_old_strcmp, 8>;
 template class CompareCase<bench_old_strcmp, 64>;
 template class CompareCase<bench_old_strcmp, 256>;
-template class CopyCase<bench_old_memcpy, 4096, Alignment::RESIDENT>;
-template class SetCase<bench_old_memset, 4096, Alignment::RESIDENT>;
 #endif
 
 #undef DELUGE_OVERLAP_CASES

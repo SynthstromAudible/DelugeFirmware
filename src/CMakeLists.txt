@@ -6,6 +6,9 @@ include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/third_party/clap)
 
 add_subdirectory(plugin/types) # deluge_plugin_types: the host–plugin contract's data-only types
 add_subdirectory(base) # bottom of the stack; the layers below link it
+if(NOT DELUGE_HOST)
+    add_subdirectory(platform/mem) # deluge_platform_mem: the device's memcpy, memset and memmove
+endif()
 add_subdirectory(dsp) # deluge_dsp: the L0 DSP library (the core interfaces and the fixed and float backends)
 add_subdirectory(serialization) # deluge_serialization: the document tree and its XML and JSON parsers
 add_subdirectory(plugin) # deluge_plugin: the host–plugin contract's interface

@@ -34,6 +34,16 @@ root_files = [
 # to = "src/…"
 # reason = "…"
 
+[[moved]]
+from = "src/deluge/bench/candidates/asmdefs.h"
+to = "src/platform/mem/asmdefs.h"
+reason = "a vendor file (Arm optimized-routines' assembler macros) into platform/, beside the routines that use it"
+
+[[moved]]
+from = "src/deluge/bench/candidates/memmove_neon.c"
+to = "src/platform/mem/memmove.c"
+reason = "new code written in the legacy tree as a bench candidate, shipped as the device's memmove"
+
 [[directory]]
 path = "deluge"
 target = "legacy: shrinks to zero by rewrite, then is deleted"
