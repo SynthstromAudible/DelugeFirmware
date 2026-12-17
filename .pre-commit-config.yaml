@@ -1,8 +1,9 @@
+# Commit hooks, in sections: format (ruff's lint-fix rides with its formatter), lint, ratchets, house rules, docs, generated and synced files.
+# Each hook's id is short kebab-case and, where the hook is also a registry gate (tests/registry.toml), the gate's
+# name; `name` is the short label pre-commit prints, `description` says what the hook holds.
 repos:
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.7
-    hooks:
-      - id: actionlint
+  # ---- format ----------------------------------------------------------------------------------------------------
+  # ruff-check fixes before ruff-format, so the formatter has the last word on Python
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.0
     hooks:
@@ -16,82 +17,105 @@ repos:
         types_or: [c, c++]
   - repo: local
     hooks:
-      # One Cargo workspace at the root (Cargo.toml): `cargo fmt --all` checks every member. --check only (no
-      # rewrite) to match the other formatters' fail-and-report behaviour in this file.
-      - id: cargo-fmt
+      - id: rustfmt
         name: rustfmt
+        description: >-
+          the root Cargo.toml is one workspace, so `cargo fmt --all` checks every member; --check only, failing and
+          reporting like the other formatters
         entry: cargo fmt --all --check --
         language: system
         types: [rust]
-        files: ^(src/base/alloc/|src/midi/|src/storage/|src/platform/device/|src/platform/host/link/|tests/trees/host/rust/|tests/harness/|tests/component/differential/).*\.rs$
         pass_filenames: false
-      - id: check-abi-surface
-        name: every declared libdeluge function has a definition, a signature pin, a context tag and DELUGE_NOEXCEPT
-        entry: python3 scripts/check_abi_surface.py --check --pins --tags --noexcept
-        language: system
-        pass_filenames: false
-        files: ^(include/libdeluge/|src/platform/device/src/|tests/harness/|src/platform/device/build/|src/platform/device/Cargo\.toml|Cargo\.toml$|tests/trees/host/rust/|src/base/alloc/|src/storage/(resource|sample/(convert|fill|peaks|reader|source)|stream)/|scripts/check_abi_surface\.py)
-      - id: registry-readme
-        name: tests/README.md's table matches tests/registry.toml
-        entry: python3 scripts/tasks/task-test.py --update-readme
-        language: system
-        pass_filenames: false
-        files: ^(tests/registry\.toml|tests/README\.md|scripts/tasks/(harness_registry|task-test)\.py)$
-      - id: fixed-point-raw
-        name: fixed-point raw-arithmetic ratchet
-        description: raw Q31 helper calls, DSP-instruction asm and from_raw()/.raw() outside fixed_point.h may only shrink
-        entry: python3 scripts/check_fixed_point_raw.py
-        language: system
-        pass_filenames: false
-        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_fixed_point_raw\.py|fixed_point_raw_allowlist\.txt))
-      - id: raw-neon
-        name: raw-NEON ratchet
-        description: arm_neon.h includes, NEON intrinsics and types, and NEON-register asm outside Argon may only shrink
-        entry: python3 scripts/check_raw_neon.py
-        language: system
-        pass_filenames: false
-        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_raw_neon\.py|raw_neon_allowlist\.txt))
-      - id: layers
-        name: every include is where scripts/layers.toml allows it
-        description: libraries include only what they declare, rule counts only fall, no new src/ directory, no shadowed include path, the legacy tree only shrinks
-        entry: python3 scripts/check_layers.py
-        language: system
-        pass_filenames: false
-        files: ^(src/|tests/|include/|scripts/(check_layers\.py|layers\.toml|layers_baseline\.txt|test_check_layers\.py))
+
+  # ---- lint ------------------------------------------------------------------------------------------------------
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.7
+    hooks:
+      - id: actionlint
+  - repo: local
+    hooks:
       - id: clang-tidy
-        name: clang-tidy on the changed lines of the libraries
-        description: every library outside the legacy tree meets .clang-tidy's general lint on every line a commit changes (the shape checks are the shape hook's)
+        name: clang-tidy
+        description: >-
+          every library outside the legacy tree meets .clang-tidy's general lint on every line a commit changes (the
+          shape checks are the shape hook's)
         entry: python3 scripts/check_tidy.py
         language: python
         additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
+
+  # ---- ratchets: counts against a baseline that may only shrink --------------------------------------------------
+  - repo: local
+    hooks:
+      - id: fixed-point-raw
+        name: fixed-point raw ratchet
+        description: raw Q31 helper calls, DSP-instruction asm and from_raw()/.raw() outside fixed_point.h may only shrink
+        entry: python3 scripts/check_fixed_point_raw.py
+        language: system
+        pass_filenames: false
+        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_fixed_point_raw\.py|fixed_point_raw_allowlist\.txt))
+      - id: raw-neon
+        name: raw NEON ratchet
+        description: arm_neon.h includes, NEON intrinsics and types, and NEON-register asm outside Argon may only shrink
+        entry: python3 scripts/check_raw_neon.py
+        language: system
+        pass_filenames: false
+        files: ^(src/.*\.(c|cc|cpp|cxx|h|hh|hpp|inc)$|scripts/(check_raw_neon\.py|raw_neon_allowlist\.txt))
       - id: shape
-        name: the libraries outside the legacy tree only lose shape findings
-        description: house names, no C arrays, mutable globals, macros or unscoped enums, counted over whole files against scripts/tidy_baseline.txt
+        name: shape ratchet
+        description: >-
+          the libraries outside the legacy tree only lose shape findings: house names, no C arrays, mutable globals,
+          macros or unscoped enums, counted over whole files against scripts/tidy_baseline.txt
         entry: python3 scripts/check_shape.py
         language: python
         additional_dependencies: ["clang-tidy==23.1.4"]
         types_or: [c, c++]
         files: ^src/(?!deluge/)
         require_serial: true
+      - id: layer-includes
+        name: layer includes
+        description: >-
+          every include is where scripts/layers.toml allows it: libraries include only what they declare, rule counts
+          only fall, no new src/ directory, no shadowed include path, the legacy tree only shrinks
+        entry: python3 scripts/check_layers.py
+        language: system
+        pass_filenames: false
+        files: ^(src/|tests/|include/|scripts/(check_layers\.py|layers\.toml|layers_baseline\.txt|test_check_layers\.py))
+      - id: layer-symbols
+        name: layer symbols ratchet
+        description: >-
+          model, playback, storage, io and the rest must not reach into gui/hid by symbol (shrink-only
+          scripts/layer_rules_baseline.txt); its rows cover all of src/ and tests/
+        entry: python3 scripts/check_layer_rules.py
+        language: system
+        pass_filenames: false
+        files: ^(src/|tests/|scripts/(check_layer_rules\.py|layer_rules_baseline\.txt))
       - id: moves
-        name: nothing leaves src/deluge by copy
-        description: a file added outside the legacy tree that git pairs with a legacy file at 70% similarity or more fails
+        name: no copies out of legacy
+        description: >-
+          nothing leaves src/deluge by copy: a file added outside the legacy tree that git pairs with a legacy file
+          at 70% similarity or more fails
         entry: python3 scripts/check_moves.py
         language: system
         pass_filenames: false
         files: ^src/
+
+  # ---- house rules -----------------------------------------------------------------------------------------------
+  - repo: local
+    hooks:
       - id: model-words
-        name: the model names no plugin's state
-        description: no file of the model may name a sound record or one of the Deluge instrument's words
+        name: model words
+        description: >-
+          the model names no plugin's state: no file of the model may name a sound record or one of the Deluge
+          instrument's words
         entry: python3 scripts/check_model_words.py
         language: system
         pass_filenames: false
         files: ^(src/project/|scripts/check_model_words\.py)
       - id: aligned-model-stacks
-        name: model-stack buffers are aligned
+        name: aligned model stacks
         description: >-
           a model stack is built in place in a byte buffer and stores pointers with strd, which faults on an
           ARMv7 address that is not word-aligned; declare the buffer alignas(ModelStackWithAutoParam)
@@ -99,59 +123,69 @@ repos:
         language: pygrep
         files: ^(src|tests)/.*\.(h|hpp|cpp|c)$
       - id: setting-menus
-        name: no gesture sets a sound's instrument state or a song setting without its Edit
-        description: no gesture under src/deluge/gui or src/ui/scenes calls a setter, a record reseed or writes a field a setting Edit owns
+        name: setting menus
+        description: >-
+          no gesture under src/deluge/gui or src/ui/scenes calls a setter, a record reseed or writes a field a
+          setting Edit owns: a sound's instrument state or a song setting changes only through its Edit
         entry: python3 scripts/check_setting_menus.py
         language: system
         pass_filenames: false
         files: ^(src/deluge/gui/|src/ui/scenes/|scripts/check_setting_menus\.py)
+      - id: spec-comparisons
+        name: spec comparisons
+        description: >-
+          a staged spec may not add expect(a == b).to_be_true() or .to_be_truthy() (or to_be_false/to_be_falsy),
+          whose failure prints no value; use to_equal and the other value matchers (tests/README.md, "A unit spec")
+        entry: python3 scripts/check_spec_comparisons.py --staged
+        language: system
+        pass_filenames: false
+        files: ^tests/.*\.(cpp|h|hpp|inc)$|^scripts/check_spec_comparisons\.py$
       - id: test-support-names
-        name: no per-directory support/ file shadows tests/support/
+        name: test support names
         description: a file under a support/ folder in tests/ never has a path tests/support/ also has
         entry: python3 scripts/check_test_support_names.py
         language: system
         pass_filenames: false
         files: ^(tests/|scripts/check_test_support_names\.py)
-      - id: check-layer-rules
-        name: UI layer-rule ratchet
-        description: model/playback/storage/io/etc. must not reach into gui/hid directly (shrink-only baseline)
-        entry: python3 scripts/check_layer_rules.py
+
+  # ---- docs ------------------------------------------------------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: doc-hygiene
+        name: doc hygiene
+        description: >-
+          the UI trees' comments say what the code is and why, and cite a file and a symbol; task, review and spec
+          breadcrumbs, `file.cpp:NN` and bare `:NN` citations, and a path that names no one file are refused. Runs on
+          every commit: a cited path dangles when the file it names moves or loses the symbol, wherever that is
+        entry: python3 scripts/check_doc_hygiene.py --strict
         language: system
         pass_filenames: false
-        # Its rows cover all of src/ (the legacy tree, the toolkit, the shell, the scenes, the host build) and tests/.
-        files: ^(src/|tests/|scripts/(check_layer_rules\.py|layer_rules_baseline\.txt))
-      - id: check-citations
-        name: legacy's line citations resolve (warning only)
-        description: warn when a `foo.h:NN` citation in src/deluge points past EOF, into the licence header, at nothing but braces, or at a range that no longer contains the symbol written beside it
-        # Warning-only: legacy's own comments carry line citations this hook only reports. The UI trees cite no
-        # line at all, which check-doc-hygiene holds strictly.
+        always_run: true
+      - id: citations
+        name: legacy citations (warning only)
+        description: >-
+          warns when a `foo.h:NN` citation in src/deluge points past EOF, into the licence header, at nothing but
+          braces, or at a range that no longer contains the symbol written beside it; legacy's own comments carry
+          line citations this hook only reports (the UI trees cite none, which doc-hygiene holds strictly)
         entry: python3 scripts/check_citations.py
         language: system
         pass_filenames: false
         files: ^(src/deluge/|scripts/check_citations\.py)
-      - id: check-doc-hygiene
-        name: the UI trees' docs carry no history, no line numbers and no paths that name no file
-        description: comments say what the code is and why, and cite a file and a symbol; task, review and spec breadcrumbs, `file.cpp:NN` and bare `:NN` citations, and a path that names no one file are refused
-        entry: python3 scripts/check_doc_hygiene.py --strict
-        language: system
-        pass_filenames: false
-        # Every commit: a cited path dangles when the file it names moves or loses the symbol, wherever that is.
-        always_run: true
-      - id: spec-comparisons
-        name: no spec judges a comparison with to_be_true(), to_be_false(), to_be_truthy() or to_be_falsy()
-        description: a staged spec may not add expect(a == b).to_be_true() or .to_be_truthy(), whose failure prints no value; use to_equal and the other value matchers (tests/README.md, "A unit spec")
-        entry: python3 scripts/check_spec_comparisons.py --staged
-        language: system
-        pass_filenames: false
-        files: ^tests/.*\.(cpp|h|hpp|inc)$|^scripts/check_spec_comparisons\.py$
-# - repo: local
 
-#   hooks:
-#   - id: clang-tidy
-#     name: clang-tidy
-#     language: docker_image
-#     entry: https://github.com/cpp-linter/clang-tools-docker:latest
-#   - id: dbt-format
-#     name: dbt-format
-#     entry: ./dbt.py format -g
-#     language: script
+  # ---- generated and synced files --------------------------------------------------------------------------------
+  - repo: local
+    hooks:
+      - id: abi-surface
+        name: ABI surface
+        description: every declared libdeluge function has a definition, a signature pin, a context tag and DELUGE_NOEXCEPT
+        entry: python3 scripts/check_abi_surface.py --check --pins --tags --noexcept
+        language: system
+        pass_filenames: false
+        files: ^(include/libdeluge/|src/platform/device/src/|tests/harness/|src/platform/device/build/|src/platform/device/Cargo\.toml|Cargo\.toml$|tests/trees/host/rust/|src/base/alloc/|src/storage/(resource|sample/(convert|fill|peaks|reader|source)|stream)/|scripts/check_abi_surface\.py)
+      - id: registry-readme
+        name: registry README table
+        description: tests/README.md's table matches tests/registry.toml (rewrites the table)
+        entry: python3 scripts/tasks/task-test.py --update-readme
+        language: system
+        pass_filenames: false
+        files: ^(tests/registry\.toml|tests/README\.md|scripts/tasks/(harness_registry|task-test)\.py)$
