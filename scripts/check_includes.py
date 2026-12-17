@@ -153,9 +153,19 @@ def ensure_database(build: includes_scope.BuildConfig) -> Path | None:
     if not build.configure:
         return path if path.exists() else None
     env = {**COMPILER_DEFAULTS, **os.environ}
-    subprocess.run(
-        list(build.configure), cwd=REPO, env=env, check=True, stdout=subprocess.DEVNULL
+    # Its output (dependencies' deprecation warnings, on every run) is shown only when configuring fails.
+    result = subprocess.run(
+        list(build.configure),
+        cwd=REPO,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
     )
+    if result.returncode != 0:
+        print(result.stdout, file=sys.stderr)
+        return None
     return path if path.exists() else None
 
 

@@ -12,6 +12,8 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import shutil
 import tempfile
 import unittest
@@ -726,6 +728,18 @@ class Databases(unittest.TestCase):
             with mock.patch.object(ci, "REPO", root):
                 self.assertEqual(ci.ensure_database(build), root / "db.json")
             self.assertTrue((root / "configured").exists())
+
+    def test_a_failed_configure_shows_its_output_and_gives_no_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "db.json").write_text("[]")
+            build = sc.BuildConfig(
+                "host", "db.json", "Debug", ("sh", "-c", "echo broken; exit 1")
+            )
+            err = io.StringIO()
+            with mock.patch.object(ci, "REPO", root), contextlib.redirect_stderr(err):
+                self.assertIsNone(ci.ensure_database(build))
+            self.assertIn("broken", err.getvalue())
 
     def test_a_tree_without_a_configure_step_needs_its_database(self):
         with tempfile.TemporaryDirectory() as d:
