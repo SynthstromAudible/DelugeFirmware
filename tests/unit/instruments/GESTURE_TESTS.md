@@ -319,10 +319,9 @@ Not bugs, but worth knowing:
 
 These fail fuzzer inputs without a device bug behind them:
 
-- **Leaks that aren't.** The Trio and Grain mod FX are freed with `delete`, which on the device goes through
-  `memory/operators.cpp` to the firmware's allocator. The tests don't build that file, so the free bypasses the tests'
-  allocator, and the leak check reports the memory. Stem export also keeps a file name in a global between tests. Build
-  the operators (or free those two as the grain buffer is freed), and release the stem export's name after each test.
+- **Leaks that aren't.** Stem export keeps a file name in a global between tests, which the leak check reports.
+  Release the stem export's name after each test. (The Trio and Grain mod FX were freed with `delete`, which the tests'
+  allocator never saw; they're now given back to the allocator by name.)
 - **Waits that never end.** The menu gestures can start a drum's stem export, which waits for the SD card. The menu
   walker should skip stem export.
 

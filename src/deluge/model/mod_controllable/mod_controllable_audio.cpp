@@ -33,6 +33,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_takeover.h"
 #include "mem_functions.h"
+#include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -92,10 +93,23 @@ ModControllableAudio::ModControllableAudio() {
 	delay.syncLevel = syncLevel;
 }
 
+namespace {
+// The mod FX are built with placement new in memory from allocMaxSpeed(), so they go back to the same allocator by
+// name. A plain delete reaches it only through memory/operators.cpp, which the unit tests don't build.
+template <typename FX>
+void freeModFX(FX*& fx) {
+	if (fx != nullptr) {
+		fx->~FX();
+		delugeDealloc(fx);
+		fx = nullptr;
+	}
+}
+} // namespace
+
 ModControllableAudio::~ModControllableAudio() {
 	// delay.discardBuffers(); // No! The DelayBuffers will themselves destruct and do this
-	delete grainFX;
-	delete trioFX;
+	freeModFX(grainFX);
+	freeModFX(trioFX);
 	// Clip values point into these baselines, but nothing here points back to them, so this can't find or detach
 	// them. The song removes everything it keeps bound to an owner before deleting it: Song::deleteOutput(),
 	// Song::deleteSoundsWhichWontSound() and InstrumentClipView::deleteDrum() delete its backed-up parameters, and
@@ -1740,8 +1754,7 @@ bool ModControllableAudio::enableTrio() {
 }
 
 void ModControllableAudio::disableTrio() {
-	delete trioFX;
-	trioFX = nullptr;
+	freeModFX(trioFX);
 }
 
 void ModControllableAudio::disableGrain() {
