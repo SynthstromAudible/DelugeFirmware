@@ -17,7 +17,7 @@
 
 #include "model/project_bridge/song_serialization.h"
 #include "project/lane_write_scope.h"
-#include "project/param_layers.h"
+#include "project/param_codec.h"
 
 #include "model/baselines.h"
 

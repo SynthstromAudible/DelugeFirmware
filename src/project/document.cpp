@@ -17,7 +17,6 @@
 
 #include "project/document.h"
 #include "project/main_keys.h"
-#include "project/param_layers.h"
 
 #include "project/preset_document.h"
 
@@ -714,7 +713,7 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 /// in part, the rest taken from its first set, each lane read as its clip value then becoming its offset); a file
 /// saving none takes every baseline from its owner's first set. The song's baselines are taken from its own set either
 /// way, and a clip saved before it played the routes it lacks pins them.
-void take_layers(SongDocument& document, ParamsRead& params, bool lacking_routes_follow) {
+void take_layers(SongDocument& document, ParamsRead& params, bool routes_follow) {
 	// A set's cable list names each cable as the instrument's codec does: by its depth where the codec gives no ids
 	const InstrumentCodec& codec = params.plugins->instruments;
 	const CableDepthOf depth_of =
@@ -736,7 +735,7 @@ void take_layers(SongDocument& document, ParamsRead& params, bool lacking_routes
 		take_baselines(document, named, depth_of);
 	}
 	take_song_baselines(document);
-	if (!lacking_routes_follow) {
+	if (!routes_follow) {
 		pin_lacking_routes(document, depth_of, word_of);
 	}
 }

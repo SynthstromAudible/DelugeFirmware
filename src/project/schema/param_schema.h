@@ -13,7 +13,8 @@
 /// kept in the set's extras and written back.
 ///
 /// A baseline table: `{"params": {name: value}, "routes": {route: {"amount", "polarity"}}, "ccs": [{"cc",
-/// "value"}]}`, a closed record. A zero value is left out, and a route's polarity is written only when unipolar.
+/// "value"}]}`, a closed record. A param or CC at zero is left out; a held route is written even at amount 0 (as
+/// `{}`), and its polarity only when unipolar.
 
 #include "project/backed_params.h"
 #include "project/param_automation.h"
@@ -121,7 +122,7 @@ void write_output_baselines(const ConstOutputView& view, sch::Writer& out, const
 /// @param node    The node.
 /// @param context The codecs.
 /// @param walk    The walk, which takes the read's notes and the path of a failure.
-/// @return What the read made of the node: a set naming a plugin not registered is kept.
+/// @return What the read made of the node: decoded, or bad at the failing path.
 [[nodiscard]] sch::PluginRead read_output_baselines(OutputView& view, const serialization::Value& node,
                                                     const CleanContext& context, sch::WalkContext& walk);
 /// @brief Whether the sound drum holds a set of its own.
@@ -155,7 +156,7 @@ void write_drum_baselines(const ConstDrumView& view, sch::Writer& out, const Cle
 /// @param node    The node.
 /// @param context The codecs.
 /// @param walk    The walk, which takes the read's notes and the path of a failure.
-/// @return What the read made of the node: a set naming a plugin not registered is kept.
+/// @return What the read made of the node: decoded, or bad at the failing path.
 [[nodiscard]] sch::PluginRead read_drum_baselines(DrumView& view, const serialization::Value& node,
                                                   const CleanContext& context, sch::WalkContext& walk);
 /// @brief Whether the clip holds a set of its own.

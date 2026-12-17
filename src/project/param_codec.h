@@ -117,4 +117,17 @@ void read_baseline_tag(std::string_view tag, const serialization::Value& map, co
                                                 const plugin::ParamNaming* naming,
                                                 std::optional<plugin::ParamId> (*route_of_key)(std::string_view));
 
+/// @brief The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of
+/// #5425's, whose lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
+inline constexpr FirmwareVersion kUpstreamLayersFirmware =
+    FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
+
+/// @brief Whether a song saving our layers lets a clip play the routes it lacks at its owner's baselines: from
+/// `paramLayers` 2. A song saved before played such a clip without them, so its load pins them.
+/// @param stamp The song's `paramLayers` node, or nullptr for a song saving no layers.
+/// @return True for a scalar stamp other than 1.
+[[nodiscard]] inline bool lacking_routes_follow(const serialization::Value* stamp) {
+	return stamp != nullptr && stamp->is_scalar() && stamp->str() != "1";
+}
+
 } // namespace deluge::project
