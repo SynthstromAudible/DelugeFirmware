@@ -116,13 +116,6 @@ public:
 		return (getChannel() == MIDI_CHANNEL_MPE_LOWER_ZONE || getChannel() == MIDI_CHANNEL_MPE_UPPER_ZONE);
 	}
 	inline bool sendsToInternal() { return (getChannel() >= IS_A_DEST); }
-	void setChannel(int newChannel) override {
-		NonAudioInstrument::setChannel(newChannel);
-		// The main channel can't also be an additional one
-		if (newChannel >= 0 && newChannel < MIDI_CHANNEL_MPE_LOWER_ZONE) {
-			additionalChannels &= ~(1 << newChannel);
-		}
-	}
 	bool matchesPreset(OutputType otherType, int32_t otherChannel, int32_t otherSuffix, char const* otherName,
 	                   char const* otherPath) override {
 		bool match{false};
@@ -132,8 +125,8 @@ public:
 		return match;
 	}
 	int32_t channelSuffix{-1};
-	// Bit n set means notes, pitch bend, mod wheel and aftertouch are also sent on channel n (0-15). The main
-	// channel's bit is never set. Saved to songs only, not presets
+	// Bit n set means notes, pitch bend, mod wheel and aftertouch are also sent on channel n (0-15). If the main
+	// channel's bit is set it's ignored, not sent twice. Saved to songs only, not presets
 	uint16_t additionalChannels{0};
 	// Use this to change additionalChannels while notes might be sounding: it switches them off on removed channels
 	void setAdditionalChannels(uint16_t newChannels);
