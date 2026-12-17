@@ -1,11 +1,11 @@
 #include "ui/scenes/keyboard/layouts/basic.h"
 
 #include "base/divide.h"
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/palette.h"
 
-import std;
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -118,7 +118,8 @@ void IsomorphicLayout::render(PadImage& image) {
 			// A sound editor page picking a note range brightens the notes inside it.
 			if (in_open_range(note)) {
 				for (int32_t c = 0; c < 3; c++) {
-					pad[c] = static_cast<uint8_t>(std::min<int32_t>(static_cast<int32_t>(pad[c]) + 35, UINT8_MAX));
+					pad[c] = static_cast<uint8_t>(
+					    std::min<int32_t>(static_cast<int32_t>(pad[c]) + 35, base::kMaxOf<uint8_t>));
 				}
 			}
 			++note;

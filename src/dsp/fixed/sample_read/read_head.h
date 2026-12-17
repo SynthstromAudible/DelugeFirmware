@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/interpolator.h"
 #include "dsp/fixed/sample_read/frame_source.h"
@@ -26,7 +27,6 @@
 #include "dsp/fixed/sample_read/stage.h"
 
 import std.compat;
-#include <cstdint>
 
 namespace deluge::dsp::fixed::sample_read {
 
@@ -81,7 +81,7 @@ struct ReadHead {
 		Interpolator window{};
 	};
 	/// A seat that is not ready leaves the head ended with a count past every width, as the legacy's stale cursor did.
-	static constexpr int32_t kStaleZeroTaps = INT32_MAX;
+	static constexpr int32_t kStaleZeroTaps = base::kMaxOf<int32_t>;
 
 	/// @brief Seats @p state at @p frame (R10): outside the data unavailable, the state unchanged; else the source
 	/// moves to the frame's chunk, answering its residency, and a ready one places the cursor there with @p phase and

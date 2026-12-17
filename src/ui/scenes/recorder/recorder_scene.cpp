@@ -14,12 +14,12 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/widgets/grid/frame.h"
 
+#include "base/int_limits.h"
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
 #include "project/song.h"
 
-import std;
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -156,7 +156,7 @@ bool RecorderScene::on_enter(const SceneId& id) {
 
 	stopping_ = false;
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 
 	// `opened()`'s first two statements. `updatedRecordingStatus` has no member here
 	// (see the class docstring); the log wipe does, because the recording is about to make every

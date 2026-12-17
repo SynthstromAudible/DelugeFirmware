@@ -142,6 +142,8 @@ clean = true
 may_include = [
     "serialization/",
     "base/panic.h",
+    # an integer type's limits as constants
+    "base/int_limits.h",
 ]
 # The vendored CLAP headers, the plugin boundary's ABI (plugin/clap includes them as <clap/...>).
 system = [
@@ -311,6 +313,8 @@ may_include = [
     "base/panic.h",
     # the FPU division helpers: an iterance steps its cycle with no integer divide
     "base/divide.h",
+    # an integer type's limits as constants
+    "base/int_limits.h",
 ]
 
 # What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.

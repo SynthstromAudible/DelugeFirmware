@@ -34,6 +34,7 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 
+#include "base/int_limits.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
 
@@ -75,7 +76,7 @@ void MenuPads::render_grid(MenuCore core, deluge::ui::widgets::grid::GridFrame& 
 		st.blink_plan = plan;
 		st.blink_cursor = cursor;
 		st.blink_anchor_ms = now + delay;
-		st.blink_fired_step = UINT32_MAX;
+		st.blink_fired_step = base::kMaxOf<uint32_t>;
 	}
 	if (!plan.param.valid && !plan.any_source()) {
 		return;

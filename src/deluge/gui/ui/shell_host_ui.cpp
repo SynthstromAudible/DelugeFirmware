@@ -24,6 +24,7 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR
 #include "gui/ui/browser_host.h"
@@ -53,7 +54,6 @@
 #include "ui/shell/profiles/deluge.h"
 
 import std.compat;
-#include <cstdint>
 
 namespace deluge::gui::ui {
 
@@ -684,7 +684,7 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 	//
 	// Unlike `buttonAction`'s (see there) this guard is not redundant with `on_pad`'s and is
 	// covered by an example that folds a coordinate on purpose.
-	if (x >= 0 && y >= 0 && x <= UINT8_MAX && y <= UINT8_MAX) {
+	if (x >= 0 && y >= 0 && x <= base::kMaxOf<uint8_t> && y <= base::kMaxOf<uint8_t>) {
 		// The release of a press the shell was fed is the shell's too, whatever the claim now says: a Shift + pad
 		// shortcut is released with Shift up, and leaving that release with legacy would leave the pad held in the
 		// shell for good.

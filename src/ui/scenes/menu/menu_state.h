@@ -4,6 +4,7 @@
 /// @brief The menu's state: the path, the widgets' own state, the mailboxes `after_render` drains, and what
 ///        `save_state` keeps.
 
+#include "base/int_limits.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/source_constants.h"
 #include "midi/device_id.h"
@@ -16,8 +17,7 @@
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/value_steps.h"
 
-#include <cstdint>
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 
@@ -451,7 +451,7 @@ struct MenuState {
 	BlinkPlan blink_plan{};
 	/// The counter step `render_grid` last flashed, so each step flashes once however many frames
 	/// fall inside it; `UINT32_MAX` for none since the anchor.
-	uint32_t blink_fired_step = UINT32_MAX;
+	uint32_t blink_fired_step = base::kMaxOf<uint32_t>;
 	/// The last grid frame was covered by a scene that takes the input: the menu plans no blink and asks no wake.
 	bool blink_covered = false;
 	/// The list cursor the blink was planned at, for an item whose blink waits after each move

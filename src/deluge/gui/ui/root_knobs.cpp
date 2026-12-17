@@ -22,6 +22,7 @@
 #include "board_controls.hpp"
 #include "ui/controls/board.h"
 
+#include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/load/song_loader.h"
@@ -48,8 +49,7 @@
 #include "util/functions.h"
 #include "util/notify.h"
 
-import std;
-#include <cstdint>
+import std.compat;
 
 namespace deluge::gui::ui::root_knobs {
 namespace {
@@ -139,7 +139,7 @@ ModKnobs* knobs_now() {
 } // namespace
 
 void turn(int32_t knob, int32_t offset) {
-	if (knob < 0 || knob > UINT8_MAX) {
+	if (knob < 0 || knob > base::kMaxOf<uint8_t>) {
 		return;
 	}
 	const std::optional<deluge::ui::controls::Logical> slot = deluge::ui::controls::map_input(

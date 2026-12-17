@@ -17,6 +17,7 @@
 
 #include "model/control_write.h"
 
+#include "base/int_limits.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -55,8 +56,7 @@ namespace {
 
 /// @p value as the int32 lane value the existing edits take.
 int32_t narrowed(int64_t value) {
-	return static_cast<int32_t>(
-	    std::clamp<int64_t>(value, std::numeric_limits<int32_t>::min(), std::numeric_limits<int32_t>::max()));
+	return static_cast<int32_t>(std::clamp<int64_t>(value, base::kMinOf<int32_t>, base::kMaxOf<int32_t>));
 }
 
 /// @brief The step a param change takes, as `recordUnautomatedParamChange` opens it: the newest open one of its type
@@ -253,9 +253,9 @@ int64_t clip_value_playing(::Song& song, const project::ParamAddress& address, i
 	const bridge::LaneTiming timing = bridge::lane_timing(*engine);
 	const project::LaneView offsets{
 	    .nodes = std::span<const project::RelativeParamNode>(lane->nodes().begin(), lane->nodes().end())};
-	const int64_t offset =
-	    project::wide_value_at_pos(offsets, static_cast<uint32_t>(timing.live_pos),
-	                               timing.loop_length > 0 ? timing.loop_length : INT32_MAX, timing.reversed);
+	const int64_t offset = project::wide_value_at_pos(
+	    offsets, static_cast<uint32_t>(timing.live_pos),
+	    timing.loop_length > 0 ? timing.loop_length : base::kMaxOf<int32_t>, timing.reversed);
 	const int64_t target = sent - offset;
 	const bool route = address.space == project::ParamSpace::ENGINE && instruments::classic::is_cable_depth(address.id);
 	return route ? project::clamp_to(project::kCableDepthRange, target) : target;

@@ -31,6 +31,7 @@
 
 #include "gui/l10n/strings.h"
 
+#include "base/int_limits.h"
 #include "instruments/classic/state_access.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
@@ -436,7 +437,7 @@ bool BrowserScene::on_enter(const SceneId& id) {
 	browse_blink_ =
 	    id_ != BrowserId::Sample ? BrowseBlink::Off : (from_creator ? BrowseBlink::Browser : BrowseBlink::Menu);
 	blink_anchor_ms_.reset();
-	blink_fired_step_ = UINT32_MAX;
+	blink_fired_step_ = base::kMaxOf<uint32_t>;
 	first_preview_ = true;
 	spare_blink_from_preview_ = false;
 	// `keyboardChars[util::to_underlying(FlashStorage::keyboardLayout)]` (`QwertyUI`'s `keyboardChars`): the text
@@ -902,7 +903,7 @@ void BrowserScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 		const uint32_t now = f.now_ms();
 		if (!blink_anchor_ms_.has_value()) {
 			blink_anchor_ms_ = now;
-			blink_fired_step_ = UINT32_MAX;
+			blink_fired_step_ = base::kMaxOf<uint32_t>;
 		}
 		const deluge::ui::views::grid::BlinkPads pads = present_browse_blink(now);
 		deluge::ui::views::grid::blink(f, pads);

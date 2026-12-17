@@ -11,6 +11,7 @@
 /// is the constant table in `automation/context.h`. The present steps are `present_grid.cpp` and
 /// `automation/present_oled.cpp`.
 
+#include "base/int_limits.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"
 #include "ui/gfx/grid/pad_grid.h"
@@ -34,7 +35,6 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
-#include <cstdint>
 
 namespace deluge::project {
 struct Song;
@@ -546,7 +546,7 @@ private:
 	/// The main pads' scroll and zoom slides, from the pads as they last settled.
 	widgets::grid::Slides slides_;
 	std::optional<uint32_t> blink_anchor_ms_{};
-	uint32_t blink_fired_step_ = UINT32_MAX;
+	uint32_t blink_fired_step_ = base::kMaxOf<uint32_t>;
 	/// The note editor's selected row's blink (legacy's `NOTE_ROW_BLINK` timer): stopped while the row does not blink,
 	/// the next note editor frame starting it, on.
 	services::RowBlink row_blink_{services::kRowBlinkMs};

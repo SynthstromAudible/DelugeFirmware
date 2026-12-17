@@ -16,6 +16,7 @@
  */
 
 #include "model/song/song.h"
+#include "base/int_limits.h"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/curves/param_curve.h"
 #include "gui/l10n/l10n.h"
@@ -2787,7 +2788,7 @@ namespace {
 uint32_t scale_timer_tick_gap(uint32_t gap, uint64_t new_time_big, uint64_t old_time_big) {
 	const float scaled = (float)gap * new_time_big / old_time_big;
 	constexpr float kTwoTo32 = 4294967296.0f;
-	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : UINT32_MAX;
+	return scaled < kTwoTo32 ? static_cast<uint32_t>(scaled) : deluge::base::kMaxOf<uint32_t>;
 }
 
 } // namespace

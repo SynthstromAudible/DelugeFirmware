@@ -17,12 +17,12 @@
 
 #pragma once
 
+#include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/curves/instant_tan.h"
 
-import std;
-#include <cstdint>
+import std.compat;
 
 namespace deluge::dsp::fixed {
 
@@ -104,8 +104,8 @@ struct CurvedFrequency {
 	const Q<27> one_plus_tanned = add_wrap(Q<27>::one(), as_floor<Q<27>>(tanned));
 	// Raw: a double reciprocal. At cutoff 0 it is 2^31, one past q31's top, so it saturates to one at Q31 first, as the
 	// A9's VCVT would: the cast of 2^31 itself is undefined.
-	const auto divide_by_one_plus_tanned = Q<31>::from_raw(
-	    static_cast<int32_t>(std::min(kOneQ58 / static_cast<double>(one_plus_tanned.raw()), double{INT32_MAX})));
+	const auto divide_by_one_plus_tanned = Q<31>::from_raw(static_cast<int32_t>(
+	    std::min(kOneQ58 / static_cast<double>(one_plus_tanned.raw()), double{base::kMaxOf<int32_t>})));
 	return {
 	    .tanned = tanned,
 	    .divide_by_one_plus_tanned = divide_by_one_plus_tanned,

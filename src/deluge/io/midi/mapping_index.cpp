@@ -19,6 +19,7 @@
 
 #include "libdeluge/system.h"
 
+#include "base/int_limits.h"
 #include "model/clip/clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -178,7 +179,7 @@ void MappingIndex::rebuild(MappingSnapshot snapshot) {
 				    const std::optional<uint32_t> index = awake.sessionIndex(target.clip_id);
 				    if (mapping.source.contains_something() && index) {
 					    // Clips after every section, the last in the session first.
-					    const uint32_t rank = UINT32_MAX - *index;
+					    const uint32_t rank = base::kMaxOf<uint32_t> - *index;
 					    commands_.push_back({mapping.source.channel_or_zone, rank, entryOf(mapping, *index)});
 				    }
 			    }

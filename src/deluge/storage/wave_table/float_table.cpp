@@ -17,6 +17,7 @@
 
 #include "storage/wave_table/float_table.h"
 
+#include "base/int_limits.h"
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/fft/twiddles.h"
 #include "dsp/float/wavetable/build_transforms.h"
@@ -75,7 +76,7 @@ private:
 } // namespace
 
 std::expected<wt::Source, Error> wavetable_source(int32_t cycle_size, uint32_t length_samples) {
-	cycle_size = std::min(cycle_size, static_cast<int32_t>(std::min<uint32_t>(length_samples, INT32_MAX)));
+	cycle_size = std::min(cycle_size, static_cast<int32_t>(std::min<uint32_t>(length_samples, base::kMaxOf<int32_t>)));
 	if (cycle_size <= 0) {
 		return std::unexpected(Error::FILE_NOT_LOADABLE_AS_WAVETABLE);
 	}

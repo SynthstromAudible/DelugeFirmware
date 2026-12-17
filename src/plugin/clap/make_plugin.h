@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/int_limits.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/convert.h"
 #include "plugin/clap/ext/budget.h"
@@ -37,7 +38,6 @@
 
 import std.compat;
 #include <climits>
-#include <cstdint>
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
@@ -724,7 +724,7 @@ private:
 	    .get =
 	        [](const clap_plugin_t* p) {
 		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::Tail
-		                   ? static_cast<uint32_t>(INT32_MAX)
+		                   ? static_cast<uint32_t>(base::kMaxOf<int32_t>)
 		                   : 0U;
 	        },
 	};

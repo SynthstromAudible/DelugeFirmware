@@ -20,6 +20,7 @@
 #include "gui/ui/load/preset_load_session.h"
 #include "model/project_bridge/param_held.h"
 
+#include "base/int_limits.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/output_blink.h"
@@ -104,7 +105,7 @@ LoadTicket InstrumentLoad::request(const InstrumentLoadRequest& request) {
 		return {};
 	}
 	const LoadTicket ticket{.generation = nextGeneration_};
-	nextGeneration_ = (nextGeneration_ == UINT32_MAX) ? 1 : nextGeneration_ + 1;
+	nextGeneration_ = (nextGeneration_ == base::kMaxOf<uint32_t>) ? 1 : nextGeneration_ + 1;
 	if (phase_ != Phase::Idle && promotes(request, active_)) {
 		// Select on the file a scroll-load is already loading: that load becomes the commit, rather than start again.
 		// It is the commit's load now, so the scroll-load's ticket no longer names it.

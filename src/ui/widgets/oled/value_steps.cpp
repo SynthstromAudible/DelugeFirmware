@@ -3,8 +3,7 @@
 
 #include "ui/widgets/oled/value_steps.h"
 
-import std;
-#include <cstdint>
+import std.compat;
 
 namespace deluge::ui::widgets::oled {
 
@@ -25,11 +24,12 @@ int32_t coarse_step(Range range) {
 
 /// `10^exponent`, saturated at INT32_MAX.
 int32_t pow10(int32_t exponent) {
+	constexpr int64_t kCeiling = std::numeric_limits<int32_t>::max();
 	int64_t v = 1;
-	for (int32_t i = 0; i < exponent && v <= INT32_MAX; i++) {
+	for (int32_t i = 0; i < exponent && v <= kCeiling; i++) {
 		v *= 10;
 	}
-	return static_cast<int32_t>(std::min<int64_t>(v, INT32_MAX));
+	return static_cast<int32_t>(std::min<int64_t>(v, kCeiling));
 }
 
 } // namespace
