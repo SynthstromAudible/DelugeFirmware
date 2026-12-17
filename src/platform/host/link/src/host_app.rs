@@ -212,6 +212,8 @@ fn link_closure(build_dir: &Path, archive: &Path) {
         // tests/integration/ui/scenes adds the fakes (guarded) first, so their binary dir is under scenes_spec.
         ("scenes_spec/scenes_fakes", "libdeluge_ui_scenes_fakes.a"),
         // The scenes' specs enter through deluge_spec_main and run on CppSpec's compiled library.
+        // tests/integration/ui/scenes is the first in this tree to include spec_main.cmake, so the archive is
+        // built in its binary dir.
         ("scenes_spec", "libdeluge_spec_main.a"),
         ("_deps/cppspec-build", "libc++spec.a"),
     ];
