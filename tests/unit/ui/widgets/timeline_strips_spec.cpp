@@ -237,6 +237,14 @@ describe note_strip_w("ui::widgets::oled::note_strip", $ {
 		expect(lit_count(r)).to_equal(1);
 	});
 
+	it("draws nothing in an empty rect", _ {
+		uitest::Rig48 r;
+		const std::array<StripNote, 1> one{{{.start = 96, .length = 96, .pitch = 60}}};
+		note_strip(r.frame, {0, 30, 128, 0}, 384, one, 50, 70, 96, 96, 100);
+		note_strip(r.frame, {0, 30, 0, 11}, 384, one, 50, 70, 96, 96, 100);
+		expect(lit_count(r)).to_equal(0);
+	});
+
 	it("draws only the window box for no notes", _ {
 		uitest::Rig48 r;
 		uitest::Rig48 box;
@@ -292,6 +300,14 @@ describe quantize_graph_w("ui::widgets::oled::quantize_graph", $ {
 		const std::array<int32_t, 1> note{{-10 * 24}};
 		quantize_graph(r.frame, a, 64 * 24, 8 * 24, note, 0.5f);
 		expect(inside(r, a)).to_be_true();
+	});
+
+	it("draws nothing in an empty rect", _ {
+		uitest::Rig48 r;
+		const std::array<int32_t, 1> note{{30 * 24}};
+		quantize_graph(r.frame, {0, 15, 0, 27}, 64 * 24, 8 * 24, note, 0.5f);
+		quantize_graph(r.frame, {0, 15, 128, 0}, 64 * 24, 8 * 24, note, 0.5f);
+		expect(lit_count(r)).to_equal(0);
 	});
 
 	it("draws only the grid for no notes", _ {
@@ -352,6 +368,15 @@ describe automation_lane_w("ui::widgets::oled::automation_lane", $ {
 		const std::array<LaneNode, 1> nodes{{{.pos = 64, .value = 127, .interpolate = true}}};
 		automation_lane(r.frame, area, 128, nodes, 0, 0, 0, -1);
 		expect(r.lit(10, 14 + kTop)).to_be_true();
+	});
+
+	it("draws nothing in an empty rect", _ {
+		uitest::Rig48 r;
+		const std::array<LaneNode, 1> nodes{{{.pos = 64, .value = 127, .interpolate = true}}};
+		automation_lane(r.frame, {0, 14, 0, 28}, 128, nodes, 0, 0, 64, 32);
+		automation_lane(r.frame, {0, 14, 128, 0}, 128, nodes, 0, 0, 64, 32);
+		automation_lane(r.frame, {0, 14, 0, 28}, 128, {}, 127, 0, 0, -1);
+		expect(lit_count(r)).to_equal(0);
 	});
 
 	it("draws a dotted line at the empty value for no nodes", _ {

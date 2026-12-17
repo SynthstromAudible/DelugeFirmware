@@ -55,6 +55,8 @@ struct Rect {
 	constexpr bool operator==(const Rect&) const = default;
 	constexpr int32_t right() const { return x + w; }  ///< Exclusive: one past the last included column.
 	constexpr int32_t bottom() const { return y + h; } ///< Exclusive: one past the last included row.
+	/// Holds no pixel.
+	[[nodiscard]] constexpr bool empty() const { return w <= 0 || h <= 0; }
 	constexpr bool contains(Point p) const { return p.x >= x && p.x < right() && p.y >= y && p.y < bottom(); }
 	constexpr Point centre() const { return {x + w / 2, y + h / 2}; }
 	constexpr Rect inset(Insets i) const { return {x + i.left, y + i.top, w - i.left - i.right, h - i.top - i.bottom}; }
