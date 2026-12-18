@@ -2591,6 +2591,12 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						editPadPresses[i].intendedLength = newLength;
 					}
 					editPadPresses[i].deleteOnDepress = false;
+					// The knobs edit the held notes, so their region now ends where the lengthened note does
+					if (view.modLength != 0u && view.modNoteRowId == modelStackWithNoteRow->noteRowId
+					    && static_cast<uint32_t>(noteStartPos) >= view.modPos) {
+						view.setModRegion(view.modPos, noteStartPos + newLength - view.modPos,
+						                  modelStackWithNoteRow->noteRowId);
+					}
 					if (rootUI == this) {
 						uiNeedsRendering(this, 1 << yDisplay, 0);
 					}
@@ -2775,9 +2781,12 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						setSelectedDrum(noteRow->drum);
 					}
 
-					// Edit mod knob values for the pad's step, as the automation view's pad does. Can only set the mod
+					// Edit mod knob values for the held notes, from the first one's start to the last one's end: the
+					// square's note, or the leftmost to the rightmost of a blurred square's. Can only set the mod
 					// region after setting the selected drum! Otherwise the params' currentValues don't end up right
-					view.setModRegion(squareStart, squareWidth, modelStackWithNoteRow->noteRowId);
+					view.setModRegion(firstNote->pos,
+					                  static_cast<uint32_t>(lastNote->pos + lastNote->getLength() - firstNote->pos),
+					                  modelStackWithNoteRow->noteRowId);
 
 					// Knob turns while this is held can lock the note's params; arm its slot before the audition
 					// below, so the auditioned voice can be found and updated as they come in
@@ -7764,10 +7773,20 @@ doCompareNote:
 		return;
 	}
 
-	// If multiple presses, just abandon the mod region. A single press keeps its pad's step, which the knobs edit as
-	// the automation view's pad does, wherever the note moves.
+	// If multiple presses, just abandon the mod region
 	if (numEditPadPresses > 1) {
+abandonModRegion:
 		view.setModRegion();
+	}
+
+	// Otherwise, the knobs edit the note where it's moved to, from its start to its end
+	else {
+		int32_t i = noteRow->notes.search(newPos, GREATER_OR_EQUAL);
+		Note* note = noteRow->notes.getElement(i);
+		if (!note || note->pos != newPos) {
+			goto abandonModRegion;
+		}
+		view.setModRegion(newPos, note->getLength(), noteRowId);
 	}
 
 	uiNeedsRendering(this, 0xFFFFFFFF, 0);

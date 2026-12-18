@@ -1003,7 +1003,7 @@ void AutomationEditorLayoutModControllable::setAutomationParameterValue(ModelSta
 		return;
 	}
 
-	// The step changes, and the automation either side keeps its shape, as a pad held in the clip view sets it
+	// The step changes, and the automation either side keeps its shape, as a note held in the clip view sets its region
 	if (!ParamCollection::setStepValue(modelStack, squareStart, squareWidth, newValue, effectiveLength)) {
 		return;
 	}

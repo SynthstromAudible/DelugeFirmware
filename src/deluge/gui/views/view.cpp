@@ -926,7 +926,7 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 
 	int32_t new_value = modelStackWithParam->paramCollection->knobPosToParamValue(new_knob_pos, modelStackWithParam);
 
-	// Perform the actual change: a pad held in the clip view sets its step, as the automation view's pad does
+	// Perform the actual change: held notes set their region, as the automation view's pad sets its step
 	if (editing_region) {
 		modelStackWithParam->paramCollection->setStepFromControl(new_value, modelStackWithParam, modPos, modLength);
 	}
