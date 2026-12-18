@@ -108,4 +108,26 @@ inline q31_t toQ31Saturating(float scaled) {
 	constexpr float kMin = -2147483648.f;
 	return static_cast<q31_t>(std::clamp(scaled, kMin, kMax));
 }
+
+/// Bipolar triangle, 0 → +1 → 0 → -1 → 0 over a cycle: 0 at phase 0, +1 at a quarter of duty.
+/// @param phase In cycles, any value: it wraps
+/// @param duty The part of the cycle the triangle takes (0 to 1); it's 0 for the rest
+inline float triangleFloat(float phase, float duty = 1.0f) {
+	phase -= std::floor(phase); // [0, 1), negative phases included
+	const float quarterDuty = duty * 0.25f;
+	const float halfDuty = duty * 0.5f;
+	if (phase < quarterDuty) {
+		return phase / quarterDuty;
+	}
+	if (phase < halfDuty) {
+		return (halfDuty - phase) / quarterDuty;
+	}
+	if (phase < halfDuty + quarterDuty) {
+		return -(phase - halfDuty) / quarterDuty;
+	}
+	if (phase < duty) {
+		return -(duty - phase) / quarterDuty;
+	}
+	return 0.0f;
+}
 } // namespace deluge::dsp

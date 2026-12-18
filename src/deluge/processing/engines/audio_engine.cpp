@@ -1535,10 +1535,22 @@ void renderSongFX(size_t numSamples) { // LPF and stutter for song (must happen 
 		        134217728, cableToLinearParamShortcut(
 		                       currentSong->paramManager.getUnpatchedValueForRender(params::UNPATCHED_VOLUME)))
 		    >> 1;
+		// DOTT runs in place of the master compressor, with the master compressor's threshold. That still has to
+		// apply the song volume, which it does with its threshold at 0.
+		GlobalEffectableForSong& song_fx = currentSong->globalEffectable;
+		const q31_t master_compressor_threshold = song_fx.compressor.getThreshold();
+		const bool multiband = song_fx.multibandCompressorOn();
+		if (multiband) {
+			song_fx.processMultibandCompressor(renderingBuffer, master_compressor_threshold);
+			song_fx.compressor.setThreshold(0);
+		}
 		// there used to be a static subtraction of 2 nepers (natural log based dB), this is the multiplicative
 		// equivalent
-		currentSong->globalEffectable.compressor.render(renderingBuffer, masterVolumeAdjustmentL >> 1,
-		                                                masterVolumeAdjustmentR >> 1, songVolume >> 3);
+		song_fx.compressor.render(renderingBuffer, masterVolumeAdjustmentL >> 1, masterVolumeAdjustmentR >> 1,
+		                          songVolume >> 3);
+		if (multiband) {
+			song_fx.compressor.setThreshold(master_compressor_threshold);
+		}
 		masterVolumeAdjustmentL = ONE_Q31;
 		masterVolumeAdjustmentR = ONE_Q31;
 		logAction("mastercomp end");
