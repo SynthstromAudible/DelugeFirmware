@@ -97,8 +97,10 @@ public:
 	bool setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
 	// As setValueFromControl() of a region, for the notes held in the clip view, from the first's start to the last's
-	// end: written as setStepValue() writes a step, ending at the automation's loop's end.
-	bool setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack, uint32_t pos, uint32_t width);
+	// end: written as setStepValue() writes a step. The region wraps round to the automation's start if the automation
+	// loops with the notes' row, rowLength long, and otherwise stops at its end.
+	bool setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack, uint32_t pos, uint32_t width,
+	                        uint32_t rowLength);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;
 	// Storage a collection keeps in a block of its own, which a clone needs a new block for before beenCloned().

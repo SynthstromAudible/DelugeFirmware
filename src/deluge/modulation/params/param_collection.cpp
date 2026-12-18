@@ -257,18 +257,24 @@ PLACE_SDRAM_TEXT bool ParamCollection::setValueFromControl(int32_t value, ModelS
 }
 
 PLACE_SDRAM_TEXT bool ParamCollection::setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack,
-                                                          uint32_t pos, uint32_t width) {
+                                                          uint32_t pos, uint32_t width, uint32_t rowLength) {
 	auto* param_stack = autoParamToWrite(modelStack);
 	if (param_stack == nullptr) {
 		return false;
 	}
 	// A note held on a row longer than its clip can start past the end of the clip's automation, which has nothing
-	// there, or run past it.
-	const int32_t loop_length = param_stack->getLoopLength();
-	if (pos >= static_cast<uint32_t>(loop_length) || width == 0) {
+	// there.
+	const auto loop_length = static_cast<uint32_t>(param_stack->getLoopLength());
+	if (pos >= loop_length || width == 0) {
 		return true;
 	}
-	setStepValue(param_stack, pos, std::min(width, static_cast<uint32_t>(loop_length) - pos), value, loop_length);
+	// Notes running past their row's end carry on at its start, as the region does round automation which loops with
+	// the row. Automation looping at another length, as a clip's on a row longer than it, plays its start with
+	// another part of the row, so the region stops at its end.
+	if (rowLength != loop_length) {
+		width = std::min(width, loop_length - pos);
+	}
+	setStepValue(param_stack, pos, width, value, static_cast<int32_t>(loop_length));
 	return true;
 }
 

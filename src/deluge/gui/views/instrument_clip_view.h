@@ -406,6 +406,7 @@ private:
 
 	// note functions
 	void nudgeNotes(int32_t offset);
+	void setModRegionForNudgedNotes(ModelStackWithNoteRow* modelStack, int32_t xDisplay, int32_t notePos);
 	void displayProbability(uint8_t probability, bool prevBase);
 	void displayIterance(Iterance iterance);
 	void displayFill(uint8_t mode);

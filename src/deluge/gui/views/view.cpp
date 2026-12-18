@@ -115,6 +115,7 @@ View::View() {
 	memset(&activeModControllableModelStack, 0, sizeof(activeModControllableModelStack));
 
 	modLength = 0;
+	modRowLength = 0;
 	modPos = 0xFFFFFFFF;
 	clipArmFlashOn = false;
 	displayVUMeter = false;
@@ -928,7 +929,8 @@ void View::modEncoderAction_existentParam(int32_t whichModEncoder, int32_t offse
 
 	// Perform the actual change: held notes set their region, as the automation view's pad sets its step
 	if (editing_region) {
-		modelStackWithParam->paramCollection->setStepFromControl(new_value, modelStackWithParam, modPos, modLength);
+		modelStackWithParam->paramCollection->setStepFromControl(new_value, modelStackWithParam, modPos, modLength,
+		                                                         modRowLength);
 	}
 	else {
 		modelStackWithParam->paramCollection->setValueFromControl(new_value, modelStackWithParam);
@@ -2083,10 +2085,11 @@ void View::setActiveModControllableWithoutTimelineCounter(ModControllable* modCo
 	sendMidiFollowFeedback();
 }
 
-void View::setModRegion(uint32_t pos, uint32_t length, int32_t noteRowId) {
+void View::setModRegion(uint32_t pos, uint32_t length, int32_t noteRowId, uint32_t rowLength) {
 
 	modPos = pos;
 	modLength = length;
+	modRowLength = rowLength;
 	modNoteRowId = noteRowId;
 
 	clearModEncoderCenterHolds();
