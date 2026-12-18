@@ -50,33 +50,63 @@ struct ModalCoeffs {
 
 namespace modal_internal {
 
-/// A set of mode ratios to the fundamental, then their weights
+/// A set of mode ratios to the fundamental, their weights, and how much faster a mode decays per unit of its ratio
+/// above the fundamental (the slope: steep, and the upper modes are a short clang at the strike)
 struct Structure {
 	std::array<float, kNumModes> ratios;
 	std::array<float, kNumModes> weights;
+	float damping;
 };
-/// Each modal family's two structures, the structure param blending from the first (0) to the second (1), in the
-/// order of Resonator's BAR, BELL, DRUM. Starting values, to be tuned by ear
+/// Each modal family's two structures for blending from the first (0) to the second (1)
+// clang-format off
 inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
     // A free bar's, then a marimba bar's (tuned 1 : 4 : 10)
-    {{{{1.f, 2.756f, 5.404f, 8.933f, 13.344f, 18.638f, 24.814f, 31.870f},
-       {0.45f, 0.22f, 0.12f, 0.08f, 0.05f, 0.04f, 0.02f, 0.02f}},
-      {{1.f, 4.f, 10.f, 17.f, 23.5f, 30.f, 37.f, 44.f}, {0.5f, 0.2f, 0.1f, 0.06f, 0.04f, 0.03f, 0.02f, 0.02f}}}},
-    // A church bell's (its hum an octave down, its nominal an octave up), then a glass's
-    {{{{0.5f, 1.f, 1.183f, 1.506f, 2.f, 2.514f, 2.662f, 3.011f},
-       {0.15f, 0.25f, 0.12f, 0.12f, 0.2f, 0.06f, 0.05f, 0.05f}},
-      {{1.f, 2.32f, 4.25f, 6.63f, 9.38f, 12.6f, 16.2f, 20.2f},
-       {0.45f, 0.25f, 0.12f, 0.07f, 0.05f, 0.03f, 0.02f, 0.01f}}}},
+    {{
+        {.ratios  = {1.f,   2.756f, 5.404f, 8.933f, 13.344f, 18.638f, 24.814f, 31.870f},
+         .weights = {0.45f, 0.22f,  0.12f,  0.08f,  0.05f,   0.04f,   0.02f,   0.02f},
+         .damping = 0.4f},
+        {.ratios  = {1.f,  4.f,  10.f, 17.f,  23.5f, 30.f,  37.f,  44.f},
+         .weights = {0.5f, 0.2f, 0.1f, 0.06f, 0.04f, 0.03f, 0.02f, 0.02f},
+         .damping = 0.6f},
+    }},
+    // Super arbitrary, first one is meant to be like a church bell and second like a glass one.
+	// making the church bell not give organ took a bunch of tweaks, dunno if it's at all realistic
+    // now but it sounds good!
+    {{
+        {.ratios  = {0.5f,  1.f,  1.004f, 1.183f, 2.f,  2.514f, 8.2f,  3.2f},
+         .weights = {0.15f, 0.2f, 0.15f,  0.12f,  0.2f, 0.06f,  0.03f, 0.05f},
+         .damping = 1.2f},
+        {.ratios  = {1.f,   2.32f, 4.25f, 6.63f, 9.38f, 12.6f, 16.2f, 20.2f},
+         .weights = {0.45f, 0.25f, 0.12f, 0.07f, 0.05f, 0.03f, 0.02f, 0.01f},
+         .damping = 0.3f},
+    }},
     // An ideal membrane's (the zeros of Bessel's functions), then a timpani's (the air loading it near harmonic)
-    {{{{1.f, 1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f},
-       {0.4f, 0.25f, 0.15f, 0.12f, 0.1f, 0.08f, 0.06f, 0.05f}},
-      {{1.f, 1.5f, 1.74f, 1.98f, 2.27f, 2.44f, 2.89f, 3.32f}, {0.45f, 0.3f, 0.1f, 0.15f, 0.08f, 0.08f, 0.05f, 0.04f}}}},
+    {{
+        {.ratios  = {1.f,  1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f},
+         .weights = {0.4f, 0.25f,  0.15f,  0.12f,  0.1f,   0.08f,  0.06f,  0.05f},
+         .damping = 5.f},
+        {.ratios  = {1.f,   1.5f, 1.74f, 1.98f, 2.27f, 2.44f, 2.89f, 3.32f},
+         .weights = {0.45f, 0.3f, 0.1f,  0.15f, 0.08f, 0.08f, 0.05f, 0.04f},
+         .damping = 4.f},
+    }},
 }};
+// clang-format on
 
-/// How much faster a mode decays per unit of its ratio above the fundamental, for each family in kFamilies' order. A
-/// drum's modes sit close together, so its slope is steep: its upper modes die away soon after the strike, leaving the
-/// low ones to thump where a bell's ring on together. Starting values, to be tuned by ear
-inline constexpr std::array<float, 3> kDamping{0.4f, 0.3f, 4.f};
+/// Whether every mode of every structure decays: one under the fundamental decays slower the steeper the slope (a
+/// bell's hum rings on), and at 1 + slope·(ratio − 1) ≤ 0 it would grow instead
+consteval bool every_mode_decays() {
+	for (const auto& family : kFamilies) {
+		for (const Structure& structure : family) {
+			for (const float ratio : structure.ratios) {
+				if (1.f + (structure.damping * (ratio - 1.f)) <= 0.f) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+static_assert(every_mode_decays(), "a slope too steep for a mode under the fundamental: it would grow");
 
 /// How far sharp a family starts when struck or plucked, as a fraction of its pitch, for each family in kFamilies'
 /// order. A drum's head is stretched by the strike, which raises its pitch, and settles back as it dies away
@@ -221,6 +251,7 @@ template <bool kInput>
 	// A mode's half angle ω/2 per unit ratio, and its decay exponent per sample
 	const float half_angle = static_cast<float>(increment) * (3.14159265f / 4294967296.f);
 	const float rate = decay_rate(damping);
+	const float slope = from.damping + ((to.damping - from.damping) * blend); // the upper modes' decay, blended too
 	[[maybe_unused]] Argon<float> power{0.f};        // Σ weight², as they'd be struck at an end ...
 	[[maybe_unused]] Argon<float> struck_power{0.f}; // ... and as they're struck at the position
 	[[maybe_unused]] float over_bandwidth = 0.f;
@@ -241,7 +272,7 @@ template <bool kInput>
 				weights = modal_input_weights(ratios, weights, position, over_bandwidth, power, struck_power);
 			}
 		}
-		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate, kDamping[index]);
+		const Recurrence recurrence = modal_recurrence(ratios, half_angle, rate, slope);
 		coeffs.a1[h] = recurrence.a1;
 		coeffs.minus_a2[h] = recurrence.minus_a2;
 		if constexpr (kInput) {
