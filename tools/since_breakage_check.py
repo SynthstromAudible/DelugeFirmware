@@ -42,9 +42,9 @@ class Break:
 BREAKS: list[Break] = [
     Break("src/ui/views/grid/playhead.cpp", "\tif (d.paint) {", "\tif (!d.paint) {"),
     Break(
-        "src/ui/scenes/services/clip_composite.cpp",
-        "\tsize_t n = 0;\n\tfor (size_t i = 0; i < from.size()",
-        "\tsize_t n = 1;\n\tfor (size_t i = 0; i < from.size()",
+        "src/ui/widgets/grid/columns.cpp",
+        "\tif (y < 5) {\n\t\treturn kVuGreen;",
+        "\tif (y < 4) {\n\t\treturn kVuGreen;",
     ),
     Break(
         "src/deluge/gui/ui/shell_host/mpe_capture.cpp",
