@@ -80,14 +80,14 @@ inline constexpr std::array<std::array<Structure, 2>, 3> kFamilies{{
          .weights = {0.45f, 0.25f, 0.12f, 0.07f, 0.05f, 0.03f, 0.02f, 0.01f},
          .damping = 0.3f},
     }},
-    // An ideal membrane's (the zeros of Bessel's functions), then a timpani's (the air loading it near harmonic)
+    // An inharmonic membrane's, then a more harmonic one
     {{
         {.ratios  = {1.f,  1.594f, 2.136f, 2.296f, 2.653f, 2.918f, 3.156f, 3.501f},
          .weights = {0.4f, 0.25f,  0.2f,  0.18f,  0.1f,   0.08f,  0.06f,  0.05f},
-         .damping = 5.f},
-        {.ratios  = {1.f,   1.5f, 1.74f, 1.98f, 2.27f, 2.44f, 2.89f, 3.32f},
-         .weights = {0.45f, 0.3f, 0.1f,  0.15f, 0.12f, 0.12f, 0.05f, 0.04f},
-         .damping = 4.f},
+         .damping = 8.f},
+        {.ratios  = {1.f,   1.5f, 1.74f, 1.98f, 2.44f, 2.94f, 3.342f, 3.9f},
+         .weights = {0.45f, 0.3f,  0.03f, 0.15f, 0.12f, 0.05f, 0.04f, 0.02},
+         .damping = 1.5f},
     }},
 }};
 // clang-format on
