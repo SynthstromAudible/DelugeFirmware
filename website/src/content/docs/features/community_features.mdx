@@ -165,10 +165,9 @@ Here is a list of general improvements that have been made, ordered from newest 
 - (#837) <Badge text="c1.1" variant="tip" /> `MIDI control over transpose / scale.`
   - Set the external MIDI input in `Settings > MIDI > Learn > Transpose > Channel`. Turn SELECT to choose a channel or MPE zone, or hold LEARN and send a note or CC from the controller.
   - Accessed internally from a MIDI clip. Press SELECT in the clip and tick `ACTIONS > TRANSPOSE`. Notes in this clip
-    now alter the transposition of the song.
-    - <Badge text="c1.4" variant="tip" /> (#5356) Transpose is no longer in the MIDI channel list, so turning SELECT can't
-route a clip to transpose by accident. Turning SELECT in a transpose clip doesn't change its channel; untick
-`ACTIONS > TRANSPOSE` to send it to a MIDI channel again.
+    now alter the transposition of the song. - <Badge text="c1.4" variant="tip" /> (#5356) Transpose is no longer in the MIDI channel list, so turning SELECT can't
+    route a clip to transpose by accident. Turning SELECT in a transpose clip doesn't change its channel; untick
+    `ACTIONS > TRANSPOSE` to send it to a MIDI channel again.
   - Clips not in scale mode are unaffected (similar to the existing transpose behaviour from the encoders).
   - Choose In-Key or Chromatic in `Settings > MIDI > Learn > Transpose > Mode`.
     - When set to `in-scale mode`:
