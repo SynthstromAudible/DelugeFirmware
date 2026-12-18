@@ -15,14 +15,19 @@
 #include "modulation/params/param_collection.h"
 #include "playback/playback_handler.h"
 #include "processing/players/player_commands.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/node_state.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "util/structural_edit_probe.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "support/lane_values.h"
 #include "support/song_fixture.h"
@@ -94,6 +99,118 @@ describe record_handle("a working copy's handle", ${
 			}
 			wc::releaseWorkingCopies();
 			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("a render-tier doc() is a counted fault that reads the unheld lane", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				(void)bridge::doc_of(*lane)->write_nodes().insertSorted(0);
+			}
+			const uint32_t reads = deluge::modulation::renderModelReads;
+			std::size_t seen = 1;
+			{
+				const deluge::memory::RenderBlock block;
+				seen = bridge::doc_of(*lane)->nodes().size();
+			}
+			expect(seen).to_equal(std::size_t{0});
+			expect(deluge::modulation::renderModelReads - reads).to_equal(1u);
+			deluge::modulation::renderModelReads = reads; // this leg's own fault
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("commits every node the render wrote to its copy, the hand-over held", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			const wc::WorkingCopy made = wc::makeWorkingCopy(*lane, wc::kNodesPerRecordedWrite);
+			expect(made.copy).not_().to_be_null();
+			if (made.copy != nullptr) {
+				{
+					// The render records into its copy
+					const deluge::memory::RenderBlock block;
+					const deluge::project::LaneWriteScope take{deluge::project::LaneWrite::RecordingCommit};
+					for (const int32_t pos : {0, 96, 192}) {
+						(void)made.copy->write_nodes().insertSorted(pos);
+					}
+					wc::noteWorkingCopyWritten(*made.copy);
+				}
+				const std::vector<deluge::project::ParamNode> recorded = deluge::test::resolved_nodes(*made.copy);
+				const uint32_t held = deluge::heldStructuralEdits(deluge::StructuralContainer::LANE_NODES);
+				wc::commitWorkingCopies();
+				// The merge lands the copy with the render held off, so it reads no copy the render is writing
+				expect(deluge::heldStructuralEdits(deluge::StructuralContainer::LANE_NODES)).to_be_greater_than(held);
+				const deluge::project::DocAutoParam* model = bridge::doc_of(*lane);
+				expect(model).not_().to_be_null();
+				if (model != nullptr) {
+					const std::vector<deluge::project::ParamNode> committed = deluge::test::resolved_nodes(*model);
+					expect(committed.size()).to_equal(recorded.size());
+					for (size_t i = 0; i < std::min(committed.size(), recorded.size()); i++) {
+						expect(committed[i].pos).to_equal(recorded[i].pos);
+						expect(committed[i].value).to_equal(recorded[i].value);
+					}
+				}
+			}
+			wc::releaseWorkingCopies();
+			(void)wc::takeEndedSinceLastAsked(); // no later commit takes the release for a take's end
+		}
+		spec::make_current(nullptr);
+	});
+
+	it("plays the last published lane when an unheld edit runs out of memory", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const std::optional<bridge::LaneTarget> lane = filter_lane(f);
+		expect(lane.has_value()).to_be_true();
+		if (lane) {
+			ParamCollection& collection = *lane->collection;
+			const int32_t key = lane->param_id;
+			deluge::project::DocAutoParam* const doc = bridge::doc_of(*lane);
+			{
+				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+				(void)doc->write_nodes().insertSorted(0);
+			}
+			expect(doc->nodes().size()).to_equal(std::size_t{1});
+			expect(doc->nodes().capacity()).to_equal(std::size_t{1}, "full, so the next insert grows it");
+			deluge::modulation::markLanesChanged(collection);
+			deluge::modulation::publishDirtyLanes(true);
+			// The edit's growth fails inside its kernel, with the render live
+			deluge::memory::failNextAllocationOfSize(2 * sizeof(deluge::project::RelativeParamNode));
+			bool inserted = true;
+			{
+				const deluge::project::EditGuard kernel{deluge::project::ModelEdit::NodeKernel};
+				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Unrecorded};
+				inserted = doc->write_nodes().insertSorted(96).has_value();
+			}
+			expect(inserted).to_be_false();
+			expect(deluge::memory::allocationFailurePending()).to_be_false();
+			int32_t played = 0;
+			{
+				const deluge::memory::RenderBlock block;
+				played = collection.playedLane(key).size();
+			}
+			expect(played).to_equal(1);
+			// The next publish copies the whole lane
+			{
+				const deluge::project::LaneWriteScope edit{deluge::project::LaneWrite::Unrecorded};
+				(void)doc->write_nodes().insertSorted(96);
+			}
+			deluge::modulation::markLanesChanged(collection);
+			deluge::modulation::publishDirtyLanes(true);
+			{
+				const deluge::memory::RenderBlock block;
+				played = collection.playedLane(key).size();
+			}
+			expect(played).to_equal(2);
 		}
 		spec::make_current(nullptr);
 	});

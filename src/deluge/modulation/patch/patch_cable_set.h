@@ -298,14 +298,10 @@ private:
 	bool compiling_ = false;
 	bool listChanged_ = false;
 	std::bitset<kNumParamsForPatching> changedParams_;
-	[[nodiscard]] std::vector<deluge::project::DocCable>& cables() {
-		std::vector<deluge::project::DocCable>* const list = treeCableList();
-		return list != nullptr ? *list : ownCables_;
-	}
-	[[nodiscard]] const std::vector<deluge::project::DocCable>& cables() const {
-		const std::vector<deluge::project::DocCable>* const list = treeCableList();
-		return list != nullptr ? *list : ownCables_;
-	}
+	/// @brief [interaction] The cable list the set patches from: the model's the handle finds, else the set's own. On
+	///        the render, which patches from the compiled records, a fault: counted, and empty.
+	[[nodiscard]] std::vector<deluge::project::DocCable>& cables();
+	[[nodiscard]] const std::vector<deluge::project::DocCable>& cables() const;
 	/// @brief The list's entry for the cable from @p from to @p target, or end.
 	std::vector<deluge::project::DocCable>::iterator listEntry(PatchSource from, deluge::synth::CableTarget target);
 	/// @brief Append a runtime cable for @p record, its lane kept if it has one. Records nothing in the list.
@@ -314,14 +310,10 @@ private:
 	bool takeListAdditions();
 	/// @brief The compiled records changed: the set's snapshot takes them at the next publish.
 	void publishRecords();
-	std::vector<deluge::project::DocCableDepth>& depths() {
-		std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
-		return list != nullptr ? *list : ownDepths_;
-	}
-	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depths() const {
-		const std::vector<deluge::project::DocCableDepth>* const list = treeDepthList();
-		return list != nullptr ? *list : ownDepths_;
-	}
+	/// @brief [interaction] The depth lanes: the model's the handle finds, else the set's own. On the render, which
+	///        reads the published lanes, a fault: counted, and empty.
+	std::vector<deluge::project::DocCableDepth>& depths();
+	[[nodiscard]] const std::vector<deluge::project::DocCableDepth>& depths() const;
 	/// @brief Whether @p lane is automated and no usable cable plays it (forEachDormantDepth's).
 	[[nodiscard]] bool isDormant(const deluge::project::DocCableDepth& lane) const;
 	/// @brief The lane of the depth of the cable from @p from to @p target, created empty if there is none.

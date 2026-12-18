@@ -17,8 +17,9 @@ enum class LaneWrite : uint8_t {
 	                 ///< record of that lane refused
 };
 
-/// @brief Says, for as long as it lives, how the history holds the lane writes made inside it. Scopes nest; the
-/// innermost says. A write made in none is counted (unscoped_lane_writes()) and is a bug in the caller.
+/// @brief Says, for as long as it lives, how the history holds the lane writes made inside it. Scopes nest, each tier's
+/// apart from the other's (set_render_tier_query()); the innermost of the calling tier's says. A write made in none is
+/// counted (unscoped_lane_writes()) and is a bug in the caller.
 class LaneWriteScope {
 public:
 	explicit LaneWriteScope(LaneWrite kind) noexcept;
@@ -31,6 +32,7 @@ public:
 private:
 	LaneWrite kind_;
 	bool wrote_{false};
+	LaneWriteScope** stack_; ///< its tier's innermost scope, which it is while it lives
 	LaneWriteScope* outer_;
 
 	friend void note_lane_write() noexcept;
@@ -53,7 +55,7 @@ private:
 	std::optional<LaneWriteScope> scope_;
 };
 
-/// @return The innermost scope's kind, or nullopt outside every scope.
+/// @return The calling tier's innermost scope's kind, or nullopt outside every scope of its.
 [[nodiscard]] std::optional<LaneWrite> current_lane_write() noexcept;
 
 /// @return How many lane writes were made in no scope (off the render tier) since the last reset.

@@ -25,6 +25,7 @@
 #include <string>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -238,6 +239,4 @@ describe output_schema("the outputs' schema", ${
 });
 // clang-format on
 
-int output_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(output_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(output_schema_spec, output_schema)

@@ -111,7 +111,7 @@ public:
 	[[nodiscard]] P& write() {
 		if (!version_.unique()) {
 			Shared<P> fresh = Shared<P>::make(*version_);
-			const EditGuard guard{ModelEdit::NODES};
+			const EditGuard guard{ModelEdit::Nodes};
 			version_.swap(fresh);
 		}
 		return version_.mutate();
@@ -165,7 +165,7 @@ public:
 		Shared<V>& entry = entries_[i];
 		if (!entry.unique()) {
 			Shared<V> fresh = Shared<V>::make(*entry);
-			const EditGuard guard{ModelEdit::NODES};
+			const EditGuard guard{ModelEdit::Nodes};
 			entry.swap(fresh);
 		}
 		return entry.mutate();
@@ -174,7 +174,7 @@ public:
 	/// @brief Appends @p value.
 	void push_back(V value) {
 		Shared<V> made = Shared<V>::make(std::move(value));
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_.push_back(std::move(made));
 	}
 
@@ -190,7 +190,7 @@ public:
 
 	/// @brief Drops every entry.
 	void clear() {
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_.clear();
 	}
 
@@ -233,7 +233,7 @@ public:
 
 	/// @brief The entries are @p versions.
 	void assign_versions(Versions versions) {
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_ = std::move(versions);
 	}
 
@@ -283,12 +283,12 @@ public:
 	/// @brief Inserts @p value in order, after any entry of the same order.
 	void insert(V value) {
 		const auto at = std::ranges::upper_bound(entries_, value.*Order, {}, Order);
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_.insert(at, std::move(value));
 	}
 	/// @brief Erases the entry at @p i.
 	void erase_at(std::size_t i) {
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(i));
 	}
 	/// @brief Erases the entry @p key, when there is one.
@@ -300,12 +300,12 @@ public:
 	}
 	/// @brief Puts the entries back in order after a write moved one.
 	void sort() {
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		std::ranges::stable_sort(entries_, {}, Order);
 	}
 	/// @brief Drops every entry.
 	void clear() {
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_.clear();
 	}
 	/// @brief Exchanges the entries with @p other's.
@@ -313,7 +313,7 @@ public:
 	/// @brief The entries are @p entries, put in order.
 	void assign(Entries entries) {
 		std::ranges::stable_sort(entries, {}, Order);
-		const EditGuard guard{ModelEdit::NODES};
+		const EditGuard guard{ModelEdit::Nodes};
 		entries_ = std::move(entries);
 	}
 	/// @return The entries in order.

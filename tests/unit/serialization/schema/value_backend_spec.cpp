@@ -15,6 +15,7 @@
 #include <string>
 #include <utility>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using deluge::serialization::Value;
@@ -130,6 +131,4 @@ describe value_backend("the Value writer and reader", ${
 });
 // clang-format on
 
-int value_backend_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(value_backend).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(value_backend_spec, value_backend)

@@ -41,6 +41,8 @@ import golden_records
 import golden_update
 import harness_registry as hr
 import llvm_root
+import reach
+import registry_diff as rd
 import run_scratch
 import scenario_gate
 import test_builds as tb
@@ -172,6 +174,12 @@ def argparser() -> argparse.ArgumentParser:
         "rest",
     )
     parser.add_argument(
+        "--record-reach",
+        action="store_true",
+        help="Record the C and C++ directories each golden_vt_render gate (the ones named, else every one up to the "
+        "nightly tier) executes, into tests/reach.toml (tests/README.md, Selecting by change)",
+    )
+    parser.add_argument(
         "--capture",
         metavar="LABEL",
         help="Run every gate above unit level (up to --tier nightly) and record its marker lines under "
@@ -278,25 +286,10 @@ class Builds:
         if missing:
             self.broken[name] = f"could not be built here: needs {', '.join(missing)}"
             return
-        env = _base_environment(self.root)
-        for step in product.steps(self.root):
-            print(f"==> build {name}: {step.what}: {' '.join(step.argv)}", flush=True)
-            result = subprocess.run(
-                step.argv,
-                cwd=step.cwd,
-                env=dict(env, **step.env),
-                check=False,
-                stdout=self.log,
-                stderr=subprocess.STDOUT if self.log is not None else None,
-            )
-            if result.returncode != 0:
-                self.broken[name] = (
-                    f"failed to build ({step.what}, exit {result.returncode})"
-                )
-                print(
-                    f"test: build product '{name}' {self.broken[name]}", file=sys.stderr
-                )
-                return
+        why = tb.run_steps(product, self.root, _base_environment(self.root), self.log)
+        if why:
+            self.broken[name] = why
+            print(f"test: build product '{name}' {why}", file=sys.stderr)
 
     def blocker(self, h: hr.Harness) -> str | None:
         """Why `h` cannot run for want of a product, or None."""
@@ -1194,6 +1187,156 @@ def cmd_capture(
     return 0 if passed == len(selection) else 1
 
 
+# Past this many commits touching src/ since tests/reach.toml was recorded, --since says so loudly.
+REACH_AGE_WARNING = 300
+
+
+def _recorded_files(record, entries: list[hr.Harness]) -> dict[str, set[str]]:
+    """Each recorded gate's files, a variant copy's being its base's."""
+    if record is None:
+        return {}
+    files = {g: record.files(g) for g in record.gates}
+    for h in entries:
+        if h.variant_of in files:
+            files[h.name] = files[h.variant_of]
+    return files
+
+
+def _record_at(root: Path, ref: str):
+    """The record at `ref`'s merge base: None where there was none, or none that loads (every gate then counts as
+    changed)."""
+    text = ts.file_at_merge_base(root, ref, str(reach.RECORD))
+    try:
+        return reach.loads(text) if text is not None else None
+    except (ValueError, KeyError):
+        return None
+
+
+def _say_reach_age(root: Path, record) -> None:
+    age = ts.reach_age(root, record.commit)
+    redo = "re-record with ./dbt test --record-reach"
+    if age is None:
+        print(
+            f"--since: WARNING: tests/reach.toml was recorded at {record.commit[:12]}, which is not in this history; {redo}",
+            file=sys.stderr,
+        )
+    elif age > REACH_AGE_WARNING:
+        print(
+            f"--since: WARNING: reach recorded {age} source commits ago; {redo}",
+            file=sys.stderr,
+        )
+    elif age > 0:
+        print(f"--since: reach recorded {age} source commits ago", file=sys.stderr)
+
+
+def cmd_record_reach(
+    root: Path, entries: list[hr.Harness], names: list[str], jobs: int
+) -> int:
+    """--record-reach: run each gate once on the coverage build and record what it reaches (reach.py)."""
+    recordable = {h.name: h for h in reach.recordable(entries)}
+    if unknown := [n for n in names if n not in recordable]:
+        print(
+            f"test: --record-reach records golden_vt_render gates up to the nightly tier: {', '.join(unknown)}",
+            file=sys.stderr,
+        )
+        return 2
+    gates = [recordable[n] for n in names] if names else list(recordable.values())
+    # Each gate as it runs, on the coverage build instead of the render build it names.
+    swap = {"golden-vt-render": "golden-vt-render-cov"}
+    covered = [
+        dataclasses.replace(h, builds=[swap.get(b, b) for b in h.builds]) for h in gates
+    ]
+    builds = Builds(root, covered)
+    if blocker := builds.blocker(covered[0]):
+        print(f"test: --record-reach: {blocker}", file=sys.stderr)
+        return 1
+    out = root / tb.COVERAGE_TREE.parent / "reach"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    binary = builds.known["golden-vt-render-cov"].outputs(root)[0]
+    built = binary.stat().st_mtime_ns
+    replaced: list[str] = []
+
+    def run(h: hr.Harness) -> bool:
+        profiles = out / h.name
+        profiles.mkdir()
+        env = {"LLVM_PROFILE_FILE": str(profiles / "cov-%c%8m.profraw")}
+        with (out / f"{h.name}.log").open("w") as log:
+            ok = _run_one(root, h, [], False, None, log, builds.known, env)
+        # A gate that runs a build of its own into the coverage target replaces the instrumented harness, and every
+        # profile after it would be measured against a binary with no coverage.
+        if binary.stat().st_mtime_ns != built:
+            replaced.append(h.name)
+        return ok
+
+    parallel, alone = schedule(covered)
+    passed: dict[str, bool] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        for h, ok in zip(parallel, pool.map(run, parallel), strict=True):
+            passed[h.name] = ok
+            print(f"reach: {h.name} {'ran' if ok else 'FAILED'}", flush=True)
+    for h in alone:
+        passed[h.name] = run(h)
+        print(f"reach: {h.name} {'ran' if passed[h.name] else 'FAILED'}", flush=True)
+
+    if replaced:
+        print(
+            f"test: --record-reach: the coverage harness was rebuilt while {', '.join(sorted(set(replaced)))} ran "
+            "(the first named, or one running beside it, builds into CARGO_TARGET_DIR); nothing recorded",
+            file=sys.stderr,
+        )
+        return 1
+    tree = root / tb.COVERAGE_TREE
+    deps = subprocess.run(
+        ["ninja", "-C", str(tree), "-t", "deps"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    objects = reach.read_objects(tree, deps, root)
+    profdata, llvm_cov = (
+        llvm_root.host_tool("llvm-profdata"),
+        llvm_root.host_tool("llvm-cov"),
+    )
+
+    def stdout(argv: list[str]) -> str:
+        return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
+
+    reached = {
+        h.name: reach.measure(
+            binary, out / h.name, objects, root, profdata, llvm_cov, stdout
+        )
+        for h in covered
+        if passed[h.name]
+    }
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    old = reach.load(root)
+    if names and old is not None:
+        # A named gate that failed keeps no stale record.
+        record = old.updated(
+            head, reached, dropped={n for n in names if n not in reached}
+        )
+    else:
+        record = reach.Reach.of(head, reached)
+    (root / reach.RECORD).write_text(reach.dumps(record))
+    failed = [n for n, ok in passed.items() if not ok]
+    print(
+        f"reach: {len(covered) - len(failed)} gates recorded in {reach.RECORD}"
+        + (
+            f"; {len(failed)} failed and have no record: {', '.join(failed)}"
+            if failed
+            else ""
+        )
+    )
+    return 1 if failed else 0
+
+
 def cmd_list(
     root: Path,
     selection: list[hr.Harness],
@@ -1331,6 +1474,8 @@ def _main(argv: list[str]) -> int:
         return cmd_clean(root)
     if args.doctor:
         return cmd_doctor(root, entries)
+    if args.record_reach:
+        return cmd_record_reach(root, entries, args.names, args.jobs)
     if args.capture:
         return cmd_capture(
             root,
@@ -1350,15 +1495,44 @@ def _main(argv: list[str]) -> int:
     reasons: dict[str, str] = {}
     if args.since and not args.names:
         try:
+            changed = ts.changed_files(root, args.since)
+            registry_changes = (
+                rd.diff(
+                    ts.file_at_merge_base(root, args.since, ts.REGISTRY),
+                    (root / ts.REGISTRY).read_text(),
+                )
+                if ts.REGISTRY in changed
+                else None
+            )
+            record = reach.load(root)
+            recorded = _recorded_files(record, entries)
+            record_changes = (
+                ts.reach_changes(
+                    _record_at(root, args.since),
+                    record or reach.Reach("", [], {}),
+                )
+                if str(reach.RECORD) in changed
+                else None
+            )
+            unrecorded = set()
+            if record is not None:
+                _say_reach_age(root, record)
+                unrecorded = ts.absent_at(
+                    root, record.commit, [p for p in changed if reach.is_cpp(p)]
+                )
             result = ts.since(
                 selection,
                 hr.load_areas(root),
-                ts.changed_files(root, args.since),
+                changed,
                 tier,
                 entries,
+                registry_changes,
+                recorded,
+                record_changes,
+                unrecorded,
             )
-        except ValueError as exc:
-            print(f"test: {exc}", file=sys.stderr)
+        except (ValueError, KeyError) as exc:
+            print(f"test: {exc!r} in the registry or the reach record", file=sys.stderr)
             return 2
         for line in result.messages:
             print(line, file=sys.stderr)

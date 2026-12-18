@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using deluge::serialization::Value;
@@ -41,6 +42,4 @@ describe generated_round_trip("generated documents", ${
 });
 // clang-format on
 
-int generator_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(generated_round_trip).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(generator_spec, generated_round_trip)

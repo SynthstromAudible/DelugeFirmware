@@ -67,7 +67,7 @@ void PublishCase::setup(std::size_t /*n*/) {
 		return;
 	}
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *r.patched.docForParam(kAutomatedParam), 96,
 		                                    1 << 28, false);
 	}
@@ -77,7 +77,7 @@ void PublishCase::setup(std::size_t /*n*/) {
 void PublishCase::block(std::size_t /*n*/) {
 	PublishRig& r = publish_rig();
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 		deluge::project::set_base(*r.patched.docForParam(kEditedParam), 0, ++r.value);
 	}
 	const modulation::LaneSnapshot* next = snapshot_of(r);
@@ -107,7 +107,7 @@ void LaneEditCase::setup(std::size_t /*n*/) {
 		return;
 	}
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 	for (int32_t i = 0; i < kEditNodes; ++i) {
 		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, lane, i * (kEditLoop / kEditNodes), i << 20,
 		                                    false);
@@ -117,7 +117,7 @@ void LaneEditCase::setup(std::size_t /*n*/) {
 void LaneEditCase::block(std::size_t /*n*/) {
 	deluge::project::DocAutoParam& lane = edit_lane();
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Fresh};
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 	switch (kind_) {
 	case LaneEdit::WriteOwn:
 		lane.write_nodes()[0].set_offset(++value_);

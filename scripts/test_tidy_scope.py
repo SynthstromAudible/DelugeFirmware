@@ -192,19 +192,29 @@ class Binary(unittest.TestCase):
         self.assertEqual(ts.compiler_of(db), "clang++")
 
     def test_a_tidy_at_the_compiler_s_version_and_major_passes(self):
-        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MAJOR}.1.5")
-        tidy = self.fake("llvm/clang-tidy", f"LLVM version {ts.TIDY_MAJOR}.1.5")
+        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MIN_MAJOR}.1.5")
+        tidy = self.fake("llvm/clang-tidy", f"LLVM version {ts.TIDY_MIN_MAJOR}.1.5")
         self.assertIsNone(ts.version_problem(tidy, compiler))
 
     def test_a_tidy_at_another_version_than_the_compiler_is_refused(self):
-        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MAJOR}.1.5")
-        tidy = self.fake("other/clang-tidy", f"LLVM version {ts.TIDY_MAJOR}.1.4")
+        compiler = self.fake("llvm/clang++", f"clang version {ts.TIDY_MIN_MAJOR}.1.5")
+        tidy = self.fake("other/clang-tidy", f"LLVM version {ts.TIDY_MIN_MAJOR}.1.4")
         self.assertIn("does not match the compiler", ts.version_problem(tidy, compiler))
 
-    def test_a_tidy_of_another_major_is_refused(self):
-        compiler = self.fake("llvm/clang++", "clang version 99.1.0")
-        tidy = self.fake("llvm/clang-tidy", "LLVM version 99.1.0")
-        self.assertIn(f"clang-tidy {ts.TIDY_MAJOR}", ts.version_problem(tidy, compiler))
+    def test_a_tidy_of_a_newer_major_passes(self):
+        newer = ts.TIDY_MIN_MAJOR + 1
+        compiler = self.fake("llvm/clang++", f"clang version {newer}.0.0")
+        tidy = self.fake("llvm/clang-tidy", f"LLVM version {newer}.0.0")
+        self.assertIsNone(ts.version_problem(tidy, compiler))
+
+    def test_a_tidy_of_an_older_major_is_refused(self):
+        older = ts.TIDY_MIN_MAJOR - 1
+        compiler = self.fake("llvm/clang++", f"clang version {older}.1.0")
+        tidy = self.fake("llvm/clang-tidy", f"LLVM version {older}.1.0")
+        self.assertIn(
+            f"clang-tidy {ts.TIDY_MIN_MAJOR} or newer",
+            ts.version_problem(tidy, compiler),
+        )
 
     def test_a_missing_tidy_is_refused(self):
         compiler = self.fake("llvm/clang++", "clang version 23.1.5")

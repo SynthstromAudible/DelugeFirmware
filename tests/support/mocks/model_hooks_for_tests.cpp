@@ -57,7 +57,8 @@ void deluge::project::test::free_held() {
 	}
 }
 
-extern "C" bool deluge_model_edit_enter() noexcept {
+extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+	counts.last_kind = static_cast<deluge::project::ModelEdit>(kind);
 	counts.enters++;
 	counts.depth++;
 	return true;
@@ -70,26 +71,34 @@ extern "C" void deluge_model_edit_exit(bool entered) noexcept {
 	}
 }
 
+extern "C" int32_t deluge_model_edit_depth() noexcept {
+	return counts.depth;
+}
+
 extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	counts.edits++;
 	if (counts.depth == 0) {
 		counts.unguarded_edits++;
 	}
 	switch (static_cast<deluge::project::ModelEdit>(kind)) {
-	case deluge::project::ModelEdit::NODES:
-	case deluge::project::ModelEdit::NODES_AT_INDEX:
+	case deluge::project::ModelEdit::Nodes:
+	case deluge::project::ModelEdit::LaneNodes:
+	case deluge::project::ModelEdit::NodesAtIndex:
 		// The op's own guard is one level; a compound edit around it is a second.
 		if (counts.depth < 2) {
 			counts.lone_node_edits++;
 		}
 		break;
-	case deluge::project::ModelEdit::PARAM_STORE:
+	case deluge::project::ModelEdit::ParamStore:
 		counts.store_edits++;
 		break;
-	case deluge::project::ModelEdit::NODE_KERNEL:
+	case deluge::project::ModelEdit::NodeKernel:
 		counts.kernels++;
 		break;
-	case deluge::project::ModelEdit::TOPOLOGY:
+	case deluge::project::ModelEdit::Records:
+		counts.record_edits++;
+		break;
+	case deluge::project::ModelEdit::Topology:
 		break;
 	}
 }

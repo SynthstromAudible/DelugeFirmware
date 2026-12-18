@@ -21,7 +21,7 @@ is not in enumerator_case.ADOPTED_CHECKS, which names it for good once its rows 
 directory marked clean allows no finding at all, whatever rows remain. Rows of files that no longer exist fail the check; --prune drops them.
 
 Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
-compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
+compiler's version and at least tidy_scope.TIDY_MIN_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_shape.py FILE...          # check FILE... (those in scope), whole files

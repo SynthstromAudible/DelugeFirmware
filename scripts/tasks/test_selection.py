@@ -7,7 +7,10 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import reach as reach_module
+
 AREA_ALL = "all"
+REGISTRY = "tests/registry.toml"
 
 
 @dataclass
@@ -89,24 +92,83 @@ def consistency_problems(
     return problems
 
 
+def _git(root: Path, ref: str, *args: str) -> str:
+    """git's output for `args` in `root`; a failure is a ValueError naming --since `ref`."""
+    done = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise ValueError(
+            f"--since {ref}: {done.stderr.strip() or 'git ' + ' '.join(args) + ' failed'}"
+        )
+    return done.stdout
+
+
 def changed_files(root: Path, ref: str) -> list[str]:
     """The repository paths changed since the merge base of `ref` and HEAD, the working tree included (staged,
     unstaged, untracked and not ignored); a rename gives both paths. Sorted, each once."""
-
-    def git(*args: str) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, check=False
-        )
-        if done.returncode != 0:
-            raise ValueError(
-                f"--since {ref}: {done.stderr.strip() or 'git ' + ' '.join(args) + ' failed'}"
-            )
-        return done.stdout
-
-    base = git("merge-base", ref, "HEAD").strip()
-    diffed = git("diff", "--name-only", "--no-renames", base).split("\n")
-    untracked = git("ls-files", "--others", "--exclude-standard").split("\n")
+    base = _git(root, ref, "merge-base", ref, "HEAD").strip()
+    diffed = _git(root, ref, "diff", "--name-only", "--no-renames", base).split("\n")
+    untracked = _git(root, ref, "ls-files", "--others", "--exclude-standard").split(
+        "\n"
+    )
     return sorted({p for p in diffed + untracked if p})
+
+
+def file_at_merge_base(root: Path, ref: str, path: str) -> str | None:
+    """Repository file `path` as it is at the merge base of `ref` and HEAD, or None when it is not there."""
+    base = _git(root, ref, "merge-base", ref, "HEAD").strip()
+    done = subprocess.run(
+        ["git", "show", f"{base}:{path}"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.stdout if done.returncode == 0 else None
+
+
+# The trees whose C and C++ files a reach record holds: a commit touching one ages the record.
+RECORDED_TREES = ("src", "include", "tests")
+
+
+def reach_age(root: Path, commit: str) -> int | None:
+    """How many commits since `commit` touched RECORDED_TREES, or None when `commit` is not in the history."""
+    done = subprocess.run(
+        ["git", "rev-list", "--count", f"{commit}..HEAD", "--", *RECORDED_TREES],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return int(done.stdout) if done.returncode == 0 else None
+
+
+def absent_at(root: Path, commit: str, paths: list[str]) -> set[str]:
+    """Those of `paths` the tree of `commit` lacks: every one of them when `commit` is not in the history."""
+    if not paths:
+        return set()
+    done = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", commit, "--", *paths],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return set(paths)
+    return set(paths) - set(done.stdout.splitlines())
+
+
+def reach_changes(old, new) -> set[str]:
+    """The gates whose recorded files differ between reach.Reach records `old` (None: no record) and `new`."""
+    if old is None:
+        return set(new.gates)
+    return {
+        g
+        for g in set(old.gates) | set(new.gates)
+        if g not in old.gates or g not in new.gates or old.files(g) != new.files(g)
+    }
 
 
 def own_files(h) -> list[str]:
@@ -149,10 +211,23 @@ def since(
     changed: list[str],
     tier: str = "",
     registry: list | None = None,
+    registry_changes=None,
+    reach: dict[str, set[str]] | None = None,
+    reach_changes: set[str] | None = None,
+    unrecorded: set[str] | None = None,
 ) -> SinceResult:
     """The gates of `selection` the `changed` files reach, each with the first area or own file that reached it. An
     every-gate file, or a file in no area and in the own files of no gate of `registry` (default: `selection`), selects
-    the whole `selection`, with a message: a gate outside the selection owning the file means it reaches nothing here."""
+    the whole `selection`, with a message: a gate outside the selection owning the file means it reaches nothing here.
+    `registry_changes`, a registry_diff.RegistryDiff, stands for tests/registry.toml when it changed: the entries it
+    names are selected, or it widens with its message.
+
+    `reach` holds each recorded gate's files (tests/reach.toml): for a changed C or C++ file such a gate is reached
+    through its record and its own files, never its areas. `unrecorded` names the C and C++ files newer than the record
+    (absent_at its commit): no record can hold them, so they reach every gate through its areas. `reach_changes`, the
+    gates whose record changed, stands for tests/reach.toml when it changed."""
+    reach = reach or {}
+    unrecorded = unrecorded or set()
     owned = {h.name: own_files(h) for h in selection}
     anyone = (
         [own_files(h) for h in registry]
@@ -160,6 +235,12 @@ def since(
         else list(owned.values())
     )
     messages = []
+    if registry_changes is not None:
+        changed = [p for p in changed if p != REGISTRY]
+        if registry_changes.widen:
+            messages.append(registry_changes.widen)
+    if reach_changes is not None:
+        changed = [p for p in changed if p != str(reach_module.RECORD)]
     for path in changed:
         if any_match(areas.every_gate, path):
             messages.append(f"--since: {path} reaches every gate")
@@ -167,6 +248,7 @@ def since(
             any_match(areas.no_gate, path)
             or any(any_match(globs, path) for globs in areas.areas.values())
             or any(any_match(globs, path) for globs in anyone)
+            or any(path in files for files in reach.values())
         ):
             messages.append(
                 f"--since: {path} is in no area: running the whole {tier + ' ' if tier else ''}selection"
@@ -180,7 +262,12 @@ def since(
     for h in selection:
         why = None
         for path in gated:
-            if AREA_ALL in h.areas:
+            if h.name in reach and reach_module.is_cpp(path) and path not in unrecorded:
+                if path in reach[h.name]:
+                    why = f"reach: {path}"
+                elif any_match(owned[h.name], path):
+                    why = f"own file: {path}"
+            elif AREA_ALL in h.areas:
                 why = f"all: {path}"
             elif hit := next(
                 (a for a in h.areas if any_match(areas.areas.get(a, []), path)), None
@@ -190,6 +277,14 @@ def since(
                 why = f"own file: {path}"
             if why:
                 break
+        if (
+            not why
+            and registry_changes is not None
+            and h.name in registry_changes.changed
+        ):
+            why = f"registry: {h.name}"
+        if not why and reach_changes and h.name in reach_changes:
+            why = f"reach record: {h.name}"
         if why:
             selected.append(h)
             reasons[h.name] = why
