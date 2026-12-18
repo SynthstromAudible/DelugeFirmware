@@ -490,7 +490,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	else if (!strcmp(tagName, "mode")) {
 		char const* contents = reader.readTagOrAttributeValue();
 		if (synthMode != SynthMode::RINGMOD) { // Compatibility with old XML files
-			synthMode = stringToSynthMode(contents);
+			writeSynthMode(stringToSynthMode(contents));
 		}
 		// Uart::print("synth mode set to: ");
 		// Uart::println(synthMode);
@@ -818,7 +818,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	else if (!strcmp(tagName, "ringMod")) {
 		int32_t contents = reader.readTagOrAttributeValueInt();
 		if (contents == 1) {
-			synthMode = SynthMode::RINGMOD;
+			writeSynthMode(SynthMode::RINGMOD);
 		}
 		reader.exitTag("ringMod");
 	}
@@ -3503,7 +3503,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 	killAllVoices(); // This saves a lot of potential problems, to do with samples playing. E002 was being caused
 
 	SynthMode oldSynthMode = synthMode;
-	synthMode = value;
+	writeSynthMode(value);
 
 	if (synthMode != oldSynthMode) {
 		// Change mod knob functions over. Switching *from* FM...
@@ -3585,6 +3585,12 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 	// in Sound::maySourcePatchToParam, the filter mode is checked to determine if patch cables are allowed
 	// Setup patching after changing filter mode above to ensure PatchCableAcceptance is correctly determined
 	setupPatchingForAllParamManagers(song);
+}
+
+void Sound::writeSynthMode(SynthMode value) {
+	numPhysical_ +=
+	    static_cast<int32_t>(value == SynthMode::PHYSICAL) - static_cast<int32_t>(synthMode == SynthMode::PHYSICAL);
+	synthMode = value;
 }
 
 void Sound::setModulatorTranspose(int32_t m, int32_t value, ModelStackWithSoundFlags* modelStack) {

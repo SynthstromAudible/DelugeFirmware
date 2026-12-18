@@ -18,6 +18,7 @@
 
 #include "model/voice/physical_pool.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound.h"
 #include <memory>
 
 using deluge::dsp::fixed::physical::kStringFront;
@@ -35,6 +36,13 @@ PhysicalPool& physicalPartPool() {
 	using Part = PhysicalVoiceMemory::Part;
 	static PhysicalPool pool{sizeof(Part) + alignof(Part) - 1};
 	return pool;
+}
+
+void maintainPhysicalPools() {
+	const bool active = physicalSoundCount() > 0;
+	const uint32_t now = AudioEngine::audioSampleTimer;
+	stringLinePool().maintain(active, now);
+	physicalPartPool().maintain(active, now);
 }
 
 int32_t PhysicalVoiceMemory::prepare(const SourceRequests& requests) {

@@ -89,7 +89,11 @@ public:
 	~Sound() override {
 		DeferredNoteOns::forgetSound(this);
 		std::erase(AudioEngine::sounds, this);
+		writeSynthMode(SynthMode::SUBTRACTIVE); // no longer counted as physical
 	}
+	// Not copied: a copy would be in its mode uncounted (physicalSoundCount())
+	Sound(const Sound&) = delete;
+	Sound& operator=(const Sound&) = delete;
 
 	Patcher patcher;
 
@@ -167,6 +171,7 @@ public:
 	                                                 1073741823, 1073741823, 1073741823, 1073741823};
 	static_assert(kMaxNumVoicesUnison == 8, "update the unison amplitude initialisers");
 
+	/// Written only through writeSynthMode() (by setSynthMode() and reading), which counts the physical ones
 	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
 	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does
@@ -466,4 +471,16 @@ private:
 
 	/// @brief Force a voice to release, or speed up its release if it's already releasing
 	void forceReleaseOneActiveVoice();
+
+	/// Every write of synthMode goes through here, keeping physicalSoundCount() exact
+	void writeSynthMode(SynthMode value);
+	/// How many Sounds are in SynthMode::PHYSICAL
+	static inline int32_t numPhysical_ = 0;
+	friend int32_t physicalSoundCount();
 };
+
+/// How many Sounds exist in SynthMode::PHYSICAL: while any does, the physical engine keeps spare memory ready
+/// (maintainPhysicalPools()). Main-loop context only.
+inline int32_t physicalSoundCount() {
+	return Sound::numPhysical_;
+}
