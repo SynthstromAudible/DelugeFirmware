@@ -7,6 +7,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import reach as reach_module
+
 AREA_ALL = "all"
 REGISTRY = "tests/registry.toml"
 
@@ -126,6 +128,29 @@ def file_at_merge_base(root: Path, ref: str, path: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def reach_age(root: Path, commit: str) -> int | None:
+    """How many commits since `commit` touched src/, or None when `commit` is not in the history."""
+    done = subprocess.run(
+        ["git", "rev-list", "--count", f"{commit}..HEAD", "--", "src"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return int(done.stdout) if done.returncode == 0 else None
+
+
+def reach_changes(old, new) -> set[str]:
+    """The gates whose recorded files differ between reach.Reach records `old` (None: no record) and `new`."""
+    if old is None:
+        return set(new.gates)
+    return {
+        g
+        for g in set(old.gates) | set(new.gates)
+        if g not in old.gates or g not in new.gates or old.files(g) != new.files(g)
+    }
+
+
 def own_files(h) -> list[str]:
     """The globs of `h`'s own files: its directory, the files its commands and check name, its scenario's driver,
     its corpus runner and its baselines. A change to any of them reaches `h` whatever its areas."""
@@ -167,12 +192,19 @@ def since(
     tier: str = "",
     registry: list | None = None,
     registry_changes=None,
+    reach: dict[str, set[str]] | None = None,
+    reach_changes: set[str] | None = None,
 ) -> SinceResult:
     """The gates of `selection` the `changed` files reach, each with the first area or own file that reached it. An
     every-gate file, or a file in no area and in the own files of no gate of `registry` (default: `selection`), selects
     the whole `selection`, with a message: a gate outside the selection owning the file means it reaches nothing here.
     `registry_changes`, a registry_diff.RegistryDiff, stands for tests/registry.toml when it changed: the entries it
-    names are selected, or it widens with its message."""
+    names are selected, or it widens with its message.
+
+    `reach` holds each recorded gate's files (tests/reach.toml): for a changed C or C++ file such a gate is reached
+    through its record and its own files, never its areas. `reach_changes`, the gates whose record changed, stands for
+    tests/reach.toml when it changed."""
+    reach = reach or {}
     owned = {h.name: own_files(h) for h in selection}
     anyone = (
         [own_files(h) for h in registry]
@@ -184,6 +216,8 @@ def since(
         changed = [p for p in changed if p != REGISTRY]
         if registry_changes.widen:
             messages.append(registry_changes.widen)
+    if reach_changes is not None:
+        changed = [p for p in changed if p != str(reach_module.RECORD)]
     for path in changed:
         if any_match(areas.every_gate, path):
             messages.append(f"--since: {path} reaches every gate")
@@ -191,6 +225,7 @@ def since(
             any_match(areas.no_gate, path)
             or any(any_match(globs, path) for globs in areas.areas.values())
             or any(any_match(globs, path) for globs in anyone)
+            or any(path in files for files in reach.values())
         ):
             messages.append(
                 f"--since: {path} is in no area: running the whole {tier + ' ' if tier else ''}selection"
@@ -204,7 +239,12 @@ def since(
     for h in selection:
         why = None
         for path in gated:
-            if AREA_ALL in h.areas:
+            if h.name in reach and reach_module.is_cpp(path):
+                if path in reach[h.name]:
+                    why = f"reach: {path}"
+                elif any_match(owned[h.name], path):
+                    why = f"own file: {path}"
+            elif AREA_ALL in h.areas:
                 why = f"all: {path}"
             elif hit := next(
                 (a for a in h.areas if any_match(areas.areas.get(a, []), path)), None
@@ -220,6 +260,8 @@ def since(
             and h.name in registry_changes.changed
         ):
             why = f"registry: {h.name}"
+        if not why and reach_changes and h.name in reach_changes:
+            why = f"reach record: {h.name}"
         if why:
             selected.append(h)
             reasons[h.name] = why

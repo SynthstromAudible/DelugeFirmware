@@ -1187,6 +1187,43 @@ def cmd_capture(
     return 0 if passed == len(selection) else 1
 
 
+# Past this many commits touching src/ since tests/reach.toml was recorded, --since says so loudly.
+REACH_AGE_WARNING = 300
+
+
+def _recorded_files(record, entries: list[hr.Harness]) -> dict[str, set[str]]:
+    """Each recorded gate's files, a variant copy's being its base's."""
+    if record is None:
+        return {}
+    files = {g: record.files(g) for g in record.gates}
+    for h in entries:
+        if h.variant_of in files:
+            files[h.name] = files[h.variant_of]
+    return files
+
+
+def _record_at(root: Path, ref: str):
+    text = ts.file_at_merge_base(root, ref, str(reach.RECORD))
+    return reach.loads(text) if text is not None else None
+
+
+def _say_reach_age(root: Path, record) -> None:
+    age = ts.reach_age(root, record.commit)
+    redo = "re-record with ./dbt test --record-reach"
+    if age is None:
+        print(
+            f"--since: WARNING: tests/reach.toml was recorded at {record.commit[:12]}, which is not in this history; {redo}",
+            file=sys.stderr,
+        )
+    elif age > REACH_AGE_WARNING:
+        print(
+            f"--since: WARNING: reach recorded {age} src commits ago; {redo}",
+            file=sys.stderr,
+        )
+    elif age > 0:
+        print(f"--since: reach recorded {age} src commits ago", file=sys.stderr)
+
+
 def cmd_record_reach(
     root: Path, entries: list[hr.Harness], names: list[str], jobs: int
 ) -> int:
@@ -1449,6 +1486,18 @@ def _main(argv: list[str]) -> int:
                 if ts.REGISTRY in changed
                 else None
             )
+            record = reach.load(root)
+            recorded = _recorded_files(record, entries)
+            record_changes = (
+                ts.reach_changes(
+                    _record_at(root, args.since),
+                    record or reach.Reach("", [], {}),
+                )
+                if str(reach.RECORD) in changed
+                else None
+            )
+            if record is not None:
+                _say_reach_age(root, record)
             result = ts.since(
                 selection,
                 hr.load_areas(root),
@@ -1456,6 +1505,8 @@ def _main(argv: list[str]) -> int:
                 tier,
                 entries,
                 registry_changes,
+                recorded,
+                record_changes,
             )
         except ValueError as exc:
             print(f"test: {exc}", file=sys.stderr)

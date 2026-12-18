@@ -29,6 +29,24 @@ def recordable(entries: list) -> list:
     ]
 
 
+def problems(record: "Reach", entries: list) -> list[str]:
+    """What is wrong with `record` against the registry's `entries`: a gate that is gone or not recordable."""
+    names = {h.name for h in entries}
+    able = {h.name for h in recordable(entries)}
+    return [
+        f"{RECORD}: '{g}' is no registry entry"
+        if g not in names
+        else f"{RECORD}: '{g}' does not run golden_vt_render up to the nightly tier"
+        for g in sorted(record.gates)
+        if g not in able
+    ]
+
+
+def unrecorded(record: "Reach", entries: list) -> list[str]:
+    """The recordable gates `record` has no record for: they are selected by their areas."""
+    return [h.name for h in recordable(entries) if h.name not in record.gates]
+
+
 def is_cpp(path: str) -> bool:
     """Whether a coverage record can speak for repository path `path`: a C or C++ source or header."""
     return path.endswith(CPP_SUFFIXES)

@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import corpus_gate as cg
 import harness_registry as hr
 import llvm_root
+import reach
 import scenario_gate as sg
 import test_builds as tb
 import test_selection as ts
@@ -821,6 +822,19 @@ runtime_s = 1
             "src/deluge/CMakeLists.txt",
         ):
             self.assertEqual(ts.any_match(every_gate, wiring), wiring)
+
+    def test_the_reach_record_names_recordable_gates(self):
+        root = Path(__file__).resolve().parents[2]
+        record = reach.load(root)
+        if record is None:
+            self.skipTest("no tests/reach.toml")
+        entries = hr.load_registry(root)
+        self.assertEqual(reach.problems(record, entries), [])
+        if missing := reach.unrecorded(record, entries):
+            print(
+                f"\nreach: no record, selected by their areas: {', '.join(missing)}",
+                file=sys.stderr,
+            )
 
     def test_the_registrys_areas_are_consistent(self):
         root = Path(__file__).resolve().parents[2]

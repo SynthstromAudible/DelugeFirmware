@@ -168,6 +168,22 @@ class RecordableTest(unittest.TestCase):
         self.assertEqual([h.name for h in reach.recordable(entries)], ["a", "b"])
 
 
+class ProblemsTest(unittest.TestCase):
+    def test_a_record_for_a_gate_that_is_gone_or_not_recordable(self):
+        record = reach.Reach.of(
+            "abc", {"a": {"x.cpp"}, "gone": {"x.cpp"}, "d": {"x.cpp"}}
+        )
+        entries = [Stand("a"), Stand("d", builds=("host-app",)), Stand("e")]
+        self.assertEqual(
+            reach.problems(record, entries),
+            [
+                "tests/reach.toml: 'd' does not run golden_vt_render up to the nightly tier",
+                "tests/reach.toml: 'gone' is no registry entry",
+            ],
+        )
+        self.assertEqual(reach.unrecorded(record, entries), ["e"])
+
+
 class RecordTest(unittest.TestCase):
     def test_the_core_is_what_every_gate_reaches_and_each_gate_keeps_the_rest(self):
         r = reach.Reach.of(
