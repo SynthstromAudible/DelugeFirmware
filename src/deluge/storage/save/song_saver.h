@@ -27,7 +27,9 @@
 /// `SongSaveEvent` handed to the listener the request came with. It shows the "Saving" animation and the save's own
 /// errors, as the load shows "Loading".
 
-#include "definitions_cxx.hpp"
+import std.compat;
+
+#include "base/error.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "storage/readback_check.h"
@@ -35,9 +37,9 @@
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
 
-import std.compat;
-
 class AudioFile;
+
+namespace deluge::storage::save {
 
 /// @brief What the song save tells its listener.
 enum class SongSaveEvent : uint8_t {
@@ -320,3 +322,5 @@ private:
 };
 
 extern SongSaver songSaver;
+
+} // namespace deluge::storage::save

@@ -9,7 +9,7 @@
 
 import std.compat;
 
-namespace deluge::gui::save::seams {
+namespace deluge::storage::save::seams {
 
 /// @brief What a recorded document save answers.
 enum class DocumentSaveAnswer : uint8_t {
@@ -30,4 +30,4 @@ void set_document_save_calls(const DocumentSaveCalls& calls);
 /// @return The installed calls.
 [[nodiscard]] const DocumentSaveCalls& document_save_calls();
 
-} // namespace deluge::gui::save::seams
+} // namespace deluge::storage::save::seams

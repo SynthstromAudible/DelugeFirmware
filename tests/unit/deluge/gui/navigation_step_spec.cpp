@@ -8,7 +8,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-using namespace deluge::gui;
+using namespace deluge::storage::load;
 
 namespace {
 constexpr NavigationItem F{};                               // free

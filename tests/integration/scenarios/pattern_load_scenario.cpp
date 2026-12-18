@@ -275,7 +275,7 @@ void tickLoad() {
 
 /// Whether the leg has finished: no pattern read left in flight.
 bool legSettled() {
-	return !deluge::gui::patternLoader.inFlight();
+	return !deluge::storage::load::patternLoader.inFlight();
 }
 
 void reportLeg() {
@@ -292,7 +292,7 @@ void reportLeg() {
 	       : g_leg == Leg::Discard ? "DISCARD"
 	                               : "SUPERSEDE",
 	       ok ? 1 : 0, static_cast<int>(notes.size()), wantNotes ? static_cast<int>(g_expected.size()) : 0,
-	       g_wait.ticks(), browserOnTop ? 1 : 0, deluge::gui::patternLoader.inFlight() ? 1 : 0);
+	       g_wait.ticks(), browserOnTop ? 1 : 0, deluge::storage::load::patternLoader.inFlight() ? 1 : 0);
 	if (!ok) {
 		switch (g_leg) {
 		case Leg::Load:
@@ -450,8 +450,8 @@ void runTick() {
 		// Ticked until the preview's read is issued, so the second press has to wait a held buffer out rather than
 		// drop a read the channel has not started.
 		tickLoad();
-		const bool issued = deluge::gui::patternLoader.readIssued();
-		if (!issued && !deluge::gui::patternLoader.inFlight()) {
+		const bool issued = deluge::storage::load::patternLoader.readIssued();
+		if (!issued && !deluge::storage::load::patternLoader.inFlight()) {
 			deluge_file_bytes_set_latency_ms(0);
 			g_report.fail("the preview's load ended before its read was held");
 			g_stage = Stage::Report;

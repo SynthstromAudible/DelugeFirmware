@@ -1,0 +1,446 @@
+#include "gui/ui/shell_host/engine_host.h"
+
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
+#include "gui/ui/root_knobs.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_guest_follow.h"
+#include "gui/ui/shell_host/host_lister.h"
+#include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/note_clipboard.h"
+#include "gui/ui/shell_host/output_blink.h"
+#include "gui/ui/shell_host/track_edits.h"
+#include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/keyboard_root.h"
+#include "gui/views/session_root.h"
+#include "hid/button.h"
+#include "hid/buttons.h"
+#include "hid/display/display.h"
+#include "hid/display/oled.h"
+#include "hid/led/indicator_leds.h"
+#include "hid/led/pad_leds.h"
+#include "hid/matrix/matrix_driver.h"
+#include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
+#include "model/clip/instrument_clip_minder.h"
+#include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
+#include "model/output.h"
+#include "model/session/output_swaps.h"
+#include "model/song/song.h"
+#include "project/instrument_slot.h"
+#include "storage/deserializer.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/pattern_io.h"
+#include "storage/load/preset_follow_ups.h"
+#include "storage/load/randomize_drums.h"
+#include "storage/load/song_loader.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/services/follow.h"
+#include "util/functions.h"
+
+import std.compat;
+
+extern void setUIForLoadedSong(Song* song);
+extern void setUIForNewSong(Song* song);
+extern void setupBlankSong();
+
+namespace deluge::gui::shell_host {
+namespace {
+
+/// The working animation's raise count once the next-song listing raised it: the listing's end takes the animation
+/// down only if no other feature has raised it since.
+PLACE_SDRAM_BSS uint32_t g_list_animation;
+
+/// @return The lister the next-song listing walks with: it gives the channel to every other lister. The listers are
+///         cold, so they live in SDRAM.
+HostLister& nextSongLister() {
+	PLACE_SDRAM_DATA static HostLister lister{HostLister::Role::Yielding};
+	return lister;
+}
+
+/// @brief The song swap's arm, kept in the UI mode the playback paths also read and write.
+class UiModeSwapHost final : public storage::load::SongSwapHost {
+public:
+	[[nodiscard]] base::notify::ArmState arm_state() const override {
+		switch (currentUIMode) {
+		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED:
+			return base::notify::ArmState::Unarmed;
+		case UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED:
+			return base::notify::ArmState::Armed;
+		default:
+			// The swap waits on no arm: it has happened, or no load is waiting for one.
+			return base::notify::ArmState::NewSongPlaying;
+		}
+	}
+	[[nodiscard]] bool load_held() const override { return Buttons::isButtonPressed(hid::button::LOAD); }
+	[[nodiscard]] bool tempo_held() const override { return Buttons::isButtonPressed(hid::button::TEMPO_ENC); }
+};
+
+void onArmChanged(base::notify::ArmState state) {
+	switch (state) {
+	case base::notify::ArmState::Unarmed:
+		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_UNARMED;
+		return;
+	case base::notify::ArmState::Armed:
+		currentUIMode = UI_MODE_LOADING_SONG_UNESSENTIAL_SAMPLES_ARMED;
+		return;
+	case base::notify::ArmState::NewSongPlaying:
+		currentUIMode = UI_MODE_LOADING_SONG_NEW_SONG_PLAYING;
+		return;
+	}
+}
+
+void onGateChanged(const base::notify::GateOutcome& gate) {
+	using base::notify::GateOwner;
+	switch (gate.owner) {
+	case GateOwner::SongLoad:
+	case GateOwner::ClearSong:
+		currentUIMode = gate.closed ? UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES : UI_MODE_NONE;
+		return;
+	case GateOwner::InstrumentLoad:
+	case GateOwner::FolderImport:
+	case GateOwner::SampleClaim:
+	case GateOwner::RandomizeDrums:
+		if (gate.closed) {
+			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		}
+		// Clear-song and song-load close the same mode: only the load's or import's own is released.
+		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
+			currentUIMode = UI_MODE_NONE;
+		}
+		return;
+	default:
+		return;
+	}
+}
+
+/// @return The walks' lister: refused while the browsers' lister has a job out.
+HostLister& walkLister() {
+	PLACE_SDRAM_DATA static HostLister lister{HostLister::Role::Walk};
+	return lister;
+}
+
+void onFollowUp(const base::notify::FollowUpOutcome& follow) {
+	using base::notify::FollowUp;
+	switch (follow.what) {
+	case FollowUp::EndHeldPresses:
+		matrixDriver.noPressesHappening();
+		return;
+	case FollowUp::ReleaseUis:
+		nullifyUIs();
+		return;
+	case FollowUp::UiForNewSong:
+		setUIForNewSong(currentSong);
+		return;
+	case FollowUp::MinderLeds:
+		instrumentClipMinder().InstrumentClipMinder::setLedStates();
+		return;
+	case FollowUp::ClipRootRedraw:
+		// The instrument clip screen's whole redraw.
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+		base::notify::raise(base::notify::Dirty::Oled);
+		ui::ShellRuntime::armTickSoon();
+		return;
+	case FollowUp::KeyboardLayout:
+		// The layout is the current clip's: only while the gesture's clip is still current.
+		if (getCurrentInstrumentClip() != nullptr && getCurrentInstrumentClip()->id() == follow.id) {
+			keyboardLayoutRefresh();
+		}
+		return;
+	case FollowUp::KeyboardInstrument:
+		if (currentSong != nullptr && follow.id != base::notify::kNoId) {
+			if (Output* const output = currentSong->outputForId(follow.id); output != nullptr) {
+				keyboardInstrumentChanged(static_cast<Instrument*>(output));
+			}
+		}
+		return;
+	case FollowUp::SessionRows:
+		sessionRequestRendering(&sessionView);
+		return;
+	case FollowUp::RowColoursIfClipRoot:
+		if (RootUI* const root = getRootUI(); instrumentClipIs(root) || automation_is(root)) {
+			base::notify::raise(base::notify::Dirty::RowColours);
+			uiNeedsRendering(root);
+		}
+		return;
+	case FollowUp::ClearWorkingNow:
+		display->removeWorkingAnimation();
+		return;
+	case FollowUp::ClearLoadingNow:
+		display->removeLoadingAnimation();
+		return;
+	case FollowUp::ArmTickSoon:
+		ui::ShellRuntime::armTickSoon();
+		return;
+	case FollowUp::OutputChangedUnderRoot:
+		// Under a browser the screen is the browser's.
+		if (getCurrentUI() == &shellHostUI) {
+			base::notify::raise(base::notify::Dirty::OutputChanged);
+		}
+		return;
+	case FollowUp::PadsIfClipRoot:
+		if (root_shows_audition_pads()) {
+			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+		}
+		return;
+	case FollowUp::KnobsOnSong:
+		focus_knobs_on(currentSong);
+		return;
+	case FollowUp::EndKnobsStutter:
+		// Only a stutter the knobs hold ends.
+		if (isUIModeActive(UI_MODE_STUTTERING)) {
+			end_knobs_stutter();
+		}
+		return;
+	case FollowUp::ArrangementRecordBegan:
+		// The id carries the scroll the record began at, which the arranger's follow measures from.
+		shared_arrangement_follow().playback_started(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::RefreshKnobIndicators:
+		ui::root_knobs::refresh_indicators();
+		return;
+	case FollowUp::RewriteViewLeds:
+		rewrite_view_leds();
+		return;
+	case FollowUp::KnobsOnClip:
+		focus_knobs_on(follow.id == base::notify::kNoId || currentSong == nullptr ? nullptr
+		                                                                          : currentSong->clipForId(follow.id));
+		return;
+	default:
+		return;
+	}
+}
+
+/// @brief The preset consumers whose tail is view code, each installed as the acquirer's follow-up for it.
+void installPresetFollowUps() {
+	using storage::AcquireResult;
+	using storage::PresetConsumer;
+	using storage::PresetRequest;
+	using storage::load::set_follow_up;
+	set_follow_up(PresetConsumer::BlankSongPreset, [](const PresetRequest& /*request*/, const AcquireResult& acquired) {
+		// The swap replaces the default synth, which the knobs still name if its clip was the one on screen: they move
+		// on to the preset that replaced it.
+		const std::optional<uint32_t> defaultSynth =
+		    currentSong->blankPresetInstrument != nullptr ? currentSong->blankPresetInstrument->id() : std::nullopt;
+		const auto* knobs = std::get_if<deluge::ui::controls::SoundFocus>(&knob_focus().owner);
+		const bool knobsOnDefault = knobs != nullptr && defaultSynth
+		                            && knobs->slot.kind == project::SlotAddress::Kind::OUTPUT
+		                            && knobs->slot.id == *defaultSynth;
+		if (!currentSong->completeBlankPreset(acquired)) {
+			return;
+		}
+		if (knobsOnDefault) {
+			focus_knobs_on(acquired.instrument->getActiveClip());
+		}
+		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
+		// starts on it does.
+		renderUIsForOled();
+	});
+	set_follow_up(
+	    PresetConsumer::ArrangerNewInstrument,
+	    [](const PresetRequest& request, const AcquireResult& acquired) { complete_new_track(request, acquired); });
+	set_follow_up(PresetConsumer::ArrangerChangeType, [](const PresetRequest& request, const AcquireResult& acquired) {
+		complete_track_type(request, acquired);
+	});
+	set_follow_up(PresetConsumer::ArrangerNavigate, [](const PresetRequest& request, const AcquireResult& acquired) {
+		complete_track_preset(request, acquired);
+	});
+	set_follow_up(PresetConsumer::MinderNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
+		// InstrumentClipMinder::completeNewInstrument() reads only its `clip` parameter and global Song state, never
+		// `this`, so the clip screen's minder runs it whichever view hosts the clip.
+		instrumentClipMinder().InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType,
+		                                                                   request.isDx, acquired);
+	});
+	set_follow_up(PresetConsumer::ViewNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
+		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
+	});
+	set_follow_up(PresetConsumer::KeyboardNewInstrument,
+	              [](const PresetRequest& request, const AcquireResult& acquired) {
+		              // ViewNewInstrument's tail, plus the layout refresh the keyboard needs, only when the instrument
+		              // was made. The refresh writes the current clip's layout, so it runs only while request.clip is
+		              // still the current one: a clip changed since the dispatch must not take it.
+		              if (instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired)
+		                  && getCurrentInstrumentClip() == request.clip) {
+			              keyboardLayoutRefresh();
+		              }
+	              });
+}
+
+} // namespace
+
+void handleOutcome(const base::notify::Outcome& outcome) {
+	using base::notify::OutcomeKind;
+	switch (outcome.kind) {
+	case OutcomeKind::SongReleasing:
+		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		indicator_leds::setLedState(IndicatorLED::LOAD, false);
+		indicator_leds::setLedState(IndicatorLED::BACK, false);
+		return;
+	case OutcomeKind::SongSwapped:
+		// Nothing is under the knobs until the new song's UI is up: the panel stops showing the old song's values.
+		indicator_leds::clearKnobIndicatorLevels();
+		for (auto led : indicator_leds::modLed) {
+			indicator_leds::setLedState(led, false);
+		}
+		return;
+	case OutcomeKind::SongLoaded:
+		PadLEDs::doGreyoutInstantly(); // faded out by the new song's first render
+		setUIForNewSong(currentSong);
+		currentUIMode = UI_MODE_NONE;
+		return;
+	case OutcomeKind::SongFellBack: {
+		const auto* fell = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
+		if (fell == nullptr) {
+			return;
+		}
+		if (fell->on) {
+			setupBlankSong();
+		}
+		// The old song survived, its UIs taken down: put its root UI back, or nothing would take input again.
+		else if (uiStackEmpty()) {
+			setUIForLoadedSong(currentSong);
+		}
+		return;
+	}
+	case OutcomeKind::SongArmChanged:
+		if (const auto* arm = base::notify::payload_of<base::notify::ArmOutcome>(outcome)) {
+			onArmChanged(arm->state);
+		}
+		return;
+	case OutcomeKind::GateChanged:
+		if (const auto* gate = base::notify::payload_of<base::notify::GateOutcome>(outcome)) {
+			onGateChanged(*gate);
+		}
+		return;
+	case OutcomeKind::ListBegan:
+		base::notify::notice_text("Loading", base::notify::Notice::Kind::Working);
+		g_list_animation = hid::display::OLED::workingAnimationRaises();
+		return;
+	case OutcomeKind::ListEnded:
+		if (hid::display::OLED::workingAnimationRaises() == g_list_animation) {
+			base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
+		}
+		return;
+	case OutcomeKind::OutputTypeBlink: {
+		const auto* blink = base::notify::payload_of<base::notify::BlinkOutcome>(outcome);
+		if (blink == nullptr) {
+			return;
+		}
+		blink_output_type(static_cast<OutputType>(blink->output_type),
+		                  blink->clip == base::notify::kNoId || currentSong == nullptr
+		                      ? nullptr
+							  : currentSong->clipForId(blink->clip));
+		return;
+	}
+	case OutcomeKind::SyncScalingChanged:
+		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
+		return;
+	case OutcomeKind::RecordArmChanged:
+		if (const auto* armed = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
+		    armed != nullptr && armed->on) {
+			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+		}
+		return;
+	case OutcomeKind::ViewFollowUp:
+		if (const auto* follow = base::notify::payload_of<base::notify::FollowUpOutcome>(outcome)) {
+			onFollowUp(*follow);
+		}
+		return;
+	default:
+		return;
+	}
+}
+
+storage::load::RandomizeRequest randomize_request() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	auto* kit = static_cast<Kit*>(clip->output);
+	return storage::load::RandomizeRequest{
+	    .kit = kit,
+	    .instrumentClip = clip,
+	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
+	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
+	    .auditioned = ui::note_edit::auditioned_rows(),
+	    .selectedDrum = kit->selected_drum(),
+	};
+}
+
+ActionResult randomize_drum_samples() {
+	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
+		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
+	}
+
+	// The rows are chosen as the gesture is pressed: the walk spans ticks, and never reads the live state again
+	const storage::load::RandomizeRequest request = randomize_request();
+	InstrumentClip& clip = *request.instrumentClip;
+
+	// Whether any row the walk would take could be randomized, without the card: none, and the press is an ordinary
+	// edit pad press
+	bool any = false;
+	if (request.randomizeAll) {
+		any = std::ranges::any_of(clip.noteRows, [](NoteRow& row) {
+			return !row.muted() && !row.hasNoNotes() && storage::load::drum_is_randomizable(row.drum);
+		});
+	}
+	else if (request.auditioning) {
+		for (int32_t y = 0; y < kDisplayHeight && !any; y++) {
+			NoteRow* row = request.auditioned[y] ? clip.getNoteRowOnScreen(y, currentSong) : nullptr;
+			any = row != nullptr && storage::load::drum_is_randomizable(row->drum);
+		}
+	}
+	else {
+		any = storage::load::drum_is_randomizable(request.selectedDrum);
+	}
+	if (!any) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	// The walk closes its gate as it starts.
+	storage::load::randomizeDrums.request(request);
+	return ActionResult::DEALT_WITH;
+}
+
+model::output_swaps::SwapContext swap_context() {
+	return {.ui_idle = currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
+}
+
+bool root_shows_audition_pads() {
+	return getRootUI()->toClipMinder() != nullptr;
+}
+
+void installEngineHost() {
+	base::notify::set_outcome_host(&handleOutcome);
+	static UiModeSwapHost swapHost;
+	storage::load::songLoader.setLister(nextSongLister());
+	storage::load::songLoader.setSwapHost(swapHost);
+	storage::load::instrumentLoad.setLister(walkLister());
+	installPresetFollowUps();
+	// The pattern loader and saver reach the clip the view shows through these.
+	storage::load::set_pattern_io({
+	    .read =
+	        [](Deserializer& reader, bool overwrite, bool no_scaling, bool preview_only, bool selected_drum_only) {
+		        return read_pattern(reader, shown_clip_window(),
+				                    {.overwrite = overwrite,
+				                     .no_scaling = no_scaling,
+				                     .preview_only = preview_only,
+				                     .selected_drum_only = selected_drum_only});
+	        },
+	    .clear = [](bool selected_drum_only) { clear_for_pattern(selected_drum_only); },
+	    .write = [](Serializer& writer,
+		            bool selected_drum_only) { write_pattern(writer, shown_clip_window(), selected_drum_only); },
+	});
+}
+
+} // namespace deluge::gui::shell_host

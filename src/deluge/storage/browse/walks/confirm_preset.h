@@ -29,7 +29,7 @@ namespace deluge::ui::scenes::bind {
 class Lister;
 }
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief The SYNTH/KIT change-type: the preset a clip last had of the new type, else the next one after it that may
 ///        be used, wrapping to the folder's start, else any at all.
@@ -44,11 +44,11 @@ public:
 	/// @return Whether it is still waiting on a listing.
 	bool tick();
 	/// @brief What it landed on, or the error it ended with. Meaningful once @ref tick has returned false.
-	[[nodiscard]] std::expected<deluge::gui::shell_host::WalkHit, Error> result() const { return result_; }
+	[[nodiscard]] std::expected<WalkHit, Error> result() const { return result_; }
 
 private:
 	enum class Phase : uint8_t { Idle, Read, Walk, Done };
-	void finish(std::expected<deluge::gui::shell_host::WalkHit, Error> result);
+	void finish(std::expected<WalkHit, Error> result);
 	void startAnyPreset();
 
 	Phase phase_{Phase::Idle};
@@ -57,7 +57,7 @@ private:
 	std::string name_; ///< the preset asked for, without its extension
 	OutputType outputType_{OutputType::SYNTH};
 	Availability availability_{Availability::ANY};
-	std::expected<deluge::gui::shell_host::WalkHit, Error> result_{std::unexpected{Error::UNSPECIFIED}};
+	std::expected<WalkHit, Error> result_{std::unexpected{Error::UNSPECIFIED}};
 };
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

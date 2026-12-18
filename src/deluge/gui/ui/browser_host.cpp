@@ -40,6 +40,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
@@ -73,6 +74,12 @@
 #include "util/sound_menu_open.h"
 
 import std.compat;
+
+using deluge::storage::browse::SamplePreviewer;
+
+using deluge::storage::browse::DxCartridgeRead;
+using deluge::storage::browse::dxCartridgeRead;
+using deluge::storage::browse::PreviewSound;
 
 namespace deluge::gui::ui {
 
@@ -139,8 +146,8 @@ void answerBrowser(BrowserAnswer answer) {
 }
 
 /// @brief The shipped claim dispatcher: what a browser choice's claim asks unless a spec installs another.
-void requestSampleClaim(const deluge::gui::ClaimRequest& request) {
-	deluge::gui::sampleClaim.request(request);
+void requestSampleClaim(const deluge::storage::browse::ClaimRequest& request) {
+	deluge::storage::browse::sampleClaim.request(request);
 }
 
 /// @brief What the claim is requested from. `setSampleClaimDispatch`'s subject.
@@ -200,15 +207,15 @@ FileDeleteDispatch deleteDispatch = &deleteFromCard;
 
 /// @brief The shipped auto-load cancel.
 void cancelSampleAutoLoad() {
-	deluge::gui::sampleClaim.cancelAutoLoad();
+	deluge::storage::browse::sampleClaim.cancelAutoLoad();
 }
 
 /// @brief What cancels an auto-load claim. `setSampleClaimCancel`'s subject.
 SampleClaimCancel claimCancel = &cancelSampleAutoLoad;
 
 /// @brief The shipped folder-import dispatcher.
-void requestFolderImport(deluge::gui::FolderImportRequest request) {
-	deluge::gui::folderImport.request(std::move(request));
+void requestFolderImport(deluge::storage::browse::FolderImportRequest request) {
+	deluge::storage::browse::folderImport.request(std::move(request));
 }
 
 /// @brief What a folder import is requested from. `setFolderImportDispatch`'s subject.
@@ -225,15 +232,16 @@ std::string enteredTextFor(std::string_view name) {
 ///        `SoundEditor::setup` would have resolved for the same visit.
 /// @param menuCtx The menu's context.
 /// @return The sound, its source and range, the clip's (or kit row's) params and arp.
-deluge::gui::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
-	deluge::gui::SoundTarget resolved{.sound = nullptr,
-	                                  .mod = {},
-	                                  .params = nullptr,
-	                                  .arp = nullptr,
-	                                  .range = nullptr,
-	                                  .rangeIndex = menuCtx.range_index,
-	                                  .sourceIndex = menuCtx.source_index,
-	                                  .source = nullptr};
+deluge::model::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
+	deluge::model::SoundTarget resolved{.sound = nullptr,
+	                                    .mod = {},
+	                                    .params = nullptr,
+	                                    .arp = nullptr,
+	                                    .range = nullptr,
+	                                    .rangeIndex = menuCtx.range_index,
+	                                    .sourceIndex = menuCtx.source_index,
+	                                    .source = nullptr,
+	                                    .clip_screen = !menuCtx.is_song_view};
 	if (currentSong == nullptr) {
 		return resolved;
 	}
@@ -282,7 +290,7 @@ deluge::gui::SoundTarget resolvedFor(const deluge::ui::scenes::menu::MenuContext
 /// @param origin     Explicit, or the auto-load of a landed preview, which the next move cancels.
 void claimSampleFile(std::string_view path, const SampleClaimTarget& target, const SampleClaimArgs& args,
                      void (*completion)(bool success),
-                     deluge::gui::ClaimOrigin origin = deluge::gui::ClaimOrigin::Explicit) {
+                     deluge::storage::browse::ClaimOrigin origin = deluge::storage::browse::ClaimOrigin::Explicit) {
 	claimDispatch({
 	    .path = std::string{path},
 	    .enteredText = enteredTextFor(target.name),
@@ -303,16 +311,16 @@ void shellImportRangeChosen(int32_t index) {
 
 /// @brief The folder import for a folder menu's choice: the item's own folder, or the folder it is in, starting
 ///        from it. The browser scene closes itself, so the import does not.
-void importFolder(const BrowserChoice& choice, deluge::gui::FolderImportKind kind) {
-	if (deluge::gui::sampleClaim.explicitInFlight() || deluge::gui::folderImport.inFlight()) {
+void importFolder(const BrowserChoice& choice, deluge::storage::browse::FolderImportKind kind) {
+	if (deluge::storage::browse::sampleClaim.explicitInFlight() || deluge::storage::browse::folderImport.inFlight()) {
 		return; // the gate refuses the presses that would ask; nothing that does is left to answer
 	}
 	// An auto-load claim would bind into the sound the import is replacing.
 	claimCancel();
-	deluge::gui::FolderImportRequest request{.kind = kind,
-	                                         .completion = &shellLongPressImportDone,
-	                                         .target = menuTarget(),
-	                                         .rangeChosen = &shellImportRangeChosen};
+	deluge::storage::browse::FolderImportRequest request{.kind = kind,
+	                                                     .completion = &shellLongPressImportDone,
+	                                                     .target = menuTarget(),
+	                                                     .rangeChosen = &shellImportRangeChosen};
 	if (choice.is_folder) {
 		request.folder = choice.path;
 	}
@@ -346,10 +354,10 @@ void requestMidiDefinitionLoad(std::string_view path) {
 		answerBrowser({.kind = BrowserAnswer::Kind::DeferredLoadDone, .success = false});
 		return;
 	}
-	const deluge::gui::LoadTicket ticket = deluge::gui::instrumentLoad.request(
+	const deluge::storage::load::LoadTicket ticket = deluge::storage::load::instrumentLoad.request(
 	    {.commit = true,
 		 .completion = midiDefinitionLoaded,
-		 .kind = deluge::gui::InstrumentLoadRequest::Kind::MidiDefinition,
+		 .kind = deluge::storage::load::InstrumentLoadRequest::Kind::MidiDefinition,
 		 .definition = {.path = std::string{path}, .instrument = static_cast<MIDIInstrument*>(output)}});
 	if (ticket.generation == 0) {
 		// Refused: no completion will answer.
@@ -369,7 +377,7 @@ namespace {
 /// @brief The sound a preview is headed for: the menu's resolved sound and params (a kit row's, for a drum), and for a
 ///        kit its clip, whose output volume the preview folds in -- what `main`'s browser reads from the sound editor.
 PreviewSound previewSoundFor(const deluge::ui::scenes::menu::MenuContext& menuCtx) {
-	const deluge::gui::SoundTarget resolved = resolvedFor(menuCtx);
+	const deluge::model::SoundTarget resolved = resolvedFor(menuCtx);
 	::Clip* clip = currentSong != nullptr && menuCtx.addresses.clip
 	                   ? currentSong->clipForId(menuCtx.addresses.clip->clip_id)
 	                   : nullptr;
@@ -378,6 +386,7 @@ PreviewSound previewSoundFor(const deluge::ui::scenes::menu::MenuContext& menuCt
 	    .params = resolved.params,
 	    .kit = menuCtx.is_kit,
 	    .clip = clip != nullptr && clip->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(clip) : nullptr,
+	    .quiet = instrumentClipFileBrowserShouldNotPreview(),
 	};
 }
 
@@ -539,7 +548,7 @@ namespace {
 /// The owner @p target (resolved from @p menuCtx) edits, as the view knows it: from the menu's own clip and sound, not
 /// the current UI's (a publish runs at a teardown or a song swap too). None where it edits no addressed owner.
 std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::menu::MenuContext& menuCtx,
-                                                      const deluge::gui::SoundTarget& target) {
+                                                      const deluge::model::SoundTarget& target) {
 	if (currentSong == nullptr || deluge::model::is_none(target.mod)) {
 		return std::nullopt;
 	}
@@ -562,7 +571,7 @@ std::optional<deluge::project::OwnerKey> menuOwnerKey(const deluge::ui::scenes::
 } // namespace
 
 void publishMenuTarget() {
-	const deluge::gui::SoundTarget target = menuTarget();
+	const deluge::model::SoundTarget target = menuTarget();
 	publishedOwner.store(deluge::model::pack_owner(target.mod), std::memory_order_relaxed);
 	publishedParams.store(target.params, std::memory_order_relaxed);
 	publishedOwnerKey.store(menuOwnerKey(deluge::ui::scenes::menu_scene().menu_context(), target));
@@ -580,7 +589,7 @@ std::optional<deluge::project::OwnerKey> soundMenuOwner() {
 	return publishedOwnerKey.load();
 }
 
-deluge::gui::SoundTarget menuTarget() {
+deluge::model::SoundTarget menuTarget() {
 	return resolvedFor(deluge::ui::scenes::menu_scene().menu_context());
 }
 
@@ -639,7 +648,7 @@ void dispatchChoice(const BrowserChoice& choice) {
 				if (choice.keep_open) {
 					// Auto-load: nothing to close and nothing to re-root, so no completion.
 					claimSampleFile(choice.path, *target, kShellSampleClaimArgs, nullptr,
-					                deluge::gui::ClaimOrigin::AutoLoad);
+					                deluge::storage::browse::ClaimOrigin::AutoLoad);
 				}
 				else {
 					claimSampleFile(choice.path, *target, kShellSampleClaimArgs, &shellSampleClaimDone);
@@ -656,10 +665,10 @@ void dispatchChoice(const BrowserChoice& choice) {
 			}
 			break;
 		case BrowserChoice::Op::ImportKit:
-			importFolder(choice, deluge::gui::FolderImportKind::Kit);
+			importFolder(choice, deluge::storage::browse::FolderImportKind::Kit);
 			break;
 		case BrowserChoice::Op::ImportMultisamples:
-			importFolder(choice, deluge::gui::FolderImportKind::Multisamples);
+			importFolder(choice, deluge::storage::browse::FolderImportKind::Multisamples);
 			break;
 		case BrowserChoice::Op::Slice:
 			openShellSlice(choice.path);

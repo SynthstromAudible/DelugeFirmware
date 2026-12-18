@@ -17,8 +17,11 @@
  */
 
 #include "storage/browse/dx_cartridge_read.h"
+#include "base/error.h"
+#include "base/notify/outcome.h"
 #include "board_config.h"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
+#include "gui/l10n/strings.h"
 #include "io/stall_bound.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_prefix.h"
@@ -26,9 +29,11 @@
 #include "storage/byte_channel.h" // noteIoTier, for the inline read
 #include "util/boot.h"
 #include "util/notify.h"
+#include "util/outcome.h"
+
 import std.compat;
 
-namespace deluge::gui::ui {
+namespace deluge::storage::browse {
 
 namespace {
 
@@ -43,7 +48,8 @@ namespace {
 PLACE_SDRAM_BSS std::array<uint8_t, DELUGE_FILE_PREFIX_CAPACITY> g_buffer;
 
 void readErrorPopup() {
-	(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR, 0, false);
+	outcome::failed(Error::NONE, base::notify::Where::Cartridge,
+	                static_cast<uint16_t>(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR));
 }
 
 bool libdelugeBooted() {
@@ -129,4 +135,4 @@ DxCartridgeRead& dxCartridgeRead() {
 	return read;
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::storage::browse

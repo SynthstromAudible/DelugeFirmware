@@ -23,7 +23,7 @@
 
 import std.compat;
 
-namespace deluge::gui {
+namespace deluge::model {
 
 /// @brief One undo or redo, on the interaction tier.
 ///
@@ -103,4 +103,4 @@ private:
 
 extern Reversion reversion;
 
-} // namespace deluge::gui
+} // namespace deluge::model

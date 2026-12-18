@@ -18,6 +18,7 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
 
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_host/waveforms.h"
@@ -37,9 +38,9 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
-#include "base/error.h"
-#include "definitions_cxx.hpp"
 import std.compat;
+
+using deluge::model::SliceCore;
 
 namespace deluge::gui::ui {
 
@@ -173,7 +174,7 @@ private:
 	/// @brief Aim the slice at the sound the menu edits; false, aiming at nothing, when the menu names no sound
 	///        with a source and range (its context forgotten by a teardown), so a commit or an audition is refused.
 	bool retargetToMenu() {
-		const deluge::gui::SoundTarget target = menuTarget();
+		const deluge::model::SoundTarget target = menuTarget();
 		if (target.sound == nullptr || target.source == nullptr || target.range == nullptr) {
 			return false;
 		}
@@ -221,7 +222,7 @@ private:
 		shellSliceReady(false);
 	}
 
-	SliceCore core_{};
+	SliceCore core_{shell_host::audition_voices(), &shell_host::current_audition_clip};
 	deluge::storage::LatestSampleLoad<uint32_t> open_load_{};
 	std::string path_{};
 	Sample* sample_ = nullptr;

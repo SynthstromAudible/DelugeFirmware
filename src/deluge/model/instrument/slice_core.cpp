@@ -18,10 +18,9 @@
 #include "model/instrument/slice_core.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/audition_voices.h"
-#include "gui/views/instrument_clip_root.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -56,7 +55,7 @@
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/functions.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 import std.compat;
 
@@ -98,7 +97,7 @@ void setUpLane(const deluge::bridge::LaneTarget& lane, int32_t value) {
 }
 } // namespace
 
-namespace deluge::gui::ui {
+namespace deluge::model {
 
 void SliceCore::audition(const Sample& sample, const AuditionTarget& target) {
 
@@ -156,16 +155,15 @@ void SliceCore::sound_audition(const AuditionTarget& target) {
 		});
 
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithThreeMainThings* modelStack = deluge::gui::modelStackFor(target_, modelStackMemory);
+		ModelStackWithThreeMainThings* modelStack = modelStackFor(target_, modelStackMemory);
 		setUpSoundParam(*modelStack, params::LOCAL_ENV_0_RELEASE, deluge::plugin::preset_word(1));
 		setUpSoundParam(*modelStack, params::LOCAL_ENV_0_ATTACK, deluge::plugin::preset_word(1));
 	}
-	deluge::ui::scenes::bind::AuditionVoices& voices = deluge::gui::shell_host::audition_voices();
 	if (target.on != 0) {
-		voices.sound(deluge::gui::shell_host::current_audition_clip(), 0, 64, 0);
+		voices_.sound(current_clip_(), 0, 64, 0);
 	}
 	else {
-		voices.silence(deluge::gui::shell_host::current_audition_clip(), 0);
+		voices_.silence(current_clip_(), 0);
 	}
 }
 
@@ -184,7 +182,7 @@ void SliceCore::tick_audition() {
 			give_ups_++;
 		}
 		if (outcome->reason == Reason::Stalled || outcome->reason == Reason::CardUnusable) {
-			deluge::base::notify::notice(Error::SD_CARD);
+			outcome::failed(Error::SD_CARD, base::notify::Where::SliceAudition);
 		}
 		// The press pointed the first drum at the file: its record says so, landed or not.
 		deluge::edits::recordRanges(*static_cast<SoundDrum*>(getCurrentKit()->drum_at(0)), 0);
@@ -281,14 +279,14 @@ void SliceCore::begin_slice(const Target& target, std::string_view path, Preview
 	}
 
 	// The first drum names the file, set once here, and the load binds it.
-	deluge::gui::cutSound(target_);
+	deluge::model::cutSound(target_);
 	// A sample oscillator before the claim: a retype rebuilds the ranges, which would leave out a file claimed before
 	// it (main #5452). The retype points the target at the rebuilt range.
 	if (target_.sound->oscType(target_.sourceIndex) != OscType::Sample) {
 		target_.sound->killAllVoices();
-		deluge::gui::setOscTypeFor(target_, OscType::Sample);
+		deluge::model::setOscTypeFor(target_, OscType::Sample);
 	}
-	AudioFileHolder* holder = deluge::gui::audioFileHolderFor(target_);
+	AudioFileHolder* holder = deluge::model::audioFileHolderFor(target_);
 	holder->setAudioFile(nullptr);
 	holder->filePath = std::string{path};
 	slice_load_.request(
@@ -352,10 +350,10 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	{
-		ModelStackWithThreeMainThings* modelStack = deluge::gui::modelStackFor(target_, modelStackMemory);
+		ModelStackWithThreeMainThings* modelStack = modelStackFor(target_, modelStackMemory);
 		// Reset osc volume, if it's not automated
 		if (const std::optional<deluge::bridge::LaneTarget> lane =
-		        deluge::gui::patchedLaneFor(target_, params::LOCAL_OSC_A_VOLUME + target_.sourceIndex);
+		        deluge::model::patchedLaneFor(target_, params::LOCAL_OSC_A_VOLUME + target_.sourceIndex);
 		    lane && lane->auto_param != nullptr && deluge::bridge::doc_of(*lane)->nodes().empty()) {
 			setUpLane(*lane, 2147483647);
 		}
@@ -483,4 +481,4 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 	return Error::NONE;
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::model

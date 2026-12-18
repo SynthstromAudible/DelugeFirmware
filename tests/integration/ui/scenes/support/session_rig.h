@@ -18,6 +18,7 @@
 #include "libdeluge/control_surface.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
 #include "support/session_song.h"
@@ -291,7 +292,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::session_model::restart_track_hues(); // a new track's hue the same on either side
+		deluge::model::session_model::restart_track_hues(); // a new track's hue the same on either side
 		Song* const previous = f.song;
 		build_song(f, kind);
 		::session.cancelAllArming();
@@ -325,8 +326,8 @@ inline void settle_loads() {
 	// At least one run: a request queued behind a load that has finished waits, idle, for the loop's next run.
 	int32_t runs = 0;
 	do {
-		deluge::gui::instrumentLoad.routine();
-	} while (++runs < 20000 && deluge::gui::instrumentLoad.inFlight());
+		deluge::storage::load::instrumentLoad.routine();
+	} while (++runs < 20000 && deluge::storage::load::instrumentLoad.inFlight());
 }
 
 /// @brief Whether the case running lets its loads finish across its waits: a case that reads a preset off the card
@@ -488,6 +489,8 @@ public:
 			break;
 		}
 		lowering_->end_tick(at_ms);
+		// What the edits reported reaches the presenters at the tick, as the shell drains it.
+		uitest::present_outcomes();
 		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 	}

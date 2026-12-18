@@ -41,6 +41,9 @@
 import std.compat;
 import deluge.midi.device_id;
 
+using deluge::storage::browse::dxCartridgeBank;
+using deluge::storage::browse::loadDxProgram;
+
 namespace deluge::gui::shell_host {
 namespace {
 

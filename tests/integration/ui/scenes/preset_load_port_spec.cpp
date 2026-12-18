@@ -3,9 +3,12 @@
 ///        commit, a clone under its next name, the type rule and the change to CV, as the load browser drives them.
 ///        On `tests/fixtures/card-preset-load.card`, with real loads.
 
+#include "base/notify/outcome.h"
+#include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/lister.h"
 #include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
@@ -17,11 +20,13 @@
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 
 #include "definitions_cxx.hpp"
 
@@ -35,8 +40,8 @@ namespace bind = deluge::ui::scenes::bind;
 
 /// @brief Run the instrument load's job until nothing is in flight.
 void run_out() {
-	for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
-		deluge::gui::instrumentLoad.routine();
+	for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+		deluge::storage::load::instrumentLoad.routine();
 	}
 }
 
@@ -172,6 +177,22 @@ describe preset_load_port("the host's preset loader", $ {
 		expect(scope.port.can_change_type(bind::PresetType::Kit)).to_be_true();
 		expect(scope.port.change_to_cv()).to_be_true();
 		expect(static_cast<int>(scope.song.clip->output->type)).to_equal(static_cast<int>(OutputType::CV));
+	});
+
+	it("reports the change to CV as the clip's instrument replaced, with the root view's clip screen", _ {
+		Scope scope;
+		uitest::OutcomeCapture outcomes;
+		expect(scope.port.change_to_cv()).to_be_true();
+		using deluge::base::notify::OutcomeKind;
+		expect(outcomes.count(OutcomeKind::InstrumentReplaced)).to_equal(size_t{1});
+		const auto found = std::ranges::find(outcomes.seen(), OutcomeKind::InstrumentReplaced,
+		                                     &deluge::base::notify::Outcome::kind);
+		const auto& replaced = std::get<deluge::base::notify::InstrumentOutcome>(found->payload);
+		expect(static_cast<int>(replaced.how))
+		    .to_equal(static_cast<int>(deluge::base::notify::Replacement::SwitchedToCv));
+		expect(replaced.clip).to_equal(scope.song.clip->id());
+		expect(replaced.clip_screen).to_equal(deluge::gui::shell_host::root_shows_audition_pads());
+		uitest::present_outcomes();
 	});
 });
 // clang-format on

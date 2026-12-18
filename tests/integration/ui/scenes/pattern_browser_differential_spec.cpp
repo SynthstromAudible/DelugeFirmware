@@ -20,6 +20,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/pattern_browser_answers.h"
 #include "support/pattern_card.h"
 #include "support/popup_capture.h"
@@ -92,12 +93,8 @@
 #include <utility>
 #include <vector>
 
-#include "board_layout.hpp"
 #include "serialization/value.h"
-#include "ui/gfx/grid/rgb.h"
-#include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/bind/ports/ports.h"
-#include "ui/scenes/menu/context.h"
 #include <span>
 
 #include "cppspec.hpp"
@@ -463,16 +460,16 @@ private:
 			drain_notices();
 			lift_popup();
 			bool busy = false;
-			if (deluge::gui::save::anySaveInFlight()) {
-				deluge::gui::save::saveRoutine();
+			if (deluge::storage::save::anySaveInFlight()) {
+				deluge::storage::save::saveRoutine();
 				busy = true;
 			}
-			if (deluge::gui::instrumentLoad.inFlight()) {
-				deluge::gui::instrumentLoad.routine();
+			if (deluge::storage::load::instrumentLoad.inFlight()) {
+				deluge::storage::load::instrumentLoad.routine();
 				busy = true;
 			}
-			if (deluge::gui::patternLoader.inFlight()) {
-				deluge::gui::patternLoader.routine();
+			if (deluge::storage::load::patternLoader.inFlight()) {
+				deluge::storage::load::patternLoader.routine();
 				busy = true;
 			}
 			if (!busy) {
@@ -491,6 +488,8 @@ private:
 	/// @brief Take the notices before the shell shows them as its own popups: a notice is recorded as legacy's display
 	///        recorded it, an error as its code.
 	void drain_notices() {
+		// The engines' outcomes first, as the shell's tick presents them before it drains the notices.
+		uitest::present_outcomes();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	}
@@ -548,12 +547,12 @@ protected:
 	deluge::ui::shell::SceneId open_scene() override {
 		const bool midi = spec_.opens == Opens::SaveMidi;
 		const bool drum_only = spec_.plays == Plays::Kit && !spec_.affect_entire;
-		deluge::gui::shell_host::bind_preset_save(
-		    {.kind = midi ? deluge::gui::save::DocumentKind::MidiDevice : deluge::gui::save::DocumentKind::Pattern,
-			 .output_type = song_.song.instrument->type,
-			 .instrument = song_.song.instrument,
-			 .clip = song_.song.clip,
-			 .selected_drum_only = drum_only});
+		deluge::gui::shell_host::bind_preset_save({.kind = midi ? deluge::storage::save::DocumentKind::MidiDevice
+		                                                        : deluge::storage::save::DocumentKind::Pattern,
+		                                           .output_type = song_.song.instrument->type,
+		                                           .instrument = song_.song.instrument,
+		                                           .clip = song_.song.clip,
+		                                           .selected_drum_only = drum_only});
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();

@@ -17,6 +17,9 @@
 #include "ui/scenes/bind/ports/pattern_load.h"
 import std.compat;
 
+using deluge::storage::load::patternLoader;
+using deluge::storage::load::PatternPasteMode;
+
 namespace deluge::gui::shell_host {
 
 namespace {

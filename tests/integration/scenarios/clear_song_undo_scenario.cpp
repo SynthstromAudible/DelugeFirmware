@@ -142,7 +142,7 @@ bool g_unBoundToFile = false;
 int32_t g_unPreloadsBefore = 0;
 int32_t g_unPreloads = 0;
 
-/// What the clear was seen to have done by the time `shell_host::clearSong()` returned.
+/// What the clear was seen to have done by the time `deluge::storage::load::clearSong()` returned.
 bool g_swappedOnReturn = false;
 bool g_modeReleasedOnReturn = false;
 /// Whether a next song held as the clear began was still held when it returned.
@@ -303,7 +303,7 @@ void checkSong() {
 	const std::string name = (instrument != nullptr) ? instrument->name : "";
 	const int32_t clips =
 	    (currentSong != nullptr) ? static_cast<int32_t>(currentSong->live.clips.session_clips.size()) : 0;
-	const int32_t runs = deluge::gui::PresetAcquirer::acquisitionsRun() - g_runsBefore;
+	const int32_t runs = deluge::storage::load::PresetAcquirer::acquisitionsRun() - g_runsBefore;
 	printf("CS-SONG clips=%d name=%s bound=%d acquisitions=%d ticks=%d\n", clips, name.c_str(), clipBound() ? 1 : 0,
 	       runs, g_wait.ticks());
 	if (clips != 1 || name.empty() || name == kDefaultSynthName || name == kOldSongMark || !clipBound() || runs != 1) {
@@ -436,7 +436,7 @@ void runTick() {
 		// The boot song asks InstrumentLoad for its own first preset; acting before that lands would work on an
 		// Instrument about to be replaced, which no user can do.
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
-		const WaitState settled = g_wait.poll(!pending && !deluge::gui::instrumentLoad.inFlight());
+		const WaitState settled = g_wait.poll(!pending && !deluge::storage::load::instrumentLoad.inFlight());
 		if (settled == WaitState::Pending) {
 			break;
 		}
@@ -455,12 +455,12 @@ void runTick() {
 		break;
 	}
 	case Stage::Clear: {
-		g_readsBefore = deluge::gui::instrumentLoad.documentReads();
-		g_loadsBefore = deluge::gui::instrumentLoad.sampleLoads();
-		g_runsBefore = deluge::gui::PresetAcquirer::acquisitionsRun();
+		g_readsBefore = deluge::storage::load::instrumentLoad.documentReads();
+		g_loadsBefore = deluge::storage::load::instrumentLoad.sampleLoads();
+		g_runsBefore = deluge::storage::load::PresetAcquirer::acquisitionsRun();
 
 		playbackHandler.nextSongPending_ = true; // what a MIDI NEXT_SONG during a take or a slice leaves
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		g_nextHeldAfterClear = playbackHandler.nextSongPending_;
 		playbackHandler.nextSongPending_ = false;
 
@@ -468,8 +468,8 @@ void runTick() {
 		Instrument* instrument = firstInstrument();
 		g_swappedOnReturn = instrument == nullptr || instrument->name != kOldSongMark;
 		g_modeReleasedOnReturn = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		g_readsOnReturn = deluge::gui::instrumentLoad.documentReads();
-		g_loadsOnReturn = deluge::gui::instrumentLoad.sampleLoads();
+		g_readsOnReturn = deluge::storage::load::instrumentLoad.documentReads();
+		g_loadsOnReturn = deluge::storage::load::instrumentLoad.sampleLoads();
 		printf("CS-PROBE cleared swappedOnReturn=%d modeReleased=%d\n", g_swappedOnReturn ? 1 : 0,
 		       g_modeReleasedOnReturn ? 1 : 0);
 		g_wait = Wait{g_report, "the clear ending", kMaxClearTicks};
@@ -480,8 +480,8 @@ void runTick() {
 		// The clear is over once the swap has happened, its gate is released, and the new song's own preset
 		// request has landed.
 		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		const bool acquired = deluge::gui::PresetAcquirer::acquisitionsRun() > g_runsBefore;
-		const bool ended = cleared && acquired && !deluge::gui::instrumentLoad.inFlight();
+		const bool acquired = deluge::storage::load::PresetAcquirer::acquisitionsRun() > g_runsBefore;
+		const bool ended = cleared && acquired && !deluge::storage::load::instrumentLoad.inFlight();
 		switch (g_wait.poll(ended)) {
 		case WaitState::Pending:
 			break;
@@ -510,7 +510,7 @@ void runTick() {
 		g_unAcceptedCommands = 0;
 		g_unLandedInPress = false;
 		g_wait = Wait{g_report, "the reversion landing", kUndoSettleTicks};
-		g_unPreloadsBefore = deluge::gui::reversion.preloads();
+		g_unPreloadsBefore = deluge::model::reversion.preloads();
 		g_stage = Stage::UnAct;
 		break;
 	case Stage::UnAct: {
@@ -540,7 +540,7 @@ void runTick() {
 		// done. The one wait covers both, so neither is read too early.
 		// Idle needs both: the command the midi routine has not yet actioned is no reversion in flight yet.
 		const WaitState landed =
-		    g_wait.poll(pendingGlobalMIDICommand == GlobalMIDICommand::NONE && !deluge::gui::reversion.inFlight());
+		    g_wait.poll(pendingGlobalMIDICommand == GlobalMIDICommand::NONE && !deluge::model::reversion.inFlight());
 		if (landed == WaitState::Pending) {
 			break;
 		}
@@ -550,7 +550,7 @@ void runTick() {
 		}
 		g_unBoundAfter = boundPath();
 		g_unBoundToFile = boundToFile();
-		g_unPreloads = deluge::gui::reversion.preloads() - g_unPreloadsBefore;
+		g_unPreloads = deluge::model::reversion.preloads() - g_unPreloadsBefore;
 		g_stage = Stage::UnCheck;
 		break;
 	}

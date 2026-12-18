@@ -13,7 +13,7 @@ class InstrumentClip;
 class ParamManagerForTimeline;
 class Sound;
 
-namespace deluge::gui::ui {
+namespace deluge::storage::browse {
 
 /// @brief The sound a previewed file is headed for, whose volume the preview matches: the sound editor's sound and
 /// params, and for a kit the kit's clip, whose output volume folds in.
@@ -22,6 +22,7 @@ struct PreviewSound {
 	ParamManagerForTimeline* params = nullptr;
 	bool kit = false;
 	InstrumentClip* clip = nullptr; ///< read only for a kit
+	bool quiet = false;             ///< the file lands without sounding: the clip's file browser asked for silence
 };
 
 /// @brief The volume a file will play at once it's loaded into @p target, so the preview can match it.
@@ -96,4 +97,4 @@ private:
 	int32_t giveUps_{0};
 };
 
-} // namespace deluge::gui::ui
+} // namespace deluge::storage::browse

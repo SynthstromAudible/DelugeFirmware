@@ -4,12 +4,14 @@
 
 #include "gui/ui/shell_host/session_edits.h"
 
-import std.compat;
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/views/arranger_root.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "hid/buttons.h"
 #include "model/clip/clip_array.h"
 #include "model/output.h"
 #include "model/project_bridge/clips.h"
@@ -30,6 +32,10 @@ import std.compat;
 #include "storage/load/preset_acquirer.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
+import std.compat;
+
+using deluge::storage::load::presetAcquirer;
+
 namespace deluge::gui::shell_host {
 
 void toggle_affect_entire() {
@@ -39,7 +45,7 @@ void toggle_affect_entire() {
 
 namespace {
 
-namespace sm = session_model;
+namespace sm = deluge::model::session_model;
 using ::deluge::ui::scenes::bind::ClipPlace;
 using ::deluge::ui::scenes::bind::EditRefusal;
 
@@ -181,7 +187,7 @@ public:
 		if (clip == nullptr) {
 			return std::unexpected{EditRefusal::NothingThere};
 		}
-		return sm::insert_into_arrangement(*clip, pressed_x, pressed_y);
+		return sm::insert_into_arrangement(*clip, arrangerColumnPos(pressed_x), pressed_y, arrangement_edits());
 	}
 
 	void shift_clip_colour(project::ClipAddress address, int8_t offset) override {
@@ -216,7 +222,10 @@ public:
 		}
 	}
 
-	bool record_arrangement() override { return sm::record_arrangement(); }
+	bool record_arrangement() override {
+		Buttons::recordButtonPressUsedUp = true; // RECORD's press is spent on the arrangement, recorded or not
+		return sm::record_arrangement();
+	}
 
 	void transpose(int8_t offset) override { currentSong->commandTranspose(offset); }
 

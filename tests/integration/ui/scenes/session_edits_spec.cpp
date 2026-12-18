@@ -1,24 +1,27 @@
 /// @file
 /// @brief The host's `SessionEdits` on the eight-clip song: what each edit makes of the song, and each refusal.
 
+#include "definitions_cxx.hpp"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
+#include "support/outcome_capture.h"
+#include "support/popup_capture.h"
 #include "support/session_rig.h"
 
+#include "base/notify/outcome.h"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/session_edits.h"
+#include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "util/outcome.h"
 
 #include <cstdint>
 #include <expected>
 #include <string>
-
-#include "project/clip_address.h"
-#include "project/track_kind.h"
-#include <cstdint>
-#include <expected>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -28,6 +31,7 @@ using deluge::project::ClipAddress;
 using deluge::project::TrackKind;
 using deluge::ui::scenes::bind::ClipPlace;
 using deluge::ui::scenes::bind::EditRefusal;
+using deluge::ui::scenes::spec::PopupCapture;
 
 namespace {
 
@@ -43,6 +47,31 @@ int32_t clip_count() {
 template <typename T>
 int refusal_of(const std::expected<T, EditRefusal>& r) {
 	return r ? -1 : static_cast<int>(r.error());
+}
+
+/// @return The line a popup of @p text adds to a capture.
+std::string popup_of(deluge::l10n::String text) {
+	return std::string{"popup: "} + deluge::l10n::get(text) + "\n";
+}
+
+/// @return What @p kind with @p payload shows once the presenters have it, one event per line.
+std::string shown_for(deluge::base::notify::OutcomeKind kind, deluge::base::notify::Payload payload) {
+	PopupCapture capture;
+	deluge::outcome::raise(kind, payload);
+	uitest::present_outcomes();
+	return capture.seen_text();
+}
+
+/// @return What a session edit's refusal for @p why shows.
+std::string refused(EditRefusal why) {
+	return shown_for(deluge::base::notify::OutcomeKind::SessionEditRefused,
+	                 deluge::base::notify::RefusalOutcome{static_cast<uint8_t>(why)});
+}
+
+/// @return What a session edit that went on despite @p what shows.
+std::string noted(deluge::base::notify::Refusal what) {
+	return shown_for(deluge::base::notify::OutcomeKind::SessionEditNoted,
+	                 deluge::base::notify::RefusalOutcome{static_cast<uint8_t>(what)});
 }
 
 } // namespace
@@ -89,8 +118,24 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(refusal_of(edits.remove_clip(clip_at(6)))).to_equal(-1);
 		expect(clip_count()).to_equal(7);
 		rig.reseed(ss::SongKind::Boot);
+		PopupCapture capture;
 		expect(refusal_of(edits.remove_clip(clip_at(0)))).to_equal(static_cast<int>(EditRefusal::FinalClip));
+		uitest::present_outcomes();
 		expect(clip_count()).to_equal(1);
+		expect(capture.seen_text()).to_equal(popup_of(deluge::l10n::String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
+	});
+
+	it("refuses the sync-scaling clip, the sync-scaling LED's alert saying why", _ {
+		ss::Rig rig{ss::SongKind::EightClips};
+		currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
+		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
+		expect(refusal_of(deluge::gui::shell_host::session_edits().remove_clip(clip_at(3))))
+		    .to_equal(static_cast<int>(EditRefusal::SyncScalingClip));
+		uitest::present_outcomes();
+		expect(clip_count()).to_equal(8);
+		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::SYNC_SCALING)).not_().to_equal(255);
+		currentSong->setSyncScalingClipRaw(nullptr);
+		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 	});
 
 	it("turns an empty clip alone on its track into an audio clip, and refuses a track with another clip", _ {
@@ -98,9 +143,13 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		auto& edits = deluge::gui::shell_host::session_edits();
 		expect(refusal_of(edits.convert_to_audio(clip_at(5)))).to_equal(-1);
 		expect(ss::type_letter(*currentSong->live.clips.session_clips[5])).to_equal('a');
+		PopupCapture capture;
 		expect(refusal_of(edits.convert_to_audio(clip_at(0))))
 		    .to_equal(static_cast<int>(EditRefusal::InstrumentHasClips));
+		uitest::present_outcomes();
 		expect(ss::type_letter(*currentSong->live.clips.session_clips[0])).to_equal('s');
+		expect(capture.seen_text())
+		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
 	});
 
 	it("places a held clip's instance into the arrangement, a second one after the first", _ {
@@ -131,6 +180,35 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 		expect(refusal_of(made)).to_equal(-1);
 		expect(clip_count()).to_equal(9);
 		expect(currentSong->live.clips.session_clips[1]->isPendingOverdub).to_equal(true);
+	});
+
+	it("shows each refusal's reason, and nothing for a refusal the song shows", _ {
+		using deluge::l10n::String;
+		expect(refused(EditRefusal::RecordingInProgress)).to_equal(popup_of(String::STRING_FOR_RECORDING_IN_PROGRESS));
+		expect(refused(EditRefusal::FinalClip)).to_equal(popup_of(String::STRING_FOR_CANT_REMOVE_FINAL_CLIP));
+		expect(refused(EditRefusal::InstrumentHasClips))
+		    .to_equal(popup_of(String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS));
+		expect(refused(EditRefusal::RecordingToArrangement)).to_equal(popup_of(String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+		expect(refused(EditRefusal::OverdubWhileSoloing))
+		    .to_equal(popup_of(String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING));
+		expect(refused(EditRefusal::BreachesMaxLength))
+		    .to_equal(popup_of(String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH));
+		expect(refused(EditRefusal::CantConvertType)).to_equal(popup_of(String::STRING_FOR_CANT_CONVERT_TYPE));
+		expect(refused(EditRefusal::NothingThere)).to_equal(std::string{});
+		expect(refused(EditRefusal::SyncScalingClip)).to_equal(std::string{});
+	});
+
+	it("says a copy was made, and that switching to a track failed", _ {
+		expect(noted(deluge::base::notify::Refusal::Copied)).to_equal(std::string{"popup: COPIED\n"});
+		expect(noted(deluge::base::notify::Refusal::SwitchingToTrackFailed))
+		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED));
+	});
+
+	it("shows a session edit's failure as its error", _ {
+		expect(shown_for(deluge::base::notify::OutcomeKind::Failed,
+		                 deluge::base::notify::FailureOutcome{static_cast<int16_t>(Error::INSUFFICIENT_RAM),
+		                                                      deluge::base::notify::Where::SessionEdit, 0}))
+		    .to_equal("error: " + std::to_string(static_cast<int>(Error::INSUFFICIENT_RAM)) + "\n");
 	});
 });
 // clang-format on

@@ -272,7 +272,7 @@ void automation_graphics_routine() {
 		return;
 	}
 	if (clip->type == ClipType::INSTRUMENT) {
-		deluge::gui::randomizeDrums.routine();
+		deluge::storage::load::randomizeDrums.routine();
 		instrument_clip_cursor(static_cast<::InstrumentClip&>(*clip));
 		return;
 	}

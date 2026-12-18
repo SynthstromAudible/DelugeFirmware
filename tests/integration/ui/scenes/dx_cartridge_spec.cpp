@@ -14,6 +14,7 @@
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "project/instrument_slot.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
@@ -68,7 +69,7 @@
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::dx_rig;
-using deluge::gui::ui::DxCartridgeRead;
+using deluge::storage::browse::DxCartridgeRead;
 using deluge::ui::scenes::browser::browser_scene;
 using deluge::ui::scenes::browser::BrowserId;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -81,13 +82,13 @@ spec::OracleTable& table() {
 
 /// @brief The bank the cartridge page holds: the one place this spec reads or replaces it.
 DX7Cartridge*& bank() {
-	return deluge::gui::dxCartridgeBank();
+	return deluge::storage::browse::dxCartridgeBank();
 }
 
 /// @brief Parse a fresh bank into the bank, as a finished read does.
 void load_bank() {
 	std::array<std::byte, kSysexSize> bytes = spec::make_bank();
-	(void)deluge::gui::loadDxCartridgeBytes(bytes);
+	(void)deluge::storage::browse::loadDxCartridgeBytes(bytes);
 }
 
 /// @brief The scripted channel: each collect answers the next status (the last one repeating), READY with the bank.
@@ -165,11 +166,11 @@ struct DxCard {
 struct PendingSharedRead {
 	PendingSharedRead() {
 		FakeChannel::script({DELUGE_CHANNEL_PENDING});
-		deluge::gui::ui::dxCartridgeRead().set_channel(FakeChannel::channel());
+		deluge::storage::browse::dxCartridgeRead().set_channel(FakeChannel::channel());
 	}
 	~PendingSharedRead() {
-		deluge::gui::ui::dxCartridgeRead().cancel();
-		deluge::gui::ui::dxCartridgeRead().set_channel(DxCartridgeRead::libdelugeChannel());
+		deluge::storage::browse::dxCartridgeRead().cancel();
+		deluge::storage::browse::dxCartridgeRead().set_channel(DxCartridgeRead::libdelugeChannel());
 	}
 	PendingSharedRead(const PendingSharedRead&) = delete;
 	PendingSharedRead& operator=(const PendingSharedRead&) = delete;
@@ -374,6 +375,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		(void)read.start("DX7/BANK.SYX");
 		expect(read.poll()).to_equal(DxCartridgeRead::Status::Failed);
 		expect(read.busy()).to_be_false();
+		uitest::present_outcomes();
 		expect(p.seen()).to_equal(std::vector<std::string>{"popup: " + read_error()});
 	});
 
@@ -383,7 +385,8 @@ describe dx_cartridge("the DX7 cartridge", ${
 		spec::PopupCapture p;
 		std::array<std::byte, kSysexSize> bytes = spec::make_bank();
 		bytes[1] = std::byte{0x44}; // the manufacturer byte: Yamaha's is 0x43
-		expect(deluge::gui::loadDxCartridgeBytes(bytes)).to_be_false();
+		expect(deluge::storage::browse::loadDxCartridgeBytes(bytes)).to_be_false();
+		uitest::present_outcomes();
 		expect(p.seen()).to_equal(std::vector<std::string>{std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DX_ERROR_SYSEX_ID)});
 		delete bank();
 		bank() = saved;
@@ -397,11 +400,13 @@ describe dx_cartridge("the DX7 cartridge", ${
 		expect(read.poll()).to_equal(DxCartridgeRead::Status::Pending);
 		FakeChannel::now_us = DxCartridgeRead::kStallUs - 1;
 		expect(read.poll()).to_equal(DxCartridgeRead::Status::Pending);
+		uitest::present_outcomes();
 		expect(p.seen().empty()).to_be_true();
 		FakeChannel::now_us = DxCartridgeRead::kStallUs;
 		expect(read.poll()).to_equal(DxCartridgeRead::Status::Failed);
 		expect(read.give_ups()).to_equal(1);
 		expect(read.busy()).to_be_false();
+		uitest::present_outcomes();
 		expect(p.seen()).to_equal(std::vector<std::string>{"popup: " + read_error()});
 	});
 
@@ -479,7 +484,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		expect(browser_scene().file_index()).to_equal(trashed - 1);
 		expect(std::string{browser_scene().entered_text()}).to_equal(std::string{});
 		expect(browser_up(r)).to_be_true();
-		expect(deluge::gui::ui::dxCartridgeRead().busy()).to_be_false();
+		expect(deluge::storage::browse::dxCartridgeRead().busy()).to_be_false();
 		expect(browser_scene().awaiting_deferred_load()).to_be_false();
 		for (int32_t i = 0; i < 8 && !browser_scene().current_is_folder(); i++) {
 			r.turn(1);
@@ -550,6 +555,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		read_bank(r);
 		expect(browser_up(r)).to_be_true();
 		expect(browser_scene().awaiting_deferred_load()).to_be_false();
+		uitest::present_outcomes();
 		expect(p.seen().empty()).to_be_false();
 		r.back();
 		settle(r);
@@ -566,12 +572,12 @@ describe dx_cartridge("the DX7 cartridge", ${
 		settle(r);
 		select_file(r, "BANK1");
 		r.select(); // the read starts with the press
-		expect(deluge::gui::ui::dxCartridgeRead().busy()).to_be_true();
+		expect(deluge::storage::browse::dxCartridgeRead().busy()).to_be_true();
 		r.back();
 		settle(r);
 		expect(browser_up(r)).to_be_false();
 		deluge::gui::ui::pollShellBrowserHost(); // no browser waits for it: cancelled
-		expect(deluge::gui::ui::dxCartridgeRead().busy()).to_be_false();
+		expect(deluge::storage::browse::dxCartridgeRead().busy()).to_be_false();
 		expect(r.focused()).to_equal(&nodes::dx_menu);
 	});
 
@@ -606,7 +612,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		r.open(nodes::dx_menu);
 		r.select();
 		settle(r);
-		DxCartridgeRead& read = deluge::gui::ui::dxCartridgeRead();
+		DxCartridgeRead& read = deluge::storage::browse::dxCartridgeRead();
 		(void)read.start("DX7/BROKEN.SYX"); // a read already out, as legacy's browser could leave one
 		select_file(r, "BANK1");
 		r.select();
@@ -635,7 +641,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		r.open(nodes::dx_menu);
 		r.select();
 		settle(r);
-		DxCartridgeRead& read = deluge::gui::ui::dxCartridgeRead();
+		DxCartridgeRead& read = deluge::storage::browse::dxCartridgeRead();
 		(void)read.start("DX7/BROKEN.SYX"); // a read already out
 		select_file(r, "BANK1");
 		r.select(); // answered Idle inside the press, and held

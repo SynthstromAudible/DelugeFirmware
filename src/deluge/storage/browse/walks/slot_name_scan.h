@@ -26,7 +26,7 @@ namespace deluge::ui::scenes::bind {
 class Lister;
 }
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief Where a @ref SlotNameScan has got to.
 enum class ScanPhase : uint8_t { Idle, Read, Done, Failed };
@@ -57,4 +57,4 @@ private:
 	std::expected<std::string, Error> result_{std::unexpected{Error::UNSPECIFIED}};
 };
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

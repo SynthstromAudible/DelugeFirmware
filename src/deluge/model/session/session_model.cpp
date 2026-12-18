@@ -4,26 +4,11 @@
 
 #include "model/session/session_model.h"
 
-import std.compat;
-
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
-#include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/shell_host/arrangement_edits.h"
-#include "gui/ui/shell_host/arrangement_scroll.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host/track_edits.h"
-#include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
-#include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -69,22 +54,41 @@ import std.compat;
 #include "serialization/value.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
-#include "ui/scenes/services/follow.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
 
-namespace deluge::gui::session_model {
+import std.compat;
+
+namespace deluge::model::session_model {
 
 namespace {
 
-[[nodiscard]] std::unexpected<EditRefusal> refuse_with_popup(EditRefusal why, l10n::String text) {
-	(void)deluge::base::notify::notice_popup(text, 0, false);
+using base::notify::FollowUp;
+using base::notify::kNoId;
+using base::notify::OutcomeKind;
+using base::notify::Refusal;
+using base::notify::RefusalOutcome;
+using base::notify::Where;
+
+/// @brief Refused for @p why, the UI told.
+[[nodiscard]] std::unexpected<EditRefusal> refuse(EditRefusal why) {
+	outcome::raise(OutcomeKind::SessionEditRefused, RefusalOutcome{static_cast<uint8_t>(why)});
 	return std::unexpected{why};
 }
 
 [[nodiscard]] std::unexpected<EditRefusal> out_of_ram() {
-	deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+	outcome::failed(Error::INSUFFICIENT_RAM, Where::SessionEdit);
 	return std::unexpected{EditRefusal::InsufficientRam};
+}
+
+/// @brief The UI told of an edit that went on despite @p what.
+void noted(Refusal what) {
+	outcome::raise(OutcomeKind::SessionEditNoted, RefusalOutcome{static_cast<uint8_t>(what)});
+}
+
+/// @return @p clip's id, or none for no clip.
+uint32_t id_of(const ::Clip* clip) {
+	return clip != nullptr ? clip->id() : kNoId;
 }
 
 /// @brief The preset @p acquired holds, put on @p clip: on a new track (@p copy_drums_from_clip: the clip keeps its
@@ -118,7 +122,7 @@ Error set_preset(InstrumentClip* clip, OutputType type, bool* already_in_song, b
 		return Error::NONE;
 	}
 	if (clip->changeInstrument(stack, instrument, nullptr, InstrumentRemoval::NONE) != Error::NONE) {
-		(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
+		noted(Refusal::SwitchingToTrackFailed);
 	}
 	if (instrument->type == OutputType::KIT) {
 		clip->yScroll = 0;
@@ -148,7 +152,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		const Error error = set_preset(&clip, type, &already_in_song, copy_drums_from_clip, *acquired);
 		if (error != Error::NONE || already_in_song) {
 			if (error != Error::NONE) {
-				deluge::base::notify::notice(error);
+				outcome::failed(error, Where::SessionEdit);
 			}
 			return false;
 		}
@@ -162,7 +166,7 @@ bool new_track_for_instrument_clip(OutputType type, InstrumentClip& clip, bool c
 		}
 		if (const Error error = clip.setNonAudioInstrument(static_cast<Instrument*>(clip.output), currentSong);
 		    error != Error::NONE) {
-			deluge::base::notify::notice(error);
+			outcome::failed(error, Where::SessionEdit);
 			return false;
 		}
 	}
@@ -255,7 +259,7 @@ Clip* grid_clone(Clip& source) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithSong(memory, currentSong)->addTimelineCounter(&source);
 	if (source.clone(stack, false) != Error::NONE) {
-		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+		outcome::failed(Error::INSUFFICIENT_RAM, Where::SessionEdit);
 		return nullptr;
 	}
 	return static_cast<Clip*>(stack->getTimelineCounter());
@@ -330,7 +334,7 @@ std::expected<Clip*, EditRefusal> create_audio_clip(std::optional<int32_t> index
 
 std::expected<Clip*, EditRefusal> clone_rows(Clip& source, int32_t index, bool above) {
 	if (source.getCurrentlyRecordingLinearly()) {
-		return refuse_with_popup(EditRefusal::RecordingInProgress, l10n::String::STRING_FOR_RECORDING_IN_PROGRESS);
+		return refuse(EditRefusal::RecordingInProgress);
 	}
 	auto& clips = currentSong->live.clips.session_clips;
 	if (above) {
@@ -365,10 +369,10 @@ std::expected<void, EditRefusal> remove_clip(Clip& clip, bool gesture) {
 	const bool another_remains =
 	    std::ranges::any_of(clips, [&](Clip* other) { return other != &clip && !other->isPendingOverdub; });
 	if (std::ssize(clips) == 1 || (!clip.isPendingOverdub && !another_remains)) {
-		return refuse_with_popup(EditRefusal::FinalClip, l10n::String::STRING_FOR_CANT_REMOVE_FINAL_CLIP);
+		return refuse(EditRefusal::FinalClip);
 	}
 	if (&clip == currentSong->getSyncScalingClip()) {
-		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
+		outcome::raise(OutcomeKind::SyncScalingChanged);
 		return std::unexpected{EditRefusal::SyncScalingClip};
 	}
 	clip.stopAllNotesPlaying(currentSong); // any MIDI-controlled auditioning or stuck notes
@@ -388,8 +392,7 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 	// A track with arrangement instances or another session clip does not become an audio track.
 	if (clip.output->clipHasInstance(*currentSong, &clip)
 	    || currentSong->getClipWithOutput(clip.output, false, &clip)) {
-		return refuse_with_popup(EditRefusal::InstrumentHasClips,
-		                         l10n::String::STRING_FOR_INSTRUMENTS_WITH_CLIPS_CANT_BE_TURNED_INTO_AUDIO_TRACKS);
+		return refuse(EditRefusal::InstrumentHasClips);
 	}
 	if (!static_cast<InstrumentClip&>(clip).isEmpty()) {
 		return std::unexpected{EditRefusal::NotEmpty};
@@ -400,9 +403,7 @@ std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip) {
 		return out_of_ram();
 	}
 	// The new audio track went in at the head of the song's order: one row down keeps the arrangement looking still.
-	const auto& persistent = currentSong->persistentView;
-	shell_host::set_arrangement_navigation(persistent.xScroll[NAVIGATION_ARRANGEMENT],
-	                                       persistent.xZoom[NAVIGATION_ARRANGEMENT], persistent.arrangementYScroll - 1);
+	currentSong->persistentView.arrangementYScroll -= 1;
 	return audio;
 }
 
@@ -411,8 +412,7 @@ std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, O
 		return std::unexpected{EditRefusal::NothingThere};
 	}
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		return refuse_with_popup(EditRefusal::RecordingToArrangement,
-		                         l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT);
+		return refuse(EditRefusal::RecordingToArrangement);
 	}
 	// A source recording linearly (not tempoless) is armed to stop.
 	if (playbackHandler.isEitherClockActive() && source.getCurrentlyRecordingLinearly()
@@ -425,8 +425,7 @@ std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, O
 	Clip* overdub = currentSong->createPendingNextOverdubBelowClip(&source, index, nature);
 	if (overdub == nullptr) {
 		if (currentSong->anyClipsSoloing) {
-			return refuse_with_popup(EditRefusal::OverdubWhileSoloing,
-			                         l10n::String::STRING_FOR_CANT_CREATE_OVERDUB_WHILE_CLIPS_SOLOING);
+			return refuse(EditRefusal::OverdubWhileSoloing);
 		}
 		return std::unexpected{EditRefusal::NothingThere};
 	}
@@ -442,19 +441,17 @@ std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, O
 	return overdub;
 }
 
-std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
-                                                                         int32_t pressed_y) {
+std::expected<ArrangementPlacement, EditRefusal>
+insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
+                        ui::scenes::bind::ArrangementEdits& arrangement) {
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		return refuse_with_popup(EditRefusal::RecordingToArrangement,
-		                         l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT);
+		return refuse(EditRefusal::RecordingToArrangement);
 	}
 	actionLogger.deleteAllLogs();
 	Output& output = *clip.output;
 	const int32_t row_scroll = currentSong->getOutputIndex(&output) - pressed_y;
-	shell_host::set_arrangement_navigation(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT],
-	                                       currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT], row_scroll);
+	currentSong->persistentView.arrangementYScroll = row_scroll;
 
-	const int32_t pressed_pos = arrangerColumnPos(pressed_x);
 	const int32_t length = clip.loopLength();
 	const int32_t zoom = currentSong->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
 	int32_t start = pressed_pos;
@@ -472,11 +469,10 @@ std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& c
 		start = after(instances[i]);
 	}
 	if (start > kMaxSequenceLength - length) {
-		return refuse_with_popup(EditRefusal::BreachesMaxLength,
-		                         l10n::String::STRING_FOR_CLIP_WOULD_BREACH_MAX_ARRANGEMENT_LENGTH);
+		return refuse(EditRefusal::BreachesMaxLength);
 	}
 	// The instance goes in whole (the host shows an error); the insert files no undo step, the history wiped after it
-	const std::expected<project::InstanceId, EditRefusal> placed = shell_host::arrangement_edits().add_instance(
+	const std::expected<project::InstanceId, EditRefusal> placed = arrangement.add_instance(
 	    {.track = project::TrackId{output.id().value_or(0)}, .pos = start}, project::ClipId{clip.id()}, length);
 	if (!placed) {
 		return std::unexpected{placed.error()};
@@ -514,7 +510,7 @@ namespace {
 /// @brief The session redrawn for a song a landed preset changed, at a tick this wakes.
 void redraw_landed() {
 	base::notify::raise(base::notify::Dirty::OutputChanged);
-	gui::ui::ShellRuntime::armTickSoon();
+	outcome::follow_up(FollowUp::ArmTickSoon);
 }
 
 } // namespace
@@ -530,66 +526,66 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 	                                                   : currentSong->changeOutputType(old, type);
 	if (instrument != nullptr) {
 		// The held clip has the new instrument now: its type blinks, and the knobs go on it.
-		shell_host::blink_output_type(instrument->type, instrument->getActiveClip());
-		deluge::gui::shell_host::focus_knobs_on(instrument->getActiveClip());
+		const uint32_t held = id_of(instrument->getActiveClip());
+		outcome::raise(OutcomeKind::OutputTypeBlink,
+		               base::notify::BlinkOutcome{static_cast<uint8_t>(instrument->type), held});
+		outcome::follow_up(FollowUp::KnobsOnClip, held);
 	}
 	redraw_landed();
 }
 
-void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired) {
-	const project::Channel before = shell_host::channel_of(*old);
+void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired, const ::Clip* held) {
+	const project::Channel before = deluge::model::output_swaps::channel_of(*old);
 	Output* const output = acquired != nullptr
 	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
 	                           : currentSong->navigateThroughPresetsForInstrument(old, offset);
 	// A MIDI or CV track that moved channel blinks its type, and the screen names its new channel.
-	if (acquired == nullptr && output == old && shell_host::channel_of(*old) != before) {
-		shell_host::blink_output_type(old->type, sessionClipForLayout());
+	if (acquired == nullptr && output == old && deluge::model::output_swaps::channel_of(*old) != before) {
+		outcome::raise(OutcomeKind::OutputTypeBlink,
+		               base::notify::BlinkOutcome{static_cast<uint8_t>(old->type), id_of(held)});
 		redraw_landed();
 	}
 	if (output != old) {
-		deluge::gui::shell_host::focus_knobs_on(output->getActiveClip());
+		outcome::follow_up(FollowUp::KnobsOnClip, id_of(output->getActiveClip()));
 		redraw_landed();
 	}
 }
 
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired) {
 	(void)grid_create_clip(section, nullptr, source, acquired);
-	(void)deluge::base::notify::notice_popup("COPIED", 0, false);
+	noted(Refusal::Copied);
 	redraw_landed();
 }
 
 void focus_clip(Clip* clip) {
 	if (clip != nullptr) {
 		currentSong->setCurrentClip(clip);
-		deluge::gui::shell_host::focus_knobs_on(clip);
+		outcome::follow_up(FollowUp::KnobsOnClip, clip->id());
 		return;
 	}
-	// The knobs leave the clip a press held: a stutter on it ends with the press (legacy's `clipPressEnded`).
-	if (isUIModeActive(UI_MODE_STUTTERING)) {
-		deluge::gui::shell_host::end_knobs_stutter();
-	}
-	deluge::gui::shell_host::focus_knobs_on(currentSong);
+	// The knobs leave the clip a press held: a stutter on it ends with the press.
+	outcome::follow_up(FollowUp::EndKnobsStutter);
+	outcome::follow_up(FollowUp::KnobsOnSong);
 }
 
 bool record_arrangement() {
-	Buttons::recordButtonPressUsedUp = true;
 	if (playbackHandler.playbackState != 0) {
 		return false;
 	}
 	Action* action = actionLogger.getNewAction(ActionType::ARRANGEMENT_RECORD, ActionAddition::NOT_ALLOWED);
-	deluge::ui::scenes::services::Follow& follow = gui::shared_arrangement_follow();
-	follow.playback_started(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]);
+	// Recorded from the arranger's scroll, which the arranger's follow measures from.
+	const int32_t start = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
+	outcome::follow_up(FollowUp::ArrangementRecordBegan, static_cast<uint32_t>(start));
 	// Cleared before playback is set up or the new instances are placed.
-	currentSong->clearArrangementBeyondPos(follow.start_scroll(), action);
-	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(follow.start_scroll());
-	    error != Error::NONE) {
-		deluge::base::notify::notice(error);
+	currentSong->clearArrangementBeyondPos(start, action);
+	if (const Error error = currentSong->placeFirstInstancesOfActiveClips(start); error != Error::NONE) {
+		outcome::failed(error, Where::SessionEdit);
 		return false;
 	}
 	playbackHandler.recording = RecordingMode::ARRANGEMENT;
 	playbackHandler.setupPlaybackUsingInternalClock();
-	arrangement.playbackStartedAtPos = follow.start_scroll(); // after playback is set up
-	indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+	arrangement.playbackStartedAtPos = start; // after playback is set up
+	outcome::raise(OutcomeKind::RecordArmChanged, base::notify::FlagOutcome{true});
 	return true;
 }
 
@@ -601,7 +597,7 @@ bool end_arrangement_record() {
 	// Before getArrangementRecordPos(), which detaches the cloned clip.
 	currentSong->resumeClipsClonedForArrangementRecording();
 	playbackHandler.recording = RecordingMode::OFF;
-	deluge::gui::shell_host::rewrite_view_leds();
+	outcome::follow_up(FollowUp::RewriteViewLeds);
 	playbackHandler.setLedStates();
 	return true;
 }
@@ -685,7 +681,7 @@ std::expected<Clip*, EditRefusal> grid_create_clip(uint32_t section, Output* tar
 	}
 	if (target_output != nullptr
 	    && (source->output->type == OutputType::AUDIO) != (target_output->type == OutputType::AUDIO)) {
-		return refuse_with_popup(EditRefusal::CantConvertType, l10n::String::STRING_FOR_CANT_CONVERT_TYPE);
+		return refuse(EditRefusal::CantConvertType);
 	}
 	// A copy that stays on its track is one undo step (grid_place_new_clip); one that moves to another track or makes
 	// one has no undo yet, so the history goes
@@ -781,7 +777,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 			if (instrument_clip->changeInstrument(stack, static_cast<Instrument*>(target_output), nullptr,
 			                                      InstrumentRemoval::NONE)
 			    != Error::NONE) {
-				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
+				noted(Refusal::SwitchingToTrackFailed);
 			}
 			if (target_output->type == OutputType::KIT) {
 				instrument_clip->yScroll = 0;
@@ -794,7 +790,7 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 				target_output = output;
 			}
 			else {
-				(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED, 0, false);
+				noted(Refusal::SwitchingToTrackFailed);
 			}
 		}
 		if (target_output != nullptr && target_output != source->output && target_output->type == OutputType::AUDIO) {
@@ -813,4 +809,4 @@ std::expected<Clip*, EditRefusal> grid_place_new_clip(Clip* clip, uint32_t secti
 	return clip;
 }
 
-} // namespace deluge::gui::session_model
+} // namespace deluge::model::session_model

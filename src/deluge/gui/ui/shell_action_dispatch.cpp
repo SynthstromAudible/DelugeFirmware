@@ -51,7 +51,7 @@
 #include "ui/widgets/core/style.h"
 #include "util/notify.h"
 
-#include "storage/load/song_actions.h"
+#include "gui/ui/shell_host/song_actions_port.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/menu/context.h"
 import std;

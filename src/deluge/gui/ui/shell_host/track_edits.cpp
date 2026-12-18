@@ -9,6 +9,7 @@
 #include "definitions.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_audition.h"
 #include "model/topology/topology_snapshot.h"
@@ -52,6 +53,10 @@
 #include "definitions.h"
 #include "project/clip_address.h"
 import std.compat;
+
+using deluge::model::output_swaps::change_output_type;
+
+using deluge::storage::load::presetAcquirer;
 
 namespace deluge::gui::shell_host {
 
@@ -165,7 +170,7 @@ public:
 		}
 		// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
 		if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-			deluge::gui::session_model::complete_change_output_type(type, instrument, nullptr);
+			deluge::model::session_model::complete_change_output_type(type, instrument, nullptr);
 			return {};
 		}
 		storage::PresetRequest request{
@@ -202,13 +207,14 @@ public:
 			return;
 		}
 		if (!grid_layout()) {
-			navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip), true);
+			deluge::model::output_swaps::navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip),
+			                                                       swap_context(), true);
 			return;
 		}
 		Output* old = clip->output;
 		// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 		if (old->type == OutputType::MIDI_OUT || old->type == OutputType::CV) {
-			deluge::gui::session_model::complete_navigate(offset, old, nullptr);
+			deluge::model::session_model::complete_navigate(offset, old, nullptr, sessionClipForLayout());
 			return;
 		}
 		storage::PresetRequest request{
@@ -376,9 +382,9 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 	end_track_audition(track);
 	// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		const project::Channel before = channel_of(*output);
+		const project::Channel before = deluge::model::output_swaps::channel_of(*output);
 		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset);
-		if (now == output && channel_of(*output) != before) {
+		if (now == output && deluge::model::output_swaps::channel_of(*output) != before) {
 			blink_output_type(output->type, nullptr);
 		}
 		track_replaced(now);

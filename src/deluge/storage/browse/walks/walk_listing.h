@@ -11,7 +11,7 @@ import std.compat;
 
 class Instrument;
 
-namespace deluge::gui::shell_host {
+namespace deluge::storage::browse {
 
 /// @brief What a preset walk landed on: what `InstrumentLoad` copies into its acquisition.
 struct WalkHit {
@@ -34,4 +34,4 @@ void drop_unavailable(deluge::ui::scenes::bind::FolderListing& listing, Availabi
 /// @return The hit for the entry at @p index of @p listing, which must be in range.
 [[nodiscard]] WalkHit hit_of(const deluge::ui::scenes::bind::FolderListing& listing, std::size_t index);
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::browse

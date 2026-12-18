@@ -638,3 +638,9 @@ files = ["src/**"]
 exclude = ["src/plugin/resources/host_seams.cpp"]
 pattern = '^(format|print|sstream|spanstream|strstream|syncstream|iostream|istream|ostream|fstream|iomanip|locale|regex)$'
 reason = "these headers reach libstdc++'s locale machinery (facets, float formatting), about 500 KB the image links into SRAM; write numbers with std::to_chars"
+
+[[rule]]
+name = "engines-no-ui"
+files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"]
+pattern = '^(gui/(?!l10n/)|hid/display/|hid/led/)'
+reason = "lane (c): the engines raise outcomes; the shell decides what they look like"

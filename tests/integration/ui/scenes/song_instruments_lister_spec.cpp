@@ -5,6 +5,7 @@
 ///        `tests/fixtures/card-preset-load.card`.
 
 #include "model/project_bridge/param_held.h"
+#include "storage/browse/walks/listing_ids.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
 
@@ -118,11 +119,11 @@ describe song_instruments_lister("a lister listing with the song's instruments",
 		const FolderListing l = listed(ListingSpec{.path = "SYNTHS", .song_instruments = SongInstruments::SYNTH});
 		const auto own = named(l, "SYNT000");
 		const auto asleep = named(l, "SYNT001");
-		expect(static_cast<const void*>(deluge::gui::shell_host::instrument_of(own[0].instrument)))
+		expect(static_cast<const void*>(deluge::storage::browse::instrument_of(own[0].instrument)))
 		    .to_equal(static_cast<const void*>(scope.song.instrument));
-		expect(static_cast<const void*>(deluge::gui::shell_host::instrument_of(asleep[0].instrument)))
+		expect(static_cast<const void*>(deluge::storage::browse::instrument_of(asleep[0].instrument)))
 		    .to_equal(static_cast<const void*>(static_cast<Instrument*>(scope.sleeper)));
-		expect(deluge::gui::shell_host::instrument_of(named(l, "SYNT002")[0].instrument)).to_be_null();
+		expect(deluge::storage::browse::instrument_of(named(l, "SYNT002")[0].instrument)).to_be_null();
 	});
 
 	it("lists the card's files alone when it is not asked for the song's instruments, or for another type's", _ {

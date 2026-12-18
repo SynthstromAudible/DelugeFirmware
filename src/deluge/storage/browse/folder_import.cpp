@@ -17,19 +17,19 @@
 
 #include "storage/browse/folder_import.h"
 #include "base/error.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h"
 #include "definitions.h"
 #include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
+#include "util/outcome.h"
 
 #include "libdeluge/clock.h" // deluge_clock_now
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/debug/log.h"
 #include "io/file.hpp"
 #include "memory/general_memory_allocator.h"
@@ -62,18 +62,27 @@
 #include "storage/browse/sample_claim.h"
 #include "storage/multi_range/multisample_range.h"
 #include "util/functions.h"
-#include "util/notify.h"
 
 import std.compat;
 
 import deluge.music.core;
+
+using deluge::model::SoundTarget;
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;
 
 namespace params = deluge::modulation::params;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
+
+using base::notify::Document;
+using base::notify::DocumentOutcome;
+using base::notify::FollowUp;
+using base::notify::GateOutcome;
+using base::notify::GateOwner;
+using base::notify::OutcomeKind;
+using base::notify::Where;
 
 FolderImport folderImport{};
 
@@ -97,14 +106,16 @@ void chooseRange(FolderImportRequest& request, int32_t index) {
 #define NOTE_CHECK_ERROR_MARGIN 0.75
 
 void closeGate() {
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = true, .owner = GateOwner::FolderImport});
 }
 
 void openGate() {
-	// Clear-song and song-load close the same mode: only the import's own is released.
-	if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = false, .owner = GateOwner::FolderImport});
+}
+
+/// @brief The import over, with @p error to show (none: nothing failed here).
+void importEnded(Error error = Error::NONE) {
+	outcome::raise(OutcomeKind::ImportEnded, DocumentOutcome{Document::Folder, static_cast<int16_t>(error)});
 }
 
 bool pitchGreaterOrEqual(Sample* a, Sample* b) {
@@ -192,7 +203,7 @@ void FolderImport::request(FolderImportRequest request) {
 	numSamples_ = 0;
 
 	AudioEngine::stopAnyPreviewing();
-	deluge::base::notify::notice_working("Working");
+	outcome::raise(OutcomeKind::ImportBegan, DocumentOutcome{Document::Folder, 0});
 	closeGate();
 	phase_ = Phase::List;
 	routine();
@@ -208,7 +219,7 @@ void FolderImport::cancel() {
 	pitchScan_.cancel(); // before the samples it reads are released
 	pitchWanted_ = false;
 	scratch_.setAudioFile(nullptr);
-	deluge::base::notify::notice_clear_working();
+	importEnded();
 	openGate();
 	releaseSamples();
 	phase_ = Phase::Idle;
@@ -327,9 +338,7 @@ bool FolderImport::step() {
 		openGate();
 		const bool success = kit ? finishKit() : finishMulti();
 		sortArea_ = nullptr; // freed by the finish, as the importers always have
-		if (!success) {
-			deluge::base::notify::notice_clear_working();
-		}
+		importEnded();
 		samples_.clear();
 		names_.clear();
 		phase_ = Phase::Idle;
@@ -720,7 +729,7 @@ bool FolderImport::finishMulti() {
 #endif
 				thisSample->removeReason("E393"); // Remove that temporary reason we added above
 			}
-			deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+			outcome::failed(Error::INSUFFICIENT_RAM, Where::Multisample);
 			deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);
 			return false;
 		}
@@ -860,8 +869,7 @@ skipOctaveCorrection:
 	numSamples = rangeIndex;
 
 	if (!numSamples) {
-		(void)deluge::base::notify::notice_popup(
-		    deluge::l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT, 0, false);
+		outcome::failed(Error::NONE, Where::Multisample);
 		deluge::edits::recordRanges(*request_.target.sound, request_.target.sourceIndex);
 		return false;
 	}
@@ -899,8 +907,6 @@ skipOctaveCorrection:
 	chooseRange(request_, numSamples >> 1);
 
 	getCurrentInstrument()->beenEdited();
-
-	deluge::base::notify::notice_clear_working();
 	return true;
 }
 
@@ -928,7 +934,7 @@ bool FolderImport::finishKit() {
 				range = drum->getOrCreateFirstRange(0);
 				if (!range) {
 getOut:
-					deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+					outcome::failed(Error::INSUFFICIENT_RAM, Where::Multisample);
 					return false;
 				}
 
@@ -1000,7 +1006,7 @@ getOut:
 
 			deluge::edits::recordRanges(*drum, 0);
 
-			deluge::gui::autoDetectSideChainSending(drum, 0, thisSample->filePath.c_str());
+			deluge::storage::browse::autoDetectSideChainSending(drum, 0, thisSample->filePath.c_str());
 
 			std::string newName;
 			newName = &thisSample->filePath.c_str()[prefixAndDirLength];
@@ -1050,8 +1056,7 @@ skipNameStuff:
 
 	getCurrentInstrument()->beenEdited();
 
-	uiNeedsRendering(&instrumentClipRootView());
-	deluge::base::notify::notice_clear_working();
+	outcome::follow_up(FollowUp::ClipRootRedraw);
 	return true;
 }
 
@@ -1079,12 +1084,11 @@ void FolderImport::abort(Error error) {
 	pitchWanted_ = false;
 	scratch_.setAudioFile(nullptr);
 	releaseSamples();
-	deluge::base::notify::notice(error);
-	end(false);
+	end(false, error);
 }
 
-void FolderImport::end(bool success) {
-	deluge::base::notify::notice_clear_working();
+void FolderImport::end(bool success, Error error) {
+	importEnded(error);
 	openGate();
 	phase_ = Phase::Idle;
 	if (request_.completion != nullptr) {
@@ -1129,4 +1133,4 @@ void FolderImport::drainListing(deluge::io::Directory& dir) {
 	}
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

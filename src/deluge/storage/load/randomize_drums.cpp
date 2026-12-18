@@ -17,20 +17,18 @@
 
 #include "storage/load/randomize_drums.h"
 #include "base/error.h"
-#include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "board_layout.hpp"
-#include "hid/button.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/types.h"
 #include "model/edits/setting_edit.h"
+#include "util/outcome.h"
+import std.compat;
 
 #include "libdeluge/clock.h" // deluge_clock_now
 #include "libdeluge/file_directory.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/note_edit_seam.h"
-#include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -46,21 +44,23 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "util/functions.h"
-#include "util/notify.h"
 
-import std.compat;
-
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 RandomizeDrums randomizeDrums{};
 
 namespace {
 
+using base::notify::GateOutcome;
+using base::notify::GateOwner;
+using base::notify::OutcomeKind;
+
+void closeGate() {
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = true, .owner = GateOwner::RandomizeDrums});
+}
+
 void releaseGate() {
-	// Clear-song and song-load close the same mode: only the walk's own is released.
-	if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = false, .owner = GateOwner::RandomizeDrums});
 }
 
 } // namespace
@@ -68,14 +68,14 @@ void releaseGate() {
 void RandomizeDrums::request(const RandomizeRequest& request) {
 	requestsReceived_++;
 	if (phase_ == Phase::Draining) {
-		// A cancelled walk still waiting on its scan released the gate, so this press closed it again: nothing would
-		// release it, so it is released here and the press is dropped.
-		releaseGate();
-		return;
+		return; // a cancelled walk is still waiting on its scan: the press is dropped, the gate left open
 	}
 	if (phase_ != Phase::Idle) {
 		return; // a running walk keeps the gate closed, so padAction() refuses the press before it gets here
 	}
+	// The gate, until the walk ends: a repeat gesture is refused by it, and edit, mute and audition pad presses by
+	// their allowed-mode lists.
+	closeGate();
 	current_ = request;
 	phase_ = Phase::Start;
 	routine();
@@ -322,12 +322,18 @@ bool RandomizeDrums::stepFinish() {
 	switch (rowsRandomized_) {
 	case 0:
 		break; // nothing eligible had files to land on: no popup
-	case 1:
-		(void)deluge::base::notify::notice_popup(lastName_.data(), 0, false);
+	case 1: {
+		base::notify::RandomizedOutcome one{.scope = base::notify::RandomScope::OneRow, .name = {}};
+		std::strncpy(one.name.data(), lastName_.data(), one.name.size() - 1);
+		outcome::raise(OutcomeKind::RowsRandomized, one);
 		break;
+	}
 	default:
-		(void)deluge::base::notify::notice_popup(
-		    current_.randomizeAll ? "Randomized active rows" : "Randomized selected rows", 0, false);
+		outcome::raise(OutcomeKind::RowsRandomized,
+		               base::notify::RandomizedOutcome{.scope = current_.randomizeAll
+		                                                            ? base::notify::RandomScope::ActiveRows
+		                                                            : base::notify::RandomScope::SelectedRows,
+		                                               .name = {}});
 		break;
 	}
 	end(Error::NONE);
@@ -336,7 +342,7 @@ bool RandomizeDrums::stepFinish() {
 
 void RandomizeDrums::end(Error error) {
 	if (error != Error::NONE) {
-		deluge::base::notify::notice(error);
+		outcome::failed(error, base::notify::Where::Randomize);
 	}
 	load_.cancel();
 	releaseGate();
@@ -372,54 +378,4 @@ bool drum_is_randomizable(Drum* drum) {
 	return holder != nullptr && !holder->filePath.empty();
 }
 
-RandomizeRequest randomize_request() {
-	InstrumentClip* clip = getCurrentInstrumentClip();
-	auto* kit = static_cast<Kit*>(clip->output);
-	return RandomizeRequest{
-	    .kit = kit,
-	    .instrumentClip = clip,
-	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
-	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
-	    .auditioned = ui::note_edit::auditioned_rows(),
-	    .selectedDrum = kit->selected_drum(),
-	};
-}
-
-ActionResult randomize_drum_samples() {
-	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
-		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
-	}
-
-	// The rows are chosen as the gesture is pressed: the walk spans ticks, and never reads the live state again
-	const RandomizeRequest request = randomize_request();
-	InstrumentClip& clip = *request.instrumentClip;
-
-	// Whether any row the walk would take could be randomized, without the card: none, and the press is an ordinary
-	// edit pad press
-	bool any = false;
-	if (request.randomizeAll) {
-		any = std::ranges::any_of(clip.noteRows, [](NoteRow& row) {
-			return !row.muted() && !row.hasNoNotes() && drum_is_randomizable(row.drum);
-		});
-	}
-	else if (request.auditioning) {
-		for (int32_t y = 0; y < kDisplayHeight && !any; y++) {
-			NoteRow* row = request.auditioned[y] ? clip.getNoteRowOnScreen(y, currentSong) : nullptr;
-			any = row != nullptr && drum_is_randomizable(row->drum);
-		}
-	}
-	else {
-		any = drum_is_randomizable(request.selectedDrum);
-	}
-	if (!any) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-
-	// The gate, until the walk ends: a repeat gesture is refused by this mode, and edit, mute and audition pad presses
-	// by their allowed-mode lists, which do not include it
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-	randomizeDrums.request(request);
-	return ActionResult::DEALT_WITH;
-}
-
-} // namespace deluge::gui
+} // namespace deluge::storage::load

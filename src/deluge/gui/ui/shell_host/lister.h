@@ -22,7 +22,4 @@ namespace deluge::gui::shell_host {
 /// @brief The host's Lister: a folder listed whole through the directory channel, for the browser that is up.
 [[nodiscard]] deluge::ui::scenes::bind::Lister& lister();
 
-/// @return The song instrument a listing entry names (`bind::ListingEntry::instrument`), or null for 0.
-[[nodiscard]] Instrument* instrument_of(uint64_t id);
-
 } // namespace deluge::gui::shell_host

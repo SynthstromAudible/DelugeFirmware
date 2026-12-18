@@ -8,6 +8,7 @@
 /// saved object its new name once the document is on the card, and the bytes the read-back checks the document ends
 /// with.
 
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "model/preset_rebase.h" // save::WrittenValues
 #include "storage/save_dispatch.h"
@@ -19,7 +20,7 @@ class Instrument;
 class ParamManagerForTimeline;
 class SoundDrum;
 
-namespace deluge::gui::save {
+namespace deluge::storage::save {
 
 /// @brief Which document a staged save writes.
 enum class DocumentKind : uint8_t {
@@ -42,6 +43,20 @@ struct DocumentJob {
 	std::optional<deluge::save::WrittenValues> written;
 };
 
+/// @return The kind of document a job of @p kind saves, as its outcomes name it.
+[[nodiscard]] constexpr deluge::base::notify::Document document_of(DocumentKind kind) {
+	switch (kind) {
+	case DocumentKind::Pattern:
+		return deluge::base::notify::Document::Pattern;
+	case DocumentKind::MidiDevice:
+		return deluge::base::notify::Document::MidiDevice;
+	case DocumentKind::InstrumentPreset:
+	case DocumentKind::KitRow:
+		return deluge::base::notify::Document::Instrument;
+	}
+	return deluge::base::notify::Document::Instrument;
+}
+
 /// @brief Build @p job's document in the shared serialiser, which is in memory mode with the prolog written.
 /// @return False when there is nothing to write.
 [[nodiscard]] bool serialize(DocumentJob& job);
@@ -56,4 +71,4 @@ void after_write(const DocumentJob& job, const deluge::storage::SaveRequest& req
 /// @return The bytes @p job's document must end with, or null for no read-back.
 [[nodiscard]] const char* verify_tail(const DocumentJob& job);
 
-} // namespace deluge::gui::save
+} // namespace deluge::storage::save

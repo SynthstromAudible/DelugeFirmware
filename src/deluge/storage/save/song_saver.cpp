@@ -15,10 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "storage/save/song_saver.h"
+#include "base/error.h"
+#include "base/notify/outcome.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
-#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
@@ -28,8 +29,12 @@
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "project/metadata.h"
+#include "project/song.h"
 #include "runtime/app_loop.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_file_vector.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"
@@ -41,16 +46,19 @@
 #include "storage/save/save_job.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
-#include "storage/wave_table/wave_table.h"
 #include "util/boot.h"
 #include "util/functions.h"
-#include "util/notify.h"
+#include "util/outcome.h"
 #include "util/string.h"
-import std.compat;
 #include <strings.h>
+import std.compat;
 
 using namespace deluge;
+using deluge::base::notify::Document;
+using deluge::base::notify::OutcomeKind;
 using namespace gui;
+
+namespace deluge::storage::save {
 
 PLACE_SDRAM_DATA SongSaver songSaver{};
 
@@ -62,13 +70,13 @@ constexpr int32_t kMaxTempNameAttempts = 10000;
 void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener listener) {
 	listener_ = listener;
 	lastError_ = Error::NONE;
-	deluge::base::notify::notice_working("Saving");
+	deluge::outcome::raise(OutcomeKind::SaveBegan, deluge::outcome::document(Document::Song));
 
 	if (auto seam = deluge::gui::load::seams::song_browser_calls().save_song) {
 		existsRequest_ = request;
 		switch (seam(request.filePath, request.mayOverwrite, request.collectingSamples)) {
 		case deluge::gui::load::seams::SongSaveAnswer::Saved:
-			deluge::base::notify::notice_clear_working();
+			deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song));
 			endSave(SongSaveEvent::Writing);
 			endSave(SongSaveEvent::Saved);
 			break;
@@ -76,8 +84,8 @@ void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener 
 			resolveExists(std::expected<bool, deluge::io::Status>(true));
 			break;
 		case deluge::gui::load::seams::SongSaveAnswer::Failed:
-			deluge::base::notify::notice_clear_working();
-			deluge::base::notify::notice(Error::WRITE_FAIL);
+			deluge::outcome::raise(OutcomeKind::SaveEnded,
+			                       deluge::outcome::document(Document::Song, Error::WRITE_FAIL));
 			lastError_ = Error::WRITE_FAIL;
 			endSave(SongSaveEvent::Refused);
 			break;
@@ -92,7 +100,7 @@ void SongSaver::beginSave(const deluge::storage::SaveRequest& request, Listener 
 	existsRequest_ = request;
 	collectStallBound_.reset();
 	collectPhase_ = CollectPhase::EXISTS;
-	deluge::runtime::appLoop.request(deluge::gui::save::saveJob);
+	deluge::runtime::appLoop.request(deluge::storage::save::saveJob);
 }
 
 void SongSaver::endSave(SongSaveEvent event) {
@@ -294,8 +302,7 @@ void SongSaver::runExistsPhase() {
 
 void SongSaver::abandonExists() {
 	collectPhase_ = CollectPhase::NONE;
-	deluge::base::notify::notice_clear_working();
-	deluge::base::notify::notice(Error::SD_CARD);
+	deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song, Error::SD_CARD));
 	lastError_ = Error::SD_CARD;
 	endSave(SongSaveEvent::Refused);
 }
@@ -310,13 +317,14 @@ void SongSaver::resolveExists(const std::expected<bool, deluge::io::Status>& pre
 		// The card did not answer. Writing here would overwrite a file whose absence was never
 		// confirmed -- see existence_policy.h. Write nothing.
 		collectPhase_ = CollectPhase::NONE;
-		deluge::base::notify::notice_clear_working();
-		deluge::base::notify::notice(Error::SD_CARD);
+		deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song, Error::SD_CARD));
 		lastError_ = Error::SD_CARD;
 		endSave(SongSaveEvent::Refused);
 		return;
 	case deluge::storage::SaveAction::Occupied:
 		collectPhase_ = CollectPhase::NONE;
+		// "Saving" comes down while the browser asks whether to replace the song.
+		deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song));
 		endSave(SongSaveEvent::Exists);
 		return;
 	case deluge::storage::SaveAction::Write:
@@ -339,8 +347,7 @@ void SongSaver::resolveExists(const std::expected<bool, deluge::io::Status>& pre
 	}
 	if (error != Error::NONE) {
 		collectPhase_ = CollectPhase::NONE;
-		deluge::base::notify::notice_clear_working();
-		deluge::base::notify::notice(error);
+		deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song, error));
 		lastError_ = error;
 		endSave(SongSaveEvent::Refused);
 		return;
@@ -391,7 +398,7 @@ bool SongSaver::deferCollection() {
 	if (collectStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	deluge::gui::save::waitUntil(collectStallBound_.deadlineUs());
+	deluge::storage::save::waitUntil(collectStallBound_.deadlineUs());
 	return true;
 }
 
@@ -401,8 +408,7 @@ void SongSaver::abandonCollection() {
 	// transfers.
 	collectPhase_ = CollectPhase::NONE;
 	transfers_.clear();
-	deluge::base::notify::notice_clear_working();
-	deluge::base::notify::notice(Error::UNSPECIFIED);
+	deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song, Error::UNSPECIFIED));
 	lastError_ = Error::UNSPECIFIED;
 	endSave(SongSaveEvent::Failed);
 }
@@ -613,7 +619,7 @@ bool SongSaver::deferDocument() {
 	if (docStallBound_.tick(deluge_file_bytes_progress())) {
 		return false;
 	}
-	deluge::gui::save::waitUntil(docStallBound_.deadlineUs());
+	deluge::storage::save::waitUntil(docStallBound_.deadlineUs());
 	return true;
 }
 
@@ -623,8 +629,7 @@ void SongSaver::abandonDocument(Error error) {
 	// there. That ordering is the whole reason the temp dance survives this conversion.
 	releaseSongWriter();
 	docPhase_ = DocPhase::NONE;
-	deluge::base::notify::notice_clear_working();
-	deluge::base::notify::notice(error);
+	deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song, error));
 	lastError_ = error;
 	endSave(SongSaveEvent::Failed);
 }
@@ -762,7 +767,7 @@ void SongSaver::runWritePhase() {
 		docWriteIssued_ = true;
 		docStallBound_.reset();
 		// Only its answer ends this wait, re-checked in case its wake is lost: see the PENDING branch below.
-		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::storage::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 
@@ -774,7 +779,7 @@ void SongSaver::runWritePhase() {
 		// Waited out however long the card takes, and not counted against the stall bound: the write is copying
 		// from the staged document and cannot be cancelled, so giving up would only release the serialiser under it.
 		// Its answer brings the job back, re-checked in case that wake is lost.
-		deluge::gui::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
+		deluge::storage::save::waitUntil(deluge::runtime::nowUs() + deluge::storage::bytes::kWriteFromRecheckUs);
 		return;
 	}
 	if (collected == DELUGE_CHANNEL_UNKNOWN) {
@@ -785,7 +790,7 @@ void SongSaver::runWritePhase() {
 			abandonDocument(Error::WRITE_FAIL);
 			return;
 		}
-		deluge::runtime::appLoop.request(deluge::gui::save::saveJob);
+		deluge::runtime::appLoop.request(deluge::storage::save::saveJob);
 		return;
 	}
 	docWriteIssued_ = false;
@@ -918,7 +923,7 @@ void SongSaver::runDocFinishPhase() {
 	// file has already been written, so the file's presence proves nothing on its own.
 	++documentSavesCompleted_;
 
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::raise(OutcomeKind::SaveEnded, deluge::outcome::document(Document::Song));
 
 	// `anyErrorMovingTempFiles_` is not surfaced as a popup: nothing displays it, as on `main`.
 	// The name and folder the save was STARTED with, not whatever the browser holds now: the save spans
@@ -1073,3 +1078,5 @@ bool SongSaver::finishSaveAfterCollection() {
 	docStallBound_.reset();
 	return true;
 }
+
+} // namespace deluge::storage::save

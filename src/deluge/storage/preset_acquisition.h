@@ -52,11 +52,11 @@ enum class PresetConsumer : uint8_t {
 	                        ///< `targetSection`; the scene takes it when it lands.
 	SessionNewTrackClone,   ///< SessionView::gridClonePad() copying a clip into an EMPTY track column,
 	                        ///< which has to acquire an instrument for the new track.
-	ViewNavigateClipPreset, ///< shell_host::navigate_presets_for_clip(): a clip's preset navigation
+	ViewNavigateClipPreset, ///< deluge::model::output_swaps::navigate_presets_for_clip(): a clip's preset navigation
 	SessionRowsChangeType,  ///< The session's rows layout's output-type gesture -- distinct from
 	                        ///< SessionChangeType, the grid layout's; the two reach the directory through
 	                        ///< different functions with different tails.
-	ViewChangeTypeMinder,   ///< shell_host::change_output_type() reached via
+	ViewChangeTypeMinder,   ///< deluge::model::output_swaps::change_output_type() reached via
 	                        ///< InstrumentClipMinder::changeOutputType(), with no clip screen tail. Runs
 	                        ///< InstrumentClipMinder's LEDs only.
 	MinderNewInstrument,    ///< InstrumentClipMinder::buttonAction()'s own SYNTH branch (FM/shift),
@@ -76,8 +76,8 @@ enum class PresetConsumer : uint8_t {
 	                        ///< preset, asked for by InstrumentLoad::routine() when it sees
 	                        ///< Song::blankPresetPending. No gesture and no view -- the follow-up is the song's own
 	                        ///< completeBlankPreset().
-	KeyboardChangeType,     ///< shell_host::change_output_type(), from KeyboardScreen's own KIT/SYNTH buttons
-	                        ///< when NEITHER shift nor FM is held. Runs the clip screen's tail
+	KeyboardChangeType,     ///< deluge::model::output_swaps::change_output_type(), from KeyboardScreen's own KIT/SYNTH
+	                        ///< buttons when NEITHER shift nor FM is held. Runs the clip screen's tail
 	                        ///< (instrumentClipCompleteChangeOutputType), PLUS KeyboardScreen::selectLayout()
 	                        ///< -- the exact counterpart of KeyboardNewInstrument, and it exists for the
 	                        ///< same reason: keyboard_screen.cpp gated that layout refresh on

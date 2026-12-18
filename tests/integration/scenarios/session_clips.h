@@ -28,14 +28,14 @@ namespace scenario_session {
 /// @return The clip, or null when it could not be made.
 [[nodiscard]] inline Clip* new_instrument_clip(OutputType type, int32_t yDisplay,
                                                const deluge::storage::AcquireResult* acquired) {
-	const auto made = deluge::gui::session_model::create_instrument_clip(type, row_index(yDisplay), acquired);
+	const auto made = deluge::model::session_model::create_instrument_clip(type, row_index(yDisplay), acquired);
 	return made ? *made : nullptr;
 }
 
 /// @brief An audio clip on a new audio track at row @p yDisplay.
 /// @return The clip, or null when it could not be made.
 [[nodiscard]] inline Clip* new_audio_clip(int32_t yDisplay) {
-	const auto made = deluge::gui::session_model::create_audio_clip(row_index(yDisplay));
+	const auto made = deluge::model::session_model::create_audio_clip(row_index(yDisplay));
 	return made ? *made : nullptr;
 }
 
@@ -49,7 +49,7 @@ namespace scenario_session {
 /// @brief @p clip deleted from the session, as its delete gesture does.
 inline void remove_clip(Clip* clip) {
 	if (clip != nullptr) {
-		(void)deluge::gui::session_model::remove_clip(*clip, false);
+		(void)deluge::model::session_model::remove_clip(*clip, false);
 	}
 }
 
@@ -60,13 +60,13 @@ inline void clone_clip(uint8_t yDisplayFrom, uint8_t yDisplayTo) {
 	if (from < 0 || from >= static_cast<int32_t>(clips.size())) {
 		return;
 	}
-	(void)deluge::gui::session_model::clone_rows(*clips[from], row_index(yDisplayTo), yDisplayTo < yDisplayFrom);
+	(void)deluge::model::session_model::clone_rows(*clips[from], row_index(yDisplayTo), yDisplayTo < yDisplayFrom);
 }
 
 /// @brief @p clip, an instrument clip, made an audio clip, as Convert to Audio does.
 inline void convert_to_audio(Clip* clip) {
 	if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-		(void)deluge::gui::session_model::convert_to_audio(*clip);
+		(void)deluge::model::session_model::convert_to_audio(*clip);
 	}
 }
 

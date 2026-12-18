@@ -26,7 +26,7 @@
 #include "storage/audio/sample_load_walk.h"
 import std.compat;
 
-namespace deluge::gui {
+namespace deluge::model {
 
 Reversion reversion{};
 
@@ -137,4 +137,4 @@ void Reversion::releaseHeld() {
 	held_.filePath.clear();
 }
 
-} // namespace deluge::gui
+} // namespace deluge::model
