@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "allocation_count.h"
 #include "serialization/schema/plugin_node.h"
 
 #include "serialization/parse_json.h"
@@ -29,14 +30,18 @@
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <cppspec.hpp>
+
+using deluge::serialization::test::allocations;
 
 namespace {
 
@@ -93,6 +98,24 @@ Read read_node(const Value& node, std::string_view at = {}) {
 	return {.outcome = std::move(outcome), .entries = entries, .notes = std::move(walk).take_report().notes};
 }
 
+/// The allocations reading @p node in stream makes, on a walk that has already been as deep as its entries' keys.
+std::size_t allocations_to_read(const Value& node) {
+	WalkContext walk;
+	walk.enter(kEntriesKey);
+	walk.enter("x");
+	walk.leave();
+	walk.leave();
+	ValueReader in{node};
+	Entries entries;
+	const std::size_t before = allocations();
+	const auto outcome = read_plugin_node(
+	    in, 2,
+	    [&](Reader& reader, int32_t tick_magnitude) { return read_entries(entries, reader, tick_magnitude, walk); },
+	    walk);
+	const std::size_t made = allocations() - before;
+	return outcome.has_value() ? made : std::numeric_limits<std::size_t>::max();
+}
+
 } // namespace
 
 // clang-format off
@@ -123,6 +146,16 @@ describe plugin_node("a plugin node in stream", ${
 		expect(read.entries).to_equal(Entries{.x = 4, .y = 5, .tick_magnitude = 3});
 	});
 
+	it("allocates nothing of its own to read a node in writing order", _ {
+		const Value empty = json("{}");
+		ValueReader frames{empty};
+		const std::size_t before = allocations();
+		frames.enter_record();
+		const std::size_t reader_frames = allocations() - before; // the reader's frame stack, made once
+		expect(allocations_to_read(json(R"({"version": 2, "tickMagnitude": 3, "entries": {"x": 4, "y": 5}})")))
+		    .to_equal(reader_frames);
+	});
+
 	it("keeps a node of another version whole, for the walk to note as such", _ {
 		const Value node = json(R"({"version": 1, "tickMagnitude": 0, "entries": {"x": 4}, "w": true})");
 		const Read read = read_node(node);
@@ -130,6 +163,16 @@ describe plugin_node("a plugin node in stream", ${
 		    PluginKept{.node = node, .why = LoadNote::Kind::PluginVersionDiffers}});
 		expect(read.entries).to_equal(Entries{});
 		expect(read.notes).to_equal(std::vector<LoadNote>{});
+	});
+
+	it("keeps a node of another version in the document's order of keys", _ {
+		for (const std::string_view text : {R"({"entries": {"x": 4}, "tickMagnitude": 0, "w": true, "version": 1})",
+		                                     R"({"tickMagnitude": 0, "version": 1, "entries": {"x": 4}})"}) {
+			const Value node = json(text);
+			expect(read_node(node).outcome)
+			    .to_equal(std::expected<PluginOutcome, LoadError>{
+			        PluginKept{.node = node, .why = LoadNote::Kind::PluginVersionDiffers}});
+		}
 	});
 
 	it("drops a key it does not know from a node it reads, noting it", _ {

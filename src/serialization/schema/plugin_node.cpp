@@ -62,37 +62,71 @@ std::expected<void, LoadError> read_entries(Reader& in, int32_t tick_magnitude, 
 	return {};
 }
 
-/// What a node's keys said, as they are read.
+/// What a node's keys said, as they are read. Its version and tick magnitude are held as numbers, with where they
+/// stood among the other keys; a Value is made only for a key read whole: one the node does not know, or entries
+/// not read in stream.
 struct NodeKeys {
 	std::optional<uint32_t> version;
 	std::optional<int32_t> tick_magnitude;
-	bool entries_read{false};      ///< read in stream: the node below holds no entries
-	bool bad{false};               ///< a version or tick magnitude that is not a whole number of its type
-	Value node{Value::make_map()}; ///< the keys read, but for entries read in stream: the node whole, should it be kept
-	std::vector<std::string> unknown; ///< keys the node does not know, to note once it is read
+	std::size_t version_at{0};        ///< how many keys read whole came before the version
+	std::size_t tick_magnitude_at{0}; ///< how many keys read whole came before the tick magnitude
+	bool tick_magnitude_first{false}; ///< the tick magnitude was read before the version
+	bool entries_read{false};         ///< read in stream: no entries are held
+	bool bad{false};                  ///< a version or tick magnitude that is not a whole number of its type
+	std::vector<std::pair<std::string, Value>> held; ///< the keys read whole, in order
+	std::vector<std::string> unknown;                ///< keys the node does not know, to note once it is read
+
+	/// The entries read whole, if they were.
+	[[nodiscard]] const Value* held_entries() const {
+		const auto found = std::ranges::find(held, kEntriesKey, &std::pair<std::string, Value>::first);
+		return found != held.end() ? &found->second : nullptr;
+	}
+
+	/// The node whole, its keys in the document's order.
+	[[nodiscard]] Value whole() && {
+		Value node = Value::make_map();
+		const auto version_here = [&](std::size_t at) {
+			if (version && version_at == at) {
+				node.set(std::string{kVersionKey}, Value::make_integer(*version));
+			}
+		};
+		const auto tick_magnitude_here = [&](std::size_t at) {
+			if (tick_magnitude && tick_magnitude_at == at) {
+				node.set(std::string{kTickMagnitudeKey}, Value::make_integer(*tick_magnitude));
+			}
+		};
+		for (std::size_t at = 0; at <= held.size(); ++at) {
+			if (tick_magnitude_first) {
+				tick_magnitude_here(at);
+				version_here(at);
+			}
+			else {
+				version_here(at);
+				tick_magnitude_here(at);
+			}
+			if (at < held.size()) {
+				node.set(std::move(held[at].first), std::move(held[at].second));
+			}
+		}
+		return node;
+	}
 };
 
-/// Read the whole number at @p key into @p into, and into @p keys' node.
-template <typename T>
-void read_whole(Reader& in, std::string_view key, std::optional<T>& into, NodeKeys& keys) {
-	into = whole<T>(in);
-	if (!into) {
-		keys.bad = true;
-		return;
-	}
-	keys.node.set(std::string{key}, Value::make_integer(*into));
-}
-
-/// Read the value at @p key into @p keys: its entries in stream once its version is @p version and its tick magnitude
-/// is read.
+/// Read the value at @p key into @p keys: its version and tick magnitude as numbers, its entries in stream once its
+/// version is @p version and its tick magnitude is read, any other key whole.
 std::expected<void, LoadError> read_key(std::string_view key, Reader& in, uint32_t version, EntriesReader entries,
                                         WalkContext& walk, NodeKeys& keys) {
 	if (key == kVersionKey) {
-		read_whole(in, key, keys.version, keys);
+		keys.version = whole<uint32_t>(in);
+		keys.version_at = keys.held.size();
+		keys.bad = keys.bad || !keys.version;
 		return {};
 	}
 	if (key == kTickMagnitudeKey) {
-		read_whole(in, key, keys.tick_magnitude, keys);
+		keys.tick_magnitude = whole<int32_t>(in);
+		keys.tick_magnitude_at = keys.held.size();
+		keys.tick_magnitude_first = !keys.version;
+		keys.bad = keys.bad || !keys.tick_magnitude;
 		return {};
 	}
 	if (key == kEntriesKey && keys.version == version && keys.tick_magnitude && in.peek() == Token::Record) {
@@ -102,7 +136,7 @@ std::expected<void, LoadError> read_key(std::string_view key, Reader& in, uint32
 	if (key != kEntriesKey) {
 		keys.unknown.emplace_back(key);
 	}
-	keys.node.set(std::string{key}, in.value());
+	keys.held.emplace_back(std::string{key}, in.value());
 	return {};
 }
 
@@ -122,13 +156,13 @@ std::expected<PluginOutcome, LoadError> read_plugin_node(Reader& in, uint32_t ve
 			return std::unexpected(std::move(read.error()));
 		}
 	}
-	const Value* held = keys.node.find(kEntriesKey);
+	const Value* held = keys.held_entries();
 	if (keys.bad || !keys.version || !keys.tick_magnitude
 	    || (!keys.entries_read && (held == nullptr || !held->is_map()))) {
 		return refused();
 	}
 	if (*keys.version != version) {
-		return PluginKept{.node = std::move(keys.node), .why = LoadNote::Kind::PluginVersionDiffers};
+		return PluginKept{.node = std::move(keys).whole(), .why = LoadNote::Kind::PluginVersionDiffers};
 	}
 	if (!keys.entries_read) {
 		ValueReader held_reader{*held};
