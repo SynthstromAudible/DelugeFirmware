@@ -21,7 +21,6 @@
 
 #include "control/midi_dispatch.h"
 #include "libdeluge/file_io.h"
-#include "midi/protocol/expression_config.h"
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
 
@@ -35,7 +34,6 @@
 #include "io/midi/midi_settings_app.h"
 #include "io/midi/midi_settings_files.h"
 #include "libdeluge/flash.h"
-#include "model/project_bridge/midi_command.h"
 #include "project/midi_settings_codec.h"
 #include "project/midi_settings_store.h"
 #include "serialization/parse_json.h"
@@ -64,6 +62,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 namespace settings = deluge::midi::settings;
 using deluge::ui::scenes::bind::LearnedBinding;

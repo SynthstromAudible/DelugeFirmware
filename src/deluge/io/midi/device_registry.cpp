@@ -18,12 +18,12 @@
 #include "io/midi/device_registry.h"
 
 #include "io/midi/midi_device_manager.h"
-#include "midi/device.h"
-#include "midi/device_id.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.device_id;
 
 namespace deluge::midi {
 namespace {

@@ -21,11 +21,12 @@
 /// @brief Received channel-voice MIDI for tests, as the app's input hands it to the dispatch: each builds the message
 ///        and calls PlaybackHandler::dispatchReceivedMidi, the one way received MIDI enters the app.
 
-#include "midi/device.h"
-#include "midi/message.h"
 #include "playback/playback_handler.h"
 
 #include <cstdint>
+
+import deluge.midi.device;
+import deluge.midi.wire;
 
 namespace deluge::test::received {
 

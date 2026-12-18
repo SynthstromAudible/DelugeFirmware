@@ -30,9 +30,9 @@
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
-#include "midi/device.h"
 #include "model/song/song.h"
 import std.compat;
+import deluge.midi.device;
 
 using deluge::hid::display::OLED;
 

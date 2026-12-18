@@ -254,6 +254,14 @@ class LibraryImports(unittest.TestCase):
             ["lib: src/lib.cppm:2: import app.gui;"],
         )
 
+    def test_an_implementation_unit_beside_a_library_s_directory_is_the_library_s(self):
+        # The module layout lets `lib`'s implementation unit sit at src/lib.cpp, beside its interface.
+        self.repo.plant("src/lib.cppm", "export module lib;\n")
+        self.assertEqual(
+            self.found("module lib;\nimport app.gui;\n", rel="src/lib.cpp"),
+            ["lib: src/lib.cpp:2: import app.gui;"],
+        )
+
     def test_a_module_file_beside_a_dependency_s_directory_is_the_dependency_s(self):
         self.repo.plant("src/dep.cppm", "export module dep;\n")
         self.assertEqual(self.found("import dep;\n"), [])
@@ -811,6 +819,10 @@ class TreeChecks(unittest.TestCase):
 
     def test_a_module_file_beside_a_listed_directory_passes(self):
         self.repo.plant("src/lib.cppm", "export module lib;\n")
+        self.assertEqual(self.found(), [])
+
+    def test_an_implementation_unit_beside_a_listed_directory_passes(self):
+        self.repo.plant("src/lib.cpp", "module lib;\n")
         self.assertEqual(self.found(), [])
 
     def test_a_module_file_beside_no_listed_directory_fails(self):

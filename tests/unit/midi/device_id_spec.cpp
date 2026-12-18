@@ -15,9 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/device_id.h"
-
 #include <cppspec.hpp>
+
+import deluge.midi.device_id;
 
 using namespace deluge::midi;
 

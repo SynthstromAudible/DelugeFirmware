@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/group_protocol.h"
-
+export module deluge.midi.device:connection;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.protocol;
+
+import :device;
+import :endpoint;
+
+export namespace deluge::midi {
 
 /// @brief One live link to an endpoint: DIN, the computer on one USB controller, or one plugged-in unit. It carries the
 /// endpoint's ports on its cables, each with the live protocol state of this link alone; two identical units share
@@ -54,19 +54,10 @@ public:
 	[[nodiscard]] constexpr const Endpoint* endpoint() const { return endpoint_; }
 
 	/// @brief Attaches @p endpoint with @p cables, from cable 0; those past kMaxCables are left out.
-	constexpr void attach(const Endpoint& endpoint, std::span<const Cable> cables) {
-		detach();
-		endpoint_ = &endpoint;
-		count_ = static_cast<uint8_t>(std::min<size_t>(cables.size(), kMaxCables));
-		std::copy_n(cables.begin(), count_, cables_.begin());
-	}
+	void attach(const Endpoint& endpoint, std::span<const Cable> cables);
 
 	/// @brief Detaches the endpoint and every cable.
-	constexpr void detach() {
-		endpoint_ = nullptr;
-		cables_ = {};
-		count_ = 0;
-	}
+	void detach();
 
 	/// @brief How many cables are attached.
 	[[nodiscard]] constexpr uint8_t cable_count() const { return count_; }

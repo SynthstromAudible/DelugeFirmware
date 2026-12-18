@@ -15,12 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/protocol/mpe_zones.h"
-
 #include <cstdint>
 #include <optional>
 
 #include <cppspec.hpp>
+
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

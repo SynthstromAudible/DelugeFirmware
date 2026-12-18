@@ -10,6 +10,7 @@ deluge_specs_driver(deluge_memory_specs TREES host
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_print.cpp
+  LIBRARIES deluge_midi
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

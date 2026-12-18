@@ -56,6 +56,37 @@ class Tools(unittest.TestCase):
         self.assertIn(str(self.pack / "llvm-ar"), str(caught.exception))
 
 
+class HostCompilers(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp_dir.name) / "llvm"
+
+    def tearDown(self):
+        self.tmp_dir.cleanup()
+
+    def test_clang_from_path_without_a_root(self):
+        self.assertEqual(
+            llvm_root.host_compilers({}), {"CC": "clang", "CXX": "clang++"}
+        )
+
+    def test_the_root_s_clang_with_one(self):
+        cc, cxx = stub(self.root / "bin", "clang"), stub(self.root / "bin", "clang++")
+        stub(self.root / "bin", "clang-scan-deps")
+        self.assertEqual(
+            llvm_root.host_compilers({"DELUGE_LLVM_ROOT": str(self.root)}),
+            {"CC": str(cc), "CXX": str(cxx)},
+        )
+
+    def test_a_root_without_clang_scan_deps_is_an_error(self):
+        stub(self.root / "bin", "clang"), stub(self.root / "bin", "clang++")
+        with self.assertRaises(SystemExit):
+            llvm_root.host_compilers({"DELUGE_LLVM_ROOT": str(self.root)})
+
+    def test_a_root_without_clang_is_an_error(self):
+        with self.assertRaises(SystemExit):
+            llvm_root.host_compilers({"DELUGE_LLVM_ROOT": str(self.root)})
+
+
 class TreeReuse(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()

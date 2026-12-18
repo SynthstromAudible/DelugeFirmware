@@ -24,16 +24,13 @@
 #include "project/midi_settings.h"
 #include "project/param_address.h"
 import std.compat;
+import deluge.midi.device;
 
 class AudioClip;
 class InstrumentClip;
 class Clip;
 class Kit;
 class Drum;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class Output;
 class ModelStack;
 class ModelStackWithThreeMainThings;

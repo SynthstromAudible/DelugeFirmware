@@ -7,7 +7,6 @@
 #include "base/int_limits.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/source_constants.h"
-#include "midi/device_id.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -18,6 +17,7 @@
 #include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::menu {
 

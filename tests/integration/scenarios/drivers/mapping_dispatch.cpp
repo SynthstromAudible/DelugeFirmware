@@ -73,11 +73,6 @@
 #include "libdeluge/midi_io.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
-#include "midi/endpoint.h"
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_writes.h"
@@ -134,6 +129,10 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using deluge::midi::Message;
 

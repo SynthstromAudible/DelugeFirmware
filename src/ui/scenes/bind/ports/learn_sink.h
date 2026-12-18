@@ -6,12 +6,12 @@
 
 #include "ui/scenes/bind/ports/midi_devices.h"
 
-#include "midi/device_id.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind {
 

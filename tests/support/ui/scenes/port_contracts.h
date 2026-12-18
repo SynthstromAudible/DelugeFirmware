@@ -6,7 +6,6 @@
 
 #include "base/divide.h"
 #include "instruments/classic/source_constants.h"
-#include "midi/device_id.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
@@ -58,6 +57,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::contract {
 

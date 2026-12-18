@@ -34,7 +34,6 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/midi_io.h"
-#include "midi/device_id.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param_kind.h"
@@ -145,6 +144,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.midi.device_id;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

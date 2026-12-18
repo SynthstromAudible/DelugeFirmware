@@ -8,7 +8,6 @@
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/bend_range_for.h"
@@ -37,6 +36,7 @@
 #include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.midi.protocol;
 
 namespace deluge::edits {
 

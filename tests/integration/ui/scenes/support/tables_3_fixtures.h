@@ -10,8 +10,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_settings_app.h"
-#include "midi/device_id.h"
-#include "midi/endpoint.h"
 #include "project/midi_settings_store.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -64,6 +62,9 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::spec::tables3 {
 

@@ -416,7 +416,7 @@ may_include = [
     "effects/",
     "host/chains/",
     "serialization/",
-    "midi/device_id.h",
+    "midi/device_id.cppm",
     "music/",
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",

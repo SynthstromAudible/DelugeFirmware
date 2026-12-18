@@ -18,11 +18,7 @@
 #pragma once
 
 import std.compat;
-
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 namespace Debug {
 

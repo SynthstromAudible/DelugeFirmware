@@ -30,18 +30,6 @@
 #include "libdeluge/midi_io.h"
 #include "libdeluge/timed_output.h"
 #include "mem_functions.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/message.h"
-#include "midi/protocol/clock.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-#include "midi/protocol/sysex_router.h"
-#include "midi/sysex_sender.h"
-#include "midi/ump.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "playback/mode/playback_mode.h"
@@ -53,6 +41,9 @@
 #include "util/output_trace.h"
 #include "util/sound_menu_open.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using deluge::midi::Kind;
 using deluge::midi::Message;

@@ -5,14 +5,14 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
 
-#include "midi/device_id.h"
-
 #include "fakes.h"
 
 #include <cstddef>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using deluge::ui::scenes::bind::test::FakeHost;
 using deluge::ui::scenes::menu::MenuContext;

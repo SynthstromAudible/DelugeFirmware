@@ -32,12 +32,6 @@
 #include "libdeluge/timed_output.h" // deluge_midi_write_room
 #include "mem_functions.h"
 #include "memory/heaps.h"
-#include "midi/connection.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
 #include "project/midi_device_ref.h"
 #include "storage/storage_manager.h"
 #include "util/containers.h"
@@ -45,6 +39,8 @@
 #include "util/misc.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 #include <strings.h>
 
 #pragma GCC diagnostic push

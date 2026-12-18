@@ -17,13 +17,13 @@
 ///       mapping and for what stayed behind.
 
 #include "instruments/classic/sound_state.h"
-#include "midi/device_id.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/view_state.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::project {
 class Song;

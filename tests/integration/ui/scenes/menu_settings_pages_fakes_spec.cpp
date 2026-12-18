@@ -10,7 +10,6 @@
 #include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "midi/device_id.h"
 #include "project/device_settings.h"
 #include "project/features.h"
 #include "project/instrument_slot.h"
@@ -56,6 +55,7 @@
 #include "ui/widgets/oled/values.h"
 
 import deluge.music.core;
+import deluge.midi.device_id;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

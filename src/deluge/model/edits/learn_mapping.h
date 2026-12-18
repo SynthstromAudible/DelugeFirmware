@@ -12,12 +12,10 @@
 #include "project/param_address.h"
 
 import std.compat;
+import deluge.midi.device;
 
 class Clip;
 class LearnedMIDI;
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 class Song;
 
 namespace deluge::edits {

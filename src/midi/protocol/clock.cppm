@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-
+export module deluge.midi.protocol:clock;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+export namespace deluge::midi {
 
 enum class ClockEventKind : uint8_t { Tick, Start, Continue, Stop, SongPosition };
 

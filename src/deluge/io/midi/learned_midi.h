@@ -19,17 +19,14 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device_manager.h"
-#include "midi/device.h"
 #include "storage/storage_manager.h"
 import std.compat;
+import deluge.midi.device;
 
 #define MIDI_MESSAGE_NONE 0
 #define MIDI_MESSAGE_NOTE 1
 #define MIDI_MESSAGE_CC 2
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 namespace deluge::serialization {
 class Value;
 }

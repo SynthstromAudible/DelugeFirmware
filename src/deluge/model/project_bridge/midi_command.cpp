@@ -20,12 +20,12 @@
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "midi/device.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "storage/storage_manager.h"
 
 import std.compat;
+import deluge.midi.device;
 #include <strings.h>
 
 namespace deluge::bridge {

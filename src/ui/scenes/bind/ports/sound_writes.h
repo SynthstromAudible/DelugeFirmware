@@ -6,12 +6,12 @@
 
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
-#include "midi/device_id.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "ui/scenes/bind/target.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind {
 

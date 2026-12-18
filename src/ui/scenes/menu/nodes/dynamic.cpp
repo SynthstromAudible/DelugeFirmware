@@ -34,10 +34,10 @@
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 
-#include "midi/device_id.h"
 #include "project/device_settings.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::menu::nodes {
 

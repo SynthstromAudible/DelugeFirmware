@@ -25,10 +25,6 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
-#include "midi/device.h"
-#include "midi/device_id.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
@@ -51,7 +47,6 @@
 #include "support/current_song.h"
 
 #include "definitions_cxx.hpp"
-#include "midi/device_id.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include <cstdint>
 #include <optional>
@@ -59,6 +54,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.protocol;
 using namespace CppSpec;
 using deluge::midi::Message;
 

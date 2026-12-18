@@ -30,10 +30,7 @@
 #include "ui/controls/follow.h"
 
 import std.compat;
-
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 /// @brief The resolved bindings and the lookups dispatch makes.
 class MidiBindings {

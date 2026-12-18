@@ -33,6 +33,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
+import deluge.midi.device;
 
 class Song;
 class ModelStackWithParamCollection;
@@ -40,9 +41,6 @@ class ModelStackWithThreeMainThings;
 class Sound;
 class ParamManager;
 class LearnedMIDI;
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 
 struct CableGroup {
 	uint8_t first;

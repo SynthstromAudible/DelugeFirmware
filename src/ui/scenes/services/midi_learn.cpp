@@ -16,7 +16,6 @@
  */
 
 #include "ui/scenes/services/midi_learn.h"
-#include "midi/device_id.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
@@ -35,6 +34,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::services {
 

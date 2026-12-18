@@ -48,11 +48,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
-#include "midi/device_id.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/edits/edit.h"
 #include "model/model_stack.h"
 #include "modulation/params/param.h"
@@ -137,7 +132,6 @@
 #include <variant>
 #include <vector>
 
-#include "midi/device_id.h"
 #include "model/edits/edit.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
@@ -165,6 +159,10 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.protocol;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

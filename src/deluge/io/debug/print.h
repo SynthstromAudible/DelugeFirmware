@@ -18,10 +18,7 @@
 #pragma once
 
 import std.compat;
-
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 namespace Debug {
 const uint32_t sec = 400000000;
