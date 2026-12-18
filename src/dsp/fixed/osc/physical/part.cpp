@@ -30,9 +30,11 @@ namespace deluge::dsp::fixed::physical {
 namespace physical_part_internal {
 
 /// A resonator with nothing coming in has died away once its level (ResonatorState::level) is 90 dB below how loud it
-/// was struck, or below −110 dBFS
+/// was struck, or below the output's last bit (Q31), where it can only come out as 0. Not a floor any higher: the
+/// level here isn't the level heard (an exciter's gain is its osc's volume, scaled down by the filters' gain and the
+/// velocity, and brought back up after), so a quietly struck note cut at a fixed −110 dBFS here was cut off audibly
 constexpr float kQuietBelowStruck = 3.16e-5f;
-constexpr float kQuietFloor = 3.16e-6f;
+constexpr float kQuietFloor = 0x1p-31f;
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 static testing::CoefficientCacheStats cache_stats{};
 #endif
@@ -56,9 +58,24 @@ constexpr std::array<float, kMaxBlock / 4 + 1> kDecayByFourSamples = [] {
 	return kDecayByFourSamples[static_cast<size_t>(samples) / 4] * kDecayRemainder[samples % 4];
 }
 
-/// A resonator's level moved on by @p samples whose loudest sample was @p loudest, and whether it's now quiet
-[[gnu::always_inline]] inline void measure(ResonatorState& resonator, float loudest, bool excited, int32_t samples) {
-	resonator.level = std::max(loudest, resonator.level * decay_for_samples(samples));
+/// How far a string's held level falls across one of its periods: 1 − this for each period's worth of samples, about
+/// 2.6 dB a period
+constexpr float kHoldDropPerPeriod = 0.3f;
+
+/// A resonator's level moved on by @p samples whose loudest sample was @p loudest, and whether it's now quiet. A
+/// string's (@p period, its loop in samples, 0 for the modes) is held across its period too: a low string's ring is a
+/// pulse going by once a period, so blocks between pulses are far quieter than it is, and the plain hold would have
+/// fallen some 19 dB by the next at 41 Hz
+[[gnu::always_inline]] inline void measure(ResonatorState& resonator, float loudest, bool excited, int32_t samples,
+                                           float period = 0.f) {
+	float hold = decay_for_samples(samples);
+	if (period > 0.f) {
+		const float per_period = 1.f
+		                         - (kHoldDropPerPeriod * static_cast<float>(samples)
+		                            * neon::reciprocal<2>(Argon<float>{period}).GetLane<0>());
+		hold = std::max(hold, per_period);
+	}
+	resonator.level = std::max(loudest, resonator.level * hold);
 	if (excited) {
 		resonator.struck = std::max(resonator.struck, resonator.level);
 	}
@@ -157,7 +174,7 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 }
 
 [[gnu::always_inline]] inline StringCoeffs cached_string_coeffs(SourceState& source, float period, float damping,
-                                                                float tone) {
+                                                                float tone, float stiffness) {
 	CoefficientCache& cache = source.coefficients;
 	const float effectivePeriod = legal_string_period(period);
 	const float effectiveDamping = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f}).GetLane<0>();
@@ -167,16 +184,20 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 		cache.kind = CoefficientCache::Kind::STRING;
 	}
 	CoefficientCache::String& saved = cache.payload.string;
-	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != effectiveTone) {
-		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, effectiveTone);
+	if (saved.period_input != effectivePeriod || saved.damping != effectiveDamping || saved.tone != effectiveTone
+	    || saved.stiffness != stiffness) {
+		const StringCoeffs computed = string_coeffs(effectivePeriod, effectiveDamping, effectiveTone, stiffness);
 		for (size_t i = 0; i < 4; i++) {
 			saved.taps[i] = computed.taps[i];
 		}
 		saved.period = computed.period;
 		saved.period_samples = computed.period_samples;
+		saved.loop_samples = computed.loop_samples;
+		saved.allpass = computed.allpass;
 		saved.period_input = effectivePeriod;
 		saved.damping = effectiveDamping;
 		saved.tone = effectiveTone;
+		saved.stiffness = stiffness;
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 		++cache_stats.stringRecomputes;
 #endif
@@ -190,6 +211,8 @@ ExciterCoeffs exciter_coeffs(Exciter type, const SourceParams& params, uint32_t 
 	    .taps = {saved.taps[0], saved.taps[1], saved.taps[2], saved.taps[3]},
 	    .period = saved.period,
 	    .period_samples = saved.period_samples,
+	    .loop_samples = saved.loop_samples,
+	    .allpass = saved.allpass,
 	};
 }
 
@@ -419,16 +442,19 @@ struct StringRun {
 	int32_t length;    ///< Samples
 };
 
-/// string_coeffs_on(), once: a glide's runs need it only now and then, at most a few times a block
-[[gnu::noinline]] StringCoeffs glide_coeffs(float period, uint32_t whole, float damping, float tone) {
-	return string_coeffs_on(period, whole, damping, tone);
+/// string_coeffs_on(), once: a glide's runs need it only now and then, at most a few times a block. The loop's
+/// @p allpass delays the fundamental by @p extra (it hardly changes over a glide), on top of the taps' @p period
+[[gnu::noinline]] StringCoeffs glide_coeffs(float period, uint32_t whole, float damping, float tone, float extra,
+                                            float allpass) {
+	return string_coeffs_on(period, whole, damping, tone, period + extra, allpass);
 }
 
 /// How a string's taps glide over a block of @p n samples, from where they were (@p before, the coefficient cache's)
 /// to @p to (worked out for @p damping and @p tone, effective as the cache keeps them), the period moving in a
 /// straight line. Every time it passes a whole number of samples a run starts, the taps moved onto the next whole
 /// (string_coeffs_on(): at a whole period, the same filter both ways); a run starts on a whole eight, as the
-/// eight-wide loop goes. Damping and tone move during the first run. Returns how many runs: 0 to play the block on
+/// eight-wide loop goes. Damping and tone move during the first run. Every run plays through @p to's allpass, its
+/// taps moved in as far as @p to's are. Returns how many runs: 0 to play the block on
 /// @p to throughout, if nothing's changed, the period was past @p clear (its taps would reach what the comb's
 /// kept), or it passes more than kMaxGlideWholes wholes or more than the block has room for runs of eight
 uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& to, float damping, float tone,
@@ -477,19 +503,23 @@ uint32_t plan_glide(const CoefficientCache::String& before, const StringCoeffs& 
 	    .taps = {before.taps[0], before.taps[1], before.taps[2], before.taps[3]},
 	    .period = before.period,
 	    .period_samples = before.period_samples,
+	    .loop_samples = before.loop_samples,
+	    .allpass = to.allpass,
 	};
+	const float extra = to.loop_samples - to.period_samples;
 	for (uint32_t j = 0; j <= wholes; j++) {
 		const float a = points[j];
 		const float b = points[j + 1];
 		const auto whole = static_cast<uint32_t>(std::min(a, b));
 		StringRun& run = runs[j];
 		if (j == 0) {
-			run.from = whole == was.period ? was : glide_coeffs(a, whole, before.damping, before.tone);
+			run.from =
+			    whole == was.period ? was : glide_coeffs(a, whole, before.damping, before.tone, extra, to.allpass);
 		}
 		else {
-			run.from = glide_coeffs(a, whole, damping, tone);
+			run.from = glide_coeffs(a, whole, damping, tone, extra, to.allpass);
 		}
-		run.to = j == wholes && whole == to.period ? to : glide_coeffs(b, whole, damping, tone);
+		run.to = j == wholes && whole == to.period ? to : glide_coeffs(b, whole, damping, tone, extra, to.allpass);
 		run.start = starts[j];
 		run.length = starts[j + 1] - starts[j];
 	}
@@ -554,7 +584,13 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		if (cached) {
 			before = state.coefficients.payload.string;
 		}
-		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, params.shape);
+		// Darker as it's damped: its tone falls in a straight line across the damping's menu (a square law, so the
+		// damping's square root), and its shape's its stiffness
+		const float tone =
+		    1.f - std::sqrt(Argon<float>{params.colour}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>());
+		const float stiffness =
+		    kMaxStringStiffness * Argon<float>{params.shape}.Max(Argon<float>{0.f}).Min(Argon<float>{1.f}).GetLane<0>();
+		const StringCoeffs coeffs = cached_string_coeffs(state, period, params.colour, tone, stiffness);
 		std::array<StringRun, kMaxGlideWholes + 1> runs;
 		const CoefficientCache::String& now = state.coefficients.payload.string;
 		const uint32_t glides = cached ? plan_glide(before, coeffs, now.damping, now.tone, n, clear, runs) : 0;
@@ -573,33 +609,44 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			reach = std::max(reach, runs[r].to.period + 3);
 		}
 		clear_unwritten(setup.line, resonator, reach);
-		float loudest = 0.f;
-		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
+		// Its peak says when it's quiet; its swing pulls it sharp (string_stretch())
+		StringLevel loudest{.swing = 0.f, .peak = 0.f};
+		const auto play = [&]<bool kInput, bool kAdd, bool kStiff>() {
 			if (glides == 0) {
-				loudest =
-				    coeffs.period >= kMinWideStringPeriod
-				        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
-				        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator,
-				                                             !combed);
+				loudest = coeffs.period >= kMinWideStringPeriod
+				              ? render_string<kInput, kAdd, true, false, kStiff>(out, n, excitation, coeffs, setup.line,
+				                                                                 resonator, !combed)
+				              : render_string<kInput, kAdd, false, false, kStiff>(out, n, excitation, coeffs,
+				                                                                  setup.line, resonator, !combed);
 				return;
 			}
 			for (uint32_t r = 0; r < glides; r++) {
 				const StringRun& run = runs[r];
 				int32_t* o = out + run.start;
 				const float* x = excitation + run.start;
-				const float swing = run.to.period >= kMinWideStringPeriod
-				                        ? render_string<kInput, kAdd, true, true>(o, run.length, x, run.to, setup.line,
-				                                                                  resonator, !combed, &run.from)
-				                        : render_string<kInput, kAdd, false, true>(o, run.length, x, run.to, setup.line,
-				                                                                   resonator, !combed, &run.from);
-				loudest = std::max(loudest, swing);
+				const StringLevel level =
+				    run.to.period >= kMinWideStringPeriod
+				        ? render_string<kInput, kAdd, true, true, kStiff>(o, run.length, x, run.to, setup.line,
+				                                                          resonator, !combed, &run.from)
+				        : render_string<kInput, kAdd, false, true, kStiff>(o, run.length, x, run.to, setup.line,
+				                                                           resonator, !combed, &run.from);
+				loudest.swing = std::max(loudest.swing, level.swing);
+				loudest.peak = std::max(loudest.peak, level.peak);
+			}
+		};
+		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
+			if (coeffs.allpass != 0.f) {
+				play.template operator()<kInput, kAdd, true>();
+			}
+			else {
+				play.template operator()<kInput, kAdd, false>();
 			}
 		});
 		// Its samples, all clean, and everything else n further back
 		resonator.clean = std::min<uint32_t>(resonator.clean + static_cast<uint32_t>(n), kStringLength);
-		measure(resonator, loudest, input, n);
+		measure(resonator, loudest.peak, input, n, coeffs.loop_samples);
 		if (depth > 0.f) {
-			string_stretch(resonator, loudest, n, coeffs.period_samples, depth);
+			string_stretch(resonator, loudest.swing, n, coeffs.loop_samples, depth);
 		}
 		else {
 			resonator.stretch = 0.f;

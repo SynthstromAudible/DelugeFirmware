@@ -158,6 +158,9 @@ struct ResonatorState {
 	float period_peak;
 	float period_rising; ///< Its loudest so far over the period it's in
 	float period_left;   ///< Samples left of that period
+	/// A stiff string's allpass's state (string.h's render_string()): its last input less a times its last output; 0
+	/// while it has none
+	float allpass;
 };
 
 /// One source's last resonator coefficients. Raw floats keep the voice state independent of the DSP vector headers.
@@ -168,9 +171,12 @@ struct CoefficientCache {
 		float period_input;
 		float damping;
 		float tone;
+		float stiffness;
 		float taps[4];
 		uint32_t period;
 		float period_samples;
+		float loop_samples;
+		float allpass;
 	};
 
 	struct Modal {

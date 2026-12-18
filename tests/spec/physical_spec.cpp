@@ -242,6 +242,94 @@ double level_at(std::span<const double> x, double hz) {
 	return std::hypot(re, im) * 2. / static_cast<double>(x.size());
 }
 
+/// The frequency of @p x's strongest partial within @p below and @p above cents of @p hz, in Hz: the peak of its
+/// Hann-windowed DTFT, found on a grid of half bins, then by golden section between the grid points either side
+double partial_hz(std::span<const double> x, double hz, double below, double above) {
+	const auto n = static_cast<double>(x.size());
+	std::vector<double> windowed(x.size());
+	for (size_t i = 0; i < x.size(); i++) {
+		windowed[i] = x[i] * (0.5 - (0.5 * std::cos(kTau * static_cast<double>(i) / n)));
+	}
+	const auto magnitude = [&](double f) {
+		const double w = kTau * f / kSampleRate;
+		// A rotating phasor, renormalised now and then
+		double c = 1.;
+		double s = 0.;
+		const double dc = std::cos(w);
+		const double ds = std::sin(w);
+		double re = 0.;
+		double im = 0.;
+		for (size_t i = 0; i < windowed.size(); i++) {
+			re += windowed[i] * c;
+			im -= windowed[i] * s;
+			const double next = (c * dc) - (s * ds);
+			s = (s * dc) + (c * ds);
+			c = next;
+			if ((i & 1023) == 1023) {
+				const double r = 1. / std::hypot(c, s);
+				c *= r;
+				s *= r;
+			}
+		}
+		return std::hypot(re, im);
+	};
+	const double step = 0.5 * kSampleRate / n;
+	const double low = hz * std::exp2(-below / 1200.);
+	const double high = hz * std::exp2(above / 1200.);
+	double best = low;
+	double best_magnitude = -1.;
+	for (double f = low; f <= high; f += step) {
+		const double m = magnitude(f);
+		if (m > best_magnitude) {
+			best_magnitude = m;
+			best = f;
+		}
+	}
+	double a = best - step;
+	double b = best + step;
+	constexpr double kGolden = 0.6180339887498949;
+	double c = b - (kGolden * (b - a));
+	double d = a + (kGolden * (b - a));
+	double mc = magnitude(c);
+	double md = magnitude(d);
+	for (int i = 0; i < 40; i++) {
+		if (mc > md) {
+			b = d;
+			d = c;
+			md = mc;
+			c = b - (kGolden * (b - a));
+			mc = magnitude(c);
+		}
+		else {
+			a = c;
+			c = d;
+			mc = md;
+			d = a + (kGolden * (b - a));
+			md = magnitude(d);
+		}
+	}
+	return 0.5 * (a + b);
+}
+
+/// The string resonator's shape for @p stiffness (string.h's kMaxStringStiffness at 1)
+float stiff_shape(float stiffness) {
+	return stiffness / engine::kMaxStringStiffness;
+}
+
+/// How far, in cents, a quiet plucked string at @p hz, @p stiffness stiff, has its partials 1 to 5 from the
+/// harmonics of @p hz (the 1st's from @p hz itself)
+std::array<double, 5> partial_cents(double hz, float stiffness) {
+	Voice voice{Exciter::PLUCK, Resonator::STRING, hz, 0.f, stiff_shape(stiffness)};
+	const std::vector<double> out = voice.render(4096 + 32768, 128, kQuietGain);
+	const std::span tail = std::span{out}.subspan(4096);
+	std::array<double, 5> cents{};
+	for (size_t k = 1; k <= 5; k++) {
+		const double harmonic = hz * static_cast<double>(k);
+		cents[k - 1] = 1200. * std::log2(partial_hz(tail, harmonic, 20., 80.) / harmonic);
+	}
+	return cents;
+}
+
 /// The time, in seconds, @p x takes to fall 60 dB, from its RMS in two windows @p from and @p to seconds in
 double t60(std::span<const double> x, double from, double to) {
 	constexpr int kWindow = 2048;
@@ -286,7 +374,7 @@ ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int sam
 /// @p shape along it: if that's not 0, combed, and struck again every 10 blocks, its comb's history going in somewhere
 /// new each time. Whether they play the same, and how loud
 std::pair<bool, double> reused_line_unheard(float shape, double top, int block, uint32_t start, int ramp = 30) {
-	Voice fresh{Exciter::STRIKE, Resonator::STRING, kSampleRate / 100., 0.1f, 0.5f, -1.f};
+	Voice fresh{Exciter::STRIKE, Resonator::STRING, kSampleRate / 100., 0.1f, 0.f, -1.f};
 	fresh.setup.exciter_params.shape = shape;
 	fresh.state.resonator.write = start;
 	Voice reused{fresh};
@@ -314,7 +402,7 @@ describe physical(
 	        "tunes a plucked string to its note, fractional periods included", _ {
 		        // Quiet: loud, it's pulled sharp (below)
 		        for (const double hz : {110., 220., 261.63, 440., 1046.5}) {
-			        Voice voice{Exciter::PLUCK, Resonator::STRING, hz, 0.1f, 1.f};
+			        Voice voice{Exciter::PLUCK, Resonator::STRING, hz, 0.1f, 0.f};
 			        const std::vector<double> out = voice.render(16384, 128, kQuietGain);
 			        const double expected = kSampleRate / hz;
 			        const double found = period(std::span{out}.subspan(4096), static_cast<int>(expected * 0.8),
@@ -336,14 +424,14 @@ describe physical(
 		        };
 		        const double most = 1. / (1. + (2. * engine::kStringPitchDrop));
 		        for (const Exciter exciter : {Exciter::PLUCK, Exciter::STRIKE}) {
-			        Voice voice{exciter, Resonator::STRING, 220., 0.1f, 0.5f};
+			        Voice voice{exciter, Resonator::STRING, 220., 0.1f, 0.f};
 			        const std::vector<double> out =
 			            voice.render(static_cast<int>(kSampleRate * 2.), 128, kTypicalGain * 4);
 			        const double early = period_from(out, 0.01, 2048) / expected;
 			        expect(early).to_be_between(most - 0.001, 1. / (1. + engine::kStringPitchDrop));
 			        expect(period_from(out, 1.6, 8192) / expected).to_be_between(0.997, 1.003);
 		        }
-		        Voice noise{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice noise{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
 		        const std::vector<double> out =
 		            noise.render(static_cast<int>(kSampleRate * 0.5), 128, kTypicalGain * 4);
 		        expect(period_from(out, 0.2, 8192) / expected).to_be_between(0.997, 1.003);
@@ -414,12 +502,12 @@ describe physical(
 	        });
 
 	    it(
-	        "decays a string in about the time its damping asks, high and dark too", _ {
-		        // Damping 0.25, halfway up its menu. Bright, the loss filter takes nothing from the fundamental; dark
-		        // and high, the loop gain makes up what it takes
+	        "decays a string in about the time its damping asks, high and darkened by it too", _ {
+		        // Damping 0.25, halfway up its menu, darkens it to a tone of 0.5; high, the loop gain makes up what the
+		        // loss filter takes from the fundamental
 		        const double asked = expected_t60(0.25f);
-		        for (const auto [hz, tone] : {std::pair{220., 1.f}, std::pair{220., 0.f}, std::pair{1760., 0.f}}) {
-			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.25f, tone, 0.f};
+		        for (const double hz : {220., 1760.}) {
+			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.25f, 0.f, 0.f};
 			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 0.6));
 			        expect(t60(out, 0.1, 0.5)).to_be_between(asked * 0.75, asked * 1.25);
 		        }
@@ -452,39 +540,84 @@ describe physical(
 	        });
 
 	    it(
+	        "rings a held note on until it's far below its strike, however quietly struck and however short the blocks",
+	        _ {
+		        // Held (its gain on) and left to die away in the short blocks the Deluge can render: when it's skipped
+		        // as quiet, its last 2048 samples must be at least 80 dB below its strike's peak. A low string in
+		        // 32-sample blocks is where a level read as each block's swing reads far too low
+		        struct Case {
+			        Exciter exciter;
+			        Resonator resonator;
+			        double hz;
+		        };
+		        double nearest = 1e9; // the least, over every case, of how far below its strike it was cut
+		        bool all_quiet = true;
+		        for (const Case c :
+		             {Case{Exciter::PLUCK, Resonator::STRING, 41.2}, Case{Exciter::PLUCK, Resonator::STRING, 65.4},
+		              Case{Exciter::PLUCK, Resonator::STRING, 220.}, Case{Exciter::STRIKE, Resonator::BAR, 65.4},
+		              Case{Exciter::STRIKE, Resonator::DRUM, 55.}}) {
+			        for (const float gain : {0x1p26f, 0x1p20f}) {
+				        Voice voice{c.exciter, c.resonator, c.hz, 0.25f, 0.5f};
+				        std::vector<double> out;
+				        constexpr int kBlock = 32;
+				        const auto limit = static_cast<size_t>(kSampleRate * 30.);
+				        while (out.size() < limit && (out.size() < 4096 || !voice.state.resonator.quiet)) {
+					        const std::vector<double> block = voice.render(kBlock, kBlock, gain);
+					        out.insert(out.end(), block.begin(), block.end());
+				        }
+				        all_quiet = all_quiet && voice.state.resonator.quiet;
+				        double struck = 0.;
+				        for (size_t i = 0; i < static_cast<size_t>(kSampleRate / 2); i++) {
+					        struck = std::max(struck, std::abs(out[i]));
+				        }
+				        double last = 0.;
+				        for (size_t i = out.size() - 2048; i < out.size(); i++) {
+					        last = std::max(last, std::abs(out[i]));
+				        }
+				        nearest = std::min(nearest, 20. * std::log10(struck / std::max(last, 1e-30)));
+			        }
+		        }
+		        expect(all_quiet).to_be_true();
+		        expect(nearest).to_be_greater_than(80.);
+	        });
+
+	    it(
 	        "keeps a low string alive across short blocks until its first delayed pulse", _ {
-		        Voice voice{Exciter::STRIKE, Resonator::STRING, 21.6, 0.1f, 0.5f};
+		        Voice voice{Exciter::STRIKE, Resonator::STRING, 21.6, 0.1f, 0.f};
 		        voice.render(4096, 4);
 		        expect(voice.state.resonator.quiet).to_be_false();
 	        });
 
 	    it(
 	        "measures quiet time by samples rather than block count", _ {
+		        // 90 dB down at a string's held level's 2.6 dB a period (part.cpp's kHoldDropPerPeriod): some 70,000
+		        // samples at 21.6 Hz, within 1% whatever the blocks
 		        bool same = true;
 		        for (const int block : {4, 8, 32, 36, 37, 125, 128}) {
-			        Voice voice{Exciter::PLUCK, Resonator::STRING, 21.6, 0.1f, 0.5f};
+			        Voice voice{Exciter::PLUCK, Resonator::STRING, 21.6, 0.1f, 0.f};
 			        voice.setup.gain = {0.f, 0.f};
 			        voice.state.resonator.level = 1.f;
 			        voice.state.resonator.struck = 1.f;
-			        voice.render(4096, block, 0.f);
+			        voice.render(65536, block, 0.f);
 			        same = same && !voice.state.resonator.quiet;
-			        voice.render(4096, block, 0.f);
+			        voice.render(10240, block, 0.f);
 			        same = same && voice.state.resonator.quiet;
 		        }
 		        expect(same).to_be_true();
 	        });
 
 	    it(
-	        "darkens a string with its tone", _ {
+	        "darkens a string as it's damped", _ {
 		        // Quiet, so it's at pitch, its harmonics where they're measured
-		        Voice bright{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 1.f, 1.f, 1.f};
-		        Voice dark{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f, 1.f, 1.f};
+		        Voice bright{Exciter::PLUCK, Resonator::STRING, 220., 0.f, 0.f, 1.f, 1.f};
+		        // Halfway up the damping's menu: a tone of 0.5
+		        Voice dark{Exciter::PLUCK, Resonator::STRING, 220., 0.25f, 0.f, 1.f, 1.f};
 		        const std::vector<double> b = bright.render(16384, 128, kQuietGain);
 		        const std::vector<double> d = dark.render(16384, 128, kQuietGain);
 		        const auto tail = [](const std::vector<double>& x) { return std::span{x}.subspan(8192); };
 		        const double bright_ratio = level_at(tail(b), 220. * 8) / level_at(tail(b), 220.);
 		        const double dark_ratio = level_at(tail(d), 220. * 8) / level_at(tail(d), 220.);
-		        expect(dark_ratio).to_be_less_than(bright_ratio * 0.5);
+		        expect(dark_ratio).to_be_less_than(bright_ratio * 0.75);
 	        });
 
 	    it(
@@ -513,9 +646,165 @@ describe physical(
 	        });
 
 	    it(
+	        "keeps a string's partials harmonic unless it's stiff", _ {
+		        for (const double hz : {110., 440., 1760.}) {
+			        const std::array<double, 5> cents = partial_cents(hz, 0.f);
+			        for (const double c : cents) {
+				        expect(c).to_be_between(-0.3, 0.3);
+			        }
+		        }
+	        });
+
+	    it(
+	        "stretches a stiff string's overtones sharp, more the higher they are, its fundamental at its note", _ {
+		        // At 0.15: about 1.7, 4.3 and 7.5 cents for the 2nd, 3rd and 4th (kMaxStringStiffness), alike at
+		        // every pitch up to about 1 kHz
+		        for (const double hz : {55., 110., 440.}) {
+			        const std::array<double, 5> cents = partial_cents(hz, 0.15f);
+			        expect(cents[0]).to_be_between(-0.3, 0.3);
+			        expect(cents[1]).to_be_between(1.4, 2.);
+			        expect(cents[2]).to_be_between(3.7, 4.8);
+			        expect(cents[3]).to_be_between(6.6, 8.3);
+			        expect(cents[4]).to_be_greater_than(cents[3]);
+		        }
+	        });
+
+	    it(
+	        "keeps a stiff string's top notes in tune, less stiff as the room for its allpass runs out", _ {
+		        // At 0.15 it's down to a half-cent at 1760 Hz, and gone by 2.1 kHz; at the knob's top it reaches
+		        // higher; stiffer still, it's held off kMinStringPeriod at the very top
+		        const std::array<double, 5> high = partial_cents(1760., 0.15f);
+		        expect(high[0]).to_be_between(-0.3, 0.3);
+		        expect(high[1]).to_be_between(0.2, 1.);
+		        expect(engine::string_coeffs(kSampleRate / 2200., 0.f, 1.f, 0.15f).allpass).to_equal(0.f);
+		        for (const double hz : {2000., 3000.}) {
+			        Voice voice{Exciter::PLUCK, Resonator::STRING, hz, 0.f, 1.f};
+			        expect(engine::string_coeffs(kSampleRate / hz, 0.f, 1.f, engine::kMaxStringStiffness).allpass)
+			            .to_be_less_than(0.f);
+			        const std::vector<double> out = voice.render(4096 + 32768, 128, kQuietGain);
+			        const double found = partial_hz(std::span{out}.subspan(4096), hz, 20., 20.);
+			        expect(1200. * std::log2(found / hz)).to_be_between(-0.3, 0.3);
+		        }
+		        for (const float period : {6.5f, 7.f, 9.f}) {
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(period, 0.f, 1.f, 1.f);
+			        expect(coeffs.allpass).to_be_less_than(0.f);
+			        expect(coeffs.period_samples >= static_cast<float>(engine::kMinStringPeriod)).to_be_true();
+		        }
+	        });
+
+	    it(
+	        "gets the same stiff string from its four-wide and eight-wide loops, and gliding nowhere", _ {
+		        // A long loop, and a short one, its taps at 17
+		        for (const float loop : {37.3f, 19.9f}) {
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(loop, 0.7f, 0.4f, 0.4f);
+			        expect(coeffs.allpass).to_be_less_than(0.f);
+			        expect(coeffs.loop_samples).to_equal(loop);
+			        expect(coeffs.period_samples).to_be_less_than(loop - 1.f);
+			        engine::ResonatorState narrow_state{};
+			        engine::ResonatorState wide_state{};
+			        engine::ResonatorState glide_state{};
+			        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
+			        std::vector<float> wide_line(engine::kStringStorage, 0.f);
+			        std::vector<float> glide_line(engine::kStringStorage, 0.f);
+			        alignas(16) std::array<float, engine::kMaxBlock> input{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> narrow{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> wide{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> glide{};
+			        bool same = true;
+			        bool heard = false;
+			        for (int block = 0; block < 40; block++) {
+				        const int n = (block % 3 == 0) ? 125 : 128;
+				        for (int i = 0; i < n; i++) {
+					        input[i] = block < 2 ? std::sin(i * 0.37f) * 0.4f : 0.f;
+				        }
+				        engine::render_string<true, false, false, false, true>(
+				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
+				            narrow_state);
+				        engine::render_string<true, false, true, false, true>(
+				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
+				        engine::render_string<true, false, true, true, true>(glide.data(), n, input.data(), coeffs,
+				                                                             glide_line.data() + engine::kStringFront,
+				                                                             glide_state, true, &coeffs);
+				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin())
+				               && std::equal(narrow.begin(), narrow.begin() + n, glide.begin());
+				        heard =
+				            heard || std::any_of(narrow.begin(), narrow.begin() + n, [](int32_t v) { return v != 0; });
+			        }
+			        expect(same).to_be_true();
+			        expect(heard).to_be_true();
+		        }
+	        });
+
+	    it(
+	        "plays a stiff string alike however its blocks are cut", _ {
+		        // Each loop works out its last four or eight whole, past the block's end; the allpass's state has to
+		        // be where the block ends, not past it. Lanes fall differently, so to a rounding, not the bit
+		        for (const bool wide : {false, true}) {
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(37.3f, 0.2f, 0.6f, 0.3f);
+			        const auto play = [&](std::span<const int> blocks) {
+				        engine::ResonatorState state{};
+				        std::vector<float> line(engine::kStringStorage, 0.f);
+				        alignas(16) std::array<float, engine::kMaxBlock> input{};
+				        alignas(16) std::array<int32_t, engine::kMaxBlock> buffer{};
+				        std::vector<double> out;
+				        for (size_t b = 0; out.size() < 8192; b++) {
+					        const int n = blocks[b % blocks.size()];
+					        for (int i = 0; i < n; i++) {
+						        const auto t = static_cast<int>(out.size()) + i;
+						        input[i] = t < 64 ? std::sin(static_cast<float>(t) * 0.37f) * 0.4f : 0.f;
+					        }
+					        if (wide) {
+						        engine::render_string<true, false, true, false, true>(
+						            buffer.data(), n, input.data(), coeffs, line.data() + engine::kStringFront, state,
+						            false);
+					        }
+					        else {
+						        engine::render_string<true, false, false, false, true>(
+						            buffer.data(), n, input.data(), coeffs, line.data() + engine::kStringFront, state,
+						            false);
+					        }
+					        for (int i = 0; i < n; i++) {
+						        out.push_back(buffer[i] * 0x1p-31);
+					        }
+				        }
+				        out.resize(8192);
+				        return out;
+			        };
+			        constexpr std::array<int, 1> kWhole{128};
+			        constexpr std::array<int, 9> kCut{121, 1, 9, 125, 128, 37, 3, 61, 122};
+			        const std::vector<double> whole = play(kWhole);
+			        const std::vector<double> cut = play(kCut);
+			        double worst = 0.;
+			        for (size_t i = 0; i < whole.size(); i++) {
+				        worst = std::max(worst, std::abs(whole[i] - cut[i]));
+			        }
+			        expect(peak(whole)).to_be_greater_than(0.01);
+			        expect(worst).to_be_less_than(peak(whole) * 1e-5);
+		        }
+	        });
+
+	    it(
+	        "rings a very stiff string stably, and dies away as its damping asks", _ {
+		        for (const double hz :
+		             {kSampleRate / engine::kMaxStringPeriod, 55., 220., 1760., kSampleRate / 6.5, kSampleRate / 7.}) {
+			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.f, 1.f};
+			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.));
+			        expect(std::all_of(out.begin(), out.end(), [](double v) { return std::isfinite(v); })).to_be_true();
+			        expect(peak(out)).to_be_less_than(1.);
+			        expect(peak(out)).to_be_greater_than(0.001);
+		        }
+		        const double asked = expected_t60(0.25f);
+		        for (const double hz : {220., 1760.}) {
+			        Voice voice{Exciter::STRIKE, Resonator::STRING, hz, 0.25f, stiff_shape(0.15f), 0.f};
+			        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 0.6));
+			        expect(t60(out, 0.1, 0.5)).to_be_between(asked * 0.75, asked * 1.25);
+		        }
+	        });
+
+	    it(
 	        "rings stably at its lowest note", _ {
 		        // Undamped, two seconds: round the ring hundreds of times
-		        Voice voice{Exciter::STRIKE, Resonator::STRING, kSampleRate / engine::kMaxStringPeriod, 0.f, 0.5f};
+		        Voice voice{Exciter::STRIKE, Resonator::STRING, kSampleRate / engine::kMaxStringPeriod, 0.f, 0.f};
 		        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.));
 		        expect(std::all_of(out.begin(), out.end(), [](double v) { return std::isfinite(v); })).to_be_true();
 		        expect(peak(out)).to_be_less_than(1.);
@@ -556,15 +845,16 @@ describe physical(
 				        for (int i = 0; i < n; i++) {
 					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
 				        }
-				        const float a = engine::render_string<true, false, false>(
+				        const engine::StringLevel a = engine::render_string<true, false, false>(
 				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
 				            narrow_state);
-				        const float b = engine::render_string<true, false, true>(
+				        const engine::StringLevel b = engine::render_string<true, false, true>(
 				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
 				        // (Not their swings or lines: each overruns the block, to 4 or 8, and the next writes over
 				        // that)
 				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
-				        stable = stable && std::isfinite(a) && a <= 1.f && std::isfinite(b) && b <= 1.f;
+				        stable =
+				            stable && std::isfinite(a.peak) && a.peak <= 1.f && std::isfinite(b.peak) && b.peak <= 1.f;
 				        same = same && narrow_state.write == wide_state.write;
 				        stable = stable && narrow_state.write < engine::kStringLength;
 				        done += n;
@@ -989,7 +1279,7 @@ describe physical(
 
 	    it(
 	        "does not consume a strike for a string without storage and preserves mix mode", _ {
-		        Voice missing{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice missing{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
 		        missing.setup.line = nullptr;
 		        const auto noise = missing.state.exciter.noise;
 		        alignas(16) std::array<int32_t, engine::kMaxBlock> output{};
@@ -1012,7 +1302,7 @@ describe physical(
 
 	    it(
 	        "cached coefficient renders match forced recomputation after bends and renewed excitation", _ {
-		        Voice stringCached{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice stringCached{Exciter::STRIKE, Resonator::STRING, 220., 0.1f, 0.f};
 		        stringCached.setup.exciter_params.shape = 0.5f;
 		        Voice stringRecomputed{stringCached};
 		        const auto bend = [](Voice& voice, int done) {
@@ -1063,7 +1353,7 @@ describe physical(
 	    it(
 	        "reuses static coefficients and skips modal input setup on tails", _ {
 		        engine::testing::resetCoefficientCacheStats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
 		        string.render(256, 32);
 		        auto stats = engine::testing::coefficientCacheStats();
 		        bool same = stats.stringRecomputes == 1 && stats.stringHits == 7;
@@ -1088,7 +1378,7 @@ describe physical(
 	    it(
 	        "invalidates exact string, modal recurrence and modal input keys independently", _ {
 		        engine::testing::resetCoefficientCacheStats();
-		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice string{Exciter::NOISE, Resonator::STRING, 220., 0.1f, 0.f};
 		        string.render(96, 32);
 		        string.setup.resonator_params.colour = 0.4f;
 		        string.render(32, 32);
@@ -1261,7 +1551,7 @@ describe physical(
 
 	    it(
 	        "clears a reused line once as its taps reach further, and keeps count of how far back it's clean", _ {
-		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        std::ranges::fill(voice.line, 123.f); // an old note's
 		        voice.state.resonator.line_fresh = false;
 		        expect(voice.state.resonator.clean).to_equal(0u);
@@ -1304,9 +1594,9 @@ describe physical(
 	    it(
 	        "takes the even harmonics out of a string plucked in the middle", _ {
 		        // 220.5 Hz: a period of exactly 200 samples, so the comb's delay is 100
-		        Voice off{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 1.f, 1.f};
+		        Voice off{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 0.f, 1.f};
 		        const std::vector<double> o = off.render(16384);
-		        Voice middle{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 1.f, 1.f};
+		        Voice middle{Exciter::STRIKE, Resonator::STRING, 220.5, 0.3f, 0.f, 1.f};
 		        middle.setup.exciter_params.shape = 1.f;
 		        const std::vector<double> m = middle.render(16384);
 		        const double before = level_at(o, 441.) / level_at(o, 220.5);
@@ -1322,9 +1612,9 @@ describe physical(
 			        for (const int block : {128, 37, 32}) {
 				        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
 					        const double hz = kSampleRate / period;
-					        Voice off{exciter, Resonator::STRING, hz, 0.3f, 1.f, 1.f};
+					        Voice off{exciter, Resonator::STRING, hz, 0.3f, 0.f, 1.f};
 					        const std::vector<double> o = off.render(32768, block);
-					        Voice middle{exciter, Resonator::STRING, hz, 0.3f, 1.f, 1.f};
+					        Voice middle{exciter, Resonator::STRING, hz, 0.3f, 0.f, 1.f};
 					        middle.setup.exciter_params.shape = 1.f;
 					        const std::vector<double> m = middle.render(32768, block);
 					        const double before = level_at(o, 2. * hz) / level_at(o, hz);
@@ -1357,8 +1647,8 @@ describe physical(
 		        // otherwise identical strings, it mustn't be heard. Blocks of 125 leave the comb's last a tail of 3;
 		        // a tone short of bright weights the taps beside the period, so a hold 2 short is heard
 		        for (const int block : {128, 125, 37}) {
-			        Voice a{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
-			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
+			        Voice a{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.f};
+			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.f};
 			        for (Voice* voice : {&a, &b}) {
 				        voice->setup.exciter_params.shape = 1.f;
 				        voice->render(block * 40, block);
@@ -1388,10 +1678,10 @@ describe physical(
 	        "keeps a string about as loud wherever it's struck or plucked, the knob's first step too", _ {
 		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK, Exciter::NOISE}) {
 			        for (const float timbre : {-1.f, 1.f}) {
-				        Voice off{exciter, Resonator::STRING, 220.5, 0.5f, 0.5f, timbre};
+				        Voice off{exciter, Resonator::STRING, 220.5, 0.5f, 0.f, timbre};
 				        const double reference = rms(off.render(8192));
 				        for (const float shape : {0.02f, 0.1f, 0.5f, 1.f}) {
-					        Voice voice{exciter, Resonator::STRING, 220.5, 0.5f, 0.5f, timbre};
+					        Voice voice{exciter, Resonator::STRING, 220.5, 0.5f, 0.f, timbre};
 					        voice.setup.exciter_params.shape = shape;
 					        expect(rms(voice.render(8192)) / reference).to_be_between(0.5, 2.);
 				        }
@@ -1406,12 +1696,12 @@ describe physical(
 		        // comb reads the old note's samples, which fill the line where its history's to go, as the strike's:
 		        // before it, it's silence
 		        for (const Exciter exciter : {Exciter::STRIKE, Exciter::PLUCK}) {
-			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f, 1.f};
+			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f, 1.f};
 			        ringing.setup.exciter_params.shape = 1.f; // combed, so its own history's in the line too
 			        ringing.render(8192, 128, kQuietGain);
 			        Voice rung{ringing};
 			        Voice struck{ringing};
-			        Voice fresh{exciter, Resonator::STRING, 220., 0.1f, 0.5f, 1.f};
+			        Voice fresh{exciter, Resonator::STRING, 220., 0.1f, 0.f, 1.f};
 			        for (Voice* voice : {&struck, &fresh}) {
 				        voice->setup.exciter = exciter;
 				        voice->setup.exciter_params.shape = 1.f;
@@ -1436,12 +1726,12 @@ describe physical(
 		        // noise is still coming in: the comb's delay grows from 28 to 100, reaching further back than it did,
 		        // past the excitation's start into the silence before it, never the old note
 		        for (const Exciter exciter : {Exciter::PLUCK, Exciter::NOISE}) {
-			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f, 1.f};
+			        Voice ringing{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f, 1.f};
 			        ringing.render(8192, 128, kQuietGain);
 			        Voice rung{ringing};
 			        Voice struck{ringing};
 			        // A pluck two periods long; noise at its densest
-			        Voice fresh{exciter, Resonator::STRING, 220., 0.1f, 0.5f, exciter == Exciter::PLUCK ? -1.f : 1.f};
+			        Voice fresh{exciter, Resonator::STRING, 220., 0.1f, 0.f, exciter == Exciter::PLUCK ? -1.f : 1.f};
 			        for (Voice* voice : {&struck, &fresh}) {
 				        voice->setup.exciter = exciter;
 				        voice->setup.exciter_params = fresh.setup.exciter_params;
@@ -1470,7 +1760,7 @@ describe physical(
 
 	    it(
 	        "carries a string on ringing with its exciter's gain at 0", _ {
-		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.5f};
+		        Voice voice{Exciter::PLUCK, Resonator::STRING, 220., 0.1f, 0.f};
 		        voice.render(4096);
 		        const double ringing = rms(voice.render(4096, 128, 0.f));
 		        expect(ringing).to_be_greater_than(0.01);
