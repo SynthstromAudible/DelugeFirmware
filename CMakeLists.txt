@@ -72,6 +72,11 @@ endif(ENABLE_VERSIONED_OUTPUT)
 # unreadable to its linker. Whether -Og is actually too slow for real-time audio on hardware is
 # UNMEASURED; see the use site for what is and is not known.
 set(DELUGE_DEBUG_OPT_LEVEL "-Og" CACHE STRING "Optimization flag for the Debug config (e.g. -Og, -O2)")
+# Clang's -Og is its -O1 pipeline, which has no loop vectorizer, yet defines __OPTIMIZE__: a loop's request to vectorize
+# (DELUGE_VECTORIZE_FLOAT_LOOP, src/dsp/core/vectorize.h) would fail there as an error (-Wpass-failed under -Werror).
+if(DELUGE_DEBUG_OPT_LEVEL MATCHES "^-O[g01]?$")
+    add_compile_definitions($<$<CONFIG:DEBUG>:DELUGE_NO_LOOP_VECTORIZER>)
+endif()
 
 # Beta/alpha builds compile in extra error-checking (see ALPHA_OR_BETA_VERSION in
 # src/definitions.h). Release candidates and final releases turn it off.
