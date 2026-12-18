@@ -476,7 +476,7 @@ lists the browse row,
   blinks its breakpoint note's pad (`dx::breakpoint_pad`, frequency 2) in place of its own.
 * **The browse row opens the `.syx` browser** (`browser::BrowserId::DxSyx`) over the menu. Accepting a file hands it
   to the browser host and keeps the browser up (`AcceptOutcome::DeferAndWait`) while the host reads the bank
-  through `gui::ui::DxCartridgeRead`, which legacy's browser shares; a bank read closes the browser and lands on the
+  through `deluge::storage::browse::DxCartridgeRead`, which legacy's browser shares; a bank read closes the browser and lands on the
   cartridge page (`dx_cartridge`, `MenuScene::land_dx_cartridge`) under the browse row, so BACK reopens the browser,
   as `main`'s `DxSyxBrowser::enterKeyPress` does with `soundEditor.enterSubmenu`
   (`origin/main:src/deluge/gui/ui/browser/dx_browser.cpp`). The page lists `SoundFacts::dx_cartridge`, loads a
@@ -551,7 +551,7 @@ menu tree reaches: `BrowserId::Sample`, `BrowserId::MidiDeviceDefinition` and `B
 * **The preview.** Wherever `main`'s `SampleBrowser` calls `previewIfPossible` (a folder's listing
   landing, a move, a typed search that lands on another file) and on leaving, the sample browser asks
   the browser host to preview the file's path, or to stop on an empty path. The host previews it with
-  the shared `gui::ui::SamplePreviewer` (the legacy browser's own load and sound) and answers through
+  the shared `deluge::storage::browse::SamplePreviewer` (the legacy browser's own load and sound) and answers through
   `preview_settled` from its poll after the tick; `next_timer` polls while the answer is owed. Each load's path
   becomes `deluge::model::lastFilePathLoaded`, which the browser opens beside when its holder names no
   file in SAMPLES/ (`CardFacts::last_sample_path`).
@@ -610,7 +610,7 @@ only a folder change waits.
 * **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
   a tick every `kListingPollMs` while one is out.
 * A song instrument's entry carries an instrument id (`ListingEntry::instrument`) the host resolves
-  (`shell_host::instrument_of`); a port that reads the browser's list is handed the `FolderListing` itself
+  (`storage::browse::instrument_of`); a port that reads the browser's list is handed the `FolderListing` itself
   (`bind::PresetLoad::show_listing`).
 
 ### The sample marker editor (`marker/`)
@@ -692,7 +692,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 * **Everything it does to the audio, the model and the card goes through `SliceOps`**: preview,
   voices, the playhead walk, restoring the range, `begin_commit`, and the close (`closed`). The host
-  (`gui/ui/shell_slice_ops.cpp`) performs them with `gui::ui::SliceCore`, the core legacy's `Slicer`
+  (`gui/ui/shell_slice_ops.cpp`) performs them with `deluge::model::SliceCore`, the core legacy's `Slicer`
   drives. The commit is asynchronous: until `SlicerScene::commit_done` the scene refuses buttons and
   pads, then removes itself and the browser closes with it.
 * **Two doors open it:** SLICE in the kit's SAMPLES menu, and Shift+Select on a file in a brand-new

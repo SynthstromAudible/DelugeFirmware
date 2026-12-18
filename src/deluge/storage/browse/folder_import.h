@@ -30,7 +30,7 @@ import std.compat;
 
 class Sample;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief Which context menu option asked for a folder import.
 enum class FolderImportKind : uint8_t {
@@ -45,7 +45,7 @@ struct FolderImportRequest {
 	std::string previouslyViewedFilename; ///< The file the browser was on, which seeds the common-prefix search.
 	void (*completion)(bool success) = nullptr; ///< Told how the import ended. A cancelled import tells it nothing.
 	/// The sound the import fills: the menu's resolved sound and source.
-	SoundTarget target{};
+	deluge::model::SoundTarget target{};
 	/// Told each range the import makes current, as `SoundEditor::setCurrentMultiRange` is: the ported browser's
 	/// request tells the menu (`MenuScene::import_chose_range`).
 	void (*rangeChosen)(int32_t index) = nullptr;
@@ -140,8 +140,9 @@ private:
 	void armNextRun();
 	/// @brief End with @p error: release the samples, show the error, and end unsuccessfully.
 	void abort(Error error);
-	/// @brief Release the gate and the animation, go idle, and tell the completion @p success.
-	void end(bool success);
+	/// @brief Release the gate and the animation, go idle, and tell the completion @p success; @p error is the failure
+	///        the import ended on, shown as it ends.
+	void end(bool success, Error error = Error::NONE);
 
 	/// @brief Start @p sample's detection within @p limits, unless its note is settled without one.
 	void startPitch(Sample& sample, deluge::sample::PitchScan::Limits limits);
@@ -208,4 +209,4 @@ private:
 
 extern FolderImport folderImport;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

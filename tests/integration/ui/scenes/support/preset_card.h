@@ -28,7 +28,8 @@ inline void activate(SongFixture& f) {
 }
 
 /// @brief A save's ending, which writing a fixture preset has no use for.
-inline void ignore_save_event(DocumentSaveEvent /*event*/, const deluge::storage::SaveRequest& /*request*/) {
+inline void ignore_save_event(deluge::storage::save::DocumentSaveEvent /*event*/,
+                              const deluge::storage::SaveRequest& /*request*/) {
 }
 
 /// @brief Save @p f's instrument as `<dir>/<name>.XML` unless the card has it already.
@@ -39,13 +40,13 @@ inline void write_preset(SongFixture& f, OutputType type, const std::string& dir
 	}
 	const deluge::storage::SaveRequest request{
 	    .mayOverwrite = false, .collectingSamples = false, .filePath = path, .enteredText = name, .dirPath = dir};
-	const deluge::gui::save::DocumentJob job{.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
-	                                         .output_type = type,
-	                                         .instrument = f.instrument,
-	                                         .clip = f.clip};
-	if (documentSaver.beginSave(request, job, &ignore_save_event)) {
-		for (int32_t i = 0; i < 10000 && documentSaver.inFlight(); ++i) {
-			documentSaver.routine();
+	const deluge::storage::save::DocumentJob job{.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
+	                                             .output_type = type,
+	                                             .instrument = f.instrument,
+	                                             .clip = f.clip};
+	if (deluge::storage::save::documentSaver.beginSave(request, job, &ignore_save_event)) {
+		for (int32_t i = 0; i < 10000 && deluge::storage::save::documentSaver.inFlight(); ++i) {
+			deluge::storage::save::documentSaver.routine();
 		}
 	}
 }

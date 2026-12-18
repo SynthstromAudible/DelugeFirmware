@@ -105,7 +105,7 @@ public:
 	/// @param consumer Which completion runs once the swap (if any) actually happens; see
 	///        `PresetConsumer`.
 	/// @return Whether the gesture was accepted -- for Synth/Kit this means dispatched, not yet
-	///         complete; see shell_host::change_output_type().
+	///         complete; see deluge::model::output_swaps::change_output_type().
 	bool
 	changeOutputType(OutputType newOutputType,
 	                 deluge::storage::PresetConsumer consumer = deluge::storage::PresetConsumer::ViewChangeTypeMinder);

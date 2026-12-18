@@ -103,7 +103,6 @@
 #include "runtime/app_loop.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/flash_storage.h"
-#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
 #include "util/c_string.h"
 #include "util/etl_string.h"
@@ -111,9 +110,6 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/shell_slice_out.h"
-import std.compat;
-import deluge.midi.protocol;
-import deluge.midi.wire;
 #include <cassert>
 #include <etl/string.h>
 #include <math.h>
@@ -122,6 +118,10 @@ import deluge.midi.wire;
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
+
+import std.compat;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 PlaybackHandler playbackHandler{};
 
@@ -262,10 +262,10 @@ void PlaybackHandler::slowRoutine() {
 
 			// The reversion runs on the interaction tier: it loads the files its consequences will bind
 			// first, then reverts card-free. One already in flight refuses this one rather than queueing
-			// it -- see deluge::gui::Reversion.
-			(void)deluge::gui::reversion.request(command == GlobalMIDICommand::REDO
-			                                         ? deluge::gui::Reversion::Direction::Redo
-													 : deluge::gui::Reversion::Direction::Undo);
+			// it -- see deluge::model::Reversion.
+			(void)deluge::model::reversion.request(command == GlobalMIDICommand::REDO
+			                                           ? deluge::model::Reversion::Direction::Redo
+													   : deluge::model::Reversion::Direction::Undo);
 		}
 	}
 }

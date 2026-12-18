@@ -108,6 +108,8 @@
 #include <unistd.h>
 #include <vector>
 
+using deluge::storage::load::songLoader;
+
 // The firmware headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. This harness links the Rust BSP, which has no `putchar_` provider, and every line this file writes IS the
 // gate's output.
@@ -899,7 +901,7 @@ void deleteLeg() {
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
 		g_step = "clearSong";
-		deluge::gui::shell_host::clearSong();
+		deluge::storage::load::clearSong();
 		break;
 	case Leg::SongLoad:
 	case Leg::SongSwap:
@@ -1088,7 +1090,7 @@ bool songLegOver() {
 	if (isClearLeg(g_leg)) {
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
 		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
-		       && !deluge::gui::instrumentLoad.inFlight();
+		       && !deluge::storage::load::instrumentLoad.inFlight();
 	}
 	return !songLoader.loadInFlight();
 }
@@ -1441,7 +1443,7 @@ void runEpoch0() {
 	g_violationsBefore = AudioEngine::retireViolations();
 	installHandlers();
 	g_step = "clearSong";
-	deluge::gui::shell_host::clearSong();
+	deluge::storage::load::clearSong();
 	g_step = nullptr;
 	printf("CL-EPOCH0 clipsReferenced=%d songsReachable=%d soundsLive=%d epoch=%llu returned=1 pendingAtBuild=%d "
 	       "pending=%u violations=%d\n",

@@ -1,6 +1,6 @@
 #include "storage/save/document_save_seam.h"
 
-namespace deluge::gui::save::seams {
+namespace deluge::storage::save::seams {
 
 namespace {
 DocumentSaveCalls g_calls{};
@@ -14,4 +14,4 @@ const DocumentSaveCalls& document_save_calls() {
 	return g_calls;
 }
 
-} // namespace deluge::gui::save::seams
+} // namespace deluge::storage::save::seams

@@ -12,6 +12,7 @@
 #include "definitions.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/listing_kinds.h"
+#include "storage/browse/walks/listing_ids.h"
 
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -27,10 +28,9 @@
 #include "util/name_compare.h"
 #include "util/string.h"
 
-#include "base/error.h"
-#include "definitions.h"
-import std.compat;
 #include <strings.h>
+
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -83,7 +83,7 @@ int name_order(const char* a, const char* b, bool note_names) {
 			}
 			// A hibernating instrument is out of the song, as main's `FileItem::setupWithInstrument` lists it.
 			if (!listing.add(instrument->name + ".XML", false, /*in_song=*/!hibernating, instrument->mightExistOnCard,
-			                 reinterpret_cast<uintptr_t>(instrument))) {
+			                 storage::browse::listing_id_of(instrument))) {
 				return false;
 			}
 		}
@@ -322,10 +322,6 @@ deluge::ui::scenes::bind::Lister& lister() {
 	alignas(HostLister) static std::byte storage[sizeof(HostLister)];
 	static HostLister* const host = new (storage) HostLister{HostLister::Role::Browsers};
 	return *host;
-}
-
-Instrument* instrument_of(uint64_t id) {
-	return reinterpret_cast<Instrument*>(static_cast<uintptr_t>(id));
 }
 
 } // namespace deluge::gui::shell_host

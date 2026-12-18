@@ -1,9 +1,9 @@
 #include "storage/load/preset_load_queries.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "model/instrument/instrument.h"
 
-namespace deluge::gui {
+#include "model/instrument/instrument.h"
+#include "model/output.h"
+
+namespace deluge::storage::load {
 
 bool isOnOutputList(const Instrument* instrument, const Output* list) {
 	for (; list != nullptr; list = list->next) {
@@ -14,8 +14,4 @@ bool isOnOutputList(const Instrument* instrument, const Output* list) {
 	return false;
 }
 
-bool rootShowsAuditionPads() {
-	return getRootUI()->toClipMinder() != nullptr;
-}
-
-} // namespace deluge::gui
+} // namespace deluge::storage::load

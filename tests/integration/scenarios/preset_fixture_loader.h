@@ -20,9 +20,9 @@
 /// @brief The scenarios' own preset loader.
 ///
 /// The firmware reads presets on the interaction tier: every production path goes through
-/// `deluge::gui::InstrumentLoad`, and there is no blocking wrapper for the scenarios to share with it. A scenario
-/// still needs a preset in memory before it can drive a gesture at one, so it builds its fixtures here instead --
-/// blocking, called inline from a fixture build on the interaction tier.
+/// `deluge::storage::load::InstrumentLoad`, and there is no blocking wrapper for the scenarios to share with it. A
+/// scenario still needs a preset in memory before it can drive a gesture at one, so it builds its fixtures here instead
+/// -- blocking, called inline from a fixture build on the interaction tier.
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 

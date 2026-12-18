@@ -66,6 +66,8 @@ import std.compat;
 #include "ui/gfx/grid/rgb.h"
 #include "util/containers.h"
 
+using deluge::storage::load::songLoader;
+
 Session session{};
 
 enum class LaunchStatus {

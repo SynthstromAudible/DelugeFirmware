@@ -52,6 +52,8 @@
 
 import std.compat;
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::gui::ui::root_knobs {
 namespace {
 

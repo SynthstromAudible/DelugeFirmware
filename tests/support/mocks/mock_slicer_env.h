@@ -18,6 +18,7 @@
 #pragma once
 
 #include "instruments/classic/sound_state.h"
+#include "project/clip_address.h"
 #include <vector>
 
 #include <cstdint>
@@ -42,6 +43,10 @@
 /// drives a path THROUGH one has to give it real behaviour, exactly as the collaborators above
 /// were given theirs.
 class Sample;
+
+namespace deluge::ui::scenes::bind {
+class AuditionVoices;
+} // namespace deluge::ui::scenes::bind
 
 namespace deluge::test {
 
@@ -70,5 +75,10 @@ extern std::vector<synth::SourceRange> lastAppliedRanges;
 
 /// Rebuild the fake kit/drum/sample world and zero the counters. Call at the top of every spec.
 void resetSlicerEnv();
+
+/// @return The voices the slicer specs' core sounds its audition through: they count its notes.
+deluge::ui::scenes::bind::AuditionVoices& auditionVoices();
+/// @return The clip the specs' audition plays on: none.
+project::ClipAddress auditionClip();
 
 } // namespace deluge::test

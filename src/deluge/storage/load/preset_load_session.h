@@ -10,19 +10,19 @@
 /// the session as it opens and asks it where to land, what may change type, and to revert.
 
 #include "base/error.h"
+
 #include "definitions_cxx.hpp"
 #include "project/note_address.h"
+#include "storage/browse/walks/preset_navigation.h"
 #include "storage/load/instrument_load.h"
+#include "storage/preset_acquisition.h"
+#include "storage/storage_manager.h"
 
 import std.compat;
 
-class Instrument;
-class InstrumentClip;
-class Kit;
 class NoteRow;
-class SoundDrum;
 
-namespace deluge::gui {
+namespace deluge::storage::load {
 
 /// @brief Where a visit lands on opening a type: the folder listed, the file selected and the text entered.
 struct PresetOpening {
@@ -69,8 +69,9 @@ public:
 	[[nodiscard]] bool canChangeType(OutputType type) const;
 
 	/// @brief Change the instrument to a CV one now. Off a clip view, a popup says so.
+	/// @param clip_screen Whether the root view shows the clip's pads, and so the new instrument at once.
 	/// @return Whether it changed: the browser then closes.
-	bool changeToCv();
+	bool changeToCv(bool clip_screen);
 
 	/// @brief Put back the instrument the visit started from, if the visit changed it: from the song, from
 	///        hibernation, a MIDI or CV one re-made on its channel, or read off the card. A clip the visit moved off
@@ -115,4 +116,4 @@ private:
 
 extern PresetLoadSession presetLoadSession;
 
-} // namespace deluge::gui
+} // namespace deluge::storage::load

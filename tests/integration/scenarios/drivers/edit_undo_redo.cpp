@@ -19,6 +19,7 @@
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/clip_writes.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -268,11 +269,11 @@ using deluge::project::Iterance;
 struct GridClipsProbe {
 	/// A copy of @p source into a free cell of @p track's column, in @p section.
 	static Clip* clone(Clip& source, Output* track, uint32_t section) {
-		return deluge::gui::session_model::grid_create_clip(section, track, &source, nullptr).value_or(nullptr);
+		return deluge::model::session_model::grid_create_clip(section, track, &source, nullptr).value_or(nullptr);
 	}
 	/// A new clip on @p track, in @p section.
 	static Clip* create(Output& track, uint32_t section) {
-		return deluge::gui::session_model::grid_create_clip_in_track(section, track).value_or(nullptr);
+		return deluge::model::session_model::grid_create_clip_in_track(section, track).value_or(nullptr);
 	}
 };
 
@@ -5752,7 +5753,7 @@ void clipListsTarget(Song* song) {
 	const std::vector<uint32_t> before = ids();
 
 	// The session's clone of the clip on row `at` onto the row below it (the scene's call into the host).
-	(void)deluge::gui::session_model::clone_rows(*source, at + 1, false);
+	(void)deluge::model::session_model::clone_rows(*source, at + 1, false);
 	const std::vector<uint32_t> cloned = ids();
 	check(cloned.size() == before.size() + 1, "clone: the session gains a clip");
 	check(actionLogger.firstAction[BEFORE] != nullptr, "clone: an undo step");
@@ -5768,7 +5769,7 @@ void clipListsTarget(Song* song) {
 	check(ids() == cloned && session[at + 1] == clone, "clone: redone, the same clip");
 
 	if (clone != nullptr) {
-		(void)deluge::gui::session_model::remove_clip(*clone, true);
+		(void)deluge::model::session_model::remove_clip(*clone, true);
 		check(ids() == before, "delete: the clip goes");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "delete: an undo step");
 		check_topology("delete");
@@ -5782,7 +5783,7 @@ void clipListsTarget(Song* song) {
 
 		song->persistentView.songViewYScroll = 0; // the delete may have scrolled
 		// The held clip dragged up a row by the vertical turn (the scene's call into the host).
-		(void)deluge::gui::session_model::move_clip(*clone, -1);
+		(void)deluge::model::session_model::move_clip(*clone, -1);
 		const std::vector<uint32_t> moved = ids();
 		check(moved != cloned && moved[at] == clone->id(), "reorder: the clip moves up one");
 		check(actionLogger.firstAction[BEFORE] != nullptr, "reorder: an undo step");
@@ -5863,7 +5864,7 @@ void sessionDeleteWithInstancesTarget(Song* song) {
 	song->persistentView.songViewYScroll = 0;
 	actionLogger.deleteAllLogs();
 
-	(void)deluge::gui::session_model::remove_clip(*clip, true);
+	(void)deluge::model::session_model::remove_clip(*clip, true);
 	Clip* clone = plays(ids[2]);
 	const auto deleted = [&] {
 		return in_session() < 0 && arrangement_only(clip) && plays(ids[0]) == clip && length_of(ids[0]) == 2 * length
@@ -6057,7 +6058,8 @@ void audioOutputNavTarget(Song* song) {
 		Clip* const current = getCurrentClip();
 		song->setCurrentClip(clip);
 		setRootUILowLevel(&audioClipView);
-		deluge::gui::shell_host::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip));
+		deluge::model::output_swaps::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip),
+		                                                    deluge::gui::shell_host::swap_context());
 		setRootUILowLevel(root); // the driver always has a root to put back
 		song->setCurrentClip(current);
 		Output* to = clip->output;
@@ -10697,7 +10699,7 @@ void clipDestroyedTarget(Song* song) {
 	}
 	check(!same_picture(picture_of(clipless, false), clip_values), "clip-destroyed: the old clipless set differs");
 	seed_clipless_set(*song, *output, clipless);
-	check(deluge::gui::session_model::remove_clip(*found, true).has_value(), "clip-destroyed: the clip goes");
+	check(deluge::model::session_model::remove_clip(*found, true).has_value(), "clip-destroyed: the clip goes");
 	check(song->live.unlisted_clips.holds(deluge::project::ClipId{id}), "clip-destroyed: the clip waits for its undo");
 	actionLogger.deleteAllLogs(); // its undo dropped: the clip is let go
 	check(!song->live.unlisted_clips.holds(deluge::project::ClipId{id}), "clip-destroyed: the clip is let go");
@@ -10718,7 +10720,7 @@ void cableUndoTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		const ClipPicture before = picture_of(*synth);
 		const uint32_t id = synth->id();
-		check(deluge::gui::session_model::remove_clip(*synth, true).has_value(), "cable-undo: the synth clip goes");
+		check(deluge::model::session_model::remove_clip(*synth, true).has_value(), "cable-undo: the synth clip goes");
 		revert_checked(BEFORE, false, false);
 		Clip* back = song->clipForId(id);
 		check(back != nullptr && picture_of(*back) == before, "cable-undo: the synth clip's cables are back");
@@ -10774,7 +10776,7 @@ void undoDetachPerKindTarget(Song* song) {
 		const uint32_t id = clip->id();
 		actionLogger.deleteAllLogs();
 		const ClipPicture before = picture_of(*clip);
-		const auto removed = deluge::gui::session_model::remove_clip(*clip, true);
+		const auto removed = deluge::model::session_model::remove_clip(*clip, true);
 		check(removed.has_value(), "undo-detach: the clip goes");
 		const auto back = [&](const char* what) {
 			Clip* now = song->clipForId(id);
@@ -10923,7 +10925,7 @@ void parkedExpressionOwnedTarget(Song* song) {
 	}
 	const uint32_t id = clip->id();
 	actionLogger.deleteAllLogs();
-	check(deluge::gui::session_model::remove_clip(*clip, true).has_value(), "parked-expression: the clip goes");
+	check(deluge::model::session_model::remove_clip(*clip, true).has_value(), "parked-expression: the clip goes");
 	ExpressionParamSet* parked = clip->paramManager.getExpressionParamSet();
 	check(parked != nullptr && !parked->domStoreIsExternal(), "parked-expression: the parked clip owns its expression");
 	(void)expression;

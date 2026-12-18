@@ -24,7 +24,7 @@
 
 import std.compat;
 
-namespace deluge::gui::ui {
+namespace deluge::storage::browse {
 
 /// @brief A DX7 cartridge read: a `.syx` file's bytes through the file prefix channel, parsed into
 /// the DX7 bank (`dxCartridgeBank`) when they arrive.
@@ -97,4 +97,4 @@ private:
 /// @brief The one cartridge read the menu's `.syx` browser uses.
 DxCartridgeRead& dxCartridgeRead();
 
-} // namespace deluge::gui::ui
+} // namespace deluge::storage::browse

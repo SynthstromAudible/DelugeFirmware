@@ -17,13 +17,12 @@
 
 #include "storage/browse/sample_claim.h"
 #include "base/error.h"
-#include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/knob_focus.h"
+#include "base/notify/outcome.h"
 #include "storage/browse/folder_import.h"
+#include "util/outcome.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
-#include "gui/ui/ui.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/state_access.h"
 #include "model/clip/audio_clip.h"
@@ -54,19 +53,27 @@
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
-#include "util/notify.h"
 
-#include "base/error.h"
-#include "project/instrument_slot.h"
-#include "project/setting_group.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
-import std.compat;
 #include <string.h>
+
+import std.compat;
+
+using deluge::model::SoundTarget;
 
 namespace params = deluge::modulation::params;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
+
+using base::notify::Document;
+using base::notify::DocumentOutcome;
+using base::notify::FollowUp;
+using base::notify::GateOutcome;
+using base::notify::GateOwner;
+using base::notify::OutcomeKind;
+using base::notify::Refusal;
+using base::notify::RefusalOutcome;
 
 SampleClaim sampleClaim{};
 
@@ -91,7 +98,7 @@ AudioFileHolder* prepareHolder(const SoundTarget& target, const std::string& pat
 }
 
 void closeGate() {
-	currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = true, .owner = GateOwner::SampleClaim});
 }
 
 /// Set the target source's repeat mode through its setting Edit.
@@ -106,9 +113,18 @@ void recordClaimRanges(const SoundTarget& target) {
 }
 
 void openGate() {
-	if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
-		currentUIMode = UI_MODE_NONE;
-	}
+	outcome::raise(OutcomeKind::GateChanged, GateOutcome{.closed = false, .owner = GateOwner::SampleClaim});
+}
+
+/// @brief The claim's "Working" over, with @p error to show (none: nothing failed here).
+void claimEnded(Error error = Error::NONE) {
+	outcome::raise(OutcomeKind::ImportEnded, DocumentOutcome{Document::Samples, static_cast<int16_t>(error)});
+}
+
+/// @brief The UI told the knobs' assignments changed under it.
+void knobsChanged() {
+	outcome::follow_up(FollowUp::RefreshKnobIndicators);
+	outcome::follow_up(FollowUp::RewriteViewLeds);
 }
 
 } // namespace
@@ -173,7 +189,7 @@ void SampleClaim::cancel() {
 	pitchScan_.cancel(); // a detection is dropped, never drained: nothing reads the sample after this
 	pitchWanted_ = false;
 	if (animationShown_) {
-		deluge::base::notify::notice_clear_working();
+		claimEnded();
 		animationShown_ = false;
 	}
 	if (current_.origin == ClaimOrigin::Explicit) {
@@ -249,12 +265,12 @@ bool SampleClaim::step() {
 bool SampleClaim::stepStart() {
 
 	if (claimingAudioClip() && getCurrentClip()->getCurrentlyRecordingLinearly()) {
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING, 0, false);
+		outcome::raise(OutcomeKind::ClaimRefused, RefusalOutcome{static_cast<uint8_t>(Refusal::ClipRecording)});
 		end(false, Error::NONE);
 		return true;
 	}
 
-	deluge::base::notify::notice_working("Working");
+	outcome::raise(OutcomeKind::ImportBegan, DocumentOutcome{Document::Samples, 0});
 	animationShown_ = true;
 	numTypesTried_ = 0;
 	doingSingleCycle_ = false;
@@ -523,8 +539,7 @@ bool SampleClaim::stepDecideWavetable() {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 7);
 	}
-	deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
-	deluge::gui::shell_host::rewrite_view_leds();
+	knobsChanged();
 
 	phase_ = Phase::Finish;
 	return true;
@@ -571,7 +586,7 @@ bool SampleClaim::stepFinish() {
 		resetSilentOscVolume(current_.target);
 		getCurrentInstrument()->beenEdited();
 	}
-	deluge::base::notify::notice_clear_working();
+	claimEnded();
 	animationShown_ = false;
 	finishes_++;
 	end(true, Error::NONE);
@@ -584,13 +599,9 @@ void SampleClaim::end(bool success, Error error) {
 	if (current_.path.size() != 0 && !claimingAudioClip() && current_.target.sound != nullptr) {
 		recordClaimRanges(current_.target);
 	}
-	if (!success) {
-		if (animationShown_) {
-			deluge::base::notify::notice_clear_working();
-		}
-		if (error != Error::NONE) {
-			deluge::base::notify::notice(error);
-		}
+	// The error shows as the animation goes; one with no animation up still shows.
+	if (!success && (animationShown_ || error != Error::NONE)) {
+		claimEnded(error);
 	}
 	animationShown_ = false;
 	load_.cancel();
@@ -617,9 +628,8 @@ void SampleClaim::removeWaveTableKnobs() {
 	if (anyChange) {
 		(void)deluge::edits::modKnobModeFor(
 		    deluge::project::TrackAddress{currentSong->outputIdFor(*getCurrentOutput())}, 1);
-		deluge::gui::ui::root_knobs::refresh_indicators(); // Visually update.
-		deluge::gui::shell_host::rewrite_view_leds();
+		knobsChanged();
 	}
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

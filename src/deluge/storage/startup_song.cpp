@@ -16,7 +16,6 @@
  */
 
 #include "storage/startup_song.h"
-import std.compat;
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -43,6 +42,11 @@ import std.compat;
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/notify.h"
+
+import std.compat;
+
+using deluge::storage::load::songLoader;
+using deluge::storage::load::SongLoadOutcome;
 
 namespace deluge::storage {
 

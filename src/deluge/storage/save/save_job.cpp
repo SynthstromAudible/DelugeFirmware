@@ -6,7 +6,7 @@
 
 import std.compat;
 
-namespace deluge::gui::save {
+namespace deluge::storage::save {
 
 deluge::runtime::JobId saveJob{deluge::runtime::kNoJob};
 
@@ -56,4 +56,4 @@ bool anySaveInFlight() {
 	return documentSaver.inFlight() || songSaver.inFlight();
 }
 
-} // namespace deluge::gui::save
+} // namespace deluge::storage::save

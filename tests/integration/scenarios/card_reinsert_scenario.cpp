@@ -220,7 +220,7 @@ void runTick() {
 		// interaction tier; acting on the boot clip before that landed would work on an Instrument about to be
 		// replaced, whose sources are still range-less.
 		if (currentSong != nullptr) {
-			const bool landed = !currentSong->blankPresetPending && !deluge::gui::instrumentLoad.inFlight();
+			const bool landed = !currentSong->blankPresetPending && !deluge::storage::load::instrumentLoad.inFlight();
 			switch (g_bootWait.poll(landed)) {
 			case WaitState::Pending:
 				return;

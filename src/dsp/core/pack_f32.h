@@ -260,8 +260,27 @@ struct Pack<f32, N> {
 			return Pack{a.v.MultiplyAdd(b.v, c.v)};
 		}
 	}
-	[[nodiscard]] [[gnu::always_inline]] friend Pack min(Pack a, Pack b) { return Pack{b.v.Min(a.v)}; }
-	[[nodiscard]] [[gnu::always_inline]] friend Pack max(Pack a, Pack b) { return Pack{b.v.Max(a.v)}; }
+	/// @brief The smaller of each lane, as `b < a ? b : a`: a compare and a select, keeping the chosen lane's bits (a
+	/// denormal's among them; see detail::select_min_max, whose reason the x86 form follows).
+	[[nodiscard]] [[gnu::always_inline]] friend Pack min(Pack a, Pack b) {
+#if defined(__i386__) || defined(__x86_64__)
+		Mask<N> take_b = b < a;
+		asm("" : "+m"(take_b));
+		return select(take_b, b, a);
+#else
+		return Pack{b.v.Min(a.v)};
+#endif
+	}
+	/// @brief The larger of each lane, as `b > a ? b : a`, keeping the chosen lane's bits as @ref min does.
+	[[nodiscard]] [[gnu::always_inline]] friend Pack max(Pack a, Pack b) {
+#if defined(__i386__) || defined(__x86_64__)
+		Mask<N> take_b = b > a;
+		asm("" : "+m"(take_b));
+		return select(take_b, b, a);
+#else
+		return Pack{b.v.Max(a.v)};
+#endif
+	}
 	/// @brief |@p a|: the sign bit cleared, as std::fabs and vabs do (a bitwise and, so a host's SIMDe, whose vabs
 	/// need not clear a zero's or a denormal's sign, agrees).
 	[[nodiscard]] [[gnu::always_inline]] friend Pack abs(Pack a) {

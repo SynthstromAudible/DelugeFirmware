@@ -29,6 +29,7 @@
 
 #include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "base/panic.h" // FREEZE_WITH_ERROR
 #include "gui/ui/browser_host.h"
 #include "gui/ui/shell_action_dispatch.h"
@@ -604,10 +605,11 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 }
 
 void ShellHostUI::wakeForPendingFacts() {
-	// A notice left for this guest's shell (`drain_notifications` skips the queue while it is current) wakes it too.
+	// A notice left for this guest's shell (`drain_notifications` skips the queue while it is current) wakes it too,
+	// and so does an engine's outcome, which its presenters turn into notices on that tick.
 	if (getCurrentUI() == this
 	    && (deluge::base::notify::dirty().pending(deluge::base::notify::DirtyConsumer::Shell)
-	        || deluge::base::notify::notices().size() != 0)) {
+	        || deluge::base::notify::notices().size() != 0 || deluge::base::notify::outcomes().size() != 0)) {
 		armTickSoon();
 	}
 }

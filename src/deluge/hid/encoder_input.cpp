@@ -33,6 +33,8 @@
 
 import std.compat;
 
+using deluge::storage::load::songLoader;
+
 namespace deluge::hid::encoders {
 
 static uint32_t timeNextSDTestAction = 0;

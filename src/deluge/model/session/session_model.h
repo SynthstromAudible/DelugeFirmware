@@ -5,8 +5,8 @@
 ///        create, clone, remove, convert, overdub and arrangement-insert gestures run, and the preset acquisitions'
 ///        completions. The `SessionEdits` port runs them by address; legacy's session view calls them directly.
 ///
-/// Each keeps the popup or error display legacy's gesture showed when it refuses, so a refusal shows the same
-/// whichever side asked.
+/// Each reports its refusals, failures and what the UI does after it as outcomes, so a refusal shows the same whichever
+/// side asked.
 
 #include "definitions_cxx.hpp"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -22,8 +22,11 @@ class Output;
 namespace deluge::storage {
 struct AcquireResult;
 }
+namespace deluge::ui::scenes::bind {
+class ArrangementEdits;
+}
 
-namespace deluge::gui::session_model {
+namespace deluge::model::session_model {
 
 using ::deluge::ui::scenes::bind::ArrangementPlacement;
 using ::deluge::ui::scenes::bind::EditRefusal;
@@ -44,15 +47,18 @@ using ::deluge::ui::scenes::bind::EditRefusal;
 [[nodiscard]] std::expected<Clip*, EditRefusal> convert_to_audio(Clip& clip);
 /// @brief A pending overdub below @p source, at session index @p index.
 [[nodiscard]] std::expected<Clip*, EditRefusal> pending_overdub(Clip& source, int32_t index, OverDubType nature);
-[[nodiscard]] std::expected<ArrangementPlacement, EditRefusal> insert_into_arrangement(Clip& clip, int32_t pressed_x,
-                                                                                       int32_t pressed_y);
+/// @brief @p clip's instance placed in the arrangement at or after @p pressed_pos on the row the session shows at
+///        @p pressed_y, through @p arrangement, the arranger's rows scrolled to show it there.
+[[nodiscard]] std::expected<ArrangementPlacement, EditRefusal>
+insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
+                        ui::scenes::bind::ArrangementEdits& arrangement);
 void shift_clip_colour(Clip& clip, int8_t offset);
 /// @brief @p clip held: the song's current clip, its knobs on the mod encoders; null, the hold over: the knobs back on
 ///        the song, the current clip as it was.
 void focus_clip(Clip* clip);
 /// @brief RECORD + SESSION with the song stopped: the arrangement recorded from the arranger's scroll (its record
-///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). RECORD's
-///        press is used up.
+///        mode, the active clips' first instances placed, playback started, RECORD and SESSION blinking). The caller
+///        spends RECORD's press.
 /// @return Whether recording began: not while playing, nor when placing the instances fails (its error shown).
 [[nodiscard]] bool record_arrangement();
 /// @brief The arrangement record ended where it has got to, the cloned clips resumed.
@@ -94,7 +100,9 @@ void complete_new_track(OutputType type, int32_t index, const storage::AcquireRe
 void complete_change_output_type(OutputType type, Instrument* old, const storage::AcquireResult* acquired);
 /// @brief A held clip's track stepped @p offset presets (`completeNavigate`): MIDI and CV re-channelled at once (null
 ///        @p acquired), a synth or kit onto the preset @p acquired holds.
-void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired);
+/// @param held The clip the session holds, whose type blinks when a MIDI or CV track moves channel; null for none.
+void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired,
+                       const ::Clip* held = nullptr);
 /// @brief A clip copied onto the grid's new-track column (`completeNewTrackClone`): its new track's preset landed.
 void complete_new_track_clone(uint32_t section, Clip* source, const storage::AcquireResult* acquired);
 /// @}
@@ -107,4 +115,4 @@ void complete_new_track_clone(uint32_t section, Clip* source, const storage::Acq
                                                                     const storage::AcquireResult* acquired);
 /// @}
 
-} // namespace deluge::gui::session_model
+} // namespace deluge::model::session_model

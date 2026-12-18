@@ -1015,8 +1015,8 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		auto* const before = static_cast<MelodicInstrument*>(currentSong->getCurrentClip()->output);
 		keyboardScreen.selectEncoderAction(1);
 		(void)keyboardScreen.timerCallback(); // the shell's tick routes the turn to the scene
-		for (int32_t i = 0; i < 20000 && deluge::gui::instrumentLoad.inFlight(); ++i) {
-			deluge::gui::instrumentLoad.routine();
+		for (int32_t i = 0; i < 20000 && deluge::storage::load::instrumentLoad.inFlight(); ++i) {
+			deluge::storage::load::instrumentLoad.routine();
 		}
 		(void)keyboardScreen.timerCallback();
 		// `View::navigateThroughPresetsForInstrumentClip` takes no step outside UI_MODE_NONE: the instrument stays.

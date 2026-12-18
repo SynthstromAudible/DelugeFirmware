@@ -19,6 +19,7 @@
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/song_browser_answers.h"
 #include "support/song_fixture.h"
@@ -78,7 +79,7 @@ namespace diff = deluge::ui::test::differential;
 namespace sv = deluge::ui::scenes::save;
 namespace cm = deluge::ui::scenes::context_menu;
 
-namespace seams = deluge::gui::save::seams;
+namespace seams = deluge::storage::save::seams;
 using deluge::ui::scenes::spec::PopupCapture;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -254,7 +255,7 @@ public:
 		offset_ms_ = 0;
 		seams::set_document_save_calls(kRecording);
 		if (spec_.saves == Saves::KitRow) {
-			deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::KitRow,
+			deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::KitRow,
 			                                           .output_type = OutputType::SYNTH,
 			                                           .drum = song_.drum,
 			                                           .params = song_.drum_params});
@@ -263,7 +264,7 @@ public:
 			const OutputType type = spec_.saves == Saves::Kit    ? OutputType::KIT
 			                        : spec_.saves == Saves::Midi ? OutputType::MIDI_OUT
 			                                                     : OutputType::SYNTH;
-			deluge::gui::shell_host::bind_preset_save({.kind = deluge::gui::save::DocumentKind::InstrumentPreset,
+			deluge::gui::shell_host::bind_preset_save({.kind = deluge::storage::save::DocumentKind::InstrumentPreset,
 			                                           .output_type = type,
 			                                           .instrument = song_.song.instrument,
 			                                           .clip = song_.song.clip});
@@ -342,6 +343,8 @@ private:
 	/// @brief Take the notices before the shell shows them: popups are compared on their own (`PopupCapture`), and a
 	///        frame's panel leaves them out.
 	static void drain_notices() {
+		// The engines' outcomes first, as the shell's tick presents them before it drains the notices.
+		uitest::present_outcomes();
 		deluge::base::notify::Notice n;
 		while (deluge::base::notify::notices().pop(n)) {}
 	}
