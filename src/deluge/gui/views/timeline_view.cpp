@@ -126,7 +126,7 @@ ActionResult TimelineView::buttonAction(deluge::hid::Button b, bool on, bool inC
 
 void TimelineView::displayZoomLevel(bool justPopup) {
 	DEF_STACK_STRING_BUF(text, 30);
-	currentSong->getNoteLengthName(text, currentSong->xZoom[getNavSysId()], "-notes", true);
+	getZoomLevelName(text, currentSong->xZoom[getNavSysId()]);
 
 	display->displayPopup(text.data(), justPopup ? 3 : 0, true);
 }
@@ -247,16 +247,14 @@ void TimelineView::displayScrollPos() {
 void TimelineView::displayNumberOfBarsAndBeats(uint32_t number, uint32_t quantization, bool countFromOne,
                                                char const* tooLongText) {
 
-	// Bars and beats of the view's time signature, if it has one, and sixteenths (or the beat, if shorter).
-	const uint32_t fourFourBar = currentSong->getBarLength();
-	const TimeSignature* signature = getLayoutTimeSignature();
-	const uint32_t oneBar = (signature != nullptr) ? signature->barLength(fourFourBar) : fourFourBar;
-	const uint32_t oneBeat = (signature != nullptr) ? fourFourBar / signature->unit : fourFourBar >> 2;
-	const uint32_t oneSubBeat = std::min(oneBeat, fourFourBar >> 4);
+	// Bars and beats of the view's time signature, and sixteenths (or the beat, if shorter).
+	const BarsAndBeats position = getBarsAndBeats(number);
+	const uint32_t oneBeat = position.beatLength;
+	const uint32_t oneSubBeat = std::min(oneBeat, currentSong->getBarLength() >> 4);
 
-	uint32_t whichBar = number / oneBar;
+	uint32_t whichBar = position.bar;
 
-	uint32_t posWithinBar = number - whichBar * oneBar;
+	uint32_t posWithinBar = position.posWithinBar;
 
 	uint32_t whichBeat = posWithinBar / oneBeat;
 
@@ -327,6 +325,19 @@ void TimelineView::displayNumberOfBarsAndBeats(uint32_t number, uint32_t quantiz
 
 		display->displayPopup(text, 3, false, dotMask);
 	}
+}
+
+TimelineView::BarsAndBeats TimelineView::getBarsAndBeats(uint32_t pos) const {
+	const uint32_t fourFourBar = currentSong->getBarLength();
+	const TimeSignature* signature = getLayoutTimeSignature();
+	const uint32_t oneBar = (signature != nullptr) ? signature->barLength(fourFourBar) : fourFourBar;
+	const uint32_t oneBeat = (signature != nullptr) ? fourFourBar / signature->unit : fourFourBar >> 2;
+	const uint32_t bar = pos / oneBar;
+	return BarsAndBeats{.bar = bar, .posWithinBar = pos - bar * oneBar, .beatLength = oneBeat};
+}
+
+void TimelineView::getZoomLevelName(StringBuf& text, uint32_t xZoom) const {
+	currentSong->getNoteLengthName(text, xZoom, "-notes", true);
 }
 
 // Changes the actual xScroll.

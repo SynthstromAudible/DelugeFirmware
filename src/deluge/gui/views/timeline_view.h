@@ -25,6 +25,7 @@
 
 class InstrumentClip;
 class NoteRow;
+class StringBuf;
 
 namespace deluge::gui {
 
@@ -89,6 +90,18 @@ public:
 	/// How far apart cross-screen edit repeats notes: a page, or bar by bar, the layout's period (a bar, or the
 	/// whole bars on a page).
 	[[nodiscard]] uint32_t getCrossScreenEditLevel() const;
+
+	/// Where a position falls among bars, for the counting popups.
+	struct BarsAndBeats {
+		/// Counting from 0.
+		uint32_t bar;
+		uint32_t posWithinBar;
+		uint32_t beatLength;
+	};
+	/// By default, bars of the view's time signature (getLayoutTimeSignature()), or of 4/4.
+	[[nodiscard]] virtual BarsAndBeats getBarsAndBeats(uint32_t pos) const;
+	/// The name of a zoom level, for its popup. By default, the note length a column is.
+	virtual void getZoomLevelName(StringBuf& text, uint32_t xZoom) const;
 
 private:
 	/// Used when scrolling horizontally to briefly catch on clip's max zoom

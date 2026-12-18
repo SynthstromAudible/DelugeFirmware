@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/colour.h"
 #include "gui/views/timeline_view.h"
+#include "model/arrangement_meter.h"
 
 class ClipInstance;
 class InstrumentClip;
@@ -68,6 +69,12 @@ public:
 	uint32_t getMaxZoom() override;
 	void graphicsRoutine() override;
 	[[nodiscard]] int32_t getNavSysId() const override { return NAVIGATION_ARRANGEMENT; }
+	/// The arrangement's bars, from the arrangement's meter.
+	[[nodiscard]] BarsAndBeats getBarsAndBeats(uint32_t pos) const override;
+	/// Bar levels named in bars of the arrangement's meter.
+	void getZoomLevelName(StringBuf& text, uint32_t xZoom) const override;
+	/// The bars of the arrangement's timeline and the zoom levels that keep pads on them.
+	[[nodiscard]] ArrangementMeter getMeter() const;
 	void navigateThroughPresets(int32_t offset);
 	void notifyActiveClipChangedOnOutput(Output* output);
 	ActionResult timerCallback() override;
@@ -133,6 +140,9 @@ public:
 	void requestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 
 private:
+	/// Puts the zoom back on the meter's levels, in case the time signature changed since it was set.
+	void snapZoomToMeter();
+
 	void changeOutputType(OutputType newOutputType);
 	void moveClipToSession();
 	void auditionPadAction(bool on, int32_t y, UI* ui);
