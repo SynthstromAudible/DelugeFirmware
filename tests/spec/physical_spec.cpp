@@ -487,6 +487,76 @@ describe physical(
 	        });
 
 	    it(
+	        "rings stably at its lowest note", _ {
+		        // Undamped, two seconds: round the ring hundreds of times
+		        Voice voice{Exciter::STRIKE, Resonator::STRING, kSampleRate / engine::kMaxStringPeriod, 0.f, 0.5f};
+		        const std::vector<double> out = voice.render(static_cast<int>(kSampleRate * 2.));
+		        expect(std::all_of(out.begin(), out.end(), [](double v) { return std::isfinite(v); })).to_be_true();
+		        expect(peak(out)).to_be_less_than(1.);
+		        expect(peak(out)).to_be_greater_than(0.01);
+
+		        // The four-wide and eight-wide loops, the period at its longest and just under, in odd blocks: the
+		        // writes and taps wrap at both of the ring's ends from every offset
+		        for (const float period :
+		             {static_cast<float>(engine::kMaxStringPeriod), engine::kMaxStringPeriod - 0.5f}) {
+			        engine::ResonatorState narrow_state{};
+			        engine::ResonatorState wide_state{};
+			        std::vector<float> narrow_line(engine::kStringStorage, 0.f);
+			        std::vector<float> wide_line(engine::kStringStorage, 0.f);
+			        const engine::StringCoeffs coeffs = engine::string_coeffs(period, 0.f, 0.5f);
+			        alignas(16) std::array<float, engine::kMaxBlock> input{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> narrow{};
+			        alignas(16) std::array<int32_t, engine::kMaxBlock> wide{};
+			        constexpr std::array<int, 6> kBlocks{125, 128, 37, 3, 128, 61};
+			        bool same = true;
+			        bool stable = true;
+			        int done = 0;
+			        for (int block = 0; done < static_cast<int>(kSampleRate * 2.); block++) {
+				        const int n = kBlocks[block % kBlocks.size()];
+				        for (int i = 0; i < n; i++) {
+					        input[i] = done + i < 64 ? std::sin((done + i) * 0.37f) * 0.4f : 0.f;
+				        }
+				        const float a = engine::render_string<true, false, false>(
+				            narrow.data(), n, input.data(), coeffs, narrow_line.data() + engine::kStringFront,
+				            narrow_state);
+				        const float b = engine::render_string<true, false, true>(
+				            wide.data(), n, input.data(), coeffs, wide_line.data() + engine::kStringFront, wide_state);
+				        // (Not their swings or lines: each overruns the block, to 4 or 8, and the next writes over
+				        // that)
+				        same = same && std::equal(narrow.begin(), narrow.begin() + n, wide.begin());
+				        stable = stable && std::isfinite(a) && a <= 1.f && std::isfinite(b) && b <= 1.f;
+				        same = same && narrow_state.write == wide_state.write;
+				        stable = stable && narrow_state.write < engine::kStringLength;
+				        done += n;
+			        }
+			        for (const std::vector<float>* line : {&narrow_line, &wide_line}) {
+				        stable = stable && std::all_of(line->begin(), line->end(), [](float v) {
+					                 return std::isfinite(v) && std::abs(v) <= 1.f;
+				                 });
+			        }
+			        expect(same).to_be_true();
+			        expect(stable).to_be_true();
+		        }
+	        });
+
+	    it(
+	        "fits a string's line in exactly two allocator blocks", _ {
+		        // The request and the allocator's 4-byte header and footer: two 4096-byte blocks, nothing left over
+		        expect(engine::kStringLineRequest + 8).to_equal(size_t{8192});
+		        // The line's floats, after up to 12 bytes to bring it to 16-byte alignment
+		        expect(engine::kStringStorage * sizeof(float) + 12 <= engine::kStringLineRequest).to_be_true();
+		        expect(engine::kStringLineAlign).to_equal(size_t{16});
+		        expect(engine::kStringLength % 8).to_equal(size_t{0});
+		        // And the ring wraps by compare, from either side of its ends
+		        expect(engine::ring_wrap(engine::kStringLength - 1)).to_equal(engine::kStringLength - 1);
+		        expect(engine::ring_wrap(engine::kStringLength)).to_equal(0u);
+		        expect(engine::ring_wrap((2 * engine::kStringLength) - 1)).to_equal(engine::kStringLength - 1);
+		        expect(engine::ring_back(0, 1)).to_equal(engine::kStringLength - 1);
+		        expect(engine::ring_back(5, 5)).to_equal(0u);
+		        expect(engine::ring_back(5, engine::kStringLength)).to_equal(5u);
+	        });
+
+	    it(
 	        "tunes a bar from a free bar's modes to a marimba's", _ {
 		        Voice free_bar{Exciter::STRIKE, Resonator::BAR, 220., 0.1f, 0.f, 1.f};
 		        const std::vector<double> f = free_bar.render(16384);
@@ -1081,28 +1151,33 @@ describe physical(
 
 	    it(
 	        "combs a string's excitation, history and all, from a line full of junk", _ {
-		        engine::ResonatorState state{};
-		        std::vector<float> storage(engine::kStringStorage, 123.f); // junk: an old note's samples
-		        float* line = storage.data() + engine::kStringFront;
-		        state.write = 2045; // the history crosses the ring's end
-		        constexpr uint32_t kDelay = 100;
-		        std::vector<float> got;
-		        alignas(16) std::array<float, engine::kMaxBlock> block{};
-		        for (int b = 0; b < 8; b++) { // blocks of 37: the impulse's echo lands two blocks on
-			        std::fill(block.begin(), block.end(), 0.f);
-			        if (b == 0) {
-				        block[5] = 1.f;
+		        // The cleared history crosses the ring's end, then the history itself does, between the impulse and
+		        // its echo
+		        for (const uint32_t start : {static_cast<uint32_t>(engine::kStringLength - 300),
+		                                     static_cast<uint32_t>(engine::kStringLength - engine::kCombOffset - 50)}) {
+			        engine::ResonatorState state{};
+			        std::vector<float> storage(engine::kStringStorage, 123.f); // junk: an old note's samples
+			        float* line = storage.data() + engine::kStringFront;
+			        state.write = start;
+			        constexpr uint32_t kDelay = 100;
+			        std::vector<float> got;
+			        alignas(16) std::array<float, engine::kMaxBlock> block{};
+			        for (int b = 0; b < 8; b++) { // blocks of 37: the impulse's echo lands two blocks on
+				        std::fill(block.begin(), block.end(), 0.f);
+				        if (b == 0) {
+					        block[5] = 1.f;
+				        }
+				        engine::comb_excitation(block.data(), 37, kDelay, 0.70710678f, line, state);
+				        got.insert(got.end(), block.begin(), block.begin() + 37);
+				        state.write = engine::ring_wrap(state.write + 37); // as render_string moves it on
 			        }
-			        engine::comb_excitation(block.data(), 37, kDelay, 0.70710678f, line, state);
-			        got.insert(got.end(), block.begin(), block.begin() + 37);
-			        state.write = (state.write + 37) & (engine::kStringLength - 1); // as render_string moves it on
+			        double worst = 0.;
+			        for (size_t i = 0; i < got.size(); i++) {
+				        const double want = i == 5 ? 0.70710678 : i == 5 + kDelay ? -0.70710678 : 0.;
+				        worst = std::max(worst, std::abs(got[i] - want));
+			        }
+			        expect(worst).to_be_less_than(1e-6);
 		        }
-		        double worst = 0.;
-		        for (size_t i = 0; i < got.size(); i++) {
-			        const double want = i == 5 ? 0.70710678 : i == 5 + kDelay ? -0.70710678 : 0.;
-			        worst = std::max(worst, std::abs(got[i] - want));
-		        }
-		        expect(worst).to_be_less_than(1e-6);
 	        });
 
 	    it(
@@ -1143,8 +1218,12 @@ describe physical(
 	        "leaves position off below the lowest period it has room for", _ {
 		        const engine::StringCoeffs low = engine::string_coeffs(1300.f, 0.f, 1.f);
 		        expect(engine::comb_delay(0.5f, low)).to_equal(0u);
-		        const engine::StringCoeffs edge = engine::string_coeffs(1270.f, 0.f, 1.f);
-		        expect(engine::comb_delay(0.5f, edge)).to_equal(static_cast<uint32_t>(engine::kCombMaxDelay));
+		        const engine::StringCoeffs past = engine::string_coeffs(engine::kCombMaxPeriod + 1.f, 0.f, 1.f);
+		        expect(engine::comb_delay(0.5f, past)).to_equal(0u);
+		        const engine::StringCoeffs edge =
+		            engine::string_coeffs(static_cast<float>(engine::kCombMaxPeriod), 0.f, 1.f);
+		        expect(engine::comb_delay(0.5f, edge)).to_equal(engine::kCombMaxPeriod / 2);
+		        expect(engine::kCombMaxPeriod / 2 <= engine::kCombMaxDelay).to_be_true();
 		        const engine::StringCoeffs middle = engine::string_coeffs(200.f, 0.f, 1.f);
 		        expect(engine::comb_delay(0.f, middle)).to_equal(0u);
 		        expect(engine::comb_delay(0.5f, middle)).to_equal(100u);
@@ -1156,7 +1235,6 @@ describe physical(
 		        // line, ahead of where the string writes, until the string writes over it. Changed in one of two
 		        // otherwise identical strings, it mustn't be heard. Blocks of 125 leave the comb's last a tail of 3;
 		        // a tone short of bright weights the taps beside the period, so a hold 2 short is heard
-		        constexpr uint32_t kMask = engine::kStringLength - 1;
 		        for (const int block : {128, 125, 37}) {
 			        Voice a{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
 			        Voice b{Exciter::NOISE, Resonator::STRING, 36., 0.05f, 0.5f};
@@ -1169,8 +1247,8 @@ describe physical(
 			        const uint32_t write = b.state.resonator.write;
 			        const auto kept = static_cast<uint32_t>(engine::kCombOffset + ((block + 3) & ~3) - block);
 			        for (size_t i = 0; i < engine::kStringStorage; i++) {
-				        const uint32_t slot = (i + engine::kStringLength - engine::kStringFront) & kMask;
-				        if (((slot - write) & kMask) < kept) {
+				        const uint32_t slot = engine::ring_back(engine::ring_wrap(i), engine::kStringFront);
+				        if (engine::ring_back(slot, write) < kept) {
 					        b.line[i] += 0.25f;
 				        }
 			        }
