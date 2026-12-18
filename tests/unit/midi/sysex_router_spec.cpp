@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/protocol/sysex_router.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -26,6 +24,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

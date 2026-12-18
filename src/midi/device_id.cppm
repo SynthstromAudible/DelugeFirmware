@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.midi.device_id;
 
 /// @file
 /// @brief A MIDI device as this session names it: a small handle the host gives each cable it has seen. It is not
@@ -24,7 +24,7 @@
 
 import std.compat;
 
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief One MIDI device (one cable), by its session handle. The default value names none.
 struct DeviceId {

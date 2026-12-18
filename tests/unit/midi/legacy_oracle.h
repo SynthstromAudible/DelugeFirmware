@@ -17,12 +17,12 @@
 
 #pragma once
 
-#include "midi/message.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+
+import deluge.midi.wire;
 
 /// @file
 /// @brief Frozen copies of the MIDI code the typed message replaced, kept as the oracle the new code is compared with:

@@ -7,7 +7,6 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
-#include "midi/endpoint.h"
 #include "model/clip/clip.h"
 #include "model/drum/midi_drum.h"
 #include "model/instrument/kit.h"
@@ -42,6 +41,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.midi.device;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

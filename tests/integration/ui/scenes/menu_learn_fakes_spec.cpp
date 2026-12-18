@@ -12,7 +12,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/settings.h"
 
-#include "midi/device_id.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -33,6 +32,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using namespace deluge::ui::scenes;
 using deluge::project::GlobalCommand;

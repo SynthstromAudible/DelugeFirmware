@@ -35,11 +35,6 @@
 #include "libdeluge/midi_io.h"
 #include "libdeluge/timed_output.h"
 #include "libdeluge/usb.h"
-#include "midi/endpoint.h"
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/sysex_router.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -54,6 +49,10 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf

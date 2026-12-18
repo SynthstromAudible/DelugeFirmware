@@ -15,11 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
+export module deluge.midi.protocol:sysex_router;
 import std.compat;
 
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief The Deluge's registered manufacturer ID with its device byte: `00 21 7B` is Synthstrom Audible, `01` the
 /// Deluge.

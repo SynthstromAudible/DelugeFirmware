@@ -16,7 +16,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
-#include "midi/protocol/expression_config.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/device_settings.h"
@@ -35,6 +34,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 using namespace CppSpec;
 

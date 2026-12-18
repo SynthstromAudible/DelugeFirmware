@@ -8,8 +8,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "midi/device.h"
-#include "midi/protocol/expression_config.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
@@ -29,6 +27,9 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::ui::scenes::spec::mididev {
 

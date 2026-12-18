@@ -15,15 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-#include "midi/protocol/sysex_router.h"
-#include "midi/ump.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +26,9 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

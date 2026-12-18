@@ -44,7 +44,6 @@
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
-#include "midi/device.h" // IWYU pragma: keep — it holds a GroupRef by value; the headers it uses declare the class opaquely
 #include "model/settings/runtime_feature_settings.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/geometry.h"
@@ -61,6 +60,7 @@
 #include "board_config.h"
 #include "ui/gfx/grid/rgb.h"
 import std.compat;
+import deluge.midi.device;
 
 namespace deluge::gui::ui {
 

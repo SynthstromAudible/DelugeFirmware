@@ -15,15 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/ump.h"
-
+export module deluge.midi.wire:sysex_reassembler;
 import std.compat;
+
+import :ump;
 
 /// @file
 /// @brief Whole SysEx messages rebuilt from UMP SysEx7 packets (type 0x3), one rule for every transport.
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief Rebuilds SysEx messages from the type-0x3 packets of one cable, in a fixed buffer.
 ///
@@ -42,7 +41,7 @@ public:
 	[[nodiscard]] std::optional<std::span<uint8_t>> push(const Ump& packet);
 
 	/// @brief Forgets any message in progress.
-	void reset() {
+	constexpr void reset() {
 		state_ = State::Idle;
 		size_ = 0;
 	}

@@ -29,9 +29,6 @@
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "midi/device_settings.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/device_settings.h"
 #include "project/midi_command_codec.h"
@@ -49,6 +46,9 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::scenarios::midi_settings {
 

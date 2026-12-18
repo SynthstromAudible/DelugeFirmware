@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "midi/message.h"
-
 #include <format>
 #include <ostream>
 #include <string_view>
+
+import deluge.midi.wire;
 
 /// @file
 /// @brief Prints a MIDI message and a USB-MIDI event packet in a failed CppSpec comparison, alone or

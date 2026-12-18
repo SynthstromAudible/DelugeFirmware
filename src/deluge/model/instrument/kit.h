@@ -18,10 +18,10 @@
 #pragma once
 
 import std.compat;
+import deluge.midi.device;
 
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "midi/device.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/fx/track_channel.h"

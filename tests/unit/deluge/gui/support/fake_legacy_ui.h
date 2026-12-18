@@ -11,9 +11,7 @@
 #include <ostream>
 #include <vector>
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 class UI;
 

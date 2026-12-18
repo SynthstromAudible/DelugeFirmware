@@ -15,21 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/held_notes.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-#include "midi/protocol/sysex_router.h"
-#include "midi/sysex_reassembler.h"
-#include "midi/ump.h"
-
+export module deluge.midi.protocol:group_protocol;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+import :expression_config;
+import :expression_input;
+import :held_notes;
+import :mpe_zones;
+import :rpn;
+import :sysex_router;
+
+export namespace deluge::midi {
 
 /// @brief A SysEx message a group completed, and the request it carries.
 struct ReceivedSysex {
@@ -46,7 +44,7 @@ class GroupProtocol {
 public:
 	/// @brief Takes a SysEx packet; when it completes a message the Deluge answers or acts on, the message and its
 	/// request. A Deluge command sets the ID this group's replies go under before it is returned.
-	[[nodiscard]] std::optional<ReceivedSysex> receive_sysex(const Ump& packet) {
+	[[nodiscard]] constexpr std::optional<ReceivedSysex> receive_sysex(const Ump& packet) {
 		const std::optional<std::span<uint8_t>> message = sysex_in_.push(packet);
 		if (!message) {
 			return std::nullopt;
@@ -69,7 +67,7 @@ public:
 	/// @brief Sets the ID replies go under, as a Deluge command under @p id would (tests; the device model).
 	constexpr void set_reply_id(SysexId id) { reply_id_ = id; }
 	/// @brief Drops a SysEx begun and never ended (the group went away mid-message).
-	void forget_sysex() { sysex_in_.reset(); }
+	constexpr void forget_sysex() { sysex_in_.reset(); }
 
 	/// @brief Tracks the notes @p message holds or releases.
 	constexpr void note(const Message& message) { held_.feed(message); }
@@ -91,7 +89,7 @@ public:
 	/// what that did. A change that moves channels between zones first hands each note held on them to @p release
 	/// (`void(uint8_t channel, uint8_t note)`), channel by channel, while the old zones are still in force.
 	template <class Release>
-	[[nodiscard]] std::optional<Effects> control_change(const Message& message, Release release) {
+	[[nodiscard]] constexpr std::optional<Effects> control_change(const Message& message, Release release) {
 		const std::optional<Rpn> rpn = rpn_.feed(message);
 		if (!rpn) {
 			return std::nullopt;

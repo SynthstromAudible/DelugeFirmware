@@ -15,11 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
+export module deluge.midi.protocol:mpe_zones;
 import std.compat;
 
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief An MPE zone: Lower has its master on channel 0 and members counting up; Upper its master on 15, counting
 /// down.

@@ -115,7 +115,6 @@
 #include "gui/ui/shell_host/take_actions.h"
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
-#include "midi/protocol/expression_config.h"
 #include "model/lane_owner.h"
 #include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
@@ -224,6 +223,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 using namespace deluge;
 
@@ -1247,7 +1248,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		MIDIDeviceManager::upstreamUSBMIDICable2.attachment().slots = 0;
 		for (deluge::midi::Device* c : {&din, &usb}) {
 			for (int32_t p = 0; p < 2; p++) {
-				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.h`)
+				// 0 and 15 mean "off" (`MpeZones::lower/upper_last_member()` in `midi/protocol/mpe_zones.cppm`)
 				deluge::test::set_zones(*c, midiDirection(static_cast<int32_t>(p)), 0, 15);
 			}
 		}

@@ -260,7 +260,7 @@ fn is_sdram_source(entries: &[String], source: &str) -> bool {
 /// Emits the app archive and its static libraries as one `--start-group`, because the references
 /// are mutual: the C++ app calls the `deluge_*` services, and this crate calls `deluge_app_init`.
 fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
-    let deps: [(&str, &str); 26] = [
+    let deps: [(&str, &str); 27] = [
         ("printf", "libeyalroz_printf.a"),
         ("src/dsp", "libdeluge-dsp-fixed.a"),
         ("src/dsp", "libdeluge-dsp-float.a"),
@@ -269,6 +269,7 @@ fn link_app_closure(build_dir: &Path, cfg: &str, app_archives: &[PathBuf]) {
         ("src/base", "libdeluge_base.a"),
         ("src/serialization", "libdeluge_serialization.a"),
         ("src/music", "libdeluge_music.a"),
+        ("src/midi", "libdeluge_midi.a"),
         ("src/control", "libdeluge_control.a"),
         ("src/project", "libdeluge_project.a"),
         ("src/ui/controls", "libdeluge_ui_controls.a"),

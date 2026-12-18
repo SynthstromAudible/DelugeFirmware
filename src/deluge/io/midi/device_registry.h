@@ -17,6 +17,9 @@
 
 #pragma once
 
+import deluge.midi.device;
+import deluge.midi.device_id;
+
 /// @file
 /// @brief The host's map between the scenes' MIDI device handles and the cables they name. Cable objects are never
 ///        destroyed while the firmware runs (the fixed ports are statics a factory reset re-constructs in place;
@@ -24,9 +27,6 @@
 ///
 /// Both functions run on the app loop's task only (a MIDI learn offer reaches the shell from
 /// `PlaybackHandler::midiRoutine`, an app-loop job, and the menu runs on the same loop), so the table takes no lock.
-
-#include "midi/device.h"
-#include "midi/device_id.h"
 
 namespace deluge::midi {
 

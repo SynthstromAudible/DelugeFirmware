@@ -1,11 +1,11 @@
-#include "midi/device.h"
-#include "midi/protocol/group_protocol.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
 #include "io/file.hpp"
 #include "storage/fs_status.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 struct FILdata;
 

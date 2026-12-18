@@ -15,16 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-
+export module deluge.midi.wire:ump;
 import std.compat;
+
+import :message;
 
 /// @file
 /// @brief Universal MIDI Packets (UMP) and the MIDI 1.0 messages they carry: system messages (type 0x1) and MIDI 1.0
 ///        channel voice messages (type 0x2). The packet layout is the UMP specification's, bit for bit.
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief A packet's message type, the top four bits of its first word. A reserved type has no enumerator.
 enum class UmpType : uint8_t {

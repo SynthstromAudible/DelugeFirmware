@@ -51,9 +51,6 @@
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/reversion.h"
@@ -115,6 +112,8 @@
 #include "util/notify.h"
 #include "util/shell_slice_out.h"
 import std.compat;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 #include <cassert>
 #include <etl/string.h>
 #include <math.h>

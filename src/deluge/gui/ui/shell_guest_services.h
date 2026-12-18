@@ -21,10 +21,7 @@
 #include "hid/button.h"
 
 import std.compat;
-
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
+import deluge.midi.device;
 
 /// @file
 /// @brief The three real `shell::Service`s the guest runs, and the one call that wires them.

@@ -334,10 +334,16 @@ def relative(repo: Path, path: Path) -> str:
     return path.relative_to(repo).as_posix()
 
 
+# A module's files beside the directory of its partitions (scripts/check_module_layout.py): its interface `X.cppm`, and
+# an implementation unit X.cpp.
+MODULE_FILE_SUFFIXES = (".cppm", ".cpp")
+
+
 def module_home(path: str) -> str:
     """@p path as the layers judge it: a module file `X.cppm` as the first file of `X/`, the directory beside it that
     holds its partitions (scripts/check_module_layout.py), so a library rooted at `X/` owns it and a rule over `X/`
-    covers it. Any other path is itself."""
+    covers it. Any other path is itself: X.cpp may be an ordinary source, and is the library's only where `owner`
+    finds a library rooted at `X/`."""
     if not path.endswith(".cppm"):
         return path
     stem = path.removesuffix(".cppm")
@@ -351,7 +357,15 @@ def forms(path: str) -> tuple[str, ...]:
 
 
 def owner(config: Config, rel_path: str) -> Library | None:
-    """The deepest library whose root holds @p rel_path (a module file `X.cppm` is held by a library rooted at `X/`)."""
+    """The deepest library whose root holds @p rel_path (a module file `X.cppm` or X.cpp is held by a library rooted
+    at `X/`)."""
+    if rel_path.endswith(".cpp"):
+        stem = rel_path.removesuffix(".cpp")
+        beside = [
+            library for library in config.libraries if library.root.rstrip("/") == stem
+        ]
+        if beside:
+            return beside[0]
     rel_path = module_home(rel_path)
     best = None
     for library in config.libraries:
@@ -460,9 +474,10 @@ def library_allows(library: Library, logical: str) -> bool:
 
 
 def library_files(repo: Path, root: str) -> list[Path]:
-    """The source files under @p root, and the module file beside it that its directory holds the partitions of."""
-    beside = repo / f"{root.rstrip('/')}.cppm"
-    return [*source_files(repo, root), *([beside] if beside.is_file() else [])]
+    """The source files under @p root, and the module files beside it (the interface and an implementation unit of the
+    module its directory holds the partitions of)."""
+    beside = [repo / f"{root.rstrip('/')}{suffix}" for suffix in MODULE_FILE_SUFFIXES]
+    return [*source_files(repo, root), *(path for path in beside if path.is_file())]
 
 
 def library_violations(config: Config, repo: Path) -> list[str]:
@@ -701,7 +716,10 @@ def tree_violations(config: Config, repo: Path) -> list[str]:
         elif (
             entry.is_file()
             and entry.name not in config.tree.root_files
-            and not (entry.suffix == ".cppm" and entry.stem in config.tree.directories)
+            and not (
+                entry.suffix in MODULE_FILE_SUFFIXES
+                and entry.stem in config.tree.directories
+            )
         ):
             found.append(
                 f"tree: src/{entry.name} is a file at the src/ root that scripts/layers.toml does not list"

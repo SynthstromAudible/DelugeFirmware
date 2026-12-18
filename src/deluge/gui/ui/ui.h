@@ -23,12 +23,9 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "ui/gfx/grid/rgb.h"
 import std.compat;
+import deluge.midi.device;
 
 class ClipMinder;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class RootUI;
 
 extern uint32_t currentUIMode;

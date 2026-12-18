@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-
+export module deluge.midi.protocol:expression_config;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+import :expression_input;
+import :mpe_zones;
+import :rpn;
+
+export namespace deluge::midi {
 
 /// @brief Which way a group's MIDI goes: received by the Deluge, or sent by it.
 enum class Direction : uint8_t { In, Out };
@@ -35,15 +35,7 @@ class ExpressionConfig {
 public:
 	/// @brief Both directions' zones as the Deluge's upstream MPE port has them by default: lower zone to channel 7,
 	/// upper zone from channel 8.
-	[[nodiscard]] static constexpr ExpressionConfig mpe_port() {
-		constexpr uint8_t kLowerLast = 7;
-		constexpr uint8_t kUpperLast = 8;
-		ExpressionConfig config;
-		for (const Direction direction : {Direction::In, Direction::Out}) {
-			(void)config.set_zones(direction, kLowerLast, kUpperLast);
-		}
-		return config;
-	}
+	[[nodiscard]] static ExpressionConfig mpe_port();
 
 	/// @brief @p direction's zones and bend ranges.
 	[[nodiscard]] constexpr const ExpressionInput& expression(Direction direction) const {

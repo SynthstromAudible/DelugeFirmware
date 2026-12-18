@@ -11,7 +11,6 @@
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/midi_command.h"
 
-#include "midi/device_id.h"
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
@@ -29,6 +28,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using deluge::project::GlobalCommand;
 using deluge::ui::scenes::bind::LearnedBinding;

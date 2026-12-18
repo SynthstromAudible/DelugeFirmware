@@ -25,10 +25,6 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_files.h"
-#include "midi/device.h"
-#include "midi/device_settings.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
@@ -40,6 +36,8 @@
 #include "util/notify.h"
 
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::midi::settings {
 

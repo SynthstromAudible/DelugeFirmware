@@ -1,7 +1,6 @@
 #include "fake_legacy_ui.h"
 #include "board_layout.hpp"
 #include "hid/button.h"
-#include "midi/device.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
@@ -26,6 +25,8 @@
 #include <optional>
 #include <span>
 #include <vector>
+
+import deluge.midi.device;
 
 namespace AudioEngine {
 uint32_t audioSampleTimer = 0;

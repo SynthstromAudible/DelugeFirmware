@@ -15,23 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-/// @file
-/// @brief A MIDI device's saved settings (L4): plain data, kept by the device and, as the seed for ports made later,
-///        by a hosted endpoint.
-
+module deluge.midi.protocol;
 import std.compat;
 
 namespace deluge::midi {
 
-/// @brief A device's settings: plain, saved.
-struct DeviceSettings {
-	bool send_clock = true;
-	bool receive_clock = true;
-	bool relative = false;         ///< Receives relative CCs (MIDI takeover).
-	bool thru = false;             ///< Its input is sent on to the outputs.
-	int32_t velocity_to_level = 0; ///< 0 means none set.
-	constexpr bool operator==(const DeviceSettings&) const = default;
-};
+ExpressionConfig ExpressionConfig::mpe_port() {
+	constexpr uint8_t kLowerLast = 7;
+	constexpr uint8_t kUpperLast = 8;
+	ExpressionConfig config;
+	for (const Direction direction : {Direction::In, Direction::Out}) {
+		(void)config.set_zones(direction, kLowerLast, kUpperLast);
+	}
+	return config;
+}
 
 } // namespace deluge::midi

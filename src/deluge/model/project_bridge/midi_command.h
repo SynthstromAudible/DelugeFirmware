@@ -25,10 +25,8 @@
 #include "project/midi_device_ref.h"
 
 import std.compat;
+import deluge.midi.device;
 
-namespace deluge::midi {
-class Device;
-} // namespace deluge::midi
 class Serializer;
 
 namespace deluge::bridge {

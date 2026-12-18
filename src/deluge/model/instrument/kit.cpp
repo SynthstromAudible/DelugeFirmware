@@ -34,7 +34,6 @@
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
-#include "midi/protocol/expression_config.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -97,6 +96,7 @@
 #include "util/string.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
+import deluge.midi.protocol;
 #include <cstddef>
 #include <cstring>
 

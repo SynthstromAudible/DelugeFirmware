@@ -16,7 +16,6 @@
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
 #include "instruments/classic/params.h"
-#include "midi/device_id.h" // CustomItem's learn hooks name the device a message came on
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
 #include "project/device_settings.h" // RangeSpec::upper_path
@@ -37,6 +36,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::ui::widgets::core {
 class LedFrame;

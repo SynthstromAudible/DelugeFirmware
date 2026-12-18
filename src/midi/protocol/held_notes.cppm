@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-
+export module deluge.midi.protocol:held_notes;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+export namespace deluge::midi {
 
 /// @brief The notes a receiver holds on one input: set by a note-on, cleared by its note-off (a note-on of velocity 0
 /// included) and by All Notes Off of value 0 on its channel, which is all a receiver acts on. 16 channels × 128 bits.

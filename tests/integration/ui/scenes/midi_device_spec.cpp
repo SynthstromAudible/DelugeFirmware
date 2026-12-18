@@ -36,10 +36,6 @@
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "midi/device_id.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/expression_input.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
@@ -110,6 +106,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.midi.device;
+import deluge.midi.device_id;
+import deluge.midi.protocol;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

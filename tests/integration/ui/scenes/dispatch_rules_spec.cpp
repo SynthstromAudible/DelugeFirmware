@@ -13,9 +13,6 @@
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
 #include "model/clip/clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
@@ -54,6 +51,9 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
