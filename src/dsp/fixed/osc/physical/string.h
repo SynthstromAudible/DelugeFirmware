@@ -70,13 +70,14 @@ inline constexpr float kStringStretchLevel = 0.02f;
 
 /// Four samples stored into a string's line at @p at (below kStringLength), and copied past the ring's ends
 /// (state.h): if they're among its first 7, past its end (four starting before 8 cover them); if among its last 3,
-/// before its start (four starting in the last 7). So any four samples' read is one contiguous run
+/// before its start (four starting in the last 7). So any four samples' read is one contiguous run. Four starting
+/// within 3 of the end run on past it: the copy before the start puts the ones past it at the ring's start
 [[gnu::always_inline]] inline void store_ring(float* line, Argon<float> y, uint32_t at) {
 	y.StoreTo(line + at);
 	if (at < 8) [[unlikely]] {
 		y.StoreTo(line + at + kStringLength);
 	}
-	if (at + 8 > kStringLength) [[unlikely]] {
+	if (at > kStringLength - 8) [[unlikely]] {
 		y.StoreTo(line + at - kStringLength);
 	}
 }
@@ -159,22 +160,23 @@ inline constexpr float kStringStretchLevel = 0.02f;
 /// (state.h). If the line isn't known freshly zeroed, an unprimed comb clears its preceding kCombMaxDelay samples.
 /// Only while there's an excitation: a ringing string costs nothing more
 inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, ResonatorState& state) {
-	constexpr uint32_t kMask = kStringLength - 1;
-	const uint32_t history = state.write + kCombOffset; // sample i of the block's kept at history + i
+	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
+	// 2·kStringLength, as ring_wrap() needs
+	const uint32_t history = state.write + kCombOffset;
 	if (!state.comb_primed) {
 		if (!state.line_fresh) {
 			for (uint32_t i = 0; i < kCombMaxDelay; i += 4) {
-				store_ring(line, Argon<float>{0.f}, (history - kCombMaxDelay + i) & kMask);
+				store_ring(line, Argon<float>{0.f}, ring_wrap(history - kCombMaxDelay + i));
 			}
 		}
 		state.comb_primed = true;
 	}
 	const Argon<float> scale_vector{scale};
 	for (int32_t i = 0; i < n; i += 4) {
-		const uint32_t at = (history + static_cast<uint32_t>(i)) & kMask;
+		const uint32_t at = ring_wrap(history + static_cast<uint32_t>(i));
 		const Argon<float> x = Argon<float>::Load(input + i);
 		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
-		const Argon<float> before = Argon<float>::Load(line + ((at - delay) & kMask));
+		const Argon<float> before = Argon<float>::Load(line + ring_back(at, delay));
 		((x - before) * scale_vector).StoreTo(input + i);
 	}
 	if (n > 0) {
@@ -225,7 +227,6 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 [[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
                                       float* line, ResonatorState& state, bool cancels_dc = true,
                                       const StringCoeffs* from = nullptr) {
-	constexpr uint32_t kMask = kStringLength - 1;
 	constexpr uint32_t kStep = kWide ? 8 : 4;
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(kGlide ? from->taps.data() : coeffs.taps.data());
@@ -240,6 +241,7 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 	Argon<float> highest{-1e30f};
 	Argon<float> lowest{1e30f};
 	uint32_t write = state.write;
+	const uint32_t newest = coeffs.period - 1; // how far back lane 0's newest tap is (held: the stores could alias it)
 
 	// Four samples from the taps at @p tap, plus @p x: the newest tap's product and the next in one sum, the other
 	// two in another, so no chain is longer than two
@@ -268,7 +270,7 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 	const int32_t loops = static_cast<int32_t>((static_cast<uint32_t>(n) + kStep - 1) / kStep);
 	for (int32_t i = 0; i < loops; i++) {
 		// Lane 0's newest tap, a period less one back
-		const float* tap = line + ((write + kStringLength + 1 - coeffs.period) & kMask);
+		const float* tap = line + ring_back(write, newest);
 		const float* x = input + (kStep * i);
 		int32_t* o = out + (kStep * i);
 		if constexpr (kWide) {
@@ -296,7 +298,7 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 			const Argon<float> first = near1 + far1;
 			const Argon<float> second = near2 + far2;
 			store(first, write);
-			store(second, (write + 4) & kMask);
+			store(second, ring_wrap(write + 4));
 			emit(first, o);
 			emit(second, o + 4);
 		}
@@ -308,9 +310,9 @@ template <bool kInput, bool kAdd, bool kWide, bool kGlide = false>
 			store(y, write);
 			emit(y, o);
 		}
-		write = (write + kStep) & kMask;
+		write = ring_wrap(write + kStep);
 	}
-	state.write = (state.write + static_cast<uint32_t>(n)) & kMask;
+	state.write = ring_wrap(state.write + static_cast<uint32_t>(n)); // n is at most kMaxBlock
 	if (n > 0) {
 		state.line_fresh = false;
 	}

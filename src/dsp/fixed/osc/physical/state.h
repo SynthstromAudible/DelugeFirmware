@@ -27,12 +27,37 @@ namespace deluge::dsp::fixed::physical {
 
 /// A string's delay line is a kStringLength-sample ring. The taps read up to 3 samples before and 7 after it; the
 /// four-sample copies need kStringFront and kStringBack guard samples around the ring (string.h).
-inline constexpr size_t kStringLength = 2048;
 inline constexpr size_t kStringFront = 8; ///< Room before the ring, for copies of its end
 inline constexpr size_t kStringBack = 12; ///< Room after it, for copies of its start
+/// What's asked of the allocator for a line: with its 4-byte header and 4-byte footer, exactly two of its 4096-byte
+/// blocks, which padSize() leaves as they are (a whole number of them, nothing over to round up to a power of two)
+inline constexpr size_t kStringLineRequest = 8184;
+inline constexpr size_t kStringLineAlign = 16; ///< A line's storage starts this aligned within its allocation
+/// The allocation starts 4 bytes into a block (its header): up to 12 bytes to bring the storage to kStringLineAlign
+inline constexpr size_t kStringLineSlack = 12;
+/// The ring: the most samples, a multiple of 8, whose storage fits the request after the slack. 2016, so no longer a
+/// power of two: indices wrap by compare (ring_wrap())
+inline constexpr size_t kStringLength =
+    (((kStringLineRequest - kStringLineSlack) / sizeof(float)) - kStringFront - kStringBack) / 8 * 8;
 /// The line's storage, in floats: a string's line pointer is kStringFront into it
 inline constexpr size_t kStringStorage = kStringFront + kStringLength + kStringBack;
-/// The longest loop a string plays: past this its reads would reach samples already written over. 21.6 Hz
+static_assert(kStringLength % 8 == 0);
+static_assert((kStringStorage * sizeof(float)) + kStringLineSlack <= kStringLineRequest);
+static_assert(((kStringStorage + 8) * sizeof(float)) + kStringLineSlack > kStringLineRequest); // as long as it fits
+static_assert(kStringLineRequest + 8 == 2 * 4096); // padSize(kStringLineRequest) == kStringLineRequest
+static_assert(kStringLineSlack + 4 >= kStringLineAlign);
+
+/// @p i, below 2·kStringLength, wrapped onto the ring
+[[gnu::always_inline]] inline constexpr uint32_t ring_wrap(uint32_t i) {
+	return i >= kStringLength ? i - static_cast<uint32_t>(kStringLength) : i;
+}
+
+/// The ring index @p back (at most kStringLength) before @p at (on the ring)
+[[gnu::always_inline]] inline constexpr uint32_t ring_back(uint32_t at, uint32_t back) {
+	return ring_wrap(at + static_cast<uint32_t>(kStringLength) - back);
+}
+
+/// The longest loop a string plays: past this its reads would reach samples already written over. 22 Hz
 inline constexpr size_t kMaxStringPeriod = kStringLength - 8;
 /// The shortest: four samples are worked out at once, each from samples at least this far back. 8.8 kHz
 inline constexpr size_t kMinStringPeriod = 5;
@@ -40,16 +65,21 @@ inline constexpr size_t kMinStringPeriod = 5;
 inline constexpr size_t kMinWideStringPeriod = 9;
 /// Comb bounds, independent of the string's ring guards:
 /// - kCombMaxDelay keeps writes ahead of samples the string has yet to read.
-/// - kCombMaxPeriod keeps the copied history away from the taps' unread ring samples.
+/// - kCombMaxPeriod keeps the copied history away from the taps' unread ring samples: the history reaches
+///   kCombOffset + a block (kMaxBlock, 128) + 3 ahead of where the string writes, the taps a period + 2 back, so
+///   kCombOffset + kCombMaxPeriod + 134 within the ring keeps them apart. The largest multiple of 8 that allows: 1240
+///   (35.6 Hz).
 /// - A strike position's delay is also capped at kCombMaxDelay.
 /// After the comb stops, since_comb keeps its history out of the taps until the string has written past it.
 inline constexpr uint32_t kCombOffset = 640;
 inline constexpr uint32_t kCombMaxDelay = kCombOffset - 8;
-inline constexpr uint32_t kCombMaxPeriod = 1272;
+inline constexpr uint32_t kCombMaxPeriod = 1240;
 inline constexpr uint32_t kCombClearPeriod = kStringLength - kCombOffset - 4;
 static_assert(kCombOffset + kCombMaxPeriod + 134 < kStringLength);
-static_assert(kCombMaxPeriod < kCombClearPeriod); // so the comb's own periods are never held
-static_assert(kCombMaxDelay % 4 == 0);            // cleared four at a time
+static_assert(kCombOffset + kCombMaxPeriod + 8 + 134 >= kStringLength); // as long as that allows, to 8
+static_assert(kCombMaxPeriod < kCombClearPeriod);                       // so the comb's own periods are never held
+static_assert(kCombMaxPeriod / 2 <= kCombMaxDelay);                     // a strike in the middle fits
+static_assert(kCombMaxDelay % 4 == 0);                                  // cleared four at a time
 
 /// Modes in a modal resonator: two vectors of four
 inline constexpr size_t kNumModes = 8;
