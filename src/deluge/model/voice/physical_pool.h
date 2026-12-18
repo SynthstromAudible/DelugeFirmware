@@ -25,6 +25,7 @@
 /// and gives back the ones beyond that once they've gone unused for a while.
 ///
 /// Times are audioSampleTimer values, which wrap: they're only ever compared by unsigned subtraction.
+/// Not locked: main-loop context only (note-ons, the render, the idle task), never an interrupt.
 class PhysicalPool {
 public:
 	static constexpr size_t kMinSpares = 2; ///< Kept ready while a physical sound exists

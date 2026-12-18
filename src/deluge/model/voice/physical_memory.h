@@ -20,8 +20,14 @@
 #include <array>
 #include <cstdint>
 
+class PhysicalPool;
+
+/// The parts' pool, shared by all physical voices: blocks a part fits in, aligned within them.
+PhysicalPool& physicalPartPool();
+
 /// A physical voice's engine state (SynthMode::PHYSICAL): its two sources and the delay lines of selected strings.
-/// Prepared at note-on, so rendering doesn't allocate except when a held source changes to string mode.
+/// Prepared at note-on, its part and lines taken from the pools (physical_pool.h), which allocate only when they've no
+/// spare. Rendering takes a line only when a held source changes to string mode. Main-loop context only.
 class PhysicalVoiceMemory {
 public:
 	struct SourceRequest {
@@ -48,27 +54,31 @@ public:
 	/// Part @p part's source @p source's string line. Does not allocate; null if unavailable.
 	[[nodiscard]] float* line(int32_t part, int32_t source) const;
 
-	/// Remember a selected string; allocate one supplemental line only on a transition to string mode.
+	/// Remember a selected string; take a line from the pool only on a transition to string mode. A line's kept till
+	/// release(), whatever's selected after.
 	void selectString(int32_t part, int32_t source, bool selected);
 
 	/// Strike or pluck every source again: a note on
 	void retrigger();
 
+	/// Give the part and its lines back to the pools
 	void release();
 
 private:
 	struct alignas(16) Part {
 		std::array<deluge::dsp::fixed::physical::SourceState, 2> sources;
-		std::array<float*, 2> lines;                  ///< kStringFront into each's storage
-		std::array<void*, 2> supplementalAllocations; ///< Original blocks, when a line wasn't in allocation_
+		std::array<float*, 2> lines;          ///< kStringFront into each's storage
+		std::array<void*, 2> lineAllocations; ///< Each line's block from stringLinePool()
+		void* allocation;                     ///< This part's block from physicalPartPool(): it's aligned inside
 		std::array<bool, 2> selectedStrings;
 	};
 	static_assert(sizeof(Part) % alignof(Part) == 0);
 
-	bool allocateBlock(uint8_t lineMask);
-	static float* allocateSupplementalLine(Part& part, int32_t source);
+	friend PhysicalPool& physicalPartPool();
 
-	void* allocation_ = nullptr; ///< Original block: parts_ may be aligned inside it
+	bool acquirePart();
+	static void acquireLine(Part& part, int32_t source);
+
 	Part* parts_ = nullptr;
 	int32_t numParts_ = 0;
 };

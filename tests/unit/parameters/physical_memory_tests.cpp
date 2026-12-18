@@ -1,6 +1,9 @@
 #include "CppUTest/TestHarness.h"
 #include "mocks/memory.h"
 #include "model/voice/physical_memory.h"
+#include "model/voice/physical_pool.h"
+#include "processing/engines/audio_engine.h"
+#include <array>
 #include <cstdint>
 
 namespace {
@@ -23,23 +26,63 @@ PhysicalVoiceMemory::SourceRequests twoStrings() {
 	requests[1] = {.active = true, .baseIncrement = 0x20000000u, .stringSelected = true};
 	return requests;
 }
+
+PhysicalVoiceMemory::SourceRequests noStrings() {
+	PhysicalVoiceMemory::SourceRequests requests{};
+	requests[0] = {.active = true, .baseIncrement = 0x10000000u, .stringSelected = false};
+	return requests;
+}
+
+/// Top both pools up, as the idle task does while a physical sound exists
+void topUpPools() {
+	stringLinePool().maintain(true, AudioEngine::audioSampleTimer);
+	physicalPartPool().maintain(true, AudioEngine::audioSampleTimer);
+}
+
+/// Free every spare, as when no physical sound's left and they've lingered
+void drainPools() {
+	const uint32_t later = AudioEngine::audioSampleTimer + PhysicalPool::kSpareLingerSamples;
+	stringLinePool().maintain(false, later);
+	physicalPartPool().maintain(false, later);
+}
+
+/// A line in its own block, 16-byte aligned, with its guard samples
+void checkLine(float* line) {
+	CHECK(line != nullptr);
+	CHECK_EQUAL(0, addressValue(line - physical::kStringFront) % physical::kStringLineAlign);
+	CHECK(parameter_test::contains(line - physical::kStringFront, physical::kStringStorage * sizeof(float)));
+}
+
+/// What whoever attaches a line that isn't known to be zero leaves (state.h's clean and line_fresh)
+void checkUnclean(const physical::SourceState& source) {
+	CHECK_EQUAL(0, source.resonator.clean);
+	CHECK_FALSE(source.resonator.line_fresh);
+}
 } // namespace
 
 // NOLINTBEGIN(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
 TEST_GROUP(PhysicalVoiceMemoryTests) {
 	size_t liveAtStart = 0;
+	uint32_t timerAtStart = 0;
 
 	void setup() override {
+		timerAtStart = AudioEngine::audioSampleTimer;
+		AudioEngine::audioSampleTimer = 0x12345678u;
+		drainPools();
 		liveAtStart = parameter_test::liveAllocations();
 		parameter_test::resetAllocator();
 	}
 
 	void teardown() override {
+		drainPools();
+		CHECK_EQUAL(0, stringLinePool().spares());
+		CHECK_EQUAL(0, physicalPartPool().spares());
 		CHECK_EQUAL(liveAtStart, parameter_test::liveAllocations());
+		AudioEngine::audioSampleTimer = timerAtStart;
 	}
 };
 
-TEST(PhysicalVoiceMemoryTests, ZeroStringsUsesOneAlignedPartAllocation) {
+TEST(PhysicalVoiceMemoryTests, ZeroStringsTakesOnlyAnAlignedPart) {
 	PhysicalVoiceMemory::SourceRequests requests{};
 	requests[0] = {.active = false, .baseIncrement = 0xFFFFFFFFu, .stringSelected = true};
 	requests[1] = {.active = true, .baseIncrement = 0x80000000u, .stringSelected = true};
@@ -47,90 +90,180 @@ TEST(PhysicalVoiceMemoryTests, ZeroStringsUsesOneAlignedPartAllocation) {
 	CHECK_EQUAL(1, memory.prepare(requests));
 	CHECK_EQUAL(1, parameter_test::allocationAttempts());
 	CHECK(parameter_test::contains(&memory.source(0, 0), sizeof(physical::SourceState)));
+	CHECK(parameter_test::contains(&memory.source(0, 1), sizeof(physical::SourceState)));
 	CHECK_EQUAL(0, addressValue(&memory.source(0, 0)) % alignof(physical::SourceState));
 	CHECK(memory.line(0, 0) == nullptr);
 	CHECK(memory.line(0, 1) == nullptr);
 }
 
-TEST(PhysicalVoiceMemoryTests, OneAndTwoStringLayoutsUseOneAllocation) {
+TEST(PhysicalVoiceMemoryTests, ANoteOnTakesPooledMemoryWithoutAllocating) {
+	parameter_test::allocateInternal(true);
+	topUpPools();
+	CHECK_EQUAL(2, stringLinePool().spares());
+	CHECK_EQUAL(2, physicalPartPool().spares());
+	const size_t attempts = parameter_test::allocationAttempts();
+
+	PhysicalVoiceMemory memory;
+	CHECK_EQUAL(1, memory.prepare(twoStrings()));
+	CHECK_EQUAL(attempts, parameter_test::allocationAttempts());
+	CHECK_EQUAL(0, stringLinePool().spares());
+	CHECK_EQUAL(1, physicalPartPool().spares());
+	CHECK_EQUAL(0, addressValue(&memory.source(0, 0)) % alignof(physical::SourceState));
+	for (int32_t s = 0; s < 2; s++) {
+		checkLine(memory.line(0, s));
+		checkUnclean(memory.source(0, s));
+	}
+	CHECK(memory.line(0, 0) != memory.line(0, 1));
+}
+
+TEST(PhysicalVoiceMemoryTests, ReleaseReturnsLinesAndPartToThePools) {
+	parameter_test::allocateInternal(true);
+	PhysicalVoiceMemory memory;
+	CHECK_EQUAL(1, memory.prepare(twoStrings()));
+	CHECK_EQUAL(3, parameter_test::allocationAttempts()); // the pools were empty: a part and two lines allocated
+	const size_t lineSpares = stringLinePool().spares();
+	const size_t partSpares = physicalPartPool().spares();
+	memory.release();
+	CHECK_EQUAL(0, memory.partCount());
+	CHECK(memory.line(0, 0) == nullptr);
+	CHECK_EQUAL(lineSpares + 2, stringLinePool().spares());
+	CHECK_EQUAL(partSpares + 1, physicalPartPool().spares());
+	CHECK_EQUAL(0, parameter_test::freeCount());
+	memory.release(); // twice is harmless
+	CHECK_EQUAL(lineSpares + 2, stringLinePool().spares());
+}
+
+TEST(PhysicalVoiceMemoryTests, AReusedLineIsNotClearedAndThePartStartsAfresh) {
+	parameter_test::allocateInternal(true);
+	float* line = nullptr;
 	{
 		PhysicalVoiceMemory memory;
 		CHECK_EQUAL(1, memory.prepare(oneString()));
-		CHECK_EQUAL(1, parameter_test::allocationAttempts());
-		float* line = memory.line(0, 0);
-		CHECK(line != nullptr);
-		CHECK(memory.source(0, 0).resonator.line_fresh);
-		CHECK(memory.line(0, 1) == nullptr);
-		CHECK_EQUAL(0, addressValue(line) % 16);
-		CHECK(parameter_test::contains(line - physical::kStringFront, physical::kStringStorage * sizeof(float)));
-		CHECK(line[-1] == 0.f);
-		CHECK(line[0] == 0.f);
-		CHECK(line[physical::kStringLength - 1] == 0.f);
-		CHECK(line[physical::kStringLength + physical::kStringBack - 1] == 0.f);
-		memory.selectString(0, 0, true);
-		CHECK_EQUAL(1, parameter_test::allocationAttempts());
+		line = memory.line(0, 0);
+		line[-1] = 0.25f;
+		line[37] = -0.5f;
+		physical::ResonatorState& resonator = memory.source(0, 0).resonator;
+		resonator.clean = 500;
+		resonator.quiet = false;
+		resonator.write = 123;
 	}
-	{
-		PhysicalVoiceMemory memory;
-		CHECK_EQUAL(1, memory.prepare(twoStrings()));
-		CHECK_EQUAL(1, parameter_test::allocationAttempts());
-		CHECK(memory.line(0, 0) != nullptr);
-		CHECK(memory.line(0, 1) != nullptr);
-		CHECK(parameter_test::contains(&memory.source(0, 1), sizeof(physical::SourceState)));
-	}
-}
-
-TEST(PhysicalVoiceMemoryTests, CombinedFailureFallsBackToOnePlayableString) {
-	parameter_test::failAllocationAfter(0);
+	const size_t attempts = parameter_test::allocationAttempts();
 	PhysicalVoiceMemory memory;
-	CHECK_EQUAL(1, memory.prepare(twoStrings()));
-	CHECK_EQUAL(2, parameter_test::allocationAttempts());
-	CHECK(memory.line(0, 0) != nullptr);
+	CHECK_EQUAL(1, memory.prepare(oneString()));
+	CHECK_EQUAL(attempts, parameter_test::allocationAttempts());
+	CHECK(memory.line(0, 0) == line); // the most recently released spare
+	CHECK(line[37] == -0.5f);         // not cleared: the render clears what the taps would read (string.h)
+	const physical::ResonatorState& resonator = memory.source(0, 0).resonator;
+	checkUnclean(memory.source(0, 0));
+	CHECK(resonator.quiet);
+	CHECK_EQUAL(0, resonator.write);
 	CHECK(memory.line(0, 1) == nullptr);
 }
 
-TEST(PhysicalVoiceMemoryTests, SingleStringFailureFallsBackWithoutRepeatingTheSameRequest) {
-	parameter_test::failAllocationAfter(0);
-	PhysicalVoiceMemory memory;
-	CHECK_EQUAL(1, memory.prepare(oneString()));
-	CHECK_EQUAL(2, parameter_test::allocationAttempts());
-	CHECK(memory.line(0, 0) == nullptr);
+TEST(PhysicalVoiceMemoryTests, ABurstPastTheSparesStillGetsLines) {
+	parameter_test::allocateInternal(true);
+	topUpPools();
+	const size_t attempts = parameter_test::allocationAttempts();
+	std::array<PhysicalVoiceMemory, 3> voices;
+	for (PhysicalVoiceMemory& voice : voices) {
+		CHECK_EQUAL(1, voice.prepare(twoStrings()));
+		for (int32_t s = 0; s < 2; s++) {
+			checkLine(voice.line(0, s));
+			checkUnclean(voice.source(0, s));
+		}
+	}
+	// Two spare lines and two spare parts taken, then four lines and a part allocated
+	CHECK_EQUAL(attempts + 5, parameter_test::allocationAttempts());
+	CHECK_EQUAL(0, stringLinePool().spares());
+	CHECK_EQUAL(0, physicalPartPool().spares());
+	CHECK(voices[0].line(0, 0) != voices[2].line(0, 1));
+	for (PhysicalVoiceMemory& voice : voices) {
+		voice.release();
+	}
+	CHECK_EQUAL(6, stringLinePool().spares());
+	CHECK_EQUAL(3, physicalPartPool().spares());
 }
 
-TEST(PhysicalVoiceMemoryTests, FallsBackToTheOtherStringAndThenStateOnly) {
-	parameter_test::failAllocationsAfter(0, 2);
+TEST(PhysicalVoiceMemoryTests, ExternalBlocksAreFreedOnRelease) {
+	// allocateInternal(false): as when internal RAM is full, the blocks come from external RAM
+	const size_t liveBefore = parameter_test::liveAllocations();
+	{
+		PhysicalVoiceMemory memory;
+		CHECK_EQUAL(1, memory.prepare(oneString()));
+		CHECK_EQUAL(2, parameter_test::allocationAttempts());
+		float* line = memory.line(0, 0);
+		line[-1] = 0.25f;
+		line[37] = -0.5f;
+		CHECK_EQUAL(1, memory.prepare(oneString()));
+		CHECK_EQUAL(2, parameter_test::allocationAttempts());
+		memory.retrigger();
+		CHECK(memory.line(0, 0) == line);
+		CHECK(line[-1] == 0.25f);
+		CHECK(line[37] == -0.5f);
+		memory.selectString(0, 1, true);
+		checkLine(memory.line(0, 1));
+		checkUnclean(memory.source(0, 1));
+		CHECK_EQUAL(3, parameter_test::allocationAttempts());
+		memory.release();
+		CHECK_EQUAL(liveBefore, parameter_test::liveAllocations());
+		CHECK_EQUAL(3, parameter_test::freeCount());
+		CHECK_EQUAL(0, stringLinePool().spares());
+		CHECK_EQUAL(0, physicalPartPool().spares());
+	}
+	CHECK_EQUAL(liveBefore, parameter_test::liveAllocations());
+}
+
+TEST(PhysicalVoiceMemoryTests, AFailedLineLeavesThatStringSilent) {
+	parameter_test::failAllocationsAfter(1, 1); // the part, then the first line fails
 	PhysicalVoiceMemory memory;
 	CHECK_EQUAL(1, memory.prepare(twoStrings()));
 	CHECK_EQUAL(3, parameter_test::allocationAttempts());
 	CHECK(memory.line(0, 0) == nullptr);
-	CHECK(memory.line(0, 1) != nullptr);
-
-	parameter_test::resetAllocator();
-	parameter_test::failAllocationsAfter(0, 3);
-	PhysicalVoiceMemory stateOnly;
-	CHECK_EQUAL(1, stateOnly.prepare(twoStrings()));
-	CHECK_EQUAL(4, parameter_test::allocationAttempts());
-	CHECK(stateOnly.line(0, 0) == nullptr);
-	CHECK(stateOnly.line(0, 1) == nullptr);
+	checkLine(memory.line(0, 1));
 }
 
-TEST(PhysicalVoiceMemoryTests, FailedInitialLayoutRetriesOnlyOnANewNote) {
-	parameter_test::failAllocationsAfter(0, 4);
+TEST(PhysicalVoiceMemoryTests, AFailedPartRetriesOnlyOnANewNote) {
+	parameter_test::failAllocationsAfter(0, 1);
 	PhysicalVoiceMemory memory;
 	CHECK_EQUAL(0, memory.prepare(twoStrings()));
-	CHECK_EQUAL(4, parameter_test::allocationAttempts());
+	CHECK_EQUAL(1, parameter_test::allocationAttempts()); // no lines without a part
 	CHECK_EQUAL(0, memory.partCount());
+	CHECK(memory.line(0, 0) == nullptr);
 	CHECK_EQUAL(1, memory.prepare(twoStrings()));
-	CHECK_EQUAL(5, parameter_test::allocationAttempts());
-	CHECK(memory.line(0, 0) != nullptr);
-	CHECK(memory.line(0, 1) != nullptr);
+	CHECK_EQUAL(4, parameter_test::allocationAttempts());
+	checkLine(memory.line(0, 0));
+	checkLine(memory.line(0, 1));
+}
+
+TEST(PhysicalVoiceMemoryTests, HeldNoteSwitchedToStringGetsAPooledLine) {
+	parameter_test::allocateInternal(true);
+	PhysicalVoiceMemory memory;
+	CHECK_EQUAL(1, memory.prepare(noStrings()));
+	CHECK(memory.line(0, 0) == nullptr);
+	memory.source(0, 0).resonator.clean = 99; // as a modal resonator could have left it
+	topUpPools();
+	const size_t attempts = parameter_test::allocationAttempts();
+
+	memory.selectString(0, 0, true);
+	CHECK_EQUAL(attempts, parameter_test::allocationAttempts());
+	CHECK_EQUAL(1, stringLinePool().spares());
+	float* line = memory.line(0, 0);
+	checkLine(line);
+	checkUnclean(memory.source(0, 0));
+
+	// Switched away, the line's kept till the note's released
+	memory.selectString(0, 0, false);
+	CHECK(memory.line(0, 0) == line);
+	memory.selectString(0, 0, true);
+	CHECK(memory.line(0, 0) == line);
+	CHECK_EQUAL(attempts, parameter_test::allocationAttempts());
+	memory.release();
+	CHECK_EQUAL(2, stringLinePool().spares());
 }
 
 TEST(PhysicalVoiceMemoryTests, LiveSelectionAttemptsOnceAndRetriesOnAConfigurationTransition) {
-	PhysicalVoiceMemory::SourceRequests requests{};
-	requests[0] = {.active = true, .baseIncrement = 0x10000000u, .stringSelected = false};
 	PhysicalVoiceMemory memory;
-	CHECK_EQUAL(1, memory.prepare(requests));
+	CHECK_EQUAL(1, memory.prepare(noStrings()));
 	CHECK_EQUAL(1, parameter_test::allocationAttempts());
 	parameter_test::failAllocationAfter(0);
 	memory.selectString(0, 0, true);
@@ -141,32 +274,6 @@ TEST(PhysicalVoiceMemoryTests, LiveSelectionAttemptsOnceAndRetriesOnAConfigurati
 	memory.selectString(0, 0, false);
 	memory.selectString(0, 0, true);
 	CHECK_EQUAL(3, parameter_test::allocationAttempts());
-	CHECK(memory.line(0, 0) != nullptr);
-}
-
-TEST(PhysicalVoiceMemoryTests, RetriggerPreservesLinesAndReleaseFreesOriginalBlocks) {
-	const size_t liveBefore = parameter_test::liveAllocations();
-	{
-		PhysicalVoiceMemory memory;
-		CHECK_EQUAL(1, memory.prepare(oneString()));
-		CHECK_EQUAL(1, parameter_test::allocationAttempts());
-		float* line = memory.line(0, 0);
-		line[-1] = 0.25f;
-		line[37] = -0.5f;
-		CHECK_EQUAL(1, memory.prepare(oneString()));
-		CHECK_EQUAL(1, parameter_test::allocationAttempts());
-		memory.retrigger();
-		CHECK(line[-1] == 0.25f);
-		CHECK(line[37] == -0.5f);
-		memory.selectString(0, 1, true);
-		float* supplemental = memory.line(0, 1);
-		CHECK(supplemental != nullptr);
-		CHECK(memory.source(0, 1).resonator.line_fresh);
-		CHECK_EQUAL(2, parameter_test::allocationAttempts());
-		memory.release();
-		CHECK_EQUAL(liveBefore, parameter_test::liveAllocations());
-		CHECK_EQUAL(2, parameter_test::freeCount());
-	}
-	CHECK_EQUAL(liveBefore, parameter_test::liveAllocations());
+	checkLine(memory.line(0, 0));
 }
 // NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
