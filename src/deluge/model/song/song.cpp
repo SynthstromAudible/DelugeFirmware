@@ -455,7 +455,7 @@ Song::~Song() {
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 
-import deluge.music;
+import deluge.music.key_change;
 
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the

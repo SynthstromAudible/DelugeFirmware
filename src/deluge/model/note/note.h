@@ -21,7 +21,7 @@
 #include "project/iterance.h"
 import std.compat;
 
-import deluge.music;
+import deluge.music.key_change;
 
 class Note : public Positionable {
 public:
@@ -62,8 +62,9 @@ public:
 	/// Lift is noteOff velocity.
 	uint8_t lift{};
 	/// What the note remembers of the in-key note it hangs off in a scale-mode clip, when the key cannot derive it
-	/// (music/accidentals.cppm). Written by scale changes; a note moved by hand starts derived again. Copied wherever a
-	/// note's fields are copied one by one, and saved as the row's `noteAnchors`. Sits in what was trailing padding.
+	/// (music/key_change/accidentals.cppm). Written by scale changes; a note moved by hand starts derived again. Copied
+	/// wherever a note's fields are copied one by one, and saved as the row's `noteAnchors`. Sits in what was trailing
+	/// padding.
 	deluge::music::AnchorMarker anchor{};
 
 	// Understanding the probability field: the first bit says whether it's based on a previous one.

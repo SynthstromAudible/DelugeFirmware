@@ -1,7 +1,7 @@
 #pragma once
 import std.compat;
 
-import deluge.music;
+import deluge.music.western;
 
 namespace deluge {
 std::expected<char*, std::errc> to_chars(char* first, char* last, float value, int precision);

@@ -21,7 +21,7 @@
 #include <ostream>
 #include <variant>
 
-import deluge.music;
+import deluge.music.core;
 
 /// @file
 /// @brief Prints a set of notes, a built-in scale, a scale choice, a set of scales and a musical key in a failed

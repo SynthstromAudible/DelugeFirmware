@@ -22,7 +22,7 @@
 #include "ui/widgets/core/encoder_acceleration.h"
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 #define PREVIEW_OFF 0
 #define PREVIEW_ONLY_WHILE_NOT_PLAYING 1

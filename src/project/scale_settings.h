@@ -19,7 +19,7 @@
 
 #include "serialization/schema/extras.h"
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::project {
 

@@ -1,6 +1,6 @@
 module;
 
-export module deluge.music:scale_mapper;
+export module deluge.music.core:scale_mapper;
 import std;
 
 import :pitch_class_set;

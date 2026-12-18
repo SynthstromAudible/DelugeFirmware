@@ -32,7 +32,7 @@
 #include "ui/gfx/grid/rgb.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.key_change;
 
 struct DetachedRow;
 class Song;
@@ -98,9 +98,9 @@ public:
 	/// Adds, as intervals above @p key's root, every pitch this clip has notes on. Changes nothing.
 	void seeWhatNotesWithinOctaveArePresent(deluge::music::PitchClassSet&, deluge::music::Key) const;
 	/// @brief Like seeWhatNotesWithinOctaveArePresent(), but adds what each note hangs off rather than its pitch: its
-	///        lineage anchor under @p lineageKey (music/accidentals.cppm), as an interval above @p key's root. So an
-	///        accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p lineageKey
-	///        counts for nothing. Changes nothing.
+	///        lineage anchor under @p lineageKey (music/key_change/accidentals.cppm), as an interval above @p key's
+	///        root. So an accidental counts as the in-key note it is displayed on, and a note whose anchor is not in @p
+	///        lineageKey counts for nothing. Changes nothing.
 	void seeWhatAnchorsWithinOctaveArePresent(deluge::music::PitchClassSet& anchorsWithinOctavePresent,
 	                                          const deluge::music::Key& key,
 	                                          const deluge::music::Key& lineageKey) const;

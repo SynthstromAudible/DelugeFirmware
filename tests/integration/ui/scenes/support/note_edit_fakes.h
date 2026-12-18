@@ -43,7 +43,7 @@
 #include <variant>
 #include <vector>
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::ui::scenes::spec {
 

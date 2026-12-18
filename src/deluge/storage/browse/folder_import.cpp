@@ -66,7 +66,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 extern bool shouldInterpretNoteNames;
 extern bool octaveStartsFromA;

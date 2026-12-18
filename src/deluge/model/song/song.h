@@ -43,7 +43,7 @@
 #include <etl/string.h>
 
 import std.compat;
-import deluge.music;
+import deluge.music.key_change;
 
 class MidiCommand;
 namespace deluge::storage {
@@ -184,8 +184,8 @@ public:
 	/// the root.
 	deluge::music::PitchClassSet notesInScaleModeClips();
 	/// Returns a PitchClassSet with the in-key notes in use in scale mode clips, as intervals above the root: each note
-	/// counts as its lineage anchor under @p lineageKey (music/accidentals.cppm), so an accidental counts as the in-key
-	/// note it hangs off. @p clipToSkip, if given, is not counted.
+	/// counts as its lineage anchor under @p lineageKey (music/key_change/accidentals.cppm), so an accidental counts as
+	/// the in-key note it hangs off. @p clipToSkip, if given, is not counted.
 	deluge::music::PitchClassSet anchorsInScaleModeClips(const deluge::music::Key& lineageKey,
 	                                                     InstrumentClip* clipToSkip = nullptr);
 

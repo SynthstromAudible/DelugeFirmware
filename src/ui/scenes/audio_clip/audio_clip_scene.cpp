@@ -73,7 +73,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::ui::scenes::audio_clip {
 

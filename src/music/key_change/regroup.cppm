@@ -1,14 +1,12 @@
 module;
 
-export module deluge.music:regroup;
+export module deluge.music.key_change:regroup;
 import std.compat;
+import deluge.music.western;
 
 import :accidentals;
 import :anchor_marker;
-import :key;
-import :key_change;
-import :scale_change;
-import :western.spelling;
+import :change;
 
 /// @file
 /// @brief Planning where a scale change moves a scale-mode clip's rows and notes.

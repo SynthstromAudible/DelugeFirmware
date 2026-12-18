@@ -66,7 +66,7 @@
 #include "util/synth_noise.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 

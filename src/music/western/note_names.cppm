@@ -1,9 +1,8 @@
 module;
 
-export module deluge.music:western.note_names;
+export module deluge.music.western:note_names;
 import std.compat;
-
-import :pitch;
+import deluge.music.core;
 
 /// @file
 /// @brief Notes named as the menus and popups spell them: a letter, an accidental on the black keys, and an octave

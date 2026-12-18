@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-import deluge.music;
+import deluge.music.western;
 
 #include <cppspec.hpp>
 

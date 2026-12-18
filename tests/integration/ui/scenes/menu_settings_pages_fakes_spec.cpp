@@ -55,7 +55,7 @@
 #include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
-import deluge.music;
+import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

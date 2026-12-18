@@ -1,6 +1,6 @@
 module;
 
-export module deluge.music:anchor_marker;
+export module deluge.music.key_change:anchor_marker;
 import std.compat;
 
 export namespace deluge::music {

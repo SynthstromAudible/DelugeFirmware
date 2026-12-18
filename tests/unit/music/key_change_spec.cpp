@@ -4,7 +4,7 @@
 #include <optional>
 #include <variant>
 
-import deluge.music;
+import deluge.music.key_change;
 
 #include <cppspec.hpp>
 

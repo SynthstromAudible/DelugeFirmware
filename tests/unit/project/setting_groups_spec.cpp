@@ -31,7 +31,7 @@
 
 #include "support/matchers/value_matchers.h"
 
-import deluge.music;
+import deluge.music.core;
 
 #include "cppspec.hpp"
 

@@ -2,7 +2,7 @@
 
 Gate scale-ids:
     the upgrader's built-in scale ids (tools/deluge-upgrade/src/scale_ids.rs) are the firmware's
-    (src/music/scales.cppm kBuiltInScaleDefs), the same ids in the same order: a song's disabled scales are named by them
+    (src/music/core/scales.cppm kBuiltInScaleDefs), the same ids in the same order: a song's disabled scales are named by them
 """
 
 import unittest

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-import deluge.music;
+import deluge.music.core;
 
 #include <cppspec.hpp>
 

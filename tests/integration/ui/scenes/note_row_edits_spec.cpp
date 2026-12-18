@@ -66,7 +66,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.music;
+import deluge.music.western;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;

@@ -1,6 +1,6 @@
 module;
 
-module deluge.music;
+module deluge.music.key_change;
 import std.compat;
 
 namespace deluge::music {

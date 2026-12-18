@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <optional>
 
-import deluge.music;
+import deluge.music.western;
 
 #include <cppspec.hpp>
 

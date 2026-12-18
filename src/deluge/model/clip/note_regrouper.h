@@ -22,7 +22,7 @@
 #include "project/topology/ids.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.key_change;
 
 class InstrumentClip;
 class ModelStackWithTimelineCounter;

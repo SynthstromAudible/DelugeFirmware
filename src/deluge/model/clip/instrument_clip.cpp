@@ -124,7 +124,7 @@ import std.compat;
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
 
-import deluge.music;
+import deluge.music.key_change;
 
 using deluge::project::Iterance;
 

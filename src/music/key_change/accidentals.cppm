@@ -1,11 +1,11 @@
 module;
 
-export module deluge.music:accidentals;
+export module deluge.music.key_change:accidentals;
 import std.compat;
+import deluge.music.western;
 
 import :anchor_marker;
-import :key_change;
-import :western.spelling;
+import :change;
 
 /// @file
 /// @brief Where a scale change puts each note of a scale-mode clip.

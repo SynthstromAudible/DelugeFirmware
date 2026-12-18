@@ -26,7 +26,7 @@
 #include "util/exceptions.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.key_change;
 
 namespace {
 

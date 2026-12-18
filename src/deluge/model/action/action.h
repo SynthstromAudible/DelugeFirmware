@@ -28,7 +28,7 @@
 #include "util/container/enum_to_string_map.hpp"
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 class InstrumentClip;
 class ParamCollection;

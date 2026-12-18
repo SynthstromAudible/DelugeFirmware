@@ -36,7 +36,7 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 namespace {

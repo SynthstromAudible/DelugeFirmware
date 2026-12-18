@@ -1,11 +1,10 @@
 module;
 
-export module deluge.music:western.degree_letters;
+export module deluge.music.western:degree_letters;
 import std.compat;
+import deluge.music.core;
 
-import :key;
-import :pitch_class_set;
-import :western.letter_mapping;
+import :letter_mapping;
 
 export namespace deluge::music::western {
 

@@ -53,7 +53,7 @@
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::timeline {
 

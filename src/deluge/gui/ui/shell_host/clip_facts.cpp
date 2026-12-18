@@ -27,7 +27,7 @@
 #include "util/sound_menu_open.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::gui::shell_host {
 namespace {

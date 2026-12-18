@@ -1,6 +1,6 @@
 module;
 
-export module deluge.music:note_length;
+export module deluge.music.note_length;
 import std.compat;
 
 /// @file

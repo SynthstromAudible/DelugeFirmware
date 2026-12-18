@@ -21,7 +21,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 /// @file
 /// @brief What a scale change asks for: every way the song's key and scale change, as values.
