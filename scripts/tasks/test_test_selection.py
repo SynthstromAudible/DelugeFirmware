@@ -145,6 +145,25 @@ class ReachAgeTest(unittest.TestCase):
     def test_an_unknown_commit_has_no_age(self):
         self.assertIsNone(ts.reach_age(self.root, "0" * 40))
 
+    def test_test_code_ages_the_record_too(self):
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "s.cpp").write_text("s")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "scenario")
+        self.assertEqual(ts.reach_age(self.root, self.base), 1)
+
+    def test_the_files_the_records_commit_lacks(self):
+        (self.root / "src" / "new.h").write_text("n")
+        self.assertEqual(
+            ts.absent_at(self.root, self.base, ["src/a.cpp", "src/new.h"]),
+            {"src/new.h"},
+        )
+
+    def test_every_file_is_absent_at_an_unknown_commit(self):
+        self.assertEqual(
+            ts.absent_at(self.root, "0" * 40, ["src/a.cpp"]), {"src/a.cpp"}
+        )
+
 
 class ReachChangesTest(unittest.TestCase):
     def test_the_gates_whose_files_differ_or_that_one_side_lacks(self):
@@ -267,6 +286,18 @@ class SinceTest(unittest.TestCase):
         self.assertNotIn("menu", [h.name for h in r.selected])
         r = ts.since(self.GATES, self.AREAS, ["src/ui/menus/a.h"], reach=self.REACH)
         self.assertEqual(r.reasons["menu"], "reach: src/ui/menus/a.h")
+
+    def test_a_file_newer_than_the_record_reaches_recorded_gates_through_their_areas(
+        self,
+    ):
+        r = ts.since(
+            self.GATES,
+            self.AREAS,
+            ["src/ui/other/x.cpp"],
+            reach=self.REACH,
+            unrecorded={"src/ui/other/x.cpp"},
+        )
+        self.assertEqual(r.reasons["menu"], "area ui: src/ui/other/x.cpp")
 
     def test_a_record_does_not_speak_for_other_files(self):
         r = ts.since(

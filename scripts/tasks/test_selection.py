@@ -128,16 +128,36 @@ def file_at_merge_base(root: Path, ref: str, path: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+# The trees whose C and C++ files a reach record holds: a commit touching one ages the record.
+RECORDED_TREES = ("src", "include", "tests")
+
+
 def reach_age(root: Path, commit: str) -> int | None:
-    """How many commits since `commit` touched src/, or None when `commit` is not in the history."""
+    """How many commits since `commit` touched RECORDED_TREES, or None when `commit` is not in the history."""
     done = subprocess.run(
-        ["git", "rev-list", "--count", f"{commit}..HEAD", "--", "src"],
+        ["git", "rev-list", "--count", f"{commit}..HEAD", "--", *RECORDED_TREES],
         cwd=root,
         capture_output=True,
         text=True,
         check=False,
     )
     return int(done.stdout) if done.returncode == 0 else None
+
+
+def absent_at(root: Path, commit: str, paths: list[str]) -> set[str]:
+    """Those of `paths` the tree of `commit` lacks: every one of them when `commit` is not in the history."""
+    if not paths:
+        return set()
+    done = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", commit, "--", *paths],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return set(paths)
+    return set(paths) - set(done.stdout.splitlines())
 
 
 def reach_changes(old, new) -> set[str]:
@@ -194,6 +214,7 @@ def since(
     registry_changes=None,
     reach: dict[str, set[str]] | None = None,
     reach_changes: set[str] | None = None,
+    unrecorded: set[str] | None = None,
 ) -> SinceResult:
     """The gates of `selection` the `changed` files reach, each with the first area or own file that reached it. An
     every-gate file, or a file in no area and in the own files of no gate of `registry` (default: `selection`), selects
@@ -202,9 +223,11 @@ def since(
     names are selected, or it widens with its message.
 
     `reach` holds each recorded gate's files (tests/reach.toml): for a changed C or C++ file such a gate is reached
-    through its record and its own files, never its areas. `reach_changes`, the gates whose record changed, stands for
-    tests/reach.toml when it changed."""
+    through its record and its own files, never its areas. `unrecorded` names the C and C++ files newer than the record
+    (absent_at its commit): no record can hold them, so they reach every gate through its areas. `reach_changes`, the
+    gates whose record changed, stands for tests/reach.toml when it changed."""
     reach = reach or {}
+    unrecorded = unrecorded or set()
     owned = {h.name: own_files(h) for h in selection}
     anyone = (
         [own_files(h) for h in registry]
@@ -239,7 +262,7 @@ def since(
     for h in selection:
         why = None
         for path in gated:
-            if h.name in reach and reach_module.is_cpp(path):
+            if h.name in reach and reach_module.is_cpp(path) and path not in unrecorded:
                 if path in reach[h.name]:
                     why = f"reach: {path}"
                 elif any_match(owned[h.name], path):

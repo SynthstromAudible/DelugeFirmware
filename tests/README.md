@@ -329,10 +329,9 @@ the file, `"all"`, or every recorded test but those under `except`, whichever is
 base's record.
 
 For a changed C or C++ file (`.c .cc .cpp .cppm .h .hpp .inc`), a recorded test is reached through its record and its
-own files, never its areas (`reached by reach: <file>`). For every other file, Rust and data and build files among them,
-it is reached through its areas as before: a new source file comes with the build-file change that compiles it, which
-reaches these tests through their areas, and a new header matters once a reached file includes it. A changed
-`tests/reach.toml` selects the tests whose record changed.
+own files, never its areas (`reached by reach: <file>`). For a C or C++ file the record's commit did not have, which no
+record can hold, and for every other file, Rust and data and build files among them, it is reached through its areas
+as before. A changed `tests/reach.toml` selects the tests whose record changed.
 
 `./dbt test --record-reach [names...]` records it: it builds the products `host-app-cov` and `golden-vt-render-cov`
 (the host app with coverage, in `build/coverage/`), runs each test once (`-j` at a time; every one up to the nightly
@@ -340,7 +339,7 @@ tier unless names are given, which re-records only those) and writes `tests/reac
 at. A test that fails while recording gets no record and is selected by its areas; `registry-selftest` lists the tests
 with no record and refuses a record for a test that is gone or does not run `golden_vt_render`.
 
-`--since` prints `reach recorded N src commits ago` when `src/` moved on since the record, and a warning past 300 or
+`--since` prints `reach recorded N source commits ago` when `src/`, `include/` or `tests/` moved on since the record, and a warning past 300 or
 when the record's commit is not in the history. It uses the record however old: a stale record misses a test only
 where code started running that it did not reach before, and CI's whole tiers catch that. Re-record when merging a
 branch into `next`, after its nightly run, with the nightly run's environment: a test that reads `DELUGE_SONG_CORPUS`

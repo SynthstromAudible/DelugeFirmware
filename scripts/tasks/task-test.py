@@ -1203,8 +1203,13 @@ def _recorded_files(record, entries: list[hr.Harness]) -> dict[str, set[str]]:
 
 
 def _record_at(root: Path, ref: str):
+    """The record at `ref`'s merge base: None where there was none, or none that loads (every gate then counts as
+    changed)."""
     text = ts.file_at_merge_base(root, ref, str(reach.RECORD))
-    return reach.loads(text) if text is not None else None
+    try:
+        return reach.loads(text) if text is not None else None
+    except (ValueError, KeyError):
+        return None
 
 
 def _say_reach_age(root: Path, record) -> None:
@@ -1217,11 +1222,11 @@ def _say_reach_age(root: Path, record) -> None:
         )
     elif age > REACH_AGE_WARNING:
         print(
-            f"--since: WARNING: reach recorded {age} src commits ago; {redo}",
+            f"--since: WARNING: reach recorded {age} source commits ago; {redo}",
             file=sys.stderr,
         )
     elif age > 0:
-        print(f"--since: reach recorded {age} src commits ago", file=sys.stderr)
+        print(f"--since: reach recorded {age} source commits ago", file=sys.stderr)
 
 
 def cmd_record_reach(
@@ -1509,8 +1514,12 @@ def _main(argv: list[str]) -> int:
                 if str(reach.RECORD) in changed
                 else None
             )
+            unrecorded = set()
             if record is not None:
                 _say_reach_age(root, record)
+                unrecorded = ts.absent_at(
+                    root, record.commit, [p for p in changed if reach.is_cpp(p)]
+                )
             result = ts.since(
                 selection,
                 hr.load_areas(root),
@@ -1520,9 +1529,10 @@ def _main(argv: list[str]) -> int:
                 registry_changes,
                 recorded,
                 record_changes,
+                unrecorded,
             )
-        except ValueError as exc:
-            print(f"test: {exc}", file=sys.stderr)
+        except (ValueError, KeyError) as exc:
+            print(f"test: {exc!r} in the registry or the reach record", file=sys.stderr)
             return 2
         for line in result.messages:
             print(line, file=sys.stderr)

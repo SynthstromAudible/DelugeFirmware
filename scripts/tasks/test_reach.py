@@ -1,5 +1,6 @@
 """Unit tests for reach.py: what a gate's coverage reaches, and tests/reach.toml."""
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -140,6 +141,21 @@ class ObjectsTest(unittest.TestCase):
 
 
 class CppTest(unittest.TestCase):
+    def test_the_repository_holds_no_c_or_cpp_file_under_another_suffix(self):
+        tracked = subprocess.run(
+            ["git", "ls-files", "src", "include", "tests"],
+            cwd=Path(__file__).resolve().parents[2],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        others = {".cxx", ".c++", ".hxx", ".hh", ".h++", ".inl", ".ipp", ".tpp", ".ixx"}
+        self.assertEqual([p for p in tracked if Path(p).suffix in others], [])
+
+    def test_a_path_through_the_build_tree_is_normalised_first(self):
+        self.assertEqual(reach._in_repo("/r/build/../src/x.h", ROOT), "src/x.h")
+        self.assertIsNone(reach._in_repo("/r/build/gen/x.h", ROOT))
+
     def test_only_c_and_cpp_files_count(self):
         self.assertTrue(reach.is_cpp("src/a/b.cppm"))
         self.assertTrue(reach.is_cpp("src/a/b.inc"))

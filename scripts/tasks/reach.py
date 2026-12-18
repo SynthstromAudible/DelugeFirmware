@@ -2,12 +2,13 @@
 
 A gate reaches every file with an executed line, and every file a translation unit with an executed line depends on:
 its headers (ninja's dependency records) and the modules it imports, transitively (the scanner's .ddi files), so a
-constant or a declaration counts though coverage reports no line for it. A new source file reaches no record, but
-it comes with a build-file change, which reaches the gates through their areas. See tests/README.md, Selecting by change, and
+constant or a declaration counts though coverage reports no line for it. A file newer than the record is in no
+record, so --since reaches the gates through their areas for it. See tests/README.md, Selecting by change, and
 test_reach.py.
 """
 
 import json
+import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -55,7 +56,9 @@ def is_cpp(path: str) -> bool:
 def _in_repo(path: str, root: Path) -> str | None:
     """`path`, absolute, as a repository path; None outside the repository or inside its build/ trees."""
     try:
-        rel = PurePosixPath(path).relative_to(PurePosixPath(str(root)))
+        rel = PurePosixPath(posixpath.normpath(path)).relative_to(
+            PurePosixPath(str(root))
+        )
     except ValueError:
         return None
     return None if rel.parts[:1] == ("build",) else str(rel)
