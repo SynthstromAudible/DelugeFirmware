@@ -47,12 +47,15 @@
 /// string's harmonics. Nothing's measured and fed back, so there's nothing to go unstable.
 namespace deluge::dsp::fixed::physical {
 
-/// A string's settings for a block (string_coeffs())
+/// A string's settings for a block (string_coeffs()). Not over-aligned: it's returned by value, and ARM GCC can put a
+/// call's result temporary at only the stack's 8-byte alignment (plan_glide()'s glide_coeffs() results were, and the
+/// 16-byte-aligned store of the taps into one took a data abort)
 struct StringCoeffs {
-	alignas(16) std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
-	uint32_t period;                       ///< The loop's whole samples
-	float period_samples;                  ///< The loop's samples, fraction and all
+	std::array<float, 4> taps; ///< The FIR at delays period − 1 .. period + 2, loop gain included
+	uint32_t period;           ///< The loop's whole samples
+	float period_samples;      ///< The loop's samples, fraction and all
 };
+static_assert(alignof(StringCoeffs) <= 8);
 
 /// How far sharp a string plucked or struck at kStringStretchLevel starts: a harder one pulls it tighter, so higher,
 /// and it settles back as it rings out (part.cpp's string_stretch()). Never past twice this. Noise, which drives it
