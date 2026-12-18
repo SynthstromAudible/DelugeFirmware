@@ -1,5 +1,7 @@
 #include "gui/ui/shell_host/engine_host.h"
 
+#include "board_config.h"
+
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_follow.h"
 
@@ -64,9 +66,10 @@ namespace {
 /// down only if no other feature has raised it since.
 PLACE_SDRAM_BSS uint32_t g_list_animation;
 
-/// @return The lister the next-song listing walks with: it gives the channel to every other lister.
+/// @return The lister the next-song listing walks with: it gives the channel to every other lister. The listers are
+///         cold, so they live in SDRAM.
 HostLister& nextSongLister() {
-	static HostLister lister{HostLister::Role::Yielding};
+	PLACE_SDRAM_DATA static HostLister lister{HostLister::Role::Yielding};
 	return lister;
 }
 
@@ -128,7 +131,7 @@ void onGateChanged(const base::notify::GateOutcome& gate) {
 
 /// @return The walks' lister: refused while the browsers' lister has a job out.
 HostLister& walkLister() {
-	static HostLister lister{HostLister::Role::Walk};
+	PLACE_SDRAM_DATA static HostLister lister{HostLister::Role::Walk};
 	return lister;
 }
 

@@ -1,5 +1,7 @@
 #include "base/notify/outcome.h"
 
+#include "board_config.h"
+
 namespace deluge::base::notify {
 
 namespace {
@@ -60,7 +62,9 @@ bool OutcomeQueue::pop(Outcome& out) {
 }
 
 OutcomeQueue& outcomes() {
-	static OutcomeQueue queue;
+	// Cold, interaction-tier only: kept out of on-chip SRAM. `.sdram_data`, not `.sdram_bss`: its initial state is not
+	// all zero.
+	PLACE_SDRAM_DATA static OutcomeQueue queue;
 	return queue;
 }
 
