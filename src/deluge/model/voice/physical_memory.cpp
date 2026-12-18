@@ -143,6 +143,7 @@ void PhysicalVoiceMemory::retrigger() {
 		for (SourceState& source : parts_[p].sources) {
 			source.retrigger();
 		}
+		parts_[p].limiter = {};
 	}
 }
 
