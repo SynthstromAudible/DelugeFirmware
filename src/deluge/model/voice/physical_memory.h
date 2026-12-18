@@ -45,6 +45,9 @@ public:
 		return parts_[part].sources[source];
 	}
 
+	/// Part @p part's limiter. The part must have been prepared
+	[[nodiscard]] deluge::dsp::fixed::physical::LimiterState& limiter(int32_t part) { return parts_[part].limiter; }
+
 	/// Part @p part's source @p source's string line. Does not allocate; null if unavailable.
 	[[nodiscard]] float* line(int32_t part, int32_t source) const;
 
@@ -62,6 +65,7 @@ private:
 		std::array<float*, 2> lines;                  ///< kStringFront into each's storage
 		std::array<void*, 2> supplementalAllocations; ///< Original blocks, when a line wasn't in allocation_
 		std::array<bool, 2> selectedStrings;
+		deluge::dsp::fixed::physical::LimiterState limiter;
 	};
 	static_assert(sizeof(Part) % alignof(Part) == 0);
 

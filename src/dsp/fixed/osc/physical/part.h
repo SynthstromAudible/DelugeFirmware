@@ -78,6 +78,23 @@ struct Scratch {
 /// @param output Whether to add to @p out or overwrite it
 void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch);
 
+/// Whether a voice renders its parts through the limited render_part() (voice_physical.cpp)
+inline constexpr bool kLimitParts = true;
+
+/// How much the limited render_part() turns a part up. A struck or plucked note falls away from its attack, so at the
+/// same gain it sounds far quieter than a held waveform: turned up, its attack is held down by the limiter instead
+inline constexpr float kMakeup = 2.f;
+/// The most the limited render_part() lets a part come out at, as a multiple of its sources' summed gain: what a
+/// full-scale waveform at that gain peaks at
+inline constexpr float kCeiling = 1.f;
+/// How long the limiter takes to let go after holding an attack down, in samples (20 ms): its time constant
+inline constexpr float kLimiterRelease = 882.f;
+
+/// render_part(), overwriting @p out, turned up by kMakeup and held under its ceiling (LimiterState): a block that
+/// would go over it turned down whole, and let back up over kLimiterRelease. A block that can't reach it is left as
+/// it is, so a part ringing quietly costs nothing more
+void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Scratch& scratch, LimiterState& limiter);
+
 #if defined(DELUGE_PHYSICAL_TEST_INSTRUMENTATION)
 namespace testing {
 struct CoefficientCacheStats {

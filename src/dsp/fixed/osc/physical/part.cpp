@@ -24,6 +24,7 @@
 #include "dsp/fixed/osc/physical/string.h"
 #include <algorithm>
 #include <argon.hpp>
+#include <limits>
 
 namespace deluge::dsp::fixed::physical {
 // Named rather than anonymous: the DSP library is a unity build
@@ -333,8 +334,10 @@ template <class F>
 	return combed;
 }
 
-/// A source into @p out, adding to it if @p add. Returns whether it wrote anything
-bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch) {
+/// A source into @p out, adding to it if @p add. Returns whether it wrote anything, and its loudest sample (full scale
+/// 1) into @p loudest: infinite if it didn't measure it
+bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, Scratch& scratch, float& loudest) {
+	loudest = 0.f;
 	if (setup.resonator == Resonator::STRING && setup.line == nullptr) {
 		return false;
 	}
@@ -347,8 +350,19 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		const ExciterCoeffs coeffs = exciter_coeffs(setup.exciter, setup.exciter_params, setup.increment);
 		bandwidth = coeffs.bandwidth;
 		constexpr float kQ31 = 1.f / 2147483648.f;
-		excited =
-		    render_exciter(coeffs, (setup.gain.start + setup.gain.end) * (0.5f * kQ31), n, state.exciter, excitation);
+		float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
+		// The modes take in a ./dbt strike's area where a string takes its height, and the area grows with the strike's
+		// length: brought back to the area of the 28-sample strike (timbre 0, where its height is 1), so a harder,
+		// shorter strike is louder on the modes as it is on the string
+		if (setup.exciter == Exciter::STRIKE && setup.resonator != Resonator::STRING) {
+			gain *= 28.f * coeffs.step;
+		}
+		excited = render_exciter(coeffs, gain, n, state.exciter, excitation);
+		if constexpr (kSaturateExciters) {
+			if (excited) {
+				saturate(excitation, n, kExciterCeiling * gain);
+			}
+		}
 		if (excited && (n & 7) != 0) {
 			const int32_t rounded = (n + 7) & ~7;
 			std::fill(excitation + n, excitation + rounded, 0.f);
@@ -365,6 +379,7 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 			return false;
 		}
 		add ? write_excitation<true>(out, n, excitation) : write_excitation<false>(out, n, excitation);
+		loudest = std::numeric_limits<float>::infinity();
 		return true;
 	case Resonator::STRING: {
 		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
@@ -380,21 +395,21 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		const bool combed =
 		    prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
 		const bool input = excited || combed;
-		float loudest = 0.f;
+		float swing = 0.f;
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
-			loudest =
-			    coeffs.period >= kMinWideStringPeriod
-			        ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed)
-			        : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator, !combed);
+			swing = coeffs.period >= kMinWideStringPeriod
+			            ? render_string<kInput, kAdd, true>(out, n, excitation, coeffs, setup.line, resonator, !combed,
+			                                                &loudest)
+			            : render_string<kInput, kAdd, false>(out, n, excitation, coeffs, setup.line, resonator, !combed,
+			                                                 &loudest);
 		});
-		measure(resonator, loudest, input, n);
+		measure(resonator, swing, input, n);
 		return true;
 	}
 	case Resonator::BAR:
 	case Resonator::BELL:
 	case Resonator::DRUM: {
 		const uint32_t increment = analog::ratio_increment(setup.increment, params.timbre);
-		float loudest = 0.f;
 		with_flags(excited, add, [&]<bool kInput, bool kAdd>() {
 			const ModalCoeffs coeffs = cached_modal_coeffs<kInput>(
 			    state, setup.resonator, increment, params.colour, params.shape,
@@ -406,6 +421,78 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 	}
 	}
 	return false;
+}
+
+/// @p sources into @p out, overwriting it unless @p add. Returns how loud the block can be at most (full scale 1): its
+/// sources' loudest samples summed
+float render_sources(const std::array<const SourceSetup*, 2>& sources, int32_t* out, int32_t n, bool add,
+                     Scratch& scratch) {
+	float most = 0.f;
+	for (const SourceSetup* setup : sources) {
+		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
+			continue;
+		}
+		float loudest = 0.f;
+		if (render_source(out, n, *setup, add, scratch, loudest)) {
+			add = true;
+			most += loudest;
+		}
+	}
+	if (!add) {
+		std::fill_n(out, n, 0); // nothing sounding, and the output's to be overwritten
+	}
+	return most;
+}
+
+/// The block's loudest sample, full scale 1
+[[gnu::always_inline]] inline float block_peak(const int32_t* out, int32_t n) {
+	Argon<float> most{0.f};
+	int32_t i = 0;
+	for (; i + 4 <= n; i += 4) {
+		most = most.Max(Argon<int32_t>::Load(out + i).ConvertTo<float, 31>().Absolute());
+	}
+	ArgonHalf<float> pairs = most.GetLow().PairwiseMax(most.GetHigh());
+	pairs = pairs.PairwiseMax(pairs);
+	float peak = pairs.GetLane<0>();
+	for (; i < n; i++) {
+		peak = std::max(peak, std::abs(static_cast<float>(out[i]) * (1.f / 2147483648.f)));
+	}
+	return peak;
+}
+
+/// Hold the block in @p out under the limiter's ceiling, @p loudest the most it can be (full scale 1): turned down
+/// whole at once if it would go over (its first sample may be its loudest), and let back up across the block, never
+/// faster than kLimiterRelease, so letting go doesn't step
+void limit_block(int32_t* out, int32_t n, float loudest, LimiterState& limiter) {
+	if (limiter.gain >= 1.f && loudest <= limiter.ceiling) {
+		return; // it can't reach the ceiling, and there's nothing to let go of
+	}
+	const float peak = block_peak(out, n);
+	const float released =
+	    1.f - ((1.f - limiter.gain) * exp2_lane(static_cast<float>(n) * (-1.44269504f / kLimiterRelease)));
+	const float wanted =
+	    peak > limiter.ceiling ? limiter.ceiling * neon::reciprocal<2>(Argon<float>{peak}).GetLane<0>() : 1.f;
+	float to = std::min(released, wanted);
+	if (to > 0.9999f) {
+		to = 1.f;
+	}
+	const float from = std::min(limiter.gain, to); // down at once, up across the block
+	limiter.gain = to;
+	if (from >= 1.f) {
+		return;
+	}
+	const float step = (to - from) / static_cast<float>(n);
+	Argon<float> gain = Argon<float>{from + step, from + (2.f * step), from + (3.f * step), from + (4.f * step)};
+	const Argon<float> steps{4.f * step};
+	int32_t i = 0;
+	for (; i + 4 <= n; i += 4) {
+		(Argon<int32_t>::Load(out + i).ConvertTo<float, 31>() * gain).ConvertTo<int32_t, 31>().StoreTo(out + i);
+		gain = gain + steps;
+	}
+	for (; i < n; i++) {
+		const float g = from + (step * static_cast<float>(i + 1));
+		out[i] = static_cast<int32_t>(static_cast<float>(out[i]) * g);
+	}
 }
 
 } // namespace physical_part_internal
@@ -423,19 +510,32 @@ testing::CoefficientCacheStats testing::coefficientCacheStats() {
 void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Output output, Scratch& scratch) {
 	using namespace physical_part_internal;
 	const auto n = static_cast<int32_t>(out.size());
-	int32_t* raw = raw_view(out).data();
-	bool add = output == Output::ADD; // the first source to write overwrites, unless the output's to be added to
-	for (const SourceSetup* setup : sources) {
-		if (setup == nullptr || setup->state == nullptr || setup->increment == 0) {
+	render_sources(sources, raw_view(out).data(), n, output == Output::ADD, scratch);
+}
+
+void render_part(const std::array<const SourceSetup*, 2>& sources, Buffer out, Scratch& scratch,
+                 LimiterState& limiter) {
+	using namespace physical_part_internal;
+	constexpr float kQ31 = 1.f / 2147483648.f;
+	// The sources turned up, and the ceiling kept up with the loudest they've been since note-on
+	std::array<SourceSetup, 2> turned_up{};
+	std::array<const SourceSetup*, 2> pointers{};
+	float gain = 0.f;
+	for (size_t s = 0; s < 2; s++) {
+		if (sources[s] == nullptr || sources[s]->state == nullptr || sources[s]->increment == 0) {
 			continue;
 		}
-		if (render_source(raw, n, *setup, add, scratch)) {
-			add = true;
-		}
+		turned_up[s] = *sources[s];
+		const analog::BlockParams::Ramp& g = sources[s]->gain;
+		gain += (g.start + g.end) * (0.5f * kQ31);
+		turned_up[s].gain = {g.start * kMakeup, g.end * kMakeup};
+		pointers[s] = &turned_up[s];
 	}
-	if (!add) {
-		std::fill_n(raw, n, 0); // nothing sounding, and the output's to be overwritten
-	}
+	limiter.ceiling = std::max(limiter.ceiling, kCeiling * gain);
+	const auto n = static_cast<int32_t>(out.size());
+	int32_t* raw = raw_view(out).data();
+	const float loudest = render_sources(pointers, raw, n, false, scratch);
+	limit_block(raw, n, loudest, limiter);
 }
 
 } // namespace deluge::dsp::fixed::physical
