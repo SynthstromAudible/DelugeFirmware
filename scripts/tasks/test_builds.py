@@ -10,6 +10,8 @@ A ctest entry's own tree is not a product here: its runner configures and builds
 import os
 import re
 import shutil
+import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,6 +40,13 @@ HOST_APP_ARM_TREE = Path("build") / "host-app-arm"
 # The same closure compiled with AddressSanitizer and UBSan (DELUGE_SIM_SANITIZE), and the harness it links into.
 HOST_APP_ASAN_TREE = Path("build") / "host-app-asan"
 ASAN_TARGET_SUBDIR = Path("build") / "cargo-harness-asan"
+# The same closure compiled with clang source coverage, and the harness it links into: what --record-reach and
+# source_coverage.sh run. Continuous mode, because the harness ends with a bare exit_group syscall (golden_vt_render's
+# hard_exit), so the profile runtime's at-exit write never runs; continuous mode keeps the counters in the file as
+# they count.
+COV_FLAGS = "-fprofile-instr-generate -fprofile-continuous -fcoverage-mapping"
+COVERAGE_TREE = Path("build") / "coverage" / "host-app"
+COVERAGE_TARGET = Path("build") / "coverage" / "target"
 # The Rust target the ARM golden_vt_render is built for: 32-bit ARM Linux, hard float, run under qemu.
 ARM_TARGET = "armv7-unknown-linux-gnueabihf"
 # The CPU and FPU the arm-linux host app is compiled for (cmake/arm-linux-clang.cmake), which the build scripts' C++ in
@@ -241,6 +250,37 @@ class HostAppAsan(Product):
         return steps
 
 
+class HostAppCov(Product):
+    """The host app compiled with clang source coverage."""
+
+    def steps(self, root: Path) -> list[Step]:
+        tree = root / COVERAGE_TREE
+        steps = []
+        cc = llvm_root.host_compilers()
+        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
+            steps.append(
+                Step(
+                    "configure",
+                    [
+                        "cmake",
+                        "-S",
+                        "src/platform/host",
+                        "-B",
+                        str(tree),
+                        "-G",
+                        "Ninja",
+                        f"-DCMAKE_C_COMPILER={cc['CC']}",
+                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+                        f"-DCMAKE_C_FLAGS={COV_FLAGS}",
+                        f"-DCMAKE_CXX_FLAGS={COV_FLAGS}",
+                    ],
+                    root,
+                )
+            )
+        steps.append(Step("build", ninja_build(tree), root))
+        return steps
+
+
 class HostAppArm(Product):
     """The host app cross-built for arm-linux (Cortex-A9, NEON) with clang, for the ARM golden_vt_render."""
 
@@ -339,6 +379,56 @@ class GoldenVtRenderAsan(Product):
         ]
 
 
+class GoldenVtRenderCov(Product):
+    """golden_vt_render linked against the coverage host app, with the profile runtime its objects call."""
+
+    def outputs(self, root: Path) -> list[Path]:
+        return [root / COVERAGE_TARGET / HARNESS_PROFILE / "golden_vt_render"]
+
+    def steps(self, root: Path) -> list[Step]:
+        return [
+            Step(
+                "build",
+                [*GOLDEN_CARGO_BUILD, "--features", "coverage"],
+                root,
+                {
+                    "DELUGE_HOSTAPP_BUILD_DIR": str(root / COVERAGE_TREE),
+                    "CARGO_TARGET_DIR": str(root / COVERAGE_TARGET),
+                    # clang links, so -fprofile-instr-generate takes the profile runtime of the clang that compiled.
+                    "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER": llvm_root.host_compilers()[
+                        "CC"
+                    ],
+                    # Anything instrumented a build script runs profiles here, not into the source tree.
+                    "LLVM_PROFILE_FILE": str(
+                        root / COVERAGE_TREE.parent / "build-scripts" / "%p.profraw"
+                    ),
+                },
+            )
+        ]
+
+
+def run_steps(
+    product: Product, root: Path, env: dict[str, str], log=None
+) -> str | None:
+    """Run `product`'s steps in `env` (each step's own environment over it), output to `log` (None: inherited); why
+    it failed, or None."""
+    for step in product.steps(root):
+        print(
+            f"==> build {product.name}: {step.what}: {' '.join(step.argv)}", flush=True
+        )
+        result = subprocess.run(
+            step.argv,
+            cwd=step.cwd,
+            env=dict(env, **step.env),
+            check=False,
+            stdout=log,
+            stderr=subprocess.STDOUT if log is not None else None,
+        )
+        if result.returncode != 0:
+            return f"failed to build ({step.what}, exit {result.returncode})"
+    return None
+
+
 def prebuilt_outputs(
     names: list[str], known: dict[str, Product], root: Path
 ) -> list[Path]:
@@ -384,6 +474,22 @@ def products(root: Path) -> dict[str, Product]:
             ["cmake", "clang-asan"],
             {"DELUGE_HOSTAPP_BUILD_DIR": str(root / HOST_APP_ASAN_TREE)},
         ),
+        "host-app-cov": HostAppCov(
+            "host-app-cov",
+            [],
+            ["cmake", "clang"],
+            {"DELUGE_HOSTAPP_BUILD_DIR": str(root / COVERAGE_TREE)},
+        ),
+        "golden-vt-render-cov": GoldenVtRenderCov(
+            "golden-vt-render-cov",
+            ["host-app-cov"],
+            ["cargo"],
+            {
+                "DELUGE_HOSTAPP_BUILD_DIR": str(root / COVERAGE_TREE),
+                "CARGO_TARGET_DIR": str(root / COVERAGE_TARGET),
+                "BUILD_DIR": str(root / COVERAGE_TREE),
+            },
+        ),
         "golden-vt-render-asan": GoldenVtRenderAsan(
             "golden-vt-render-asan",
             ["host-app-asan"],
@@ -426,4 +532,30 @@ __all__ = [
     "Step",
     "order",
     "products",
+    "run_steps",
 ]
+
+
+def main(argv: list[str]) -> int:
+    """`test_builds.py build <product>...`: build the products named and their dependencies, as ./dbt test does, for
+    the scripts that run a product outside the runner (source_coverage.sh)."""
+    if len(argv) < 2 or argv[0] != "build":
+        print("usage: test_builds.py build <product>...", file=sys.stderr)
+        return 2
+    root = Path(__file__).resolve().parents[2]
+    known = products(root)
+    if unknown := [n for n in argv[1:] if n not in known]:
+        print(
+            f"test_builds.py: unknown product(s) {', '.join(unknown)}", file=sys.stderr
+        )
+        return 2
+    env = {**llvm_root.host_compilers(), **os.environ}
+    for name in order(argv[1:], known):
+        if why := run_steps(known[name], root, env):
+            print(f"test_builds.py: {name} {why}", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

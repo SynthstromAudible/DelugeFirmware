@@ -18,6 +18,7 @@
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "model/instrument/rendering_drums.h"
+#include "playback/move_section.h"
 #include "processing/engines/model_retire.h"
 #include "processing/sound/sound_drum.h" // the stub in stubs/: a link and a magic
 #include "util/structural_edit_probe.h"
@@ -78,9 +79,18 @@ void dealloc(void* p) {
 namespace deluge {
 void noteStructuralEdit(StructuralContainer) {
 }
-void noteIndexedNodeEdit() {
+void noteIndexedNodeEdit(int32_t) {
 }
 } // namespace deluge
+
+// The held-edit timing model_hooks.cpp records: unmeasured here
+namespace deluge::playback {
+void MaskedSpan::record(const char*, uint32_t) {
+}
+uint64_t MaskedSpan::nowUs() {
+	return 0;
+}
+} // namespace deluge::playback
 
 namespace {
 

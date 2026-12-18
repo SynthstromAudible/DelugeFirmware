@@ -50,6 +50,14 @@ def host_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:
     }
 
 
+def host_tool(name: str, env: Mapping[str, str] | None = None) -> str:
+    """The LLVM tool `name` that goes with host_compilers(): DELUGE_LLVM_ROOT's when that is set, else `name` from PATH.
+    llvm-profdata and llvm-cov must be the compiler's own version to read its coverage profiles."""
+    env = os.environ if env is None else env
+    root = env.get(ENV)
+    return llvm_tool(name, Path(root) / "bin", env) if root else name
+
+
 def tree_compiler_mismatch(build_dir: str | Path, clangxx: str) -> str | None:
     """Why an existing build tree can't be reused with `clangxx`, or None when it can.
 

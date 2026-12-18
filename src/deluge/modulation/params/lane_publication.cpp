@@ -62,6 +62,7 @@ namespace deluge::modulation {
 
 #if ALPHA_OR_BETA_VERSION
 uint32_t renderUnpublishedReads = 0;
+uint32_t renderModelReads = 0;
 uint32_t staleLanes = 0;
 uint32_t publishFailures = 0;
 uint32_t renderModelWrites = 0;
@@ -235,7 +236,7 @@ void applyLaneRequests() {
 		if (collection == nullptr) {
 			continue;
 		}
-		project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		if (request.kind == LaneRequest::Kind::BASE) {
 			const int32_t baseline = collection->baselineOf(request.paramId);
 			if (project::DocAutoParam* lane = collection->docParamForId(request.paramId);
@@ -260,6 +261,15 @@ void noteRenderUnpublishedRead() {
 	if (deluge::memory::onRenderTier()) {
 		renderUnpublishedReads++;
 	}
+#endif
+}
+
+void noteRenderModelRead() {
+#if ALPHA_OR_BETA_VERSION
+	renderModelReads++;
+#if !defined(DELUGE_HOST)
+	FREEZE_WITH_ERROR("E485");
+#endif
 #endif
 }
 
@@ -743,3 +753,12 @@ void markLanesChanged(::Song& song, const project::OwnerKey& owner, project::Par
 }
 
 } // namespace deluge::modulation
+
+/// @brief [task] Reads the render made of a lane or param store in the model, for the golden harness's exit check.
+extern "C" uint32_t deluge_render_model_reads(void) {
+#if ALPHA_OR_BETA_VERSION
+	return deluge::modulation::renderModelReads;
+#else
+	return 0;
+#endif
+}

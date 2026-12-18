@@ -85,7 +85,7 @@ describe param_tree_handles(
 
 		        {
 			        // Erased, then made again at another address: a spacer takes the freed node first
-			        const deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			        const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			        project.backed_params.by_owner.erase(*backed);
 			        deluge::project::BackedParamKey spacer = *backed;
 			        spacer.clip_id = 0xFFFF'FFFFu;

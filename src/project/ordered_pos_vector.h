@@ -46,14 +46,25 @@ requires std::is_member_pointer_v<decltype(keyMember)>
 class OrderedPosVector {
 	static constexpr bool keyIsWritable = std::is_member_object_pointer_v<decltype(keyMember)>;
 	/// What an edit reports: an element type that sets kTopologyElement (the clip instance) is part of the song's
-	/// topology.
-	static constexpr ModelEdit kEdit = requires { T::kTopologyElement; } ? ModelEdit::TOPOLOGY : ModelEdit::NODES;
+	/// topology, and one that sets kLaneNode (an automation node) is a lane's.
+	static consteval ModelEdit editKind() {
+		if constexpr (requires { T::kTopologyElement; }) {
+			return ModelEdit::Topology;
+		}
+		else if constexpr (requires { T::kLaneNode; }) {
+			return ModelEdit::LaneNodes;
+		}
+		else {
+			return ModelEdit::Nodes;
+		}
+	}
+	static constexpr ModelEdit kEdit = editKind();
 	/// What an insert or erase at a caller's index reports: an element type that sets kIndexedEditsAreCompound (the
 	/// automation node) has its index ops checked for an enclosing compound edit.
-	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NODES_AT_INDEX : kEdit;
+	static constexpr ModelEdit kAtIndex = requires { T::kIndexedEditsAreCompound; } ? ModelEdit::NodesAtIndex : kEdit;
 	/// What a change of storage alone (a reserve) reports: the probe still hears of it, since the elements may move,
 	/// but the elements and their order stay, so it is no change of the topology.
-	static constexpr ModelEdit kStorageEdit = kEdit == ModelEdit::TOPOLOGY ? ModelEdit::NODES : kEdit;
+	static constexpr ModelEdit kStorageEdit = kEdit == ModelEdit::Topology ? ModelEdit::Nodes : kEdit;
 
 public:
 	OrderedPosVector() = default;

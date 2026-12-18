@@ -22,6 +22,7 @@
 #include <string_view>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -93,6 +94,4 @@ describe song_settings_schema("the song's settings", ${
 });
 // clang-format on
 
-int song_settings_schema_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(song_settings_schema).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(song_settings_schema_spec, song_settings_schema)

@@ -33,6 +33,7 @@
 #include "ui/widgets/oled/value_steps.h"
 
 #include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;
@@ -469,10 +470,4 @@ describe scenes_validate_rules("scenes::menu::validate_tree individual rules", $
 });
 // clang-format on
 
-/// Two `describe` groups in one TU, so `DELUGE_SPEC` (one spec per entry point) is spelled out here
-/// with `add_specs` instead -- as `tests/integration/ui/scenes/menu_scene_spec.cpp` does.
-int validate_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(scenes_validate, scenes_validate_rules).exec().is_success()
-	           ? EXIT_SUCCESS
-			   : EXIT_FAILURE;
-}
+DELUGE_SPEC(validate_spec, scenes_validate, scenes_validate_rules)

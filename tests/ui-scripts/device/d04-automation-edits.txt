@@ -1,0 +1,84 @@
+# Automation edits on a heavy song (Glitchy_2) while it plays: enter the first clip, record gold-knob turns into its
+# automation, turn the knobs again unrecorded over the recorded lanes, undo and redo the takes, stop; then the same
+# once more. Each stop prints how long each kind of model edit held the render off (`PM-SPAN` lines with an `edit:`
+# site in an ALPHA image's debug output, kept in device.log). Record-only: the measurement is the device's.
+# card: content/card.img
+100   snapshot boot
+8200  button Session down
+8220  button Session up
+9000  load glitchy
+14000 snapshot loaded
+15000 pad 0 0 down
+15040 pad 0 0 up
+16000 snapshot clip
+17000 button Record down
+17020 button Record up
+17200 button Play down
+17220 button Play up
+18000 encoder GoldUpper 4
+18150 encoder GoldLower -3
+18400 encoder GoldUpper 4
+18550 encoder GoldLower -3
+18800 encoder GoldUpper 4
+18950 encoder GoldLower -3
+19200 encoder GoldUpper 4
+19350 encoder GoldLower -3
+19600 encoder GoldUpper 4
+19750 encoder GoldLower -3
+20000 encoder GoldUpper 4
+20150 encoder GoldLower -3
+20400 button Record down
+20420 button Record up
+21400 encoder GoldUpper -2
+21550 encoder GoldLower 2
+21800 encoder GoldUpper -2
+21950 encoder GoldLower 2
+22200 encoder GoldUpper -2
+22350 encoder GoldLower 2
+22600 encoder GoldUpper -2
+22750 encoder GoldLower 2
+23000 button Back down
+23020 button Back up
+23800 button Shift down
+23820 button Back down
+23840 button Back up
+23860 button Shift up
+24600 button Play down
+24620 button Play up
+26100 snapshot stopped_1
+27100 button Record down
+27120 button Record up
+27300 button Play down
+27320 button Play up
+28100 encoder GoldUpper 4
+28250 encoder GoldLower -3
+28500 encoder GoldUpper 4
+28650 encoder GoldLower -3
+28900 encoder GoldUpper 4
+29050 encoder GoldLower -3
+29300 encoder GoldUpper 4
+29450 encoder GoldLower -3
+29700 encoder GoldUpper 4
+29850 encoder GoldLower -3
+30100 encoder GoldUpper 4
+30250 encoder GoldLower -3
+30500 button Record down
+30520 button Record up
+31500 encoder GoldUpper -2
+31650 encoder GoldLower 2
+31900 encoder GoldUpper -2
+32050 encoder GoldLower 2
+32300 encoder GoldUpper -2
+32450 encoder GoldLower 2
+32700 encoder GoldUpper -2
+32850 encoder GoldLower 2
+33100 button Back down
+33120 button Back up
+33900 button Shift down
+33920 button Back down
+33940 button Back up
+33960 button Shift up
+34700 button Play down
+34720 button Play up
+36200 snapshot stopped_2
+37200 snapshot end

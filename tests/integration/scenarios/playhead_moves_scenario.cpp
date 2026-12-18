@@ -398,7 +398,7 @@ bool selfTestPublishOutOfMemory() {
 	constexpr int32_t kNodes = 37;
 	const deluge::project::DocAutoParam before = *set.docForParam(p);
 	auto edit = [&](int32_t value) {
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		deluge::project::DocAutoParam& lane = *set.docForParam(p);
 		lane.write_nodes().clear();
 		for (int32_t n = 0; n < kNodes; n++) {
@@ -430,7 +430,7 @@ bool selfTestPublishOutOfMemory() {
 	const bool republished = set.published() != first && now != nullptr && now->equals(*set.docForParam(p));
 
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		*set.docForParam(p) = before;
 	}
 	deluge::modulation::publishDirtyLanes(true);
@@ -640,7 +640,7 @@ void prepareMove() {
 		// A node at the lane's loop length, which no edit leaves: the render's self-repair is what removes it.
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* volume = volumeLane(memory);
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 		(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *volume->doc(), g_clip->loopLength(), 1 << 27,
 		                                    false);
 		break;

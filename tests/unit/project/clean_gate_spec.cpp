@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using namespace deluge::project;
@@ -55,6 +56,4 @@ describe clean_gate("the clean-roundtrip gate", ${
 });
 // clang-format on
 
-int clean_gate_spec(int argc, char** const argv) {
-	return CppSpec::parse(argc, argv).add_specs(clean_gate).exec().is_success() ? EXIT_SUCCESS : EXIT_FAILURE;
-}
+DELUGE_SPEC(clean_gate_spec, clean_gate)

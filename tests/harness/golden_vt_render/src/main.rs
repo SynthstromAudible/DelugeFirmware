@@ -264,6 +264,7 @@ unsafe extern "C" {
     fn deluge_topology_mismatches() -> u32;
     fn deluge_topology_mismatch_sites() -> *const c_char;
     fn deluge_topology_missing() -> u32;
+    fn deluge_render_model_reads() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -873,6 +874,16 @@ fn hard_exit(mut code: i32) -> ! {
     let topology_missing = unsafe { deluge_topology_missing() };
     if topology_missing != 0 {
         println!("TOPOLOGY-MISSING n={topology_missing}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reads the render made of a lane or param store in the model, which it reads only through what is published to
+    // it (`modulation/params/lane_publication.h`): any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a plain counter; safe at any point.
+    let render_model_reads = unsafe { deluge_render_model_reads() };
+    if render_model_reads != 0 {
+        println!("RENDER-MODEL-READ n={render_model_reads}");
         if code == 0 {
             code = 3;
         }

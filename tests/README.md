@@ -248,7 +248,7 @@ builds only `golden-vt-render`.
 | module-layout-selftest | unit | script | unit | gate | a C++ module unit sits where its name says: the interface at src/a/b.cppm, partitions under src/a/b/, implementation units at src/a/b.cpp or under src/a/b/ | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
 | gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
-| shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | all | pr | tooling | ~260s |
+| shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | libraries, tidy | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |
 | render-preset-selftest | unit | script | unit | gate | the golden preset render's staging removes a JSON preset's own MIDI learn and leaves the preset valid JSON, wherever the member stands | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | pr | tooling | ~1s |
@@ -272,7 +272,7 @@ builds only `golden-vt-render`.
 | rig-settings | unit | script | unit | gate | the probe settings tool backs up the settings sector first, writes the request last, never writes flash itself and reads every write back | tooling | pr | tooling | ~1s |
 | ui-flows-determinism | integration | script | differential | gate | every flow played twice on the same host app gives identical panels, LEDs, pads and MIDI out: the determinism a refactor's comparison with its base rests on | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~1m |
 | ui-device | integration | script | differential | investigative | the device scripts show the same panels on the Deluge on the probe rig as in delugemu running the same image | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~3m |
-| ui-device-record | integration | script | benchmark | investigative | nothing: it records the device-only scripts' snapshots and debug output on the Deluge on the probe rig | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~3m |
+| ui-device-record | integration | script | benchmark | investigative | nothing: it records the device-only scripts' snapshots and debug output on the Deluge on the probe rig | platform, host-app, storage, model, ui, synth, effects | manual | tooling | ~4m |
 | usbmidi | integration | script | property | gate | a Deluge plugged into this machine enumerates as a USB-MIDI device with three MIDI ports each way | platform, model | manual | tooling | ~5s |
 | audible-window-tooling | unit | script | unit | gate | the audible window's analyser and song set | tooling | pr | tooling | ~1s |
 | audible-window-identity | integration | script | regression | gate | the audible window's reference snapshot (.superpowers/estate/audible-window/reference/, or AUDIBLE_WINDOW_REFERENCE) compared with itself reports nothing moved | platform, host-app, storage, model, dsp, synth, effects, ui-browser, render-data | manual | tooling | ~1m |
@@ -301,7 +301,7 @@ What reaches a test is written in `registry.toml`:
 - **`[area.<name>]`** tables, each a `paths` list of globs relative to the repository root (`**` any number of
   directories, `*` and `?` within one path component), cut by how the code is tested: `platform`, `storage`, `model`,
   `synth`, `dsp`, `effects`, `ui`, `ui-browser`, `host-app`, `corpus-driver`, `render-data`, `upgrader`, `bench`,
-  `test-support`, `tooling`.
+  `test-support`, `libraries`, `tidy`, `tooling`.
 - **`areas`** on every entry: the areas it exercises, or `["all"]` for a test of the whole app with no narrower claim.
   A variant copy takes its base's. The field is required; "everything" is always written.
 - **A test's own files** reach it without being listed: its `path` directory (when not `.`), the files its `build`,
@@ -309,9 +309,42 @@ What reaches a test is written in `registry.toml`:
   its `baseline` paths.
 - **`[no-gate]`**: files no test measures (docs, the website, CI and editor configuration). Changes only there select
   nothing: `--since: no gate is reachable from the changes since REF`, exit 0.
-- **`[every-gate]`**: files any test can depend on, the build system and the runner itself (`CMakeLists.txt`,
-  the Cargo manifests, `dbt`, `cmake/`, the toolchain, `registry.toml`). A change there selects the whole tier:
-  `--since: <file> reaches every gate`.
+- **`[every-gate]`**: files any test can depend on, the build system and the runner itself (the top-level
+  `CMakeLists.txt` and the two that wire the app, `src/` and `src/deluge/`, the Cargo manifests, `dbt`, `cmake/`, the
+  toolchain). A change there selects the whole tier: `--since: <file> reaches every gate`. A nested `CMakeLists.txt`
+  is an ordinary file: it reaches what its directory's area reaches.
+
+`registry.toml` itself is compared entry by entry with the merge base's, templates and variants expanded: a change
+selects the entries it adds or changes (`reached by registry: <name>`) and nothing for an entry it removes. A change to
+the `[area.*]`, `[no-gate]` or `[every-gate]` tables, or a merge base whose registry does not load, selects the whole
+tier.
+
+### Recorded reach
+
+The tests that run `golden_vt_render` boot the whole app, so their areas claim most of it. `tests/reach.toml` records
+what each of them really reaches, measured by clang source coverage: every C and C++ file with an executed line, and
+every file a translation unit with an executed line depends on, its headers and the modules it imports (so a constant
+in a header counts though coverage reports no line for it). It is kept by file: each line names the tests that reach
+the file, `"all"`, or every recorded test but those under `except`, whichever is shortest. A variant copy takes its
+base's record.
+
+For a changed C or C++ file (`.c .cc .cpp .cppm .h .hpp .inc`), a recorded test is reached through its record and its
+own files, never its areas (`reached by reach: <file>`). For a C or C++ file the record's commit did not have, which no
+record can hold, and for every other file, Rust and data and build files among them, it is reached through its areas
+as before. A changed `tests/reach.toml` selects the tests whose record changed.
+
+`./dbt test --record-reach [names...]` records it: it builds the products `host-app-cov` and `golden-vt-render-cov`
+(the host app with coverage, in `build/coverage/`), runs each test once (`-j` at a time; every one up to the nightly
+tier unless names are given, which re-records only those) and writes `tests/reach.toml` with the commit it was recorded
+at. A test that fails while recording gets no record and is selected by its areas; `registry-selftest` lists the tests
+with no record and refuses a record for a test that is gone or does not run `golden_vt_render`.
+
+`--since` prints `reach recorded N source commits ago` when `src/`, `include/` or `tests/` moved on since the record, and a warning past 300 or
+when the record's commit is not in the history. It uses the record however old: a stale record misses a test only
+where code started running that it did not reach before, and CI's whole tiers catch that. Re-record when merging a
+branch into `next`, after its nightly run, with the nightly run's environment: a test that reads `DELUGE_SONG_CORPUS`
+or `DELUGE_LEGACY_CORPUS` and finds none does less than it does in the nightly tier, and its record would be too
+small.
 
 A changed file in no table and in no test's own files selects the whole tier too, naming it: `--since: <file> is in
 no area: running the whole <tier> selection`. `registry-selftest` keeps that rare: every entry's areas exist, every
@@ -373,17 +406,18 @@ Running `cargo` by hand without the runner's target directory creates a local `t
 up to tens of gigabytes. Prefer `./dbt test <name>`;
 `./dbt test --clean` drops every tree the runner builds.
 
-`scripts/tasks/source_coverage.sh <profile> [out-dir]` is the one build outside the runner: it compiles the host app
-with clang source coverage into its own trees (`build/coverage`, shared by every profile), links its own
-`golden_vt_render`, plays the profile's runs on it, and reports line and branch coverage per function for the profile's
+`scripts/tasks/source_coverage.sh <profile> [out-dir]` builds the products `golden-vt-render-cov` and
+`host-app-cov`: the host app with clang source coverage, in their own trees (`build/coverage`, shared by every profile
+and by `./dbt test --record-reach`), and the `golden_vt_render` that links it. It plays the profile's runs on it, and reports line and branch coverage per function for the profile's
 files, one report per pool the profile names (default out-dir `build/coverage/<profile>`). A profile is a module in
 `scripts/tasks/coverage_profiles/` with `SCOPE` (the files and functions reported), `POOLS` and `run`:
 `stretcher` runs golden-synth and every render-song gate compared with songs.json through their own checks (only
 renders compared with a record count); `instrument_clip_port` plays every scene spec `ui-scenes-spec` plays over
 the instrument clip port's own code.
 Coverage shows what ran, never that its effect was compared with anything: a count is a lead, not a verdict, and a
-function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` must be the version of the
-`clang` on the path. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.
+function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` come from the same LLVM as
+the compiler: `DELUGE_LLVM_ROOT`'s when that is set, else the ones on the path, which must be the path `clang`'s
+version. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.
 
 ## Adding a test
 

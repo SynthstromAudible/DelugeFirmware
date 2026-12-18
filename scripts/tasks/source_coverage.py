@@ -11,9 +11,6 @@ source_coverage.py files <profile>
     Prints the repo-relative source files the profile reports, one a line.
 source_coverage.py pools <profile>
     Prints the pools the profile reports, one a line.
-source_coverage.py cargo-build
-    Prints, one argument a line, the cargo command golden_vt_render is built with (scripts/tasks/test_builds.py), so the
-    coverage trees build as the test trees do.
 source_coverage.py run <profile> <golden_vt_render> <out-dir>
     Plays the profile's runs. Exits 1 if one failed.
 source_coverage.py report <profile> <export.json>
@@ -191,11 +188,6 @@ def main() -> int:
     args = sys.argv[1:]
     if args == ["profiles"]:
         print("\n".join(profiles()))
-        return 0
-    if args == ["cargo-build"]:
-        import test_builds as tb
-
-        print("\n".join(tb.GOLDEN_CARGO_BUILD))
         return 0
     if len(args) == 2 and args[0] == "files":
         print("\n".join(load_profile(args[1]).SCOPE))

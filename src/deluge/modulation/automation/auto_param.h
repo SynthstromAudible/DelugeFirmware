@@ -51,6 +51,10 @@ struct LaneTarget;
 namespace deluge::modulation {
 struct RecordEvent;
 void applyRecordEvents(::Song& song);
+/// @brief [render] What a render-tier read that reached a lane or param store in the model gets: the lane nothing
+/// holds (no nodes, so it plays as unautomated), the read counted as a fault (noteRenderModelRead()). A caller returns
+/// it before making or moving anything.
+deluge::project::DocAutoParam* renderFaultLane();
 } // namespace deluge::modulation
 
 // For backing up a snapshot

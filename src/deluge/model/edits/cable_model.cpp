@@ -127,7 +127,7 @@ std::optional<CableEdit> add(Store store, synth::CableRecord cable) {
 		return std::nullopt;
 	}
 	{
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		store.cables.reserve(kMaxNumPatchCables);
 		store.cables.push_back(doc_of(cable)); // an add appends: edit order
 		put_lane(store, cable, empty_lane());  // a new cable's depth starts at 0
@@ -142,7 +142,7 @@ std::optional<CableEdit> remove(Store store, size_t index) {
 	}
 	project::DocAutoParam lane;
 	{
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		lane = take_lane(store, delta->before);
 		store.cables.erase(store.cables.begin() + static_cast<std::ptrdiff_t>(index)); // in place
 	}
@@ -156,7 +156,7 @@ std::optional<CableEdit> set_polarity(Store store, size_t index, synth::CablePol
 		return std::nullopt;
 	}
 	{
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		store.cables[index].polarity = static_cast<uint8_t>(polarity);
 	}
 	return finish(store, std::move(*delta));
@@ -168,7 +168,7 @@ std::optional<CableEdit> reroute(Store store, size_t index, synth::CableTarget t
 		return std::nullopt;
 	}
 	{
-		project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+		const project::EditGuard guard{project::ModelEdit::ParamStore};
 		project::DocAutoParam lane = take_lane(store, delta->before); // the depth moves with the cable
 		put_lane(store, delta->after, std::move(lane));
 		store.cables[index] = doc_of(delta->after);
@@ -202,7 +202,7 @@ void apply(Store store, CableEdit& edit, TimeType time) {
 	const bool restores =
 	    delta.op == CableDelta::Op::Reroute || (delta.present_at(side) && delta.op != CableDelta::Op::SetPolarity);
 	const CableRecords from = records_of(store.cables); // worked out before the render is held off
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	if (carries) {
 		const synth::CableRecord& out = delta.op == CableDelta::Op::Reroute ? leaving : delta.cable();
 		if (lane_in(store, out) != store.depths.end()) {

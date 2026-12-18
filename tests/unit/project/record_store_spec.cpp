@@ -49,6 +49,19 @@ void count_written(const int& /*key*/, void* /*context*/) {
 
 // clang-format off
 describe record_store_spec_body("an owner record store", ${
+	it("edits its map as a record edit, never a param store's", _ {
+		Store store;
+		const int records = counts.record_edits;
+		const int stores = counts.store_edits;
+		{
+			const LaneWriteScope scope{LaneWrite::Fresh};
+			store.write(2)->x = 1;
+		}
+		store.erase(2);
+		expect(counts.record_edits - records).to_be_greater_than(1);
+		expect(counts.store_edits).to_equal(stores);
+	});
+
 	it("writes a record nothing else holds in place", _ {
 		Store store = store_with(3);
 		const Payload* before = store.find(1);

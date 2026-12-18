@@ -19,13 +19,18 @@
 
 import std.compat;
 
-/// @brief Exclude the render, unless the caller is the render itself, before a structural edit to a container the
-/// render may read; supplied by the host at link time.
+/// @brief Begin a structural edit: the host excludes the render (unless the caller is the render itself) for a kind of
+/// edit whose container the render reads in place; supplied by the host at link time.
+/// @param kind What is edited: a deluge::project::ModelEdit.
 /// @return Whether it excluded, and so must be exited.
-extern "C" bool deluge_model_edit_enter() noexcept;
+extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept;
 
-/// @brief End an exclusion begun by deluge_model_edit_enter, if @p entered.
+/// @brief End an edit begun by deluge_model_edit_enter, and its exclusion if @p entered.
 extern "C" void deluge_model_edit_exit(bool entered) noexcept;
+
+/// @brief How many edits begun by deluge_model_edit_enter the calling context is inside, whether or not they excluded
+/// the render; supplied by the host at link time.
+extern "C" int32_t deluge_model_edit_depth() noexcept;
 
 /// @brief Report one structural edit to the host's probe, which counts any made while the render could read the
 /// container mid-edit; supplied by the host at link time.
@@ -36,22 +41,27 @@ namespace deluge::project {
 
 /// @brief What a structural edit was made to, for the host's probe.
 enum class ModelEdit : uint8_t {
-	NODES,          ///< one op on an OrderedPosVector (notes, note rows, automation nodes)
-	PARAM_STORE,    ///< a store the render resolves lanes through: the clip and backed-param maps, a manager's lanes
-	NODE_KERNEL,    ///< a compound automation-node edit (a param_edit.h kernel): its node ops and the index arithmetic
-	                ///< between them
-	NODES_AT_INDEX, ///< an insert or erase at an index on an automation node vector: the index was worked out before
-	                ///< the op, so the op belongs inside a compound edit (NODE_KERNEL) that spans both
-	TOPOLOGY,       ///< one op on a vector of the song's topology (an output's clip instances)
+	Nodes,        ///< one op on an OrderedPosVector the render walks (notes, note rows), or a record's version swap
+	ParamStore,   ///< a param manager's store, which the render reads only as published: the clip and backed-param
+	              ///< maps, a manager's sets, cables and lanes
+	NodeKernel,   ///< a compound automation-node edit (a param_edit.h kernel): its node ops and the index arithmetic
+	              ///< between them
+	NodesAtIndex, ///< an insert or erase at an index on an automation node vector: the index was worked out before
+	              ///< the op, so the op belongs inside a compound edit (NodeKernel) that spans both
+	Topology,     ///< one op on a vector of the song's topology (an output's clip instances)
+	LaneNodes,    ///< one op on an automation lane's node vector
+	Records,      ///< a record store's map (the owners' records, the baselines tables), a baselines table written in
+	              ///< place, or the topology's track list
 };
 
-/// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container the
-/// render may read: the render reads automation and note data straight out of the model, and on the device it
-/// preempts every other context at any instruction. Guards nest: a compound edit holds one across all its steps, so
-/// the render never sees it half done.
+/// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host
+/// decides, by its kind, whether the render must be held off for it: on the device the render preempts every other
+/// context at any instruction, so a container it reads in place must not be seen half edited. Guards nest: a compound
+/// edit holds one across all its steps.
 class EditGuard {
 public:
-	explicit EditGuard(ModelEdit kind = ModelEdit::NODES) noexcept : entered_(deluge_model_edit_enter()) {
+	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes) noexcept
+	    : entered_(deluge_model_edit_enter(static_cast<uint8_t>(kind))) {
 		deluge_model_note_structural_edit(static_cast<uint8_t>(kind));
 	}
 	~EditGuard() { deluge_model_edit_exit(entered_); }
