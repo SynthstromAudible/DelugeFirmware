@@ -153,7 +153,7 @@ void decode(const Value& arpElement, ArpRecord& record, std::optional<int32_t> t
 		    static_cast<uint8_t>(tick_magnitude ? plugin::sync_level_from_file(*v, *tick_magnitude) : *v);
 	}
 	if (const auto v = integer("syncType")) {
-		record.sync_type = static_cast<uint8_t>(*v);
+		record.sync_type = std::to_underlying(plugin::sync_type_from(*v));
 	}
 	if (const auto v = integer("randomizerLock")) {
 		record.randomizer_lock = *v != 0;

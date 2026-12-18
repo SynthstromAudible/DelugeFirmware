@@ -176,6 +176,22 @@ describe output_schema("the outputs' schema", ${
 		expect(keys_of(*state.find("entries"))).to_equal(std::vector<std::string>{"plays", "recall"});
 	});
 
+	it("round-trips a legacy song whose sync types, voice limit and priority lie outside their sets", _ {
+		const SongDocument song = legacy(R"(<song><instruments>
+		    <sound id="1" presetName="LEAD" maxVoices="0" voicePriority="5"><osc1 type="square"/><lfo1 syncType="1"/>
+		        <delay syncType="3"/><sidechain syncType="4"/><arpeggiator arpMode="arp" syncType="2"/></sound>
+		    <audioTrack id="3" name="VOX" mode="Looper/FX" inputChannel="left"><delay syncType="7"/></audioTrack>
+		    </instruments></song>)");
+		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
+		const auto back = sch::decode(kOutputsOnly, *parse_json(write_json(sch::encode(kOutputsOnly, song, clean))), clean);
+		expect(back).to_have_value();
+		if (!back) {
+			return;
+		}
+		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{});
+		expect(back->value.outputs).to_equal(song.outputs);
+	});
+
 	it("keeps a version-1 instrument node whole, noting it, and writes it back unchanged", _ {
 		const SongDocument song = legacy(kLead);
 		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};

@@ -296,7 +296,7 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocAudioClip& cl
 		clip.attack = *v;
 	}
 	if (auto v = int_of(clipElement.find("priority"))) {
-		clip.voice_priority = static_cast<plugin::VoicePriority>(*v);
+		clip.voice_priority = plugin::voice_priority_from(*v);
 	}
 	if (auto v = int_of(clipElement.find("reversed"))) {
 		clip.reversed = *v != 0;
