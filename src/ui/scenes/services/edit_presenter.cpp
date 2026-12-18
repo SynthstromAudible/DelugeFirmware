@@ -70,6 +70,19 @@ void present_session_note(base::notify::Refusal what) {
 	}
 }
 
+/// @brief What the drum randomizer says it did: the one row's new sample, or which rows it took.
+void present_randomized(const base::notify::RandomizedOutcome& randomized) {
+	using base::notify::RandomScope;
+	if (randomized.scope == RandomScope::OneRow) {
+		(void)base::notify::notice_popup(std::string_view{randomized.name.data()}, shell::kPopupTypeNone, false);
+	}
+	else {
+		(void)base::notify::notice_popup(randomized.scope == RandomScope::ActiveRows ? "Randomized active rows"
+		                                                                             : "Randomized selected rows",
+		                                 shell::kPopupTypeNone, false);
+	}
+}
+
 /// @return A MIDI track's channel as its readout shows it: the channel and its sub-slot letter, an MPE zone, or the
 ///         transpose channel.
 std::string channel_readout(const base::notify::ChannelOutcome& changed) {
@@ -112,6 +125,9 @@ void EditPresenter::on_outcome(const base::notify::Outcome& outcome) {
 		    text != 0) {
 			(void)base::notify::notice_popup(text, shell::kPopupTypeNone, false);
 		}
+		return;
+	case OutcomeKind::RowsRandomized:
+		present_randomized(std::get<base::notify::RandomizedOutcome>(outcome.payload));
 		return;
 	case OutcomeKind::ClaimRefused:
 		// The one refusal a claim raises: its audio clip is recording.

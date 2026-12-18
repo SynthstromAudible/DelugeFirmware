@@ -6,6 +6,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,17 @@ describe edit_presenter("services::EditPresenter", $ {
 		if (!g_seen.empty()) {
 			expect(g_seen[0].find(":COPIED:")).not_().to_equal(std::string::npos);
 		}
+		set_notice_observer(nullptr);
+	});
+
+	it("names a randomized row's sample in full, as long as a popup's text holds", _ {
+		reset();
+		EditPresenter p;
+		const std::string name = "A_FORTY_CHARACTER_SAMPLE_NAME_FOR_A_ROW_";
+		RandomizedOutcome one{.scope = RandomScope::OneRow, .name = {}};
+		std::ranges::copy(name, one.name.begin());
+		p.on_outcome({OutcomeKind::RowsRandomized, one});
+		expect(g_seen).to_equal(std::vector<std::string>{"1:" + name + ":0"});
 		set_notice_observer(nullptr);
 	});
 });

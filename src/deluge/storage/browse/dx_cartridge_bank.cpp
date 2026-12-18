@@ -16,8 +16,7 @@
  */
 
 #include "storage/browse/dx_cartridge_bank.h"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h"
 #include "io/file.hpp"
 #include "memory/allocate_unique.h"
 #include "memory/sdram_allocator.h"
@@ -30,10 +29,16 @@
 #include "storage/DX7Cartridge.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include "util/try.h"
 #include <memory>
 
 namespace {
+
+/// @brief The cartridge refused, the UI told why: @p why is the popup's l10n string.
+void refuseCartridge(deluge::l10n::String why) {
+	deluge::outcome::failed(Error::NONE, deluge::base::notify::Where::Cartridge, static_cast<uint16_t>(why));
+}
 
 /// Everything from the size check onward: no file, no card, just bytes. Both arms end here, so the
 /// popups and the checksum-tolerance rule have exactly one home.
@@ -43,14 +48,14 @@ bool parseCartridge(std::span<std::byte> readbuffer, DX7Cartridge* data) {
 	constexpr size_t minSize = kSmallSysexSize;
 
 	if (readbuffer.size() < minSize) {
-		(void)deluge::base::notify::notice_popup(STRING_FOR_DX_ERROR_FILE_TOO_SMALL, 0, false);
+		refuseCartridge(STRING_FOR_DX_ERROR_FILE_TOO_SMALL);
 	}
 
 	l10n::String error = data->load(readbuffer);
 	if (error != EMPTY_STRING) {
 		// Allow loading to continue for checksum errors, but fail for other errors
 		if (error != deluge::l10n::String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL) {
-			(void)deluge::base::notify::notice_popup(error, 0, false);
+			refuseCartridge(error);
 			return false;
 		}
 	}
@@ -69,14 +74,14 @@ bool openFile(std::string_view path, DX7Cartridge* data) {
 
 	uint32_t filesize = D_TRY_CATCH(file.size(), error, { return false; });
 	if (filesize < minSize) {
-		(void)deluge::base::notify::notice_popup(STRING_FOR_DX_ERROR_FILE_TOO_SMALL, 0, false);
+		refuseCartridge(STRING_FOR_DX_ERROR_FILE_TOO_SMALL);
 	}
 
 	l10n::String error = EMPTY_STRING;
 	int readsize = std::min((int)filesize, 8192);
 
 	std::unique_ptr buffer = D_TRY_CATCH_MOVE((allocate_unique<std::byte, memory::sdram_allocator>(readsize)), error, {
-		(void)deluge::base::notify::notice_popup(STRING_FOR_DX_ERROR_READ_ERROR, 0, false);
+		refuseCartridge(STRING_FOR_DX_ERROR_READ_ERROR);
 		return false;
 	});
 
@@ -90,7 +95,7 @@ bool openFile(std::string_view path, DX7Cartridge* data) {
 
 } // namespace
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 DX7Cartridge*& dxCartridgeBank() {
 	static DX7Cartridge* bank = nullptr;
@@ -135,4 +140,4 @@ void loadDxProgram(::Sound& sound, DX7Cartridge& cartridge, int32_t program) {
 	}
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

@@ -53,16 +53,15 @@ class ParamManagerForTimeline;
 namespace deluge::storage::browse {
 struct ClaimRequest;
 struct FolderImportRequest;
+class SamplePreviewer;
 } // namespace deluge::storage::browse
 
 namespace deluge::gui::ui {
 
-class SamplePreviewer;
-
 /// @brief The sample browser's preview, recording each load's path as the last file loaded
 ///        (`deluge::model::lastFilePathLoaded`), which the browser opens beside.
 /// @return The one previewer, made on first use.
-SamplePreviewer& shellPreviewer();
+deluge::storage::browse::SamplePreviewer& shellPreviewer();
 
 /// @brief A chosen file split into a directory and a filename.
 ///

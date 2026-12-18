@@ -18,17 +18,17 @@
 
 #include "storage/browse/dx_cartridge_read.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h"
 #include "storage/browse/dx_cartridge_bank.h"
 #include "storage/byte_channel.h" // noteIoTier, for the inline read
 #include "util/boot.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 #include <array>
 #include <span>
 #include <utility>
 
-namespace deluge::gui::ui {
+namespace deluge::storage::browse {
 
 namespace {
 
@@ -43,7 +43,8 @@ namespace {
 PLACE_SDRAM_BSS std::array<uint8_t, DELUGE_FILE_PREFIX_CAPACITY> g_buffer;
 
 void readErrorPopup() {
-	(void)deluge::base::notify::notice_popup(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR, 0, false);
+	outcome::failed(Error::NONE, base::notify::Where::Cartridge,
+	                static_cast<uint16_t>(l10n::String::STRING_FOR_DX_ERROR_READ_ERROR));
 }
 
 bool libdelugeBooted() {
@@ -129,4 +130,4 @@ DxCartridgeRead& dxCartridgeRead() {
 	return read;
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::storage::browse

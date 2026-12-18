@@ -30,6 +30,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
 #include "model/clip/audio_clip.h"
@@ -70,6 +71,12 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+using deluge::storage::browse::SamplePreviewer;
+
+using deluge::storage::browse::DxCartridgeRead;
+using deluge::storage::browse::dxCartridgeRead;
+using deluge::storage::browse::PreviewSound;
 
 namespace deluge::gui::ui {
 
@@ -375,6 +382,7 @@ PreviewSound previewSoundFor(const deluge::ui::scenes::menu::MenuContext& menuCt
 	    .params = resolved.params,
 	    .kit = menuCtx.is_kit,
 	    .clip = clip != nullptr && clip->type == ClipType::INSTRUMENT ? static_cast<InstrumentClip*>(clip) : nullptr,
+	    .quiet = instrumentClipFileBrowserShouldNotPreview(),
 	};
 }
 

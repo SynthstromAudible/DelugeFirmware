@@ -2212,7 +2212,7 @@ constexpr uint32_t kStallHoldMs = 30000;
 /// The margin a stall case waits past the bound it proves before calling the give-up missing.
 constexpr uint64_t kStallMarginUs = 2'000'000;
 /// How long the DX stall case waits for the cartridge load to give up: its bound and a margin.
-constexpr uint64_t kDxStallWindowUs = deluge::gui::ui::DxCartridgeRead::kStallUs + kStallMarginUs;
+constexpr uint64_t kDxStallWindowUs = deluge::storage::browse::DxCartridgeRead::kStallUs + kStallMarginUs;
 /// How long the preview stall case waits for the preview to give up: its bound and a margin.
 constexpr uint64_t kPreviewStallWindowUs = deluge::gui::shell_host::kSongPreviewStallUs + kStallMarginUs;
 static_assert(uint64_t{kStallHoldMs} * 1000 > kDxStallWindowUs && uint64_t{kStallHoldMs} * 1000 > kPreviewStallWindowUs,
@@ -2361,7 +2361,7 @@ void runDxTick() {
 		g_dxLoadWait.restart();
 		g_dxLandWait.restart();
 		deluge::harness::guestSelect();
-		if (!deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (!deluge::storage::browse::dxCartridgeRead().busy()) {
 			g_report.fail("DX Select on the listed bank started no load");
 			finishDxStage();
 			return;
@@ -2372,7 +2372,7 @@ void runDxTick() {
 	case DxStep::LoadWait: {
 		// The collect runs in the guest's tick.
 		guestTick();
-		switch (g_dxLoadWait.poll(!deluge::gui::ui::dxCartridgeRead().busy())) {
+		switch (g_dxLoadWait.poll(!deluge::storage::browse::dxCartridgeRead().busy())) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Expired:
@@ -2391,7 +2391,7 @@ void runDxTick() {
 		case WaitState::Met:
 			break;
 		}
-		DX7Cartridge* pd = deluge::gui::dxCartridgeBank();
+		DX7Cartridge* pd = deluge::storage::browse::dxCartridgeBank();
 		const int32_t patches = pd != nullptr ? pd->numPatches() : 0;
 		char first[11] = "-";
 		if (pd != nullptr) {
@@ -2422,9 +2422,9 @@ void runDxTick() {
 		deluge_file_prefix_set_latency_ms(kStallHoldMs);
 		g_dxTicks = 0;
 		g_stallStartUs = deluge::runtime::nowUs();
-		g_dxGiveUpsBefore = deluge::gui::ui::dxCartridgeRead().give_ups();
+		g_dxGiveUpsBefore = deluge::storage::browse::dxCartridgeRead().give_ups();
 		deluge::harness::guestSelect();
-		if (!deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (!deluge::storage::browse::dxCartridgeRead().busy()) {
 			g_report.fail("DX-STALL Select on the listed bank started no load");
 			finishDxStage();
 			return;
@@ -2434,7 +2434,7 @@ void runDxTick() {
 
 	case DxStep::StallWait: {
 		guestTick();
-		if (deluge::gui::ui::dxCartridgeRead().busy()) {
+		if (deluge::storage::browse::dxCartridgeRead().busy()) {
 			++g_dxTicks;
 			if (stallWindowPassed(kDxStallWindowUs)) {
 				g_report.fail("DX-STALL still waiting after %d ticks -- it never gave up", g_dxTicks);
@@ -2442,7 +2442,7 @@ void runDxTick() {
 			}
 			return;
 		}
-		const int32_t giveUps = deluge::gui::ui::dxCartridgeRead().give_ups() - g_dxGiveUpsBefore;
+		const int32_t giveUps = deluge::storage::browse::dxCartridgeRead().give_ups() - g_dxGiveUpsBefore;
 		const bool open = browserOnTop();
 		printf("SP-DX-STALL giveUps=%d inFlight=0 open=%d ticks=%d\n", giveUps, open ? 1 : 0, g_dxTicks);
 		if (giveUps != 1 || !open) {

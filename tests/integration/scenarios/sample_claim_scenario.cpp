@@ -1608,12 +1608,12 @@ void tickRandomizeGate() {
 	using namespace deluge::hid::button;
 	// Requests that reached the randomizer: what the gate stops. (A scan count cannot tell -- a second walk would not
 	// have scanned yet in this window.)
-	const int32_t requestsBefore = deluge::gui::randomizeDrums.requestsReceived();
+	const int32_t requestsBefore = deluge::storage::load::randomizeDrums.requestsReceived();
 	clipRootButton(LOAD, true);
 	clipRootPad(15, 2, 1);
 	clipRootPad(15, 2, 0);
 	clipRootButton(LOAD, false);
-	g_rdGateSecondWalkRefused = deluge::gui::randomizeDrums.requestsReceived() == requestsBefore;
+	g_rdGateSecondWalkRefused = deluge::storage::load::randomizeDrums.requestsReceived() == requestsBefore;
 	g_rdGateEditRefused = !pressGateEditPad();
 }
 
@@ -1955,9 +1955,9 @@ void actLeg() {
 		g_rdCancelFinalPressed = false;
 		g_rdCancelDrained = 0;
 		g_rdCancelRowUntouched = false;
-		g_rdCancelDrainsEnteredBefore = deluge::gui::randomizeDrums.drainsEntered();
-		g_rdCancelDrainsCollectedBefore = deluge::gui::randomizeDrums.drainsCollected();
-		g_rdCancelScansBefore = deluge::gui::randomizeDrums.scansRun();
+		g_rdCancelDrainsEnteredBefore = deluge::storage::load::randomizeDrums.drainsEntered();
+		g_rdCancelDrainsCollectedBefore = deluge::storage::load::randomizeDrums.drainsCollected();
+		g_rdCancelScansBefore = deluge::storage::load::randomizeDrums.scansRun();
 		pressRandomize(g_leg == Leg::RandomizeAll || g_leg == Leg::RandomizeStall);
 		return;
 	}
@@ -2759,7 +2759,7 @@ void checkLeg() {
 		const bool thirdUntouched = third->name() == kRandomizeDrums[2].name;
 		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		// How the walk ended: on the async sample load's stall bound, not on some other failure.
-		printf("SC-PROBE leg=randomize-stall giveUps=%d\n", deluge::gui::randomizeDrums.giveUps());
+		printf("SC-PROBE leg=randomize-stall giveUps=%d\n", deluge::storage::load::randomizeDrums.giveUps());
 		printf("RD-STALL keptFirst=%d secondUnbound=%d thirdUntouched=%d released=%d\n", keptFirst ? 1 : 0,
 		       secondUnbound ? 1 : 0, thirdUntouched ? 1 : 0, released ? 1 : 0);
 		if (!keptFirst || !secondUnbound || !thirdUntouched || !released) {
@@ -2773,8 +2773,9 @@ void checkLeg() {
 		deluge_file_directory_set_latency_ms(0);
 		SoundDrum* drum = kitDrum();
 		AudioFileHolder* holder = (drum != nullptr) ? firstHolder(*drum, 0) : nullptr;
-		const int32_t entered = deluge::gui::randomizeDrums.drainsEntered() - g_rdCancelDrainsEnteredBefore;
-		const int32_t collected = deluge::gui::randomizeDrums.drainsCollected() - g_rdCancelDrainsCollectedBefore;
+		const int32_t entered = deluge::storage::load::randomizeDrums.drainsEntered() - g_rdCancelDrainsEnteredBefore;
+		const int32_t collected =
+		    deluge::storage::load::randomizeDrums.drainsCollected() - g_rdCancelDrainsCollectedBefore;
 		// The claim the rounds are for: a randomize made after them still gets a directory handle, so every handle
 		// their cancelled opens produced went back. Nothing else in this leg can see a burned handle -- a drain that
 		// collects and drops one looks identical from the outside until the slots run out.
@@ -2813,7 +2814,7 @@ void checkLeg() {
 	case Leg::RandomizeAll: {
 		const RandomizeMark now = markRandomize();
 		const int32_t sampleIo = now.sampleIo - g_randomizeMark.sampleIo;
-		const int32_t scansRun = deluge::gui::randomizeDrums.scansRun();
+		const int32_t scansRun = deluge::storage::load::randomizeDrums.scansRun();
 		printf("RD-TIER leg=%s scansRun=%d sampleIo=%d\n", legName(g_leg), scansRun, sampleIo);
 		if (sampleIo != 0) {
 			g_report.fail("RD-TIER leg=%s %d sample read(s) went to the card on the interaction tier -- a randomized "
@@ -2850,7 +2851,7 @@ void checkLeg() {
 		const int32_t wantUntouched = kRandomizeDrumCount - wantRandomized;
 		if (g_leg == Leg::RandomizeOne) {
 			printf("RD-ONE randomized=%d untouched=%d scans=%d ticks=%d\n", randomized, untouched,
-			       (int)deluge::gui::randomizeDrums.scansRun(), g_wait.ticks());
+			       (int)deluge::storage::load::randomizeDrums.scansRun(), g_wait.ticks());
 			if (randomized != wantRandomized || untouched != wantUntouched) {
 				g_report.fail(
 				    "RD-ONE the selected drum did not end on a file from its own folder, named after it, with "
@@ -2859,7 +2860,7 @@ void checkLeg() {
 		}
 		else {
 			printf("RD-ALL randomized=%d untouched=%d scans=%d ticks=%d\n", randomized, untouched,
-			       (int)deluge::gui::randomizeDrums.scansRun(), g_wait.ticks());
+			       (int)deluge::storage::load::randomizeDrums.scansRun(), g_wait.ticks());
 			if (randomized != wantRandomized || untouched != wantUntouched) {
 				g_report.fail(
 				    "RD-ALL an affect-entire randomize did not end with every unmuted row that has notes on a "
@@ -2910,7 +2911,7 @@ void tickCancelLoading() {
 /// the last round the hold comes off and the leg randomizes for real: that walk needs a directory handle, and the
 /// rounds have asked for one more than there are.
 void tickRandomizeCancel() {
-	auto& walk = deluge::gui::randomizeDrums;
+	auto& walk = deluge::storage::load::randomizeDrums;
 	if (g_rdCancelFinalPressed) {
 		return; // the real walk is running; legEnded() waits for it
 	}

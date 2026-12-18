@@ -143,7 +143,7 @@ public:
 	}
 
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::DxCartridgeNames> dx_cartridge() const override {
-		DX7Cartridge* bank = deluge::gui::dxCartridgeBank();
+		DX7Cartridge* bank = deluge::storage::browse::dxCartridgeBank();
 		if (bank == nullptr) {
 			return std::nullopt;
 		}

@@ -20,6 +20,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -480,7 +481,7 @@ describe note_edit_seam_group("gui::ui::note_edit, the clip views' seam to the s
 		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
 		enterUIMode(UI_MODE_AUDITIONING);
 
-		const deluge::gui::RandomizeRequest request = deluge::gui::randomize_request();
+		const deluge::storage::load::RandomizeRequest request = deluge::gui::shell_host::randomize_request();
 		expect(request.auditioning).to_be_true();
 		expect(request.auditioned).to_equal(std::bitset<kDisplayHeight>{0b101});
 		note_edit::end_auditions();

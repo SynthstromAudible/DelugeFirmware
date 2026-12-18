@@ -157,7 +157,8 @@ struct FollowUpOutcome {
 };
 struct RandomizedOutcome {
 	RandomScope scope;
-	std::array<char, 32> name; ///< OneRow: the sample's file name, truncated, NUL-terminated
+	/// OneRow: the sample's file name, NUL-terminated, cut to what a popup notice's text holds.
+	std::array<char, 48> name;
 };
 struct FlagOutcome {
 	bool on;

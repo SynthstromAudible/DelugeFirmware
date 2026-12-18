@@ -105,8 +105,12 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 	case OutcomeKind::Failed: {
 		const auto& failure = std::get<base::notify::FailureOutcome>(outcome.payload);
 		if (failure.where == base::notify::Where::PresetSave || failure.where == base::notify::Where::DocumentSave
-		    || failure.where == base::notify::Where::OutputSwap || failure.where == base::notify::Where::SessionEdit) {
+		    || failure.where == base::notify::Where::OutputSwap || failure.where == base::notify::Where::SessionEdit
+		    || failure.where == base::notify::Where::Preview || failure.where == base::notify::Where::Randomize) {
 			base::notify::notice_error_code(failure.error_code);
+		}
+		else if (failure.where == base::notify::Where::Cartridge) {
+			(void)base::notify::notice_popup(failure.detail, shell::kPopupTypeNone, false);
 		}
 		else if (failure.where == base::notify::Where::Multisample) {
 			// A folder import's finish: its error, or with none the instrument it could not make.

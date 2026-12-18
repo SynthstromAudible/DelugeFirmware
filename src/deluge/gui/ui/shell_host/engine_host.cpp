@@ -11,6 +11,7 @@
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/note_edit_seam.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/host_lister.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -36,6 +37,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
+#include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "project/instrument_slot.h"
@@ -43,6 +45,7 @@
 #include "storage/load/instrument_load.h"
 #include "storage/load/pattern_io.h"
 #include "storage/load/preset_follow_ups.h"
+#include "storage/load/randomize_drums.h"
 #include "storage/load/song_loader.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -109,6 +112,7 @@ void onGateChanged(const base::notify::GateOutcome& gate) {
 	case GateOwner::InstrumentLoad:
 	case GateOwner::FolderImport:
 	case GateOwner::SampleClaim:
+	case GateOwner::RandomizeDrums:
 		if (gate.closed) {
 			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		}
@@ -342,6 +346,54 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	default:
 		return;
 	}
+}
+
+storage::load::RandomizeRequest randomize_request() {
+	InstrumentClip* clip = getCurrentInstrumentClip();
+	auto* kit = static_cast<Kit*>(clip->output);
+	return storage::load::RandomizeRequest{
+	    .kit = kit,
+	    .instrumentClip = clip,
+	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
+	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
+	    .auditioned = ui::note_edit::auditioned_rows(),
+	    .selectedDrum = kit->selected_drum(),
+	};
+}
+
+ActionResult randomize_drum_samples() {
+	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
+		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
+	}
+
+	// The rows are chosen as the gesture is pressed: the walk spans ticks, and never reads the live state again
+	const storage::load::RandomizeRequest request = randomize_request();
+	InstrumentClip& clip = *request.instrumentClip;
+
+	// Whether any row the walk would take could be randomized, without the card: none, and the press is an ordinary
+	// edit pad press
+	bool any = false;
+	if (request.randomizeAll) {
+		any = std::ranges::any_of(clip.noteRows, [](NoteRow& row) {
+			return !row.muted() && !row.hasNoNotes() && storage::load::drum_is_randomizable(row.drum);
+		});
+	}
+	else if (request.auditioning) {
+		for (int32_t y = 0; y < kDisplayHeight && !any; y++) {
+			NoteRow* row = request.auditioned[y] ? clip.getNoteRowOnScreen(y, currentSong) : nullptr;
+			any = row != nullptr && storage::load::drum_is_randomizable(row->drum);
+		}
+	}
+	else {
+		any = storage::load::drum_is_randomizable(request.selectedDrum);
+	}
+	if (!any) {
+		return ActionResult::NOT_DEALT_WITH;
+	}
+
+	// The walk closes its gate as it starts.
+	storage::load::randomizeDrums.request(request);
+	return ActionResult::DEALT_WITH;
 }
 
 model::output_swaps::SwapContext swap_context() {

@@ -24,10 +24,10 @@
 #include "storage/load/randomize_drums.h"
 #include "storage/load/song_loader.h"
 
-using deluge::gui::randomizeDrums;
 using deluge::gui::reversion;
 using deluge::storage::browse::folderImport;
 using deluge::storage::browse::sampleClaim;
+using deluge::storage::load::randomizeDrums;
 
 using deluge::storage::load::songLoader;
 

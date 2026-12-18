@@ -1,8 +1,8 @@
 #include "storage/browse/sample_preview.h"
 
+#include "util/outcome.h"
+
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/output_stage_gain.h"
 #include "model/song/song.h"
@@ -21,7 +21,7 @@
 
 #include <utility>
 
-namespace deluge::gui::ui {
+namespace deluge::storage::browse {
 
 namespace params = deluge::modulation::params;
 
@@ -144,7 +144,7 @@ void SamplePreviewer::start(Target target) {
 	MultisampleRange* range = (MultisampleRange*)AudioEngine::sampleForPreview->getOrCreateFirstRange(0);
 	if (range == nullptr) {
 		load_.cancel();
-		deluge::base::notify::notice(Error::INSUFFICIENT_RAM);
+		outcome::failed(Error::INSUFFICIENT_RAM, base::notify::Where::Preview);
 		return;
 	}
 	range->sampleHolder.filePath.assign(target.path);
@@ -178,19 +178,19 @@ SamplePreviewer::finish(deluge::storage::LatestSampleLoad<Target>::Outcome outco
 			giveUps_++;
 		}
 		if (outcome.reason == Reason::Stalled || outcome.reason == Reason::CardUnusable) {
-			deluge::base::notify::notice(Error::SD_CARD);
+			outcome::failed(Error::SD_CARD, base::notify::Where::Preview);
 		}
 		return std::nullopt;
 	}
 
 	if (outcome.error != Error::NONE) {
-		deluge::base::notify::notice(outcome.error); // Rare, shouldn't cause later problems.
+		outcome::failed(outcome.error, base::notify::Where::Preview); // Rare, shouldn't cause later problems.
 	}
 
 	bool shouldActuallySound = false;
 
 	// Decide if we're actually going to sound it.
-	if (!instrumentClipFileBrowserShouldNotPreview()) {
+	if (!sound.quiet) {
 		switch (FlashStorage::sampleBrowserPreviewMode) {
 		case PREVIEW_ONLY_WHILE_NOT_PLAYING:
 			if (playbackHandler.playbackState) {
@@ -216,4 +216,4 @@ SamplePreviewer::finish(deluge::storage::LatestSampleLoad<Target>::Outcome outco
 	return Landed{.target = std::move(outcome.payload), .hasSample = hasSample, .generation = generation_};
 }
 
-} // namespace deluge::gui::ui
+} // namespace deluge::storage::browse

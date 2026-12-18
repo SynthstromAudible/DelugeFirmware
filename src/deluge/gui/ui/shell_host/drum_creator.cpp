@@ -27,6 +27,7 @@
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/drum_selection.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"

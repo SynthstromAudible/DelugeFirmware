@@ -5,6 +5,8 @@
 // a superseded load that never lands are pinned through the browser by audio-load-ab and the sample-claim scenario's
 // supersede legs.
 
+#include "base/error.h"
+#include "base/notify/outcome.h"
 #include "processing/players/playing_value.h"
 #include "storage/browse/sample_preview.h"
 #include "support/param_values.h"
@@ -17,9 +19,12 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "util/outcome.h"
 #include "util/volume_param_gain.h"
 
 #include "support/card_access.h"
+#include "support/outcome_capture.h"
+#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
@@ -30,8 +35,8 @@
 
 #include <string>
 
-using deluge::gui::ui::PreviewSound;
-using deluge::gui::ui::SamplePreviewer;
+using deluge::storage::browse::PreviewSound;
+using deluge::storage::browse::SamplePreviewer;
 
 namespace {
 
@@ -87,7 +92,7 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		setValueForTest(*manager->getPatchedParamSet(), deluge::modulation::params::GLOBAL_VOLUME_POST_FX, 123456789);
 		setValueForTest(*manager->getPatchedParamSet(), deluge::modulation::params::LOCAL_VOLUME, -98765432);
 		const AudioEngine::PreviewVolume volume =
-		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager});
+		    deluge::storage::browse::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager});
 		const VolumeParamGain local = applyGainToVolumeParam(-98765432, song_stage(fx));
 		expect(volume.localVolume).to_equal(local.param);
 		expect(volume.volumePostFX).to_equal(applyGainToVolumeParam(123456789, local.remainingGainPos).param);
@@ -108,7 +113,7 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		deluge::players::postPlayed(patched, params::LOCAL_VOLUME, deluge::players::PlayerCommand::Kind::TEMPORARY,
 		                            -98765432);
 		const AudioEngine::PreviewVolume volume =
-		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager});
+		    deluge::storage::browse::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager});
 		const VolumeParamGain local = applyGainToVolumeParam(-98765432, song_stage(fx));
 		expect(volume.localVolume).to_equal(local.param);
 		expect(volume.volumePostFX).to_equal(applyGainToVolumeParam(123456789, local.remainingGainPos).param);
@@ -119,11 +124,11 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		Sound* sound = sound_of(fx);
 		ParamManagerForTimeline* manager = &fx.clip->paramManager;
 		const int32_t neutral =
-		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
+		    deluge::storage::browse::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
 		setValueForTest(*fx.song->paramManager.getUnpatchedParamSet(), deluge::modulation::params::UNPATCHED_VOLUME,
 		                -536870912);
 		const int32_t lowered =
-		    deluge::gui::ui::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
+		    deluge::storage::browse::targetPreviewVolume(PreviewSound{.sound = sound, .params = manager}).localVolume;
 		expect(lowered).to_be_less_than(neutral);
 	});
 
@@ -138,13 +143,20 @@ describe sample_preview_spec_body("gui/ui/browser SamplePreviewer", ${
 		                                deluge::modulation::params::UNPATCHED_VOLUME);
 		const int32_t stages =
 		    multiplyGainPos(song_stage(fx), multiplyGainPos(volumeParamToGainPos(kitVolume), kitOutputStageGainPos()));
-		const AudioEngine::PreviewVolume volume = deluge::gui::ui::targetPreviewVolume(
+		const AudioEngine::PreviewVolume volume = deluge::storage::browse::targetPreviewVolume(
 		    PreviewSound{.sound = drum, .params = manager, .kit = true, .clip = fx.clip});
 		expect(volume.localVolume).to_equal(applyGainToVolumeParam(local, stages).param);
 	});
 
+	it("shows a preview's failure as its error", _ {
+		deluge::ui::scenes::spec::PopupCapture capture;
+		deluge::outcome::failed(Error::SD_CARD, deluge::base::notify::Where::Preview);
+		uitest::present_outcomes();
+		expect(capture.seen_text()).to_equal("error: " + std::to_string(static_cast<int>(Error::SD_CARD)) + "\n");
+	});
+
 	it("is neutral with no sound", _ {
-		const AudioEngine::PreviewVolume none = deluge::gui::ui::targetPreviewVolume(PreviewSound{});
+		const AudioEngine::PreviewVolume none = deluge::storage::browse::targetPreviewVolume(PreviewSound{});
 		const AudioEngine::PreviewVolume neutral = AudioEngine::PreviewVolume::neutral();
 		expect(none.volumePostFX).to_equal(neutral.volumePostFX);
 		expect(none.localVolume).to_equal(neutral.localVolume);
