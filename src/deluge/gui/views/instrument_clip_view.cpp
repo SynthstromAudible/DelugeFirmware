@@ -262,6 +262,8 @@ ActionResult InstrumentClipView::commandExitScaleMode() {
 ActionResult InstrumentClipView::buttonAction(deluge::hid::Button b, bool on, bool inCardRoutine) {
 	using namespace deluge::hid::button;
 
+	// Intentionally not dealt with yet. Learn can lead to a copy or a midi learn and we don't know which
+	// is coming yet
 	if (b == LEARN && !inCardRoutine) {
 		deluge::gui::noteClipboard.learnButton(on);
 	}

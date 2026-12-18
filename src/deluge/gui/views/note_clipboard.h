@@ -20,10 +20,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/colour/rgb.h"
 #include "model/note/note.h"
+#include "modulation/params/param_node.h"
 #include <cstdint>
 #include <optional>
 
 class InstrumentClip;
+class ModelStackWithNoteRow;
 class Song;
 
 namespace deluge::gui {
@@ -55,16 +57,29 @@ public:
 	void exitEditor();
 	void learnButton(bool on);
 	bool shortcutPadAction(int32_t x, int32_t y, int32_t velocity);
-	bool consumePadRelease(int32_t x, int32_t y, int32_t velocity);
 	void renderPreview(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth]);
 
 private:
+	// Why a paste can't happen here, in the order they're checked.
+	enum class PasteCheck : uint8_t { OK, EMPTY, NO_SQUARE, TRACK_TYPE, NOTES_CHANGED, DOESNT_FIT };
+
+	// A note's expression (MPE) nodes, up to the next note in its row, as moving a note with the pads carries them.
+	struct Expression {
+		StolenParamNodes dimensions[kNumExpressionDimensions]{};
+		Expression() = default;
+		Expression(const Expression&) = delete;
+		Expression& operator=(const Expression&) = delete;
+		~Expression();
+		bool any() const;
+	};
 	struct Entry {
 		Note note;
 		int32_t rowId;
 		int32_t visual;
 		int32_t accidental;
 		Entry* next = nullptr;
+		Expression expression{};
+		bool placed = false; // Pasted by the commit in progress
 	};
 	Entry* entries_ = nullptr;
 	InstrumentClip* sourceClip_ = nullptr;
@@ -88,12 +103,16 @@ private:
 	void abandonPlacement();
 	bool captureSelection();
 	bool appendTarget(const EditPadPress& target);
-	bool appendNote(const Note& note, int32_t rowId, int32_t visual);
+	bool appendNote(const Note& note, ModelStackWithNoteRow* rowStack, int32_t visual);
 	bool copySquare(int32_t x, int32_t y);
 	bool sourceStillMatches();
 	bool isSourceNote(int32_t rowId, int32_t pos) const;
 	bool destination(const Entry& entry, int32_t& rowId, int32_t& pos);
-	bool canPaste();
+	PasteCheck checkPaste();
+	bool canPaste() { return checkPaste() == PasteCheck::OK; }
+	static void showPasteProblem(PasteCheck check);
+	bool consumePadRelease(int32_t x, int32_t y, int32_t velocity);
+	bool captureExpression(ModelStackWithNoteRow* rowStack, int32_t pos, Expression& expression);
 	int32_t pastedLength(const Entry& entry, int32_t rowId, int32_t pos);
 	bool commit(bool deleteOnly);
 	void finishEdit();

@@ -36,6 +36,8 @@
 #include "model/note/note_row.h"
 #include "model/scale/accidentals.h"
 #include "model/song/song.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_set.h"
 #include "util/finally.h"
 #include <algorithm>
 #include <new>
@@ -76,11 +78,16 @@ std::optional<bool> highlightedPasteMode() {
 	return std::nullopt;
 }
 
-// Firm paste: remove or shorten every note sounding within [start, end), as the pasted notes replace them.
-void clearPasteRange(NoteVector& notes, int32_t loopLength, int32_t start, int64_t end) {
+// Firm paste: remove or shorten every note sounding within [start, end), as the pasted notes replace them. True if
+// any note changed.
+bool clearPasteRange(NoteVector& notes, int32_t loopLength, int32_t start, int64_t end) {
+	bool changed = false;
 	for (int32_t i = notes.getNumElements() - 1; i >= 0; --i) {
 		auto* note = notes.getElement(i);
 		int32_t remaining = noteLengthAfterPasteClear(note->pos, note->length, loopLength, start, end);
+		if (remaining != note->length) {
+			changed = true;
+		}
 		if (!remaining) {
 			notes.deleteAtIndex(i);
 		}
@@ -88,6 +95,34 @@ void clearPasteRange(NoteVector& notes, int32_t loopLength, int32_t start, int64
 			note->length = remaining;
 		}
 	}
+	return changed;
+}
+
+// Calls apply(dimension, paramStack) for each of the row's expression (MPE) params. Does nothing if it has none.
+template <typename Apply>
+void forEachExpressionParam(ModelStackWithNoteRow* rowStack, Apply apply) {
+	ParamCollectionSummary* summary = rowStack->getNoteRow()->paramManager.getExpressionParamSetSummary();
+	auto* params = static_cast<ExpressionParamSet*>(summary->paramCollection);
+	if (!params) {
+		return;
+	}
+	auto* collectionStack = rowStack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(params, summary);
+	for (int32_t m = 0; m < kNumExpressionDimensions; ++m) {
+		apply(m, collectionStack->addAutoParam(m, &params->params[m]));
+	}
+}
+
+// Deletes the expression in [pos, pos + length) of a row, undoably, as deleting a note with a pad does.
+void clearExpression(ModelStackWithNoteRow* rowStack, int32_t pos, int32_t length, Action* action) {
+	int32_t loopLength = rowStack->getLoopLength();
+	if (pos < 0 || pos >= loopLength || length <= 0) {
+		return;
+	}
+	length = std::min(length, loopLength);
+	forEachExpressionParam(rowStack, [&](int32_t, ModelStackWithAutoParam* paramStack) {
+		action->recordParamChangeIfNotAlreadySnapshotted(paramStack);
+		paramStack->autoParam->stealNodes(paramStack, pos, length, loopLength, action);
+	});
 }
 
 // All allocations and note-array edits are staged before the first live row changes.
@@ -96,6 +131,7 @@ struct RowChange {
 	NoteVector notes;
 	ConsequenceNoteArrayChange* undo = nullptr;
 	RowChange* next = nullptr;
+	bool clearedForFirmPaste = false;
 	~RowChange() {
 		if (undo) {
 			undo->~ConsequenceNoteArrayChange();
@@ -107,6 +143,30 @@ struct RowChange {
 
 NoteClipboard::~NoteClipboard() {
 	clear();
+}
+
+NoteClipboard::Expression::~Expression() {
+	for (auto& nodes : dimensions) {
+		if (nodes.num) {
+			delugeDealloc(nodes.nodes);
+		}
+	}
+}
+
+bool NoteClipboard::Expression::any() const {
+	return std::any_of(std::begin(dimensions), std::end(dimensions), [](const auto& nodes) { return nodes.num; });
+}
+
+bool NoteClipboard::captureExpression(ModelStackWithNoteRow* rowStack, int32_t pos, Expression& expression) {
+	auto* row = rowStack->getNoteRow();
+	// The region a note's expression covers, as when it's lifted with a pad.
+	int32_t region = row->getDistanceToNextNote(pos, rowStack);
+	int32_t loopLength = rowStack->getLoopLength();
+	bool ok = true;
+	forEachExpressionParam(rowStack, [&](int32_t m, ModelStackWithAutoParam* paramStack) {
+		ok = ok && paramStack->autoParam->copyNodes(pos, region, loopLength, &expression.dimensions[m]);
+	});
+	return ok;
 }
 
 void NoteClipboard::clear() {
@@ -169,7 +229,8 @@ void NoteClipboard::blinkClipboardNote() {
 	renderUIsForOled();
 }
 
-bool NoteClipboard::appendNote(const Note& note, int32_t rowId, int32_t visual) {
+bool NoteClipboard::appendNote(const Note& note, ModelStackWithNoteRow* rowStack, int32_t visual) {
+	int32_t rowId = rowStack->noteRowId;
 	for (auto* entry = entries_; entry; entry = entry->next) {
 		if (entry->rowId == rowId && entry->note.pos == note.pos) {
 			return true;
@@ -182,6 +243,12 @@ bool NoteClipboard::appendNote(const Note& note, int32_t rowId, int32_t visual) 
 	}
 	auto* entry = new (memory)
 	    Entry{note, rowId, visual, kit_ ? 0 : rowId - sourceClip_->getDisplayAnchorYNote(rowId, sourceSong_), entries_};
+	if (!captureExpression(rowStack, note.pos, entry->expression)) {
+		entry->~Entry();
+		delugeDealloc(entry);
+		display->displayError(Error::INSUFFICIENT_RAM);
+		return false;
+	}
 	if (!entries_) {
 		originPos_ = note.pos;
 		originVisual_ = visual;
@@ -213,7 +280,7 @@ bool NoteClipboard::appendTarget(const EditPadPress& target) {
 		                           : note->pos != target.intendedPos) {
 			break;
 		}
-		if (!appendNote(*note, rowStack->noteRowId, visual)) {
+		if (!appendNote(*note, rowStack, visual)) {
 			return false;
 		}
 	}
@@ -231,7 +298,7 @@ bool NoteClipboard::captureSelection() {
 		}
 	}
 	if (!entries_) {
-		display->displayPopup("Select Note");
+		display->displayPopup(l10n::get(l10n::String::STRING_FOR_SELECT_NOTE));
 		return false;
 	}
 	return true;
@@ -253,7 +320,7 @@ bool NoteClipboard::copySelection(bool cut) {
 	instrumentClipView.dontDeleteNotesOnDepress();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
 	renderUIsForOled();
-	display->displayPopup(cut ? "Notes cut" : l10n::get(l10n::String::STRING_FOR_NOTES_COPIED));
+	display->displayPopup(l10n::get(cut ? l10n::String::STRING_FOR_NOTES_CUT : l10n::String::STRING_FOR_NOTES_COPIED));
 	return true;
 }
 
@@ -322,11 +389,19 @@ int32_t NoteClipboard::pastedLength(const Entry& entry, int32_t rowId, int32_t p
 	return length;
 }
 
-bool NoteClipboard::canPaste() {
+NoteClipboard::PasteCheck NoteClipboard::checkPaste() {
 	auto* clip = getCurrentInstrumentClip();
-	if (!entries_ || sourceSong_ != currentSong || !preview_ || previewClip_ != clip
-	    || kit_ != (clip->output->type == OutputType::KIT) || (cut_ && !sourceStillMatches())) {
-		return false;
+	if (!entries_ || sourceSong_ != currentSong) {
+		return PasteCheck::EMPTY;
+	}
+	if (!preview_ || previewClip_ != clip) {
+		return PasteCheck::NO_SQUARE;
+	}
+	if (kit_ != (clip->output->type == OutputType::KIT)) {
+		return PasteCheck::TRACK_TYPE;
+	}
+	if (cut_ && !sourceStillMatches()) {
+		return PasteCheck::NOTES_CHANGED;
 	}
 	char memory[MODEL_STACK_MAX_SIZE];
 	auto* stack = currentSong->setupModelStackWithCurrentClip(memory);
@@ -334,12 +409,12 @@ bool NoteClipboard::canPaste() {
 	for (auto* entry = entries_; entry; entry = entry->next) {
 		int32_t rowId, pos;
 		if (!destination(*entry, rowId, pos)) {
-			return false;
+			return PasteCheck::DOESNT_FIT;
 		}
 		auto* row = findRow(clip, rowId);
 		int32_t length = row ? stack->addNoteRow(rowId, row)->getLoopLength() : clip->loopLength;
 		if (!notePasteFits(pos, entry->note.length, length)) {
-			return false;
+			return PasteCheck::DOESNT_FIT;
 		}
 		// An accidental keeps its semitone offset from the in-scale row it lands on, so it can land on the same pitch
 		// as another copied note (C# and D pasted where D lands on F: C# becomes E + 1 = F). Never stack two notes.
@@ -351,22 +426,46 @@ bool NoteClipboard::canPaste() {
 			if (destination(*other, otherRowId, otherPos) && otherRowId == rowId
 			    && pos < static_cast<int64_t>(otherPos) + other->note.length
 			    && otherPos < static_cast<int64_t>(pos) + entry->note.length) {
-				return false;
+				return PasteCheck::DOESNT_FIT;
 			}
 		}
 		int32_t addedLength = pastedLength(*entry, rowId, pos);
 		// A cut must move the complete selection, never discard a blocked source note.
 		if (cut_ && addedLength != entry->note.length) {
-			return false;
+			return PasteCheck::DOESNT_FIT;
 		}
 		anyFits |= addedLength > 0;
 	}
-	return anyFits;
+	return anyFits ? PasteCheck::OK : PasteCheck::DOESNT_FIT;
+}
+
+void NoteClipboard::showPasteProblem(PasteCheck check) {
+	using enum l10n::String;
+	l10n::String message = STRING_FOR_CANT_PASTE_HERE;
+	switch (check) {
+	case PasteCheck::OK:
+		return;
+	case PasteCheck::EMPTY:
+		message = STRING_FOR_COPY_NOTES_FIRST;
+		break;
+	case PasteCheck::NO_SQUARE:
+		message = STRING_FOR_PICK_PASTE_SQUARE;
+		break;
+	case PasteCheck::TRACK_TYPE:
+		message = STRING_FOR_CANT_PASTE_KIT_SYNTH;
+		break;
+	case PasteCheck::NOTES_CHANGED:
+		message = STRING_FOR_NOTES_CHANGED;
+		break;
+	case PasteCheck::DOESNT_FIT:
+		break;
+	}
+	display->displayPopup(l10n::get(message));
 }
 
 bool NoteClipboard::previewAt(int32_t x, int32_t y) {
 	if (!entries_) {
-		display->displayPopup("Copy notes first");
+		showPasteProblem(PasteCheck::EMPTY);
 		return false;
 	}
 	pastePos_ = instrumentClipView.getPosFromSquare(x);
@@ -374,12 +473,10 @@ bool NoteClipboard::previewAt(int32_t x, int32_t y) {
 	previewClip_ = getCurrentInstrumentClip();
 	preview_ = true;
 	consumedPads_[y] |= 1u << x;
-	bool valid = canPaste();
+	PasteCheck check = checkPaste();
 	uiNeedsRendering(&instrumentClipView, 0xFFFFFFFF, 0);
-	if (!valid) {
-		display->displayPopup("Cannot paste here");
-	}
-	return valid;
+	showPasteProblem(check);
+	return check == PasteCheck::OK;
 }
 
 void NoteClipboard::cancelPreview() {
@@ -421,8 +518,9 @@ void NoteClipboard::exitEditor() {
 }
 
 bool NoteClipboard::commit(bool deleteOnly) {
-	if (deleteOnly ? !sourceStillMatches() : !canPaste()) {
-		display->displayPopup(deleteOnly ? "Selection changed" : "Cannot paste here");
+	PasteCheck check = deleteOnly ? (sourceStillMatches() ? PasteCheck::OK : PasteCheck::NOTES_CHANGED) : checkPaste();
+	if (check != PasteCheck::OK) {
+		showPasteProblem(check);
 		return false;
 	}
 	auto* clip = getCurrentInstrumentClip();
@@ -482,11 +580,12 @@ bool NoteClipboard::commit(bool deleteOnly) {
 			change->notes.deleteAtKey(entry->note.pos);
 		}
 	}
+	int64_t firmEnd = pastePos_;
 	if (!deleteOnly && firmly_) {
-		int64_t end = pastePos_;
 		int32_t bottom = pasteVisual_;
 		for (auto* entry = entries_; entry; entry = entry->next) {
-			end = std::max(end, static_cast<int64_t>(pastePos_) + entry->note.pos - originPos_ + entry->note.length);
+			firmEnd =
+			    std::max(firmEnd, static_cast<int64_t>(pastePos_) + entry->note.pos - originPos_ + entry->note.length);
 			bottom = std::min(bottom, pasteVisual_ + entry->visual - originVisual_);
 		}
 		// Existing rows only, so staging can't create a row and move the array being walked.
@@ -503,8 +602,11 @@ bool NoteClipboard::commit(bool deleteOnly) {
 			if (!change) {
 				return ramError();
 			}
-			clearPasteRange(change->notes, loopLength, pastePos_, end);
+			change->clearedForFirmPaste = clearPasteRange(change->notes, loopLength, pastePos_, firmEnd);
 		}
+	}
+	for (auto* entry = entries_; entry; entry = entry->next) {
+		entry->placed = false;
 	}
 	if (!deleteOnly) {
 		std::optional<accidentals::SpelledKey> key;
@@ -541,6 +643,7 @@ bool NoteClipboard::commit(bool deleteOnly) {
 			    key ? accidentals::markerFor(rowId, rowId - entry->accidental, *key) : AnchorMarker::derived();
 			note->pos = pos;
 			note->length = length;
+			entry->placed = true;
 		}
 	}
 	Action* action = actionLogger.getNewAction(deleteOnly ? ActionType::NOTE_EDIT : ActionType::NOTES_PASTE,
@@ -548,13 +651,47 @@ bool NoteClipboard::commit(bool deleteOnly) {
 	if (!action) {
 		return ramError();
 	}
-	// No operation below allocates memory or can fail: undo owns every original row.
+	// Nothing in this loop allocates memory or can fail: undo owns every original row.
 	for (auto* change = changes; change; change = change->next) {
 		// Creating another melodic row can relocate the note-row array; resolve by ID again.
 		findRow(clip, change->id)->notes.swapStateWith(&change->notes);
 		change->undo->backedUpNoteVector.swapStateWith(&change->notes);
 		action->addConsequence(change->undo);
 		change->undo = nullptr;
+	}
+	// Expression (MPE) goes with its notes, as when moving them with the pads: it's cleared where notes were removed,
+	// then each pasted note brings its own (or none) up to the next note in its new row. As on that path, running out
+	// of memory for it doesn't stop the edit.
+	auto rowStackFor = [&](int32_t id) { return stack->addNoteRow(id, findRow(clip, id)); };
+	for (auto* change = changes; change; change = change->next) {
+		if (change->clearedForFirmPaste) {
+			clearExpression(rowStackFor(change->id), pastePos_, std::min<int64_t>(firmEnd - pastePos_, INT32_MAX),
+			                action);
+		}
+	}
+	if (cut_ || deleteOnly) {
+		for (auto* entry = entries_; entry; entry = entry->next) {
+			auto* rowStack = rowStackFor(entry->rowId);
+			int32_t pos = entry->note.pos;
+			clearExpression(rowStack, pos, rowStack->getNoteRow()->getDistanceToNextNote(pos, rowStack), action);
+		}
+	}
+	for (auto* entry = entries_; entry; entry = entry->next) {
+		int32_t rowId, pos;
+		if (!entry->placed || !destination(*entry, rowId, pos)) {
+			continue;
+		}
+		auto* rowStack = rowStackFor(rowId);
+		auto* row = rowStack->getNoteRow();
+		if (entry->expression.any()) {
+			row->paramManager.ensureExpressionParamSetExists(kit_);
+		}
+		int32_t region = row->getDistanceToNextNote(pos, rowStack);
+		int32_t loopLength = rowStack->getLoopLength();
+		forEachExpressionParam(rowStack, [&](int32_t m, ModelStackWithAutoParam* paramStack) {
+			paramStack->autoParam->insertStolenNodes(paramStack, pos, region, loopLength, action,
+			                                         &entry->expression.dimensions[m]);
+		});
 	}
 	finishEdit();
 	return true;
@@ -599,7 +736,7 @@ bool NoteClipboard::deleteSelection() {
 		return false;
 	}
 	abandonPlacement();
-	display->displayPopup("Notes deleted");
+	display->displayPopup(l10n::get(l10n::String::STRING_FOR_NOTES_DELETED));
 	return true;
 }
 
@@ -629,7 +766,7 @@ bool NoteClipboard::copySquare(int32_t x, int32_t y) {
 		kit_ = clip->output->type == OutputType::KIT;
 	}
 	if (square.squareType == SQUARE_NOTE_TAIL && square.firstNote) {
-		if (!appendNote(*square.firstNote, rowStack->noteRowId, clip->yScroll + y)) {
+		if (!appendNote(*square.firstNote, rowStack, clip->yScroll + y)) {
 			clear();
 			learnCopyStarted_ = false;
 			return false;
@@ -647,7 +784,7 @@ bool NoteClipboard::copySquare(int32_t x, int32_t y) {
 		if (note->pos >= end) {
 			break;
 		}
-		if (!appendNote(*note, rowStack->noteRowId, visual)) {
+		if (!appendNote(*note, rowStack, visual)) {
 			clear();
 			learnCopyStarted_ = false;
 			return false;
@@ -670,7 +807,12 @@ bool NoteClipboard::consumePadRelease(int32_t x, int32_t y, int32_t velocity) {
 }
 
 bool NoteClipboard::shortcutPadAction(int32_t x, int32_t y, int32_t velocity) {
-	if (consumePadRelease(x, y, velocity)) {
+	if (velocity) {
+		// A claimed release can go to another view (Learn + pad, Song, release pad), leaving its claim behind. A new
+		// press starts over, so that claim can't swallow the release of a press that isn't ours.
+		consumedPads_[y] &= ~(1u << x);
+	}
+	else if (consumePadRelease(x, y, velocity)) {
 		return true;
 	}
 	if (!velocity
