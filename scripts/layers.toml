@@ -356,6 +356,9 @@ may_include = [
     # an engine's state, held without naming its type (a record owns its instrument's state)
     "plugin/state_handle.h",
     "plugin/plugin.h",
+    # schema fields made from setting rows, and a sync level's codec
+    "plugin/setting_fields.h",
+    "plugin/sync_codec.h",
     "serialization/",
     "music/",
     "base/panic.h",

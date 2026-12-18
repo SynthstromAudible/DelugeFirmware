@@ -3,9 +3,9 @@
 #include "plugin/types/arp.h"
 #include "project/arp_record.h"
 #include "project/boxed.h"
-#include "project/hex_bytes.h"
 
 #include "plugin/types/sync.h"
+#include "serialization/schema/hex_bytes.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
@@ -74,9 +74,11 @@ Value encode_generated(const ArpGenerated& generated) {
 	Value map = Value::make_map();
 	for (std::size_t set = 0; set < kArpLockedSetCount; ++set) {
 		map.set(std::string(kArpLockedKeys[set].last), Value::make_integer(generated.last_locked[set]));
-		map.set(std::string(kArpLockedKeys[set].values), Value::make_text(hex_of(generated.locked[set])));
+		map.set(std::string(kArpLockedKeys[set].values),
+		        Value::make_text(serialization::schema::hex_text(std::span<const int8_t>{generated.locked[set]})));
 	}
-	map.set("notePattern", Value::make_text(hex_of(generated.note_pattern)));
+	map.set("notePattern",
+	        Value::make_text(serialization::schema::hex_text(std::span<const int8_t>{generated.note_pattern})));
 	return map;
 }
 
@@ -182,11 +184,11 @@ void decode_generated(const Value& arpElement, Boxed<ArpGenerated>& generated) {
 			into.last_locked[set] = static_cast<uint32_t>(*v);
 		}
 		if (const std::string* text = serialization::text_of(arpElement.find(kArpLockedKeys[set].values))) {
-			(void)read_hex(*text, into.locked[set]);
+			(void)serialization::schema::read_hex_text(*text, std::span<int8_t>{into.locked[set]});
 		}
 	}
 	if (const std::string* text = serialization::text_of(arpElement.find("notePattern"))) {
-		(void)read_hex(*text, into.note_pattern);
+		(void)serialization::schema::read_hex_text(*text, std::span<int8_t>{into.note_pattern});
 	}
 }
 
