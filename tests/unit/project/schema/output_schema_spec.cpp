@@ -1,4 +1,6 @@
 #include "controls_test_plugins.h"
+#include "effects/plugin.h"
+#include "plugin/types/sync.h"
 #include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/parts.h"
@@ -227,6 +229,23 @@ describe output_schema("the outputs' schema", ${
 		    {sch::LoadNote::Kind::PluginVersionDiffers, "outputs/0/effects"}});
 		const Value again = sch::encode(kOutputsOnly, back->value, clean);
 		expect(*again.find("outputs")->items()[0].find("effects")).to_equal(v1);
+	});
+
+	it("reads a chain node silent on its delay's sync level at the song's default for it", _ {
+		const SongDocument song = legacy(R"(<song inputTickMagnitude="1"><instruments>
+		    <audioTrack id="3" name="VOX" mode="Looper/FX" inputChannel="left"/></instruments></song>)");
+		const CleanContext clean{&plugins(), song.transport.input_tick_magnitude()};
+		const Value written = sch::encode(kOutputsOnly, song, clean);
+		const auto back = sch::decode(
+		    kOutputsOnly, with_output_entry(written, "effects", node_of(2, 1, Value::make_map())), clean);
+		expect(back).to_have_value();
+		if (!back) {
+			return;
+		}
+		const auto& chain = payload_of(back->value.outputs.at(3).effects);
+		const auto* states = chain ? chain->effects.as<deluge::effects::DelugeEffects>() : nullptr;
+		expect(states != nullptr ? states->delay.sync_level : deluge::plugin::SyncLevel::None)
+		    .to_equal(deluge::plugin::SyncLevel::SixtyFourth); // 8 - tick magnitude, as the firmware's song defaults
 	});
 
 	it("keeps the node of an instrument slot another Deluge plugin plays", _ {

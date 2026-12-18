@@ -8,6 +8,7 @@
 #include "effects/schema/chain_node.h"
 #include "effects/state.h"
 #include "plugin/state_handle.h"
+#include "plugin/types/sync.h"
 #include "project/fx_chain.h"
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
@@ -22,6 +23,14 @@
 namespace deluge::project::test {
 
 namespace detail {
+
+/// The settings that follow the song set at @p tick_magnitude, as the firmware's song defaults make them: the delay's
+/// and the sidechain's sync levels (the sidechain's other settings at their state's defaults).
+inline effects::SongDefaults song_defaults(int32_t tick_magnitude) {
+	effects::SidechainState sidechain;
+	sidechain.sync_level = static_cast<plugin::SyncLevel>(7 - tick_magnitude);
+	return {.delay_sync_level = static_cast<plugin::SyncLevel>(8 - tick_magnitude), .sidechain = sidechain};
+}
 
 inline effects::Home home_of(ChainHome home) {
 	return home == ChainHome::MASTER ? effects::Home::Master : effects::Home::Track;
@@ -55,8 +64,9 @@ inline void encode_chain(const FxChain& chain, serialization::Value& element, in
 inline std::expected<FxChain, serialization::schema::LoadError>
 read_chain_entries(serialization::schema::Reader& in, ChainHome home, int32_t tick_magnitude,
                    serialization::schema::WalkContext& walk) {
-	auto read =
-	    effects::schema::read_chain_node(in, effects::ChainNode{}, {.input_tick_magnitude = tick_magnitude}, walk);
+	const effects::ChainNode onto{
+	    .states = effects::with_song_defaults(effects::EffectStates{}, song_defaults(tick_magnitude)), .view = {}};
+	auto read = effects::schema::read_chain_node(in, onto, {.input_tick_magnitude = tick_magnitude}, walk);
 	if (!read) {
 		return std::unexpected(std::move(read.error()));
 	}

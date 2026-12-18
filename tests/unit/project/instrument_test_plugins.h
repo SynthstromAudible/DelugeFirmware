@@ -2,12 +2,14 @@
 
 // The instrument codec the model tests give the model: the Deluge instrument's, as the app's is.
 
+#include "chain_test_plugins.h"
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/route_key.h"
 #include "instruments/classic/schema/sound.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_rules.h"
 #include "plugin/state_handle.h"
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
@@ -46,8 +48,9 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 inline std::expected<plugin::StateHandle, serialization::schema::LoadError>
 read_instrument_entries(serialization::schema::Reader& in, int32_t tick_magnitude,
                         serialization::schema::WalkContext& walk) {
-	auto read = instruments::classic::schema::read_sound_node(in, instruments::classic::SoundState{},
-	                                                          {.input_tick_magnitude = tick_magnitude}, walk);
+	auto read = instruments::classic::schema::read_sound_node(
+	    in, instruments::classic::with_song_defaults(instruments::classic::SoundState{}, song_defaults(tick_magnitude)),
+	    {.input_tick_magnitude = tick_magnitude}, walk);
 	if (!read) {
 		return std::unexpected(std::move(read.error()));
 	}
