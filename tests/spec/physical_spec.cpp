@@ -495,8 +495,22 @@ describe physical(
 		        expect(peak(out)).to_be_less_than(1.);
 		        expect(peak(out)).to_be_greater_than(0.01);
 
-		        // The four-wide and eight-wide loops, the period at its longest and just under, in odd blocks: the
-		        // writes and taps wrap at both of the ring's ends from every offset
+		        // At the longest period, lane 0's farthest tap reads the sample just past where the eight-wide loop's
+		        // overrun (7, after a block of 8k + 1) has written: only its weight being exactly 0 keeps that out
+		        // (state.h's kMaxStringPeriod). The period's clamped there, so a lower note gets the same taps
+		        for (const float asked :
+		             {static_cast<float>(engine::kMaxStringPeriod), engine::kMaxStringPeriod + 5.3f}) {
+			        for (const float damping : {0.f, 0.5f, 1.f}) {
+				        for (const float tone : {0.f, 0.5f, 1.f}) {
+					        expect(engine::string_coeffs(asked, damping, tone).taps[3]).to_equal(0.f);
+				        }
+			        }
+		        }
+
+		        // The four-wide and eight-wide loops, the period at its longest and just under, in blocks that leave
+		        // the eight-wide loop's longest overrun, 7 (n mod 8 of 1), and overruns of 6, 5, 3 and 0: the writes
+		        // and taps wrap at both of the ring's ends. The cycle of blocks is 607 samples long, prime to the
+		        // ring's length, so each of its ~145 passes starts somewhere new on the ring (not every offset)
 		        for (const float period :
 		             {static_cast<float>(engine::kMaxStringPeriod), engine::kMaxStringPeriod - 0.5f}) {
 			        engine::ResonatorState narrow_state{};
@@ -507,7 +521,7 @@ describe physical(
 			        alignas(16) std::array<float, engine::kMaxBlock> input{};
 			        alignas(16) std::array<int32_t, engine::kMaxBlock> narrow{};
 			        alignas(16) std::array<int32_t, engine::kMaxBlock> wide{};
-			        constexpr std::array<int, 6> kBlocks{125, 128, 37, 3, 128, 61};
+			        constexpr std::array<int, 9> kBlocks{121, 1, 9, 125, 128, 37, 3, 61, 122};
 			        bool same = true;
 			        bool stable = true;
 			        int done = 0;
