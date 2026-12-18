@@ -811,6 +811,17 @@ runtime_s = 1
         )
         self.assertEqual(problems, [])
 
+    def test_a_nested_build_file_reaches_its_directorys_gates_not_every_gate(self):
+        root = Path(__file__).resolve().parents[2]
+        every_gate = hr.load_areas(root).every_gate
+        self.assertIsNone(ts.any_match(every_gate, "src/ui/CMakeLists.txt"))
+        for wiring in (
+            "CMakeLists.txt",
+            "src/CMakeLists.txt",
+            "src/deluge/CMakeLists.txt",
+        ):
+            self.assertEqual(ts.any_match(every_gate, wiring), wiring)
+
     def test_the_registrys_areas_are_consistent(self):
         root = Path(__file__).resolve().parents[2]
         entries = hr.load_registry(root)
