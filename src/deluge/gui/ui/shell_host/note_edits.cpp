@@ -8,14 +8,22 @@
 /// The squares under the held presses, as the clip screen last read them, are kept here (`read_press_squares`); the
 /// pads redrawn after a turn are the clip root's (`redraw_clip_grid`).
 
+#include "ui/scenes/bind/ports/note_edits.h"
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
+#include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
+#include "gui/ui/shell_host/velocity_edits.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/note_popup.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/ui.h"
@@ -25,6 +33,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/note_params.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
 #include "model/note/note.h"
@@ -33,13 +42,20 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
-#include "util/c_string.h" // snprintf
+#include "project/topology/ids.h"
+#include "util/note_editor_open.h"
 #include "util/notify.h"
 
+#include "base/error.h"
+#include "base/notify/notice_queue.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/note_edits.h"
 import std.compat;
 
 namespace deluge::gui::shell_host {
@@ -258,7 +274,7 @@ void set_press_value(note_edit::Press& press, project::NoteParam param, const de
 	case project::NoteParam::PROBABILITY:
 		press.probability = static_cast<uint8_t>(
 		    turn.latch_others && !press.blurred && static_cast<int32_t>(press.pos) != turn.leftmost ? turn.value | 128
-		                                                                                            : turn.value);
+			                                                                                        : turn.value);
 		return;
 	case project::NoteParam::ITERANCE:
 		press.iterance = project::Iterance::from_packed(turn.value);
@@ -629,7 +645,7 @@ public:
 		}
 		deluge::edits::noteRowSettingFor(
 		    *target->row, *target->clip, "sequenceDirection",
-		    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+		    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 	}
 };
 

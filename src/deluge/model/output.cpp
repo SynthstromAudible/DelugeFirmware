@@ -16,13 +16,17 @@
  */
 
 #include "model/output.h"
+#include "base/panic.h"
+#include "model/clip/clip_writes.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
+#include "model/topology/instance_list.h"
 #include "model/topology/topology_generation.h"
+#include "model/topology/topology_snapshot.h"
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -39,10 +43,14 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
+#include "util/audio_format_helpers.h"
+#include "util/c_string.h"
+#include "util/string.h"
 
-import std;
+import std.compat;
 
 const deluge::project::DocOutput* Output::doc() const {
 	return model_ != nullptr && id_ ? model_->output_structure.find(*id_) : nullptr;
@@ -708,7 +716,8 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 
 			alternativeLongerLength = alternativeLaterEndPos - takePos;
 		}
-skipThat: {}
+skipThat:
+		{}
 		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
 		                                                  quantizedEndPos - takePos, alternativeLongerLength);
 

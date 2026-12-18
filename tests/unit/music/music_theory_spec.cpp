@@ -4,9 +4,12 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"

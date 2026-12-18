@@ -4,12 +4,16 @@
 /// @brief The player invariant of model-first cables (P5-4a2c3b2): a set that has followed its model list holds, in its
 /// compiled order, exactly the compile of that list, and plays the routing that compile makes.
 
+#include "instruments/classic/cable_records.h"
 #include "modulation/patch/compiled_routing.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace deluge::test {
 

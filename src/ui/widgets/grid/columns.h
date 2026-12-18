@@ -2,7 +2,6 @@
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/frame.h"
-#include "ui/widgets/grid/rows.h"
 
 import std.compat;
 

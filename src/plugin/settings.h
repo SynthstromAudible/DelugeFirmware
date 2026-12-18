@@ -21,7 +21,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-import std.compat;
+import std;
 
 namespace deluge::plugin {
 

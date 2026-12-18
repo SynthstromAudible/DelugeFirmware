@@ -8,6 +8,7 @@
 /// real `MenuScene` in a `Shell` of their own, with the automation view seated as the root, and drain the menu's
 /// transition record after each tick as the guest's timer does.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
@@ -18,22 +19,30 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
+#include "libdeluge/control_surface.h"
 #include "model/edits/clip_address_for.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/song/song.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
+#include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
 #include "support/global_guest_menu.h"
@@ -42,9 +51,11 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
+#include <cstddef>
+#include <cstdint>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace params = deluge::modulation::params;

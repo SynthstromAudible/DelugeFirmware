@@ -5,13 +5,11 @@
 ///        popups as the view writes them.
 
 #include "gui/l10n/l10n.h"
-#include "gui/views/instrument_clip_root.h"
+#include "gui/l10n/strings.h"
 #include "hid/display/display.h"
 #include "ui/scenes/instrument_clip/words.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "util/etl_string.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 #include <cstdlib>
@@ -20,6 +18,7 @@
 
 #include <etl/string.h>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ic = deluge::ui::scenes::instrument_clip;

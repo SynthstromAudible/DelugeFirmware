@@ -1,7 +1,5 @@
 module;
 
-#include "base/panic.h"
-
 module deluge.music;
 import std.compat;
 

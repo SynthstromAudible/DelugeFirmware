@@ -26,8 +26,9 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
-#include "libdeluge/app.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
@@ -37,8 +38,11 @@
 #include "model/project_bridge/param_held.h"
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
+#include "modulation/arpeggiator.h"
 #include "modulation/params/param_manager.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/engines/voice_budget.h"
+#include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/voice_pins_records.h"
@@ -46,15 +50,18 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
+#include "support/current_song.h"
 #include "support/golden_update.h"
 #include "synth/voice/voice_host.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <iterator>
 #include <span>
 #include <string>
@@ -123,7 +130,7 @@ void renderBlocks(int32_t count) {
 }
 
 void setting(size_t s, std::string_view path, std::string_view text) {
-	deluge::edits::settingFor(*g_synths[s].sound, path, Value::makeScalar(std::string(text)));
+	deluge::edits::settingFor(*g_synths[s].sound, path, Value::make_text(std::string(text)));
 }
 
 void silenceAll() {
@@ -145,7 +152,7 @@ void listVoices(std::string_view kase, int32_t step) {
 				const SoundVoice& voice = *voices[i];
 				g_lines.push_back(
 				    std::format("{} {} {} {} {} {} {:08x}", kase, step, synth.name, i, voice.kernel.note_code(),
-				                std::to_underlying(voice.kernel.envelope(0).stage()), ratingOf(*synth.sound, voice)));
+					            std::to_underlying(voice.kernel.envelope(0).stage()), ratingOf(*synth.sound, voice)));
 			}
 		});
 	}
@@ -315,7 +322,7 @@ void readersCase() {
 		}
 		g_lines.push_back(newest == nullptr
 		                      ? std::format("readers {} none", step)
-		                      : std::format("readers {} {} {}", step, newestSynth->name, newest->kernel.note_code()));
+							  : std::format("readers {} {} {}", step, newestSynth->name, newest->kernel.note_code()));
 	}
 }
 
@@ -402,7 +409,7 @@ int32_t factsCase(Io io) {
 		for (const PolyphonyMode mode : {PolyphonyMode::Mono, PolyphonyMode::Legato, PolyphonyMode::Poly}) {
 			sound.killAllVoices();
 			deluge::edits::settingFor(sound, "polyphonic",
-			                          Value::makeScalar(std::string(deluge::instruments::classic::to_string(mode))));
+			                          Value::make_text(std::string(deluge::instruments::classic::to_string(mode))));
 			for (const int32_t note : {60, 64}) {
 				const deluge::instruments::classic::SoundState record = sound.state();
 				const std::string voices = voicesOf(sound);
@@ -423,10 +430,13 @@ int32_t factsCase(Io io) {
 		}
 		// The preset's param collections went to its clip, out of the song's backup, so they are freed here, or the
 		// presets would not fit the heap; the song frees the instrument at a later block, and the clip, which the
-		// instrument still names as its active clip until then, stays allocated
+		// instrument still names as its active clip until then, stays allocated. The model payloads the preset let go
+		// of wait for two render blocks, as on the device, where the render is always running.
 		sound.killAllVoices();
 		clip->paramManager.destructAndForgetParamCollections();
 		currentSong->deleteOutput(instrument);
+		renderBlocks(2);
+		AudioEngine::reclaimRetired();
 		checked++;
 	}
 	return checked;
@@ -434,7 +444,7 @@ int32_t factsCase(Io io) {
 
 int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	for (size_t s = 0; s < kNumSynths; s++) {
 		Synth& synth = g_synths[s];
 		synth.name = std::format("s{}", s);

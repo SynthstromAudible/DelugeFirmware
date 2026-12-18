@@ -1,8 +1,14 @@
 // clang-format off
 #include "effects/setting_params.h"
-#include <cppspec.hpp>
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/sync.h"
+#include <cstdint>
 #include <string>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 using namespace deluge::effects;

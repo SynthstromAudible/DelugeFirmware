@@ -16,10 +16,10 @@
  */
 
 #include "storage/flash_storage.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "io/debug/log.h"
@@ -28,16 +28,21 @@
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
 #include "libdeluge/flash.h"
+#include "libdeluge/usb.h"
+#include "modulation/sync.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/notify.h"
-import std.compat;
+
 #include <modulation/patch/patch_cable.h>
 
+import std.compat;
 import deluge.music;
 
 using namespace deluge;
@@ -481,7 +486,7 @@ void readSettings() {
 	FirmwareVersion::Type firmwareType{buffer[FIRMWARE_TYPE]};
 
 	// If no settings were previously saved, get out
-	if (firmwareType == FirmwareVersion::Type::UNKNOWN) {
+	if (firmwareType == FirmwareVersion::Type::Unknown) {
 		D_PRINTLN("flash settings: none saved, defaults");
 		resetSettings();
 		return;
@@ -489,7 +494,7 @@ void readSettings() {
 	D_PRINTLN("flash settings: read, firmware type %d version %d.%d.%d", static_cast<int>(firmwareType),
 	          buffer[VERSION_MAJOR], buffer[VERSION_MINOR], buffer[VERSION_PATCH]);
 
-	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::COMMUNITY)
+	FirmwareVersion savedVersion = (firmwareType != FirmwareVersion::Type::Community)
 	                                   ? FirmwareVersion(firmwareType, {0, 0, 0})
 	                                   : FirmwareVersion::community({
 	                                         .major = buffer[VERSION_MAJOR],
@@ -732,7 +737,7 @@ void readSettings() {
 	// This only works while the old bytes survive. writeSettings() zero-fills the whole buffer and no longer writes
 	// 126-145, so the first settings write on c1.3 destroys them - which is also why this can't be driven off the
 	// values themselves (a zeroed byte 126 is indistinguishable from a genuine "channel 1").
-	if (savedVersion.type() == FirmwareVersion::Type::COMMUNITY
+	if (savedVersion.type() == FirmwareVersion::Type::Community
 	    && savedVersion >= kFirstVersionWithLegacyMidiFollowBlock && savedVersion < kFirstVersionWithMidiFollowXML
 	    && areLegacyMidiFollowSettingsValid(buffer)) {
 		midiEngine.midiFollowChannelType[util::to_underlying(MIDIFollowChannelType::A)].channelOrZone = buffer[126];
@@ -768,7 +773,7 @@ void readSettings() {
 
 	midiEngine.midiSelectKitRow = buffer[147];
 
-	if (savedVersion.type() != FirmwareVersion::Type::COMMUNITY) {
+	if (savedVersion.type() != FirmwareVersion::Type::Community) {
 		resetAutomationSettings();
 	}
 	else {

@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "synth/types/lfo_type.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
+#include "synth/types/lfo_type.h"       // IWYU pragma: export — the instrument's words are the synth's enums, by name
+#include "synth/types/osc_type.h"       // IWYU pragma: export — the instrument's words are the synth's enums, by name
+#include "synth/types/polyphony_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
+#include "synth/types/sample_repeat_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
+#include "synth/types/synth_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
 
 import std;
 

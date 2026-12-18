@@ -16,16 +16,16 @@
  */
 
 #include "modulation/automation/auto_param.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
-#include "modulation/params/param_behaviour.h"
 #include "project/automation_codec.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/fixed_point.h"
 #include "io/debug/log.h"
-#include "libdeluge/system.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -37,34 +37,30 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
-#include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
-#include "playback/playhead_checks.h"
-#include "playback/recording_pass.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/binding.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
-#include "project/edit_guard.h"
 #include "project/lane_play.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h" // the DOM kernels the engine edit ops forward to
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/c_string.h"
 #include "util/exceptions.h"
-#include "util/functions.h"
-#include "util/notify.h"
-#include "util/structural_edit_probe.h"
 import std.compat;
 #include <math.h>
 
@@ -101,7 +97,7 @@ namespace {
 /// @brief The lane the render reads for param @p paramId of @p collection: where the collection keeps it, or the unheld
 /// lane. It builds no address and reads no tree map.
 deluge::project::DocAutoParam* renderLane(ParamCollection& collection, int32_t paramId) {
-	deluge::modulation::noteRenderModelRead();
+	deluge::modulation::noteRenderUnpublishedRead();
 	if (deluge::project::DocAutoParam* own = collection.findDocParamForKey(paramId)) {
 		return own;
 	}
@@ -237,8 +233,8 @@ investigatePrevNode:
 	}
 	int32_t leftI =
 	    deluge::project::recordLiveValue({.baseline = event.baseline}, lane, livePos, event.value, event.ticksToClear,
-	                                     event.mpe, reversed || shouldInterpolateRegionStart, effectiveLength, reversed,
-	                                     event.recordingLinearly, event.posAtWhichPlaybackWillCut);
+		                                 event.mpe, reversed || shouldInterpolateRegionStart, effectiveLength, reversed,
+		                                 event.recordingLinearly, event.posAtWhichPlaybackWillCut);
 	if (leftI == -1) {
 		return;
 	}
@@ -256,7 +252,8 @@ investigatePrevNode:
 		deleteRedundantNodeInLinearRun({.baseline = event.baseline}, lane, prevI, effectiveLength,
 		                               event.backtrackingCouldLoopBack);
 
-skipThat: {}
+skipThat:
+		{}
 	}
 
 #if ENABLE_SEQUENTIALITY_TESTS
@@ -377,7 +374,7 @@ Error AutoParam::readFromFile(deluge::project::DocAutoParam& doc, int32_t baseli
 	try {
 		// A song saving param layers saves a lane as its offset and its nodes' offsets, which it holds as they are
 		if (const deluge::storage::ValueTreeDeserializer* tree = reader.asTreeReader();
-		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->isMap()) {
+		    tree != nullptr && tree->currentValue() != nullptr && tree->currentValue()->is_map()) {
 			deleteAutomationBasicForSetup(doc);
 			auto read = deluge::project::decode_layered_lane(*tree->currentValue(), readAutomationUpToPos);
 			if (!read) {
@@ -473,7 +470,7 @@ Error AutoParam::makeInterpolationGoodAgain(deluge::project::LaneFrame frame, de
 	// Forward to the DOM kernel; it returns false only on the INSUFFICIENT_RAM path.
 	return deluge::project::makeInterpolationGoodAgain(frame, doc, clipLength, quantizationRShift)
 	           ? Error::NONE
-	           : Error::INSUFFICIENT_RAM;
+			   : Error::INSUFFICIENT_RAM;
 }
 
 void AutoParam::transposeCCValuesToChannelPressureValues(deluge::project::LaneFrame frame,

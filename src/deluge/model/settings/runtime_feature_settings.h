@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "gui/l10n/strings.h"
 #include "project/features.h"
 #include "storage/byte_channel.h"
 #include "util/containers.h"

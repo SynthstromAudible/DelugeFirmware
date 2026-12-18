@@ -1,4 +1,7 @@
 
+#include <cstdint>
+#include <optional>
+
 #include <cppspec.hpp>
 
 import deluge.music;

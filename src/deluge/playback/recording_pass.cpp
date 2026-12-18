@@ -17,7 +17,7 @@
 
 #include "playback/recording_pass.h"
 
-import std;
+import std.compat;
 
 namespace deluge::playback {
 namespace {

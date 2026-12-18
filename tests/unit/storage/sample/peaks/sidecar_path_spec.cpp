@@ -17,9 +17,11 @@
 
 #include "storage/audio/sidecar_path.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
+
+#include "cppspec.hpp"
 
 // A sidecar's card path: its shard is the key's top byte, its name the key in eight hex digits.
 

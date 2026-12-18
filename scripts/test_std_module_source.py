@@ -69,6 +69,52 @@ INDIRECT = """namespace std {
 """
 
 
+class Quiet(unittest.TestCase):
+    def test_warnings_are_off_from_the_global_module_fragment(self):
+        text = "// licence\n\nmodule;\n#include <bits/stdc++.h>\nexport module std;\n"
+        self.assertEqual(
+            sms.quiet(text),
+            "// licence\n\nmodule;\n"
+            + sms.QUIET
+            + "#include <bits/stdc++.h>\nexport module std;\n",
+        )
+
+    def test_warnings_are_off_from_the_module_declaration_without_a_fragment(self):
+        self.assertEqual(
+            sms.quiet("export module std.compat;\nexport import std;\n"),
+            "export module std.compat;\n" + sms.QUIET + "export import std;\n",
+        )
+
+    def test_it_is_idempotent(self):
+        once = sms.quiet("module;\nexport module std;\n")
+        self.assertEqual(sms.quiet(once), once)
+
+
+class Split(unittest.TestCase):
+    def test_the_body_after_the_module_declaration_moves_to_a_system_header(self):
+        unit, body = sms.split(
+            "module;\n#include <x>\nexport module std;\nexport namespace std { using std::_Exit; }\n",
+            "std",
+        )
+        self.assertEqual(
+            unit, 'module;\n#include <x>\nexport module std;\n#include "std.body.h"\n'
+        )
+        self.assertEqual(
+            body,
+            "#pragma clang system_header\nexport namespace std { using std::_Exit; }\n",
+        )
+
+    def test_a_partition_or_dotted_name_keeps_its_own_body_name(self):
+        unit, body = sms.split("export module std.compat;\nexport { }\n", "std.compat")
+        self.assertEqual(
+            unit, 'export module std.compat;\n#include "std.compat.body.h"\n'
+        )
+        self.assertTrue(body.startswith("#pragma clang system_header\n"))
+
+    def test_a_source_without_a_module_declaration_is_left_whole(self):
+        self.assertEqual(sms.split("int x;\n", "std"), ("int x;\n", None))
+
+
 class QualifyAliases(unittest.TestCase):
     def test_the_pmr_aliases_name_the_std_templates(self):
         out = sms.qualify_aliases(INDIRECT)
@@ -120,8 +166,15 @@ class Write(unittest.TestCase):
             out = Path(d) / "out"
             self.assertEqual(sms.main([str(manifest), str(out)]), 0)
             self.assertIn("#if _GLIBCXX_HAS_GTHREADS", (out / "std.cppm").read_text())
+            self.assertIn(sms.QUIET, (out / "std.cppm").read_text())
             self.assertEqual(
-                (out / "std.compat.cppm").read_text(), "export module std.compat;\n"
+                (out / "std.compat.cppm").read_text(),
+                "export module std.compat;\n"
+                + sms.QUIET
+                + '#include "std.compat.body.h"\n',
+            )
+            self.assertEqual(
+                (out / "std.compat.body.h").read_text(), "#pragma clang system_header\n"
             )
 
     def test_an_unchanged_source_is_not_rewritten(self):

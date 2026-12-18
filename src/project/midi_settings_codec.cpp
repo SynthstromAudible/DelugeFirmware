@@ -18,9 +18,12 @@
 #include "project/midi_settings_codec.h"
 
 #include "project/clean_header.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 
 import std;
 

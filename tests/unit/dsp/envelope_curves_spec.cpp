@@ -18,16 +18,20 @@
 // Envelope against main's curves sampled at their exact times: each mode, each curve, a rate modulated every
 // block, a retrigger mid-release, the fast release and a held level of 0. Within 2^-16 of full scale, every block.
 
+#include "dsp/core/fixed_point.h"
 #include "synth/modulation/envelope.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <vector>
+
+#include "synth/modulation/envelope_state.h"
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using deluge::synth::EnvelopeFollow;

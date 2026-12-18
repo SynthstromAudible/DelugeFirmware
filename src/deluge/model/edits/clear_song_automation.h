@@ -3,7 +3,10 @@
 /// @file
 /// @brief The song's own automation cleared, every lane of its set, as one edit.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+import std.compat;
 
 namespace deluge::edits {
 

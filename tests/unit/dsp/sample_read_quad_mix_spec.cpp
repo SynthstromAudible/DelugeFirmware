@@ -25,14 +25,15 @@
 #include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_read/mixed_in.h"
 
+#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::add_wrap;

@@ -3,6 +3,7 @@
 #include "io/file.hpp" // reuses deluge::io::Status / to_status / to_deluge_status
 #include "libdeluge/channel.h"
 #include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 
 import std.compat;
 

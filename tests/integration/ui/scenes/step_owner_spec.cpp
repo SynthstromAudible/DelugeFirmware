@@ -1,6 +1,7 @@
 // An undo step found by its owner: a recording pass records into its own step while every newer step is a later
 // pass's RECORD step; past another gesture's step, once undone, or once wiped, it opens a new step at the front.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -11,16 +12,17 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_clip_begin_linear_record.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
 
+#include "project/topology/ids.h"
 #include "support/song_fixture.h"
-
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 #include <cstddef>
 #include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::playback::RecordingPass;

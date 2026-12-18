@@ -16,9 +16,10 @@
  */
 
 #include "model/note/note_row_vector.h"
-#include "libdeluge/system.h"
+#include "model/note/note_row.h"
 #include "modulation/params/param_collection.h"
-import std;
+#include "project/edit_guard.h"
+import std.compat;
 
 // Each structural change announces itself (ParamCollection::noteSetChanged): the rows after it move, so the players of
 // the drums they play rebind or re-point at the render's next block start, which walks the players only then.

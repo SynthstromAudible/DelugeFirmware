@@ -1,15 +1,36 @@
 #include "codec_support.h"
 #include "instrument_test_plugins.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
+#include "project/codec.h"
+#include "project/cv_mode.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
+#include "project/launch_style.h"
+#include "project/midi_channels.h"
+#include "project/parts.h"
+#include "project/sequence_direction.h"
 #include "project/structure_codec.h"
+#include "project/topology/ids.h"
+#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
+#include "serialization/value.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/doc_output_printer.h"
 #include "support/printers/project_result_printer.h"
 
+#include <cstdint>
+#include <utility>
+
 #include <cppspec.hpp>
-#include <string>
-#include <vector>
 
 using namespace deluge::project;
 using deluge::project::test::both_shapes;
@@ -157,12 +178,12 @@ describe structure_codec("the structure records", ${
 	});
 
 	it("hands a synth track's element to its instrument, which writes back its settings and not the model's keys", _ {
-		auto doc = deluge::serialization::parseXml(R"(<sound id="3" presetName="Bass" colour="5" polyphonic="poly")"
+		auto doc = deluge::serialization::parse_xml(R"(<sound id="3" presetName="Bass" colour="5" polyphonic="poly")"
 		                                           R"( mode="fm"><osc1 type="sine"/><unison num="1"/></sound>)");
 		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 2, FirmwareVersion::official({}));
 		expect(deluge::instruments::classic::synth_mode(*state.as<deluge::instruments::classic::DelugeSynth>()))
 		    .to_equal(deluge::instruments::classic::SynthMode::Fm);
-		deluge::serialization::Value written = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value written = deluge::serialization::Value::make_map();
 		test::test_instrument_codec().encode(state, written, 2);
 		expect(written.find("polyphonic")).not_().to_be_null();
 		for (const char* key : {"id", "presetName", "colour"}) {
@@ -171,11 +192,11 @@ describe structure_codec("the structure records", ${
 	});
 
 	it("leaves a sound kit row's id, name, arp, mute command and input to their own records", _ {
-		auto doc = deluge::serialization::parseXml(
+		auto doc = deluge::serialization::parse_xml(
 		    R"(<sound id="9" name="KICK" mode="subtractive"><osc1 type="sample"/><arpeggiator arpMode="arp"/>)"
 		    R"(<midiMuteCommand channel="2" note="40"/><midiInput channel="3" note="36"/></sound>)");
 		const deluge::plugin::StateHandle state = test::test_instrument_codec().decode(*doc->find("sound"), 3, FirmwareVersion::official({}));
-		deluge::serialization::Value written = deluge::serialization::Value::makeMap();
+		deluge::serialization::Value written = deluge::serialization::Value::make_map();
 		test::test_instrument_codec().encode(state, written, 3);
 		expect(written.find("osc1")).not_().to_be_null();
 		for (const char* key : {"id", "name", "arpeggiator", "midiMuteCommand", "midiInput"}) {

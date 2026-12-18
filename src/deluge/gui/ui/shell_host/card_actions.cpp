@@ -1,9 +1,11 @@
-#include "gui/ui/shell_host/shell_host.h"
+#include "ui/scenes/bind/ports/card_actions.h"
+#include "gui/ui/shell_host/card_actions.h"
 
 #include "gui/ui/browser_host.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/audio/audio_file_manager.h"
 
+#include "ui/scenes/bind/ports/card_actions.h"
 import std;
 
 namespace deluge::gui::shell_host {

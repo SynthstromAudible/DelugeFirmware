@@ -17,24 +17,47 @@
 
 #include "processing/sound/sound.h"
 #include "arp/params.h"
+#include "base/function_ref.h"
+#include "base/panic.h"
+#include "board_layout.hpp"
+#include "definitions.h"
+#include "effects/compressor.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "instruments/classic/block_facts.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/voice_pool.h"
+#include "model/fx/effects_binding.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_tree.h"
+#include "model/sample/sample_recorder.h"
+#include "model/voice/sample_playback_adapter.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/arp_param_set.h"
+#include "modulation/sync.h"
+#include "plugin/plugin.h"
+#include "plugin/types/remote_controls.h"
+#include "processing/dx7/dx_patch.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/set_kind.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "project/slot_writer.h"
 #include "project/song.h"
 
-#include "bench/render_profile.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "dsp/fixed/vca/pan.h"
 #include "effects/codec.h"
-#include "effects/filter_slots.h"
 #include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
@@ -53,7 +76,6 @@
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
@@ -81,7 +103,6 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/render_scratch.h"
@@ -92,23 +113,37 @@
 #include "project/main_keys.h"
 #include "project/param_automation.h"
 #include "project/sound_routing_codec.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "storage/wave_table/wave_table.h"
 #include "synth/matrix/evaluator.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/cable_depth.h"
 #include "synth/modulation/envelope.h"
+#include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/lfo_sync.h"
+#include "synth/modulation/patch_routing.h"
+#include "synth/sources/source_slot.h"
+#include "synth/voice/host_block.h"
+#include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
-#include "util/exceptions.h"
+#include "synth/voice/voice_host.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
-import std;
+import std.compat;
+#include <cstddef>
+#include <cstring>
 
 using namespace deluge;
 
@@ -540,7 +575,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		return Error::NONE;
 	}
 	if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Sound*>(this),
-	                                    deluge::bridge::BaselineHolder::SOUND)) {
+	                                    deluge::bridge::BaselineHolder::Sound)) {
 		return Error::NONE;
 	}
 
@@ -704,7 +739,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		           // Don't let the sidechain patch to local volume - it's supposed to go to global volume
 		           && s != PatchSource::Sidechain)
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::DISALLOWED;
+				   : PatchCableAcceptance::DISALLOWED;
 
 	case params::LOCAL_OSC_A_PHASE_WIDTH:
 		if (getSynthMode() == SynthMode::Fm) {
@@ -729,7 +764,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_CARRIER_0_FEEDBACK,
 		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_OSC_B_PHASE_WIDTH:
 		if (!playsSlots()) {
@@ -754,7 +789,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_CARRIER_1_FEEDBACK,
 		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_NOISE_VOLUME:
 		if (!playsSlots()) {
@@ -763,7 +798,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_NOISE_VOLUME,
 		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 		// case params::LOCAL_RANGE:
 		// return (rangeAdjustedParam != params::GLOBAL_NONE); // Ideally we'd also check whether the range-adjusted
@@ -793,7 +828,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_0_VOLUME,
 		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_0_FEEDBACK:
 		if (getSynthMode() != SynthMode::Fm) {
@@ -804,7 +839,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_0_FEEDBACK,
 		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_1_VOLUME:
 	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
@@ -814,7 +849,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		return (deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_1_VOLUME,
 		                                           static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::LOCAL_MODULATOR_1_FEEDBACK:
 		if (getSynthMode() != SynthMode::Fm) {
@@ -825,7 +860,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 		        && deluge::players::containsSomething(*patchedParams, params::LOCAL_MODULATOR_1_FEEDBACK,
 		                                              static_cast<uint32_t>(-2147483648)))
 		           ? PatchCableAcceptance::ALLOWED
-		           : PatchCableAcceptance::EDITABLE;
+				   : PatchCableAcceptance::EDITABLE;
 
 	case params::GLOBAL_LFO_FREQ_1:
 		return (synth_.config().lfos[LFO1_ID].sync_level == SYNC_LEVEL_NONE) ? PatchCableAcceptance::ALLOWED
@@ -1730,7 +1765,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO1
 		        .render(output.size(), synth_.config().lfos[LFO1_ID],
-		                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID), deluge::synth_noise)
+				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_1>(LFO1_ID), deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -1746,7 +1781,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		params.source_values[patchSourceLFOGlobalUnderlying] =
 		    globalLFO3
 		        .render(output.size(), synth_.config().lfos[LFO3_ID],
-		                getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID), deluge::synth_noise)
+				        getGlobalLFOPhaseIncrement<params::GLOBAL_LFO_FREQ_2>(LFO3_ID), deluge::synth_noise)
 		        .raw(); // the source values are Q31 words
 		uint32_t anyChange = (old != params.source_values[patchSourceLFOGlobalUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceLFOGlobalUnderlying, std::memory_order_acq_rel);
@@ -1773,7 +1808,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    core()
 		        .sidechain()
 		        .render(output.size(), paramView.knob(params::UNPATCHED_SIDECHAIN_SHAPE), renderEffects().sidechain,
-		                playbackHandler.getTimePerInternalTickInverse())
+				        playbackHandler.getTimePerInternalTickInverse())
 		        .raw();
 		uint32_t anyChange = (old != params.source_values[patchSourceSidechainUnderlying]);
 		sourcesChanged.fetch_or(anyChange << patchSourceSidechainUnderlying, std::memory_order_acq_rel);
@@ -1891,11 +1926,11 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    .bend_ranges = paramView.bend_ranges(),
 		    .portamento = paramView.unpatched(params::UNPATCHED_PORTAMENTO),
 		    .lfo2_synced_phase_increment = (synth_.config().lfos[LFO2_ID].sync_level == SYNC_LEVEL_NONE)
-		                                       ? deluge::dsp::UQ<32>{}
-		                                       : getSyncedLFOPhaseIncrement(synth_.config().lfos[LFO2_ID]),
+			                                   ? deluge::dsp::UQ<32>{}
+			                                   : getSyncedLFOPhaseIncrement(synth_.config().lfos[LFO2_ID]),
 		    .lfo4_synced_phase_increment = (synth_.config().lfos[LFO4_ID].sync_level == SYNC_LEVEL_NONE)
-		                                       ? deluge::dsp::UQ<32>{}
-		                                       : getSyncedLFOPhaseIncrement(synth_.config().lfos[LFO4_ID]),
+			                                   ? deluge::dsp::UQ<32>{}
+			                                   : getSyncedLFOPhaseIncrement(synth_.config().lfos[LFO4_ID]),
 		    .expression_sources_changed = expressionSourcesChangedAtSynthLevel,
 		    .monophonic_expression_values = monophonicExpressionValues,
 		    .clipping_amount = renderEffects().saturation.clipping_amount,
@@ -1925,20 +1960,20 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		const uint32_t voicesStart = deluge_work_cycle_count();
 		const uint32_t voicesRendered =
 		    synth_.voices().render(controlBlock, synth_.config(), blockValues,
-		                           deluge::synth::VoiceRenderArgs{
+			                       deluge::synth::VoiceRenderArgs{
 		                               .buffer = sound_mono.data(),
 		                               .num_samples = static_cast<int32_t>(sound_mono.size()),
 		                               .sound_in_stereo = voice_rendered_in_stereo,
 		                               .pan_at_voice_level = applyingPanAtVoiceLevel,
 		                               .pitch_adjust = hostBlock.pitch_adjust,
 		                               .spare_buffers = {voice_rows[0].data(), voice_rows[1].data(),
-		                                                 voice_rows[2].data(), voice_rows[3].data()},
+									                     voice_rows[2].data(), voice_rows[3].data()},
 		                               .filter_scratch = deluge::render::filter_scratch(),
 		                               .sync_scratch = deluge::render::osc_sync_scratch(),
 		                               .stereo_scratch = deluge::render::stereo_scratch(),
 		                               .noise = &deluge::synth_noise,
 		                           },
-		                           modelStackWithSoundFlags);
+			                       modelStackWithSoundFlags);
 		voiceCost_.add_render(deluge_work_cycle_count() - voicesStart,
 		                      voicesRendered * static_cast<uint32_t>(sound_mono.size()));
 
@@ -2171,7 +2206,7 @@ void Sound::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Song* song) {
 	// And the lanes the model parks for its clips that left it, as main's backups held them
 	deluge::bridge::ParamOwner owner =
 	    isDrum() ? deluge::bridge::ParamOwner{static_cast<Drum*>(static_cast<SoundDrum*>(this))}
-	             : deluge::bridge::ParamOwner{static_cast<Output*>(static_cast<SoundInstrument*>(this))};
+		         : deluge::bridge::ParamOwner{static_cast<Output*>(static_cast<SoundInstrument*>(this))};
 	deluge::bridge::for_each_parked(*song, owner, [&](ParamManagerForTimeline& params) {
 		ensureInaccessibleParamPresetValuesWithoutKnobsAreZeroWithMinimalDetails(&params, song);
 	});
@@ -2475,11 +2510,6 @@ Error Sound::createParamManagerForLoading(ParamManagerForTimeline* paramManager)
 	}
 
 	initParams(paramManager);
-
-	paramManager->getUnpatchedParamSet()->params[params::UNPATCHED_SIDECHAIN_SHAPE].setBase(
-	    *paramManager->getUnpatchedParamSet()->docForParam(params::UNPATCHED_SIDECHAIN_SHAPE),
-	    paramManager->getUnpatchedParamSet()->baselineOf(params::UNPATCHED_SIDECHAIN_SHAPE),
-	    2147483647); // Hmm, why this here? Obviously I had some reason...
 	return Error::NONE;
 }
 
@@ -2551,7 +2581,7 @@ Error Sound::applyState(const deluge::instruments::classic::SoundState& state) {
 		for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
 			MultiRangeArray::RangeVariant variant =
 			    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
-			              : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
+				          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
 			MultiRange* built = MultiRangeArray::variantToRange(variant);
 			built->topNote = range.top_note;
 			built->getAudioFileHolder()->filePath = range.file_path;

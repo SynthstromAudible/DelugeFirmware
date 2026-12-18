@@ -1,7 +1,13 @@
 #pragma once
 
+#include "libdeluge/types.h"
 #include "storage/audio/stream/read_source.h"
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace deluge::audio::stream {

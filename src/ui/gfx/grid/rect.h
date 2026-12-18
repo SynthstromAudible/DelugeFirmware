@@ -1,5 +1,4 @@
 #pragma once
-#include "ui/gfx/contract.h"
 import std.compat;
 
 namespace deluge::ui::gfx::grid {

@@ -3,16 +3,24 @@
 ///        `PerformanceView`'s `padAction`, `normalPadAction`, `padPressAction`, `padReleaseAction` and
 ///        `selectEncoderAction` run them.
 
+#include "base/notify/dirty_set.h"
+#include "host/chains/params.h"
+#include "plugin/types/param.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/bind/ports/performance_params.h"
+#include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 
@@ -241,7 +249,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		Result r = repainted();
 		(void)r.actions.push_back(
 		    Action{.kind = Action::Kind::Popup,
-		           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED)});
+			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED)});
 		return r;
 	}
 	if (event.button == ButtonId::Keyboard && event.on && holding_load) {
@@ -257,7 +265,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		Result r = repainted();
 		(void)r.actions.push_back(
 		    Action{.kind = Action::Kind::Popup,
-		           .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED)});
+			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED)});
 		return r;
 	}
 	// The peek's release goes back whatever else is held (`buttonAction`'s KEYBOARD release arm tests no SHIFT).

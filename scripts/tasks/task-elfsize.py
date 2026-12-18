@@ -72,7 +72,7 @@ def argparser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="elfsize",
         description="Compare the internal/external (RAM/SDRAM) section sizes "
-        "of two ELF files, using `arm-none-eabi-readelf -WS`",
+        "of two ELF files, using `llvm-readelf -WS`",
     )
     parser.group = "Development"
     parser.add_argument(
@@ -152,7 +152,7 @@ def download_build(tag: str) -> str:
 
 
 def parse_sections(elf_path: str) -> list[Section]:
-    readelf = util.find_cmd_with_fallback("arm-none-eabi-readelf")
+    readelf = util.toolchain_llvm_tool("llvm-readelf")
     output = util.run_get_output([readelf, "-WS", elf_path])
 
     sections = []

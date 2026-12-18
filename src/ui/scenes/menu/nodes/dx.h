@@ -24,6 +24,7 @@
 /// `MenuWalkState` (`pending_dx_patch`, `pending_dx_program`) and the item's `commit_pending` writes it after the
 /// render.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
@@ -31,6 +32,8 @@
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 #include "ui/views/oled/menu_dx.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 
 import std.compat;
@@ -209,14 +212,14 @@ inline constexpr const Node* kDxOperatorParamsChainArray[] = {&dx_param};
 ///        `STRING_FOR_DX_OPERATOR_PARAMS` with the operator's number.
 inline constexpr Node dx_operator_params =
     with_select_chain(with_title(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxOperatorParams),
-                                 sid(deluge::l10n::String::STRING_FOR_DX_OPERATOR_PARAMS)),
-                      &dx_operator_params_chain, kDxOperatorParamsChainArray);
+	                             sid(deluge::l10n::String::STRING_FOR_DX_OPERATOR_PARAMS)),
+	                  &dx_operator_params_chain, kDxOperatorParamsChainArray);
 
 inline constexpr const Node* kDxGlobalParamsChainArray[] = {&dx_param, &dx_operator_params};
 /// @brief "DX7 parameters" -- `dxGlobalParams`.
 inline constexpr Node dx_global_params =
     with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_DX_GLOBAL_PARAMS), &kDxGlobalParams),
-                      &dx_global_params_chain, kDxGlobalParamsChainArray);
+	                  &dx_global_params_chain, kDxGlobalParamsChainArray);
 
 /// @brief "load DX7 .syx file" -- `dxBrowseMenu`.
 inline constexpr Node dx_browse = custom(sid(deluge::l10n::String::STRING_FOR_DX_BROWSER), &kDxBrowse);

@@ -16,10 +16,17 @@
  */
 #include "project/version_capture.h"
 
+#include "project/baselines.h"
+#include "project/containers.h"
+#include "project/doc_output.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/shared.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 

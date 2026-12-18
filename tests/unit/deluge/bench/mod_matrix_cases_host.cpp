@@ -31,6 +31,14 @@ void OutputRecordCase::setup(std::size_t /*n*/) {
 }
 void OutputRecordCase::block(std::size_t /*n*/) {
 }
+void TopologyPublishCase::setup(std::size_t /*n*/) {
+}
+void TopologyPublishCase::block(std::size_t /*n*/) {
+}
+void ModelRetireCase::setup(std::size_t /*n*/) {
+}
+void ModelRetireCase::block(std::size_t /*n*/) {
+}
 void EnvelopeCase::setup(std::size_t /*n*/) {
 }
 void EnvelopeCase::block(std::size_t /*n*/) {

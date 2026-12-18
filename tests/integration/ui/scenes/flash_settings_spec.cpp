@@ -2,26 +2,30 @@
 /// @brief Settings that live in `FlashStorage` and what reads them: flash byte 60's shortcut layout, the pad colours
 ///        and the default-range draws.
 
-#include "gui/colour/colour.h"
+#include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "libdeluge/flash.h"
+#include "libdeluge/usb.h"
+#include "project/device_settings.h"
 #include "storage/flash_storage.h"
 #include "support/host_flash.h"
 #include "support/printers/rgb_printer.h"
-#include "ui/scenes/menu/shortcuts.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/functions.h"
 #include "util/synth_noise.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <iterator>
 #include <string>
 
 #include "support/shortcut_layout.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace menu = deluge::ui::scenes::menu;

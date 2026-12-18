@@ -3,11 +3,12 @@
 ///        the arranged song with the arranger the root: the audition drum a kit sounds, the rename scene on a track's
 ///        name, the session holding a clip handed over from the arranger, and the way into a clip from its instance.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
+#include "gui/ui/shell_host/track_audition.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip_writes.h"
@@ -16,8 +17,13 @@
 #include "model/instrument/kit.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_snapshot.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "project/setting_group.h"
+#include "support/note_edit_rig.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -29,12 +35,22 @@
 #include "support/differential/differential.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <format>
 #include <string>
+#include <string_view>
+#include <utility>
 
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ar = deluge::ui::test::arranger;

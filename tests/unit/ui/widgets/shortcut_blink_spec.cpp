@@ -1,5 +1,8 @@
 #include "support/frames.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/shortcut_blink.h"
+
+#include <cstddef>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

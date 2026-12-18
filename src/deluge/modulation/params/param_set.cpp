@@ -16,22 +16,23 @@
  */
 
 #include "modulation/params/param_set.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "deluge/model/settings/runtime_feature_settings.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
-#include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/fx/song_stutter.h"
-#include "model/instrument/expression_receiver.h"
-#include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/lane_change.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
-#include "model/note/note_row.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
-#include "model/song/song.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
@@ -39,21 +40,17 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
-#include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
-#include "processing/players/reaction_counts.h"
 #include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
-#include "project/param_edit.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "util/exceptions.h"
-#include "util/functions.h"
-import std;
+import std.compat;
 
 namespace params = deluge::modulation::params;
 
@@ -67,17 +64,15 @@ ParamSet::ParamSet(int32_t newObjectSize, ParamCollectionSummary* summary)
     : ParamCollection(newObjectSize, summary), numParams_(0), params(nullptr), topUintToRepParams(1) {
 }
 
-// A cloned set that was bound gets its OWN deep copy of the DOM store, so it carries the source's
-// automation without any AutoParam holding a cross-set pointer (the params' element-wise copy carries only their
-// empty inline ownDoc_; the nodes live in the store). No aliasing: the clone owns an independent DocParamSet.
-// An unbound source clones unbound (domStoreRef_ null via the default member init) and the params' ownDoc_ carry
-// the nodes. The subclass copy-ctors re-point `params` at their own array.
+// A cloned set that was bound gets its own deep copy of the store it reads, so it carries the source's automation
+// without any AutoParam holding a cross-set pointer (the params' element-wise copy carries only their empty inline
+// ownDoc_; the nodes live in the store). An unbound source clones unbound and the params' ownDoc_ carry the nodes.
+// The subclass copy-ctors re-point `params` at their own array.
 ParamSet::ParamSet(ParamSet const& other)
     : ParamCollection(other), numParams_(other.numParams_), params(other.params),
       topUintToRepParams(other.topUintToRepParams) {
-	if (other.domStoreRef_ != nullptr) {
-		domStore_ = std::make_unique<deluge::project::DocParamSet>(*other.domStoreRef_);
-		domStoreRef_ = domStore_.get();
+	if (const deluge::project::DocParamSet* source = other.activeStore()) {
+		domStore_ = std::make_unique<deluge::project::DocParamSet>(*source);
 	}
 }
 
@@ -87,34 +82,35 @@ ParamSet::~ParamSet() = default;
 void ParamSet::bindDomStore() {
 	// Binding is just "ensure a store exists": docForParam lazily creates + binds the set's own store
 	// (deserialize and edits land in the store directly).
-	if (domStoreRef_ == nullptr && numParams_ > 0) {
+	if (domStore_ == nullptr && !treeStore_ && numParams_ > 0) {
 		(void)docForParam(0);
 	}
 }
 
-void ParamSet::bindDomStoreExternal(deluge::project::DocParamSet* ext) {
-	// The render resolves this set's lanes through domStoreRef_: it sees the old store or the external one, never
-	// neither. A lazily-created own store is freed when this returns: after the section, or inside a caller's.
+void ParamSet::bindTreeStore(const deluge::bridge::ParamStoreHandle& store) {
+	// The render resolves this set's lanes through its own store or its handle: it sees the old store or the model's,
+	// never neither. A lazily-created own store is freed when this returns: after the section, or inside a caller's.
 	std::unique_ptr<deluge::project::DocParamSet> dropped;
 	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 	dropped = std::move(domStore_);
-	domStoreRef_ = ext; // owner-resolution points at the externally-owned store (not ours to free)
+	treeStore_.emplace(store);
 	deluge::modulation::markLanesChanged(*this);
 }
 
 void ParamSet::ownExternalStore() {
-	if (domStoreRef_ == nullptr || domStoreRef_ == domStore_.get()) {
+	if (domStore_ != nullptr || !treeStore_) {
 		return;
 	}
-	auto own = std::make_unique<deluge::project::DocParamSet>(*domStoreRef_);
-	// The render resolves this set's lanes through domStoreRef_: it sees the old store or the copy, never neither.
+	const deluge::project::DocParamSet* const external = treeStore_->set(getParamKind());
+	auto own = external != nullptr ? std::make_unique<deluge::project::DocParamSet>(*external) : nullptr;
+	// The render resolves this set's lanes through its own store or its handle: it sees the model's or the copy.
 	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 	domStore_ = std::move(own);
-	domStoreRef_ = domStore_.get();
+	treeStore_.reset();
 }
 
 deluge::project::DocParamSet* ParamSet::domStore() {
-	return domStoreRef_;
+	return activeStore();
 }
 
 void ParamSet::refreshAutomationFlags(ParamCollectionSummary& summary) {
@@ -146,25 +142,29 @@ deluge::project::DocAutoParam* ParamSet::docForParam(int32_t p) {
 	// A ParamSet ALWAYS resolves to a DOM store slot — never to inline AutoParam storage. If not yet bound
 	// (e.g. mid-deserialize, or a fresh runtime set), lazily create this set's own store here so the first node
 	// access binds it. Owner-resolution is then uniform and `AutoParam::ownDoc_` is unused by ParamSets.
-	if (domStoreRef_ == nullptr) {
+	deluge::project::DocParamSet* store = activeStore();
+	if (store == nullptr) {
+		// Unbound, or bound to a slot the model no longer holds: the set takes a store of its own
 		auto own = std::make_unique<deluge::project::DocParamSet>();
 		own->first = deluge::bridge::firstParamId(getParamKind());
 		own->params.resize(numParams_);
-		// The render reads an unbound set's lanes as the unheld lane, and a bound one's through domStoreRef_.
+		// The render reads an unbound set's lanes as the unheld lane, and a bound one's through its store.
 		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
 		domStore_ = std::move(own);
-		domStoreRef_ = domStore_.get();
+		treeStore_.reset();
+		store = domStore_.get();
 	}
 	// The store holds its lanes in id order; p is the runtime's index
-	return &domStoreRef_->params[*deluge::bridge::laneIndexOf(*domStoreRef_, getParamKind(), p)];
+	return &store->params[*deluge::bridge::laneIndexOf(*store, getParamKind(), p)];
 }
 
 deluge::project::DocAutoParam* ParamSet::findDocParamForKey(int32_t index) {
-	if (domStoreRef_ == nullptr) {
+	deluge::project::DocParamSet* const store = activeStore();
+	if (store == nullptr) {
 		return nullptr;
 	}
-	const std::optional<size_t> lane = deluge::bridge::laneIndexOf(*domStoreRef_, getParamKind(), index);
-	return lane ? &domStoreRef_->params[*lane] : nullptr;
+	const std::optional<size_t> lane = deluge::bridge::laneIndexOf(*store, getParamKind(), index);
+	return lane ? &store->params[*lane] : nullptr;
 }
 
 void ParamSet::stripAutomation() {

@@ -18,13 +18,13 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "extern.h"
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "modulation/sync.h"
-#include "serialization/release_version.h"
+#include "serialization/firmware_version.h"
 #include "storage/document_format.h"
 
+#include <cstddef>
 import std.compat;
 
 extern void deleteOldSongBeforeLoadingNew();
@@ -374,7 +374,7 @@ public:
 	void printIndents() override;
 	void insertCommaIfNeeded() override;
 	/// @brief Write @p text as the inside of a JSON string, escaping `"`, `\\` and control characters; in seven-bit
-	///        mode, non-ASCII too (see deluge::serialization::append_json_escaped).
+	///        mode, non-ASCII too (see deluge::serialization::json_escaped).
 	/// @param text The NUL-terminated text.
 	void writeEscaped(char const* text);
 	/// @brief Escape non-ASCII text so every byte written is 7-bit, as a SysEx message must be. Until reset().

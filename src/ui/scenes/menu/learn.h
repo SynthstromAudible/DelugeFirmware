@@ -4,6 +4,7 @@
 /// @brief The menu's MIDI learn: learn mode, the LEARN button's arm and LED, and delivering a learned message to the
 ///        focused item -- `SoundEditor`'s learn members.
 
+#include "midi/device_id.h"
 #include "project/mapping_table.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"

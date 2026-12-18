@@ -1,10 +1,13 @@
 #include "model/edits/move_notes.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
@@ -15,10 +18,17 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/automation/auto_param.h"
-#include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_set.h"
+#include "project/lane_records.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
+#include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/topology/ids.h"
+#include "util/exceptions.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 
@@ -45,8 +55,8 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
 	const int32_t loop_length = stack.getLoopLength();
 	std::vector<LaneEntry> recorded =
 	    record_lanes(ctx, std::span{&*owner, 1},
-	                 [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
-	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		             [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
+		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 		                 if (address.space != project::ParamSpace::EXPRESSION
 		                     || address.id.value >= static_cast<uint32_t>(kNumExpressionDimensions)) {
 			                 return std::nullopt;
@@ -54,7 +64,7 @@ bool move_mpe(Context& ctx, ::InstrumentClip& clip, ModelStackWithNoteRow& stack
 		                 const project::LaneFrame frame = lane_play(ctx.song, address).frame;
 		                 project::StolenNodes& nodes = stolen.dimensions()[address.id.value];
 		                 return steal ? project::steal_recorded(frame, lane, pos, distance, loop_length, &nodes)
-		                              : project::insert_stolen_recorded(frame, lane, pos, distance, loop_length, nodes);
+						              : project::insert_stolen_recorded(frame, lane, pos, distance, loop_length, nodes);
 	                 });
 	std::ranges::move(recorded, std::back_inserter(entries));
 	// The stolen nodes' positions are relative to the note; the put-back keeps those before its gap's end

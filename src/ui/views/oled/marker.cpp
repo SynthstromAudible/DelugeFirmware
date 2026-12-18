@@ -1,6 +1,8 @@
 #include "ui/views/oled/marker.h"
 
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
 

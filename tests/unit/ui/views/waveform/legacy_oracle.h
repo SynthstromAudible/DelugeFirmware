@@ -9,7 +9,6 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
-#include <iterator>
 
 // The transcription keeps legacy's narrowings, uninitialised locals and goto on purpose, so the lints that would
 // rewrite them are off for it.

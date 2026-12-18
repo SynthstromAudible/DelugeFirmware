@@ -31,37 +31,59 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` and
 ///       `marker_scene_spec.cpp` run under.
 
+#include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/sound_state.h"
+#include "libdeluge/board.h"
 #include "model/fx/chain_params.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
+#include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "project/doc_output.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/target.h"
-#include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/oled/recorder.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/oled/threshold_meter.h"
 #include "util/menu_entry.h"
 
 #include "ui/shell/leds.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/metrics.h"
 
-#include "gui/l10n/l10n.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -88,11 +110,9 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 
-#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 
 #include "support/fake_ports.h"
-#include "support/menu_engine.h"
 #include "support/oracle_files.h"
 #include "support/recorder_scene_fixtures.h"
 #include "support/root_input.h"
@@ -101,28 +121,31 @@
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project
 // headers this drags in.
-#include "support/card_access.h"
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/project_address_printer.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/gfx/support/pbm.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "gui/ui/shell_host/take_actions.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -228,7 +251,7 @@ struct KitRig {
 	Song* const saved_song = currentSong;
 
 	KitRig() {
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		drum = spec::add_drum<SoundDrum>(song);
 		(void)drum->getOrCreateFirstRange(0);
 	}
@@ -237,7 +260,7 @@ struct KitRig {
 			shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 		spec::settle_torn_down_take(); // a take ended with its screen keeps the next one out until it is freed
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 	KitRig(const KitRig&) = delete;
@@ -671,7 +694,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	it("renames a kit row already called REC1, as legacy's unique-name search counts the row's own name", _ {
 		Guards g;
 		KitRig k;
-		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*k.drum, "name", deluge::serialization::Value::make_text("REC1"));
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
 		k.shell.tick(0);
@@ -696,7 +719,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		}
 		KitRig k;
 		SoundDrum* other = spec::add_drum<SoundDrum>(k.song);
-		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::makeScalar("REC1"));
+		deluge::edits::laneSettingFor(*other, "name", deluge::serialization::Value::make_text("REC1"));
 		static_cast<Kit*>(k.song.instrument)->select_drum(k.drum); // the recorder opens on the first row
 		recorder_scene().open(k.ctx());
 		k.shell.init(SceneId{kRecorderSceneKind, 0});
@@ -1230,10 +1253,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		auto* other_sound = deluge::model::effects_owner_of(deluge::model::owner_of(*other.instrument))->sound;
 		(void)other_sound->getOrCreateFirstRange(0);
 		const OscType before = other_sound->oscType(0);
-		currentSong = other.song;
+		deluge::test::make_current(other.song);
 		rec->status = RecorderStatus::COMPLETE;
 		r.tick(10);
-		currentSong = r.song.song;
+		deluge::test::make_current(r.song.song);
 		expect(r.on_stack()).to_be_false();
 		expect(static_cast<int32_t>(other_sound->oscType(0))).to_equal(static_cast<int32_t>(before));
 		expect(static_cast<int32_t>(r.sound->oscType(0))).to_equal(static_cast<int32_t>(OscType::Square));

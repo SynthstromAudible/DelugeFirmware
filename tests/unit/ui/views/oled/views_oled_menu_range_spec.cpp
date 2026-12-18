@@ -3,12 +3,14 @@
 ///        inverted, the title alone for a range with no spelling, and a press reported as `entered`.
 
 #include "ui/views/oled/menu.h"
-#include "unit/ui/gfx/support/golden.h"
-#include "unit/ui/views/oled/support/fixtures.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/value_steps.h"
+
+#include "unit/ui/widgets/support/frames.h"
 
 #include "cppspec.hpp"
-
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

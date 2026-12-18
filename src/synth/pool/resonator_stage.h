@@ -23,6 +23,7 @@
 #include "dsp/float/physical/exciters.h"
 #include "dsp/float/physical/fdn.h"
 #include "dsp/float/physical/fir_string.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/modal_voice.h"
 #include "dsp/float/physical/mode_tables.h"
 #include "synth/pool/stage.h"
@@ -114,8 +115,8 @@ struct ResonatorStage {
 		// NOLINTNEXTLINE(readability-identifier-naming)
 		static constexpr auto fields =
 		    std::tuple{&BlockT::frequency,       &BlockT::decay,         &BlockT::brightness,
-		               &BlockT::position,        &BlockT::structure,     &BlockT::character,
-		               &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
+			           &BlockT::position,        &BlockT::structure,     &BlockT::character,
+			           &BlockT::release_damping, &BlockT::exciter_level, &BlockT::exciter_shape};
 	};
 	template <class V>
 	struct StateT {

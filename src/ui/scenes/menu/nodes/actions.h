@@ -67,9 +67,14 @@
 ///     ported.** The intent names the action, not a `context_menu::DescriptorId`; when those two
 ///     menus are ported the dispatcher is where the two spellings meet.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 
 import std.compat;
 

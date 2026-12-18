@@ -35,15 +35,13 @@
 ///       two arrays `extern` and transcribes `getLookupIndexFromValue` (`util/functions.cpp`) locally. The same
 ///       treatment `sound_compressor.cpp` gives `lshiftAndSaturate<24>`.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
 #include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
-#include "ui/scenes/menu/nodes/param_shows.h"
 #include "ui/scenes/menu/nodes/patch_cables.h" // the volume-ducking item is a fixed patch cable
-#include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/menu/relevance.h"
-
-#include "plugin/types/sync.h"
 
 import std.compat;
 
@@ -80,16 +78,16 @@ inline constexpr IntRange kSidechainRateRange{0, 50, 1};
 inline constexpr Node sidechain_volume = fixed_cable_column(
     with_hint(
         with_value_text(with_column_name(with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING),
-                                                                  &kSidechainVolumeItem),
-                                                           &patch_cable_strength_chain, kPatchCableStrengthChain),
-                                         sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING_SHORT)),
-                        ducking_strength_text),
+		                                                          &kSidechainVolumeItem),
+		                                                   &patch_cable_strength_chain, kPatchCableStrengthChain),
+		                                 sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING_SHORT)),
+		                ducking_strength_text),
         Hint::Ducking),
     ducking_strength);
 inline constexpr Node sidechain_sync = with_affect_entire(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SYNC), Kind::SyncLevel,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/syncLevel"}),
-               sid(deluge::l10n::String::STRING_FOR_SIDECHAIN_SYNC)));
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/syncLevel"}),
+	           sid(deluge::l10n::String::STRING_FOR_SIDECHAIN_SYNC)));
 // `sidechain::Shape` (`origin/main:src/deluge/gui/menu_item/sidechain/shape.h`) is an
 // `unpatched_param::UpdatingReverbParams`, not a plain unpatched param: the reverb recomputes after a write to it
 // (`UpdatingReverbParams::writeCurrentValue` in
@@ -97,27 +95,27 @@ inline constexpr Node sidechain_sync = with_affect_entire(
 // param.
 inline constexpr Node sidechain_shape =
     with_column_name(param(sid(deluge::l10n::String::STRING_FOR_SHAPE),
-                           sound_param(deluge::instruments::classic::param::kCompressorShape), Hint::Knob, nullptr,
-                           sid(deluge::l10n::String::STRING_FOR_SIDECH_SHAPE_MENU_TITLE)),
-                     sid(deluge::l10n::String::STRING_FOR_SHAPE_SHORT));
+	                       sound_param(deluge::instruments::classic::param::kCompressorShape), Hint::Knob, nullptr,
+	                       sid(deluge::l10n::String::STRING_FOR_SIDECH_SHAPE_MENU_TITLE)),
+	                 sid(deluge::l10n::String::STRING_FOR_SHAPE_SHORT));
 inline constexpr Node sidechain_send =
     with_affect_entire(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SEND_TO_SIDECHAIN), Kind::Int,
-                                               {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                                .path = "sideChainSend",
-                                                .group = deluge::project::SettingGroupId::SOUND_ROUTING},
-                                               Hint::Bar),
-                                  sid(deluge::l10n::String::STRING_FOR_SEND_TO_SIDECH_MENU_TITLE)));
+	                                           {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                            .path = "sideChainSend",
+	                                            .group = deluge::project::SettingGroupId::SOUND_ROUTING},
+	                                           Hint::Bar),
+	                              sid(deluge::l10n::String::STRING_FOR_SEND_TO_SIDECH_MENU_TITLE)));
 inline constexpr Node sidechain_attack = with_affect_entire(with_column_name(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_ATTACK), Kind::Int,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/attack"},
-                            Hint::Attack),
-               sid(deluge::l10n::String::STRING_FOR_SIDECH_ATTACK_MENU_TITLE)),
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/attack"},
+	                        Hint::Attack),
+	           sid(deluge::l10n::String::STRING_FOR_SIDECH_ATTACK_MENU_TITLE)),
     sid(deluge::l10n::String::STRING_FOR_ATTACK_SHORT)));
 inline constexpr Node sidechain_release = with_affect_entire(with_column_name(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_RELEASE), Kind::Int,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/release"},
-                            Hint::Release),
-               sid(deluge::l10n::String::STRING_FOR_SIDECH_RELEASE_MENU_TITLE)),
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "sidechain/release"},
+	                        Hint::Release),
+	           sid(deluge::l10n::String::STRING_FOR_SIDECH_RELEASE_MENU_TITLE)),
     sid(deluge::l10n::String::STRING_FOR_RELEASE_SHORT)));
 
 inline constexpr const Node* kSidechainChildren[] = {&sidechain_volume, &sidechain_sync,   &sidechain_shape,

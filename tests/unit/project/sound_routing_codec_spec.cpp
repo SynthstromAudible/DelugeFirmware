@@ -1,14 +1,21 @@
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "project/instrument_slot.h"
 #include "project/sound_routing_codec.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/sound_routing_printer.h"
 #include "support/record_state.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 using deluge::serialization::Value;
@@ -65,8 +72,8 @@ describe sound_routing_codec("a sound's routing in its element", ${
 	});
 
 	it("reads an element that holds neither entry as no send and no MIDI output", _ {
-		Value element = Value::makeMap();
-		element.set("mode", Value::makeScalar("fm"));
+		Value element = Value::make_map();
+		element.set("mode", Value::make_text("fm"));
 		expect(decode_routing(element)).to_equal(SoundRouting{});
 	});
 
@@ -76,14 +83,14 @@ describe sound_routing_codec("a sound's routing in its element", ${
 			for (const SoundRouting& routing : routings()) {
 				const Value host = encode_routing(routing);
 				const instrument::SoundPieces placed = instrument::encode_pieces(sound, {}, std::nullopt, &host);
-				Value head = Value::makeMap();
+				Value head = Value::make_map();
 				for (const auto& [key, value] : own.head.entries()) {
 					head.set(key, value);
 					if (key == "voicePriority" && routing.side_chain_send != 0) {
 						head.set("sideChainSend", *host.find("sideChainSend"));
 					}
 				}
-				Value midi_output = Value::makeMap();
+				Value midi_output = Value::make_map();
 				midi_output.set("midiOutput", *host.find("midiOutput"));
 				instrument::SoundPieces want = own;
 				want.head = head;

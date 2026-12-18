@@ -9,13 +9,20 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "raw_matrix.h"
 
 #include "synth/matrix/compiler.h"
 #include "synth/matrix/evaluator.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/patch_source.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>

@@ -11,6 +11,11 @@
 /// UI timers never fire in this harness, so a side drives what they would: the pattern read's, the instrument load's
 /// and the save job's runs after every step, and the long-press time once where a case holds a button.
 
+#include "board_layout.hpp"
+#include "gui/l10n/language.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "libdeluge/control_surface.h"
+#include "libdeluge/file_io.h"
 #include "support/board_buttons.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
@@ -25,17 +30,14 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/pattern_loader.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/save/document_jobs.h"
-#include "gui/ui/save/save_job.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
+#include "gui/ui/shell_host/load_browsers.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
+#include "gui/ui/shell_host/preset_save_port.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/file.hpp"
@@ -49,35 +51,56 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/pattern_loader.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/save_job.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/save/save_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
-#include "unit/ui/gfx/support/pbm.h"
-
-#include "cppspec.hpp"
+#include "ui/widgets/grid/effects.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <functional>
+#include <ios>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <span>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {
@@ -180,7 +203,7 @@ struct SongScope {
 				// both hold.
 				deluge::edits::trackSettingFor(
 				    *song.instrument, "deviceDefinitionFileName",
-				    deluge::serialization::Value::makeScalar(std::format("{}/DEV001.XML", kDefinitions)));
+				    deluge::serialization::Value::make_text(std::format("{}/DEV001.XML", kDefinitions)));
 			}
 			break;
 		}
@@ -527,10 +550,10 @@ protected:
 		const bool drum_only = spec_.plays == Plays::Kit && !spec_.affect_entire;
 		deluge::gui::shell_host::bind_preset_save(
 		    {.kind = midi ? deluge::gui::save::DocumentKind::MidiDevice : deluge::gui::save::DocumentKind::Pattern,
-		     .output_type = song_.song.instrument->type,
-		     .instrument = song_.song.instrument,
-		     .clip = song_.song.clip,
-		     .selected_drum_only = drum_only});
+			 .output_type = song_.song.instrument->type,
+			 .instrument = song_.song.instrument,
+			 .clip = song_.song.clip,
+			 .selected_drum_only = drum_only});
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports.lister = &deluge::gui::shell_host::lister();
 		ctx.ports.preset_save = &deluge::gui::shell_host::preset_save();
@@ -834,15 +857,15 @@ struct MainFix {
 const std::vector<MainFix>& main_fixes() {
 	static const std::vector<MainFix> fixes = {
 	    MainFix{.name = "pattern_scroll_plain",
-	            .step = 0,
-	            .field = "pads",
-	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
-	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+		        .step = 0,
+		        .field = "pads",
+		        .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+		                 PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
 	    MainFix{.name = "pattern_back_top",
-	            .step = 0,
-	            .field = "pads",
-	            .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
-	                     PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
+		        .step = 0,
+		        .field = "pads",
+		        .pads = {PadFix{17, 0, {0x06, 0x41, 0x06}, {0x41, 0x06, 0x06}},
+		                 PadFix{17, 7, {0x0f, 0x38, 0x06}, {0x24, 0x06, 0x24}}}},
 	};
 	return fixes;
 }

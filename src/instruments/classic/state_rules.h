@@ -21,8 +21,11 @@
 /// @brief The rules a change to a sound's state brings with it: what else changes when the engine, an oscillator's
 /// type or a sample's loop mode does.
 
+#include "effects/state.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "synth/sources/source_state.h"
 
 import std;
 

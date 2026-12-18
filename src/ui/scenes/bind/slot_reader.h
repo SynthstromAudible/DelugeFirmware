@@ -3,6 +3,7 @@
 /// @file
 /// @brief A sound's settings, read by its slot's address.
 
+#include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"
 #include "project/instrument_slot.h"
 #include "project/song.h"

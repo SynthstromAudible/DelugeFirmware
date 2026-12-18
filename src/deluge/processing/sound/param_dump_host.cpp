@@ -18,13 +18,12 @@
 // The parameter dump's host writer: the stream tools/audible_window/dump.py reads.
 
 #include "processing/sound/param_dump.h"
+import std.compat;
 
 #if defined(DELUGE_PARAM_DUMP)
 
 #include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
-
-import std.compat;
 
 namespace deluge::param_dump {
 

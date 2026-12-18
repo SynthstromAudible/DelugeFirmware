@@ -20,13 +20,16 @@
 
 #include "ui/scenes/menu/present.h"
 
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "plugin/types/sync.h"
+#include "ui/gfx/oled/icon.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
 
 #include "gui/l10n/short_label.h"
-#include "ui/widgets/oled/list.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/oled/column_drawings.h"
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
@@ -35,7 +38,6 @@
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/widgets/oled/columns.h"
-#include "ui/widgets/oled/meters.h"
 
 import std.compat;
 

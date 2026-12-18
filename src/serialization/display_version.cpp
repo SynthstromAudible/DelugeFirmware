@@ -3,6 +3,7 @@ module;
 #include "serialization/semver.h"
 
 module deluge.serialization.display_version;
+
 import std.compat;
 
 namespace deluge::serialization {

@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 import std.compat;

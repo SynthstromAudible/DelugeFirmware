@@ -16,11 +16,11 @@
  */
 
 #pragma once
-
 #include "base/notify/notice_queue.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/master_chain.h"
-#include "effects/words.h"
 #include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
@@ -29,22 +29,20 @@
 #include "model/project_bridge/song_live.h"
 #include "model/song/song_view_state.h"
 #include "model/timeline_counter.h"
-#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/structure_follow.h"
-#include "modulation/sync.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/sound_player.h"
 #include "project/owner_plugin.h"
 #include "project/song.h"
-#include "storage/flash_storage.h"
+#include "storage/audio/audio_load_context.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/preset_acquisition.h"
-#include "util/c_string.h"
-#include "util/containers.h"
-#include "util/etl_string.h"
-import std;
 
+#include <etl/string.h>
+
+import std.compat;
 import deluge.music;
 
 class MidiCommand;

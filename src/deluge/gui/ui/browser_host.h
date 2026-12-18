@@ -23,7 +23,7 @@
 ///
 /// The browser hands each request to its `BrowserHost` (`ui/scenes/browser/browser_scene.h`) when it decides, and
 /// `wireShellBrowserHost` installs this file's host there. `SampleBrowser::enterKeyPress`'s file arm requests a claim
-/// from `deluge::gui::sampleClaim` (`gui/ui/browser/sample_claim.h`), whose phases reach the sample browser,
+/// from `deluge::gui::sampleClaim` (`storage/browse/sample_claim.h`), whose phases reach the sample browser,
 /// `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`: `gui/` and `hid/` symbols the scenes layer may not name
 /// (`scenes-includes-outside`, `scripts/layers.toml`).
 ///
@@ -41,7 +41,7 @@
 /// stubs the two functions the guest calls (`pollShellBrowserHost`, `deliverShellBrowserAnswers`) in
 /// `tests/unit/deluge/gui/support/fake_legacy_ui.cpp`. This header names no `ui/scenes/` type.
 
-#include "gui/ui/sound_target.h"
+#include "model/instrument/sound_target.h"
 
 import std.compat;
 
@@ -89,7 +89,7 @@ std::optional<SampleClaimTarget> sampleClaimTargetFor(std::string_view path);
 
 /// @brief The arguments the browser host claims with.
 ///
-/// `ClaimRequest`'s three detection choices (`gui/ui/browser/sample_claim.h`) plus the one that
+/// `ClaimRequest`'s three detection choices (`storage/browse/sample_claim.h`) plus the one that
 /// differs from the browser's own Enter, named so a spec can read it rather than find it as a
 /// literal inside the browser host.
 struct SampleClaimArgs {

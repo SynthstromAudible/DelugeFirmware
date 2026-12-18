@@ -1,11 +1,13 @@
 #pragma once
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/service.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 
 import std.compat;

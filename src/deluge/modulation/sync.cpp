@@ -1,7 +1,8 @@
 #include "modulation/sync.h"
 #include "plugin/types/display_mapping.h"
 
-import std;
+import std.compat;
+#include <etl/string.h>
 
 import deluge.music;
 

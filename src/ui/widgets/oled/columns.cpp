@@ -1,8 +1,15 @@
 #include "ui/widgets/oled/columns.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/text.h"
 
 import std.compat;

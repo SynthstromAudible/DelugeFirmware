@@ -2,21 +2,27 @@
 // shaper's and filter/amp's blocks for the params and the note, a bank's lanes as one part each; none is in Shared, and
 // the amp program it is given (the layer's ENV 1) becomes its settings.
 
+#include "dsp/core/pack.h"
+#include "dsp/float/envelope/envelope.h"
+#include "dsp/float/warp/warp_osc.h"
 #include "filter_amp_matchers.h"
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
-#include "serialization/tree.h"
+#include "plugin/types/mod_space.h"
+#include "serialization/value.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/owned_pool.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/tone.h"
 
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly_kernel.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -26,7 +32,11 @@
 #include <tuple>
 #include <vector>
 
+#include "synth/pool/voice_pool.h"
+#include "synth/pool/warp_voice.h"
+
 #include "support/matchers/value_matchers.h"
+#include <cppspec.hpp>
 
 namespace {
 

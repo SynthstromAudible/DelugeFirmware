@@ -3,10 +3,12 @@
 ///        `setParameterValue` do.
 
 #include "ui/scenes/bind/ports/performance_params.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -16,16 +18,22 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_collection.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "processing/players/playing_value.h"
-#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 
-import std;
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "modulation/action/action_type.h"
+#include "project/param_address.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -68,11 +76,11 @@ public:
 		(void)deluge::model::control_write(
 		    *currentSong,
 		    {.address = deluge::bridge::addressOf(deluge::project::OwnerId::song(), param->kind, param->param_id),
-		     .value = value,
-		     .source = deluge::model::ControlSource::Performance},
+			 .value = value,
+			 .source = deluge::model::ControlSource::Performance},
 		    {.region_length = static_cast<int32_t>(deluge::gui::shell_host::mod_length()),
-		     .performance = true,
-		     .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
+			 .performance = true,
+			 .region_pos = static_cast<int32_t>(deluge::gui::shell_host::mod_pos())});
 		return true;
 	}
 

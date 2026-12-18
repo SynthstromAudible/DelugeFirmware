@@ -22,27 +22,39 @@
 ///        view feeds it, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "libdeluge/control_surface.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 import std.compat;
 
 namespace deluge::gui::ui {
@@ -290,9 +302,9 @@ inline constexpr bool kRootHooksListed<RootHookList<Hook...>, H> =
 /// @brief Every hook in the shared set.
 using AllRootHooks =
     RootHookList<root_hook::KnobsNow, root_hook::ClipMinderNow, root_hook::ContextType, root_hook::Opening,
-                 root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
-                 root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained,
-                 root_hook::TempoEncoder, root_hook::ButtonTaken, root_hook::PlaybackChanged>;
+	             root_hook::ModEncoderClaimed, root_hook::ModEncoderTurned, root_hook::ModEncoderPushed,
+	             root_hook::GraphicsRoutine, root_hook::AffectEntire, root_hook::PadTaken, root_hook::FocusRegained,
+	             root_hook::TempoEncoder, root_hook::ButtonTaken, root_hook::PlaybackChanged>;
 
 /// @brief A root view's hooks type: derived from `RootHooks`, with a `hooks` list that names exactly the hooks it
 ///        declares by name, each provided with its signature.
@@ -520,10 +532,10 @@ public:
 			}
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-			                               .x = static_cast<uint8_t>(x),
-			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = padVelocity(velocity),
-			                               .on = velocity != 0},
+				                           .x = static_cast<uint8_t>(x),
+				                           .y = static_cast<uint8_t>(y),
+				                           .velocity = padVelocity(velocity),
+				                           .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
@@ -539,10 +551,10 @@ public:
 		if (forwarding_) {
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Pad,
-			                               .x = static_cast<uint8_t>(x),
-			                               .y = static_cast<uint8_t>(y),
-			                               .velocity = padVelocity(velocity),
-			                               .on = velocity != 0},
+				                           .x = static_cast<uint8_t>(x),
+				                           .y = static_cast<uint8_t>(y),
+				                           .velocity = padVelocity(velocity),
+				                           .on = velocity != 0},
 			    runtime_().nowMs());
 			return ActionResult::DEALT_WITH;
 		}
@@ -839,8 +851,8 @@ public:
 	bool routeTurnToScene(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
 		return routeToScene(
 		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-		                               .encoder = role,
-		                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+			                           .encoder = role,
+			                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
 	}
 	/// @brief A pad's velocity as the scene reads it: the strike's own, or `USE_DEFAULT_VELOCITY` left whole so the
 	///        instrument's default velocity sounds.
@@ -919,8 +931,8 @@ private:
 		if (!current()) {
 			(void)runtime_().shell().route_to_root(
 			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-			                               .encoder = role,
-			                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
+				                           .encoder = role,
+				                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
 			    runtime_().nowMs());
 			return;
 		}
@@ -986,9 +998,9 @@ inline bool routeGoldTurnToRoot(int32_t which, int32_t offset) {
 	auto& rt = shellRuntime();
 	return rt.shell().route_to_root(
 	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-	                               .encoder = which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
-	                                                     : deluge::ui::widgets::core::EncoderRole::GoldUpper,
-	                               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
+		                           .encoder = which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
+		                                                 : deluge::ui::widgets::core::EncoderRole::GoldUpper,
+		                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
 	    rt.nowMs());
 }
 

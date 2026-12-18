@@ -1,4 +1,5 @@
 #include "filter_config.h"
+#include "effects/words.h"
 #include "mem_functions.h"
 
 char const* filterRouteToString(FilterRoute route) {

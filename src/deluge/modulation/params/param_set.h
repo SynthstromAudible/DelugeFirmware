@@ -17,12 +17,17 @@
 
 #pragma once
 
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
+#include "model/lane_change.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection.h"
-import std;
+#include "processing/players/set_kind.h"
+#include "project/param_automation.h"
+import std.compat;
 
 namespace deluge::project {
 struct DocParamSet;
@@ -47,17 +52,21 @@ protected:
 	/// Number of parameters in the params array
 	int32_t numParams_;
 
-	/// DOM-owned node store this set's AutoParams borrow. nullptr = not created yet (docForParam() creates it
-	/// on first access) or externally owned (see domStoreRef_). RAII-freed with the set; because the set is
-	/// heap-allocated and never relocates (a receive() moves only the owning pointer), the store outlives
-	/// the clip and follows the params through backup/restore.
+	/// The store this set owns, when it is not bound to the model's: a set not yet bound, or one whose owner has no
+	/// tree key. Heap-allocated and never relocated, so it follows the set through backup and restore.
 	std::unique_ptr<deluge::project::DocParamSet> domStore_;
 
-	/// Non-owning pointer to the ACTIVE DOM store this set resolves params against: either `domStore_.get()`
-	/// (clip/drum: this set owns it) or an externally-owned store (song-global: the song's `master_params` block,
-	/// owned by the DOM project at a stable address). The owner-resolution path (`docForParam`) reads this, so both
-	/// binding regimes resolve identically without the AutoParam holding a pointer. nullptr = unbound.
-	deluge::project::DocParamSet* domStoreRef_ = nullptr;
+	/// Where the set's lanes are in the model (a tree slot, or the song's master store), found again at each use;
+	/// nullopt while the set owns its store or is unbound.
+	std::optional<deluge::bridge::ParamStoreHandle> treeStore_;
+
+	/// @brief The store this set reads: its own, else the model's its handle finds, else nullptr.
+	[[nodiscard]] deluge::project::DocParamSet* activeStore() const {
+		if (domStore_ != nullptr) {
+			return domStore_.get();
+		}
+		return treeStore_ ? treeStore_->set(getParamKind()) : nullptr;
+	}
 
 public:
 	[[nodiscard]] bool isParamSet() const final { return true; }
@@ -74,13 +83,11 @@ public:
 	///
 	/// Each AutoParam borrows its nodes from domStore_->params[p].nodes. Idempotent: a no-op if already bound.
 	void bindDomStore();
-	/// @brief Bind this set's owner-resolution to an EXTERNALLY-owned DOM store (song-global: the store lives in
-	///        the DOM project, not here).
-	///
-	/// Sets only the non-owning `domStoreRef_`; `domStore_` stays null so this set never frees a store it does
-	/// not own.
-	/// @param ext The externally-owned store; must outlive this set's use of it.
-	void bindDomStoreExternal(deluge::project::DocParamSet* ext);
+	/// @brief Read this set's lanes from the model's store @p store names (a tree slot's, or the song's master
+	///        store), found again at each use; the set's own store is dropped.
+	void bindTreeStore(const deluge::bridge::ParamStoreHandle& store);
+	/// @brief The handle this set reads its lanes through, or nullopt while it owns its store or is unbound.
+	[[nodiscard]] const std::optional<deluge::bridge::ParamStoreHandle>& treeStore() const { return treeStore_; }
 	/// @brief Resolve against a copy of the bound external store that this set owns, so the set no longer depends on
 	///        the external store's owner: a clip keeps its expression set when its instrument is replaced, and the old
 	///        instrument's tree entry goes with it. A no-op for an unbound set or one that owns its store.
@@ -120,7 +127,7 @@ public:
 	                        deluge::base::function_ref<void(int32_t)> visit) override;
 	/// @copydoc ParamCollection::laneToAppendTo
 	deluge::project::DocAutoParam* laneToAppendTo(int32_t paramId) override;
-	[[nodiscard]] bool domStoreIsExternal() const override { return domStore_ == nullptr && domStoreRef_ != nullptr; }
+	[[nodiscard]] bool domStoreIsExternal() const override { return domStore_ == nullptr && treeStore_.has_value(); }
 
 	/// @brief Param @p p's value at @p pos of its lane, as automation reads it there.
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
@@ -167,7 +174,7 @@ public:
 	// Deep copy: copy-constructs the inline params_ array (real AutoParam copies) and re-points params.
 	UnpatchedParamSet(UnpatchedParamSet const& other);
 	Error clone(ParamCollection*& result, bool copyAutomation, int32_t reverseDirectionWithLength = 0) const override;
-	deluge::modulation::params::Kind getParamKind() override { return kind; }
+	deluge::modulation::params::Kind getParamKind() const override { return kind; }
 
 	deluge::modulation::params::Kind kind = deluge::modulation::params::Kind::None;
 
@@ -186,7 +193,7 @@ public:
 	///        this manager's patching changes. Seen for a set a player plays too: a player's report cannot see
 	///        automation appear.
 	void noteSilenceCrossing(const deluge::bridge::LaneTarget& lane, const deluge::model::LaneChange& change);
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Patched; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::Patched; }
 
 private:
 	std::array<AutoParam, deluge::modulation::params::kNumParams> params_{};
@@ -203,7 +210,9 @@ public:
 	void clearValues(ModelStackWithParamCollection const* modelStack);
 	void cancelAllOverriding();
 	void deleteAllAutomation(ModelStackWithParamCollection* modelStack) override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Expression; }
+	deluge::modulation::params::Kind getParamKind() const override {
+		return deluge::modulation::params::Kind::Expression;
+	}
 
 	/// @brief Bend range @p which (BEND_RANGE_MAIN or BEND_RANGE_FINGER_LEVEL), in semitones: the copy the players
 	///        read (P5-4a2c3b3). The model's records (a clip's values, a kit row's, a clipless track's) are what a save

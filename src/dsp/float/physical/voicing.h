@@ -19,7 +19,6 @@
 
 #include "dsp/core/sample.h"
 #include "dsp/float/physical/modal_bank.h"
-#include "dsp/float/physical/string.h"
 
 import std.compat;
 

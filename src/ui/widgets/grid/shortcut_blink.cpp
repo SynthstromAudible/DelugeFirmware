@@ -16,8 +16,9 @@
  */
 
 #include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/grid/frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 

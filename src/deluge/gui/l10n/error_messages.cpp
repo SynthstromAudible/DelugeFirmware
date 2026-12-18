@@ -1,6 +1,9 @@
 #include "gui/l10n/error_messages.h"
 
+#include "base/error.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+import std;
 
 namespace deluge::l10n {
 

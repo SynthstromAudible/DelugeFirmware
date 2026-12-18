@@ -16,8 +16,7 @@
  */
 
 #include "model/drum/drum_name.h"
-import std.compat;
-#include <string.h>
+import std;
 
 DrumName::DrumName(std::string_view newName) {
 	next = nullptr;

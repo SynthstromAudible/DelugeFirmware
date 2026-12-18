@@ -17,13 +17,20 @@
 
 #pragma once
 
-#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/filter/ladder.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/mod/drift.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
 import std.compat;
 
@@ -68,45 +75,45 @@ public:
 	static std::span<const plugin::FloatParam> params() {
 		static constexpr std::array<plugin::FloatParam, 7> kParams{
 		    plugin::FloatParam{.id = kResponse,
-		                       .name = "response",
-		                       .min = 0.f,
-		                       .max = 3.f,
-		                       .default_value = 0.f,
-		                       .flags = plugin::ParamFlag::Stepped,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "response",
+			                   .min = 0.f,
+			                   .max = 3.f,
+			                   .default_value = 0.f,
+			                   .flags = plugin::ParamFlag::Stepped,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kMode,
-		                       .name = "mode",
-		                       .min = 0.f,
-		                       .max = 1.f,
-		                       .default_value = 0.f,
-		                       .flags = plugin::ParamFlag::Stepped,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "mode",
+			                   .min = 0.f,
+			                   .max = 1.f,
+			                   .default_value = 0.f,
+			                   .flags = plugin::ParamFlag::Stepped,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kCutoff,
-		                       .name = "cutoff",
-		                       .min = 20.f,
-		                       .max = 20000.f,
-		                       .default_value = 2000.f,
-		                       .space = plugin::ModSpace::Log,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "cutoff",
+			                   .min = 20.f,
+			                   .max = 20000.f,
+			                   .default_value = 2000.f,
+			                   .space = plugin::ModSpace::Log,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kResonance,
-		                       .name = "resonance",
-		                       .min = 0.f,
-		                       .max = 4.5f,
-		                       .default_value = 0.f,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "resonance",
+			                   .min = 0.f,
+			                   .max = 4.5f,
+			                   .default_value = 0.f,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kDrive,
-		                       .name = "drive",
-		                       .min = 1.f,
-		                       .max = 8.f,
-		                       .default_value = 1.f,
-		                       .space = plugin::ModSpace::Log,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "drive",
+			                   .min = 1.f,
+			                   .max = 8.f,
+			                   .default_value = 1.f,
+			                   .space = plugin::ModSpace::Log,
+			                   .scope = plugin::ModScope::Layer},
 		    plugin::FloatParam{.id = kDrift,
-		                       .name = "drift",
-		                       .min = 0.f,
-		                       .max = 1.f,
-		                       .default_value = 0.f,
-		                       .scope = plugin::ModScope::Layer},
+			                   .name = "drift",
+			                   .min = 0.f,
+			                   .max = 1.f,
+			                   .default_value = 0.f,
+			                   .scope = plugin::ModScope::Layer},
 		    kDryWet,
 		};
 		return kParams;
@@ -144,11 +151,11 @@ public:
 		const dsp::f32 wander = drift_.next() * (values_[kDrift] * kDriftDepth);
 		const Ladder::Coefficients target =
 		    Ladder::coefficients({.cutoff = (values_[kCutoff] / sample_rate_) * (1.f + wander),
-		                          .resonance = values_[kResonance],
-		                          .drive = values_[kDrive],
-		                          .response = response,
-		                          .morph_to = response,
-		                          .mode = mode});
+			                      .resonance = values_[kResonance],
+			                      .drive = values_[kDrive],
+			                      .response = response,
+			                      .morph_to = response,
+			                      .mode = mode});
 		if (fresh_) {
 			now_ = target;
 			fresh_ = false;

@@ -68,6 +68,7 @@
 
 #include "abi.h"
 #include "channel.h"
+#include "libdeluge/types.h"
 
 #ifdef __cplusplus
 extern "C" {

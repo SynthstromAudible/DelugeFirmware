@@ -3,8 +3,9 @@
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/palette.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/detail.h"

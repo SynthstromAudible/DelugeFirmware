@@ -16,10 +16,12 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 #include "modulation/params/cable_structure.h"
 #include "project/lane_view.h"
 #include "project/node_state.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 #include "synth/modulation/cable.h"
 
 import std.compat;

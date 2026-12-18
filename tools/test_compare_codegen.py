@@ -712,7 +712,7 @@ class MainHarness:
             mock.patch.object(
                 compare_codegen,
                 "loaded_data",
-                lambda objcopy, elf, sections: (blobs or {}).get(elf, []),
+                lambda elf, sections: (blobs or {}).get(elf, []),
                 create=True,
             ),
             mock.patch("builtins.print") as printed,
@@ -1194,15 +1194,13 @@ class DataRules(unittest.TestCase):
     def test_loaded_data_reads_a_real_image(self):
         # testdata/compare_codegen_tiny (make.sh rebuilds it): .rodata, .data, .init_array, and an SDRAM image whose
         # unwind tail is left out.
-        objcopy = shutil.which("llvm-objcopy")
-        self.assertIsNotNone(objcopy, "the test needs llvm-objcopy on PATH")
         elf = os.path.join(
             os.path.dirname(__file__), "testdata", "compare_codegen_tiny", "tiny.elf"
         )
         sections = subprocess.run(
             ["llvm-readelf", "-SW", elf], capture_output=True, text=True, check=True
         ).stdout
-        found = compare_codegen.loaded_data(objcopy, elf, sections)
+        found = compare_codegen.loaded_data(elf, sections)
         self.assertEqual(
             found,
             [

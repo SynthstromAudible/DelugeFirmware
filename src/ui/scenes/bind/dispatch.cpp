@@ -4,20 +4,29 @@
 
 #include "effects/settings.h"
 #include "gui/l10n/setting_names.h"
+#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
+#include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
 #include "project/device_settings.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "project/song.h"
 #include "ui/scenes/bind/chain_reader.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/model_reader.h"
 #include "ui/scenes/bind/param_display.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/slot_reader.h"
+#include "ui/scenes/bind/target.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

@@ -1,4 +1,3 @@
-#include "libdeluge/system.h"
 #include <cstdint>
 
 // The BSP's C ABI as a spec binary with no board sees it. Interrupt masking and the ISR queries are

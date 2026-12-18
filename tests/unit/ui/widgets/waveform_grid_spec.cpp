@@ -1,18 +1,20 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
 
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::grid;
@@ -59,7 +61,7 @@ void legacy_draw_col_bar(std::array<RGB, 8>& column, int32_t min24, int32_t max2
 		int32_t valueHere = (colourAmount * colourAmount) >> 8;
 		column[y + (kDisplayHeight >> 1)] =
 		    rgb.has_value() ? rgb.value().transform([valueHere](auto channel) { return (valueHere * channel) >> 8; })
-		                    : RGB::monochrome(valueHere);
+			                : RGB::monochrome(valueHere);
 	}
 }
 

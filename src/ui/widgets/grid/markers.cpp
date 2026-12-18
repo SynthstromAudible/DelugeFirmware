@@ -1,4 +1,6 @@
 #include "ui/widgets/grid/markers.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 

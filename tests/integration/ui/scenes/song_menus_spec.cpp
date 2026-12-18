@@ -3,6 +3,9 @@
 ///        open guest in place of a context menu already up, and DONE opens from the UI's drain however the export
 ///        ends.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
@@ -11,7 +14,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_surfaces.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -21,10 +23,11 @@
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/oled/popup.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +35,12 @@
 #include <optional>
 #include <string>
 
+#include "definitions_cxx.hpp"
+#include "storage/load/song_actions.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include <span>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.music;

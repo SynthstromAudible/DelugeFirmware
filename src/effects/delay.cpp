@@ -18,8 +18,15 @@
 #include "effects/delay.h"
 
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/delay/delay_processor.h"
+#include "dsp/fixed/delay/delay_tape.h"
+#include "effects/delay_arena.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/types/sync.h"
 
-import std;
+import std.compat;
 
 namespace deluge::effects {
 

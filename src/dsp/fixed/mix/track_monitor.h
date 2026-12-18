@@ -21,8 +21,6 @@
 #include "dsp/core/kernel.h"
 #include "dsp/core/mode.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
-#include "dsp/core/wrapping.h"
 
 import std.compat;
 

@@ -30,6 +30,7 @@
 #include "project/lane_view.h"
 #include "project/param_automation.h" // DocAutoParam / ParamNode
 #include "project/param_layers.h"
+#include "project/param_node.h"
 
 import std.compat;
 

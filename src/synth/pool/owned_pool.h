@@ -16,6 +16,8 @@
  */
 #pragma once
 
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 
 import std.compat;

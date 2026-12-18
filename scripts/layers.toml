@@ -83,6 +83,7 @@ path = "plugin"
 
 [[directory]]
 path = "serialization"
+clean = true
 
 [[directory]]
 path = "storage"
@@ -152,10 +153,15 @@ system = [
     "clap/ext/params.h",
     "clap/ext/state.h",
     "clap/ext/tail.h",
+    "clap/audio-buffer.h",
     "clap/events.h",
+    "clap/fixedpoint.h",
     "clap/host.h",
+    "clap/id.h",
     "clap/plugin.h",
     "clap/process.h",
+    "clap/stream.h",
+    "clap/version.h",
 ]
 
 # The shared resource provider: leases on the plugin contract, tables built by the DSP library's wavetable builder.
@@ -199,6 +205,7 @@ system = [
     "clap/host.h",
     "clap/plugin.h",
     "clap/process.h",
+    "clap/version.h",
 ]
 
 [[library]]
@@ -220,6 +227,9 @@ may_include = [
     "synth/voice/sound_config.h",
     "synth/voice/unison.h",
     "dsp/fixed/pitch/",
+    # the fixed-point types its state holds, and the filter slots' modes its block facts name
+    "dsp/core/fixed_point.h",
+    "dsp/fixed/filter/filter_modes.h",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
     "synth/sources/input/input_channel.h",
@@ -249,6 +259,7 @@ may_include = [
     "effects/plugin.h",
     "effects/words.h",
     "effects/setting_params.h",
+    "effects/state.h",
     # its effect rows are the effects' params at its ids
     "effects/params.h",
     "effects/param_row.h",
@@ -258,6 +269,7 @@ may_include = [
 name = "serialization"
 root = "src/serialization"
 prefix = "serialization/"
+clean = true
 may_include = [
     "base/panic.h",
 ]
@@ -337,6 +349,8 @@ root = "src/instruments/float"
 prefix = "instruments/float/"
 clean = true
 may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
+# Its generator is handed the CLAP host.
+system = ["clap/host.h"]
 
 [[library]]
 name = "ui-controls"
@@ -368,7 +382,7 @@ may_include = [
     # a waveform's columns and peaks, the Waveforms port's vocabulary (header-only)
     "ui/views/waveform/peaks.h",
     "base/panic.h",
-    # the moved-notes list `note_writes.h` answers with (header-only)
+    # the moved-notes list `bind/ports/note_writes.h` answers with (header-only)
     "base/fixed_vector.h",
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",

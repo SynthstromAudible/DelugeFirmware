@@ -24,6 +24,7 @@
 /// collection and AutoParam with no stack built. Engine code that still takes a stack makes one from the target
 /// (`stack_of`, `owner_stack_of`); the resolver's own counted builds are listed in docs/dev/params.md.
 
+#include "model/lane_owner.h"
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param_kind.h"
 #include "project/param_address.h"

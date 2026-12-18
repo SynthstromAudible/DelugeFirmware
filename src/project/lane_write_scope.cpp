@@ -1,6 +1,7 @@
 #include "project/lane_write_scope.h"
 
 #include "project/node_state.h"
+import std.compat;
 
 namespace deluge::project {
 

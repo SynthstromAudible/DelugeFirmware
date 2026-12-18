@@ -16,12 +16,24 @@
  */
 
 #include "ui/scenes/services/midi_learn.h"
+#include "midi/device_id.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/device_actions.h"
+#include "ui/scenes/bind/ports/learn_sink.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/view_state.h"
 
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/song.h"
 #include "project/track_kind.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 
@@ -300,8 +312,8 @@ void MidiLearn::note_on_received(deluge::midi::DeviceId device, int32_t channel_
 			to->learn_global(
 			    *pressed_.global,
 			    bind::LearnedBinding{.device = known(ports_, device) ? std::optional{device} : std::nullopt,
-			                         .channel_or_zone = channel,
-			                         .note_or_cc = number});
+				                     .channel_or_zone = channel,
+				                     .note_or_cc = number});
 		}
 		return;
 	}

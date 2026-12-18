@@ -20,6 +20,7 @@
 #include "project/arp_record.h"
 #include "project/controller_mapping.h"
 #include "project/cv_mode.h"
+#include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/parts.h"
 #include "serialization/schema/extras.h"

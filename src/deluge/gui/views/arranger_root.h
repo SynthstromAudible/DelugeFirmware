@@ -22,7 +22,6 @@
 
 #include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
-#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
 

@@ -1,6 +1,9 @@
 #include "project/lane_records.h"
+#include "project/edit_guard.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 

@@ -15,22 +15,30 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "project/clean_header.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
+#include "project/param_address.h"
 #include "serialization/parse_json.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
 #include "support/printers/schema_report_printer.h"
 
-#include <cppspec.hpp>
-
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <cppspec.hpp>
+
 using namespace deluge::project;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -51,13 +59,19 @@ std::string json_of(const Value* node) {
 
 /// @p text as json_of writes it.
 std::string json(std::string_view text) {
-	const auto parsed = parseJson(text);
+	const auto parsed = parse_json(text);
 	return parsed ? json_of(&*parsed) : std::string{"(not JSON)"};
+}
+
+/// The header a document of @p kind written by @p firmware holds, at this firmware's schema revision.
+std::string header(std::string_view kind, std::string_view firmware) {
+	return json(R"({"kind": ")" + std::string{kind} + R"(", "schema": )" + std::to_string(kSchemaRevision)
+	            + R"(, "firmware": ")" + std::string{firmware} + R"("})");
 }
 
 /// @p doc through JSON text.
 Value through_text(const Value& doc) {
-	return *parseJson(write_json(doc));
+	return *parse_json(write_json(doc));
 }
 
 } // namespace
@@ -67,22 +81,22 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	it("writes each settings document with its kind in the deluge header", _ {
 		const Value follow = encode_midi_follow(MidiFollowSettings{}, "2.0.0-test");
 		expect(json_of(follow.find("deluge")))
-		    .to_equal(json(R"({"kind": "midiFollow", "schema": 11, "firmware": "2.0.0-test"})"));
+		    .to_equal(header("midiFollow", "2.0.0-test"));
 		expect(json_of(follow.find("midiFollow"))).not_().to_equal(std::string{"(absent)"});
 		expect(json_of(encode_midi_device(MidiDeviceSettings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiDevice", "schema": 11, "firmware": "x"})"));
+		    .to_equal(header("midiDevice", "x"));
 		expect(json_of(encode_midi_mappings(MidiMappings{}, "x").find("deluge")))
-		    .to_equal(json(R"({"kind": "midiMappings", "schema": 11, "firmware": "x"})"));
+		    .to_equal(header("midiMappings", "x"));
 	});
 
 	it("refuses a document of another kind, and one with no header", _ {
 		const auto other = decode_midi_device(encode_midi_mappings(MidiMappings{}, "x"));
 		expect(other).not_().to_have_value();
-		expect(other.has_value() ? sch::LoadError::Kind::WRONG_TYPE : other.error().kind)
-		    .to_equal(sch::LoadError::Kind::WRONG_KIND);
-		const auto bare = decode_midi_follow(*parseJson(R"({"midiFollow": {}})"));
-		expect(bare.has_value() ? sch::LoadError::Kind::WRONG_TYPE : bare.error().kind)
-		    .to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+		expect(other.has_value() ? sch::LoadError::Kind::WrongType : other.error().kind)
+		    .to_equal(sch::LoadError::Kind::WrongKind);
+		const auto bare = decode_midi_follow(*parse_json(R"({"midiFollow": {}})"));
+		expect(bare.has_value() ? sch::LoadError::Kind::WrongType : bare.error().kind)
+		    .to_equal(sch::LoadError::Kind::NotADocument);
 	});
 
 	it("drops a stack entry that is no file name", _ {
@@ -98,15 +112,14 @@ describe midi_settings_codec("the MIDI settings as clean documents", ${
 	});
 
 	it("notes a document of another schema revision, and reads it", _ {
-		const auto back = decode_midi_mappings(*parseJson(
+		const auto back = decode_midi_mappings(*parse_json(
 		    R"({"deluge": {"kind": "midiMappings", "schema": 3, "firmware": "x"}, "midiMappings": {"bindings": []}})"));
 		expect(back).to_have_value();
 		expect(back.has_value() ? back->report.notes.size() : std::size_t{99}).to_equal(std::size_t{1});
 	});
 
 	it("keeps keys a newer firmware wrote, through a round trip", _ {
-		const auto back = decode_midi_device(*parseJson(R"({
-		    "deluge": {"kind": "midiDevice", "schema": 11, "firmware": "x"},
+		const auto back = decode_midi_device(*parse_json(R"({"deluge": )" + header("midiDevice", "x") + R"(,
 		    "midiDevice": {"device": {"kind": "din"}, "ciProfile": {"x": 1}}})"));
 		expect(back).to_have_value();
 		const Value again = encode_midi_device(back.has_value() ? back->value : MidiDeviceSettings{}, "x");

@@ -6,15 +6,21 @@
 ///
 /// The kit song's rows r1, r2 and r3, playing drums 1, 2 and 3, are on pad rows 0 to 2, each with notes.
 
+#include "board_layout.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "project/topology/topology.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
@@ -31,6 +37,7 @@
 #include "model/instrument/kit.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "project/lane_write_scope.h"
@@ -39,8 +46,6 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -52,11 +57,22 @@
 #include <initializer_list>
 #include <iterator>
 #include <optional>
+#include <stdio.h>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_params.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/ports.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
@@ -254,6 +270,32 @@ describe kit_row_gestures_group("scenes::bind ClipEdits' kit rows, the host's po
 		expect(hibernated(row)).to_be_true();
 		undo();
 		expect(static_cast<const void*>(kit().drumWithId(std::to_underlying(row)))).to_equal(static_cast<const void*>(drum));
+	});
+
+	it("a refresh with nothing changed keeps every track's version", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::Topology& topology = currentSong->project.topology;
+		std::vector<const project::Track*> before;
+		for (const project::Track& track : topology.tracks()) {
+			before.push_back(topology.track_version(track.id).get());
+		}
+		deluge::bridge::refresh_topology(*currentSong);
+		std::vector<const project::Track*> after;
+		for (const project::Track& track : topology.tracks()) {
+			after.push_back(topology.track_version(track.id).get());
+		}
+		expect(after).to_equal(before);
+	});
+
+	it("an undo of a kit-row step leaves the track at the version it restored", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		const project::Track* const held = currentSong->project.topology.track_version(kit_track()).get();
+		(void)add_gate_row();
+		expect(currentSong->project.topology.track_version(kit_track()).get()).not_().to_equal(held);
+		undo();
+		expect(currentSong->project.topology.track_version(kit_track()).get()).to_equal(held);
 	});
 
 	it("a removed row's drum goes once no step names it", _ {

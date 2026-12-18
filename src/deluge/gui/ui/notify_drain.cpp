@@ -1,10 +1,11 @@
 #include "gui/ui/notify_drain.h"
 
-#include "gui/l10n/l10n.h"
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/row_colours.h"
 #include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
@@ -12,16 +13,17 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "model/clip/audio_clip.h"
+#include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/load/song_actions.h"
 #include "util/c_string.h"
 #include "util/note_editor_open.h"
 #include "util/notify.h"
+import std.compat;
 void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	using namespace deluge::base::notify;
 	// A kit's MIDI input posts the row it selected; the selection, and the knobs and grid showing it, change before

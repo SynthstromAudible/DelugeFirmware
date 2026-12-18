@@ -1,19 +1,25 @@
 #include "model/edits/set_engine_setting.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/sound_state.h"
+#include "model/edits/edit.h"
+#include "plugin/plugin.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
 #include "effects/settings.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/words.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/main_values.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
-#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "serialization/value.h"
+import std;
 
 namespace deluge::edits {
 

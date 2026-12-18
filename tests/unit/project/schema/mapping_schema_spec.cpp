@@ -1,14 +1,22 @@
+#include "plugin/types/param.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "project/schema/mapping_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/report.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <array>
@@ -16,9 +24,11 @@
 #include <string>
 #include <vector>
 
+#include <cppspec.hpp>
+
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
 
@@ -29,7 +39,7 @@ struct Mappings {
 	bool operator==(const Mappings&) const = default;
 };
 inline constexpr std::array kMappingsFields{mapping_list<&Mappings::table>()};
-inline constexpr sch::RecordDesc kMappingsDesc = sch::closed_record("mappings", kMappingsFields);
+inline constexpr sch::RecordDesc kMappingsDesc = sch::closed_record<kMappingsFields>("mappings");
 inline constexpr sch::Schema<Mappings> kMappingsSchema{&kMappingsDesc};
 
 Mapping knob(ControlsAddress owner, uint32_t param, uint8_t cc, bool relative) {
@@ -52,7 +62,7 @@ describe mapping_schema("the mapping table's schema", ${
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 40}, .target = SectionLaunchTarget{2}});
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 4}, .target = TrackInputTarget{3}});
 		m.table.restore({.source = MidiCommand{.channel_or_zone = 5}, .target = LaneInputTarget{5}});
-		const auto back = sch::decode(kMappingsSchema, *parseJson(write_json(sch::encode(kMappingsSchema, m))));
+		const auto back = sch::decode(kMappingsSchema, *parse_json(write_json(sch::encode(kMappingsSchema, m))));
 		expect(back).to_have_value();
 		expect(back->value).to_equal(m);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
@@ -63,15 +73,15 @@ describe mapping_schema("the mapping table's schema", ${
 		    "usbDownstream", "name": "SQ-1", "vendorId": "0x1234", "productId": "0x0007"}},
 		    "target": {"kind": "clipMute", "clip": 4},
 		    "relative": false}]})";
-		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
+		const auto back = sch::decode(kMappingsSchema, *parse_json(json));
 		expect(back).to_have_value();
 		expect(back->value.table.entries()[0].source.device)
 		    .to_equal(std::optional<MidiDeviceRef>{MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1234, .product_id = 7}});
 		// Written back as the format writes every absent optional, a null; read again, still any port
 		const auto again = sch::encode(kMappingsSchema, back->value);
 		const auto* written = again.find("mappings")->items()[0].find("source")->find("device")->find("port");
-		expect(written != nullptr && written->isScalar() ? written->str() : std::string{}).to_equal(std::string{"null"});
-		const auto reread = sch::decode(kMappingsSchema, *parseJson(write_json(again)));
+		expect(written != nullptr && written->is_scalar() ? written->str() : std::string{}).to_equal(std::string{"null"});
+		const auto reread = sch::decode(kMappingsSchema, *parse_json(write_json(again)));
 		expect(reread).to_have_value();
 		expect(reread->value).to_equal(back->value);
 	});
@@ -80,12 +90,12 @@ describe mapping_schema("the mapping table's schema", ${
 		const char* json = R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"kind":
 		    "usbDownstream", "name": "SQ-1", "vendorId": "0x1234", "productId": "0x0007", "port": 2}}, "target": {"kind": "clipMute",
 		    "clip": 4}, "relative": false}]})";
-		const auto back = sch::decode(kMappingsSchema, *parseJson(json));
+		const auto back = sch::decode(kMappingsSchema, *parse_json(json));
 		expect(back).to_have_value();
 		expect(back->value.table.entries()[0].source.device)
 		    .to_equal(std::optional<MidiDeviceRef>{
 		        MidiUsbDownstream{.name = "SQ-1", .vendor_id = 0x1234, .product_id = 7, .port = 2}});
-		expect(write_json(sch::encode(kMappingsSchema, back->value))).to_equal(write_json(*parseJson(json)));
+		expect(write_json(sch::encode(kMappingsSchema, back->value))).to_equal(write_json(*parse_json(json)));
 	});
 
 	it("writes a device reference as its kind, then only that kind's fields", _ {
@@ -99,8 +109,8 @@ describe mapping_schema("the mapping table's schema", ${
 		const auto device = [&](std::size_t i) {
 			return write_json(*written.find("mappings")->items()[i].find("source")->find("device"));
 		};
-		expect(device(0)).to_equal(write_json(*parseJson(R"({"kind": "din"})")));
-		expect(device(1)).to_equal(write_json(*parseJson(R"({"kind": "usbUpstream", "port": 3})")));
+		expect(device(0)).to_equal(write_json(*parse_json(R"({"kind": "din"})")));
+		expect(device(1)).to_equal(write_json(*parse_json(R"({"kind": "usbUpstream", "port": 3})")));
 	});
 
 	it("keeps a downstream device with no port as any port, apart from port 1", _ {
@@ -110,7 +120,7 @@ describe mapping_schema("the mapping table's schema", ${
 			Mappings m;
 			m.table.restore({.source = MidiCommand{.channel_or_zone = 1, .note_or_cc = 36, .device = ref},
 			                 .target = ClipMuteTarget{1}});
-			return sch::decode(kMappingsSchema, *parseJson(write_json(sch::encode(kMappingsSchema, m))))
+			return sch::decode(kMappingsSchema, *parse_json(write_json(sch::encode(kMappingsSchema, m))))
 			    ->value.table.entries()[0].source.device;
 		};
 		expect(round(any)).to_equal(std::optional<MidiDeviceRef>{any});
@@ -123,13 +133,13 @@ describe mapping_schema("the mapping table's schema", ${
 			return std::string{R"({"mappings": [{"source": {"channelOrZone": 1, "noteOrCc": 2, "device": )"} + device
 			       + R"(}, "target": {"kind": "clipMute", "clip": 4}, "relative": false}]})";
 		};
-		const auto high = sch::decode(kMappingsSchema, *parseJson(source(R"({"kind": "usbUpstream", "port": 7})")));
+		const auto high = sch::decode(kMappingsSchema, *parse_json(source(R"({"kind": "usbUpstream", "port": 7})")));
 		expect(high).to_have_value();
 		expect(high->value.table.entries()[0].source.device)
 		    .to_equal(std::optional<MidiDeviceRef>{MidiUsbUpstream{.port = 3}});
 		expect(high->report.notes.size()).to_equal(std::size_t{1});
 		// A newer firmware's device kind: that mapping is dropped, never read as din or as any device; the rest loads
-		const auto unknown = sch::decode(kMappingsSchema, *parseJson(R"({"mappings": [
+		const auto unknown = sch::decode(kMappingsSchema, *parse_json(R"({"mappings": [
 		    {"source": {"channelOrZone": 1, "noteOrCc": 2, "device": {"kind": "bluetooth", "address": "a"}},
 		     "target": {"kind": "clipMute", "clip": 4}, "relative": false},
 		    {"source": {"channelOrZone": 1, "noteOrCc": 3, "device": {"kind": "din"}},
@@ -149,9 +159,9 @@ describe mapping_schema("the mapping table's schema", ${
 		                 .target = ClipMuteTarget{1}});
 		const auto written = sch::encode(kMappingsSchema, m);
 		const auto* device = written.find("mappings")->items()[0].find("source")->find("device");
-		expect(write_json(*device->find("vendorId"))).to_equal(write_json(*parseJson(R"("0x1c75")")));
-		expect(write_json(*device->find("productId"))).to_equal(write_json(*parseJson(R"("0x0288")")));
-		const auto upper = sch::decode(kMappingsSchema, *parseJson(R"({"mappings": [{"source": {"channelOrZone": 1,
+		expect(write_json(*device->find("vendorId"))).to_equal(write_json(*parse_json(R"("0x1c75")")));
+		expect(write_json(*device->find("productId"))).to_equal(write_json(*parse_json(R"("0x0288")")));
+		const auto upper = sch::decode(kMappingsSchema, *parse_json(R"({"mappings": [{"source": {"channelOrZone": 1,
 		    "noteOrCc": 36, "device": {"kind": "usbDownstream", "name": "SQ-1", "vendorId": "0x1C75", "productId": "0x0288",
 		    "port": null}}, "target": {"kind": "clipMute", "clip": 1}, "relative": false}]})"));
 		expect(upper.has_value() ? upper->value : Mappings{}).to_equal(m);
@@ -163,12 +173,12 @@ describe mapping_schema("the mapping table's schema", ${
 		m.table.restore(knob({ControlsAddress::Kind::DRUM, 8}, 40, 1, true));
 		const auto written = sch::encode(kMappingsSchema, m);
 		const auto& target = *written.find("mappings")->items()[0].find("target");
-		expect(write_json(target)).to_equal(write_json(*parseJson(
+		expect(write_json(target)).to_equal(write_json(*parse_json(
 		    R"({"kind": "param", "ownerKind": "drum", "ownerId": 8, "param": {"space": "engine", "id": 40}})")));
 	});
 
 	it("drops an unknown key of a target, which is an identity", _ {
-		const auto back = sch::decode(kMappingsSchema, *parseJson(R"({"mappings": [{"source": {"channelOrZone": 1,
+		const auto back = sch::decode(kMappingsSchema, *parse_json(R"({"mappings": [{"source": {"channelOrZone": 1,
 		    "noteOrCc": 2, "device": null}, "target": {"kind": "clipMute", "clip": 4, "colour": 1}, "relative": false}]})"));
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{
 		    {sch::LoadNote::Kind::UnknownKeyDropped, "mappings/0/target/colour"}});

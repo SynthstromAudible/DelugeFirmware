@@ -27,7 +27,7 @@
 #define LIBDELUGE_USB_AUDIO_H
 
 #include "abi.h"
-#include "types.h"
+#include "types.h" // IWYU pragma: keep — the ABI's bool and fixed-width types, under C as well as C++
 
 #ifdef __cplusplus
 extern "C" {

@@ -12,27 +12,39 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT base_value(0, *doc()) (undo does not restore the store scalar).
 
+#include "arp/params.h"
+#include "board_layout.hpp"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_writes.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/output_swaps.h"
-#include "gui/ui/shell_host/session_model.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
+#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
+#include "libdeluge/system.h"
+#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
@@ -41,6 +53,7 @@
 #include "model/consequence/consequence_tempo_change.h"
 #include "model/drum/drum.h"
 #include "model/edits/add_note.h"
+#include "model/edits/cable_model.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
@@ -64,9 +77,8 @@
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/resize_audio_clip.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/set_clip_colour.h"
-#include "model/edits/set_clip_launch_style.h"
-#include "model/edits/set_clip_section.h"
 #include "model/edits/set_euclidean_events.h"
 #include "model/edits/set_note_row_length.h"
 #include "model/edits/set_param_value.h"
@@ -84,6 +96,7 @@
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -91,6 +104,7 @@
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_stack.h"
@@ -99,9 +113,13 @@
 #include "model/project_bridge/row_target.h"
 #include "model/project_bridge/song_serialization.h"
 #include "model/sample/sample.h"
-#include "model/settings/runtime_feature_settings.h"
+#include "model/session/output_swaps.h"
+#include "model/session/session_model.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/topology_snapshot.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
@@ -115,12 +133,18 @@
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_node.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
@@ -128,21 +152,37 @@
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
+#include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
+#include "project/edit_guard.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/audio/audio_file.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
 #include "support/lane_stacks.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
@@ -150,11 +190,16 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <expected>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -164,15 +209,52 @@
 #include <utility>
 #include <vector>
 
+#include "board_layout.hpp"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "instruments/classic/params.h"
+#include "model/action/step_owner.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/render_instances.h"
 #include "model/topology/revert_probe.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "modulation/action/action_type.h"
 #include "playback/mode/arrangement.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/param_mapping.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/schema/extras.h"
+#include "serialization/value.h"
+#include "support/current_song.h"
 #include "support/lane_values.h"
+#include "synth/modulation/cable.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/ports.h"
+
+#include <variant>
+
+import deluge.music;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {
@@ -198,8 +280,8 @@ namespace {
 
 // A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
 void keepMainSaturationLane(Clip& clip) {
-	auto params = deluge::serialization::Value::makeMap();
-	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	auto params = deluge::serialization::Value::make_map();
+	params.set("saturation", deluge::serialization::Value::make_text("0x10000000"));
 	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
 }
 
@@ -434,7 +516,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	deluge::bridge::mark_topology_dirty(); // as the app's song change does: the next publish point publishes it
 	song->setCurrentClip(nullptr);
 	return song;
@@ -606,7 +688,7 @@ void forEachLaneStack(Song* song, Visit&& visit) {
 					const PatchCable& cable = cables->patchCables[c];
 					agree(cables->getAutoParamFromId(
 					          owner->addParamCollectionAndId(cables, manager.getPatchCableSetSummary(),
-					                                         PatchCableSet::getParamId(cable.destination, cable.from)),
+							                                 PatchCableSet::getParamId(cable.destination, cable.from)),
 					          false),
 					      LaneCategory::Cable);
 				}
@@ -1130,7 +1212,7 @@ void songAutomationOnRenderTarget(Song* song) {
 	const deluge::project::ParamAddress volume = deluge::project::ParamAddress::of(
 	    deluge::project::OwnerId::song(),
 	    {deluge::project::ParamSpace::ENGINE,
-	     deluge::bridge::paramIdOf(song->paramManager.getUnpatchedParamSet()->getParamKind(), 0)});
+		 deluge::bridge::paramIdOf(song->paramManager.getUnpatchedParamSet()->getParamKind(), 0)});
 	players::AddressIndex::instance().mark_stale();
 	const deluge::bridge::OwnerLane* onRender = nullptr;
 	uint32_t allocations = 0;
@@ -2683,7 +2765,7 @@ void transposeScreenTarget(Song* song) {
 		const int32_t anchor = clip->getDisplayAnchorYNote(y, song);
 		const int32_t to =
 		    (clip->inScaleMode ? key.step_in_key(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None)
-		                       : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
+			                   : key.step_chromatic(anchor, deluge::music::Direction::Up, deluge::music::Wrap::None))
 		    + (y - anchor);
 		if (NoteRow* dest = clip->getNoteRowForYNote(to); dest == nullptr || dest->notes.empty()) {
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -3921,7 +4003,7 @@ void mainNoteLocksTarget(Song* song) {
 				continue;
 			}
 			rows++;
-			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::makeScalar("0x0000000000000001"));
+			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::make_text("0x0000000000000001"));
 			row.forgetStaleMainKeys();
 			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
 			Note& first = row.notes[0];
@@ -7339,7 +7421,7 @@ void stagedSnapshotTarget(Song* song) {
 	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
-	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+		                                                   deluge::model::owner_of(*clip->output), &clip->paramManager)
 	        ->getPatchedAutoParamFromId(params::LOCAL_LPF_FREQ);
 	ParamCollection& collection = *lane->paramCollection;
 	{
@@ -7548,7 +7630,7 @@ void playerSwitchTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, song, deluge::model::owner_of(synth),
-		                                                   output->getActiveClip(), &manager)
+			                                               output->getActiveClip(), &manager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (const std::optional<deluge::project::ParamAddress> address = deluge::edits::addressFor(*lane)) {
 			const std::optional<int32_t> shown = deluge::gui::shell_host::host_ports().controls->param_value(*address);
@@ -7657,7 +7739,7 @@ void playerEventsTarget(Song* song) {
 				const std::optional<deluge::project::OwnerKey> owner =
 				    drum->id() ? std::optional{deluge::project::OwnerKey{
 				                     .owner = deluge::project::OwnerId::drum(*drum->id()), .clip_id = clip.id()}}
-				               : std::nullopt;
+					           : std::nullopt;
 				check(player.plays(row.paramManager) && player.sources().playing().owner == owner
 				          && drum->playedParams() == &row.paramManager,
 				      what);
@@ -8023,7 +8105,7 @@ void unplayedReactionsTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty()) {
 			break;
@@ -8192,7 +8274,7 @@ void regionOutsidePlayheadTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8261,7 +8343,7 @@ void overrideCarriesValueTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8347,7 +8429,7 @@ void newCableDepthPlaysTarget(Song* song) {
 		deluge::edits::Context ctx{*song, song->project};
 		deluge::edits::EditCable add =
 		    deluge::edits::EditCable::add(*deluge::edits::ownerAddressFor(*owner),
-		                                  {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+			                              {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
 		if (deluge::edits::apply(ctx, add) != Error::NONE) {
 			continue;
 		}
@@ -8355,7 +8437,7 @@ void newCableDepthPlaysTarget(Song* song) {
 		const int32_t at = cables.getPatchCableIndex(PatchSource::Random, cutoff);
 		ModelStackWithAutoParam* lane = cables.getAutoParamFromId(
 		    owner->addParamCollectionAndId(&cables, clip->paramManager.getPatchCableSetSummary(),
-		                                   PatchCableSet::getParamId(cutoff, PatchSource::Random)),
+			                               PatchCableSet::getParamId(cutoff, PatchSource::Random)),
 		    false);
 		const std::optional<deluge::project::ParamAddress> address =
 		    lane != nullptr && at != 255 ? deluge::edits::addressFor(*lane) : std::nullopt;
@@ -8623,7 +8705,7 @@ void undoAfterRecordedOverrideTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			break;
@@ -8880,7 +8962,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 	std::fprintf(io.out, "# target stutter-rate-detent-by-state\n");
 	namespace params = deluge::modulation::params;
 	Song* const currentBefore = currentSong;
-	currentSong = song;
+	deluge::test::make_current(song);
 	const bool song_quantized = song->live.master_channel.binding().effects().stutter.quantized;
 	int32_t states = 0;
 	int32_t owners = 0;
@@ -8896,7 +8978,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 		    type == OutputType::KIT ? params::Kind::UnpatchedGlobal : params::Kind::UnpatchedSound;
 		const deluge::project::ParamAddress rate =
 		    deluge::bridge::addressOf(deluge::project::OwnerId::instrument(*output->id()), kind,
-		                              params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
+			                          params::UNPATCHED_STUTTER_RATE, output->getActiveClip()->id());
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane = deluge::test::param_stack_exact(*song, rate, memory);
 		check(lane != nullptr, "stutter-rate-detent-by-state: the owner's stutter-rate lane resolves");
@@ -8938,7 +9020,7 @@ void stutterRateDetentByStateTarget(Song* song) {
 		}
 		deluge::model::storeEffects(effects, before);
 	}
-	currentSong = currentBefore;
+	deluge::test::make_current(currentBefore);
 	std::fprintf(io.out, "LEG-RAN stutter-rate-detent-by-state (%d owners, %d states)\n", owners, states);
 }
 
@@ -8968,9 +9050,9 @@ void stutterEndPostsBaseTarget(Song* song) {
 		stutter.playing.quantized = true;
 		stutter.valueBeforeStuttering = restored;
 		Song* const currentBefore = currentSong;
-		currentSong = song;
+		deluge::test::make_current(song);
 		deluge::model::endStutter(&clip->paramManager);
-		currentSong = currentBefore;
+		deluge::test::make_current(currentBefore);
 		std::fprintf(io.out, "LEG-RAN stutter-end-posts-base\n");
 		check(base_value(unpatched.baselineOf(kRate), *unpatched.docForParam(kRate)) == restored,
 		      "stutter-end-posts-base: the restored rate is the lane's base");
@@ -8999,7 +9081,7 @@ void deleteEmptiesLaneTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithAutoParam* lane =
 		    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, song, clip, 0, nullptr,
-		                                                       deluge::model::owner_of(*output), &clip->paramManager)
+			                                                   deluge::model::owner_of(*output), &clip->paramManager)
 		        ->getPatchedAutoParamFromId(kKey);
 		if (lane == nullptr || lane->autoParam == nullptr || !lane->laneView().empty() || length < 96) {
 			continue;
@@ -9344,7 +9426,7 @@ void playerShownTarget(Song* song) {
 		const int32_t shown = players::shownValue(*tempo);
 		check(song->track_player().plays(song->paramManager)
 		          ? shown == song->track_player().unpatched(deluge::modulation::params::UNPATCHED_TEMPO)
-		          : shown == deluge::players::shownValue(*tempo),
+				  : shown == deluge::players::shownValue(*tempo),
 		      "player-shown: the song's params show their track player, or their manager where none plays them");
 	}
 }
@@ -9772,7 +9854,7 @@ void basePublishedTarget(Song* song) {
 	alignas(ModelStackWithAutoParam) char m[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(m, song, clip, 0, nullptr,
-	                                                       deluge::model::owner_of(*clip->output), &clip->paramManager)
+		                                                   deluge::model::owner_of(*clip->output), &clip->paramManager)
 	        ->getUnpatchedAutoParamFromId(params::UNPATCHED_PORTAMENTO);
 	if (lane == nullptr || lane->autoParam == nullptr || lane->autoParam->isAutomated(*lane->doc())) {
 		std::fprintf(io.out, "# no-plain-portamento-for-base-published\n");
@@ -11275,7 +11357,7 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		}
 		const deluge::project::ParamAddress address = deluge::project::ParamAddress::of(
 		    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
-		                                             deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
+			                                         deluge::plugin::ParamId{static_cast<uint32_t>(cc)}});
 		std::fprintf(io.out, "# target learned-cc-creates-lane\n");
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -11303,7 +11385,7 @@ void learnedCcCreatesLaneTarget(Song* song) {
 		if (knobCc < kNumRealCCNumbers) {
 			const deluge::project::ParamAddress knob = deluge::project::ParamAddress::of(
 			    key->owner, deluge::project::ParamTarget{deluge::project::ParamSpace::MIDI_CC,
-			                                             deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
+				                                         deluge::plugin::ParamId{static_cast<uint32_t>(knobCc)}});
 			deluge::edits::Context ctx{*song, song->project};
 			deluge::edits::SetParamValue turn{knob, kSent, 0, 0, deluge::edits::SetParamValue::Resolve::LEARNED};
 			check(deluge::edits::apply(ctx, turn) == Error::NONE, "learned-cc-creates-lane: the learned knob applies");
@@ -11353,7 +11435,7 @@ void followReachesLaneByAddressTarget(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		static_cast<MelodicInstrument*>(clip->output)
 		    ->processParamFromInputMIDIChannel(CC_NUMBER_AFTERTOUCH, sent,
-		                                       setupModelStackWithTimelineCounter(memory, song, clip));
+			                                   setupModelStackWithTimelineCounter(memory, song, clip));
 		actionLogger.closeAction(actionLogger.getParameterChangeActionType());
 		const std::optional<deluge::bridge::LaneTarget> lane = deluge::bridge::lane_at(*song, address);
 		std::fprintf(io.out, "LEG-RAN follow-reaches-lane-by-address %s\n",

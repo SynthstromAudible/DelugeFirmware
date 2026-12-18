@@ -17,13 +17,12 @@
 
 #pragma once
 #include "definitions_cxx.hpp"
-#include "model/lane_change.h"
 #include "modulation/action/action_type.h" // ActionType (used as a default-argument value below)
-#include "modulation/params/param_node_vector.h"
-#include "project/interpolation.h"    // deluge::project::Interpolation (a region write's join)
-#include "project/lane_view.h"        // deluge::project::LaneView (the lane the render plays)
-#include "project/param_automation.h" // deluge::project::DocAutoParam (held by value)
-#include "project/param_edit.h"       // deluge::project::RegionWriteResult (projectRegionFromStore)
+#include "project/interpolation.h"         // deluge::project::Interpolation (a region write's join)
+#include "project/lane_view.h"             // deluge::project::LaneView (the lane the render plays)
+#include "project/param_automation.h"      // deluge::project::DocAutoParam (held by value)
+#include "project/param_edit.h"            // deluge::project::RegionWriteResult (projectRegionFromStore)
+#include "project/param_layers.h"
 import std.compat;
 
 // model/action/action.h and storage/storage_manager.h are deliberately NOT included here: ActionType comes

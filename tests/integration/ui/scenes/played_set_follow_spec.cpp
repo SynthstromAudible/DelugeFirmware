@@ -20,11 +20,12 @@
 /// write's command): a lane that gained nodes since the set was bound, with no rebind and no render follow since, is an
 /// automated lane, and keeps what it plays when another param is written.
 
+#include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/set_param_value.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -32,23 +33,22 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
-#include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include "support/current_song.h"
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -110,11 +110,11 @@ describe played_set_follow(
 	    it(
 	        "leaves a MIDI CC lane automated since the bind alone when another CC is written stopped", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        currentSong = f.song;
+		        deluge::test::make_current(f.song);
 		        const ParamAddress clip{.owner = OwnerId::clip(f.clip->id())};
 		        for (const uint8_t cc : {uint8_t{106}, uint8_t{119}}) {
 			        expect(deluge::edits::midi_ccs::ensure(*f.song, clip, cc, deluge::edits::midi_ccs::Record::No)
-			                   .has_value())
+					           .has_value())
 			            .to_equal(true);
 		        }
 		        MIDIParamCollection& ccs = *f.clip->paramManager.getMIDIParamCollection();
@@ -130,19 +130,19 @@ describe played_set_follow(
 		        expect(turn(*f.song, cc_at(*f.clip, 106), 1 << 27)).to_equal(true);
 		        expect(player.played(ccs, 119)).to_equal(std::optional<int32_t>{kNodeValue});
 		        player.unbind();
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
 	        });
 
 	    it(
 	        "leaves a sound's param automated since the bind alone when another param is written stopped", _ {
 		        spec::SongFixture f = spec::make_synth_song();
-		        currentSong = f.song;
+		        deluge::test::make_current(f.song);
 		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
 		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
 		        set_base(patched, params::LOCAL_LPF_FREQ);
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
-		                                  PgmChangeSend::NEVER);
+				                          PgmChangeSend::NEVER);
 		        synth.bindPlayer();
 		        expect(synth.player().plays(f.clip->paramManager)).to_equal(true);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kBase);
@@ -153,11 +153,65 @@ describe played_set_follow(
 		        // A stopped write to the resonance posts its value, taking the published bases first: the cutoff has
 		        // nodes, so it keeps its value
 		        deluge::players::postPlayed(patched, params::LOCAL_LPF_RESONANCE,
-		                                    deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
+				                            deluge::players::PlayerCommand::Kind::TEMPORARY, 1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_RESONANCE)).to_equal(1 << 27);
 		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNodeValue);
 		        synth.player().unbind();
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
+	        });
+
+	    it(
+	        "a set bound before its collection's first publish plays its published base", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        deluge::test::make_current(f.song);
+		        // A synth and clip made in the current song: no publish point has run since its collections were made
+		        SoundInstrument& synth = *spec::add_session_synth(f, "1");
+		        auto* clip = static_cast<InstrumentClip*>(f.song->live.clips.session_clips[0]); // the newest
+		        expect(clip->output).to_equal(static_cast<Output*>(&synth));
+		        PatchedParamSet& patched = *clip->paramManager.getPatchedParamSet();
+		        expect(patched.published()).to_be_null();
+		        // Making it active binds the synth's player, on the interaction tier
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, clip),
+				                          PgmChangeSend::NEVER);
+		        synth.bindPlayer();
+		        expect(patched.published()).not_().to_be_null();
+		        const int32_t bound = synth.player().patched(params::LOCAL_LPF_FREQ);
+		        const uint32_t reads = deluge::modulation::renderUnpublishedReads;
+		        {
+			        const deluge::memory::RenderBlock block;
+			        deluge::players::playBlock(*f.song);
+		        }
+		        expect(deluge::modulation::renderUnpublishedReads - reads).to_equal(0u);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(bound);
+		        synth.player().unbind();
+		        deluge::test::make_current(nullptr);
+	        });
+
+	    it(
+	        "a bind plays a published set's lanes moved with no mark reaching a walk", _ {
+		        spec::SongFixture f = spec::make_synth_song();
+		        deluge::test::make_current(f.song);
+		        auto& synth = *static_cast<SoundInstrument*>(f.instrument);
+		        PatchedParamSet& patched = *f.clip->paramManager.getPatchedParamSet();
+		        set_base(patched, params::LOCAL_LPF_FREQ);
+		        const deluge::modulation::LaneSnapshot* const before = patched.published();
+		        expect(before).not_().to_be_null();
+		        // A set held or hibernating while its lanes move: no walk visits it, nothing marked reaches a publish
+		        {
+			        deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load};
+			        const int32_t baseline = patched.baselineOf(params::LOCAL_LPF_FREQ);
+			        deluge::project::set_base(*patched.findDocParamForKey(params::LOCAL_LPF_FREQ), baseline, kNewBase);
+		        }
+		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		        (void)synth.setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
+				                          PgmChangeSend::NEVER);
+		        synth.bindPlayer();
+		        expect(patched.published()).not_().to_equal(before);
+		        expect(synth.player().patched(params::LOCAL_LPF_FREQ)).to_equal(kNewBase);
+		        synth.player().unbind();
+		        deluge::test::make_current(nullptr);
 	        });
     });
 

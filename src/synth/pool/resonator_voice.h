@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "synth/pool/bank_shapes.h"
 #include "synth/pool/filter_amp_stage.h"
 #include "synth/pool/resonator_stage.h"
 #include "synth/pool/shaper_stage.h"

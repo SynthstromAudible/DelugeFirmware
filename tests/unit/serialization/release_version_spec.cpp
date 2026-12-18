@@ -1,8 +1,9 @@
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 
-#include <cppspec.hpp>
-
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::serialization;
 
@@ -26,7 +27,7 @@ describe release_version("the release version this build was configured with", $
 
 	it("is the community firmware version", _ {
 		const FirmwareVersion current = current_firmware_version();
-		expect(static_cast<int>(current.type())).to_equal(static_cast<int>(FirmwareVersion::Type::COMMUNITY));
+		expect(static_cast<int>(current.type())).to_equal(static_cast<int>(FirmwareVersion::Type::Community));
 		expect(static_cast<int>(current.version().major)).to_equal(0);
 		expect(static_cast<int>(current.version().minor)).to_equal(0);
 		expect(static_cast<int>(current.version().patch)).to_equal(0);

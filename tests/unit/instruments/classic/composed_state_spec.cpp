@@ -1,21 +1,26 @@
 #include "instruments/classic/composed_state.h"
-#include "instruments/classic/dx7_init_voice.h"
 #include "instruments/classic/flat_layout.h"
+#include "instruments/classic/flat_sound_state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
 #include "support/golden_update.h"
 #include "support/record_reference.h"
 #include "support/sound_matrix.h"
 
-#include <cppspec.hpp>
 #include <cstddef>
-#include <format>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "synth/engines/engine_state.h"
+#include "synth/sources/source_state.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

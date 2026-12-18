@@ -1,6 +1,7 @@
 #pragma once
 #include "ui/gfx/grid/pad_grid.h"
-import std;
+#include "ui/gfx/grid/rgb.h"
+import std.compat;
 
 namespace deluge::ui::gfx::grid {
 // Pure frame→frame transitions. The caller owns timing; `out` must share `dims()` with the inputs

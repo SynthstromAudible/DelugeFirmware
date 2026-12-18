@@ -21,8 +21,12 @@
 #include "io/midi/learned_midi.h"
 #include "model/output.h"
 #include "processing/players/clip_player.h"
+#include "processing/players/player_block.h"
 #include "storage/flash_storage.h"
+
 #include <strings.h>
+
+import std.compat;
 
 namespace deluge::dsp {
 struct StereoSample;

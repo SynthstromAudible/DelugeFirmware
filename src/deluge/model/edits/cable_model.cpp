@@ -1,5 +1,8 @@
 #include "model/edits/cable_model.h"
 
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cable_records.h"
+#include "instruments/classic/mod_matrix.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
@@ -10,8 +13,11 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "synth/modulation/cable.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits::cables {
 

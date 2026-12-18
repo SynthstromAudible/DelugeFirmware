@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 SCOPE: dict[str, tuple[str, ...] | None] = {
-    "src/deluge/gui/ui/row_colours.cpp": None,
+    "src/deluge/model/clip/row_colours.cpp": None,
     "src/deluge/gui/ui/shell_host/audition_voices.cpp": None,
     "src/deluge/gui/ui/shell_host/scale_commands.cpp": None,
     "src/deluge/model/instrument/create_drum.cpp": None,

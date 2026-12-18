@@ -48,22 +48,25 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/save/document_saver.h"
-#include "gui/ui/save/song_saver.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "model/song/song.h"
 #include "storage/document_format.h"
+#include "storage/load/song_loader.h"
+#include "storage/save/document_saver.h"
+#include "storage/save/song_saver.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>

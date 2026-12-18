@@ -4,9 +4,11 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/players/playing_value.h"
+#include "serialization/value.h"
 #include "support/lane_stacks.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_fx.h"
 
@@ -25,12 +27,12 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -131,9 +133,9 @@ describe param_chain_targets("a param node a sound and a host chain share", ${
 		kit.song->setCurrentClip(kit.clip);
 		const MenuContext on_fx = spec::ctx_of(*kit.song, deluge::gui::menuViewOf(kit.clip), 0, false, false, false, true);
 		auto& owner = *static_cast<Kit*>(kit.instrument);
-		deluge::edits::changeEffect(*kit.song, &owner, "lpfMode", deluge::serialization::Value::makeScalar("Off"));
+		deluge::edits::changeEffect(*kit.song, &owner, "lpfMode", deluge::serialization::Value::make_text("Off"));
 		expect(menu::bindings::relevant(nodes::global_lpf_freq, on_fx)).to_be_false();
-		deluge::edits::changeEffect(*kit.song, &owner, "lpfMode", deluge::serialization::Value::makeScalar("24dB"));
+		deluge::edits::changeEffect(*kit.song, &owner, "lpfMode", deluge::serialization::Value::make_text("24dB"));
 		expect(menu::bindings::relevant(nodes::global_lpf_freq, on_fx)).to_be_true();
 	});
 });

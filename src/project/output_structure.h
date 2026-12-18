@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "project/containers.h"
 #include "project/doc_output.h"
 #include "project/record_store.h"
 #include "project/shared.h"

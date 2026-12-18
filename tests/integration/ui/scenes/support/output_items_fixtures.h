@@ -5,6 +5,7 @@
 ///        audio clip recording from a specific track in a song of four outputs, a MIDI clip, and the walks and cases
 ///        both the spec and the menu oracle freezer run.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/menu/context.h"
@@ -12,20 +13,17 @@
 #include "ui/scenes/registry.h"
 
 // `NonAudioInstrument` is named by the output headers without being included.
-#include "model/instrument/non_audio_instrument.h"
 
-#include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
 #include "storage/storage_manager.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 
 namespace deluge::ui::scenes::spec::outputitems {
@@ -56,14 +54,14 @@ struct ClipRig {
 	ClipRig& operator=(const ClipRig&) = delete;
 
 	~ClipRig() {
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
 	ClipRig() {
 		const deluge::project::LaneWriteScope seed1{
 		    deluge::project::LaneWrite::Fresh}; // the spec's seed: nothing holds its records yet
-		currentSong = song.song;
+		deluge::test::make_current(song.song);
 		song.output->setInputChannel(AudioInputChannel::SPECIFIC_OUTPUT);
 		synth_a = add_synth("A");
 		midi = add_midi();
@@ -112,9 +110,9 @@ struct MidiRig {
 
 	MidiRig(const MidiRig&) = delete;
 	MidiRig& operator=(const MidiRig&) = delete;
-	MidiRig() { currentSong = song.song; }
+	MidiRig() { deluge::test::make_current(song.song); }
 	~MidiRig() {
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 

@@ -16,23 +16,19 @@
  */
 
 #pragma once
-
-#include "const_functions.h"
+#include "base/string_format.h"
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/triangle.h"
-#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "project/track_kind.h"
-#include "util/audio_format_helpers.h" // byte/format helpers (charsToIntegerConstant, swapEndianness*, …) re-exported
-#include "util/c_string.h"
-#include "util/cfunctions.h" // IWYU pragma: export - minimal set of functions which need c linkage
-#include "util/db_shift.h"
-#include "util/etl_string.h"
-#include "util/lookuptables/lookuptables.h"
-#include "util/name_compare.h" // IWYU pragma: export - strcmpspecial and friends used to live here
+#include "util/cfunctions.h" // IWYU pragma: export — the helpers with C linkage, which the legacy tree reaches here
+#include "util/name_compare.h" // IWYU pragma: export — strcmpspecial and the other name comparisons, which the legacy tree reaches here
 #include "util/synth_noise.h"
-import std.compat;
 
+#include <etl/string.h>
+
+import std.compat;
 import deluge.music;
 
 class UI;

@@ -1,5 +1,7 @@
 #pragma once
+#include "base/notify/dirty_set.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 

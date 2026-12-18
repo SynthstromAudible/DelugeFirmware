@@ -1,11 +1,17 @@
 #include "support/frames.h"
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
-#include "unit/ui/gfx/support/golden.h"
+
+#include "support/printers/geometry_printer.h"
+#include <cstdint>
 
 #include "cppspec.hpp"
-#include "support/printers/geometry_printer.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

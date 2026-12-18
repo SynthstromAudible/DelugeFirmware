@@ -17,6 +17,7 @@
 
 #include "storage/multi_range/multisample_range.h"
 #include "model/sample/sample.h"
+#include "storage/audio/audio_file_holder.h"
 
 MultisampleRange::MultisampleRange() = default;
 

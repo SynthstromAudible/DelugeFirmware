@@ -17,17 +17,19 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
-#include "synth/sources/input/input_source.h"
+#include "synth/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/sources/sample/sample_source.h"
+#include "synth/sources/source.h"
 #include "synth/sources/source_table.h"
-#include "synth/sources/supersaw/supersaw_source.h"
-#include "synth/sources/va/virtual_analog_source.h"
-#include "synth/sources/wavetable/wavetable_source.h"
+#include "synth/sources/supersaw/supersaw_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
+#include "synth/sources/va/virtual_analog_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
+#include "synth/sources/wavetable/wavetable_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
-import std;
+import std.compat;
 
 namespace deluge::synth {
 

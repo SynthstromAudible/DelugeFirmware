@@ -1,13 +1,15 @@
 #include "support/frames.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/instance_row.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
 
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::widgets::grid;
 namespace uitest = deluge::ui::test;

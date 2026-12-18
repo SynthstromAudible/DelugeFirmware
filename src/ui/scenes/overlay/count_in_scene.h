@@ -98,7 +98,9 @@
 ///          `Action` in `ui/shell/scene.h`. `handle()` is unreachable (`input_transparent()` is true).
 
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

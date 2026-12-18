@@ -3,6 +3,7 @@
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/style.h"
+import std;
 
 namespace deluge::ui::shell {
 

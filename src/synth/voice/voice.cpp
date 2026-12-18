@@ -19,22 +19,43 @@
 #include "dsp/core/divide.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/curves/exp_curve.h"
 #include "dsp/fixed/curves/param_curve.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4
+#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/sample_format.h"
 #include "dsp/fixed/shaping/wavefolder.h"
 #include "dsp/fixed/vca/pan.h"
+#include "effects/saturation.h"
+#include "modulation/params/param.h"
+#include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
+#include "synth/engines/engine_table.h"
 #include "synth/engines/pitch.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_fixed.h"
+#include "synth/matrix/matrix_block.h"
 #include "synth/matrix/param_format.h"
+#include "synth/matrix/program.h"
+#include "synth/modulation/envelope.h"
+#include "synth/modulation/envelope_state.h"
+#include "synth/modulation/lfo_state.h"
+#include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
+#include "synth/sources/dx7/dx_voice_port.h"
+#include "synth/sources/sample/sample_playback_port.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/types/midi_characteristic.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/sample_repeat_mode.h"
 #include "synth/types/synth_mode.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/voice_clock.h"
+#include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h"
 
 import std.compat;
@@ -298,7 +319,7 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 	// The parts' sources' releases: a sample's loop end, a DX7's key-up (none in FM)
 	engines_.for_mode(release.synth_mode)
 	    .release(unison_parts, release,
-	             static_cast<int32_t>(priority_rating(release.voice_priority, release.num_active_voices)));
+		         static_cast<int32_t>(priority_rating(release.voice_priority, release.num_active_voices)));
 }
 
 dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
@@ -345,7 +366,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	// in the volume's units, so twice the volume at the envelope's top. The source values are Q31 words
 	const Q<31> envelope =
 	    add_wrap(halve_floor(Q<31>::from_raw(params_.source_values[std::to_underlying(PatchSource::Envelope0)])),
-	             dsp::q<31>(0.5));
+		         dsp::q<31>(0.5));
 	const Q<30> product = mul(matrix::param_value<params::LOCAL_VOLUME>(params_.param_final_values), envelope);
 	// The quadrupled Q30 product's word is the voice's amplitude
 	auto overall_osc_amplitude = dsp::reinterpret_bits<Q<31>>(scale_shl_wrap<2>(clamp_bits<30>(product)));
@@ -510,10 +531,10 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 			        .render(
 			            num_samples,
 			            matrix::param_value_at<params::LOCAL_ENV_0_ATTACK, kNumEnvelopes>(params_.param_final_values,
-			                                                                              e),
+						                                                                  e),
 			            matrix::param_value_at<params::LOCAL_ENV_0_DECAY, kNumEnvelopes>(params_.param_final_values, e),
 			            matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, kNumEnvelopes>(params_.param_final_values,
-			                                                                               e),
+						                                                                   e),
 			            release, config.envelopes[e],
 			            Q<31>::from_raw(params_.source_values[std::to_underlying(follow)]))
 			        .raw();
@@ -540,9 +561,9 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		params_.source_values[std::to_underlying(PatchSource::LfoLocal1)] =
 		    lfo2_
 		        .render(num_samples, config.lfos[kLfo2],
-		                get_local_lfo_phase_increment(config.lfos[kLfo2], params::LOCAL_LFO_LOCAL_FREQ_1,
-		                                              cfg.lfo2_synced_phase_increment),
-		                *noise_)
+				        get_local_lfo_phase_increment(config.lfos[kLfo2], params::LOCAL_LFO_LOCAL_FREQ_1,
+				                                      cfg.lfo2_synced_phase_increment),
+				        *noise_)
 		        .raw();
 		const auto any_change =
 		    static_cast<uint32_t>(old != params_.source_values[std::to_underlying(PatchSource::LfoLocal1)]);
@@ -556,9 +577,9 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 		params_.source_values[std::to_underlying(PatchSource::LfoLocal2)] =
 		    lfo4_
 		        .render(num_samples, config.lfos[kLfo4],
-		                get_local_lfo_phase_increment(config.lfos[kLfo4], params::LOCAL_LFO_LOCAL_FREQ_2,
-		                                              cfg.lfo4_synced_phase_increment),
-		                *noise_)
+				        get_local_lfo_phase_increment(config.lfos[kLfo4], params::LOCAL_LFO_LOCAL_FREQ_2,
+				                                      cfg.lfo4_synced_phase_increment),
+				        *noise_)
 		        .raw();
 		const auto any_change =
 		    static_cast<uint32_t>(old != params_.source_values[std::to_underlying(PatchSource::LfoLocal2)]);
@@ -926,7 +947,7 @@ FmControls Voice::fm_controls(Q<31> overall_osc_amplitude, Q<28> filter_gain, Q<
 		    matrix::param_value_at<params::LOCAL_MODULATOR_0_VOLUME, kNumModulators>(params_.param_final_values, m);
 		controls.modulator_pitch_adjust[m] =
 		    matrix::param_value_at<params::LOCAL_MODULATOR_0_PITCH_ADJUST, kNumModulators>(params_.param_final_values,
-		                                                                                   m);
+			                                                                               m);
 		controls.modulator_feedback[m] =
 		    matrix::param_value_at<params::LOCAL_MODULATOR_0_FEEDBACK, kNumModulators>(params_.param_final_values, m);
 	}

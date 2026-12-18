@@ -1,15 +1,18 @@
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
+
+#include <string_view>
 
 #include <cppspec.hpp>
 
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 
 namespace {
 bool survives(std::string_view text) {
-	auto parsed = parseJson(text);
-	auto again = parseJson(deluge::serialization::write_json(*parsed));
+	auto parsed = parse_json(text);
+	auto again = parse_json(deluge::serialization::write_json(*parsed));
 	return parsed && again && *again == *parsed;
 }
 } // namespace
@@ -24,17 +27,26 @@ describe write_json("writing a document tree as JSON", ${
 	});
 
 	it("escapes text JSON cannot hold raw", _ {
-		auto map = Value::makeMap();
-		map.set("name", Value::makeScalar("a \"quoted\" back\\slash\tand tab"));
-		auto back = parseJson(deluge::serialization::write_json(map));
+		auto map = Value::make_map();
+		map.set("name", Value::make_text("a \"quoted\" back\\slash\tand tab"));
+		auto back = parse_json(deluge::serialization::write_json(map));
 		expect(back->find("name")->str()).to_equal(std::string("a \"quoted\" back\\slash\tand tab"));
 	});
 
 	it("writes one entry per line, tab-indented", _ {
-		auto map = Value::makeMap();
-		map.set("a", Value::makeNumber(1));
-		map.set("b", Value::makeScalar("x"));
+		auto map = Value::make_map();
+		map.set("a", Value::make_integer(1));
+		map.set("b", Value::make_text("x"));
 		expect(deluge::serialization::write_json(map)).to_equal(std::string("{\n\t\"a\": 1,\n\t\"b\": \"x\"\n}\n"));
+	});
+	it("writes a number as written, a real at its width, and the literals bare", _ {
+		auto map = Value::make_map();
+		map.set("a", Value::make_number_text("1.50"));
+		map.set("b", Value::make_real(0.1F));
+		map.set("c", Value::make_bool(false));
+		map.set("d", Value::make_null());
+		expect(deluge::serialization::write_json(map))
+		    .to_equal(std::string("{\n\t\"a\": 1.50,\n\t\"b\": 0.1,\n\t\"c\": false,\n\t\"d\": null\n}\n"));
 	});
 });
 

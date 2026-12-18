@@ -19,14 +19,17 @@
 /// @brief `ContextMenuItem`'s three members. See `context_menu_items.h`.
 
 #include "ui/scenes/menu/nodes/context_menu_items.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h" // on_focus opens this
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/profile.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

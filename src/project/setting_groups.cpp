@@ -1,25 +1,40 @@
-#include "project/setting_group.h"
-
-#include "project/arp_record.h"
-#include "project/audio_input.h"
-#include "project/device_settings.h"
-
 #include "base/int_limits.h"
 #include "plugin/types/arp.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/interpolation_mode.h"
 #include "plugin/types/rate_tables.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
+#include "project/arp_record.h"
+#include "project/audio_input.h"
+#include "project/clip_address.h"
+#include "project/clip_values.h"
+#include "project/cv_mode.h"
+#include "project/device_settings.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
 #include "project/fraction.h"
+#include "project/instrument_slot.h"
 #include "project/midi_command.h"
+#include "project/note_address.h"
+#include "project/reverb_settings.h"
 #include "project/schema/arp_schema.h"
 #include "project/schema/clip_schema.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "project/setting_group.h"
 #include "project/song.h"
+#include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-import std;
-#include <climits>
+import std.compat;
+import deluge.music;
 
 namespace deluge::project {
 
@@ -84,7 +99,7 @@ constexpr std::array kOnDirectedClip{plugin::instrument_is(kDirectedClips)};
 constexpr plugin::SettingDescriptorExtras kOnDirectedClipExtras{.applies_when = kOnDirectedClip};
 
 Value number(int64_t n) {
-	return Value::makeNumber(n);
+	return Value::make_integer(n);
 }
 std::optional<int32_t> integer_of(const Value& value) {
 	return serialization::int_of(&value);
@@ -149,36 +164,36 @@ std::span<const SettingInfo> song_table() {
 	static const std::vector<SettingInfo> rows = [] {
 		std::vector<SettingInfo> out{
 		    integer("reverb/roomSize", 0, base::kMaxOf<int32_t>, q31_of(30.0f / 50), kFiftyths, SettingUnits::None,
-		            &kFloatFractionExtras),
+			        &kFloatFractionExtras),
 		    integer("reverb/dampening", 0, base::kMaxOf<int32_t>, q31_of(36.0f / 50), kFiftyths, SettingUnits::None,
-		            &kFloatFractionExtras),
+			        &kFloatFractionExtras),
 		    integer("reverb/width", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
-		            &kFloatFractionExtras),
+			        &kFloatFractionExtras),
 		    integer("reverb/hpf", 0, base::kMaxOf<int32_t>, 0, kFiftyths, SettingUnits::None, &kReverbFilterExtras),
 		    integer("reverb/lpf", 0, base::kMaxOf<int32_t>, base::kMaxOf<int32_t>, kFiftyths, SettingUnits::None,
-		            &kReverbFilterExtras),
+			        &kReverbFilterExtras),
 		    SettingInfo{.path = "reverb/pan",
-		                .kind = SettingKind::Integer,
-		                .min = base::kMinOf<int32_t>,
-		                .max = base::kMaxOf<int32_t>,
-		                .extras = &kPanExtras},
+			            .kind = SettingKind::Integer,
+			            .min = base::kMinOf<int32_t>,
+			            .max = base::kMaxOf<int32_t>,
+			            .extras = &kPanExtras},
 		    integer("reverb/model", 0, 2, 1),
 		    SettingInfo{.path = "reverb/compressor/attack",
-		                .kind = SettingKind::Integer,
-		                .min = 0,
-		                .max = base::kMaxOf<int32_t>,
-		                .extras = &kReverbSidechainAttackExtras},
+			            .kind = SettingKind::Integer,
+			            .min = 0,
+			            .max = base::kMaxOf<int32_t>,
+			            .extras = &kReverbSidechainAttackExtras},
 		    SettingInfo{.path = "reverb/compressor/release",
-		                .kind = SettingKind::Integer,
-		                .min = 0,
-		                .max = base::kMaxOf<int32_t>,
-		                .extras = &kReverbSidechainReleaseExtras},
+			            .kind = SettingKind::Integer,
+			            .min = 0,
+			            .max = base::kMaxOf<int32_t>,
+			            .extras = &kReverbSidechainReleaseExtras},
 		    // The volume (with -1 = automatic) truncates onto its menu; its menu keeps that mapping.
 		    integer("reverb/compressor/volume", base::kMinOf<int32_t>, base::kMaxOf<int32_t>),
 		    integer("reverb/compressor/shape", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, -601295438, {},
-		            SettingUnits::None, &kReverbSidechainShapeExtras),
+			        SettingUnits::None, &kReverbSidechainShapeExtras),
 		    integer("reverb/compressor/syncLevel", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel,
-		            &kReverbSidechainSyncExtras),
+			        &kReverbSidechainSyncExtras),
 		    integer("swingInterval", 0, plugin::kMaxSyncLevel, 0, {}, SettingUnits::SyncLevel),
 		    // A clip's durable id; -1 = none.
 		    integer("syncScalingClip", -1, base::kMaxOf<int32_t>, -1),
@@ -320,7 +335,7 @@ constexpr SettingInfo kTrackTable[] = {
     // A melodic track's ranges while it has no clip (its expression set carries them to its first clip).
     integer("bendRange", 0, kMaxBendRange, kTrackBendRangeDefault, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
     integer("bendRangeMPE", 0, kMaxBendRange, kTrackBendRangeMpeDefault, {}, SettingUnits::Semitones,
-            &kOnMelodicTrackExtras),
+	        &kOnMelodicTrackExtras),
     // Track Link: the track's controls edit its baselines, every clip following.
     boolean("trackLink"),
 };
@@ -400,7 +415,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		if (path == "trackLink") {
 			return number(o.track_link ? 1 : 0);
 		}
-		return path == "name" ? std::optional<Value>{Value::makeScalar(o.identity->name)} : std::nullopt;
+		return path == "name" ? std::optional<Value>{Value::make_text(o.identity->name)} : std::nullopt;
 	}
 	if (path == "channel") {
 		return number(o.device->channel);
@@ -409,7 +424,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 		return number(o.device->channel_suffix);
 	}
 	if (path == "deviceDefinitionFileName") {
-		return Value::makeScalar(o.device->device_definition_file_name);
+		return Value::make_text(o.device->device_definition_file_name);
 	}
 	if (path == "outputMpeY") {
 		return number(o.device->output_mpe_y);
@@ -428,7 +443,7 @@ std::optional<Value> read_output(const DocOutput& o, SettingGroupId group, std::
 	}
 	if (const std::optional<uint8_t> cc = cc_label_of(path)) {
 		const auto label = o.device->cc_labels.find(*cc);
-		return Value::makeScalar(label != o.device->cc_labels.end() ? label->second : std::string{});
+		return Value::make_text(label != o.device->cc_labels.end() ? label->second : std::string{});
 	}
 	return std::nullopt;
 }
@@ -513,17 +528,17 @@ constexpr plugin::SettingDescriptorExtras kNoteForDrumExtras{
 constexpr SettingInfo kSoundRoutingTable[] = {
     SettingInfo{.path = "sideChainSend", .min = 0, .max = SoundRouting::kFullSend, .extras = &kSendExtras},
     SettingInfo{.path = "midiOutput/channel",
-                .kind = plugin::SettingKind::Choice,
-                .choices = kMidiChannels,
-                .default_value = kNoMidiChannel,
-                .extras = &kMidiChannelExtras},
+	            .kind = plugin::SettingKind::Choice,
+	            .choices = kMidiChannels,
+	            .default_value = kNoMidiChannel,
+	            .extras = &kMidiChannelExtras},
     // An unset note (255, outside the row) reads as none: its menu shows kUnsetDrumNoteShownAs, and no menu value
     // stores it.
     SettingInfo{.path = "midiOutput/noteForDrum",
-                .min = 0,
-                .max = 127,
-                .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
-                .extras = &kNoteForDrumExtras},
+	            .min = 0,
+	            .max = 127,
+	            .user = {.user_min = 0, .user_max = 127, .stored_min = 0, .stored_max = 127},
+	            .extras = &kNoteForDrumExtras},
 };
 static_assert(plugin::conditions_are_valid(kSoundRoutingTable));
 static_assert(plugin::mappings_are_valid(kSoundRoutingTable));
@@ -568,7 +583,7 @@ std::optional<Value> read_routing(const SoundRouting& routing, std::string_view 
 		return number(routing.side_chain_send);
 	}
 	if (path == "midiOutput/channel") {
-		return Value::makeScalar(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
+		return Value::make_text(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
 	}
 	if (path == "midiOutput/noteForDrum") {
 		return number(routing.midi_note.value_or(SoundRouting::kNone));
@@ -641,10 +656,10 @@ static_assert(plugin::mappings_are_valid(kAudioInputTable));
 
 std::optional<Value> read_audio_input(const DocOutput& o, std::string_view path) {
 	if (path == "mode") {
-		return Value::makeScalar(std::string{kAudioModeWords[o.audio->audio_mode]});
+		return Value::make_text(std::string{kAudioModeWords[o.audio->audio_mode]});
 	}
 	if (path == "inputChannel") {
-		return Value::makeScalar(std::string{kInputChannelWords[o.audio->input_channel]});
+		return Value::make_text(std::string{kInputChannelWords[o.audio->input_channel]});
 	}
 	return number(o.audio->recording_from_output_id ? int64_t{*o.audio->recording_from_output_id} : -1);
 }
@@ -669,9 +684,9 @@ void write_audio_input(DocOutput& o, std::string_view path, const Value& value) 
 constexpr SettingInfo kClipTable[] = {
     text("name"),
     SettingInfo{.path = "sequenceDirection",
-                .kind = SettingKind::Choice,
-                .choices = kClipDirectionChoices,
-                .extras = &kOnDirectedClipExtras},
+	            .kind = SettingKind::Choice,
+	            .choices = kClipDirectionChoices,
+	            .extras = &kOnDirectedClipExtras},
 };
 static_assert(plugin::conditions_are_valid(kClipTable));
 static_assert(plugin::mappings_are_valid(kClipTable));
@@ -682,7 +697,7 @@ constexpr SettingInfo kClipValuesTable[] = {
     integer("midiPGM", 0, kNoMidiProgram, kNoMidiProgram, {}, SettingUnits::None, &kOnMidiExtras),
     integer("bendRange", 0, kMaxBendRange, kDefaultBendRange, {}, SettingUnits::Semitones, &kOnMelodicTrackExtras),
     integer("bendRangeMPE", 0, kMaxBendRange, kDefaultBendRangeMpe, {}, SettingUnits::Semitones,
-            &kOnMelodicTrackExtras),
+	        &kOnMelodicTrackExtras),
 };
 static_assert(plugin::conditions_are_valid(kClipValuesTable));
 static_assert(plugin::mappings_are_valid(kClipValuesTable));
@@ -703,21 +718,21 @@ constexpr SettingInfo kAudioClipTable[] = {
     integer("startSamplePos", 0, base::kMaxOf<int32_t>),
     integer("endSamplePos", 0, base::kMaxOf<int32_t>),
     SettingInfo{.path = "transpose",
-                .kind = SettingKind::Integer,
-                .min = -96,
-                .max = 96,
-                .units = SettingUnits::Cents,
-                .extras = &kTransposeExtras},
+	            .kind = SettingKind::Integer,
+	            .min = -96,
+	            .max = 96,
+	            .units = SettingUnits::Cents,
+	            .extras = &kTransposeExtras},
     integer("cents", -50, 50, 0, {}, SettingUnits::Cents),
     SettingInfo{.path = "linearInterpolation", .kind = SettingKind::Bool, .extras = &kInterpolationExtras},
     boolean("pitchSpeedIndependent", 1),
     boolean("reversed"),
     integer("attack", base::kMinOf<int32_t>, base::kMaxOf<int32_t>, base::kMinOf<int32_t>, {}, SettingUnits::None,
-            &kStandardExtras),
+	        &kStandardExtras),
     SettingInfo{.path = "priority",
-                .kind = SettingKind::Choice,
-                .choices = plugin::kVoicePriorityWords,
-                .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
+	            .kind = SettingKind::Choice,
+	            .choices = plugin::kVoicePriorityWords,
+	            .default_value = std::to_underlying(plugin::VoicePriority::Medium)},
     boolean("overdubsShouldCloneAudioTrack", 1),
 };
 static_assert(plugin::conditions_are_valid(kAudioClipTable));
@@ -811,7 +826,7 @@ auto* arp_record_of(SongT& song, const SettingAddress& address) {
 }
 
 Value word(std::span<const std::string_view> words, size_t index) {
-	return Value::makeScalar(std::string{index < words.size() ? words[index] : words.front()});
+	return Value::make_text(std::string{index < words.size() ? words[index] : words.front()});
 }
 
 /// The arp record's key for the setting at @p path: the path's last part, for an arp path; empty for any other.
@@ -965,7 +980,7 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 	case SettingGroupId::LANE: {
 		const auto* lane = std::get_if<LaneAddress>(&address.owner);
 		const DocDrum* drum = lane != nullptr ? song.drum_structure.find(lane->drum_id) : nullptr;
-		return drum != nullptr ? std::optional<Value>{Value::makeScalar(drum->name)} : std::nullopt;
+		return drum != nullptr ? std::optional<Value>{Value::make_text(drum->name)} : std::nullopt;
 	}
 	case SettingGroupId::NOTE_ROW: {
 		const auto* row_address = std::get_if<NoteRowAddress>(&address.owner);
@@ -976,7 +991,7 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 		if (path == "bendRange") {
 			return number(row->bend_range.value_or(kDefaultBendRangeMpe));
 		}
-		return Value::makeScalar(std::string{to_string(row->sequence_direction)});
+		return Value::make_text(std::string{to_string(row->sequence_direction)});
 	}
 	case SettingGroupId::AUDIO_CLIP: {
 		const auto* clip = std::get_if<ClipAddress>(&address.owner);
@@ -994,9 +1009,9 @@ std::optional<Value> read_setting(const Song& song, const SettingAddress& addres
 			return number(resolve(record->values, path, plugin::find_setting(kClipValuesTable, path)->default_value));
 		}
 		if (path == "name") {
-			return Value::makeScalar(record->name);
+			return Value::make_text(record->name);
 		}
-		return Value::makeScalar(std::string{to_string(record->sequence_direction)});
+		return Value::make_text(std::string{to_string(record->sequence_direction)});
 	}
 	case SettingGroupId::CLIP_ARP:
 	case SettingGroupId::LANE_ARP: {

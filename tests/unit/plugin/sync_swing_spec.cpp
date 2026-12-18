@@ -1,4 +1,5 @@
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/sync.h"
 
 #include <cppspec.hpp>
 

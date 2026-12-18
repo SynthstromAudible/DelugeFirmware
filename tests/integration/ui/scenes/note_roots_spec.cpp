@@ -8,18 +8,26 @@
 
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/menu_view_of.h"
+#include "modulation/action/action_type.h"
 #include "project/device_settings.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "gui/ui/ui.h"
+#include "ui/widgets/grid/effects.h"
 #include "util/menu_entry.h"
 
 #include "definitions_cxx.hpp"
@@ -36,14 +44,16 @@
 
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -205,7 +215,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		ctx.root = MenuContext::Root::NoteRowEditor;
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 		RowPort port{ctx, std::nullopt};
 
 		bool from_note_row = true; // seeded true so the fallback's `false` is asserted, not assumed
@@ -255,7 +265,7 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 		spec::SongFixture fx = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*fx.song, deluge::gui::menuViewOf(fx.clip), 0, false, false, false, false);
 		expect(ctx.root).not_().to_equal(MenuContext::Root::NoteRowEditor);
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)}));
 
 		RowPort port{ctx, kRow};
 		port.edits.row_directions[RowAddress{kRow}] = SequenceDirection::PINGPONG;
@@ -385,7 +395,7 @@ describe note_roots_open_menu("openMenu's NoteMode", $ {
 			return;
 		}
 		row->setSequenceDirectionModeRaw(SequenceDirection::PINGPONG);
-		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(SequenceDirection::REVERSE)})); // must NOT be what gets read
+		deluge::edits::clipSettingFor(*fx.clip, "sequenceDirection", deluge::serialization::Value::make_text(std::string{deluge::project::to_string(SequenceDirection::REVERSE)})); // must NOT be what gets read
 
 		expect(entry::openMenu(fx.clip, 0, false, false, false, /*kitGlobalFx=*/false,
 		                            entry::MenuNode::ContextRoot, entry::NoteMode::NoteRowEditor))

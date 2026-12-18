@@ -1,6 +1,12 @@
 #include "ui/views/grid/automation.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/param_shortcut_overview.h"
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

@@ -1,4 +1,6 @@
 #include "ui/widgets/grid/vertical_transition.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 

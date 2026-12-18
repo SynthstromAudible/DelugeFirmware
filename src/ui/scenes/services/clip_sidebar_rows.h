@@ -3,9 +3,13 @@
 /// @brief An instrument clip's sidebar as a clip view draws it (`InstrumentClipView::renderSidebar`), from what the
 ///        clip port says of the clip and what the note-edit session holds.
 
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/views/grid/clip_sidebar.h"
+#include "ui/widgets/grid/sidebar.h"
 
 import std.compat;
 

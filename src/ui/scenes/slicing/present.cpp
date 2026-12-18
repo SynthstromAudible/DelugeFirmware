@@ -4,9 +4,18 @@
 
 #include "base/divide.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/grid/slicer.h"
+#include "ui/views/oled/slicer_count.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
 import std.compat;

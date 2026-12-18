@@ -1,6 +1,11 @@
 #include "ui/shell/notices.h"
+#include "base/notify/notice_queue.h"
+#include "ui/gfx/oled/font.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/widgets/core/text_wrap.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/popup.h"
 
 import std.compat;
 

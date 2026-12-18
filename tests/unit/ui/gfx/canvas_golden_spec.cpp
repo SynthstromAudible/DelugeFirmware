@@ -1,15 +1,19 @@
 #include "hid/display/oled_canvas/canvas.h"
-#include "support/golden.h"
 #include "support/pbm.h"
 #include "ui/gfx/oled/canvas.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/printers/geometry_printer.h"
-#include "support/spec_main.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 
 #include <cstdint>
 #include <span>
+#include <string>
+
+#include "cppspec.hpp"
+#include "support/golden.h"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
 
 using deluge::hid::display::Icon;
 using deluge::hid::display::oled_canvas::Canvas;

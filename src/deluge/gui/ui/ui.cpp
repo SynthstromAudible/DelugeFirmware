@@ -15,6 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "gui/ui/ui.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
@@ -22,15 +24,15 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
+#include "midi/device.h"
 #include "model/song/song.h"
-#include "util/misc.h"
-import std;
+import std.compat;
 
 using deluge::hid::display::OLED;
 
@@ -583,24 +585,24 @@ void enterUIMode(uint32_t uiMode) {
 #if ENABLE_MATRIX_DEBUG
 EnumStringMap<UIType, util::to_underlying(UIType::UI_TYPE_COUNT)> uiTypeMap = {
     {{{UIType::ARRANGER, "arranger"},
-      {UIType::AUDIO_CLIP, "audio_clip"},
-      {UIType::AUTOMATION, "automation"},
-      {UIType::CONTEXT_MENU, "context_menu"},
-      {UIType::INSTRUMENT_CLIP, "instrument_clip"},
-      {UIType::KEYBOARD_SCREEN, "keyboard_screen"},
-      {UIType::LOAD_INSTRUMENT_PRESET, "load_instrument_preset"},
-      {UIType::LOAD_MIDI_DEVICE_DEFINITION, "load_midi_device_definition"},
-      {UIType::LOAD_PATTERN, "load_pattern"},
-      {UIType::LOAD_SONG, "load_song"},
-      {UIType::PERFORMANCE, "performance"},
-      {UIType::RENAME, "rename"},
-      {UIType::SAVE_INSTRUMENT_PRESET, "save_instrument_preset"},
-      {UIType::SAVE_KIT_ROW, "save_kit_row"},
-      {UIType::SAVE_MIDI_DEVICE_DEFINITION, "save_midi_device_definition"},
-      {UIType::SAVE_PATTERN, "save_pattern"},
-      {UIType::SAVE_SONG, "save_song"},
-      {UIType::SESSION, "session"},
-      {UIType::SHELL_HOST, "shell_host"}}}};
+	  {UIType::AUDIO_CLIP, "audio_clip"},
+	  {UIType::AUTOMATION, "automation"},
+	  {UIType::CONTEXT_MENU, "context_menu"},
+	  {UIType::INSTRUMENT_CLIP, "instrument_clip"},
+	  {UIType::KEYBOARD_SCREEN, "keyboard_screen"},
+	  {UIType::LOAD_INSTRUMENT_PRESET, "load_instrument_preset"},
+	  {UIType::LOAD_MIDI_DEVICE_DEFINITION, "load_midi_device_definition"},
+	  {UIType::LOAD_PATTERN, "load_pattern"},
+	  {UIType::LOAD_SONG, "load_song"},
+	  {UIType::PERFORMANCE, "performance"},
+	  {UIType::RENAME, "rename"},
+	  {UIType::SAVE_INSTRUMENT_PRESET, "save_instrument_preset"},
+	  {UIType::SAVE_KIT_ROW, "save_kit_row"},
+	  {UIType::SAVE_MIDI_DEVICE_DEFINITION, "save_midi_device_definition"},
+	  {UIType::SAVE_PATTERN, "save_pattern"},
+	  {UIType::SAVE_SONG, "save_song"},
+	  {UIType::SESSION, "session"},
+	  {UIType::SHELL_HOST, "shell_host"}}}};
 
 const char* UI::getUIName() {
 	const UIType type = getUIType();

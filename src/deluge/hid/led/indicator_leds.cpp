@@ -16,8 +16,12 @@
  */
 
 #include "hid/led/indicator_leds.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui_timer_manager.h"
 #include "libdeluge/control_surface.h"
+#include "util/misc.h"
 import std.compat;
 
 namespace indicator_leds {

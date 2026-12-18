@@ -19,6 +19,7 @@
 // string damps and ends once quiet, and a held one never ends for a silent block.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/resonator_stage.h"
 
@@ -26,7 +27,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -34,8 +34,11 @@
 #include <tuple>
 #include <vector>
 
+#include "synth/pool/stage.h"
+
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 using deluge::dsp::f32;

@@ -16,9 +16,11 @@
  */
 
 #include "modulation/params/param_collection.h"
+#include "base/function_ref.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/lane_change.h"
 #include "model/lane_changes.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
@@ -30,15 +32,15 @@
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
-#include "playback/move_section.h"
-#include "plugin/types/param_mapping.h"
 #include "processing/players/binding.h"
-#include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
 #include "project/baselines.h"
 #include "project/param_edit.h"
-import std;
+#include "project/param_layers.h"
+#include "project/song.h"
+import std.compat;
 
 namespace {
 /// [render] or [interaction] The serial the next collection made is given.
@@ -54,26 +56,32 @@ ParamCollection::ParamCollection(int32_t newObjectSize, ParamCollectionSummary* 
 }
 
 ParamCollection::ParamCollection(const ParamCollection& other)
-    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)),
-      baselines_(other.baselines_), baselineOwner_(other.baselineOwner_), positioned_(other.positioned()),
-      lastPlayedPos_(other.lastPlayedPos_), lastPlayedLength_(other.lastPlayedLength_),
-      lastPlayedReversed_(other.lastPlayedReversed_) {
+    : objectSize(other.objectSize), serial_(g_nextSerial.fetch_add(1, std::memory_order_relaxed)), model_(other.model_),
+      baselineOwner_(other.baselineOwner_), positioned_(other.positioned()), lastPlayedPos_(other.lastPlayedPos_),
+      lastPlayedLength_(other.lastPlayedLength_), lastPlayedReversed_(other.lastPlayedReversed_) {
 	// A copy shows its lanes where its source was last played or positioned, as the source does
 	deluge::modulation::LanePublication::made(*this);
 }
 
 deluge::project::LaneView ParamCollection::playedLane(int32_t paramId) {
-	if (deluge::memory::onRenderTier() && hasWorkingCopies()) {
-		if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
-			// a lane being recorded plays what the render writes
-			return deluge::project::LaneView::of(*copy, baselineOf(paramId), paramRange());
+	if (deluge::memory::onRenderTier()) {
+		// The render plays the published lanes, framed by the published baselines; a lane being recorded plays what
+		// the render writes into its working copy, in the same frame, so a baseline turned mid-take moves it at its
+		// publish. A collection not yet published plays nothing (counted).
+		const deluge::modulation::LaneSnapshot* snapshot = published();
+		if (snapshot == nullptr) {
+			deluge::modulation::noteRenderUnpublishedRead();
 		}
+		const deluge::project::LaneFrame frame =
+		    snapshot != nullptr ? snapshot->frame(paramId) : deluge::project::LaneFrame{.range = paramRange()};
+		if (hasWorkingCopies()) {
+			if (const deluge::project::DocAutoParam* copy = deluge::modulation::workingCopy(*this, paramId)) {
+				return deluge::project::LaneView::of(*copy, frame.baseline, frame.range);
+			}
+		}
+		const deluge::modulation::PublishedLane* lane = snapshot != nullptr ? snapshot->find(paramId) : nullptr;
+		return (lane != nullptr) ? lane->view(frame) : deluge::project::LaneView{};
 	}
-	if (const deluge::modulation::LaneSnapshot* snapshot = deluge::modulation::snapshotToPlay(*this)) {
-		const deluge::modulation::PublishedLane* lane = snapshot->find(paramId);
-		return (lane != nullptr) ? lane->view(snapshot->frame(paramId)) : deluge::project::LaneView{};
-	}
-	deluge::modulation::noteRenderModelRead(); // in record mode, or a collection not yet published
 	const deluge::project::DocAutoParam* lane = findDocParamForKey(paramId);
 	return (lane != nullptr) ? deluge::project::LaneView::of(*lane, baselineOf(paramId), paramRange())
 	                         : deluge::project::LaneView{};
@@ -90,28 +98,38 @@ void ParamCollection::forEachLane(
 
 void ParamCollection::forEachBase(
     deluge::base::function_ref<void(int32_t key, int64_t clip_offset, int32_t baseline)> visit) {
-	forEachStoredLane(
-	    [&](int32_t key, const deluge::project::DocAutoParam& lane) { visit(key, lane.clip_offset, baselineOf(key)); });
+	forEachStoredLane([&](int32_t key, const deluge::project::DocAutoParam& lane) {
+		visit(key, lane.clip_offset, modelBaseline(key));
+	});
 }
 
 int32_t ParamCollection::baselineOf(int32_t key) {
-	if (baselines_ == nullptr) {
+	deluge::modulation::noteRenderUnpublishedRead(); // the render reads its baselines from the published snapshot
+	return modelBaseline(key);
+}
+
+int32_t ParamCollection::modelBaseline(int32_t key) const {
+	if (model_ == nullptr) {
 		return 0;
 	}
 	const deluge::modulation::params::Kind kind = getParamKind();
-	return deluge::project::baseline_of(*baselines_, baselineOwner_, deluge::bridge::spaceOf(kind),
+	return deluge::project::baseline_of(model_->baselines, baselineOwner_, deluge::bridge::spaceOf(kind),
 	                                    deluge::bridge::paramIdOf(kind, key));
 }
 
-void ParamCollection::rebaseTo(const deluge::project::Baselines* baselines, deluge::project::OwnerId owner) {
-	if (hasBaselineOwner(baselines, owner) || (baselines_ == nullptr && baselines == nullptr)) {
+const deluge::project::Baselines* ParamCollection::baselineTable() const {
+	return model_ != nullptr ? &model_->baselines : nullptr;
+}
+
+void ParamCollection::rebaseTo(const deluge::project::Song* model, deluge::project::OwnerId owner) {
+	if (hasBaselineOwner(model, owner) || (model_ == nullptr && model == nullptr)) {
 		return;
 	}
 	// Each lane's value stays: its offset from the old baseline becomes one from the new
 	std::vector<std::pair<int32_t, int32_t>> old;
 	forEachStoredLane(
 	    [&](int32_t key, const deluge::project::DocAutoParam&) { old.emplace_back(key, baselineOf(key)); });
-	setBaselineOwner(baselines, owner);
+	setBaselineOwner(model, owner);
 	// A lane's working copy is in the lane's frame, so it moves with it: the commit writes it back over the lane
 	std::optional<AudioExcludedSection> section;
 	if (hasWorkingCopies()) {

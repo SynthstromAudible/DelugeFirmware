@@ -1,11 +1,11 @@
 #pragma once
-#include "ui/gfx/oled/geometry.h"
 #include "ui/widgets/core/response.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;

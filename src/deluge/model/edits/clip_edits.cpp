@@ -17,18 +17,25 @@
 
 #include "model/edits/clip_edits.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/unlisted_clips.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
+#include "project/containers.h"
 #include "project/doc_clip.h"
 #include "project/song.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 namespace {

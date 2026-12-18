@@ -1,10 +1,11 @@
 
-#include <cppspec.hpp>
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 import deluge.music;
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 using namespace deluge::music::western;

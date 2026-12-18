@@ -17,25 +17,33 @@
 
 #include "model/clip/clip.h"
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "board_layout.hpp"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "io/debug/log.h"
+#include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
-#include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_selection.h"
+#include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/timeline_counter.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
@@ -45,12 +53,19 @@
 #include "playback/playhead_checks.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/clip_address.h"
 #include "project/edit_keep_alive.h"
+#include "project/launch_style.h"
 #include "project/main_keys.h"
+#include "project/mapping_table.h"
+#include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
+#include "util/functions.h"
 #include "util/notify.h"
-import std;
+#include "util/render_model_writes.h"
+import std.compat;
 
 using namespace deluge;
 
@@ -509,7 +524,7 @@ void Clip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t newPos, boo
 
 	currentlyPlayingReversed =
 	    (sequenceDirectionMode == SequenceDirection::REVERSE // Syncing pingponging with repeatCount is particularly
-	                                                         // important for when resuming after
+		                                                     // important for when resuming after
 	     || (sequenceDirectionMode == SequenceDirection::PINGPONG
 	         && (repeatCount & 1))); // recording a clone of this Clip from session to arranger.
 
@@ -829,7 +844,7 @@ void Clip::prepareForDestruction(ModelStackWithTimelineCounter* modelStack,
 	}
 
 	if (oldOutput) { // One case where there won't be an Output is if the song is being deleted because it wasn't able
-		             // to be completely loaded
+	                 // to be completely loaded
 
 		if (instrumentRemovalInstruction == InstrumentRemoval::DELETE_OR_HIBERNATE_IF_UNUSED) {
 			modelStack->song->deleteOrHibernateOutputIfNoClips(oldOutput);

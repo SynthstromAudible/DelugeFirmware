@@ -16,9 +16,11 @@
  */
 #include "model/action/clip_view_state.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+import std;
 
 std::optional<ClipViewState> ClipViewState::of(::Clip& clip) {
 	if (clip.type != ClipType::INSTRUMENT) {

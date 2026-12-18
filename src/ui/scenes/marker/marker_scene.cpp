@@ -2,11 +2,22 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/marker/pins.h"
 
 #include "instruments/classic/words.h"
 #include "project/sample_marker.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/peak_retry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 
@@ -33,6 +44,9 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/tree.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/grid/zoom_transition.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -172,7 +186,7 @@ std::optional<services::ViewKey> MarkerScene::view_key_of() const {
 	}
 	const std::optional<uint64_t> range =
 	    ctx_.ports.sound != nullptr ? ctx_.ports.sound->range_identity(where_.slot, where_.source, where_.range)
-	                                : std::nullopt;
+		                            : std::nullopt;
 	if (!range) {
 		return std::nullopt;
 	}
@@ -240,8 +254,8 @@ bool MarkerScene::on_enter(const SceneId& id) {
 	const services::SampleView remembered = view();
 	view_ = views::waveform::WaveformView::open(
 	    info->length_samples, remembered.zoom != 0 ? std::optional{views::waveform::Window{.scroll = remembered.scroll,
-	                                                                                       .zoom = remembered.zoom}}
-	                                               : std::nullopt);
+		                                                                                   .zoom = remembered.zoom}}
+		                                           : std::nullopt);
 	identity_ = info->identity;
 	retry_.restart();
 
@@ -1048,9 +1062,9 @@ void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
 	f.region(
 	    deluge::ui::gfx::grid::Rect{0, 0, main_cols, f.bounds().h}, [&](deluge::ui::widgets::grid::GridFrame& main) {
 		    if (const std::optional<services::WaveformFrame> wf =
-		            services::read_waveform(*waveforms(), where_, view_.window())) {
+			        services::read_waveform(*waveforms(), where_, view_.window())) {
 			    deluge::ui::views::grid::waveform(main, present_waveform(*wf, main_cols),
-			                                      deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
+				                                  deluge::ui::widgets::grid::kWaveformBarBrightnessMono, std::nullopt);
 			    if (retry_.after(wf->read, view_.window(), f.now_ms()) == services::PeakRetry::Next::ASK_AGAIN) {
 				    f.grid_gate().request_repaint_after(services::kPeakRetryPollMs, f.now_ms());
 			    }

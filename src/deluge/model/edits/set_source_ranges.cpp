@@ -1,12 +1,18 @@
 #include "model/edits/set_source_ranges.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/codec.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
-#include "model/song/song.h"
+#include "plugin/plugin.h"
 #include "processing/sound/sound.h"
+#include "project/instrument_slot.h"
+#include "serialization/value.h"
 
 import std;
 

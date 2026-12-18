@@ -2,6 +2,8 @@
 
 #include <string_view>
 
+#include "gui/l10n/strings.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 

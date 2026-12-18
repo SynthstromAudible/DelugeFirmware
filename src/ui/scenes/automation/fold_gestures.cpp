@@ -9,13 +9,20 @@
 /// step; its presses are the scene's, not `NoteEditSession`'s, and set no UI mode. Velocities are MIDI velocities
 /// (1..127); ticks are the clip's.
 
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/fold.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
-#include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
 
 import std.compat;
 

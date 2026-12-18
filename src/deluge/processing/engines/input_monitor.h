@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/types.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/mix/output_fold.h"
 
 import std.compat;

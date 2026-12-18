@@ -1,6 +1,8 @@
 #include "project/sound_routing_codec.h"
 
+#include "project/instrument_slot.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 import std.compat;
 
@@ -23,13 +25,13 @@ std::optional<uint8_t> byte_of(const Value& value) {
 } // namespace
 
 Value encode_routing(const SoundRouting& routing) {
-	Value entries = Value::makeMap();
+	Value entries = Value::make_map();
 	if (routing.side_chain_send != 0) {
-		entries.set("sideChainSend", Value::makeNumber(routing.side_chain_send));
+		entries.set("sideChainSend", Value::make_integer(routing.side_chain_send));
 	}
-	Value midi = Value::makeMap();
-	midi.set("channel", Value::makeNumber(routing.midi_channel.value_or(SoundRouting::kNone)));
-	midi.set("noteForDrum", Value::makeNumber(routing.midi_note.value_or(SoundRouting::kNone)));
+	Value midi = Value::make_map();
+	midi.set("channel", Value::make_integer(routing.midi_channel.value_or(SoundRouting::kNone)));
+	midi.set("noteForDrum", Value::make_integer(routing.midi_note.value_or(SoundRouting::kNone)));
 	entries.set("midiOutput", std::move(midi));
 	return entries;
 }
@@ -39,7 +41,7 @@ SoundRouting decode_routing(const Value& element, SoundRouting onto) {
 	if (const Value* send = element.find("sideChainSend")) {
 		routing.side_chain_send = int_of(*send);
 	}
-	if (const Value* midi = element.find("midiOutput"); midi != nullptr && midi->isMap()) {
+	if (const Value* midi = element.find("midiOutput"); midi != nullptr && midi->is_map()) {
 		for (const auto& [key, value] : midi->entries()) {
 			if (key == "channel") {
 				routing.midi_channel = byte_of(value);

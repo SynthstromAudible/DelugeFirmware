@@ -2,7 +2,8 @@
 // a run of the edit merged into one step comes back as one, and a lane changed behind the record refuses the undo,
 // left as it is.
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -16,6 +17,7 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/move_notes.h"
 #include "model/edits/multiply_clip.h"
 #include "model/edits/nudge_note.h"
@@ -31,34 +33,58 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
+#include "project/baselines.h"
+#include "project/iterance.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/iterance.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/param_node.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <initializer_list>
 #include <optional>
 #include <ostream>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -356,10 +382,10 @@ Error move_notes(spec::SongFixture& f, std::initializer_list<Move> moves) {
 		}
 		held.push_back(
 		    {.from = *address,
-		     .pos = move.pos,
-		     .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(move.to)},
-		     .length = std::nullopt,
-		     .expression = {}});
+			 .pos = move.pos,
+			 .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(move.to)},
+			 .length = std::nullopt,
+			 .expression = {}});
 	}
 	deluge::edits::Context ctx{*f.song, f.song->project};
 	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(held)};

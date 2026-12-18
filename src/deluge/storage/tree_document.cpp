@@ -17,10 +17,12 @@
 
 #include "storage/tree_document.h"
 
+#include "base/error.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/parse_json.h"
 #include "storage/parse_xml.h"
 #include "storage/storage_manager.h"
+#include "storage/value_tree_deserializer.h"
 
 import std.compat;
 
@@ -35,7 +37,7 @@ Error TreeDocument::open(std::span<const uint8_t> bytes, bool isJson, char const
 	song_firmware_version = FirmwareVersion::official({});
 
 	const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-	tree_ = isJson ? parseJson(text) : parseXml(text);
+	tree_ = isJson ? parse_json(text) : parse_xml(text);
 	if (!tree_) {
 		return Error::FILE_CORRUPTED;
 	}

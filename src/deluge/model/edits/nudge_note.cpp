@@ -1,18 +1,23 @@
 #include "model/edits/nudge_note.h"
 
+#include "base/error.h"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
+#include "project/lane_records.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 
@@ -50,17 +55,17 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 		std::vector<LaneEntry> recorded = record_lanes(
 		    ctx, std::span{&owner, 1},
 		    [&](const LaneOwnerSpan& span, const project::ParamAddress& address,
-		        project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+			    project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 			    if (lane.nodes().empty()) {
 				    return std::nullopt;
 			    }
 			    if (row_level && distanceTilNext != 0 && address.space == project::ParamSpace::EXPRESSION) {
 				    return nudgeMPE_ ? project::region_move_recorded(lane, intendedPos_, distanceTilNext, offset_,
-				                                                     span.length)
-				                     : std::nullopt;
+					                                                 span.length)
+					                 : std::nullopt;
 			    }
 			    return nudgeAutomation_ ? project::nudge_recorded(lane, intendedPos_, offset_, span.length)
-			                            : std::nullopt;
+				                        : std::nullopt;
 		    });
 		std::ranges::move(recorded, std::back_inserter(entries));
 	};

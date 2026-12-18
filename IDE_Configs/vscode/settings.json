@@ -33,7 +33,8 @@
     "cmake.configureEnvironment": {
         "DELUGE_FW_ROOT": "${workspaceRoot}"
     },
-    "cortex-debug.armToolchainPath": "${workspaceRoot}/toolchain/current/arm-none-eabi-gcc/bin",
+    "cortex-debug.gdbPath": "gdb-multiarch",
+    "cortex-debug.objdumpPath": "${workspaceRoot}/toolchain/current/atfe/bin/llvm-objdump",
     "advancedLocalFormatters.formatters": [
         {
             "command": {

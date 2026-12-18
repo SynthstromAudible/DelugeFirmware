@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 
 // Allocator-agnostic test interface (Phase 0 of the allocator rewrite — see
 // docs/dev/allocator_implementation_plan.md). The same conformance suite

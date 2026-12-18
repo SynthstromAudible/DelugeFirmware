@@ -32,6 +32,7 @@
 #include "ui/shell/shell.h"
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

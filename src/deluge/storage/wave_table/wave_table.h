@@ -21,8 +21,10 @@
 #include "dsp/fixed/wavetable/wave_table_data.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/band_samples.h"
 #include "util/containers.h"
+import std.compat;
 
 class Sample;
 class FileByteSource;

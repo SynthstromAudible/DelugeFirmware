@@ -17,9 +17,14 @@
 
 #include "effects/codec.h"
 
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/sync.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 namespace deluge::effects {
 
@@ -29,11 +34,11 @@ using serialization::Value;
 
 /// A number as a file holds it: a 32-bit signed integer.
 Value number(int64_t value) {
-	return Value::makeNumber(static_cast<int32_t>(value));
+	return Value::make_integer(static_cast<int32_t>(value));
 }
 
 Value text(std::string_view value) {
-	return Value::makeScalar(std::string(value));
+	return Value::make_text(std::string(value));
 }
 
 Value flag(bool on) {
@@ -67,7 +72,7 @@ void read_delay(const Value& delay, DelayState& state, const plugin::CodecContex
 	state.sync_type = plugin::SyncType::Even;
 	state.sync_level = plugin::SyncLevel::None;
 	state.type = DelayType::Digital;
-	if (!delay.isMap()) {
+	if (!delay.is_map()) {
 		return;
 	}
 	// A file from a firmware without the type saves only whether the delay is analog; the owner works out whether it
@@ -97,7 +102,7 @@ void read_delay(const Value& delay, DelayState& state, const plugin::CodecContex
 void read_sidechain(const Value& sidechain, SidechainState& state, const plugin::CodecContext& context) {
 	state.sync_type = plugin::SyncType::Even;
 	state.sync_level = plugin::SyncLevel::None;
-	if (!sidechain.isMap()) {
+	if (!sidechain.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : sidechain.entries()) {
@@ -117,34 +122,34 @@ void read_sidechain(const Value& sidechain, SidechainState& state, const plugin:
 }
 
 void read_compressor(const Value& compressor, CompressorState& state) {
-	if (!compressor.isMap()) {
+	if (!compressor.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : compressor.entries()) {
 		if (key == "attack") {
-			state.attack = int_or_zero(value);
+			state.attack = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "release") {
-			state.release = int_or_zero(value);
+			state.release = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "thresh") {
-			state.threshold = int_or_zero(value);
+			state.threshold = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "ratio") {
-			state.ratio = int_or_zero(value);
+			state.ratio = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "compHPF") {
-			state.sidechain_hpf = int_or_zero(value);
+			state.sidechain_hpf = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 		else if (key == "compBlend") {
-			state.blend = int_or_zero(value);
+			state.blend = dsp::Q<31>::from_raw(int_or_zero(value)); // a stored word
 		}
 	}
 }
 
 void read_stutter(const Value& stutter, StutterState& state) {
 	state = StutterState{};
-	if (!stutter.isMap()) {
+	if (!stutter.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : stutter.entries()) {
@@ -184,7 +189,7 @@ std::optional<Value> encode_entry(const EffectStates& states, std::string_view k
 		                                              : std::nullopt;
 	}
 	if (key == "delay") {
-		auto delay = Value::makeMap();
+		auto delay = Value::make_map();
 		delay.set("pingPong", flag(states.delay.ping_pong));
 		delay.set("type", text(to_string(states.delay.type)));
 		delay.set("syncLevel", number(sync_level_in_file(states.delay.sync_level, context)));
@@ -192,7 +197,7 @@ std::optional<Value> encode_entry(const EffectStates& states, std::string_view k
 		return delay;
 	}
 	if (key == "sidechain") {
-		auto sidechain = Value::makeMap();
+		auto sidechain = Value::make_map();
 		sidechain.set("attack", number(states.sidechain.attack));
 		sidechain.set("release", number(states.sidechain.release));
 		sidechain.set("syncLevel", number(sync_level_in_file(states.sidechain.sync_level, context)));
@@ -200,17 +205,18 @@ std::optional<Value> encode_entry(const EffectStates& states, std::string_view k
 		return sidechain;
 	}
 	if (key == "audioCompressor") {
-		auto compressor = Value::makeMap();
-		compressor.set("attack", number(states.compressor.attack));
-		compressor.set("release", number(states.compressor.release));
-		compressor.set("thresh", number(compressor_threshold.value_or(states.compressor.threshold)));
-		compressor.set("ratio", number(states.compressor.ratio));
-		compressor.set("compHPF", number(states.compressor.sidechain_hpf));
-		compressor.set("compBlend", number(states.compressor.blend));
+		auto compressor = Value::make_map();
+		compressor.set("attack", number(states.compressor.attack.raw()));   // a stored word
+		compressor.set("release", number(states.compressor.release.raw())); // a stored word
+		// a stored word
+		compressor.set("thresh", number(compressor_threshold.value_or(states.compressor.threshold.raw())));
+		compressor.set("ratio", number(states.compressor.ratio.raw()));           // a stored word
+		compressor.set("compHPF", number(states.compressor.sidechain_hpf.raw())); // a stored word
+		compressor.set("compBlend", number(states.compressor.blend.raw()));       // a stored word
 		return compressor;
 	}
 	if (key == "stutter") {
-		auto stutter = Value::makeMap();
+		auto stutter = Value::make_map();
 		stutter.set("quantized", flag(states.stutter.quantized));
 		stutter.set("reverse", flag(states.stutter.reversed));
 		stutter.set("pingPong", flag(states.stutter.ping_pong));
@@ -224,7 +230,7 @@ std::optional<Value> encode_entry(const EffectStates& states, std::string_view k
 
 EffectPieces encode_pieces(const EffectStates& states, const plugin::CodecContext& context,
                            std::optional<int32_t> compressor_threshold) {
-	EffectPieces pieces{.attributes = Value::makeMap(), .delay = Value::makeMap(), .tags = Value::makeMap()};
+	EffectPieces pieces{.attributes = Value::make_map(), .delay = Value::make_map(), .tags = Value::make_map()};
 	const auto put = [&](Value& piece, std::string_view key) {
 		if (std::optional<Value> entry = encode_entry(states, key, context, compressor_threshold)) {
 			piece.set(std::string(key), std::move(*entry));
@@ -242,7 +248,7 @@ EffectPieces encode_pieces(const EffectStates& states, const plugin::CodecContex
 
 Value encode(const EffectStates& states, const plugin::CodecContext& context) {
 	EffectPieces pieces = encode_pieces(states, context);
-	Value out = Value::makeMap();
+	Value out = Value::make_map();
 	for (const Value* piece : {&pieces.attributes, &pieces.delay, &pieces.tags}) {
 		for (const auto& [key, value] : piece->entries()) {
 			out.set(key, value);
@@ -252,12 +258,12 @@ Value encode(const EffectStates& states, const plugin::CodecContext& context) {
 }
 
 bool saves_delay_type(const Value& element) {
-	const Value* delay = element.isMap() ? element.find("delay") : nullptr;
-	return delay != nullptr && delay->isMap() && delay->find("type") != nullptr;
+	const Value* delay = element.is_map() ? element.find("delay") : nullptr;
+	return delay != nullptr && delay->is_map() && delay->find("type") != nullptr;
 }
 
 void decode(const Value& element, EffectStates& states, const plugin::CodecContext& context) {
-	if (!element.isMap()) {
+	if (!element.is_map()) {
 		return;
 	}
 	for (const auto& [key, value] : element.entries()) {

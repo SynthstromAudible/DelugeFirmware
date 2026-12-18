@@ -19,6 +19,7 @@
 /// @brief A MIDI clip's CC lanes as model edits by address (P5-4a2c3b3): a write makes its CC in the model's sorted
 /// list, recorded in the write's undo step; a look-up makes nothing; the collection follows the list.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -43,14 +44,20 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
 #include "project/automation_codec.h"
+#include "project/doc_output.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_codec.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/setting_group.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "support/cable_invariant.h"
@@ -60,15 +67,20 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
+#include "support/current_song.h"
 #include "support/lane_values.h"
-#include "support/spec_main.h"
+#include "synth/modulation/cable.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::edits::SetParamValue;
@@ -173,7 +185,7 @@ struct KnobRig {
 	InstrumentClip* arranged = nullptr;
 
 	explicit KnobRig(int32_t cc) {
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		second = spec::detail::make_session_clip(f.song);
 		{
 			ParamManagerForTimeline params;
@@ -281,8 +293,8 @@ describe midi_cc_model(
 		        changeRootUI(&sessionView);
 		        actionLogger.deleteAllLogs();
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 40,
-		                                               deluge::edits::midi_ccs::Record::No)
-		                   .has_value())
+				                                       deluge::edits::midi_ccs::Record::No)
+				           .has_value())
 		            .to_equal(true);
 		        expect(actionLogger.firstAction[BEFORE]).to_be_null();
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{40});
@@ -303,7 +315,7 @@ describe midi_cc_model(
 		        spec::SongFixture f = spec::make_midi_song();
 		        alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		        (void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
-		                                          PgmChangeSend::NEVER);
+				                                  PgmChangeSend::NEVER);
 		        const ParamAddress track{.owner = OwnerId::instrument(*f.instrument->id())};
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, track, 30).has_value()).to_equal(true);
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{30});
@@ -392,7 +404,7 @@ describe midi_cc_model(
 		        KnobRig rig{74};
 		        // CC 75 holds a plain value in the session clip: the move puts 74's automation over it
 		        (void)deluge::edits::midi_ccs::ensure(*rig.f.song, clip_owner(*rig.f.clip), 75,
-		                                              deluge::edits::midi_ccs::Record::No);
+				                                      deluge::edits::midi_ccs::Record::No);
 		        {
 			        const deluge::project::LaneWriteScope scope{
 			            deluge::project::LaneWrite::Load}; // the clip's seed: no step holds it
@@ -473,8 +485,8 @@ describe midi_cc_model(
 			        return out;
 		        };
 		        std::vector<deluge::project::DocMidiParam> ccs{{.cc = 10, .param = ramp()},
-		                                                       {.cc = 74, .param = ramp()},
-		                                                       {.cc = CC_NUMBER_PITCH_BEND, .param = ramp()}};
+				                                               {.cc = 74, .param = ramp()},
+				                                               {.cc = CC_NUMBER_PITCH_BEND, .param = ramp()}};
 		        const deluge::project::LaneWriteScope scope{
 		            deluge::project::LaneWrite::Load}; // a file's lanes being read
 		        deluge::project::DocAutoParam fixed = ramp();
@@ -489,14 +501,14 @@ describe midi_cc_model(
 	    it(
 	        "loads a pre-V2.0 MIDI song and saves its CC lane fixed, as the fix-up in the clip read did", _ {
 		        Song* song = spec::load_song(kPreV2MidiSong);
-		        currentSong = song;
+		        deluge::test::make_current(song);
 		        std::vector<char> buffer(1 << 20);
 		        const long length = deluge::scenarios::driver::saveSongCapture(*song, buffer.data(), buffer.size());
 		        expect(length).to_be_greater_than(0L);
 		        const std::string text(buffer.data(), length > 0 ? static_cast<size_t>(length) : 0);
 		        // The save holds the lane as offsets from the track's CC baseline: read back, it plays the steps
 		        Song* again = spec::load_song(text, deluge::storage::DocumentFormat::JSON);
-		        currentSong = again;
+		        deluge::test::make_current(again);
 		        const auto values = [](const deluge::project::DocAutoParam& lane) {
 			        std::vector<int32_t> out;
 			        for (const deluge::project::ParamNode& node : deluge::test::resolved_nodes(lane)) {
@@ -510,14 +522,14 @@ describe midi_cc_model(
 			        MIDIParamCollection* midi = clip->paramManager.getMIDIParamCollection();
 			        for (const deluge::project::DocMidiParam& cc : midi != nullptr
 			                                                           ? deluge::bridge::toDocMidiParams(*midi)
-			                                                           : std::vector<deluge::project::DocMidiParam>{}) {
+																	   : std::vector<deluge::project::DocMidiParam>{}) {
 				        if (cc.cc == 74) {
 					        read = values(cc.param);
 				        }
 			        }
 		        }
 		        expect(read).to_equal(values(deluge::project::decode_automation(kPreV2SavedLane, 384).value()));
-		        currentSong = nullptr;
+		        deluge::test::make_current(nullptr);
 	        });
     });
 

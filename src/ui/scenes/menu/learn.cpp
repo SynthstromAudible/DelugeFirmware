@@ -23,6 +23,10 @@
 
 #include "ui/scenes/menu/learn.h"
 
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
 
@@ -32,8 +36,14 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

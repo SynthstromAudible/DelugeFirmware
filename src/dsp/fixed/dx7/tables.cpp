@@ -62,6 +62,7 @@
 // Both spellings: the unqualified libm calls below then resolve to the overloads the recorded tables pin (log2 of a
 // float is the float overload), so the tables come out word for word.
 #include <cmath>
+import std.compat;
 #include <math.h> // NOLINT(*-deprecated-headers)
 
 namespace deluge::dsp::fixed::dx7 {

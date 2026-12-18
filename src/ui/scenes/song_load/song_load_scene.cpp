@@ -4,16 +4,34 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
 #include "ui/scenes/bind/ports/song_save.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/browser.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/grid/scroll_transition.h"
+#include "ui/widgets/grid/vertical_transition.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::song_load {
 
@@ -311,8 +329,8 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			if (item->folder) {
 				(void)r.actions.push_back(
 				    Action{.kind = Action::Kind::Popup,
-				           .surface = SurfaceRole::Main,
-				           .popup_string = static_cast<uint16_t>(
+					       .surface = SurfaceRole::Main,
+					       .popup_string = static_cast<uint16_t>(
 				               deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
 				return r;
 			}
@@ -320,7 +338,7 @@ Result SongLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			(void)r.actions.push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
-			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Load:

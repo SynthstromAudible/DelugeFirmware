@@ -19,7 +19,12 @@
 /// @brief The session's transitions into a clip's view and back, driving `PadLEDs` as the legacy session view did,
 ///        the session's own pads drawn by its scene.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/session_root.h"
+#include "project/clip_address.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
@@ -33,6 +38,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "util/misc.h"
 
 import std.compat;
 

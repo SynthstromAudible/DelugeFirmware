@@ -69,14 +69,14 @@
 ///          `Action` in `ui/shell/scene.h`. This scene has no gate that would ever want it: `handle()`
 ///          is unreachable (`input_transparent()` is true) and nothing here blocks on the card.
 
-#include "gui/l10n/param_names.h"
-#include "ui/shell/scene.h"
-
-#include "project/owner_plugin.h"
-
 #include "base/int_limits.h"
 #include "effects/state.h"
+#include "gui/l10n/param_names.h"
+#include "project/owner_plugin.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

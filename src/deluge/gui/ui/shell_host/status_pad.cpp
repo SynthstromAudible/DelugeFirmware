@@ -23,9 +23,12 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "project/launch_style.h"
+#include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/widgets/grid/sidebar.h"
 
 namespace deluge::gui::shell_host {
 namespace {

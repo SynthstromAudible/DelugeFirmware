@@ -5,11 +5,11 @@
 
 #include "ui/scenes/timeline/timeline.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstdint>
 #include <format>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace timeline = deluge::ui::scenes::timeline;

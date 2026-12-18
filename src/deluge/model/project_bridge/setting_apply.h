@@ -17,12 +17,13 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // Error
 #include "instruments/classic/sound_state.h"
 #include "model/fx/effects_owner.h"
 #include "serialization/value.h"
 
-import std;
+import std.compat;
 
 class Song;
 class Sound;

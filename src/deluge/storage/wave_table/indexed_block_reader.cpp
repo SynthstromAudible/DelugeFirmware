@@ -16,6 +16,8 @@
  */
 
 #include "storage/wave_table/indexed_block_reader.h"
+#include "base/error.h"
+import std.compat;
 
 namespace deluge::storage {
 

@@ -403,7 +403,7 @@ namespace {
 HeapPool<FloatResonatorPool> float_resonator_pool_storage;
 constexpr std::size_t kResonatorStride =
     (((std::max(synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::String),
-                synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::Body))
+	            synth::fp::ResonatorStage::line_bytes(synth::fp::ResonatorKind::Body))
        + 31)
       / 32)
      * 32)

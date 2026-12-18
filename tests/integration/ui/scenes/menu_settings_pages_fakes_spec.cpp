@@ -3,28 +3,11 @@
 ///        song behind the menu: what a page shows is the fake's value, and what a turn writes reaches the fake's
 ///        store.
 
-#include "project/song.h"
-#include "support/scale_presets.h"
-#include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/device_settings.h"
-#include "ui/scenes/bind/ports/midi_devices.h"
-#include "ui/scenes/menu/bindings.h"
-#include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/midi_command.h"
-#include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/menu/nodes/settings.h"
-#include "ui/scenes/menu/present.h"
-#include "ui/scenes/menu/walk.h"
-#include "ui/scenes/profile.h"
-#include "ui/scenes/registry.h"
-
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
+#include "fakes.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "midi/device_id.h"
@@ -32,23 +15,35 @@
 #include "project/features.h"
 #include "project/instrument_slot.h"
 #include "project/midi_command.h"
-#include "ui/gfx/oled/glyphs.h"
-#include "ui/shell/profile.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/scene.h"
-#include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
-
+#include "project/song.h"
+#include "serialization/value.h"
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/printers/learned_binding_printer.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
+#include "support/scale_presets.h"
+#include "ui/gfx/oled/glyphs.h"
+#include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/midi_command.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/walk.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -57,9 +52,13 @@
 #include <utility>
 #include <vector>
 
-#include "support/spec_main.h"
+#include "ui/widgets/oled/value_steps.h"
+#include "ui/widgets/oled/values.h"
 
 import deluge.music;
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -85,7 +84,7 @@ std::vector<std::string> names_of(const Node& node, const MenuContext& ctx) {
 
 /// @brief Sets the fake's DEVICE row at @p path to the number @p value.
 void hold(spec::FakeHostRig& fakes, deluge::project::DevicePath path, int64_t value) {
-	fakes.host.device.values.insert_or_assign(std::string{path}, deluge::serialization::Value::makeNumber(value));
+	fakes.host.device.values.insert_or_assign(std::string{path}, deluge::serialization::Value::make_integer(value));
 }
 
 /// @brief The last @p count stores the fake saw, each as "<path>=<text>", in order.
@@ -153,7 +152,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		expect(names_of(nodes::default_patch_cable_polarity, ctx))
 			.to_equal(std::vector<std::string>{"unipolar", "bipolar"});
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                            deluge::serialization::Value::makeScalar("unipolar"));
+		                                            deluge::serialization::Value::make_text("unipolar"));
 		expect(menu::bindings::read(nodes::default_patch_cable_polarity, ctx)).to_equal(0);
 		expect(r.fakes.host.device.stores.empty()).to_be_true();
 	});
@@ -181,7 +180,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		const MenuContext ctx = r.open_settings(nodes::defaults_settings);
 		// The row forced to a word it cannot name: it reads as the default, and a value past its list is refused.
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::kPatchCablePolarity},
-		                                            deluge::serialization::Value::makeScalar("tripolar"));
+		                                            deluge::serialization::Value::make_text("tripolar"));
 		expect(menu::bindings::read(nodes::default_patch_cable_polarity, ctx)).to_equal(1);
 		(void)deluge::base::notify::dirty().drain();
 		menu::bindings::write(nodes::default_patch_cable_polarity, ctx, 2);
@@ -293,10 +292,10 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		}
 		// The fake's value is what a feature shows.
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::feature(Feature::QUANTIZE)},
-		                                            deluge::serialization::Value::makeNumber(0));
+		                                            deluge::serialization::Value::make_integer(0));
 		expect(menu::bindings::read(nodes::feature_quantize, ctx)).to_equal(0);
 		r.fakes.host.device.values.insert_or_assign(std::string{device_path::feature(Feature::SHORTCUT_OVERLAY)},
-		                                            deluge::serialization::Value::makeScalar("menuAndClip"));
+		                                            deluge::serialization::Value::make_text("menuAndClip"));
 		expect(menu::bindings::read(nodes::feature_shortcut_overlay, ctx))
 			.to_equal(static_cast<int32_t>(deluge::project::ShortcutOverlay::MENU_AND_CLIP));
 		expect(r.fakes.host.device.stores.empty()).to_be_true();
@@ -382,10 +381,10 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		expect(nodes::battery_level.relevant(ctx)).to_be_true();
 		expect(row_of(nodes::root_settings, nodes::battery_level, ctx).has_value()).to_be_true();
 		const std::string battery{device_path::feature(Feature::SHOW_BATTERY_LEVEL)};
-		r.fakes.host.device.values.insert_or_assign(battery, deluge::serialization::Value::makeNumber(0));
+		r.fakes.host.device.values.insert_or_assign(battery, deluge::serialization::Value::make_integer(0));
 		expect(nodes::battery_level.relevant(ctx)).to_be_false();
 		expect(row_of(nodes::root_settings, nodes::battery_level, ctx).has_value()).to_be_false();
-		r.fakes.host.device.values.insert_or_assign(battery, deluge::serialization::Value::makeNumber(1));
+		r.fakes.host.device.values.insert_or_assign(battery, deluge::serialization::Value::make_integer(1));
 		expect(nodes::battery_level.relevant(ctx)).to_be_true();
 		// With no device port the readout follows its row's default, which is on.
 		MenuContext unbound = ctx;

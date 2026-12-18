@@ -19,7 +19,6 @@
 
 #include "model/positionable.h"
 #include "project/iterance.h"
-#include "project/note_probability.h"
 import std.compat;
 
 import deluge.music;

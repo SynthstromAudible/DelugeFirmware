@@ -2,13 +2,28 @@
 // its Edit on the sound's slot, fans out over a kit's sound drums where the row applies, and is refused for a slot that
 // does not resolve. Against legacy ::Song fixtures, as the sink applies Edits to a running song.
 
+#include "definitions_cxx.hpp"
+#include "effects/words.h"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/arpeggiator.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -18,12 +33,10 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include "effects/settings.h"
-#include "gui/ui/shell_host/shell_host.h"
-#include "instruments/classic/codec.h"
+#include "gui/ui/shell_host/edit_sink.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
-#include "instruments/classic/sound_state.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -34,21 +47,45 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
-#include "storage/audio/audio_file_holder.h"
-#include "storage/multi_range/multi_range.h"
 
 #include "support/menu_engine.h"
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_focus_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/record_state.h"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
+
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "instruments/classic/words.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/setting.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
+#include "synth/voice/voicing_state.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <span>
+#include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
@@ -65,7 +102,7 @@ constexpr Node kPolyphony =
     menu::setting_item(2, Kind::Enum, Target{.kind = Target::Kind::SOUND, .path = "polyphonic"});
 
 void set_polyphony(::Sound& sound, const char* word) {
-	deluge::edits::settingFor(sound, "polyphonic", Value::makeScalar(word));
+	deluge::edits::settingFor(sound, "polyphonic", Value::make_text(word));
 }
 
 /// A kit row with no note row: its sound has a slot, but main's menu refuses to open on it.
@@ -90,7 +127,7 @@ struct OutputPeek : Output {
 
 /// Gives @p drum's first oscillator a sample, with no file loaded.
 void make_sample(SoundDrum& drum) {
-	deluge::edits::settingFor(drum, "osc1/type", Value::makeScalar("sample"));
+	deluge::edits::settingFor(drum, "osc1/type", Value::make_text("sample"));
 }
 
 /// An affect-entire context on @p f's kit.
@@ -179,7 +216,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		SoundDrum* saw = spec::add_drum<SoundDrum>(f);
 		make_sample(*first);
 		make_sample(*unloaded);
-		deluge::edits::settingFor(*saw, "osc1/type", Value::makeScalar("saw"));
+		deluge::edits::settingFor(*saw, "osc1/type", Value::make_text("saw"));
 		static_cast<Kit*>(f.instrument)->select_drum(first);
 		const MenuContext ctx = whole_kit(f);
 		const uint32_t refused = deluge::gui::shell_host::edit_refusals();
@@ -193,11 +230,11 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* saw = spec::add_drum<SoundDrum>(f);
 		SoundDrum* sampled = spec::add_drum<SoundDrum>(f);
-		deluge::edits::settingFor(*saw, "osc1/type", Value::makeScalar("saw"));
-		deluge::edits::settingFor(*saw, "osc2/type", Value::makeScalar("saw"));
+		deluge::edits::settingFor(*saw, "osc1/type", Value::make_text("saw"));
+		deluge::edits::settingFor(*saw, "osc2/type", Value::make_text("saw"));
 		make_sample(*sampled);
 		for (SoundDrum* drum : {saw, sampled}) {
-			deluge::edits::settingFor(*drum, "mode", Value::makeScalar("fm"));
+			deluge::edits::settingFor(*drum, "mode", Value::make_text("fm"));
 		}
 		static_cast<Kit*>(f.instrument)->select_drum(saw);
 		const MenuContext ctx = whole_kit(f);
@@ -212,7 +249,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		spec::SongFixture f = spec::make_kit_song();
 		SoundDrum* both = spec::add_drum<SoundDrum>(f);
 		SoundDrum* lpf_off = spec::add_drum<SoundDrum>(f);
-		deluge::edits::effectSettingFor(lpf_off, "lpfMode", Value::makeScalar("Off"));
+		deluge::edits::effectSettingFor(lpf_off, "lpfMode", Value::make_text("Off"));
 		static_cast<Kit*>(f.instrument)->select_drum(both);
 		const MenuContext ctx = whole_kit(f);
 		const auto before = lpf_off->effects().filter.route;
@@ -232,7 +269,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 			make_sample(*sampled);
 			// The note-off reaches the kit's arpeggiator from a drum that allows note tails, as a saw does.
 			SoundDrum* drum = spec::add_drum<SoundDrum>(f);
-			deluge::edits::settingFor(*drum, "osc1/type", Value::makeScalar("saw"));
+			deluge::edits::settingFor(*drum, "osc1/type", Value::make_text("saw"));
 			auto* kit = static_cast<Kit*>(f.instrument);
 			kit->select_drum(drum);
 			OutputPeek::active_clip(*kit) = f.clip; // the kit plays the clip, so its arpeggiator holds the note

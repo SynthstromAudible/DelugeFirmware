@@ -34,15 +34,20 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/instrument_slot.h"
 #include "scenarios/drivers/driver.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <optional>
+#include <ratio>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -77,7 +82,7 @@ std::pair<double, double> summary(std::vector<double> micros) {
 
 int edit_cost_main(int /*argc*/, char** /*argv*/, Io io) {
 	Song* song = freshSong();
-	currentSong = song;
+	deluge::test::make_current(song);
 	ParamManagerForTimeline paramManager;
 	Instrument* synth = StorageManager::createNewInstrument(OutputType::SYNTH, &paramManager);
 	if (synth == nullptr) {
@@ -94,10 +99,10 @@ int edit_cost_main(int /*argc*/, char** /*argv*/, Io io) {
 	}
 	deluge::edits::Context ctx{*song, song->project};
 	const std::array<Timed, 4> edits{{
-	    {"unison/detune", Value::makeNumber(10), Value::makeNumber(20)},
-	    {"osc1/transpose", Value::makeNumber(3), Value::makeNumber(4)},
-	    {"osc1/type", Value::makeScalar("saw"), Value::makeScalar("square")},
-	    {"mode", Value::makeScalar("fm"), Value::makeScalar("subtractive")},
+	    {"unison/detune", Value::make_integer(10), Value::make_integer(20)},
+	    {"osc1/transpose", Value::make_integer(3), Value::make_integer(4)},
+	    {"osc1/type", Value::make_text("saw"), Value::make_text("square")},
+	    {"mode", Value::make_text("fm"), Value::make_text("subtractive")},
 	}};
 	for (const Timed& timed : edits) {
 		std::vector<double> micros;

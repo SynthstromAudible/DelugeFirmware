@@ -27,10 +27,18 @@
 ///     one corrupt USB packet costs only itself; undefined statuses and malformed packets are dropped; a SysEx ends
 ///     DIN running status; a USB tune request arrives; a short message carries no stale data bytes; SysEx interleaved
 ///     on two cables, or with a clock byte inside, still arrives whole; a USB detach abandons the SysEx being rebuilt.
+#include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
+#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/midi_settings_app.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
+#include "midi/device.h"
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/mpe_zones.h"
+#include "midi/protocol/sysex_router.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
@@ -40,6 +48,7 @@
 #include "storage/smsysex.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
+#include "util/misc.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -873,11 +882,11 @@ void leg_mcm_snapshot() {
 	    "MCM-SNAPSHOT",
 	    {static_cast<uint8_t>(device != nullptr
 	                              ? device->expression_config().zones(deluge::midi::Direction::In).lower_last_member()
-	                              : 0xFF),
-	     static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
-	     static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
-	                                            : 0xFF),
-	     static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
+								  : 0xFF),
+		 static_cast<uint8_t>(device != nullptr && deluge::test::midi_settings::next_save_writes(*device)),
+		 static_cast<uint8_t>(sender != nullptr ? sender->zones(deluge::midi::Direction::In).lower_last_member()
+		                                        : 0xFF),
+		 static_cast<uint8_t>(other != nullptr ? other->zones(deluge::midi::Direction::In).lower_last_member() : 0xFF)},
 	    {5, 1, 5, 0});
 	if (device != nullptr) {
 		deluge::test::set_zones(*device, deluge::midi::Direction::In, 0, 15); // as it was, for the legs after
@@ -899,7 +908,7 @@ void leg_bend_snapshot() {
 	      {static_cast<uint8_t>(
 	          device != nullptr
 	              ? device->expression_config().expression(deluge::midi::Direction::In).channel_bend_range(2)
-	              : 0xFF)},
+				  : 0xFF)},
 	      {48});
 	if (device != nullptr) {
 		device->expression_config().expression(deluge::midi::Direction::In).set_channel_bend_range(2, 0); // as it was

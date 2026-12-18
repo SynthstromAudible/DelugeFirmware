@@ -17,7 +17,10 @@
 
 #pragma once
 
-#include "dsp/fixed/dynamics/rms_feedback_compressor.h"
+#include "dsp/core/fixed_point.h" // IWYU pragma: export — the compressor's display functions and the Q values they take, for the UI
+#include "dsp/fixed/dynamics/compressor_kernel.h" // IWYU pragma: export — the compressor's display functions and the Q values they take, for the UI
+#include "dsp/fixed/dynamics/rms_feedback_compressor.h" // IWYU pragma: export — the compressor's display functions and the Q values they take, for the UI
+#include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 
@@ -28,12 +31,12 @@ namespace deluge::effects {
 /// @return The knobs for the DSP library compressor.
 [[nodiscard]] constexpr dsp::fixed::CompressorKnobs compressor_knobs(const CompressorState& state) {
 	return {
-	    .attack = dsp::Q<31>::from_raw(state.attack),
-	    .release = dsp::Q<31>::from_raw(state.release),
-	    .threshold = dsp::Q<31>::from_raw(state.threshold),
-	    .ratio = dsp::Q<31>::from_raw(state.ratio),
-	    .sidechain_hpf = dsp::Q<31>::from_raw(state.sidechain_hpf),
-	    .blend = dsp::Q<31>::from_raw(state.blend),
+	    .attack = state.attack,
+	    .release = state.release,
+	    .threshold = state.threshold,
+	    .ratio = state.ratio,
+	    .sidechain_hpf = state.sidechain_hpf,
+	    .blend = state.blend,
 	};
 }
 

@@ -3,9 +3,10 @@
 
 #include "model/channel/working_copy_table.h"
 
-#include "cppspec.hpp"
 #include <cstddef>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

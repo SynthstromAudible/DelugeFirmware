@@ -4,7 +4,7 @@
 #include "ui/widgets/grid/section_pad.h"
 #include "ui/widgets/grid/sidebar.h"
 
-import std.compat;
+import std;
 
 namespace deluge::ui::views::grid {
 

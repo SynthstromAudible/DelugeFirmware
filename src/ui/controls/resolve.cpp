@@ -16,8 +16,12 @@
  */
 
 #include "ui/controls/resolve.h"
+#include "plugin/types/remote_controls.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::controls {
 

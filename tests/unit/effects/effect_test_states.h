@@ -3,7 +3,11 @@
 // The effect states the effects specs share: a state with every setting away from its default, and the printers a
 // failing comparison uses.
 
-#include "effects/codec.h"
+#include "dsp/core/fixed_point.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
+#include "plugin/types/sync.h"
 #include "support/printers/effect_states_printer.h"
 
 #include <ostream>
@@ -24,12 +28,12 @@ inline EffectStates busy() {
 	           .sync_type = plugin::SyncType::Triplet,
 	           .sync_level = plugin::SyncLevel::Eighth};
 	s.stutter = {.use_song_stutter = true, .quantized = false, .reversed = true, .ping_pong = true};
-	s.compressor = {.attack = 1 << 24,
-	                .release = 2 << 24,
-	                .threshold = 3 << 24,
-	                .ratio = 4 << 24,
-	                .sidechain_hpf = 5 << 24,
-	                .blend = 6 << 24};
+	s.compressor = {.attack = deluge::dsp::Q<31>::from_raw(1 << 24),
+	                .release = deluge::dsp::Q<31>::from_raw(2 << 24),
+	                .threshold = deluge::dsp::Q<31>::from_raw(3 << 24),
+	                .ratio = deluge::dsp::Q<31>::from_raw(4 << 24),
+	                .sidechain_hpf = deluge::dsp::Q<31>::from_raw(5 << 24),
+	                .blend = deluge::dsp::Q<31>::from_raw(6 << 24)};
 	s.sidechain = {
 	    .attack = 123, .release = 456, .sync_type = plugin::SyncType::Dotted, .sync_level = plugin::SyncLevel::Quarter};
 	return s;

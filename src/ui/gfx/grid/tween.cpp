@@ -1,6 +1,8 @@
 #include "ui/gfx/grid/tween.h"
 #include "ui/gfx/contract.h"
 #include "ui/gfx/grid/exp_table.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/gfx/grid/sine_table.h"
 import std.compat;
 

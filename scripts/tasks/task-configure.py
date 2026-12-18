@@ -7,13 +7,8 @@ from collections.abc import Sequence
 
 import util
 
-# Toolchain trees. The shipping device build is clang (default, `build/`); the
-# GCC tree is a fallback second opinion (`build-gcc/`). They can never share
-# objects: GCC mangles int32_t as `long`, clang as `int`.
-TREES = {
-    "clang": ("build", "scripts/cmake/CMakeToolchainDelugeClang.cmake"),
-    "gcc": ("build-gcc", "scripts/cmake/CMakeToolchainDeluge.cmake"),
-}
+BUILD_DIR = "build"
+TOOLCHAIN_FILE = "scripts/cmake/CMakeToolchainDelugeClang.cmake"
 
 
 class CondensedChoiceFormatter(argparse.ArgumentDefaultsHelpFormatter):
@@ -50,12 +45,6 @@ def argparser() -> argparse.ArgumentParser:
         default="dev",
         choices=["dev", "nightly", "alpha", "beta", "rc", "release"],
     )
-    parser.add_argument(
-        "--toolchain",
-        help="Which toolchain tree to configure",
-        default="clang",
-        choices=list(TREES.keys()),
-    )
     parser.group = "Building"
     return parser
 
@@ -64,8 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     (args, unknown_args) = argparser().parse_known_args(argv)
 
     project_root = util.get_git_root()
-    (tree_dir, toolchain_file) = TREES[args.toolchain]
-    build_dir = project_root.absolute() / tree_dir
+    build_dir = project_root.absolute() / BUILD_DIR
     source_dir = project_root.absolute()
 
     if args.force:
@@ -82,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # No CMAKE_CROSS_CONFIGS: with any cross-config set, CMake's per-config ninja files repeat each C++ module's
         # module-map outputs once per configuration, which ninja rejects. Without it a bare `ninja` builds Debug only.
         "-DCMAKE_EXPORT_COMPILE_COMMANDS:BOOL=TRUE",  # export compile commands
-        f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / toolchain_file}",
+        f"-DCMAKE_TOOLCHAIN_FILE={project_root.absolute() / TOOLCHAIN_FILE}",
     ]
 
     # Append unknown arguments to CMake arglist

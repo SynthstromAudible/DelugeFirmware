@@ -8,12 +8,17 @@
 /// arranger's implodes, on the synth, kit and MIDI songs, each clip opening in its own view, the keyboard or the
 /// automation view, and the songs' audio clip.
 
+#include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/model_stack.h"
 #include "project/clip_address.h"
+#include "project/param_address.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
 #include "definitions_cxx.hpp"
@@ -32,17 +37,17 @@
 #include "support/differential/frozen.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
+#include "ui/shell/profile.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

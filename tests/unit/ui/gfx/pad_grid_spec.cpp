@@ -1,9 +1,12 @@
-#include "cppspec.hpp"
-#include "support/golden.h"
 #include "support/grid_state.h"
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/golden.h"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::gfx::grid;
 

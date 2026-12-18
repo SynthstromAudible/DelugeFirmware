@@ -18,9 +18,10 @@
 #pragma once
 #include "base/int_limits.h"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/playback_mode.h"
+#include "ui/gfx/grid/palette.h"
+import std.compat;
 
 class InstrumentClip;
 class Clip;

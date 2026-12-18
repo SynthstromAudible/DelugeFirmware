@@ -28,13 +28,12 @@
 #include "dsp/fixed/delay/delay_tape.h"
 #include "effects/state.h"
 #include "raw_frame.h"
-#include "raw_words.h"
 
 #include <array>
-#include <climits>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <ios>
 #include <ostream>
 #include <span>
 #include <vector>
@@ -145,14 +144,14 @@ struct Workload {
 		// the begin rate (which a resampling tape keeps resampling at), and slower still.
 		w.push_back({WorkloadId::RATE_MOVES, "RATE_MOVES", kRate, ping_pong, 70, [](std::size_t b) {
 			             constexpr std::array<uint32_t, 6> rates{kRate,     kRate / 2 * 3, kRate / 2,
-			                                                     kRate * 5, kRate,         kRate / 3};
+						                                         kRate * 5, kRate,         kRate / 3};
 			             return Step{.frames = 128, .rate = b < 20 ? kRate : rates[((b - 20) / 8) % rates.size()]};
 		             }});
 		// Blocks of 1 to 9 frames, ping-pong so the turns land mid-block, resampled from block 1200 on (past the
 		// recording's ~410 blocks and a lap played).
 		w.push_back({WorkloadId::BLOCKS_1_TO_9, "BLOCKS_1_TO_9", kRate, ping_pong, 2400, [](std::size_t b) {
 			             return Step{.frames = static_cast<uint16_t>((b % 9) + 1),
-			                         .rate = b < 1200 ? kRate : kRate / 4 * 5};
+						             .rate = b < 1200 ? kRate : kRate / 4 * 5};
 		             }});
 		// Full-scale input, played resampled so the two taps sum to the edge.
 		w.push_back({WorkloadId::FULL_SCALE, "FULL_SCALE", kRate, ping_pong, 70, [](std::size_t b) {

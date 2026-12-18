@@ -17,7 +17,7 @@
 
 #pragma once
 
-import std.compat;
+import std;
 
 namespace deluge::storage {
 

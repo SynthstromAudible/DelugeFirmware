@@ -17,13 +17,20 @@
 
 #pragma once
 
+#include "effects/words.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "instruments/classic/record_edit.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
+#include "serialization/value.h"
 #include "support/record_state.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -47,7 +54,7 @@ namespace detail {
 /// @brief Write settings row @p path as the file text @p text, as a file places it: no menu rule, any engine or kind.
 inline void put(instruments::classic::SoundState& state, std::string_view path, std::string_view text) {
 	const std::optional<serialization::Value> value =
-	    instruments::classic::canonical_setting(path, serialization::Value::makeScalar(std::string(text)));
+	    instruments::classic::canonical_setting(path, serialization::Value::make_text(std::string(text)));
 	if (!value || plugin::find_setting(instruments::classic::kSettings, path) == nullptr) {
 		std::fprintf(stderr, "sound_matrix: %.*s takes no %.*s\n", static_cast<int>(path.size()), path.data(),
 		             static_cast<int>(text.size()), text.data());
@@ -160,8 +167,8 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	set(sample, "osc1/loopMode", "1"); // ONCE
 	sample =
 	    with_ranges(std::move(sample), SourceId::A,
-	                {synth::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
-	                 synth::SourceRange{.top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
+		            {synth::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
+		             synth::SourceRange{.top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
 	states.emplace_back("ranged sample", sample);
 
 	DxPatchState patch{.engine_mode = 2, .random_detune = 5};
@@ -190,7 +197,7 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	fx.stutter.use_song_stutter = false;
 	fx.filter.lpf_mode = effects::LpfMode::Off;
 	fx.mod_fx.type = effects::ModFxType::Chorus;
-	fx.compressor.ratio = 7 << 24;
+	fx.compressor.ratio = deluge::dsp::Q<31>::from_raw(7 << 24);
 	states.emplace_back("non-zero", nonzero);
 	return states;
 }

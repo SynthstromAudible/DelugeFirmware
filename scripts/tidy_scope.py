@@ -13,13 +13,16 @@ check_shape.py counts the principle-3 checks (SHAPE_CHECKS) over whole files.
 from __future__ import annotations
 
 import functools
+import hashlib
 import json
 import os
 import re
 import shlex
 import shutil
 import subprocess
+import tempfile
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -54,6 +57,8 @@ SHAPE_ALIASES: dict[str, tuple[str, ...]] = {
 
 SOURCE_SUFFIXES = frozenset({".c", ".cc", ".cpp", ".cxx", ".cppm"})
 HEADER_SUFFIXES = frozenset({".h", ".hh", ".hpp"})
+# The sources a C++ compile entry is for: a file borrows only an entry of its own language, never an assembler's.
+CXX_SUFFIXES = SOURCE_SUFFIXES - {".c"}
 # Vendor code, wherever it sits.
 SKIPPED_SEGMENTS = frozenset({"third_party"})
 # Inside a crate (a directory holding Cargo.toml): its C ABI header directory (include/, rule 8) and its build output.
@@ -167,7 +172,7 @@ def entry_for(database: list[dict], config: check_layers.Config, rel_path: str) 
                 e
                 for e in database
                 if (fragment in e["file"] or fragment in e.get("output", ""))
-                and (Path(e["file"]).suffix == ".c") == is_c
+                and Path(e["file"]).suffix in ({".c"} if is_c else CXX_SUFFIXES)
             ),
             None,
         )
@@ -193,9 +198,9 @@ def flags_for(
 
     An entry whose module map is built keeps it. Any other C++ entry leaves its map behind (a borrowed entry's names
     that entry's imports; an unbuilt one names nothing yet) and takes every module its configuration built instead
-    (built_modules), so the file may import any of them: build_modules() builds them first. A module the entry's own
-    flags name keeps that file: a tree may build one module more than once (std for Thumb and for ARM), and only the
-    entry's own loads into its compile.
+    (built_modules), so the file may import any of them: build_modules() builds them first. A tree builds std once per
+    set of language options (Thumb and ARM on the device), and only the one the entry's own target's maps name loads
+    into its compile: those come first.
     """
     entry = entry_for(database, config, rel_path)
     if (
@@ -204,16 +209,22 @@ def flags_for(
         and entry["file"].endswith("/" + rel_path)
     ):
         return entry["directory"], compile_flags(entry, keep_module_map=True)
+    return entry["directory"], borrowed_flags(entry, Path(rel_path).suffix == ".c")
+
+
+def borrowed_flags(entry: dict, c: bool) -> list[str]:
+    """@p entry's arguments for a file other than its own, or one whose map is not built yet: its map left behind,
+    every module its configuration built, one of each name, its own target's first (built_modules)."""
     flags = compile_flags(entry, keep_module_map=False)
     configuration = configuration_of(entry)
-    if Path(rel_path).suffix != ".c" and configuration is not None:
+    if not c and configuration is not None:
         named = {module_name(f) for f in flags if f.startswith("-fmodule-file=")}
         flags += [
             f
-            for f in built_modules(entry["directory"], configuration)
+            for f in built_modules(entry["directory"], configuration, target_dir(entry))
             if module_name(f) not in named
         ]
-    return entry["directory"], flags
+    return flags
 
 
 def module_name(flag: str) -> str:
@@ -229,22 +240,6 @@ def output_of(entry: dict) -> str | None:
     return entry.get("output")
 
 
-# A target's objects are under CMakeFiles/<target>.dir/.
-TARGET_DIR = re.compile(r"(?:^|/)CMakeFiles/([^/]+)\.dir/")
-
-
-def module_targets(database: list[dict]) -> dict[str, list[str]]:
-    """The targets that own module interfaces (a `.cppm` entry's object names its target), by build directory."""
-    found: dict[str, set[str]] = {}
-    for entry in database:
-        if not entry["file"].endswith(".cppm"):
-            continue
-        match = TARGET_DIR.search(output_of(entry) or "")
-        if match:
-            found.setdefault(entry["directory"], set()).add(match.group(1))
-    return {directory: sorted(targets) for directory, targets in found.items()}
-
-
 def cmake_of(directory: str) -> str:
     """The cmake that configured the build tree at @p directory (its cache's CMAKE_COMMAND), else `cmake`."""
     cache = Path(directory) / "CMakeCache.txt"
@@ -255,55 +250,108 @@ def cmake_of(directory: str) -> str:
     return "cmake"
 
 
-def build_modules(
-    database: list[dict], entries: list[dict], run=subprocess.run
-) -> str | None:
-    """Build, for every build tree and configuration @p entries compile in, the targets of that tree that own module
-    interfaces, so the interfaces a checked file imports exist; None, or why the build failed. A built tree is a
-    no-op for ninja. The C entries need no module."""
-    targets = module_targets(database)
-    wanted = sorted(
-        {
-            (e["directory"], configuration)
-            for e in entries
-            if not e["file"].endswith(".c")
-            and (configuration := configuration_of(e)) is not None
-            and e["directory"] in targets
-        }
-    )
+def build_modules(entries: list[dict], run=subprocess.run) -> str | None:
+    """Build what @p entries' C++ compiles import, so a checked file's imports load: in each build tree and
+    configuration, their module maps (the build's scan writes them), then every module the maps name. std and std.compat
+    (one pair for each set of language options CMake built them for) belong to no target, and ninja names them: they
+    are built by path. A library's modules are outputs ninja learns only from its scan, so they are built by the target
+    whose objects make them. None, or why the build failed. Nothing built in this process is built again."""
+    maps: dict[tuple[str, str], set[str]] = {}
+    for e in entries:
+        if e["file"].endswith(".c"):
+            continue
+        for a in arguments(e):
+            if is_module_map(a):
+                maps.setdefault((e["directory"], configuration_of(e) or ""), set()).add(
+                    a[1:]
+                )
     with _BUILD_LOCK:
-        for directory, configuration in wanted:
-            if (directory, configuration) in _BUILT:
+        for (directory, configuration), wanted in sorted(maps.items()):
+            todo = sorted(m for m in wanted if (directory, m) not in _BUILT)
+            if not todo:
                 continue
-            problem = _build(directory, configuration, targets[directory], run)
+            problem = _build(directory, configuration, ["--", *todo], run)
             if problem:
                 return problem
-            _BUILT.add((directory, configuration))
+            modules: set[str] = set()
+            for m in todo:
+                path = Path(directory) / m
+                for line in path.read_text().splitlines() if path.exists() else []:
+                    for arg in shlex.split(line):
+                        if arg.startswith("-fmodule-file="):
+                            modules.add(
+                                arg.removeprefix("-fmodule-file=").split("=", 1)[1]
+                            )
+            modules = {m for m in modules if (directory, m) not in _BUILT}
+            if modules:
+                known = _outputs(directory, configuration, run)
+                paths = sorted(m for m in modules if m in known)
+                targets = sorted(
+                    {
+                        t.group(1)
+                        for m in modules - set(paths)
+                        if (t := TARGET_DIR.search(m))
+                    }
+                )
+                for what in (
+                    ["--", *paths] if paths else None,
+                    ["--target", *targets] if targets else None,
+                ):
+                    if what:
+                        problem = _build(directory, configuration, what, run)
+                        if problem:
+                            return problem
+            _BUILT.update((directory, m) for m in (*todo, *modules))
             built_modules.cache_clear()
     return None
 
 
-# The trees and configurations build_modules() has built in this process, each built once.
+def _outputs(directory: str, configuration: str, run) -> set[str]:
+    """The outputs ninja names in the tree at @p directory for @p configuration (its `-t targets all`)."""
+    chosen = ["--config", configuration] if configuration else []
+    result = run(
+        [
+            cmake_of(directory),
+            "--build",
+            directory,
+            *chosen,
+            "--",
+            "-t",
+            "targets",
+            "all",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    return {
+        line.rpartition(": ")[0]
+        for line in (result.stdout or "").splitlines()
+        if ": " in line
+    }
+
+
+# The module maps and modules build_modules() has built in this process, by build tree.
 _BUILT: set[tuple[str, str]] = set()
 _BUILD_LOCK = threading.Lock()
 
 
-def _build(directory: str, configuration: str, targets: list[str], run) -> str | None:
-    """Build @p targets of the tree at @p directory for @p configuration; None, or why it failed."""
-    command = [
-        cmake_of(directory),
-        "--build",
-        directory,
-        "--config",
-        configuration,
-        "--target",
-        *targets,
-    ]
+# A target's outputs are under CMakeFiles/<target>.dir/.
+TARGET_DIR = re.compile(r"(?:^|[/=])CMakeFiles/([^/]+)\.dir/")
+
+
+def _build(directory: str, configuration: str, what: list[str], run) -> str | None:
+    """Build @p what (`--` and output paths, or `--target` and targets) in the tree at @p directory for @p
+    configuration (empty in a single-configuration tree); None, or why it failed."""
+    chosen = ["--config", configuration] if configuration else []
+    command = [cmake_of(directory), "--build", directory, *chosen, *what]
     result = run(command, capture_output=True, text=True)
     if result.returncode == 0:
         return None
     tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
-    return f"building the module interfaces failed ({' '.join(command)}); run ./dbt configure?\n{tail}"
+    shown = " ".join(command[: 4 + len(chosen)] + what[1:4]) + (
+        " ..." if len(what) > 4 else ""
+    )
+    return f"building the modules the checked files import failed ({shown}); run ./dbt configure?\n{tail}"
 
 
 def configuration_of(entry: dict) -> str | None:
@@ -315,15 +363,26 @@ def configuration_of(entry: dict) -> str | None:
     return next((part for part in output.parts if part in CONFIGURATIONS), None)
 
 
+def target_dir(entry: dict) -> str | None:
+    """The directory of @p entry's target's objects and maps (`<binary dir>/CMakeFiles/<target>.dir`), or None."""
+    match = re.match(r"^(.*?CMakeFiles/[^/]+\.dir)/", output_of(entry) or "")
+    return str(Path(entry["directory"]) / match.group(1)) if match else None
+
+
 @functools.cache
-def built_modules(directory: str, configuration: str) -> list[str]:
-    """Every module interface built under @p directory for @p configuration, as the `-fmodule-file=NAME=PATH`
-    arguments of the module maps there, in first-seen order: a file that borrows an entry may import any of them. A
-    build tree nested in @p directory (a directory holding its own CMakeCache.txt) lends none: its maps name paths
-    from its own top."""
-    found: dict[str, None] = {}
+def built_modules(
+    directory: str, configuration: str, first: str | None = None
+) -> list[str]:
+    """Every module built under @p directory for @p configuration, one of each name, as the `-fmodule-file=NAME=PATH`
+    arguments of the module maps there: a file that borrows an entry may import any of them. The maps under @p first
+    (the entry's target's) name theirs first, then the rest in path order. A build tree nested in @p directory (a
+    directory holding its own CMakeCache.txt) lends none: its maps name paths from its own top."""
+    found: dict[str, str] = {}
     top = Path(directory)
-    for modmap in sorted(top.rglob("*.modmap")):
+    maps = sorted(top.rglob("*.modmap"))
+    if first is not None:
+        maps.sort(key=lambda m: Path(first) not in m.parents)
+    for modmap in maps:
         if configuration not in modmap.parts:
             continue
         if any(
@@ -335,8 +394,8 @@ def built_modules(directory: str, configuration: str) -> list[str]:
         for line in modmap.read_text().splitlines():
             for arg in shlex.split(line):
                 if arg.startswith("-fmodule-file="):
-                    found.setdefault(arg)
-    return list(found)
+                    found.setdefault(module_name(arg), arg)
+    return list(found.values())
 
 
 def arguments(entry: dict) -> list[str]:
@@ -372,6 +431,15 @@ def compile_flags(entry: dict, keep_module_map: bool) -> list[str]:
     return kept
 
 
+def compile_args(entry: dict) -> list[str]:
+    """@p entry's compiler arguments without the compiler, the input, the output and the flags clang's front end
+    refuses: its module map where the build has written it, else every module its configuration built
+    (borrowed_flags), so a file judged with it may import any of them."""
+    if map_built(entry):
+        return compile_flags(entry, keep_module_map=True)
+    return borrowed_flags(entry, entry["file"].endswith(".c"))
+
+
 def compiler_of(database: list[dict]) -> str | None:
     """The compiler @p database's first entry runs, past a launcher such as ccache; None for an empty database."""
     if not database:
@@ -384,14 +452,13 @@ def compiler_of(database: list[dict]) -> str | None:
 
 
 def find_tidy(env: dict[str, str], compiler: str | None, on_path: str | None) -> str:
-    """The clang-tidy to run: $CLANG_TIDY if set; else the one installed beside @p compiler, where it is or where its
-    links lead (clang-tidy-23 beside clang++-23, else clang-tidy); else the one on PATH.
+    """The clang-tidy to run: the one installed beside @p compiler, where it is or where its links lead (clang-tidy-23
+    beside clang++-23, else clang-tidy); else $CLANG_TIDY if set (for a compiler installed without one); else the one
+    on PATH.
 
     clang-tidy reads the module interfaces the compiler built (BMIs), which only a clang-tidy of the same LLVM build
     can be relied on to read.
     """
-    if env.get("CLANG_TIDY"):
-        return env["CLANG_TIDY"]
     if compiler:
         found = shutil.which(compiler) or compiler
         places = [Path(found), Path(found).resolve()]
@@ -401,7 +468,18 @@ def find_tidy(env: dict[str, str], compiler: str | None, on_path: str | None) ->
                 candidate = place.parent / name
                 if candidate.is_file():
                     return str(candidate)
-    return on_path or "clang-tidy"
+    return env.get("CLANG_TIDY") or on_path or "clang-tidy"
+
+
+@functools.cache
+def _tidy_for_compiler(compiler: str | None) -> str:
+    return find_tidy(dict(os.environ), compiler, shutil.which("clang-tidy"))
+
+
+def tidy_for(entry: dict) -> str:
+    """The clang-tidy that judges @p entry: find_tidy() for the compiler it runs, so each build tree is judged by the
+    clang-tidy of its own compiler."""
+    return _tidy_for_compiler(compiler_of([entry]))
 
 
 def version_problem(tidy: str, compiler: str | None) -> str | None:
@@ -492,6 +570,166 @@ def run_tidy(
         check=False,
     )
     return result.stdout + result.stderr
+
+
+INCLUDE_CHECK = "misc-include-cleaner"
+# The shared passes, under the id of the staged tree they judged (shared_pass()).
+TIDY_CACHE = REPO / "build" / "tidy-cache"
+
+
+@dataclass(frozen=True)
+class Pass:
+    """One clang-tidy run's diagnostics and exported fixes."""
+
+    output: str
+    fixes: str
+
+
+def shared_command(
+    binary: str,
+    repo: Path,
+    rel_path: str,
+    flags: list[str],
+    language: str,
+    ignore_headers: tuple[str, ...],
+    fixes: Path,
+    full: bool,
+) -> list[str]:
+    """The clang-tidy command of shared_pass(). @p full: the directory's .clang-tidy with the shape checks and the
+    include check added, for a file the clang-tidy and shape gates judge too; else the include check alone."""
+    absolute = str(repo / rel_path)
+    options = {
+        "CheckOptions": {f"{INCLUDE_CHECK}.IgnoreHeaders": ";".join(ignore_headers)}
+    }
+    if full:
+        options = {
+            "InheritParentConfig": True,
+            "Checks": ",".join([*SHAPE_CHECKS, INCLUDE_CHECK]),
+            **options,
+        }
+    command = [binary, "--quiet"]
+    if not full:
+        command.append(f"--checks=-*,{INCLUDE_CHECK}")
+    command += [
+        f"--config={json.dumps(options)}",
+        f"--header-filter=^{re.escape(absolute)}$",
+        "--extra-arg=-ferror-limit=0",
+        f"--export-fixes={fixes}",
+        absolute,
+        "--",
+    ]
+    if Path(rel_path).suffix in HEADER_SUFFIXES:
+        command += ["-x", f"{language}-header"]
+    return command + flags
+
+
+@functools.cache
+def staged_tree() -> str | None:
+    """The id of the tree the index holds (`git write-tree`) when the working tree's tracked files match it, as they do
+    in a commit hook, which sets the rest aside; else None, and nothing is cached."""
+    env = dict(os.environ)
+    clean = subprocess.run(["git", "diff", "--quiet"], cwd=REPO, env=env, check=False)
+    if clean.returncode != 0:
+        return None
+    tree = subprocess.run(
+        ["git", "write-tree"],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return tree.stdout.strip() if tree.returncode == 0 else None
+
+
+def shared_pass(
+    repo: Path,
+    rel_path: str,
+    directory: str,
+    flags: list[str],
+    language: str,
+    ignore_headers: tuple[str, ...],
+    binary: str,
+    full: bool,
+    tree: str | None = None,
+    cache: Path = TIDY_CACHE,
+    run=subprocess.run,
+) -> Pass:
+    """One clang-tidy run over @p rel_path (shared_command()) that the clang-tidy, shape and includes gates each read
+    their own findings from: kept under @p cache for @p tree (the staged tree's id, staged_tree()), so a file is parsed
+    once a commit for the three, not once a gate. With no @p tree it runs every time."""
+    with tempfile.TemporaryDirectory() as scratch:
+        fixes = Path(scratch) / "fixes.yaml"
+        command = shared_command(
+            binary, repo, rel_path, flags, language, ignore_headers, fixes, full
+        )
+        key = None
+        if tree is not None:
+            identity = [a for a in command if not a.startswith("--export-fixes=")]
+            key = (
+                cache
+                / tree
+                / (
+                    hashlib.sha256(
+                        json.dumps([directory, identity]).encode()
+                    ).hexdigest()
+                    + ".json"
+                )
+            )
+            if key.exists():
+                stored = json.loads(key.read_text())
+                return Pass(stored["output"], stored["fixes"])
+        result = run(
+            command,
+            cwd=directory,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        found = Pass(
+            result.stdout + result.stderr, fixes.read_text() if fixes.exists() else ""
+        )
+    if key is not None:
+        key.parent.mkdir(parents=True, exist_ok=True)
+        partial = key.with_suffix(f".{os.getpid()}.{threading.get_ident()}")
+        partial.write_text(json.dumps({"output": found.output, "fixes": found.fixes}))
+        partial.replace(key)
+        _prune(cache, tree)
+    return found
+
+
+def _prune(cache: Path, tree: str) -> None:
+    """Drop the passes of other staged trees a day old."""
+    now = time.time()
+    for other in cache.iterdir() if cache.is_dir() else []:
+        if (
+            other.name != tree
+            and other.is_dir()
+            and now - other.stat().st_mtime > 86400
+        ):
+            shutil.rmtree(other, ignore_errors=True)
+
+
+def general_findings(
+    found: list[Finding], line_ranges: list[list[int]] | None
+) -> list[Finding]:
+    """The clang-tidy gate's share of a shared pass's @p found: no shape check (the shape gate's) and no include check
+    (the includes gate's), on @p line_ranges' lines when given."""
+
+    def general(check: str) -> bool:
+        return all(
+            shape_check_of(name) is None and name != INCLUDE_CHECK
+            for name in check.split(",")
+        )
+
+    return [
+        f
+        for f in found
+        if general(f.check)
+        and (line_ranges is None or any(a <= f.line <= b for a, b in line_ranges))
+    ]
 
 
 def parse_findings(

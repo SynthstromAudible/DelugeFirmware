@@ -18,16 +18,21 @@
 // The float mod matrix's numbers: its polynomials against the standard library's, its spaces and its cable shapes;
 // a digest of a sweep pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
+#include "plugin/types/mod_space.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/math.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 

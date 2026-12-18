@@ -1,5 +1,6 @@
 #include "processing/players/unplayed_reactions.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/expression_receiver.h"
@@ -11,7 +12,9 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "processing/players/reaction_counts.h"
+#include "processing/players/set_kind.h"
 #include "processing/sound/sound.h"
+import std.compat;
 
 namespace deluge::players {
 
@@ -53,7 +56,7 @@ void reactUnplayed(const bridge::LaneTarget& lane, SetKind kind, int32_t key, in
 		if (clipActive) {
 			model::sound_of(lane.owner)
 			    .reactToValueChange(kind, key, old_value, new_value, *lane.engine_manager, automated,
-			                        [&](void* memory) { return bridge::owner_stack_of(lane, memory); });
+				                    [&](void* memory) { return bridge::owner_stack_of(lane, memory); });
 		}
 		break;
 	case SetKind::EXPRESSION:

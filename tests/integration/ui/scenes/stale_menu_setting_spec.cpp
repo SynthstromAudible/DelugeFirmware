@@ -12,10 +12,13 @@
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
-#include "support/spec_main.h"
-
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

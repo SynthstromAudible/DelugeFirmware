@@ -19,35 +19,64 @@
 /// @brief `ModKnobs`. See `mod_knobs.h` for the interface and the layering.
 
 #include "ui/scenes/services/mod_knobs.h"
+#include "base/notify/dirty_set.h"
+#include "effects/state.h"
+#include "plugin/types/param.h"
+#include "project/doc_output.h"
 #include "project/edit_keep_alive.h"
+#include "project/fx_chain.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
 #include "project/param_notices.h"
 
 #include "plugin/types/display_mapping.h"
 #include "project/device_settings.h"
 #include "project/song.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
+#include "ui/controls/facts.h"
 #include "ui/controls/follow.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/section.h"
 
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/param_facts.h"
+#include "ui/scenes/bind/ports/knob_holds.h"
+#include "ui/scenes/bind/ports/midi_feedback.h"
+#include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/ports/track_facts.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/view_leds.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/knob_push.h"
 
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
 
 #include "gui/l10n/strings.h"
-#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/knob_indicator.h"
+#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 
@@ -116,7 +145,7 @@ bool ModKnobs::owner_stutter_quantized() const {
 	const bind::TrackFacts* const tracks = port_of(ports_, &Ports::tracks);
 	const effects::EffectStates* song =
 	    tracks != nullptr ? tracks->chain_effects(project::ChainAddress{.kind = project::ChainAddress::Kind::SONG})
-	                      : nullptr;
+		                  : nullptr;
 	return fx != nullptr && song != nullptr && stutter_quantized(*fx, *song);
 }
 
@@ -559,11 +588,11 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 	const ui::controls::SectionResult section = ui::controls::resolve_section(
 	    focus_, static_cast<uint8_t>(mode()), which_button, on,
 	    {.root_is_performance = view_.root_is_performance,
-	     .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
-	     .root_is_clip_minder = view_.root_is_clip_minder,
-	     .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
-	                                                          facts != nullptr ? bind::app_page_sources(*facts, board_)
-	                                                                           : bind::app_turn_sources(board_))});
+		 .mod_button_ui_mode_in_range = view_.mod_button_ui_mode_in_range,
+		 .root_is_clip_minder = view_.root_is_clip_minder,
+		 .keeps_stutter = ui::controls::section_keeps_stutter(*model_, focus_, static_cast<uint32_t>(which_button),
+		                                                      facts != nullptr ? bind::app_page_sources(*facts, board_)
+		                                                                       : bind::app_turn_sources(board_))});
 	if (on && !section.taken) {
 		return;
 	}
@@ -754,7 +783,7 @@ ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
 	if (const auto* comp = std::get_if<bind::CompArm>(&assignment.target)) {
 		const effects::EffectStates* fx =
 		    tracks != nullptr ? tracks->chain_effects(project::ChainAddress{.kind = project::ChainAddress::Kind::SONG})
-		                      : nullptr;
+			                  : nullptr;
 		out.non_existent_param = true;
 		out.non_existent_knob_pos = fx != nullptr ? comp_knob_pos(*comp, *fx) : -64;
 		return out;

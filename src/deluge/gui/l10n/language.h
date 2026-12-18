@@ -1,7 +1,7 @@
 #pragma once
 #include "gui/l10n/strings.h"
 #include "util/misc.h"
-import std;
+import std.compat;
 
 namespace deluge::l10n {
 

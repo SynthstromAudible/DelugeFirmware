@@ -17,8 +17,8 @@
 
 #include "model/action/action.h"
 
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -31,19 +31,19 @@
 #include "model/edits/lane_states.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/record_states.h"
+#include "modulation/action/action_type.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
+#include "util/container/enum_to_string_map.hpp"
 #include "util/exceptions.h"
 
 #include "model/model_stack.h"
-#include "model/note/note.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/automation/record_events.h"
 #include "processing/engines/audio_engine.h"
-#include "storage/audio/audio_file_manager.h"
-#include "util/functions.h"
 import std.compat;
 
 Action::Action(ActionType newActionType) {
@@ -57,37 +57,37 @@ Action::Action(ActionType newActionType) {
 
 EnumStringMap<ActionType, 32> actionTypeMap{
     {{{ActionType::MISC, "misc"},
-      {ActionType::NOTE_EDIT, "note_edit"},
-      {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
-      {ActionType::CLIP_LENGTH_INCREASE, "clip_length_increase"},
-      {ActionType::CLIP_LENGTH_DECREASE, "clip_length_decrease"},
-      {ActionType::RECORD, "record"},
-      {ActionType::AUTOMATION_DELETE, "automation_delete"},
-      {ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, "param_unautomated_value_change"},
-      {ActionType::SWING_CHANGE, "swing_change"},
-      {ActionType::TEMPO_CHANGE, "tempo_change"},
-      {ActionType::CLIP_MULTIPLY, "clip_multiply"},
-      {ActionType::CLIP_CLEAR, "clip_clear"},
-      {ActionType::CLIP_DELETE, "clip_delete"},
-      {ActionType::NOTES_PASTE, "notes_paste"},
-      {ActionType::PATTERN_PASTE, "pattern_paste"},
-      {ActionType::AUTOMATION_PASTE, "automation_paste"},
-      {ActionType::CLIP_INSTANCE_EDIT, "clip_instance_edit"},
-      {ActionType::ARRANGEMENT_TIME_EXPAND, "arrangement_time_expand"},
-      {ActionType::ARRANGEMENT_TIME_CONTRACT, "arrangement_time_contract"},
-      {ActionType::ARRANGEMENT_CLEAR, "arrangement_clear"},
-      {ActionType::ARRANGEMENT_RECORD, "arrangement_record"},
-      {ActionType::CLIP_HORIZONTAL_SHIFT, "clip_horizontal_shift"},
-      {ActionType::NOTE_NUDGE, "note_nudge"},
-      {ActionType::NOTE_REPEAT_EDIT, "note_repeat_edit"},
-      {ActionType::EUCLIDEAN_NUM_EVENTS_EDIT, "euclidean_num_events_edit"},
-      {ActionType::NOTEROW_ROTATE, "noterow_rotate"},
-      {ActionType::NOTEROW_LENGTH_EDIT, "noterow_length_edit"},
-      {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"},
-      {ActionType::SCALE_CHANGE, "scale_change"},
-      {ActionType::MIDI_TRANSPOSE, "midi_transpose"},
-      {ActionType::KIT_ROW_EDIT, "kit_row_edit"},
-      {ActionType::CLIP_EDIT, "clip_edit"}}}};
+	  {ActionType::NOTE_EDIT, "note_edit"},
+	  {ActionType::NOTE_TAIL_EXTEND, "note_tail_extend"},
+	  {ActionType::CLIP_LENGTH_INCREASE, "clip_length_increase"},
+	  {ActionType::CLIP_LENGTH_DECREASE, "clip_length_decrease"},
+	  {ActionType::RECORD, "record"},
+	  {ActionType::AUTOMATION_DELETE, "automation_delete"},
+	  {ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, "param_unautomated_value_change"},
+	  {ActionType::SWING_CHANGE, "swing_change"},
+	  {ActionType::TEMPO_CHANGE, "tempo_change"},
+	  {ActionType::CLIP_MULTIPLY, "clip_multiply"},
+	  {ActionType::CLIP_CLEAR, "clip_clear"},
+	  {ActionType::CLIP_DELETE, "clip_delete"},
+	  {ActionType::NOTES_PASTE, "notes_paste"},
+	  {ActionType::PATTERN_PASTE, "pattern_paste"},
+	  {ActionType::AUTOMATION_PASTE, "automation_paste"},
+	  {ActionType::CLIP_INSTANCE_EDIT, "clip_instance_edit"},
+	  {ActionType::ARRANGEMENT_TIME_EXPAND, "arrangement_time_expand"},
+	  {ActionType::ARRANGEMENT_TIME_CONTRACT, "arrangement_time_contract"},
+	  {ActionType::ARRANGEMENT_CLEAR, "arrangement_clear"},
+	  {ActionType::ARRANGEMENT_RECORD, "arrangement_record"},
+	  {ActionType::CLIP_HORIZONTAL_SHIFT, "clip_horizontal_shift"},
+	  {ActionType::NOTE_NUDGE, "note_nudge"},
+	  {ActionType::NOTE_REPEAT_EDIT, "note_repeat_edit"},
+	  {ActionType::EUCLIDEAN_NUM_EVENTS_EDIT, "euclidean_num_events_edit"},
+	  {ActionType::NOTEROW_ROTATE, "noterow_rotate"},
+	  {ActionType::NOTEROW_LENGTH_EDIT, "noterow_length_edit"},
+	  {ActionType::NOTEROW_HORIZONTAL_SHIFT, "noterow_horizontal_shift"},
+	  {ActionType::SCALE_CHANGE, "scale_change"},
+	  {ActionType::MIDI_TRANSPOSE, "midi_transpose"},
+	  {ActionType::KIT_ROW_EDIT, "kit_row_edit"},
+	  {ActionType::CLIP_EDIT, "clip_edit"}}}};
 
 // Call this before the destructor!
 void Action::prepareForDestruction(int32_t whichQueueActionIn, Song* song) {

@@ -1,7 +1,7 @@
 #pragma once
 #include "gui/l10n/language.h"
-#include "util/misc.h"
-import std.compat;
+#include "gui/l10n/strings.h"
+import std;
 
 namespace deluge::l10n {
 std::string_view getView(const deluge::l10n::Language& language, deluge::l10n::String string);

@@ -6,15 +6,17 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/song/song.h"
-#include "project/lane_write_scope.h"
+#include "modulation/action/action_type.h"
 #include "project/param_automation.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <tuple>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

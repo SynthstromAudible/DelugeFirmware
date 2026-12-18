@@ -3,6 +3,7 @@
 /// @file
 /// @brief MIDI learn and unlearn as Edits on the song's mapping table, and the gestures that apply them.
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/lane_owner.h"
 #include "modulation/knob_target.h"
@@ -10,7 +11,7 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 
-import std;
+import std.compat;
 
 class Clip;
 class LearnedMIDI;

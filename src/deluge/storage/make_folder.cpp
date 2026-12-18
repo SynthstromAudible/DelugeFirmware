@@ -1,7 +1,9 @@
 #include "storage/make_folder.h"
 
+#include "base/error.h"
 #include "io/file.hpp"
 #include "util/functions.h"
+import std.compat;
 
 namespace deluge::storage {
 

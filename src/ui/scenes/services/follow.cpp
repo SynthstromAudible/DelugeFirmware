@@ -1,8 +1,9 @@
 #include "ui/scenes/services/follow.h"
 
 #include "base/divide.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

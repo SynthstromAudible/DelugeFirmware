@@ -1,10 +1,12 @@
 /// @file
 /// @brief The engine finds its owner records by id, in its own song, and reads what each write leaves.
 
+#include "definitions_cxx.hpp"
 #include "effects/plugin.h"
-#include "effects/settings.h"
 #include "effects/state.h"
+#include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -17,16 +19,18 @@
 #include "plugin/state_handle.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/shared.h"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
-#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 namespace classic = deluge::instruments::classic;
@@ -46,7 +50,7 @@ bool quantized_in(const deluge::project::FxChain& chain) {
 /// @brief Sets the stutter of the chain @p address names free, by the Edit its menu makes.
 Error set_stutter_free(Song& song, deluge::project::ChainAddress address) {
 	deluge::edits::Context ctx{song, song.project};
-	deluge::edits::SetEffectSetting edit{address, "stutter/quantized", deluge::serialization::Value::makeNumber(0)};
+	deluge::edits::SetEffectSetting edit{address, "stutter/quantized", deluge::serialization::Value::make_integer(0)};
 	return deluge::edits::apply(ctx, edit);
 }
 
@@ -107,7 +111,7 @@ describe owner_records("the engine's owner records", ${
 		const auto held = f.song->project.output_structure.version(*f.instrument->id());
 		const std::string before = mode_of(sound.state());
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
-		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::makeScalar("ringmod"));
+		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_text("ringmod"));
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetEngineSetting edit{slot, "mode", *value};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
@@ -143,7 +147,7 @@ describe owner_records("the engine's owner records", ${
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const auto held = f.song->project.output_structure.version(*f.instrument->id());
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
-		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::makeScalar("ringmod"));
+		const auto value = classic::canonical_setting("mode", deluge::serialization::Value::make_text("ringmod"));
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetEngineSetting edit{slot, "mode", *value};
 		expect(deluge::edits::apply(ctx, edit)).to_equal(Error::NONE);
@@ -162,7 +166,7 @@ describe owner_records("the engine's owner records", ${
 		{
 			const LaneWriteScope scope{LaneWrite::Fresh};
 			classic::write_setting(sound.writeRecord().state(), "mode",
-			                       deluge::serialization::Value::makeScalar("ringmod"));
+			                       deluge::serialization::Value::make_text("ringmod"));
 		}
 		expect(mode_of(sound.state())).to_equal(std::string{"ringmod"});
 		spec::make_current(nullptr);
@@ -211,7 +215,7 @@ describe owner_records("the engine's owner records", ${
 
 	it("a sound with no slot plays its own state", _ {
 		SoundDrum* drum = spec::detail::place<SoundDrum>();
-		classic::write_setting(drum->writeRecord().state(), "mode", deluge::serialization::Value::makeScalar("ringmod"));
+		classic::write_setting(drum->writeRecord().state(), "mode", deluge::serialization::Value::make_text("ringmod"));
 		expect(mode_of(drum->state())).to_equal(std::string{"ringmod"});
 		expect(deluge::bridge::slotAddressOf(*drum).has_value()).to_be_false();
 	});

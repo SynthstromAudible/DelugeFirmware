@@ -17,6 +17,7 @@
 
 #include "io/midi/midi_bindings.h"
 
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -26,8 +27,14 @@
 #include "io/midi/midi_settings_app.h"
 #include "midi/device.h"
 #include "model/project_bridge/midi_command.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_resolver.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_projection.h"
-#include "util/functions.h"
+#include "project/midi_settings_store.h"
+#include "ui/controls/follow.h"
+#include "util/misc.h"
 
 import std.compat;
 

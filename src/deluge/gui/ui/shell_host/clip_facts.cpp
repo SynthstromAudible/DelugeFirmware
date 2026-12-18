@@ -1,6 +1,8 @@
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_facts.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
@@ -12,11 +14,19 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/song/song_view_state.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/note_editor_open.h"
 #include "util/sound_menu_open.h"
 
+import std.compat;
 import deluge.music;
 
 namespace deluge::gui::shell_host {
@@ -67,7 +77,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .mute_learn_held = held.kind == LearnKind::NOTEROW_MUTE && drum_id.has_value()
 		                       && held.mapping == project::MappingTarget{project::DrumMuteTarget{*drum_id}},
 		    .input_learned = kit ? drum != nullptr && drum->midiInput.containsSomething()
-		                         : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
+			                     : static_cast<Instrument*>(clip.output)->midiInput.containsSomething(),
 		    .input_learn_held = held.kind == LearnKind::INSTRUMENT_INPUT
 		                        || (held.kind == LearnKind::DRUM_INPUT && drum_id.has_value()
 		                            && held.mapping == project::MappingTarget{project::LaneInputTarget{*drum_id}}),

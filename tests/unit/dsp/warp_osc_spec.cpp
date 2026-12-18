@@ -21,6 +21,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/supersaw_tuning.h"
 #include "dsp/float/math/blep.h"
 #include "dsp/float/math/param_ramp.h"
@@ -28,6 +29,7 @@
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
+#include "dsp/float/warp/output_warps.h"
 #include "dsp/float/warp/warp_osc.h"
 #include "dsp/float/wavetable/read.h"
 #include "dsp/float/wavetable/rotate.h"
@@ -36,7 +38,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -45,14 +47,17 @@
 #include <numbers>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
+#include "dsp/float/wavetable/table.h"
 #include "float_wavetable_tables.h"
 #include "warp_osc_records.h"
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;
@@ -266,7 +271,7 @@ constexpr std::array kBesideSuper{warp::Mode::OFF,         warp::Mode::FM_LINEAR
 	{
 		const std::vector<f32> wide =
 		    render({.rate = warp::Rate::X2, .modes = {warp::Mode::FOLD, warp::Mode::OFF}, .osc = osc, .slots = slots},
-		           kN, signal, master);
+			       kN, signal, master);
 		warp::Decimator<f32> d;
 		std::vector<f32> y(kN / 2);
 		d.decimate(wide, y);

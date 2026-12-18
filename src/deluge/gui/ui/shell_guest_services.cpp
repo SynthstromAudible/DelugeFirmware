@@ -16,9 +16,13 @@
  */
 
 #include "gui/ui/shell_guest_services.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
+#include "hid/button.h"
+#include "midi/device_id.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "processing/stem_export/stem_export.h"
 
@@ -31,15 +35,13 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_note_mode.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
@@ -47,25 +49,27 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model//clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
+#include "storage/load/song_loader.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/midi_device.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -80,12 +84,19 @@
 #include "ui/scenes/services/view_state.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
 #include "util/menu_entry.h"
-#include "util/notify.h"
 #include "util/sample_preview_open.h"
 #include "util/sound_menu_open.h"
 
-import std;
+#include "base/notify/notice_queue.h"
+#include "midi/device_id.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
+import std.compat;
 
 namespace deluge::gui::ui {
 namespace {
@@ -615,7 +626,7 @@ void wireShellGuestServices() {
 	// The clip the views have open, which the global buttons and MIDI learn ask about.
 	deluge::ui::scenes::services::view_state().set_current_view(
 	    currentSong != nullptr ? deluge::gui::menuViewOf(currentSong->getCurrentClip())
-	                           : deluge::ui::scenes::services::MenuView{});
+		                       : deluge::ui::scenes::services::MenuView{});
 
 	setViewStates(services);
 

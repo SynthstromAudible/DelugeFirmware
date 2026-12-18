@@ -17,6 +17,8 @@
 
 #include "storage/value_tree_deserializer.h"
 
+#include "base/error.h"
+#include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 
 import std.compat;
@@ -48,7 +50,7 @@ bool nibbleFromHexChar(char c, int& outNibble) {
 } // namespace
 
 const std::string* ValueTreeDeserializer::pendingScalar() const {
-	return (pending_ != nullptr && pending_->isScalar()) ? &pending_->str() : nullptr;
+	return (pending_ != nullptr && pending_->is_scalar()) ? &pending_->str() : nullptr;
 }
 
 void ValueTreeDeserializer::reset() {
@@ -86,7 +88,7 @@ int32_t ValueTreeDeserializer::xmlFileDepth() const {
 	if (depth < 0) {
 		depth = 0;
 	}
-	if (pending_ != nullptr && pending_->isMap()) {
+	if (pending_ != nullptr && pending_->is_map()) {
 		++depth; // a named-but-not-yet-entered child element is already "open"
 	}
 	return depth;
@@ -97,7 +99,7 @@ char const* ValueTreeDeserializer::readNextTagOrAttributeNameXml() {
 	// read named a Map (a structured child element) and the caller neither read its value nor exited
 	// it, this next read descends into it -- mirroring the file reader continuing past the tag name
 	// into the element's contents with no match('{').
-	if (pending_ != nullptr && pending_->isMap()) {
+	if (pending_ != nullptr && pending_->is_map()) {
 		stack_.push_back(Frame{pending_, 0});
 	}
 	pending_ = nullptr;
@@ -106,7 +108,7 @@ char const* ValueTreeDeserializer::readNextTagOrAttributeNameXml() {
 		return "";
 	}
 	Frame& top = stack_.back();
-	if (!top.node->isMap() || top.index >= top.node->entries().size()) {
+	if (!top.node->is_map() || top.index >= top.node->entries().size()) {
 		// Element-content end. Mirror the file reader reading the close tag: the element closes
 		// (fileDepth drops) and "" is returned. Popping here (rather than deferring to a match('}'),
 		// which is a permissive no-op in XML mode) keeps xmlFileDepth() in lockstep with the real
@@ -130,7 +132,7 @@ void ValueTreeDeserializer::exitTagXml() {
 	// innermost open element: an as-yet-unentered pending child (drop it, skipping its content) or a
 	// descended frame (pop it, discarding any siblings the caller didn't read).
 	while (xmlFileDepth() >= callerDepth_) {
-		if (pending_ != nullptr && pending_->isMap()) {
+		if (pending_ != nullptr && pending_->is_map()) {
 			pending_ = nullptr;
 		}
 		else if (stack_.size() > 1) {
@@ -159,7 +161,7 @@ char const* ValueTreeDeserializer::readNextTagOrAttributeName() {
 	// into, so the current frame is always a Map. (Arrays are walked via match('{') in the loop
 	// head -- their elements are never named directly.) A non-Map top therefore just means "no
 	// more names here".
-	if (!top.node->isMap()) {
+	if (!top.node->is_map()) {
 		return "";
 	}
 
@@ -187,7 +189,7 @@ bool ValueTreeDeserializer::match(char const ch) {
 
 		// Prefer descending into the value staged by the last readNextTagOrAttributeName().
 		if (pending_ != nullptr) {
-			if (wantMap ? pending_->isMap() : pending_->isArray()) {
+			if (wantMap ? pending_->is_map() : pending_->is_array()) {
 				stack_.push_back(Frame{pending_, 0});
 				pending_ = nullptr;
 				return true;
@@ -198,12 +200,12 @@ bool ValueTreeDeserializer::match(char const ch) {
 		// No value was staged: this is the `while (match('{') && *readNextTagOrAttributeName())`
 		// idiom that walks an array of object-boxes. Consume the current array frame's next
 		// element if it is the requested kind; return false (ending the loop) when exhausted.
-		if (!stack_.empty() && stack_.back().node->isArray()) {
+		if (!stack_.empty() && stack_.back().node->is_array()) {
 			Frame& top = stack_.back();
 			const auto& items = top.node->items();
 			if (top.index < items.size()) {
 				const Value* item = &items[top.index];
-				if (wantMap ? item->isMap() : item->isArray()) {
+				if (wantMap ? item->is_map() : item->is_array()) {
 					++top.index;
 					stack_.push_back(Frame{item, 0});
 					return true;
@@ -215,7 +217,7 @@ bool ValueTreeDeserializer::match(char const ch) {
 
 	case '}':
 		// Structural close of the current object -- pop back to the parent frame.
-		if (!stack_.empty() && stack_.back().node->isMap()) {
+		if (!stack_.empty() && stack_.back().node->is_map()) {
 			stack_.pop_back();
 			pending_ = nullptr;
 			return true;
@@ -224,7 +226,7 @@ bool ValueTreeDeserializer::match(char const ch) {
 
 	case ']':
 		// Structural close of the current array.
-		if (!stack_.empty() && stack_.back().node->isArray()) {
+		if (!stack_.empty() && stack_.back().node->is_array()) {
 			stack_.pop_back();
 			pending_ = nullptr;
 			return true;
@@ -249,7 +251,7 @@ void ValueTreeDeserializer::exitTag(char const* exitTagName, bool closeObject) {
 	// the caller's own match('}') has usually already popped the box, leaving the enclosing ARRAY frame on
 	// top -- so only pop when the top is a Map (an as-yet-unclosed object box). Popping unconditionally
 	// would eat the array frame too and end the loop after a single element.
-	if (closeObject && !stack_.empty() && stack_.back().node->isMap()) {
+	if (closeObject && !stack_.empty() && stack_.back().node->is_map()) {
 		stack_.pop_back();
 	}
 	pending_ = nullptr;

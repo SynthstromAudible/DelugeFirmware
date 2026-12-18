@@ -20,6 +20,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
+#include "plugin/types/set_layout.h"
 
 import std;
 
@@ -83,6 +84,8 @@ struct ParamNaming {
 	std::span<const ParamElementName> elements;
 	std::span<const ParamBlock> blocks;
 	std::span<const ParamInfo> params;
+	/// A param element as a layered file holds it: its members in order, and which a save writes.
+	std::span<const SetMember> layout;
 };
 
 /// @brief The naming of @p plugin in @p namings, or nullptr.

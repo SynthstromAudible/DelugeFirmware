@@ -1,6 +1,9 @@
 #include "model/edits/note_params.h"
 
+#include "base/error.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
 #include "model/model_stack.h"
@@ -11,10 +14,13 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 

@@ -23,11 +23,12 @@
 
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::get_decay4;

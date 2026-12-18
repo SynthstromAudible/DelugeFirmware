@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "util/shell_slice_out.h" // shellSliceOut
-
 import std.compat;
 
 /// @file

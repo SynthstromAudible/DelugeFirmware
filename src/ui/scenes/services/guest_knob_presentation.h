@@ -3,10 +3,12 @@
 /// @file
 /// @brief `GuestKnobPresentation` -- the menu shell's `KnobPresentation`: its scene stack, its frame and its notices.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 
 #include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 

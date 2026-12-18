@@ -1,13 +1,13 @@
 #include "project/features.h"
 
-#include "cppspec.hpp"
-
 #include <cstddef>
 #include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 using namespace deluge::project;
 

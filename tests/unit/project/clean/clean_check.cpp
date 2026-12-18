@@ -2,13 +2,31 @@
 
 #include "controls_test_plugins.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
 #include "project/clean_codec.h"
+#include "project/controller_mapping.h"
+#include "project/document.h"
+#include "project/instrument_slot.h"
+#include "project/main_keys.h"
+#include "project/preset_document.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace deluge::project {
 namespace {
@@ -33,13 +51,13 @@ void differences(const Value& a, const Value& b, const std::string& path, std::v
 		found.push_back(path);
 		return;
 	}
-	if (a.isScalar()) {
+	if (a.is_scalar()) {
 		if (!(a == b)) {
 			found.push_back(path);
 		}
 		return;
 	}
-	if (a.isArray()) {
+	if (a.is_array()) {
 		if (a.items().size() != b.items().size()) {
 			found.push_back(path);
 			return;
@@ -62,10 +80,28 @@ void differences(const Value& a, const Value& b, const std::string& path, std::v
 	}
 }
 
-/// The clamped paths of @p report, or the first note of any other kind.
+/// Whether @p note is of a main key a record keeps (project/main_keys.h): a key the firmware's own save writes that
+/// the schema does not know yet, kept by design.
+bool kept_main_key(const sch::LoadNote& note) {
+	const std::string_view path = note.path;
+	const std::string_view key = path.substr(path.rfind('/') + 1);
+	// A main key is kept on the record that owns it, never inside its param state
+	constexpr std::array kParamStateSegments{std::string_view{"params"}, std::string_view{"ownParams"},
+	                                         std::string_view{"baselines"}};
+	const bool in_param_state = std::ranges::any_of(std::views::split(path, '/'), [&](const auto& segment) {
+		return std::ranges::contains(kParamStateSegments, std::string_view{segment.begin(), segment.end()});
+	});
+	return note.kind == sch::LoadNote::Kind::UnknownKeyKept && !in_param_state
+	       && (key == kClipParamsKey || std::ranges::contains(kMainKeys, key, &MainKey::key));
+}
+
+/// The clamped paths of @p report, or the first note of any other kind but a kept main key's.
 std::expected<std::vector<std::string>, std::string> clamped_in(const sch::LoadReport& report) {
 	std::vector<std::string> clamped;
 	for (const sch::LoadNote& note : report.notes) {
+		if (kept_main_key(note)) {
+			continue;
+		}
 		if (note.kind != sch::LoadNote::Kind::Clamped) {
 			return std::unexpected("its clean load noted something other than a clamp at " + note.path);
 		}
@@ -117,8 +153,9 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 		return std::unexpected("its model changed through the clean format");
 	}
 	const std::string text = serialization::write_json(rewrote);
-	auto again = decode(*serialization::parseJson(text));
-	if (!again || !again->report.empty() || serialization::write_json(encode(again->value)) != text) {
+	auto again = decode(*serialization::parse_json(text));
+	if (!again || !std::ranges::all_of(again->report.notes, kept_main_key)
+	    || serialization::write_json(encode(again->value)) != text) {
 		return std::unexpected("a second clean save does not read back the same");
 	}
 	return {};
@@ -127,7 +164,7 @@ std::expected<void, std::string> survives(const R& before, const R& after, const
 } // namespace
 
 std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool is_json, const CleanFaults& faults) {
-	auto parsed = is_json ? serialization::parseJson(text) : serialization::parseXml(text);
+	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -139,7 +176,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 	if (faults.on_encoded) {
 		faults.on_encoded(clean);
 	}
-	auto back = decode_clean(*serialization::parseJson(serialization::write_json(clean)), plugins());
+	auto back = decode_clean(*serialization::parse_json(serialization::write_json(clean)), plugins());
 	if (!back) {
 		return std::unexpected("its clean save does not load, at " + back.error().path);
 	}
@@ -164,7 +201,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 	const auto decode_preset = [](const Value& root) { return decode_preset_clean(root, plugins()); };
 	for (const SongDocument::OutputEntry& entry : legacy->output_order) {
 		const PresetDocument preset = extract_preset(*legacy, entry.id);
-		auto read = decode_preset(*serialization::parseJson(serialization::write_json(encode_preset(preset))));
+		auto read = decode_preset(*serialization::parse_json(serialization::write_json(encode_preset(preset))));
 		if (!read) {
 			return std::unexpected("output " + std::to_string(entry.id) + " as a preset does not load, at "
 			                       + read.error().path);
@@ -182,7 +219,7 @@ std::expected<CleanSummary, std::string> check_clean(std::string_view text, bool
 }
 
 std::expected<CleanSummary, std::string> check_clean_preset(std::string_view text, bool is_json) {
-	auto parsed = is_json ? serialization::parseJson(text) : serialization::parseXml(text);
+	auto parsed = is_json ? serialization::parse_json(text) : serialization::parse_xml(text);
 	if (!parsed) {
 		return std::unexpected("does not parse");
 	}
@@ -196,7 +233,7 @@ std::expected<CleanSummary, std::string> check_clean_preset(std::string_view tex
 		return encode_preset_clean(preset, kMagnitude, kFirmware, plugins());
 	};
 	const auto decode = [](const Value& root) { return decode_preset_clean(root, plugins()); };
-	auto back = decode(*serialization::parseJson(serialization::write_json(encode(*legacy))));
+	auto back = decode(*serialization::parse_json(serialization::write_json(encode(*legacy))));
 	if (!back) {
 		return std::unexpected("its clean save does not load, at " + back.error().path);
 	}

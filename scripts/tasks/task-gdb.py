@@ -1,7 +1,7 @@
 #! /usr/bin/env python3
 """dbt gdb — attach GDB to the device through the server `dbt debug` runs.
 
-Builds the device image (unless --no-build) and opens arm-none-eabi-gdb on the ELF `dbt build` stages at
+Builds the device image (unless --no-build) and opens an Arm-capable GDB (see find_gdb) on the ELF `dbt build` stages at
 build/<Config>/deluge.elf, connected to the debug server on port 3333. It attaches to the running firmware; it does not
 load an image.
 """
@@ -9,6 +9,7 @@ load an image.
 import argparse
 import importlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,15 @@ import util
 
 # Debug does not link a device image (it overflows RAM); RelWithDebInfo is the optimised image with symbols.
 CONFIGS = {"relwithdebinfo": "RelWithDebInfo", "release": "Release"}
+
+
+# The dbt toolchain ships no GDB; these are the Arm-capable ones a system may have, most specific first. A
+# distribution's plain gdb is usually built for every target, which is why it is last rather than absent.
+GDBS = ("arm-none-eabi-gdb", "gdb-multiarch", "gdb")
+
+
+def find_gdb() -> str | None:
+    return next((shutil.which(g) for g in GDBS if shutil.which(g)), None)
 
 
 def argparser() -> argparse.ArgumentParser:
@@ -69,9 +79,15 @@ def main() -> int:
             "-ex",
             f"set $deluge_entry = {entry:#x}",
         ]
+    gdb = find_gdb()
+    if gdb is None:
+        print(
+            f"no GDB for Arm on PATH: install one of {', '.join(GDBS)}", file=sys.stderr
+        )
+        return 1
     return subprocess.run(
         [
-            "arm-none-eabi-gdb",
+            gdb,
             "-ex",
             f"source {gdbinit!s}",
             *image_vars,

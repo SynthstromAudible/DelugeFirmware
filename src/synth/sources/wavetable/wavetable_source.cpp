@@ -15,9 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/wavetable/wavetable_source.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/phasor.h"
+#include "dsp/core/ramp.h"
+#include "dsp/fixed/sync/sync_windower.h"
 #include "dsp/fixed/vca/amplitude.h"
+#include "dsp/fixed/wavetable/wavetable_oscillator.h"
+#include "dsp/fixed/wavetable/wavetable_sync_oscillator.h"
+#include "synth/sources/source.h"
 #include "synth/sources/va/va_shapes.h" // multiply_pulse_rewrite
+import std.compat;
 
 namespace deluge::synth {
 
@@ -67,7 +75,7 @@ void WavetableSource::render_block(const BlockControls& controls, std::span<dsp:
 		    dsp::UQ<32>::from_raw(render_phase),
 		    dsp::UQ<32>::from_raw(render_inc),
 		    deluge::dsp::fixed::Resetter{.phase = dsp::UQ<32>::from_raw(resetter_phase),
-		                                 .phase_increment = dsp::UQ<32>::from_raw(resetter_inc)},
+			                             .phase_increment = dsp::UQ<32>::from_raw(resetter_inc)},
 		    dsp::UQ<32>::from_raw(controls.retrigger_phase), // the controls' retrigger phase is a word
 		    wave_index,
 		    wave_index_increment_};

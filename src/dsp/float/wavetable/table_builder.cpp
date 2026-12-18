@@ -17,9 +17,14 @@
 
 #include "dsp/float/wavetable/table_builder.h"
 
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
 #include "dsp/float/fft/real_dft.h"
+#include "dsp/float/fft/real_fft.h"
+#include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/wavetable/frame_map.h"
 #include "dsp/float/wavetable/quantise.h"
+#include "dsp/float/wavetable/table.h"
 
 import std.compat;
 #include <cassert>

@@ -57,9 +57,11 @@
 /// three patch-cable pages use, and the one place in the scene where a write is allowed.
 
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/detail.h"
 
 #include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/oled/list.h"
 
 import std.compat;

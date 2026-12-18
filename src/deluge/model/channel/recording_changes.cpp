@@ -16,6 +16,7 @@
  */
 #include "model/channel/recording_changes.h"
 
+#include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -23,6 +24,7 @@
 #include "model/channel/instance_copy.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/record_note.h"
@@ -31,8 +33,11 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
-#include "project/song.h"
+#include "playback/recording_pass.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
 import std.compat;

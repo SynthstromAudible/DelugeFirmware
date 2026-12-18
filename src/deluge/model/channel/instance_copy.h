@@ -18,7 +18,6 @@
 
 #include "model/clip/clip_writes.h"
 #include "playback/recording_pass.h"
-#include "project/topology/ids.h"
 
 import std.compat;
 

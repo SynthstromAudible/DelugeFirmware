@@ -16,16 +16,22 @@
  */
 
 #include "model/sample/sample.h"
+#include "base/panic.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "deluge_storage_sample_reader.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/magnitude.h"
 #include "dsp/fixed/fft/real_fft.h"
-#include "dsp/fixed/shaping/tanh.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/hop_planner.h"
+#include "dsp/fixed/timestretch/perc_analysis.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/sample/pitch_scan.h"
 #include "model/sample/sample_cache.h"
 #include "model/sample/sample_perc_cache_zone.h"
@@ -33,12 +39,18 @@
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/fft/fft_config_manager.h"
+#include "storage/audio/audio_file.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/audio_file_manager.h" // audioFileManager (peakScanAllDone)
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 import std.compat;
 
 #include "deluge_storage_resource.h" // resource manager: a Sample is an Asset, its SAMPLE clusters the Chunks
+#include "synth/sources/sample/perc_fill.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
+#include "util/misc.h"
 
 namespace {
 // While a Sample's length is still unknown (mid-recording), its cluster count is the number of clusters
@@ -496,7 +508,7 @@ deluge::synth::PercFill Sample::fillPercCache(int32_t startPosSamples, int32_t e
 		// idea.
 		if ((percCacheZone->endPos - startPosSamples) * playDirection
 		    >= -2048) { // -2048 helps massively. Not sure if we can go lower. Also tested -4096 - same result. Not
-			            // fine-tuned beyond that
+		                // fine-tuned beyond that
 
 			// Reset startPosSamples back to the zone endPos, which may have been a bit further back. That's the place
 			// where we're guaranteed that there's still a perc cache Cluster (I think? Or unless it's the first sample
@@ -706,7 +718,7 @@ doLoading:
 			// Bytes and samples are the same for the dest Cluster
 			int32_t samplesLeftThisDestCluster =
 			    reversed ? (posWithinPercClusterBig + 1)
-			             : ((Cluster::size << kPercBufferReductionMagnitude) - posWithinPercClusterBig);
+				         : ((Cluster::size << kPercBufferReductionMagnitude) - posWithinPercClusterBig);
 			numSamplesThisClusterReadWrite = std::min(numSamplesThisClusterReadWrite, samplesLeftThisDestCluster);
 		}
 
@@ -761,7 +773,7 @@ doLoading:
 
 	percCacheZone->samplesAtStartWhichShouldBeReplaced =
 	    std::max<int32_t>(2048, // 2048 is fairly arbitrary
-	                      (percCacheZone->endPos - percCacheZone->startPos) * playDirection);
+		                  (percCacheZone->endPos - percCacheZone->startPos) * playDirection);
 
 	// If we connected up to another, later zone...
 	if (willHitNextElement) {
@@ -1398,7 +1410,7 @@ Sample::PitchVerdict Sample::analysePitchWindow(int32_t* buffer, int32_t lengthD
 		float fundamentalIndexHere;
 		int32_t strengthHere =
 		    investigateFundamentalPitch(i, (kPitchDetectWindowSize >> 1), fftHeights, (uint64_t*)fftOutput,
-		                                floatIndexTable, &fundamentalIndexHere, lengthDoublings, doPrimeTest);
+			                            floatIndexTable, &fundamentalIndexHere, lengthDoublings, doPrimeTest);
 
 #if PITCH_DETECT_DEBUG_LEVEL
 		if (PITCH_DETECT_DEBUG_LEVEL >= 2 || strengthHere > bestStrength) {

@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 
 import std.compat;
 

@@ -17,8 +17,6 @@
 
 #pragma once
 
-import std.compat;
-
 namespace deluge::synth {
 
 /// @brief How a sample source plays past its end.

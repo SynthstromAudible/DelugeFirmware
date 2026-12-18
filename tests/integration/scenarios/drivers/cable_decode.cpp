@@ -23,14 +23,20 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/param_manager.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
+#include "serialization/value.h"
 #include "storage/document_format.h"
-#include "storage/value_tree_deserializer.h"
+#include "synth/modulation/cable.h"
 
+#include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -42,7 +48,7 @@ constexpr int32_t kAllAutomation = 2147483647;
 
 /// Every patchCables node under @p node, with its path.
 void collect(const Value& node, const std::string& path, std::vector<std::pair<std::string, const Value*>>& into) {
-	if (node.isMap()) {
+	if (node.is_map()) {
 		for (const auto& [key, child] : node.entries()) {
 			const std::string at = path + "/" + key;
 			if (key == "patchCables") {
@@ -53,7 +59,7 @@ void collect(const Value& node, const std::string& path, std::vector<std::pair<s
 			}
 		}
 	}
-	else if (node.isArray()) {
+	else if (node.is_array()) {
 		for (size_t i = 0; i < node.items().size(); ++i) {
 			collect(node.items()[i], path + "/" + std::to_string(i), into);
 		}

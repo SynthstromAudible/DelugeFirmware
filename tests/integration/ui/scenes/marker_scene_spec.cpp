@@ -33,27 +33,56 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
+#include "base/divide.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/state_access.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "model/lane_owner.h"
+#include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 
+#include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/metrics.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/oled/sample_position.h"
 #include "ui/widgets/oled/text.h"
@@ -63,7 +92,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
@@ -103,14 +131,13 @@
 #include "support/printers/ranges_cause_printer.h"
 #include "support/printers/rgb_printer.h"
 #include "support/printers/sound_record_printer.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 #include "support/record_state.h"
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -119,8 +146,13 @@
 #include <utility>
 #include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
 namespace Buttons {
@@ -196,8 +228,8 @@ struct DirectEvents {
 		const deluge::ui::shell::UiContext ctx{held, pads, shift, false, 0, deluge_profile()};
 		return marker_scene().handle(
 		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-		                               .encoder = deluge::ui::widgets::core::EncoderRole::Horizontal,
-		                               .delta = static_cast<int8_t>(delta)},
+			                           .encoder = deluge::ui::widgets::core::EncoderRole::Horizontal,
+			                           .delta = static_cast<int8_t>(delta)},
 		    ctx);
 	}
 };
@@ -295,7 +327,7 @@ bind::test::FakeWaveforms host_fake(const bind::WaveformAddress& at, std::option
 	const bind::Waveforms& host = *deluge::gui::shell_host::host_ports().waveforms;
 	const int64_t whole =
 	    deluge::base::ceil_div(static_cast<int64_t>(host.info(at).value_or(bind::WaveformInfo{}).length_samples),
-	                           deluge::ui::views::waveform::kColumns);
+		                       deluge::ui::views::waveform::kColumns);
 	const deluge::ui::views::waveform::PeakRead read =
 	    host.peaks(at, {.scroll = 0, .zoom = std::max<int64_t>(1, whole)});
 	bind::test::FakeWaveforms::Entry entry{.at = at, .info = host.info(at).value_or(bind::WaveformInfo{})};
@@ -374,8 +406,8 @@ struct FakeMarkerRig {
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
 		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-		                                .file_path = "SAMPLES/a.wav",
-		                                .zone = {.start = 0, .end = 1000}}}));
+			                            .file_path = "SAMPLES/a.wav",
+			                            .zone = {.start = 0, .end = 1000}}}));
 		fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip).end_pos = 1000;
 		fakes.host.waveforms.waveforms.push_back({.at = kRange, .info = kInfo});
 		bind::WaveformInfo clip = kInfo;
@@ -756,9 +788,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	it("writes a source's first range into the record when the editor is reached on a source with none", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		Song* const saved = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
-		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
 		const bool had_none = deluge::ui::scenes::spec::first_ranges(slot).empty();
 
@@ -769,7 +801,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			expect(menu::ensure_first_range(recorded)).to_be_true();
 			expect(recording.calls.size()).to_equal(size_t{1});
 			if (recording.calls.empty()) {
-				currentSong = saved;
+				deluge::test::make_current(saved);
 				return;
 			}
 			expect(recording.calls[0].kind).to_equal(bind::test::RecordingSoundWrites::Call::Kind::RANGES);
@@ -783,7 +815,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(deluge::ui::scenes::spec::first_ranges(slot).size()).to_equal(size_t{1});
 		expect(deluge::harness::soundIncoherence(*sound, *f.song)).to_equal(std::string{});
 		// The range is the one a source makes for itself, as legacy's getOrCreateFirstRange leaves it.
-		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound->getOrCreateFirstRange(1);
 		const std::vector<deluge::synth::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
 		const std::vector<deluge::synth::SourceRange> first =
@@ -794,7 +826,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			expect(first[0]).to_equal(legacy[0]);
 		}
 		expect(had_none).to_be_true();
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("keeps the range's loop lock when another file is loaded into the range, as main's holder keeps it", _ {
@@ -981,7 +1013,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		voice->head().phase = deluge::dsp::UQ<24>::from_raw(0x5EED); // a re-seat takes the voice off the sample, which loses this
 
 		deluge::edits::audioClipSettingFor(*r.f.clip, "endSamplePos",
-		                                   deluge::serialization::Value::makeNumber(kSampleLength - 100));
+		                                   deluge::serialization::Value::make_integer(kSampleLength - 100));
 		expect(r.recorded()).to_equal(r.played());
 		expect(r.f.clip->voiceSample).to_equal(voice);
 		expect(voice->phase().raw()).to_equal(0x5EEDU);

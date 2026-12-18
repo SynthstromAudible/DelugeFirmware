@@ -1,12 +1,17 @@
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <limits>
 #include <string>
 #include <string_view>
+
+#include <cppspec.hpp>
 
 using namespace deluge::host::chains;
 using deluge::plugin::ParamId;
@@ -58,8 +63,8 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
     {.id = param::kBassFreq, .file_name = "bassFreq"},
     {.id = param::kTrebleFreq, .file_name = "trebleFreq"},
     {.id = param::kSampleRateReduction,
-     .file_name = "sampleRateReduction",
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "sampleRateReduction",
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kBitcrushAmount, .file_name = "bitcrushAmount", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kModFXOffset, .file_name = "modFXOffset"},
     {.id = param::kModFXFeedback, .file_name = "modFXFeedback", .default_value = std::numeric_limits<int32_t>::min()},
@@ -69,13 +74,13 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
     {.id = param::kModFXDepth, .file_name = "modFXDepth"},
     {.id = param::kDelayRate, .file_name = "delayRate", .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kDelayFeedback,
-     .file_name = "delayFeedback",
-     .default_value = std::numeric_limits<int32_t>::min(),
-     .flags = plugin::ParamFlag::MiddleDetent},
+	 .file_name = "delayFeedback",
+	 .default_value = std::numeric_limits<int32_t>::min(),
+	 .flags = plugin::ParamFlag::MiddleDetent},
     {.id = param::kPan,
-     .file_name = "pan",
-     .mapping = plugin::MappingKind::Pan,
-     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
+	 .file_name = "pan",
+	 .mapping = plugin::MappingKind::Pan,
+	 .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kLpfFrequency, .file_name = "lpfFrequency", .default_value = std::numeric_limits<int32_t>::max()},
     {.id = param::kLpfResonance, .file_name = "lpfResonance", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kLpfMorph, .file_name = "lpfMorph", .default_value = std::numeric_limits<int32_t>::min()},
@@ -85,15 +90,15 @@ constexpr std::array<plugin::ParamInfo, 27> kRecordedRows{{
     {.id = param::kReverbAmount, .file_name = "reverbAmount", .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kVolume, .file_name = "volume"},
     {.id = param::kSidechainCompressorVolume,
-     .file_name = "sidechainCompressorVolume",
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "sidechainCompressorVolume",
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kPitchAdjust,
-     .file_name = "pitchAdjust",
-     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
+	 .file_name = "pitchAdjust",
+	 .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
-     .file_name = "tempo",
-     .flags =
-         plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
+	 .file_name = "tempo",
+	 .flags =
+	     plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
 }};
 
 /// Every field of @p row as text, so a failing comparison names the row and shows the field that differs.

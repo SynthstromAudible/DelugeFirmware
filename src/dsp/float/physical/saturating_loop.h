@@ -17,8 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/math/clamp.h"
@@ -87,7 +85,7 @@ struct SaturatingLoop {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::period, &CoefficientsT::loop_gain, &CoefficientsT::tap_gain,
-		               &CoefficientsT::period_glide, &CoefficientsT::gain_glide};
+			           &CoefficientsT::period_glide, &CoefficientsT::gain_glide};
 	};
 	using Coefficients = CoefficientsT<f32>;
 

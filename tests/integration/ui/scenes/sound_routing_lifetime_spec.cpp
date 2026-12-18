@@ -2,6 +2,7 @@
 /// @brief A sound's routing through its lifetime: the routing a row holds before a kit adopts it moves into the row's
 /// slot and is played from there; when the row's record goes, the row takes it back; the runtime's copies follow.
 
+#include "definitions_cxx.hpp"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
@@ -11,11 +12,11 @@
 #include "support/printers/sound_routing_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
-
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 

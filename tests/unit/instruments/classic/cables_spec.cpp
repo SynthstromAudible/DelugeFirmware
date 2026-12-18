@@ -1,10 +1,15 @@
 #include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "support/printers/cable_route_printer.h"
 #include "synth/modulation/cable.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
+#include <string_view>
 
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::ParamId;

@@ -18,9 +18,11 @@
 #include "midi/message.h"
 #include "midi/protocol/clock.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
+#include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

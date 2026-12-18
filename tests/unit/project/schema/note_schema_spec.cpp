@@ -1,21 +1,28 @@
+#include "project/doc_note_row.h"
+#include "project/iterance.h"
+#include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
 #include "serialization/schema/codec.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/doc_note_printer.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
+#include <cppspec.hpp>
+
 using namespace deluge::project;
 using namespace deluge::project::schema;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -29,19 +36,19 @@ DocNoteRow row_with_notes() {
 	row.notes = {
 	    {.pos = 0, .length = 24, .velocity = 100, .probability = 20, .iterance = 0, .fill = 0, .lift = 64},
 	    {.pos = 24,
-	     .length = 12,
-	     .velocity = 90,
-	     .probability = kFollowPreviousProbability | 10,
-	     .iterance = 0,
-	     .fill = 1,
-	     .lift = 70},
+		 .length = 12,
+		 .velocity = 90,
+		 .probability = kFollowPreviousProbability | 10,
+		 .iterance = 0,
+		 .fill = 1,
+		 .lift = 70},
 	    {.pos = 48,
-	     .length = 6,
-	     .velocity = 1,
-	     .probability = 5,
-	     .iterance = Iterance{.divisor = 4, .steps = 0b1010}.packed(),
-	     .fill = 2,
-	     .lift = 127},
+		 .length = 6,
+		 .velocity = 1,
+		 .probability = 5,
+		 .iterance = Iterance{.divisor = 4, .steps = 0b1010}.packed(),
+		 .fill = 2,
+		 .lift = 127},
 	};
 	return row;
 }
@@ -59,7 +66,7 @@ std::vector<std::string> keys(const Value& map) {
 describe note_schema("a note row's notes in the clean format", ${
 	it("round-trip every field, the packed ones in their parts", _ {
 		const DocNoteRow row = row_with_notes();
-		const auto back = sch::decode(kRowSchema, *parseJson(write_json(sch::encode(kRowSchema, row))));
+		const auto back = sch::decode(kRowSchema, *parse_json(write_json(sch::encode(kRowSchema, row))));
 		expect(back).to_have_value();
 		expect(back->value.notes).to_equal(row.notes);
 		expect(back->report.notes.size()).to_equal(std::size_t{0});
@@ -79,7 +86,7 @@ describe note_schema("a note row's notes in the clean format", ${
 	});
 
 	it("clamp a probability past its range, keep a fill whose word is unknown, and give a missing field a new note's", _ {
-		const auto back = sch::decode(kRowSchema, *parseJson(R"({"notes": [{"probability": 30, "fill": "sometimes"}]})"));
+		const auto back = sch::decode(kRowSchema, *parse_json(R"({"notes": [{"probability": 30, "fill": "sometimes"}]})"));
 		expect(int{back->value.notes[0].probability}).to_equal(kProbabilityValueCount);
 		expect(int{back->value.notes[0].fill}).to_equal(0);
 		expect(back->value.notes[0].length).to_equal(1);
@@ -95,7 +102,7 @@ describe note_schema("a note row's notes in the clean format", ${
 		const Value written = sch::encode(kRowSchema, row);
 		expect(written.find("notes")->items()[0].find("anchor")->str()).to_equal(std::string{"null"}); // derived: absent, as null
 		expect(written.find("notes")->items()[1].find("anchor")->str()).to_equal(std::string{"-1"});
-		const auto back = sch::decode(kRowSchema, *parseJson(write_json(written)));
+		const auto back = sch::decode(kRowSchema, *parse_json(write_json(written)));
 		expect(back->value.notes).to_equal(row.notes);
 	});
 

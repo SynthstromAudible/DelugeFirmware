@@ -1,7 +1,6 @@
 #pragma once
 #include "libdeluge/board.h"
 #include "ui/shell/profile.h"
-import std.compat;
 
 namespace deluge::ui::shell {
 

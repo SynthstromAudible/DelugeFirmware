@@ -21,6 +21,8 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
 #include "serialization/value.h"
 
 import std.compat;
@@ -191,35 +193,35 @@ void glide_runs(bool moving, uint32_t frames, const Voice& voice, const Render& 
 /// @brief The knobs every resonator kind shares, as params 0–4 (pitch, structure, brightness, damping, position).
 inline constexpr std::array<plugin::FloatParam, 5> kResonatorParams{
     plugin::FloatParam{.id = plugin::ParamId{0},
-                       .name = "pitch",
-                       .min = 0.f,
-                       .max = 127.f,
-                       .default_value = 57.f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "pitch",
+	                   .min = 0.f,
+	                   .max = 127.f,
+	                   .default_value = 57.f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{1},
-                       .name = "structure",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 0.25f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "structure",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 0.25f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{2},
-                       .name = "brightness",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 0.5f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "brightness",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 0.5f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{3},
-                       .name = "damping",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 0.5f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "damping",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 0.5f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{4},
-                       .name = "position",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 0.5f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "position",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 0.5f,
+	                   .scope = plugin::ModScope::Layer},
 };
 
 /// @brief A kind whose state holds nothing: its params are its host's to keep.
@@ -228,10 +230,10 @@ struct NoState {
 };
 /// @brief NoState's codec: an empty map, any map read.
 [[nodiscard]] inline serialization::Value encode_nothing() {
-	return serialization::Value::makeMap();
+	return serialization::Value::make_map();
 }
 [[nodiscard]] inline std::expected<void, plugin::StateError> decode_nothing(const serialization::Value& value) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	return {};

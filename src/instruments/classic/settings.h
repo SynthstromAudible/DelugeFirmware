@@ -21,7 +21,7 @@
 #include "plugin/types/setting.h"
 #include "serialization/value.h"
 
-import std;
+import std.compat;
 
 namespace deluge::instruments::classic {
 

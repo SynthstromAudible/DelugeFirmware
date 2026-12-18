@@ -20,6 +20,7 @@
 #include "effects/param_row.h"
 #include "effects/params.h"
 #include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 import std.compat;
 
@@ -85,9 +86,9 @@ inline constexpr std::array<plugin::ParamInfo, 27> kParams{{
     effects::row(param::kDelayRate, effects::params::kDelayRate),
     effects::row(param::kDelayFeedback, effects::params::kDelayFeedback, {.default_value = detail::kMin}),
     {.id = param::kPan,
-     .file_name = "pan",
-     .mapping = plugin::MappingKind::Pan,
-     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
+	 .file_name = "pan",
+	 .mapping = plugin::MappingKind::Pan,
+	 .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     effects::row(param::kLpfFrequency, effects::params::kLpfFrequency, {.default_value = detail::kMax}),
     effects::row(param::kLpfResonance, effects::params::kLpfResonance, {.default_value = detail::kMin}),
     effects::row(param::kLpfMorph, effects::params::kLpfMorph, {.default_value = detail::kMin}),
@@ -97,15 +98,15 @@ inline constexpr std::array<plugin::ParamInfo, 27> kParams{{
     effects::row(param::kReverbAmount, effects::params::kReverbSend, {.default_value = detail::kMin}),
     {.id = param::kVolume, .file_name = "volume"},
     {.id = param::kSidechainCompressorVolume,
-     .file_name = "sidechainCompressorVolume",
-     .default_value = std::numeric_limits<int32_t>::min()},
+	 .file_name = "sidechainCompressorVolume",
+	 .default_value = std::numeric_limits<int32_t>::min()},
     {.id = param::kPitchAdjust,
-     .file_name = "pitchAdjust",
-     .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
+	 .file_name = "pitchAdjust",
+	 .flags = plugin::ParamFlag::Centred | plugin::ParamFlag::MiddleDetent},
     {.id = param::kTempo,
-     .file_name = "tempo",
-     .flags =
-         plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
+	 .file_name = "tempo",
+	 .flags =
+	     plugin::ParamFlag::NoUndo | plugin::ParamFlag::FloatInterpolation | plugin::ParamFlag::AbsoluteAutomation},
 }};
 
 /// @brief The filters' ids, in the filter's param order (effects::params::kFilterParams).

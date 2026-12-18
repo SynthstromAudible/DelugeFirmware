@@ -5,10 +5,13 @@
 /// are
 ///        read over, the cables the source blinks find on it, and the names that make two blink plans compare as text.
 
+#include "definitions_cxx.hpp"
 #include "effects/reverb.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -18,9 +21,11 @@
 #include "model/song/song.h"
 #include "modulation/patch/patch_cable.h"
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <optional>
@@ -66,8 +71,8 @@ inline const menu::MenuContext& install_sound_context() {
 	SongFixture& fixture = sound_fixture();
 	static const menu::MenuContext ctx =
 	    spec::ctx_of(*fixture.song, deluge::gui::menuViewOf(fixture.clip), 0, false, false, false,
-	                 /*kit_global_fx=*/false);
-	currentSong = fixture.song;
+		             /*kit_global_fx=*/false);
+	deluge::test::make_current(fixture.song);
 	fixture.song->setCurrentClip(menu_engine(ctx, *fixture.song).clip);
 	return ctx;
 }

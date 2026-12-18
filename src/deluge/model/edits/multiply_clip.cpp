@@ -1,14 +1,22 @@
 #include "model/edits/multiply_clip.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 

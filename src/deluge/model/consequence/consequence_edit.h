@@ -1,8 +1,9 @@
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
 #include "model/edits/reversible_edit.h"
-import std;
+import std.compat;
 
 /// @brief One ReversibleEdit's inverse, held in an Action's Consequence list beside the legacy records.
 ///

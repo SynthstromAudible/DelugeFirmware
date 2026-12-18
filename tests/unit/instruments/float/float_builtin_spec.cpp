@@ -2,26 +2,40 @@
 // deluge.resources, so its leases go to the shared provider the plugin registers. Silent until a table's build has
 // run, then the table, for warp (flat and rotating) and for a Wavetable FM operator.
 
+#include "dsp/float/warp/warp_osc.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "instruments/float/state.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/resource_service.h"
 #include "plugin/resources/resource_provider.h"
 #include "plugin/resources/seams.h"
 
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_voice.h"
 #include "test_host.h"
 
+#include <clap/plugin.h>
+#include <clap/process.h>
+#include <clap/version.h>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <new>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

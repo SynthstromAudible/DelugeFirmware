@@ -16,6 +16,14 @@
 /// A press refused by the gate (an audition held, SESSION held) does nothing; a press while every slot is held is
 /// still the latest press.
 
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -23,8 +31,10 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
-import std;
+import std.compat;
 
 import deluge.music;
 
@@ -216,10 +226,10 @@ void InstrumentClipScene::hold_square(uint8_t x, uint8_t y, const HeldRow& at, c
 	}
 	ports_->note_holds->hold(
 	    {.notes = {.row = at.row, .pos = blurred ? hold.start : hold.first, .length = blurred ? hold.width : 0},
-	     .first_note = hold.first,
-	     .width = hold.width,
-	     .y = y,
-	     .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
+		 .first_note = hold.first,
+		 .width = hold.width,
+		 .y = y,
+		 .slot = slot.transform([](services::PressSlot p) { return std::to_underlying(p); })});
 }
 
 void InstrumentClipScene::edit_pad_tail(services::PressSlot slot, uint32_t start, uint32_t end) {

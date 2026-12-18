@@ -1,7 +1,11 @@
 #include "io/stream.hpp"
 
 #include "io/c_path.h"
+#include "io/file.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_stream.h"
+#include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 
 import std.compat;
 

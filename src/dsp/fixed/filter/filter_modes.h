@@ -19,7 +19,6 @@
 
 #include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/curves/instant_tan.h"
 
 import std.compat;

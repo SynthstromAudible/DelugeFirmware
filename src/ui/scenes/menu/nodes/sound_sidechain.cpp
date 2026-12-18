@@ -22,9 +22,9 @@
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
 
 #include "plugin/types/rate_tables.h"
-#include "plugin/types/sync.h"
+#include "ui/scenes/menu/node.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

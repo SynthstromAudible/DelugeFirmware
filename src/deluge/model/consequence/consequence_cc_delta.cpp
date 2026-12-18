@@ -17,8 +17,11 @@
 
 #include "model/consequence/consequence_cc_delta.h"
 
+#include "definitions_cxx.hpp"
+#include "model/edits/midi_cc_model.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "project/param_address.h"
 
 import std;
 

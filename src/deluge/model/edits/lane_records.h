@@ -3,6 +3,7 @@
 /// @file
 /// @brief The exact way back of an edit of lanes: each changed lane's record, undone or redone node for node.
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
@@ -134,8 +135,8 @@ template <class Covers>
 std::optional<RecordedLanes> clear_lanes(Context& ctx, std::span<const LaneOwnerSpan> owners, Covers&& covers) {
 	std::vector<LaneEntry> entries =
 	    record_lanes(ctx, owners,
-	                 [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
-	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		             [&](const LaneOwnerSpan& /*owner*/, const project::ParamAddress& address,
+		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 		                 if (lane.nodes().empty() || !covers(address)) {
 			                 return std::nullopt;
 		                 }
@@ -153,7 +154,7 @@ std::optional<RecordedLanes> repeat_lanes(Context& ctx, std::span<const LaneOwne
 	std::vector<LaneEntry> entries = record_lanes(
 	    ctx, owners,
 	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& /*address*/,
-	        project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		    project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 		    const auto length = static_cast<uint32_t>(length_of(owner));
 		    if (length <= static_cast<uint32_t>(owner.length)) {
 			    return std::nullopt;

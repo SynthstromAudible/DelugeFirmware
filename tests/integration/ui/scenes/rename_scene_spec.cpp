@@ -11,30 +11,56 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
 ///       `menu_scene_spec.cpp` runs under.
 
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "fakes.h"
+#include "gui/l10n/language.h"
+#include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
+#include "hid/led/indicator_leds.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
 #include "support/automation_fakes.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/instrument/midi_instrument.h"
 #include "project/device_settings.h"
 #include "project/setting_group.h"
+#include "support/session_rig.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/oled/rename.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "base/notify/notice_queue.h"
@@ -57,10 +83,6 @@
 #include "support/song_fixture.h"
 
 #include "support/mocks/fake_surfaces.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
 
 #include <algorithm>
 #include <array>
@@ -73,9 +95,29 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "serialization/value.h"
+#include "support/current_song.h"
 #include "support/menu_context.h"
+
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+#include <span>
+#include <utility>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -187,7 +229,7 @@ struct Rig {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 		menu_scene().reset_process_state(); // each example starts with the rows a boot has
 	}
 
@@ -290,7 +332,7 @@ spec::SongFixture kit_fixture() {
 }
 
 MenuContext context_of(spec::SongFixture& f) {
-	currentSong = f.song;
+	deluge::test::make_current(f.song);
 	return spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false,
 	                    /*kit_global_fx=*/false);
 }
@@ -524,17 +566,17 @@ const std::vector<CcCase>& cases() {
 	static const std::vector<CcCase> all{
 	    {.c = {.name = "cc74_opens_on_its_label", .steps = cc74_rename().s}, .labelled = true},
 	    {.c = {.name = "cc74_opens_empty_unlabelled",
-	           .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
+		       .steps = cc74_rename().turn(EncoderRole::Select, 1).tap(ButtonId::Back).s}},
 	    {.c = {.name = "cc74_typed_and_confirmed", .steps = cc74_rename().type("LPF").tap(ButtonId::SelectEnc).s},
-	     .labelled = true},
+		 .labelled = true},
 	    {.c = {.name = "cc74_typed_and_cancelled", .steps = cc74_rename().type("X").tap(ButtonId::Back).s},
-	     .labelled = true},
+		 .labelled = true},
 	    {.c = {.name = "pitch_bend_refuses", .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).s}},
 	    {.c = {.name = "pitch_bend_refused_then_waits",
-	           .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
+		       .steps = Steps{}.pad(kPitchBendX, kPitchBendY).shift_pad(11, 5).wait(kSettleMs).s}},
 	    {.c = {.name = "cc74_opened_then_waits",
-	           .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
-	     .labelled = true},
+		       .steps = cc74_rename().wait(kSettleMs).tap(ButtonId::Back).wait(kSettleMs).s},
+		 .labelled = true},
 	};
 	return all;
 }
@@ -544,7 +586,7 @@ MIDIInstrument* current_midi() {
 	Clip* const clip = getCurrentClip();
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<MIDIInstrument*>(clip->output)
-	           : nullptr;
+			   : nullptr;
 }
 
 /// @brief @p model without legacy's UI mode (`uimode=`), which the view's frames do not carry: the scene keeps its
@@ -1514,7 +1556,7 @@ describe rename_rejection("scenes::rename::RenameScene rejection", $ {
 		{
 			// Every other target takes the base `allowEmpty() == true`.
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::makeScalar("Verse"));
+			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::make_text("Verse"));
 			Rig r;
 			r.open_rename(context_of(f), TargetId::Clip);
 			r.tick(0);
@@ -1692,7 +1734,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		deluge::base::notify::dirty().drain();
 		{
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::makeScalar("Verse"));
+			deluge::edits::clipSettingFor(*f.clip, "name", deluge::serialization::Value::make_text("Verse"));
 			Rig r;
 			r.open_menu(*menu::MenuScene::roots()[static_cast<size_t>(MenuContext::Root::Sound)],
 			            nodes::edit_clip_name, context_of(f));
@@ -1703,7 +1745,7 @@ describe rename_from_menu("scenes::rename::RenameScene from the menu", $ {
 		}
 		{
 			spec::SongFixture f = spec::make_synth_song();
-			deluge::edits::trackSettingFor(*f.instrument, "name", deluge::serialization::Value::makeScalar("Lead"));
+			deluge::edits::trackSettingFor(*f.instrument, "name", deluge::serialization::Value::make_text("Lead"));
 			Rig r;
 			r.open_menu(*menu::MenuScene::roots()[static_cast<size_t>(MenuContext::Root::Sound)],
 			            nodes::edit_track_name, context_of(f));

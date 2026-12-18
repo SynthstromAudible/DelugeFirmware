@@ -1,4 +1,6 @@
 #include "ui/gfx/oled/icons.h"
+#include "ui/gfx/oled/icon.h"
+import std.compat;
 
 #define DEFINE_ICON(name, num_bytes_tall, ...)                                                                         \
 	static const uint8_t name##_data[] = {__VA_ARGS__};                                                                \

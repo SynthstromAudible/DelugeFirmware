@@ -16,12 +16,16 @@
  */
 
 #include "model/instrument/kit.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "arp/params.h"
+#include "arp/values.h"
+#include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
 #include "gui/ui/ui.h"
-#include "instruments/classic/params.h"
 #include "io/debug/log.h"
+#include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device.h"
@@ -29,6 +33,8 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
+#include "midi/protocol/expression_config.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -40,9 +46,15 @@
 #include "model/edits/row_mute.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_inputs.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/fx/stutter_gesture.h"
+#include "model/fx/track_channel.h"
+#include "model/instrument/drum_pool.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/instrument/live_note.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/mpe_capture.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/baseline_codec.h"
@@ -57,26 +69,35 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/arpeggiator.h"
-#include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
+#include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
+#include "project/note_address.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
+#include "util/c_string.h"
 #include "util/functions.h" // stringToInt (id-first drum peek)
-#include "util/notify.h"
 #include "util/sound_menu_open.h"
+#include "util/string.h"
 #include "util/structural_edit_probe.h"
-import std;
+import std.compat;
+#include <cstddef>
 #include <cstring>
 
 namespace params = deluge::modulation::params;
@@ -123,7 +144,22 @@ void Kit::resolve_selected_drum() {
 	}
 }
 
+#ifdef DELUGE_HOST
+namespace {
+std::atomic<uint32_t> g_render_rows_view_reads{0};
+} // namespace
+
+uint32_t deluge::model::render_rows_view_reads() noexcept {
+	return g_render_rows_view_reads.load(std::memory_order_relaxed);
+}
+#endif
+
 const deluge::project::Kit& Kit::rows_view() const {
+#ifdef DELUGE_HOST
+	if (deluge::memory::onRenderTier()) {
+		g_render_rows_view_reads.fetch_add(1, std::memory_order_relaxed);
+	}
+#endif
 	if (rows_song_ != nullptr && id()) {
 		const deluge::project::Track* track = rows_song_->project.topology.track(deluge::project::TrackId{*id()});
 		if (track != nullptr && track->device.kit) {
@@ -137,17 +173,29 @@ int32_t Kit::row_count() const {
 	return static_cast<int32_t>(std::ssize(rows_view().rows));
 }
 
+deluge::model::RowDrums::RowDrums(const ::Kit& kit) : kit_(&kit) {
+	if (memory::onRenderTier()) {
+		// A kit the render plays is the current song's
+		const ::Song* song = kit.rows_song_ != nullptr ? kit.rows_song_ : currentSong;
+		rows_ = song != nullptr ? published_rows(*song, kit) : std::span<Drum* const>{};
+		table_ = true;
+	}
+}
+
 Drum* deluge::model::RowDrums::iterator::operator*() const {
-	return kit_->drum_at(at_);
+	return table_ != nullptr ? (*table_)[static_cast<std::size_t>(at_)] : kit_->drum_at(at_);
 }
 
 bool deluge::model::RowDrums::iterator::done() const {
+	if (table_ != nullptr) {
+		return at_ < 0 || at_ >= std::ssize(*table_);
+	}
 	return at_ < 0 || at_ >= kit_->row_count();
 }
 
 void deluge::model::RowDrums::iterator::skip() {
-	if (at_ < 0) {
-		return;
+	if (at_ < 0 || table_ != nullptr) {
+		return; // the table's rows hold built drums only
 	}
 	const auto& rows = kit_->rows_view().rows;
 	while (at_ < std::ssize(rows) && kit_->drum(rows[at_].id) == nullptr) {
@@ -251,7 +299,7 @@ bool Kit::writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Son
 	Instrument::writeDataToFile(writer, clipForSavingOutputOnly, song);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::GLOBAL);
+		                               deluge::bridge::BaselineHolder::Kit);
 	}
 
 	ParamManager* paramManager;
@@ -480,7 +528,7 @@ doReadDrum:
 			reader.exitTag();
 		}
 		else if (deluge::bridge::readBaselineTag(reader, tagName, static_cast<const Output*>(this),
-		                                         deluge::bridge::BaselineHolder::GLOBAL)) {}
+		                                         deluge::bridge::BaselineHolder::Kit)) {}
 		else {
 			Error result = deluge::model::readEffectTag(reader, tagName, *effectsOwner(), &paramManager,
 			                                            readAutomationUpToPos, &defaultArpSettings, nullptr, song);
@@ -855,7 +903,7 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 		    channel_.bypassAdjustments(track_reads(kitReads), reverbAmountAdjust);
 		channel_.rendered_last_time =
 		    renderContent(modelStackWithTimelineCounter, output, nullptr, reverbBuffer, adjustments,
-		                  sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
+			              sideChainHitPending, shouldLimitDelayFeedback, isClipActive, 134217728, 134217728);
 	}
 	// render kit row with kit affect entire FX
 	else {
@@ -870,8 +918,8 @@ void Kit::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, d
 		                 .recorder = recorder},
 		                [&](const deluge::model::ContentBlock& c) {
 			                return renderContent(modelStackWithTimelineCounter, c.buffer, nullptr, c.reverb_buffer,
-			                                     *c.adjustments, c.side_chain_hit_pending,
-			                                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
+							                     *c.adjustments, c.side_chain_hit_pending,
+							                     c.should_limit_delay_feedback, c.is_clip_active, 134217728, 134217728);
 		                });
 		if (playbackHandler.isEitherClockActive() && !playbackHandler.ticksLeftInCountIn && isClipActive) {
 			track_player().tick_samples(static_cast<int32_t>(output.size()));
@@ -928,7 +976,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					    modelStackWithTimelineCounter
 					        ->addNoteRow(kitInstruction.glideNoteCodeOffPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
@@ -944,7 +992,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 					    modelStackWithTimelineCounter->addNoteRow(kitInstruction.noteCodeOffPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOff(modelStackWithThreeMainThings);
 				}
 			}
@@ -962,7 +1010,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 					    modelStackWithTimelineCounter
 					        ->addNoteRow(kitInstruction.arpNoteOn->noteCodeOnPostArp[0], thisNoteRow)
 					        ->addOtherTwoThings(deluge::model::owner_of(*thisNoteRow->drum),
-					                            &thisNoteRow->paramManager);
+							                    &thisNoteRow->paramManager);
 					thisNoteRow->drum->noteOn(modelStackWithThreeMainThings, kitInstruction.arpNoteOn->velocity,
 					                          kitInstruction.arpNoteOn->mpeValues, 0, kitInstruction.sampleSyncLengthOn,
 					                          0, 0);
@@ -1123,7 +1171,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 				        thisNoteRow->paramManager.getPatchCableSetSummary());
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-				                    *modelStackWithParamCollection->paramManager);
+					                *modelStackWithParamCollection->paramManager);
 			}
 		}
 	}
@@ -1149,7 +1197,7 @@ void Kit::setupPatching(ModelStackWithTimelineCounter* modelStack) {
 
 				((PatchCableSet*)modelStackWithParamCollection->paramCollection)
 				    ->setupPatching(deluge::model::sound_of(modelStackWithParamCollection->owner),
-				                    *modelStackWithParamCollection->paramManager);
+					                *modelStackWithParamCollection->paramManager);
 			}
 		}
 	}
@@ -1170,7 +1218,7 @@ bool Kit::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend
 				NoteRow* thisNoteRow = &(*noteRows)[i];
 
 				if (thisNoteRow->drum) { // In a perfect world we'd do this for every Drum, even any without NoteRows in
-					                     // new Clip, but meh this'll be fine
+				                         // new Clip, but meh this'll be fine
 
 					thisNoteRow->drum->noteRowAssignedTemp = true;
 					thisNoteRow->drum->earlyNoteVelocity = 0;
@@ -1232,9 +1280,9 @@ void Kit::bindDrum(SoundDrum& drum) {
 	NoteRow* row = activeClip != nullptr ? static_cast<InstrumentClip*>(activeClip)->getNoteRowForDrum(&drum) : nullptr;
 	const std::optional<deluge::project::OwnerKey> owner =
 	    drum.id() ? std::optional{deluge::project::OwnerKey{.owner = deluge::project::OwnerId::drum(*drum.id()),
-	                                                        .clip_id = row != nullptr ? std::optional{activeClip->id()}
-	                                                                                  : std::nullopt}}
-	              : std::nullopt;
+		                                                    .clip_id = row != nullptr ? std::optional{activeClip->id()}
+		                                                                              : std::nullopt}}
+		          : std::nullopt;
 	deluge::players::bindTo(drum.player(), drumParams(drum), row != nullptr,
 	                        deluge::players::positionOf(activeClip, row), owner);
 	if (drum.player().bound()) {
@@ -1686,7 +1734,7 @@ void Kit::offerReceivedNote(ModelStackWithTimelineCounter* modelStack, deluge::m
 
 			ModelStackWithNoteRow* modelStackWithNoteRow =
 			    thisDrum->lane() ? deluge::bridge::drum_stack_on(*modelStack, *this, instrumentClip, *thisDrum->lane())
-			                     : nullptr;
+				                 : nullptr;
 
 			NoteRow* thisNoteRow =
 			    modelStackWithNoteRow != nullptr ? modelStackWithNoteRow->getNoteRowAllowNull() : nullptr;

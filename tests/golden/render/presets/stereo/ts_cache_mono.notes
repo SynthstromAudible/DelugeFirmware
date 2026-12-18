@@ -1,0 +1,4 @@
+# A mono source stretched in a stereo render while the voice writes its sample cache (sample/ts_cached_loop on the mono
+# tone, rendered in stereo).
+4608 90 48 64
+80000 80 48 40

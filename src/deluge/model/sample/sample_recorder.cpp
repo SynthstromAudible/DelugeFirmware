@@ -16,22 +16,31 @@
  */
 
 #include "model/sample/sample_recorder.h"
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/float/dynamics/level_detector.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui_timer_manager.h"
+#include "gui/ui/ui.h"
+#include "io/debug/log.h"
 #include "io/file.hpp"
 #include "io/stream.hpp"
+#include "libdeluge/channel.h"
 #include "libdeluge/clock.h"
-#include "libdeluge/control_surface.h"
 #include "libdeluge/file_io.h"
 #include "libdeluge/file_stream.h"
 #include "libdeluge/stream_io.h"
+#include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/last_file_path_loaded.h"
+#include "model/sample/level_handoff.h"
+#include "model/sample/recorder_create_policy.h"
+#include "model/sample/recorder_finalize_policy.h"
 #include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -40,10 +49,11 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/byte_channel.h"
 #include "storage/cluster/cluster.h"
+#include "storage/storage_manager.h"
 #include "util/boot.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
-#include "util/notify.h"
+#include "util/misc.h"
 import std.compat;
 
 static_assert(std::atomic<int32_t>::is_always_lock_free,
@@ -598,8 +608,8 @@ void SampleRecorder::finalizePrologueOnce() {
 			hadCardError = true;
 		}
 		else { // No error
-			   // Having just created a new cluster, there'll be one more completed one to write
-			   // The drain phase writes these one per tick; nothing to do here but let it.
+		       // Having just created a new cluster, there'll be one more completed one to write
+		       // The drain phase writes these one per tick; nothing to do here but let it.
 		}
 	}
 }

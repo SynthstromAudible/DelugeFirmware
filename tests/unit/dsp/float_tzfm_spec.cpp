@@ -22,26 +22,31 @@
 // bit; its output is pinned by digest.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
-#include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/table_oscillator.h"
 #include "dsp/float/osc/tzfm_oscillator.h"
 
 #include "float_kernel_records.h"
-#include "layered_drum_spec_helpers.h"
 #include "spectrum.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
 #include <random>
 #include <vector>
 
+#include "layered_drum_spec_helpers.h"
+#include "macro_spec_helpers.h"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::test::layered_drum;

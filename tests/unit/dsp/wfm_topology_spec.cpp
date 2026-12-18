@@ -21,12 +21,12 @@
 #include "synth/pool/wfm_topology.h"
 
 #include <array>
-#include <cppspec.hpp>
-#include <cstdint>
+#include <cstddef>
 #include <initializer_list>
 #include <string>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 

@@ -8,25 +8,38 @@
 /// The sample never touches the card: its peak index is seeded (`peak_seed.h`), so every column on block boundaries is
 /// answered from the index and the waveform the fixture asked for is drawn with no reader opened.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
+#include "model/lane_owner.h"
 #include "peak_seed.h"
+#include "project/clip_address.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/sample_marker.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/sound_writes.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/view_state.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
 #include "memory/heaps.h"
 #include "model/clip/audio_clip.h"
+#include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_holder_for_voice.h"
@@ -36,13 +49,13 @@
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include "support/menu_context.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/record_state.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

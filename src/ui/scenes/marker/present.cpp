@@ -6,9 +6,18 @@
 #include "project/device_settings.h"
 #include "project/sample_marker.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/marker/pins.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/views/grid/marker.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/marker.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/markers.h"
+#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 

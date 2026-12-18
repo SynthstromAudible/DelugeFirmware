@@ -1,12 +1,16 @@
+#include "dsp/core/fixed_point.h"
 #include "effects/delay.h"
+#include "effects/state.h"
+#include "plugin/types/sync.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 
 using namespace deluge::effects;
 using deluge::dsp::Q;
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace plugin = deluge::plugin;
 

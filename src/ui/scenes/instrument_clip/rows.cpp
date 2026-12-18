@@ -15,6 +15,11 @@
 ///
 /// Held notes, or SESSION, refuse an audition or mute press; their releases always end their holds.
 
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/note_holds.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -22,8 +27,11 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::instrument_clip {
 

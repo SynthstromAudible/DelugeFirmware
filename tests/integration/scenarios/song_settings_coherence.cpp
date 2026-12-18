@@ -1,3 +1,13 @@
+#include "definitions_cxx.hpp"
+#include "model/fx/effects_owner.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/param.h"
+#include "plugin/types/setting.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/setting_group.h"
 #include "scenarios/slot_coherence.h"
 
 #include "io/midi/mapping_index.h"
@@ -22,8 +32,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 

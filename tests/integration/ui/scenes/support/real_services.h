@@ -19,6 +19,7 @@
 
 #include "gui/ui/shell_host/knob_focus.h"
 #include "model/song/song.h"
+#include "ui/shell/router.h"
 #include "ui/shell/shell.h"
 
 #include <functional>

@@ -1,4 +1,6 @@
+#include "dsp/fixed/filter/filter_modes.h"
 #include "effects/filter_slots.h"
+#include "effects/words.h"
 
 #include <cppspec.hpp>
 

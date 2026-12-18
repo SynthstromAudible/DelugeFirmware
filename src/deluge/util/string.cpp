@@ -1,18 +1,19 @@
 #include "util/string.h"
-#include "util/lookuptables/note_letters.h"
-
-#include "hid/display/display.h" // the global `display` (was previously seen transitively via lookuptables.h)
+#include "base/string_format.h"
+#include "definitions_cxx.hpp"
 #include "printf.h"
 #include "util/c_string.h" // intToHex
 #include "util/etl_string.h"
-#include "util/lookuptables/lookuptables.h"
+#include "util/lookuptables/note_letters.h"
 #include "util/try.h"
-import std.compat;
+
+#include <etl/string.h>
 #include <strings.h> // strncasecmp
 
-extern "C" {
-#include "util/cfunctions.h" // intToString, floatToString
-}
+import std.compat;
+import deluge.music;
+
+extern "C" {}
 
 namespace deluge {
 std::expected<char*, std::errc> to_chars(char* first, char* last, float value, int precision) {

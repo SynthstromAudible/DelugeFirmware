@@ -19,14 +19,17 @@
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_keyboard.h"
 #include "ui/views/grid/playhead.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/state.h"
+#include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 struct Song;

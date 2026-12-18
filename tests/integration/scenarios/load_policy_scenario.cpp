@@ -64,6 +64,9 @@
 ///     allocation of LP-WT-FAIL repeated each round so a leaked band or chunk exhausts memory, and no reason leaked at
 ///     the end (LP-INVARIANTS)
 
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/fft/complex.h"
+#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
@@ -76,6 +79,7 @@
 #include "scenarios/pitch_pin_records.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_build.h"
 #include "storage/wave_table/wave_table.h"
 #include "storage/wave_table/wave_table_holder.h"
@@ -549,7 +553,7 @@ bool runOneAsync(bool holderLayer) {
 		}
 		error =
 		    g_holder.loadFile(/*reversed=*/false, /*manuallySelected=*/true, /*mayActuallyReadFile=*/true,
-		                      CLUSTER_ENQUEUE, /*makeWaveTableWorkAtAllCosts=*/false, AsyncLoadMode::AsyncOrBlocking);
+			                  CLUSTER_ENQUEUE, /*makeWaveTableWorkAtAllCosts=*/false, AsyncLoadMode::AsyncOrBlocking);
 		file = g_holder.audioFile;
 	}
 	else {
@@ -622,7 +626,7 @@ void runWaveTablePins() {
 		Error error = Error::NONE;
 		AudioFile* file =
 		    audioFileManager.getAudioFileFromFilename(path, /*mayReadCard=*/true, &error, AudioFileType::WAVETABLE,
-		                                              /*makeWaveTableWorkAtAllCosts=*/true);
+			                                          /*makeWaveTableWorkAtAllCosts=*/true);
 		auto* table =
 		    (file != nullptr && file->type == AudioFileType::WAVETABLE) ? static_cast<WaveTable*>(file) : nullptr;
 		const deluge::dsp::fixed::WaveTableData view =

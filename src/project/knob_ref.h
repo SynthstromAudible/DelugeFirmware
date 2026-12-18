@@ -49,12 +49,12 @@ inline deluge::plugin::ParamRef ref_in(const serialization::Value& knob) {
 /// @param knob The knob element.
 /// @param ref  The param's reference.
 inline void set_ref(serialization::Value& knob, const deluge::plugin::ParamRef& ref) {
-	knob.set("controlsParam", serialization::Value::makeScalar(std::string(ref.param)));
+	knob.set("controlsParam", serialization::Value::make_text(std::string(ref.param)));
 	if (!ref.source.empty()) {
-		knob.set("patchAmountFromSource", serialization::Value::makeScalar(std::string(ref.source)));
+		knob.set("patchAmountFromSource", serialization::Value::make_text(std::string(ref.source)));
 	}
 	if (!ref.second_source.empty()) {
-		knob.set("patchAmountFromSecondSource", serialization::Value::makeScalar(std::string(ref.second_source)));
+		knob.set("patchAmountFromSecondSource", serialization::Value::make_text(std::string(ref.second_source)));
 	}
 }
 

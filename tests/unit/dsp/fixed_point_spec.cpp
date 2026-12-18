@@ -17,16 +17,18 @@
 #include "dsp/core/fixed_point.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
 #include "support/printers/fixed_point_printer.h"
+
+#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 
@@ -44,7 +46,7 @@ static_assert(std::is_trivial_v<Q16x2<15>> && sizeof(Q16x2<15>) == 4);
 template <class A, class B>
 concept addable = requires(A a, B b) { a + b; };
 template <class A, class B>
-concept multipliable = requires(A a, B b) { a* b; };
+concept multipliable = requires(A a, B b) { a * b; };
 template <class A>
 concept shiftable = requires(A a) { a << 1; };
 template <class A>

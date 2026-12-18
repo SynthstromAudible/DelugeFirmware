@@ -25,6 +25,7 @@
 #include "effects/words.h"
 #include "host/chains/params.h"
 #include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
 #include "plugin/types/remote_controls.h"
 
 import std.compat;

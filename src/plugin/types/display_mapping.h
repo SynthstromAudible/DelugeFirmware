@@ -90,7 +90,7 @@ struct DisplayMapping {
 	[[nodiscard]] constexpr std::string_view partner_path() const {
 		return kind == DisplayMappingKind::CombinedSync || kind == DisplayMappingKind::TransposeCents
 		           ? partner
-		           : std::string_view{};
+				   : std::string_view{};
 	}
 };
 

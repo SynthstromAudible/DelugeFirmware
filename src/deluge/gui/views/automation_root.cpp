@@ -19,9 +19,21 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/arranger_root.h"
+#include "model/edits/clip_address_for.h"
+#include "modulation/params/param.h"
+#include "playback/mode/playback_mode.h"
+#include "project/note_address.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/param_facts.h"
 
 #include "base/notify/dirty_set.h"
@@ -29,15 +41,13 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
@@ -56,12 +66,21 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "storage/load/randomize_drums.h"
 #include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-import std;
+#include "project/note_address.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/services/note_edit_session.h"
+import std.compat;
 
 namespace {
 
@@ -170,10 +189,10 @@ void audio_clip_cursor(::Clip& clip) {
 		             .triplets_level = view_state.tripletsLevel});
 		const auto tick = state.tick_square(
 		    clip.getLivePos(), {.recording_linearly = recording,
-		                        .ui_idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING)
+			                    .ui_idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING)
 		                                   && automation_is(getCurrentUI()),
-		                        .clip_unarmed = clip.armState == ArmState::OFF,
-		                        .max_length = static_cast<uint32_t>(clip.getMaxLength())});
+			                    .clip_unarmed = clip.armState == ArmState::OFF,
+			                    .max_length = static_cast<uint32_t>(clip.getMaxLength())});
 		if (tick.scrolled) {
 			view_state.xScroll[NAVIGATION_CLIP] = state.x_scroll;
 			redraw_scene();
@@ -224,7 +243,7 @@ void instrument_clip_cursor(::InstrumentClip& clip) {
 	const uint8_t playing_colour = clip.getCurrentlyRecordingLinearly() ? 2 : 0;
 	const std::optional<uint8_t> editor_y =
 	    automation_notes_root() ? std::optional<uint8_t>{deluge::gui::ui::note_edit::selected_y().value_or(0)}
-	                            : std::nullopt;
+		                        : std::nullopt;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		NoteRow* const row = clip.getNoteRowOnScreen(editor_y.has_value() ? *editor_y : y, currentSong);
 		colours[y] = row != nullptr && row->muted() ? 1 : playing_colour;
@@ -476,10 +495,10 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::automation::
 PLACE_SDRAM_BSS AutomationRootView automationView{
     &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
     deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION,
-                                    .knobs = UIModControllableContext::CLIP,
-                                    .clip_minder = true,
-                                    .triplets = true,
-                                    .blank_while_leaving = true}};
+	                                .knobs = UIModControllableContext::CLIP,
+	                                .clip_minder = true,
+	                                .triplets = true,
+	                                .blank_while_leaving = true}};
 
 AutomationRootView& automation_scene_root() {
 	return automationView;
@@ -672,8 +691,8 @@ void automation_transition_pads(RGB (*image)[kDisplayWidth + kSideBarWidth],
 	::Clip* const current = getCurrentClip();
 	const deluge::ui::gfx::grid::PadGrid pads =
 	    scene().transition_pads({.opening = getRootUI() != &automationView,
-	                             .clip = current != nullptr ? deluge::edits::clipAddressFor(*current) : std::nullopt,
-	                             .draw_undefined = false});
+		                         .clip = current != nullptr ? deluge::edits::clipAddressFor(*current) : std::nullopt,
+		                         .draw_undefined = false});
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
 			image[y][x] = pads.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));

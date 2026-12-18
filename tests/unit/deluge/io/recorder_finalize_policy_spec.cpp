@@ -1,8 +1,7 @@
 // tests/unit/deluge/io/recorder_finalize_policy_spec.cpp
+#include "libdeluge/channel.h"
 #include "model/sample/recorder_finalize_policy.h"
 #include "model/sample/recorder_write_policy.h"
-
-#include "libdeluge/file_stream.h"
 
 #include "cppspec.hpp"
 

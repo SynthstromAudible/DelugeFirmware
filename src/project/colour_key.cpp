@@ -1,6 +1,6 @@
 #include "project/colour_key.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 namespace {

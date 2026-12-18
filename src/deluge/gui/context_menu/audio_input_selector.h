@@ -17,8 +17,11 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "gui/context_menu/context_menu.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "processing/audio_output.h"
+import std.compat;
 
 namespace deluge::gui::context_menu {
 

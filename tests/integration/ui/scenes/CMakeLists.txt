@@ -2,6 +2,7 @@
 # scenario (tests/integration/scenarios/scenes_spec_scenario.cpp). The entry table is generated from the files present:
 # a spec file's id is its path here without the extension, and its entry the id with '/' as '_'.
 FetchContent_MakeAvailable(CppSpec)
+include(${REPO_ROOT}/tests/support/cmake/spec_main.cmake)
 
 file(GLOB_RECURSE _scenes_specs CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/*_spec.cpp)
 set(_spec_sources "")
@@ -27,7 +28,7 @@ if(NOT TARGET deluge_ui_scenes_fakes)
 endif()
 
 add_library(deluge_ui_scenes_spec STATIC ${_spec_sources} ${_support_sources} ${CMAKE_CURRENT_BINARY_DIR}/entries.cpp)
-target_link_libraries(deluge_ui_scenes_spec PRIVATE deluge_app deluge_ui_scenes deluge_ui_scenes_fakes c++spec)
+target_link_libraries(deluge_ui_scenes_spec PRIVATE deluge_app deluge_ui_scenes deluge_ui_scenes_fakes deluge_spec_main c++spec)
 target_include_directories(deluge_ui_scenes_spec PUBLIC ${CMAKE_CURRENT_LIST_DIR})
 target_include_directories(deluge_ui_scenes_spec PRIVATE ${REPO_ROOT}/tests)
 target_compile_definitions(deluge_ui_scenes_spec PRIVATE

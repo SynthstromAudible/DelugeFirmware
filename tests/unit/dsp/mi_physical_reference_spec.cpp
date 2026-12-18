@@ -22,6 +22,7 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
 #include "dsp/float/physical/modal_bank.h"
 #include "dsp/float/physical/string.h"
@@ -32,13 +33,13 @@
 #include <array>
 #include <cmath>
 #include <complex>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdio>
 #include <numbers>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 namespace voicing = deluge::dsp::fp::voicing;

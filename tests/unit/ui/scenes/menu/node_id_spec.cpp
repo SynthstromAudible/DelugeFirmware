@@ -1,10 +1,12 @@
-#include "modulation/params/param.h"
+#include "modulation/params/param.h" // IWYU pragma: keep — declares namespace deluge::modulation::params, which an alias names
+#include "plugin/types/param.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/widgets/oled/meters.h"
+
+#include <cstddef>
+#include <cstdint>
 
 #include "cppspec.hpp"
-
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::menu;

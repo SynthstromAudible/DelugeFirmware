@@ -7,8 +7,6 @@
 #include "effects/state.h"
 #include "gui/l10n/param_names.h"
 #include "project/controller_mapping.h"
-#include "project/fx_chain.h"
-#include "project/instrument_slot.h"
 #include "project/song.h"
 #include "serialization/value.h"
 #include "ui/controls/board.h"

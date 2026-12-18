@@ -1,20 +1,38 @@
 // The float instrument's wavetables: leased by path, silent until the host's view is ready, held as long as the
 // generation that leased them, and released when it is freed.
 
+#include "dsp/float/warp/warp_osc.h"
+#include "dsp/float/wavetable/table.h"
+#include "instruments/float/codec.h"
+#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/generation.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
+#include "instruments/float/state.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "serialization/value.h"
 #include "synth/pool/owned_pool.h"
 
+#include "synth/pool/warp_voice.h"
+#include "synth/pool/wfm_voice.h"
 #include "test_host.h"
 
-#include <cppspec.hpp>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "float_wavetable_tables.h"
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -187,16 +205,16 @@ describe float_resources("the float instrument's wavetables", ${
 	it("gives a layer that changes row the new row's built-ins, unless the value names its tables", _ {
 		using Wfm = deluge::instruments::fp::State<WarpRow, WfmRow>;
 		Wfm::Layer layer; // a new warp layer: warp's defaults
-		auto v = deluge::serialization::Value::makeMap();
-		v.set("engine", deluge::serialization::Value::makeScalar("wfm"));
+		auto v = deluge::serialization::Value::make_map();
+		v.set("engine", deluge::serialization::Value::make_text("wfm"));
 		expect(deluge::instruments::fp::decode_layer<WarpRow, WfmRow>(v, layer)).to_equal(true);
 		const Wfm::Layer want = deluge::instruments::fp::layer_for<WfmRow, WarpRow, WfmRow>();
 		for (std::size_t k = 0; k < deluge::instruments::fp::kMaxRowTables; ++k) {
 			expect(std::string{layer.wavetables[k].view()}).to_equal(std::string{want.wavetables[k].view()});
 		}
 		Wfm::Layer named;
-		auto tables = deluge::serialization::Value::makeArray();
-		tables.append(deluge::serialization::Value::makeScalar("WT/A.wav"));
+		auto tables = deluge::serialization::Value::make_array();
+		tables.append(deluge::serialization::Value::make_text("WT/A.wav"));
 		v.set("wavetables", std::move(tables));
 		expect(deluge::instruments::fp::decode_layer<WarpRow, WfmRow>(v, named)).to_equal(true);
 		expect(std::string{named.wavetables[0].view()}).to_equal(std::string{"WT/A.wav"});

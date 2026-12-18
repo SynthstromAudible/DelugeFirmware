@@ -1,10 +1,14 @@
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <variant>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::services;

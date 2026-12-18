@@ -1,12 +1,17 @@
 // tests/unit/deluge/storage/wave_table/indexed_block_reader_spec.cpp
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
 #include "storage/wave_table/indexed_block_reader.h"
 
 #include "io/file.hpp"
 #include "mock_file_io.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
+#include <tuple>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

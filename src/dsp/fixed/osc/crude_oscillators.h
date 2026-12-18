@@ -17,6 +17,7 @@
 #pragma once
 
 #include "dsp/core/concepts.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/core/types.h"
 #include "dsp/fixed/bandlimited/waves.h"  // square, triangle_half_scale

@@ -24,7 +24,7 @@
 #include "storage/wave_table/float_table.h"
 #include "storage/wave_table/float_table_cache.h"
 
-import std;
+import std.compat;
 
 namespace deluge::storage {
 

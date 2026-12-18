@@ -18,11 +18,11 @@
 // The time stretcher's mix arithmetic (synth/sources/sample/stretch_mix.h) against the legacy's records: the
 // amplitude's set-up (X4), the older head's stop (X3) and the copy of a stretched block into a cache (W1).
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "synth/sources/sample/stretch_mix.h"
 
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -30,6 +30,7 @@
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;

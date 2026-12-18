@@ -1,4 +1,5 @@
 #include "ui/scenes/services/record_arming.h"
+import std.compat;
 
 namespace deluge::ui::scenes::services {
 

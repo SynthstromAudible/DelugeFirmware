@@ -4,6 +4,8 @@
 /// @brief A clip's length as model operations: SetClipLength (any clip), SetAudioClipLength (an audio clip's marker
 ///        and length together), their shared inverse, and the turns' run (a shortening run resumed by a lengthening).
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"

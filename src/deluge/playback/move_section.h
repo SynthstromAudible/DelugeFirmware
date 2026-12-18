@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
+#include "definitions.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/project_bridge/lane_target.h"

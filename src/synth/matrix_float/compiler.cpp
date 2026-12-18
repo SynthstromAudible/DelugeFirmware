@@ -15,8 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/matrix_float/compiler.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/program.h"
 
-import std;
+import std.compat;
+#include <cassert>
 
 namespace deluge::synth::matrix_float {
 

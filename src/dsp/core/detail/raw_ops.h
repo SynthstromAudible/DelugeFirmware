@@ -18,6 +18,7 @@
 #pragma once
 
 import std.compat;
+
 #ifdef __ARM_FEATURE_DSP
 #include <arm_acle.h>
 #endif
@@ -162,7 +163,7 @@ template <uint8_t bits>
 	int64_t r = static_cast<int64_t>(a) + b;
 	return r > base::kMaxOf<std::int32_t>
 	           ? base::kMaxOf<std::int32_t>
-	           : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
+			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
 }
 
 /// Matches ARM `qsub`: saturating subtract, clamped to the signed 32-bit range.
@@ -170,7 +171,7 @@ template <uint8_t bits>
 	int64_t r = static_cast<int64_t>(a) - b;
 	return r > base::kMaxOf<std::int32_t>
 	           ? base::kMaxOf<std::int32_t>
-	           : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
+			   : (r < base::kMinOf<std::int32_t> ? base::kMinOf<std::int32_t> : static_cast<int32_t>(r));
 }
 
 [[gnu::always_inline]] constexpr int32_t q31_from_float(float value) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 
 import std.compat;
 

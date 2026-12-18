@@ -35,44 +35,61 @@
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
 #include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h"
+#include "libdeluge/control_surface.h"
+#include "memory/heaps.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
 
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/grid/keyboard.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/ui/browser/folder_import.h"
-#include "gui/ui/browser/sample_claim.h"
-#include "gui/ui/browser/sample_preview.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/sound_target.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -82,9 +99,13 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"
+#include "storage/browse/folder_import.h"
+#include "storage/browse/sample_claim.h"
+#include "storage/browse/sample_preview.h"
 #include "storage/cluster/cluster.h"
+#include "storage/load/instrument_load.h"
 #include "storage/multi_range/multisample_range.h"
-#include "util/menu_entry.h"
+#include "ui/widgets/oled/columns.h"
 #include "util/sample_preview_open.h"
 
 #include "support/global_guest_menu.h"
@@ -97,19 +118,21 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "cppspec.hpp"
 #include "support/record_state.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 /// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
@@ -864,7 +887,7 @@ describe browser_choice_target(
 		        // the extension, kept the separator on the directory, or split at the FIRST slash passes at
 		        // least one literal above and fails this.
 		        for (const std::string_view path : {std::string_view{"SAMPLES/OSC_A/A1.WAV"},
-		                                            std::string_view{"SAMPLES/X.WAV"}, std::string_view{"A1.WAV"}}) {
+				                                    std::string_view{"SAMPLES/X.WAV"}, std::string_view{"A1.WAV"}}) {
 			        const std::optional<SampleClaimTarget> t = deluge::gui::ui::sampleClaimTargetFor(path);
 			        expect(t.has_value()).to_be_true();
 			        std::string rejoined{t.has_value() ? t->dir : std::string_view{}};
@@ -1031,7 +1054,7 @@ describe browser_choice_claim(
 		        deluge::gui::ui::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(0);
 		        for (int32_t pass = 0; pass < 64 && deluge::gui::instrumentLoad.currentTicket().generation != 0;
-		             pass++) {
+				     pass++) {
 			        deluge::gui::instrumentLoad.routine();
 		        }
 		        expect(deluge::gui::instrumentLoad.currentTicket().generation).to_equal(0U);
@@ -1261,15 +1284,15 @@ describe browser_choice_reroot(
 
 		        expect(menu_scene().reroot_to_scene_opener_page()).to_be_true();
 		        expect(deluge::base::notify::dirty()
-		                   .drain(deluge::base::notify::DirtyConsumer::Shell)
-		                   .has(deluge::base::notify::Dirty::Oled))
+				           .drain(deluge::base::notify::DirtyConsumer::Shell)
+				           .has(deluge::base::notify::Dirty::Oled))
 		            .to_be_true();
 
 		        // A refusal moves nothing and asks for nothing.
 		        expect(menu_scene().reroot_to_scene_opener_page()).to_be_false();
 		        expect(deluge::base::notify::dirty()
-		                   .drain(deluge::base::notify::DirtyConsumer::Shell)
-		                   .has(deluge::base::notify::Dirty::Oled))
+				           .drain(deluge::base::notify::DirtyConsumer::Shell)
+				           .has(deluge::base::notify::Dirty::Oled))
 		            .to_be_false();
 	        });
 
@@ -1866,7 +1889,7 @@ describe browser_choice_long_press(
 		        MenuContext ctx = r.model.ctx();
 		        ctx.range_index = -1; // several ranges, none chosen
 		        // Shift + (2,2), then KIT: the file column takes the focus with no picker
-		        // (`handleInstrumentButtonPress`'s `allowToBeginSessionFromHorizontalMenu` suppression).
+				// (`handleInstrumentButtonPress`'s `allowToBeginSessionFromHorizontalMenu` suppression).
 		        open_page_at(r, nodes::source_group, nodes::osc0_type, ctx);
 		        press_button(r.shell, r.clock, kKitButtonX, kKitButtonY, /*shift=*/false);
 		        r.step();

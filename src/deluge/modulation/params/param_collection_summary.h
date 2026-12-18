@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+import std.compat;
 
 class ParamCollection;
 

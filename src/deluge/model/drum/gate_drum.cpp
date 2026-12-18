@@ -16,11 +16,14 @@
  */
 
 #include "model/drum/gate_drum.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "model/drum/non_audio_drum.h"
+#include "model/model_stack.h"
+#include "modulation/arpeggiator.h"
 #include "processing/engines/cv_engine.h"
 #include "project/lane_write_scope.h"
+#include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/string.h"
 

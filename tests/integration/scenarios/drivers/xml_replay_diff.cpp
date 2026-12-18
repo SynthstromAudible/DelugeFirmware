@@ -3,7 +3,7 @@
 // Ground truth is the real XMLDeserializer reading the fragment's bytes. For each fragment a fixed
 // *script* -- the exact call sequence readFromFile would issue for that shape -- is run against both
 //   1. XMLDeserializer{fragmentBytes}, and
-//   2. ValueTreeDeserializer{*parseXml(fragmentBytes), SourceFormat::Xml},
+//   2. ValueTreeDeserializer{*parse_xml(fragmentBytes), SourceFormat::Xml},
 // and the two return-transcripts must match token-for-token. It runs as the xml_replay_diff scenario
 // (scenarios/drivers/driver.h): XMLDeserializer is not available to CppSpec.
 //
@@ -13,7 +13,9 @@
 //     ValueTreeDeserializer's XML replay must read exactly as XMLDeserializer does: each fragment's readFromFile-shaped
 //     script, run against both, must return the same transcript token for token
 
-#include "storage/parse_xml.h"
+#include "serialization/parse_xml.h"
+#include "storage/deserializer.h"
+#include "storage/parse_xml.h" // IWYU pragma: keep — deluge::storage::parse_xml, named by a using-declaration
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>
@@ -31,7 +33,7 @@ using deluge::scenarios::driver::Io;
 /// Where this driver's prints go: what its process wrote to stdout and stderr.
 Io io{};
 
-using deluge::storage::parseXml;
+using deluge::storage::parse_xml;
 using deluge::storage::SourceFormat;
 using deluge::storage::ValueTreeDeserializer;
 
@@ -74,9 +76,9 @@ void diff(const char* label, const char* xml, Script script) {
 		script(static_cast<Deserializer&>(x), a);
 	}
 
-	auto tree = parseXml(xml);
+	auto tree = parse_xml(xml);
 	if (!tree) {
-		std::fprintf(io.out, "FAIL %s: parseXml returned nullopt\n", label);
+		std::fprintf(io.out, "FAIL %s: parse_xml returned nullopt\n", label);
 		failures++;
 		return;
 	}
@@ -247,7 +249,7 @@ int xml_replay_diff_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	});
 
 	// (8) An EMPTY container written open+close (not self-closing) -- how Deluge serializes an empty
-	// array, e.g. <sessionClips></sessionClips>. parseXml maps it to an empty Map, so the array-of-
+	// array, e.g. <sessionClips></sessionClips>. parse_xml maps it to an empty Map, so the array-of-
 	// boxes idiom descends into it and immediately reads "" (loop exits), then a REAL following sibling
 	// (<tempo>) is read. If the empty element were a Scalar, the loop's readNext would leak the parent's
 	// next sibling instead of "" -- the exact fidelity bug this pins.
@@ -285,7 +287,7 @@ int xml_replay_diff_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	});
 
 	// (9) An EMPTY VALUE element written open+close (<name></name>): read as a string value, which
-	// must come back "" (parseXml maps it to an empty Map; the value-read methods serve "" via
+	// must come back "" (parse_xml maps it to an empty Map; the value-read methods serve "" via
 	// pendingScalar()'s non-Scalar guard, matching XMLDeserializer reading empty text). Then the real
 	// following sibling <x v="2"/> is read to confirm the cursor advanced correctly past the empty one.
 	diff("empty-value", R"(<clip><name></name><x v="2"/></clip>)", [](Deserializer& r, Transcript& t) {
@@ -308,7 +310,7 @@ int xml_replay_diff_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 	// (10) NUMERIC attribute names. The Deluge format uses digit-started names (e.g. <ccLabels 0="" 2=""
 	// 127=""/> for MIDI CC labels). XMLDeserializer's name reader accepts any non-delimiter char, so
-	// parseXml must too -- an alpha-only isNameStartChar rejects these and fails the whole parse.
+	// parse_xml must too -- an alpha-only isNameStartChar rejects these and fails the whole parse.
 	diff("numeric-attr-names", R"(<ccLabels 0="a" 2="b" 127="c"/>)", [](Deserializer& r, Transcript& t) {
 		name(r, t);   // "ccLabels"
 		m(r, t, '{'); // enter
@@ -325,7 +327,7 @@ int xml_replay_diff_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	// (11) STRAY TEXT alongside a child element. Malformed Deluge files (a <kitParams> that writes
 	// a stray '>' turning its attributes into text before the real children) carry non-whitespace text
 	// inside an element that also has children. XMLDeserializer ignores inter-tag text (skipUntilChar('<')
-	// between tags), so the text is skipped and the child read next; parseXml must drop it, not fail.
+	// between tags), so the text is skipped and the child read next; parse_xml must drop it, not fail.
 	diff("stray-text-with-child", R"(<p>a="1" b="2"<c v="3"/></p>)", [](Deserializer& r, Transcript& t) {
 		name(r, t);   // "p"
 		m(r, t, '{'); // enter p

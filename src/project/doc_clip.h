@@ -21,6 +21,7 @@
 #include "project/doc_note_row.h"
 #include "project/launch_style.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
 import std.compat;
 

@@ -16,8 +16,10 @@
  */
 
 #include "storage/audio/audio_file_vector.h"
+#include "definitions_cxx.hpp"
 #include "storage/audio/audio_file.h"
-import std;
+#include "util/exceptions.h"
+import std.compat;
 #include <strings.h>
 
 int32_t AudioFileVector::search(char const* searchString, bool* foundExact) const {

@@ -17,23 +17,38 @@
 
 #include "gui/ui/shell_runtime.h"
 
-#include "board_config.h"                 // PLACE_SDRAM_BSS
+#include "board_config.h" // PLACE_SDRAM_BSS
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_guest_services.h"  // mirrorShellLearnUiMode
+#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
+#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/device_registry.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "libdeluge/scheduler.h"             // getSystemTime()
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/input.h"
 
-import std;
+import std.compat;
 
 namespace deluge::gui::ui {
 

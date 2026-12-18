@@ -1,12 +1,14 @@
+#include "ui/gfx/grid/rgb.h"
 #include "ui/widgets/grid/favourites.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::widgets::grid;
 

@@ -2,36 +2,39 @@
 // `DxOperatorParams` answer with (held in `tests/golden/ui/menu_oracle/dx_pages.tsv` and its panels), and the DX patch
 // write through the app's sound port.
 
-#include "gui/ui/menu_view_of.h"
+#include "definitions_cxx.hpp"
+#include "dsp/fixed/dx7/operator.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "libdeluge/control_surface.h"
+#include "project/instrument_slot.h"
 #include "support/sound_fixtures.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/action.h"
+#include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/dx_tables.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_dx7.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 
-#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
-#include "hid/buttons.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "processing/dx7/dx_engine.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound.h"
-#include "processing/sound/source_resources.h"
 
 #include "fakes.h"
 #include "support/dx_pages_fixtures.h"
@@ -43,19 +46,22 @@
 #include "support/printers/shortcut_blink_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
-#include "unit/ui/gfx/support/pbm.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_dx.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuAction;

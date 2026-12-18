@@ -19,9 +19,12 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack.h"
+#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
 
-#include "macro_spec_helpers.h"
+#include "dsp/core/sample.h"
+#include "dsp/core/types.h"
 
 #include <algorithm>
 #include <array>
@@ -35,6 +38,10 @@
 #include <random>
 #include <span>
 #include <vector>
+
+#include "macro_spec_helpers.h"
+
+#include "cppspec.hpp"
 
 /// @file
 /// @brief What the layered-drum slice's kernel specs share beyond the Macro helpers: noise and impulses, and the lanes

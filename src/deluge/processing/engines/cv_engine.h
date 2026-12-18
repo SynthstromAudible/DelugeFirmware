@@ -17,7 +17,8 @@
 
 #pragma once
 
-#include "model/drum/gate_drum.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 import std.compat;
 #include <libdeluge/timed_output.h>
 
@@ -41,7 +42,7 @@ public:
 	int8_t cents;
 	int32_t
 	    pitchBend; // (1 << 23) represents one semitone. So full 32-bit range can be +-256 semitones. This is different
-	               // to the equivalent calculation in Voice, which needs to get things into a number of octaves.
+		           // to the equivalent calculation in Voice, which needs to get things into a number of octaves.
 };
 
 class GateChannel {

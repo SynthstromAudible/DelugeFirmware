@@ -5,32 +5,40 @@
 ///        arranger are pinned by its frozen frames (`arranger_differential_spec`). On
 ///        `tests/fixtures/card-preset-load.card`.
 
-#include "board_config.h"
-#include "gui/ui/load/instrument_load.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "storage/load/instrument_load.h"
 #include "storage/storage_manager.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 
 #include "support/arranger_rig.h"
 #include "support/preset_card.h"
 #include "support/session_song.h"
 #include "support/song_fixture.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -40,6 +48,17 @@
 #include <utility>
 #include <variant>
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
+#include "project/track_kind.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include <vector>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace bind = deluge::ui::scenes::bind;

@@ -18,18 +18,32 @@
 /// (its arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a playback-state
 /// edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
+#include "base/notify/dirty_set.h"
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_note_mode.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/playback_mode.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "util/note_editor_open.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_popup.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/ui.h" // setRootUILowLevel, openUI, enterUIMode, currentUIMode
@@ -56,8 +70,6 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/scene.h"
@@ -68,14 +80,26 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/fixed_vector.h"
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include <optional>
+#include <span>
+#include <variant>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::Iterance;
@@ -236,7 +260,7 @@ struct LegacyViewGuard {
 		}
 		const std::optional<deluge::project::NoteRowAddress> made = deluge::gui::shell_host::create_note_row(
 		    {.clip = deluge::project::ClipId{clip->id()},
-		     .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
+			 .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(y, currentSong))});
 		return made ? deluge::bridge::row_at(*currentSong, *made) : nullptr;
 	}
 
@@ -342,7 +366,7 @@ bool open_note_mode(SongFixture& fx, Root root) {
 void set_clip_direction(SongFixture& fx, SequenceDirection direction) {
 	deluge::edits::clipSettingFor(
 	    *fx.clip, "sequenceDirection",
-	    deluge::serialization::Value::makeScalar(std::string{deluge::project::to_string(direction)}));
+	    deluge::serialization::Value::make_text(std::string{deluge::project::to_string(direction)}));
 }
 
 /// @brief Row @p y's own play direction, set the way `NoteRow::setSequenceDirectionMode` is reached.

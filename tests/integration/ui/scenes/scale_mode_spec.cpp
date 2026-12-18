@@ -2,12 +2,15 @@
 /// @brief Scale mode on an instrument clip: the model's entry, exit and root change keep a pitch on its pad row; the
 ///        host's clip-screen commands answer what the scene shows.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "support/clip_note_rig.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -16,10 +19,18 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <optional>
 
+#include "ui/scenes/bind/ports/clip_edits.h"
+
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.music;

@@ -18,9 +18,15 @@
 #pragma once
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "libdeluge/board.h"
 #include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
 
 import std.compat;
 

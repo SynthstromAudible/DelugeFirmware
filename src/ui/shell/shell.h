@@ -1,8 +1,9 @@
 #pragma once
 #include "base/fixed_vector.h"
 #include "base/notify/dirty_set.h"
+#include "libdeluge/control_surface.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/shell/input_lowering.h"
-#include "ui/shell/leds.h"
 #include "ui/shell/loading_scene.h"
 #include "ui/shell/mirror.h"
 #include "ui/shell/notices.h"
@@ -13,6 +14,10 @@
 #include "ui/shell/screensaver.h"
 #include "ui/shell/service.h"
 #include "ui/shell/surfaces.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 
 import std.compat;

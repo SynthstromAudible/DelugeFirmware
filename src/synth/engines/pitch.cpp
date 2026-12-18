@@ -16,7 +16,9 @@
  */
 
 #include "synth/engines/pitch.h"
+#include "dsp/fixed/pitch/fine_tune.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
+import std.compat;
 
 namespace deluge::synth {
 

@@ -1,11 +1,16 @@
 #include "ui/shell/leds.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 
+#include "ui/shell/scene.h"
+#include "ui/shell/service.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/led_frame.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::LedFrame;

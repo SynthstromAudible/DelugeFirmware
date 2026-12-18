@@ -24,6 +24,7 @@
 #pragma once
 
 #include "dsp/core/chain.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo.h"
 #include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/delay_processor.h"
@@ -40,6 +41,7 @@
 #include <functional>
 #include <ranges>
 #include <span>
+#include <utility>
 #include <vector>
 
 #ifndef DELUGE_REFERENCE_LEGACY_ARITHMETIC
@@ -126,8 +128,8 @@ protected:
 	void configure(const DelayBlock& settings) {
 		feedback_.configure(FeedbackChain::Settings{
 		    FeedbackShaper::Settings{.feedback = settings.feedback,
-		                             .analog = settings.analog,
-		                             .drive = static_cast<uint32_t>(settings.analog_saturation)},
+			                         .analog = settings.analog,
+			                         .drive = static_cast<uint32_t>(settings.analog_saturation)},
 		    ShiftTracker<11>::Settings{},
 		});
 	}

@@ -4,7 +4,7 @@
 /// @brief How a menu shows a param's stored word, per its row's mapping kind: the plugin API's menu mapping
 /// (`plugin/types/param_mapping.h`), which reproduces legacy's value scaling (`util/value_scaling.cpp`).
 
-#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 
 import std.compat;
 

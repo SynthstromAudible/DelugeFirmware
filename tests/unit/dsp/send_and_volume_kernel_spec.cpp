@@ -21,16 +21,19 @@
 // stereo, forgetting and priming as a sound does; then the constructor's volume, an unset volume never primed, a prime
 // after a block whose volume was the unset value, and the ramp's named quirk on the kernel itself.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/kernel.h"
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/vca/send_and_volume.h"
 
 #include "dsp/core/mono.h"
 #include "effects/send_and_volume.h"
 #include "effects_workloads.h"
+#include "raw_frame.h"
 #include "reference_effects.h"
 
 #include "dsp/core/buffer_view.h"
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -40,6 +43,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace effects_workloads;

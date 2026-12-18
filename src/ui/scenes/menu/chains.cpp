@@ -21,11 +21,19 @@
 #include "ui/scenes/menu/chains.h"
 
 #include "ui/scenes/menu/menu_state.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/groups.h"
 
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_compressor.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

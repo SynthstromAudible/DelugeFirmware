@@ -20,19 +20,24 @@
 // a fresh filter with the synth-wide noise generator seeded the same.
 
 #include "dsp/core/buffer_view.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "effects/filter.h"
 #include "effects/master_chain.h"
 
+#include "effects/state.h"
+#include "effects/words.h"
 #include "raw_words.h"
 #include "util/synth_noise.h"
 
-#include <algorithm>
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <tuple>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::Q;

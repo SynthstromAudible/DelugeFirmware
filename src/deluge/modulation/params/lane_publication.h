@@ -17,10 +17,12 @@
 #pragma once
 
 #include "base/function_ref.h"
-#include "definitions_cxx.hpp"
+#include "definitions.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_snapshot.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "project/param_layers.h"
 
 import std.compat;
 
@@ -39,8 +41,9 @@ namespace deluge::modulation {
 struct LaneSnapshot;
 
 #if ALPHA_OR_BETA_VERSION
-/// Lanes the render resolved through the model: must stay 0.
-extern uint32_t renderModelReads;
+/// Lanes, bases and baselines the render read with no published snapshot to read them from (it read the model, or
+/// nothing): must stay 0.
+extern uint32_t renderUnpublishedReads;
 /// Collections whose published snapshot differed from the model after a publish (its lanes, a base or nodes): must
 /// stay 0.
 extern uint32_t staleLanes;
@@ -54,14 +57,9 @@ extern uint32_t laneRequestOverflows;
 extern uint32_t renderMadeCollections;
 #endif
 
-/// @brief [render] or [interaction] Count a lane the render resolved through the model, if on the render.
-void noteRenderModelRead();
+/// @brief [render] or [interaction] Count a read the render made with no published snapshot, if on the render.
+void noteRenderUnpublishedRead();
 
-/// @brief [render] or [interaction] The snapshot a lane read of @p collection plays now, or nullptr to read the model.
-///        The render plays the published lanes (a lane being recorded plays its working copy instead); the interaction
-///        tier reads the model, a playhead move's section included: the render is held off for it, and the model is
-///        what the operation's end publishes.
-const LaneSnapshot* snapshotToPlay(const ParamCollection& collection);
 /// @brief [render] or [interaction] Count a write to a model lane, if made on the render.
 void noteRenderLaneWrite();
 
@@ -106,7 +104,7 @@ void applyLaneRequests();
 
 /// @brief [interaction] @p collection's lanes may have changed: it republishes at the next publish point. Every path
 ///        that hands out a collection's lane to write, or rebinds its store, marks it. On the render it marks nothing:
-///        the render reached a lane in the model, which is counted (noteRenderModelRead()).
+///        the render reached a lane in the model, which is counted (noteRenderUnpublishedRead()).
 void markLanesChanged(ParamCollection& collection);
 /// @brief [interaction] As markLanesChanged() for each collection of @p owner in @p song that holds @p space's lanes
 ///        (found through players::AddressIndex): an expression or arp space its one set, an engine or MIDI CC space
@@ -143,6 +141,9 @@ bool publishSongLanes(Song& song);
 ///        the outermost LaneOperation ends: an undo's walk done, before the playback mode re-reads the song. The
 ///        outermost operation still publishes whatever changes after.
 void publishOperationNow();
+
+/// @brief [interaction] Whether a LaneOperation is open: its end publishes the lanes and the topology.
+[[nodiscard]] bool laneOperationOpen() noexcept;
 
 /// @brief [interaction] A whole operation on the model -- an Edit applied, an undo or redo -- whose lanes the outermost
 ///        one publishes when it ends: between its steps a collection's storage may be mid-change.

@@ -16,7 +16,8 @@
  */
 
 #include "memory/stack_guard.h"
-#include "definitions_cxx.hpp"
+#include "base/panic.h"
+#include "definitions.h"
 #include "io/debug/log.h"
 import std.compat;
 

@@ -16,8 +16,6 @@
  */
 
 #include "model/note/note.h"
-#include "storage/storage_manager.h"
-#include "util/functions.h"
 
 Note::Note() {
 }

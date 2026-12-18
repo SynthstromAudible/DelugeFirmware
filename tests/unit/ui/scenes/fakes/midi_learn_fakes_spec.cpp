@@ -2,6 +2,9 @@
 /// @brief MIDI learn (`services/midi_learn.cpp`) over the ports' fakes: what it learns through the learn port, from
 ///        which device, when it saves the settings, and what it does with no ports installed.
 
+#include "project/midi_device_ref.h"
+#include "ui/scenes/bind/ports/midi_devices.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
@@ -21,7 +24,6 @@
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
 #include "support/printers/learn_input_printer.h"
 #include "support/printers/learned_binding_printer.h"
 #include "support/printers/mapping_printer.h"
@@ -33,6 +35,7 @@
 #include <span>
 #include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::GlobalCommand;

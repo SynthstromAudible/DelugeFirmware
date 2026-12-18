@@ -35,8 +35,8 @@
 
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/filter_modes.h"
@@ -53,7 +53,6 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -408,7 +407,7 @@ public:
 			       + multiply_32x32_rshift32_rounded(
 			           processed_resonance_,
 			           multiply_32x32_rshift32_rounded(moveability_negative,
-			                                           multiply_32x32_rshift32_rounded(moveability_, moveability_)))));
+					                                   multiply_32x32_rshift32_rounded(moveability_, moveability_)))));
 		}
 		else {
 			feedbacks_[2] = multiply_32x32_rshift32_rounded(divide_by_one_plus_tanned_, moveability_);

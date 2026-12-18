@@ -4,7 +4,11 @@
 /// @brief A step's owner records either side of it: each record's version before the step and after it, undone part by
 /// part (project/parts.h, restore3) so a part changed since by a write no step recorded stays as it is.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "project/containers.h"
+#include "project/topology/ids.h"
 #include "project/version_capture.h"
 
 import std.compat;

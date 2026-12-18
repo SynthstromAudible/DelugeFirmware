@@ -11,30 +11,18 @@
 /// @note The spec may include `gui/` (for `l10n::String` ids); the library may not. Same rule
 ///       `bindings_spec.cpp` runs under.
 
+#include "base/notify/dirty_set.h"
+#include "base/notify/notice_queue.h"
+#include "definitions_cxx.hpp"
+#include "gui/l10n/l10n.h"
+#include "gui/l10n/language.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "project/device_settings.h"
-#include "ui/scenes/bind/ports/write_sink.h"
-#include "ui/scenes/l10n_bridge.h"
-#include "ui/scenes/menu/bindings.h"
-#include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/menu/shortcuts.h"
-#include "ui/scenes/profile.h"
-#include "ui/scenes/registry.h"
-#include "ui/scenes/services/view_state.h"
-
-#include "base/notify/notice_queue.h"
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
-
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -44,34 +32,83 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/sync.h" // NUM_SYNC_VALUES
+#include "plugin/types/param.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
-
-#include "support/popup_capture.h"
-#include "support/shortcut_layout.h"
-#include "support/song_fixture.h"
-
+#include "project/device_settings.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
+#include "serialization/release_version.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/popup_capture.h"
 #include "support/printers/pad_flash_printer.h"
 #include "support/printers/rgb_printer.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "support/shortcut_layout.h"
+#include "support/song_fixture.h"
+#include "ui/controls/sink.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/icons.h"
+#include "ui/scenes/l10n_bridge.h"
+#include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/groups.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_lfo.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/scenes/menu/shortcut_blink.h"
+#include "ui/scenes/menu/shortcuts.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/meters.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
-#include "serialization/release_version.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
+#include "support/current_song.h"
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
 import deluge.serialization.display_version;
+
+#include "cppspec.hpp"
+#include "support/matchers/value_matchers.h"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;
@@ -101,7 +138,7 @@ namespace {
 /// reports (commit "test", clean).
 const deluge::serialization::DisplayVersion kTestFirmwareVersion =
     deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-                                           deluge::serialization::kIsRelease, "test", false);
+	                                       deluge::serialization::kIsRelease, "test", false);
 
 namespace nodes = deluge::ui::scenes::menu::nodes;
 
@@ -2639,7 +2676,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		const std::string deleted{deluge::l10n::get(String::STRING_FOR_AUTOMATION_DELETED)};
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf_freq);
 			r.shell.tick(0);
 			const auto lpf = lpf_of(r.song);
@@ -2668,7 +2705,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		}
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf);
 			r.shell.tick(0);
 			r.button(kKitX, kKitY, true, 200); // the KIT button focuses the second column, FREQ
@@ -2689,7 +2726,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 		}
 		{
 			Rig r;
-			currentSong = r.song.song;
+			deluge::test::make_current(r.song.song);
 			(void)r.open(nodes::lpf_mode);
 			r.shell.tick(0);
 			r.button(kShiftX, kShiftY, true, 10);
@@ -2699,7 +2736,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			r.shell.tick(50);
 			expect(r.shell.notices().last_popup_text()).not_().to_equal(deleted); // not an automation item
 		}
-		currentSong = saved_song;
+		deluge::test::make_current(saved_song);
 	});
 
 	it("a re-read of a Decimal takes the value again and leaves the cursor where the user put it", _ {

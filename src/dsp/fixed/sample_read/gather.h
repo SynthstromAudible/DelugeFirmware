@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/fixed/interpolation/windowed_sinc_kernel.h"
 #include "dsp/fixed/sample_read/stage.h"
@@ -98,7 +97,7 @@ GatherPos sinc_gather(const Staging& s, GatherPos pos, uint32_t inc, int32_t ker
 		newest -= static_cast<int32_t>(phase >> 24);
 		phase &= detail::kPhaseFraction;
 	};
-	auto one = [&] [[gnu::always_inline]] (ArgonHalf<int32_t> & dl, ArgonHalf<int32_t> & dr) {
+	auto one = [&] [[gnu::always_inline]] (ArgonHalf<int32_t>& dl, ArgonHalf<int32_t>& dr) {
 		Argon<int16_t> k0;
 		Argon<int16_t> k1;
 		detail::sinc_kernel(rows, phase, k0, k1);

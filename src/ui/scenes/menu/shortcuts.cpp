@@ -37,9 +37,23 @@
 
 #include "ui/scenes/menu/shortcuts.h"
 
+#include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_compressor.h"
+#include "ui/scenes/menu/nodes/sound_env.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_lfo.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_randomizer.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/scenes/menu/nodes/sound_unison.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 
 import std.compat;
 
@@ -252,7 +266,7 @@ static_assert(kAudioClipCells[cell_index(0, 6)] == &n::audio_clip_interpolation)
 static_assert(kAudioClipCells[cell_index(1, 6)] == &n::audio_clip_interpolation);
 constexpr Cells kAudioClipV1Cells = with_cell(
     with_cell(with_cell(with_cell(kAudioClipCells, 0, 6, &n::audio_clip_waveform), 1, 6, &n::audio_clip_waveform), 0, 7,
-              &n::audio_clip_waveform_start),
+	          &n::audio_clip_waveform_start),
     1, 7, &n::audio_clip_waveform_start);
 /// @}
 
@@ -373,7 +387,7 @@ const Layers& layers_for(MenuContext::Root root, project::ShortcutsVersion versi
 	const Layers* by_root = version == project::ShortcutsVersion::V1 ? kByRootV1 : kByRootV3;
 	return i < static_cast<size_t>(MenuContext::Root::Count)
 	           ? by_root[i]
-	           : by_root[static_cast<size_t>(MenuContext::Root::Settings)];
+			   : by_root[static_cast<size_t>(MenuContext::Root::Settings)];
 }
 
 const Node* cell_of(const Cells& cells, uint8_t x, uint8_t y) {

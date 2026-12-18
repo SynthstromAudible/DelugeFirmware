@@ -19,9 +19,15 @@
 
 #include "effects/plugin.h"
 #include "effects/setting_params.h"
+#include "effects/state.h"
+#include "effects/words.h"
 #include "host/chains/params.h"
+#include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
 
-import std;
+import std.compat;
 
 namespace deluge::host::chains {
 

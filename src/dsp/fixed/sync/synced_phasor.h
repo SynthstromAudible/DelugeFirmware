@@ -19,7 +19,6 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/phasor.h"
 #include "dsp/fixed/sync/resetter.h" // resetter_reciprocal
-import std.compat;
 
 namespace deluge::dsp::fixed {
 

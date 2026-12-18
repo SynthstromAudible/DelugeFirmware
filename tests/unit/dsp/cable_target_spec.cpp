@@ -12,10 +12,12 @@
 
 #include "synth/modulation/cable.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
+#include "synth/modulation/patch_source.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::synth::CableTarget;
 using deluge::synth::PatchSource;

@@ -21,15 +21,17 @@
 
 #include "dsp/fixed/interpolation/interpolator.h"
 
-#include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
 #include <random>
+#include <utility>
 #include <vector>
 
+#include "dsp/fixed/interpolation/limits.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

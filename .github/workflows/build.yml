@@ -73,7 +73,7 @@ jobs:
 
       - uses: ./.github/actions/clang
 
-      # dbt downloads the pinned toolchain (arm-none-eabi-gcc's newlib sysroot, cmake, python, rustup) on first run.
+      # dbt downloads the pinned toolchain (ATfE's clang and llvm tools, the GCC newlib sysroot, cmake, python, rustup) on first run.
       - name: Cache the dbt toolchain
         uses: actions/cache@v6
         with:

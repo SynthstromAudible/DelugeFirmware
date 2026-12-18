@@ -1,10 +1,20 @@
 #include "codec_support.h"
+#include "project/arrangement.h"
 #include "project/arrangement_codec.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
+
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include <cppspec.hpp>
 
@@ -14,12 +24,12 @@ using deluge::serialization::Value;
 
 namespace {
 Value saved(const Arrangement& arrangement, const MappingTable& mappings) {
-	auto song = Value::makeMap();
+	auto song = Value::make_map();
 	song.set("sections", encode_sections(arrangement, mappings));
 	song.set("sessionMacros", encode_macros(arrangement));
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", std::move(song));
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 
 Mapping launch(uint8_t section, uint8_t channel, uint8_t note, std::optional<MidiDeviceRef> device) {
@@ -138,6 +148,5 @@ describe arrangement_codec("the arrangement", ${
 		expect(keys).to_equal(std::vector<std::string>{"id", "numRepeats"});
 	});
 });
-
 
 CPPSPEC_SPEC(arrangement_codec)

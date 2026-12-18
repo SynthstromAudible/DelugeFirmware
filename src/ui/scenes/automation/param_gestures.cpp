@@ -7,18 +7,21 @@
 /// Positions are ticks; a knob position is the display position less 64 (`ValueScale`'s units, not fixed point). The
 /// lane's stored word stays in the hosts. Nothing here divides on the integer unit: a column's middle is a shift.
 
+#include "project/note_address.h"
+#include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
-#include "ui/gfx/grid/exp_table.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -28,9 +31,12 @@
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
-#include "ui/widgets/oled/detail/int_to_string.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 
-import std;
+import std.compat;
 
 import deluge.music;
 

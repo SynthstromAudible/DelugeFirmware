@@ -700,7 +700,7 @@ inline constexpr DisplayMapping kLinearMapping{};
 	case SettingKind::Choice:
 		return stored >= 0 && static_cast<size_t>(stored) < row.choices.size()
 		           ? std::optional<std::string_view>{row.choices[static_cast<size_t>(stored)]}
-		           : std::nullopt;
+				   : std::nullopt;
 	case SettingKind::Bool:
 		return stored == 0   ? std::optional<std::string_view>{"0"}
 		       : stored == 1 ? std::optional<std::string_view>{"1"}

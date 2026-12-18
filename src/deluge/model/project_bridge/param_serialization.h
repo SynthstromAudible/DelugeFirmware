@@ -55,17 +55,15 @@ void writeDocAutoParam(const DocAutoParam& doc, Serializer& out, bool writeAutom
                        const int32_t* valueForOverride = nullptr);
 
 /// @brief Write @p lane as the member @p name of the element being written: its value and with @p writeAutomation its
-/// nodes, as `"0x…"` text; or, when @p out writes param layers, as its layered map (project::encode_layered_lane), a
-/// lane that holds neither offset nor nodes left out.
+/// nodes, as `"0x…"` text. A layered save writes its lanes through project/param_encode.h instead.
 ///
 /// @param out              The serializer to write to.
 /// @param name             The member's name.
-/// @param lane             The lane, a copy over baseline 0 (or, with layers, as its store holds it).
+/// @param lane             The lane, a copy over baseline 0.
 /// @param writeAutomation  Whether to write the automation nodes.
-/// @param valueForOverride See writeDocAutoParam; ignored with layers.
-/// @param always           With layers, write the lane held or not (a cable's amount: the cable is structure).
+/// @param valueForOverride See writeDocAutoParam.
 void writeLaneMember(Serializer& out, char const* name, const DocAutoParam& lane, bool writeAutomation,
-                     const int32_t* valueForOverride = nullptr, bool always = false);
+                     const int32_t* valueForOverride = nullptr);
 
 /// @brief Write one of a collection's params as a named attribute (`name="0x…"`), byte-identical to
 /// `ParamSet::writeParamAsAttribute`.

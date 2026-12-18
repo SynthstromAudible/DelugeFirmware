@@ -2,8 +2,10 @@
 // unsafe-math float flags.
 #include "base/divide.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -11,6 +13,7 @@
 #include <random>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::base;

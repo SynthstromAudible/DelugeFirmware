@@ -4,6 +4,16 @@
 // setting the knob edits instead.
 
 #include "board_controls.hpp"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/lane_owner.h"
+#include "plugin/types/param_kind.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
 #include "ui/scenes/bind/knob_assignment.h"
 
 #include "model/clip/audio_clip.h"
@@ -22,6 +32,8 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/target.h"
 #include "util/functions.h"
 
 #include "support/main_numbering.h"
@@ -31,15 +43,16 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/row_stack.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include "support/current_song.h"
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 
@@ -125,7 +138,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 	it("names what the recorded engine named on a synth, for every mode and knob", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const bind::KnobFocus focus{.owner = bind::SoundFocus{
 		    .slot = {deluge::project::SlotAddress::Kind::OUTPUT, *synth->id()},
@@ -137,14 +150,14 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		                                 knob_recorded::kSynthNames, next);
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names what the recorded engine named on a kit row, with the kit's mode", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		SoundDrum* drum = deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		int32_t row_index = 0;
 		NoteRow* row = f.clip->getNoteRowForDrum(drum, &row_index);
@@ -163,13 +176,13 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 			report(found);
 			expect(found.empty()).to_be_true();
 		}
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names what the recorded engine named on a kit's chain, for every filter and mod-FX view", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_kit_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* kit = static_cast<Kit*>(f.instrument);
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *kit->id()},
@@ -184,13 +197,13 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		});
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names what the recorded engine named on an audio track, for every filter and mod-FX view", _ {
 		deluge::ui::scenes::spec::AudioSongFixture f = deluge::ui::scenes::spec::make_audio_clip_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		AudioOutput* audio = f.output;
 		const bind::KnobFocus focus{.owner = bind::ChainFocus{
 		    .chain = {deluge::project::ChainAddress::Kind::OUTPUT, *audio->id()},
@@ -204,13 +217,13 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		});
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names what the recorded engine named on the song, for every filter, mod-FX and compressor view", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		deluge::model::LaneOwner ge = &f.song->live.master_channel;
 		std::vector<std::string> found;
 		size_t next = 0;
@@ -228,13 +241,13 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		}
 		report(found);
 		expect(found.empty()).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names the song's compressor setting where its compressor button names no param", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(deluge::project::SongAddress{}, 4);
 		const auto arm = [&](bool editing, uint8_t param, int32_t knob) -> std::string {
 			const bind::KnobFocus focus{.owner = bind::SongFocus{}, .comp = {.editing = editing, .param = param}};
@@ -250,13 +263,13 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		expect(arm(true, 3, 0)).to_equal(std::string{"audioCompressor/compHPF"});
 		expect(arm(true, 4, 0)).to_equal(std::string{"audioCompressor/compBlend"});
 		expect(arm(false, 0, 0)).to_equal(std::string{}); // the reverb send: a param
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names what the recorded engine named on a MIDI track: CCs, bend, the Y axis and aftertouch", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_midi_song();
 		Song* const before = currentSong;
-		currentSong = f.song;
+		deluge::test::make_current(f.song);
 		auto* midi = static_cast<MIDIInstrument*>(f.instrument);
 		const deluge::project::TrackAddress track{*midi->id()};
 		(void)deluge::edits::modKnobCCFor(track, 0, {.kind = ModKnobCc::Kind::NUMBER, .number = 74});
@@ -271,7 +284,7 @@ describe knob_assignment("what a gold knob moves, from the records", ${
 		expect(found.empty()).to_be_true();
 		const bind::KnobFocus no_clip{.owner = bind::MidiFocus{.track = track}};
 		expect(std::holds_alternative<std::monostate>(bind::knob_assignment(f.song->project, no_clip, 0, kDelugeControls).target)).to_be_true();
-		currentSong = before;
+		deluge::test::make_current(before);
 	});
 
 	it("names nothing for a CV track, a non-sound kit row or no focus", _ {

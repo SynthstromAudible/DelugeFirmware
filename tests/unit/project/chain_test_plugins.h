@@ -5,7 +5,14 @@
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
+#include "effects/state.h"
+#include "plugin/state_handle.h"
 #include "project/fx_chain.h"
+#include "serialization/value.h"
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace deluge::project::test {
 

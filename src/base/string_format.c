@@ -17,6 +17,7 @@
 
 #include "base/string_format.h"
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 
 int32_t getNumDecimalDigits(uint32_t number) {
@@ -182,7 +183,8 @@ moveBackOneDigit:
 	return;
 
 	// If we reached left of string, oh no, we can't move back any further. So move everything else instead.
-needExtraDigitOnLeft: {}
+needExtraDigitOnLeft:
+	{}
 	char* readPos = oldEndPos;
 	while (readPos >= leftmostDigitPos) {
 		*(readPos + 1) = *readPos;

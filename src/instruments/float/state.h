@@ -18,7 +18,7 @@
 #pragma once
 
 #include "effects/slot_state.h"
-#include "plugin/types/param.h"
+#include "plugin/types/mod_space.h"
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/envelope.h"
@@ -71,12 +71,12 @@ inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelop
 inline constexpr std::array<synth::matrix_float::LfoSettings, 4> kDefaultLfos{{
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-     .trigger = synth::matrix_float::LfoTrigger::Note,
-     .shape = synth::matrix_float::LfoShape::Triangle},
+	 .trigger = synth::matrix_float::LfoTrigger::Note,
+	 .shape = synth::matrix_float::LfoShape::Triangle},
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-     .trigger = synth::matrix_float::LfoTrigger::Note,
-     .shape = synth::matrix_float::LfoShape::Triangle},
+	 .trigger = synth::matrix_float::LfoTrigger::Note,
+	 .shape = synth::matrix_float::LfoShape::Triangle},
 }};
 
 /// @brief The keys a layer plays, inclusive.

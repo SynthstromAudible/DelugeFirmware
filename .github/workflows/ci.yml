@@ -43,12 +43,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The pre-commit hook's clang-format, which is also the dbt toolchain's (ATfE 23.1.0); it reads
+      # .clang-format-ignore itself.
       - name: clang-format (src)
-        uses: d-griet/clang-format-lint-action@99a106be2f3f1a92d9783ea7c744fde62d8ce1fa
-        with:
-          source: "./src"
-          extensions: "c,cpp,h,hpp"
-          clangFormatVersion: 19
+        run: |
+          pipx install clang-format==23.1.0
+          git ls-files -z -- 'src/*.c' 'src/*.cpp' 'src/*.h' 'src/*.hpp' | xargs -0 clang-format --dry-run -Werror
 
       - name: ruff format
         uses: astral-sh/ruff-action@v3
@@ -186,6 +186,40 @@ jobs:
           only_affected_lines: true
           fail_on_problems: false
           clang_tidy_file: ${{ github.workspace }}/.clang-tidy
+
+  # Required. A pull request checks what its changes reach (the changed files and the includers of changed headers,
+  # through facades); a push to next checks the whole tree. The driver configures its own host tree.
+  includes:
+    name: includes
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - uses: ./.github/actions/clang
+      - uses: ./.github/actions/test-prerequisites
+
+      - name: Install clang-tidy
+        run: pipx install clang-tidy==23.1.4
+
+      - name: Generate the device compilation database
+        run: ./dbt configure
+
+      - name: Every file includes exactly what it uses
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python3 scripts/check_includes.py --reach "origin/$BASE"
+          else
+            python3 scripts/check_includes.py
+          fi
 
   firmware:
     name: firmware
@@ -387,7 +421,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint-cpp, lint-rust, firmware, host-build, matrix, tests, website]
+    needs: [changes, lint-cpp, lint-rust, includes, firmware, host-build, matrix, tests, website]
     runs-on: ubuntu-latest
     steps:
       - name: Every needed job passed

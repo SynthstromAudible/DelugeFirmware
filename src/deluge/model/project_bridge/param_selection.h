@@ -22,6 +22,7 @@
 /// on a model stack, the cable collection.
 
 #include "model/project_bridge/param_ids.h"
+#include "modulation/params/param.h"
 #include "project/owner_plugin.h"
 
 import std.compat;

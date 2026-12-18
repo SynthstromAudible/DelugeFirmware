@@ -1,8 +1,12 @@
 #include "ui/views/oled/menu_output_source.h"
 
 #include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 #include "ui/widgets/oled/values.h"
+import std.compat;
 
 namespace deluge::ui::views::oled {
 
@@ -37,7 +41,7 @@ widgets::core::Response menu_output_source(widgets::oled::OledFrame& f, const Me
 		widgets::oled::text(
 		    f, gfx::oled::Rect{area.x, area.y + 28, area.w, name_h}, m.name,
 		    widgets::oled::TextStyle{.font = name_font,
-		                             .align = fits ? widgets::oled::Align::Centre : widgets::oled::Align::Left});
+			                         .align = fits ? widgets::oled::Align::Centre : widgets::oled::Align::Left});
 	}
 
 	// `MenuItem::selectButtonPress`'s default is `nullptr` -- "go up a level" -- and the item does not override it.

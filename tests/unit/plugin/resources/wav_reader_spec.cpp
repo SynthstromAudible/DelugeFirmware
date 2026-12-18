@@ -3,14 +3,14 @@
 
 #include "plugin/resources/wav_reader.h"
 
-#include <cppspec.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
 #include <string_view>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 

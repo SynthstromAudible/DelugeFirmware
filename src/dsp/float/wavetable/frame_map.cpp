@@ -16,6 +16,7 @@
  */
 
 #include "dsp/float/wavetable/frame_map.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/vectorize.h"
 
 import std.compat;

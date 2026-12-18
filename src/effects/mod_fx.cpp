@@ -16,6 +16,10 @@
  */
 
 #include "effects/mod_fx.h"
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/noise/cong.h"
+#include "effects/words.h"
 
 import std.compat;
 

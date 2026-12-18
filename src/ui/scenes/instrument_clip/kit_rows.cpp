@@ -18,6 +18,12 @@
 ///
 /// Any audition press or release ends the drag.
 
+#include "project/clip_address.h"
+#include "project/features.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
@@ -30,10 +36,13 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 import std.compat;
 

@@ -27,6 +27,7 @@
 //
 // Exit: 0 = equal; 1 = load error; 2 = usage/IO; 3 = a record differs (printed).
 
+#include "definitions_cxx.hpp"
 #include "instruments/classic/deluge_synth.h"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
@@ -37,15 +38,37 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "plugin/plugin.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_naming.h"
+#include "plugin/types/plugin_id.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
+#include "project/backed_params.h"
+#include "project/baseline_names.h"
+#include "project/baselines.h"
+#include "project/codec.h"
+#include "project/doc_clip.h"
+#include "project/doc_output.h"
 #include "project/document.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/preset_document.h"
+#include "project/record_store.h"
+#include "project/song_codec.h"
+#include "project/topology/ids.h"
+#include "project/topology/topology.h"
 #include "scenarios/drivers/tree_load.h"
 #include "serialization/tree.h"
+#include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/printers/doc_note_printer.h"
+#include "support/printers/param_state_printer.h"
 
 #include <algorithm>
 #include <array>
@@ -53,6 +76,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
+#include <format>
 #include <map>
 #include <optional>
 #include <span>
@@ -60,13 +85,22 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "model/project_bridge/controls_bridge.h"
 #include "scenarios/drivers/driver.h"
+#include "support/current_song.h"
 
 namespace {
+
+/// What the param comparison compared, printed when it passes.
+struct ParamCounts {
+	size_t owners = 0;
+	size_t sets = 0;
+	size_t lanes = 0;
+};
 
 using deluge::project::SongDocument;
 using deluge::scenarios::driver::Io;
@@ -91,7 +125,7 @@ Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat format
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }
@@ -500,6 +534,12 @@ int compare_topology_order(const deluge::project::Topology& topology, const Song
 	if (!std::ranges::equal(arrangement_only, topology.arrangement_only_clips)) {
 		return differ("the arrangement-only clips");
 	}
+	for (const SongDocument::ClipEntry& clip : file.clip_order) {
+		const deluge::project::ClipId id{clip.id};
+		if (topology.track_of(id) != file.track_of(id)) {
+			return differ("clip " + std::to_string(clip.id) + "'s track");
+		}
+	}
 	return 0;
 }
 
@@ -567,6 +607,277 @@ std::optional<deluge::project::Mapping> as_decoded(deluge::project::Mapping mapp
 
 /// A preset file loaded into a fresh song as the app loads one (parsed, then added to the song), against the model's
 /// decode of the same bytes: the output's record and slot, each drum's, and the bindings aimed at them.
+// The param state: each owner's baselines and every held lane of every set, the engine's (dense, read through
+// held()) against the decode's.
+
+/// What names a set's lanes: the naming of its engine params (the decoded set's plugin) and the codecs' keys.
+struct LaneNames {
+	const deluge::plugin::ParamNaming* naming = nullptr;
+};
+
+/// @p id's clean name: its file name in @p naming, a route's key, or the space and number.
+std::string lane_name(std::string_view space, uint32_t id, const LaneNames& names) {
+	if (space == "param" && names.naming != nullptr) {
+		for (const deluge::plugin::ParamInfo& info : names.naming->params) {
+			if (info.id.value == id) {
+				return std::string{info.file_name};
+			}
+		}
+	}
+	if (space == "route" && deluge::bridge::codecPlugins().instruments.route_key != nullptr) {
+		return deluge::bridge::codecPlugins().instruments.route_key(deluge::plugin::ParamId{id});
+	}
+	if (space == "cc") {
+		return deluge::project::cc_key(static_cast<uint8_t>(id));
+	}
+	return std::format("{} {}", space, id);
+}
+
+/// A set's held lanes by (space, id).
+using HeldLanes = std::map<std::pair<std::string, uint32_t>, const deluge::project::DocAutoParam*>;
+
+void hold_block(const std::optional<deluge::project::DocParamSet>& block, const char* space, HeldLanes& out) {
+	if (!block) {
+		return;
+	}
+	for (size_t i = 0; i < block->params.size(); ++i) {
+		if (deluge::project::held(block->params[i])) {
+			out[{space, block->first.value + static_cast<uint32_t>(i)}] = &block->params[i];
+		}
+	}
+}
+
+HeldLanes held_lanes(const deluge::project::DocParamManager& set) {
+	HeldLanes out;
+	for (const std::optional<deluge::project::DocParamSet>& block : set.engine_params) {
+		hold_block(block, "param", out);
+	}
+	hold_block(set.expression, "expression", out);
+	hold_block(set.arp, "arp", out);
+	for (const deluge::project::DocCableDepth& depth : set.cable_depths) {
+		if (deluge::project::held(depth.amount)) {
+			out[{"route", depth.depth.value}] = &depth.amount;
+		}
+	}
+	for (const deluge::project::DocMidiParam& cc : set.midi_params) {
+		if (deluge::project::held(cc.param)) {
+			out[{"cc", cc.cc}] = &cc.param;
+		}
+	}
+	return out;
+}
+
+/// What differs between two lanes: their clip offsets, or their first differing node; empty where they agree.
+std::string lane_differs(const deluge::project::DocAutoParam& e, const deluge::project::DocAutoParam& d) {
+	if (e.clip_offset != d.clip_offset) {
+		return std::format("clip offset {} against {}", e.clip_offset, d.clip_offset);
+	}
+	const auto& en = e.nodes();
+	const auto& dn = d.nodes();
+	for (size_t i = 0; i < std::max(en.size(), dn.size()); ++i) {
+		if (i >= en.size() || i >= dn.size()) {
+			return std::format("{} nodes against {}", en.size(), dn.size());
+		}
+		const auto& a = en[i];
+		const auto& b = dn[i];
+		if (a.pos != b.pos || a.interpolated() != b.interpolated() || a.offset() != b.offset()) {
+			return std::format("node {}: ({}, {}, {}) against ({}, {}, {})", i, a.pos, a.interpolated(), a.offset(),
+			                   b.pos, b.interpolated(), b.offset());
+		}
+	}
+	return {};
+}
+
+/// Compare the set @p e the engine holds under @p key with the decoded @p d, in both directions.
+int compare_set(const std::string& key, const deluge::project::DocParamManager& e,
+                const deluge::project::DocParamManager& d, ParamCounts& counts) {
+	const LaneNames names{.naming = deluge::plugin::naming_for(deluge::bridge::codecPlugins().namings, d.plugin)};
+	const HeldLanes engine = held_lanes(e);
+	const HeldLanes decoded = held_lanes(d);
+	counts.sets++;
+	for (const auto& [lane, param] : engine) {
+		const std::string name = lane_name(lane.first, lane.second, names);
+		const auto other = decoded.find(lane);
+		if (other == decoded.end()) {
+			std::fprintf(io.err, "DECODE DIFF: %s holds %s in the engine only\n", key.c_str(), name.c_str());
+			return 3;
+		}
+		if (const std::string what = lane_differs(*param, *other->second); !what.empty()) {
+			std::fprintf(io.err, "DECODE DIFF: %s %s: %s\n", key.c_str(), name.c_str(), what.c_str());
+			return 3;
+		}
+		counts.lanes++;
+	}
+	for (const auto& [lane, param] : decoded) {
+		if (!engine.contains(lane)) {
+			std::fprintf(io.err, "DECODE DIFF: %s holds %s in the decode only\n", key.c_str(),
+			             lane_name(lane.first, lane.second, names).c_str());
+			return 3;
+		}
+	}
+	const auto cables = [](const deluge::project::DocParamManager& set) {
+		std::string out;
+		for (const deluge::project::DocCable& cable : set.cables) {
+			out += std::format(" {}/{}", lane_name("route", cable.depth.value, {}), cable.polarity);
+		}
+		return out;
+	};
+	if (e.cables != d.cables) {
+		std::fprintf(io.err, "DECODE DIFF: %s's cables:%s against%s\n", key.c_str(), cables(e).c_str(),
+		             cables(d).c_str());
+		return 3;
+	}
+	const auto ccs = [](const deluge::project::DocParamManager& set) {
+		std::string out;
+		for (const deluge::project::DocMidiParam& cc : set.midi_params) {
+			out += std::format(" {}", cc.cc);
+		}
+		return out;
+	};
+	if (ccs(e) != ccs(d)) {
+		std::fprintf(io.err, "DECODE DIFF: %s's CCs:%s against%s\n", key.c_str(), ccs(e).c_str(), ccs(d).c_str());
+		return 3;
+	}
+	return 0;
+}
+
+template <typename Key>
+std::string key_text(const Key& key) {
+	std::ostringstream os;
+	os << key;
+	return os.str();
+}
+
+std::string value_text(int32_t value) {
+	return std::to_string(value);
+}
+
+std::string value_text(const deluge::project::RouteBaseline& route) {
+	return std::format("{} ({})", route.amount, deluge::project::polarity_word(route.polarity));
+}
+
+/// Compare two maps of one value per key, a key on one side only a difference.
+template <typename Map, typename Equal>
+int compare_entries(const std::string& owner, const char* what, const Map& e, const Map& d, Equal describe) {
+	for (const auto& [key, value] : e) {
+		const auto other = d.find(key);
+		if (other == d.end() || !(other->second == value)) {
+			std::fprintf(io.err, "DECODE DIFF: %s's %s %s: %s against %s\n", owner.c_str(), what, describe(key).c_str(),
+			             value_text(value).c_str(), other == d.end() ? "none" : value_text(other->second).c_str());
+			return 3;
+		}
+	}
+	for (const auto& [key, value] : d) {
+		if (!e.contains(key)) {
+			std::fprintf(io.err, "DECODE DIFF: %s's %s %s is the decode's only\n", owner.c_str(), what,
+			             describe(key).c_str());
+			return 3;
+		}
+	}
+	return 0;
+}
+
+/// Compare each owner's baselines: each param, route (amount and polarity) and CC, in both directions.
+template <typename OwnerOf>
+int compare_baselines(const deluge::project::Baselines& e, const deluge::project::Baselines& d, OwnerOf decoded_owner,
+                      ParamCounts& counts) {
+	std::map<deluge::project::OwnerId, const deluge::project::DocBaselines*> engine;
+	for (const auto& [owner, table] : e.by_owner) {
+		if (const std::optional<deluge::project::OwnerId> mine = decoded_owner(owner)) {
+			engine.emplace(*mine, &table);
+		}
+	}
+	std::map<deluge::project::OwnerId, const deluge::project::DocBaselines*> decoded;
+	for (const auto& [owner, table] : d.by_owner) {
+		decoded.emplace(owner, &table);
+	}
+	const LaneNames classic{.naming = deluge::plugin::naming_for(deluge::bridge::codecPlugins().namings,
+	                                                             deluge::plugin::kDelugeInstrument)};
+	const LaneNames host{.naming = deluge::plugin::naming_for(deluge::bridge::codecPlugins().namings,
+	                                                          deluge::plugin::kGlobalEffectable)};
+	for (const auto& [owner, table] : engine) {
+		const auto other = decoded.find(owner);
+		const std::string name = key_text(owner);
+		if (other == decoded.end()) {
+			std::fprintf(io.err, "DECODE DIFF: %s has baselines in the engine only\n", name.c_str());
+			return 3;
+		}
+		const LaneNames& names = owner.kind == deluge::project::OwnerId::Kind::INSTRUMENT
+		                                 || owner.kind == deluge::project::OwnerId::Kind::DRUM
+		                             ? classic
+		                             : host;
+		// A kit's or an audio track's params are its chain's, which the classic table leaves unnamed
+		const auto param_name = [&](deluge::plugin::ParamId id) {
+			const std::string named = lane_name("param", id.value, names);
+			return named.starts_with("param ") ? lane_name("param", id.value, host) : named;
+		};
+		if (int r = compare_entries(name, "param", table->params, other->second->params, param_name)) {
+			return r;
+		}
+		const auto route_name = [](deluge::plugin::ParamId id) { return lane_name("route", id.value, {}); };
+		if (int r = compare_entries(name, "route", table->routes, other->second->routes, route_name)) {
+			return r;
+		}
+		const auto cc_name = [](uint8_t cc) { return lane_name("cc", cc, {}); };
+		if (int r = compare_entries(name, "CC", table->ccs, other->second->ccs, cc_name)) {
+			return r;
+		}
+		counts.owners++;
+	}
+	for (const auto& [owner, table] : decoded) {
+		if (!engine.contains(owner)) {
+			std::fprintf(io.err, "DECODE DIFF: %s has baselines in the decode only\n", key_text(owner).c_str());
+			return 3;
+		}
+	}
+	return 0;
+}
+
+/// Compare a song's param state: its baselines, its own set, each clip's set and each backed set.
+int compare_params(const deluge::project::Song& m, const SongDocument& d, ParamCounts& counts) {
+	if (int r = compare_baselines(
+	        m.baselines, d.baselines, [](const deluge::project::OwnerId& owner) { return std::optional{owner}; },
+	        counts)) {
+		return r;
+	}
+	if (int r = compare_set("the song's set", m.master_params, d.master_params, counts)) {
+		return r;
+	}
+	for (const auto& [id, set] : m.clip_params.by_id) {
+		const auto other = d.clip_params.by_id.find(id);
+		if (other == d.clip_params.by_id.end()) {
+			std::fprintf(io.err, "DECODE DIFF: clip %u has a set in the engine only\n", id);
+			return 3;
+		}
+		if (int r = compare_set(std::format("clip {}", id), set, other->second, counts)) {
+			return r;
+		}
+	}
+	for (const auto& [id, set] : d.clip_params.by_id) {
+		if (!m.clip_params.by_id.contains(id)) {
+			std::fprintf(io.err, "DECODE DIFF: clip %u has a set in the decode only\n", id);
+			return 3;
+		}
+	}
+	for (const auto& [key, set] : m.backed_params.by_owner) {
+		const auto other = d.backed_params.by_owner.find(key);
+		if (other == d.backed_params.by_owner.end()) {
+			std::fprintf(io.err, "DECODE DIFF: %s is a set in the engine only\n", key_text(key).c_str());
+			return 3;
+		}
+		if (int r = compare_set(key_text(key), set, other->second, counts)) {
+			return r;
+		}
+	}
+	for (const auto& [key, set] : d.backed_params.by_owner) {
+		if (!m.backed_params.by_owner.contains(key)) {
+			std::fprintf(io.err, "DECODE DIFF: %s is a set in the decode only\n", key_text(key).c_str());
+			return 3;
+		}
+	}
+	return 0;
+}
+
 int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	std::string bytes;
 	if (FILE* f = std::fopen(path, "rb")) {
@@ -588,7 +899,7 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 	deluge::model::initGlobalParams(&song->paramManager);
 	song->project.transport.inside_world_tick_magnitude = songMagnitude;
 	song->project.transport.inside_world_tick_magnitude_offset_from_bpm = 0;
-	currentSong = song;
+	deluge::test::make_current(song);
 	const int32_t magnitude = song->project.transport.input_tick_magnitude();
 
 	char const* firstTag = nullptr;
@@ -666,7 +977,48 @@ int preset_diff(const char* path, OutputType type, int32_t songMagnitude) {
 			own.restore(std::move(*mine));
 		}
 	}
-	return compare_mappings("the preset's mappings differ", own, "engine", d.mappings, "decoded");
+	if (int r = compare_mappings("the preset's mappings differ", own, "engine", d.mappings, "decoded")) {
+		return r;
+	}
+	// The preset's param state: its owners' sets and baselines, under the decode's ids
+	const auto decoded_owner = [&](const deluge::project::OwnerId& owner) -> std::optional<deluge::project::OwnerId> {
+		using Kind = deluge::project::OwnerId::Kind;
+		if (owner.kind == Kind::INSTRUMENT && ids.outputs.contains(owner.id)) {
+			return deluge::project::OwnerId::instrument(ids.outputs.at(owner.id));
+		}
+		if (owner.kind == Kind::DRUM && ids.drums.contains(owner.id)) {
+			return deluge::project::OwnerId::drum(ids.drums.at(owner.id));
+		}
+		return std::nullopt;
+	};
+	ParamCounts counts;
+	if (int r = compare_baselines(m.baselines, d.baselines, decoded_owner, counts)) {
+		return r;
+	}
+	std::map<deluge::project::BackedParamKey, const deluge::project::DocParamManager*> engine;
+	for (const auto& [key, set] : m.backed_params.by_owner) {
+		if (const std::optional<deluge::project::OwnerId> mine = decoded_owner(key.owner)) {
+			engine.emplace(deluge::project::BackedParamKey{.owner = *mine, .clip_id = key.clip_id}, &set);
+		}
+	}
+	for (const auto& [key, set] : engine) {
+		const auto other = d.backed_params.by_owner.find(key);
+		if (other == d.backed_params.by_owner.end()) {
+			std::fprintf(io.err, "DECODE DIFF: %s is a set in the engine only\n", key_text(key).c_str());
+			return 3;
+		}
+		if (int r = compare_set(key_text(key), *set, other->second, counts)) {
+			return r;
+		}
+	}
+	for (const auto& [key, set] : d.backed_params.by_owner) {
+		if (!engine.contains(key)) {
+			std::fprintf(io.err, "DECODE DIFF: %s is a set in the decode only\n", key_text(key).c_str());
+			return 3;
+		}
+	}
+	std::fprintf(io.out, "PARAMS owners=%zu sets=%zu lanes=%zu\n", counts.owners, counts.sets, counts.lanes);
+	return 0;
 }
 
 int model_decode_diff_main(int argc, char** argv, Io driverIo) {
@@ -727,6 +1079,13 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 			return r;
 		}
 		if (int r = compare_synth_arps("loaded", song->project, *original)) {
+			return r;
+		}
+		// The file's param state as read: a song saved before layers takes its baselines at the load, one saving them
+		// installs its own
+		ParamCounts read;
+		if (int r = compare_params(song->project, *original, read)) {
+			std::fprintf(io.err, "(the file as read)\n");
 			return r;
 		}
 	}
@@ -827,6 +1186,11 @@ int model_decode_diff_main(int argc, char** argv, Io driverIo) {
 	if (int r = compare_slots("loaded", engine->project, d, true)) {
 		return r;
 	}
+	ParamCounts counts;
+	if (int r = compare_params(m, d, counts)) {
+		return r;
+	}
+	std::fprintf(io.out, "PARAMS owners=%zu sets=%zu lanes=%zu\n", counts.owners, counts.sets, counts.lanes);
 	return 0;
 }
 

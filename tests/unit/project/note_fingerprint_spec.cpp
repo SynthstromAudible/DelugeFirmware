@@ -1,7 +1,10 @@
+#include "project/doc_note.h"
 #include "project/note_codec.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

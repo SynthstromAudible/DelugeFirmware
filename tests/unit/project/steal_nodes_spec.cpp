@@ -1,9 +1,13 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 
 #include <cppspec.hpp>
-#include <cstddef>
-#include <initializer_list>
 
 using namespace deluge::project;
 

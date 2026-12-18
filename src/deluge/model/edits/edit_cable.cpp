@@ -16,22 +16,30 @@
  */
 #include "model/edits/edit_cable.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "instruments/classic/mod_matrix.h"
 #include "memory/heaps.h" // alloc_sdram
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/consequence/consequence_instrument_delta.h"
+#include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/recording_pass.h"
 #include "processing/players/playing_value.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 

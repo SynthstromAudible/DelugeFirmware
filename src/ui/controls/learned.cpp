@@ -18,7 +18,13 @@
 #include "ui/controls/learned.h"
 
 #include "plugin/types/plugin_id.h"
+#include "project/controller_mapping.h"
+#include "project/param_address.h"
+#include "ui/controls/facts.h"
 #include "ui/controls/knob_math.h"
+#include "ui/controls/sink.h"
+#include "ui/controls/takeover.h"
+import std.compat;
 
 namespace deluge::ui::controls {
 

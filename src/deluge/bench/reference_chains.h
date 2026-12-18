@@ -66,7 +66,7 @@ inline void process_fx(fx::ChainCore& c, std::span<StereoSample> buffer, fx::Mod
 		    // The volume times the send, shifted up by 5 in 64 bits and held at full scale.
 		    .send_amount = deluge::dsp::Q<31>::from_raw(
 		        static_cast<int32_t>(std::min<int64_t>(int64_t{multiply_32x32_rshift32(*postFXVolume, verbAmount)} << 5,
-		                                               int64_t{deluge::base::kMaxOf<int32_t>}))),
+				                                       int64_t{deluge::base::kMaxOf<int32_t>}))),
 		    .sound = anySoundComingIn,
 		};
 		auto volume = deluge::dsp::Q<27>::from_raw(*postFXVolume);
@@ -251,7 +251,7 @@ bool master(fx::ChainCore& c, fx::Filter& filter_, const fx::MasterChainInputs& 
 
 	const bool sent =
 	    process_reverb_send_and_volume(c, renderingBuffer, reverbBuffer, volumePostFX, in.post_reverb_volume.raw(),
-	                                   in.reverb_send.raw(), 0, false, in.fx.stereo);
+		                               in.reverb_send.raw(), 0, false, in.fx.stereo);
 
 	const std::optional<fx::MasterPostInputs> post = between(sent);
 	if (!post.has_value()) {

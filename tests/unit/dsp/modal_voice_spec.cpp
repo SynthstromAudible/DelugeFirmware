@@ -20,21 +20,23 @@
 
 #include "dsp/core/flush_to_zero.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/physical/modal_bank.h"
+#include "dsp/float/physical/modal_resonator.h"
 #include "dsp/float/physical/modal_voice.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
-#include <cstdint>
 #include <numbers>
 #include <random>
 #include <vector>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

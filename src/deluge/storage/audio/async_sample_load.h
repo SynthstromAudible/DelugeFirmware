@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "io/stall_bound.h"
 #include "storage/audio/audio_load_context.h"

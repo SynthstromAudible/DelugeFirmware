@@ -5,16 +5,25 @@
 ///        serialise); here the saver's test seam answers each save, so what is checked is the port: the request it
 ///        hands the saver and the outcome it reads back from the saver's events.
 
-#include "gui/ui/load/song_browser_seams.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/song_browser_ports.h"
 #include "model/song/song.h"
+#include "storage/load/song_browser_seams.h"
 
-#include "cppspec.hpp"
-
-#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
+
+#include "ui/scenes/bind/ports/song_load.h"
+#include "ui/scenes/bind/ports/song_preview.h"
+#include "ui/scenes/bind/ports/song_save.h"
+#include <expected>
+#include <string_view>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

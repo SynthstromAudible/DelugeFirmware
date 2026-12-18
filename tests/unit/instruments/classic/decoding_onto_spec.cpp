@@ -1,22 +1,31 @@
+#include "effects/words.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
+#include "instruments/classic/words.h"
+#include "plugin/plugin.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
+#include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
 #include "support/sound_matrix.h"
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
-#include <ostream>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;
@@ -35,7 +44,7 @@ void set_leaf(Value& tree, std::string_view path, Value leaf) {
 		return;
 	}
 	if (tree.find_mut(key) == nullptr) {
-		tree.replace_or_append(key, Value::makeMap());
+		tree.replace_or_append(key, Value::make_map());
 	}
 	set_leaf(*tree.find_mut(key), path.substr(slash + 1), std::move(leaf));
 }
@@ -67,14 +76,15 @@ std::vector<std::string> with_setting_disagreements() {
 					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
-					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
+					const Value given =
+					    word ? Value::make_text(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;
 					}
 					Value leaf = *value;
 					if (row.path.ends_with("/syncLevel")) {
-						leaf = Value::makeNumber(deluge::plugin::sync_level_to_file(
+						leaf = Value::make_integer(deluge::plugin::sync_level_to_file(
 						    deluge::serialization::int_of(&*value).value_or(0), magnitude));
 					}
 					Value element = whole;
@@ -151,7 +161,8 @@ std::vector<std::string> write_setting_disagreements() {
 					const auto word = row.kind == deluge::plugin::SettingKind::Choice
 					                      ? deluge::plugin::stored_text(row, stored->first, scratch)
 					                      : std::nullopt;
-					const Value given = word ? Value::makeScalar(std::string(*word)) : Value::makeNumber(stored->first);
+					const Value given =
+					    word ? Value::make_text(std::string(*word)) : Value::make_integer(stored->first);
 					const auto value = canonical_setting(row.path, given);
 					if (!value) {
 						continue;
@@ -197,7 +208,7 @@ SoundState sampled() {
 	state = with_ranges(
 	    std::move(state), SourceId::A,
 	    {SourceRange{.top_note = 60, .file_path = "SAMPLES/LOW.WAV", .zone = {.start = 10, .end = 900}},
-	     SourceRange{.top_note = 32767, .file_path = "SAMPLES/HIGH.WAV", .zone = {.start = 0, .end = 700}}});
+		 SourceRange{.top_note = 32767, .file_path = "SAMPLES/HIGH.WAV", .zone = {.start = 0, .end = 700}}});
 	deluge::test::set(state, "osc1/retrigPhase", "12345");
 	state = deluge::test::with_kind(state, SourceId::B, OscType::Saw);
 	state =

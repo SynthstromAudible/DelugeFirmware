@@ -25,12 +25,20 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "board_layout.hpp"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "io/midi/midi_settings_app.h"
+#include "memory/heaps.h"
 #include "model/project_bridge/param_held.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "session_clips.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -38,36 +46,29 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/browser/folder_import.h"
-#include "gui/ui/browser/sample_claim.h"
-#include "gui/ui/browser/sample_preview.h"
 #include "gui/ui/browser_host.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/shell_host/drum_selection.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/slice_core.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/randomize_drums.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
-#include "libdeluge/control_surface.h"
+#include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_directory.h"   // deluge_file_directory_set_latency_ms
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
-#include "memory/fast_allocator.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/slice_core.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -90,12 +91,20 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/browse/folder_import.h"
+#include "storage/browse/sample_claim.h"
+#include "storage/browse/sample_preview.h"
 #include "storage/byte_channel.h" // bytes::interactionTierIo
 #include "storage/cluster/cluster.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/randomize_drums.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
 
+#include "synth/modulation/cable.h"
+#include "synth/voice/sound_config.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/notice_queue.h"
@@ -114,11 +123,26 @@
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
+#include "util/misc.h"
+#include "util/shell_slice_out.h"
 
+#include "board_layout.hpp"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "memory/heaps.h"
+#include "model/instrument/sound_target.h"
+#include "project/controller_mapping.h"
+#include "project/device_settings.h"
+#include "serialization/value.h"
+#include "synth/modulation/cable.h"
+#include "util/misc.h"
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
@@ -908,7 +932,7 @@ bool openOsc2Claim() {
 	frontClip(legName(g_leg), clip, &instrumentClipRootView(), nullptr);
 	if (g_leg == Leg::WaveTableOsc2) {
 		g_osc2TypeBefore = std::string{deluge::instruments::classic::to_string(g_synth->oscType(1))};
-		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_text("sample"));
 	}
 	return true;
 }
@@ -1186,7 +1210,7 @@ void prepareLeg() {
 			printf("SC-PROBE leg=import-multi prepared synthClip=%d type=%d\n", g_importSynthClip != nullptr ? 1 : 0,
 			       (g_importSynthClip != nullptr && g_importSynthClip->output != nullptr)
 			           ? static_cast<int>(g_importSynthClip->output->type)
-			           : -1);
+					   : -1);
 		});
 		break;
 	case Leg::ImportGate:
@@ -1691,7 +1715,7 @@ void actShellSlice() {
 		}
 		drum->killAllVoices();
 		deluge::edits::settingFor(*drum, deluge::edits::oscSettingPath(0, "type"),
-		                          deluge::serialization::Value::makeScalar("wavetable"));
+		                          deluge::serialization::Value::make_text("wavetable"));
 		if (drum->oscType(0) != OscType::Wavetable) {
 			setupFailed(legName(g_leg), "the first drum's oscillator 1 did not become a wavetable");
 			g_shellEnded = true;
@@ -2260,8 +2284,7 @@ void checkLeg() {
 		}
 		else {
 			checkWaveTableKnobs("bitcrushAmount", "sampleRateReduction", 1);
-			deluge::edits::settingFor(*g_synth, "osc2/type",
-			                          deluge::serialization::Value::makeScalar(g_osc2TypeBefore));
+			deluge::edits::settingFor(*g_synth, "osc2/type", deluge::serialization::Value::make_text(g_osc2TypeBefore));
 		}
 		break;
 	}
@@ -2556,7 +2579,7 @@ void checkLeg() {
 			for (int32_t i = 0; i < std::ssize(source.ranges); i++) {
 				ranges += static_cast<MultisampleRange*>(source.ranges.getElement(i))->sampleHolder.audioFile == sample
 				              ? 1
-				              : 0;
+							  : 0;
 			}
 			bound += ranges;
 			const uint32_t leases = sample != nullptr ? sample->leaseCount() : 0;
@@ -3099,7 +3122,7 @@ void runTick() {
 		          (g_leg == Leg::Stall || g_leg == Leg::RandomizeStall || g_leg == Leg::ImportStall
 		           || g_leg == Leg::PitchStall || g_leg == Leg::ShellSliceFail)
 		              ? kMaxStallTicks
-		              : kMaxLegTicks);
+					  : kMaxLegTicks);
 		g_step = Step::Wait;
 		break;
 	case Step::Wait:

@@ -18,14 +18,15 @@
 #include "model/sample/waveform_scan.h"
 #include "base/int_limits.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread mode, once a render or an idle tick
-#include "definitions_cxx.hpp"
 #include "deluge_storage_sample_peaks.h"
+#include "deluge_storage_sample_reader.h"
 #include "libdeluge/scheduler.h"
 #include "libdeluge/storage_busy.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/sample_recorder.h"
 #include "processing/engines/audio_engine.h"
+#include "ui/views/waveform/peaks.h"
 import std.compat;
 
 namespace deluge::sample {

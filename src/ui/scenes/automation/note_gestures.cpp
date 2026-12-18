@@ -9,22 +9,36 @@
 /// highest to the pad's velocity. Each hold is one `NOTE_EDIT` undo step, its presses `NoteEditSession`'s.
 /// Velocities are MIDI velocities (1..127); ticks are the clip's.
 
+#include "project/features.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "base/notify/notice_queue.h"
 #include "project/device_settings.h"
+#include "ui/scenes/automation/context.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/automation/velocity.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_commands.h"
-#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/quantize_gesture.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
+#include "ui/widgets/grid/columns.h"
 
 import std.compat;
 

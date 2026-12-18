@@ -38,8 +38,11 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
+#include "modulation/action/action_type.h"
 #include "scenarios/support/render_block.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -47,24 +50,20 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "libdeluge/app.h"
 #include "libdeluge/types.h"
-#include "memory/fast_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -74,6 +73,7 @@
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
@@ -83,18 +83,28 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/document_format.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_actions.h"
+#include "storage/load/song_loader.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/midi_live_group.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include <algorithm>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <initializer_list>
 #include <new>
+#include <optional>
+#include <string>
 #include <unistd.h>
 #include <vector>
 
@@ -885,7 +895,7 @@ void deleteLeg() {
 	case Leg::BurstSong:
 	case Leg::ClearPlaying:
 		// The clear-song menu's accept: `shell_host::clearSong`
-		// (`gui/ui/shell_host/song_actions.cpp`), which with the clock stopped goes through
+		// (`storage/load/song_actions.cpp`), which with the clock stopped goes through
 		// deleteOldSongBeforeLoadingNew() and then builds the new song; with an external clock running it arms the
 		// swap, builds the new song, swaps it in and hands the old one over, then frees the temp-recorded Samples.
 		g_step = "clearSong";

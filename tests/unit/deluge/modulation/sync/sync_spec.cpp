@@ -1,6 +1,9 @@
 #include "modulation/sync.h"
 
+#include <cstdint>
 #include <utility>
+
+#include "plugin/types/sync.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

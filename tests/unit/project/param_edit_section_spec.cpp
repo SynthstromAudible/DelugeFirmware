@@ -1,14 +1,20 @@
 #include "model_hooks_for_tests.h"
 #include "project/backed_params.h"
 #include "project/clip_params.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 
-#include <cppspec.hpp>
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 namespace test = deluge::project::test;
@@ -34,53 +40,53 @@ DocAutoParam lane() {
 std::vector<std::pair<std::string, std::function<void(DocAutoParam&, const DocAutoParam&)>>> kernels() {
 	return {
 	    {"setNodeAtPos",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { (void)setNodeAtPos(LaneFrame{}, p, 30, 5, true); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { (void)setNodeAtPos(LaneFrame{}, p, 30, 5, true); }},
 	    {"insertTime", [](DocAutoParam& p, const DocAutoParam& /*from*/) { insertTime(p, 30, 12); }},
 	    {"shiftHorizontally", [](DocAutoParam& p, const DocAutoParam& /*from*/) { shiftHorizontally(p, 10, kLoop); }},
 	    {"shiftValues", [](DocAutoParam& p, const DocAutoParam& /*from*/) { shiftValues(p, 99); }},
 	    {"generateRepeats",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { generateRepeats(p, kLoop, kLoop * 2, false); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { generateRepeats(p, kLoop, kLoop * 2, false); }},
 	    {"homogenizeRegion",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) {
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) {
 		     (void)homogenizeRegion(LaneFrame{}, p, 20, 30, 5, false, false, kLoop, false, false);
 	     }},
 	    {"deleteTime", [](DocAutoParam& p, const DocAutoParam& /*from*/) { deleteTime(p, 20, 30, kLoop); }},
 	    {"moveRegionHorizontally",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { moveRegionHorizontally(p, 20, 10, 3, kLoop); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { moveRegionHorizontally(p, 20, 10, 3, kLoop); }},
 	    {"deleteNodesWithinRegion",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { deleteNodesWithinRegion(LaneFrame{}, p, 20, 30, kLoop); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { deleteNodesWithinRegion(LaneFrame{}, p, 20, 30, kLoop); }},
 	    {"transposeCCValuesToChannelPressure",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { transposeCCValuesToChannelPressure(LaneFrame{}, p); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { transposeCCValuesToChannelPressure(LaneFrame{}, p); }},
 	    {"flattenReverse", [](DocAutoParam& p, const DocAutoParam& /*from*/) { flattenReverse(p, kLoop); }},
 	    {"trimToLength",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { trimToLength(LaneFrame{}, p, 50, kLoop, 4321); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { trimToLength(LaneFrame{}, p, 50, kLoop, 4321); }},
 	    {"appendParam",
-	     [](DocAutoParam& p, const DocAutoParam& source) { appendParam(LaneFrame{}, p, source, kLoop, 0, false); }},
+		 [](DocAutoParam& p, const DocAutoParam& source) { appendParam(LaneFrame{}, p, source, kLoop, 0, false); }},
 	    {"nudgeNonInterpolatingNodesAtPos",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { nudgeNonInterpolatingNodesAtPos(p, 72, 2, kLoop); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { nudgeNonInterpolatingNodesAtPos(p, 72, 2, kLoop); }},
 	    {"setValueForRegion",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) {
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) {
 		     (void)setValueForRegion(LaneFrame{}, p, 20, 30, 5, kLoop, false, false, false, true, 10, false);
 	     }},
 	    {"pasteRegion",
-	     [](DocAutoParam& p, const DocAutoParam& source) {
+		 [](DocAutoParam& p, const DocAutoParam& source) {
 		     CopiedAutomation copied;
 		     copyRegion(LaneFrame{}, source, 0, 48, kLoop, false, copied);
 		     pasteRegion(LaneFrame{}, p, 48, 96, 1.0f, kLoop, false, copied);
 	     }},
 	    {"stealNodes",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) { stealNodes(LaneFrame{}, p, 20, 30, kLoop); }},
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) { stealNodes(LaneFrame{}, p, 20, 30, kLoop); }},
 	    {"insertStolenNodes",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) {
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) {
 		     StolenNodes stolen{ParamNode{.pos = 5, .value = 3, .interpolated = false}};
 		     insertStolenNodes(LaneFrame{}, p, 20, 30, kLoop, stolen);
 	     }},
 	    {"makeInterpolationGoodAgain",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) {
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) {
 		     (void)makeInterpolationGoodAgain(LaneFrame{}, p, kLoop, 4);
 	     }},
 	    {"recordLiveValue",
-	     [](DocAutoParam& p, const DocAutoParam& /*from*/) {
+		 [](DocAutoParam& p, const DocAutoParam& /*from*/) {
 		     (void)recordLiveValue(LaneFrame{}, p, 30, 5, 6, false, true, kLoop, false, false);
 	     }},
 	};

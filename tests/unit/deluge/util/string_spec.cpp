@@ -1,4 +1,11 @@
 #include "util/string.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+
+import deluge.music;
+
 #include <cppspec.hpp>
 
 extern "C" void putchar_(char c) {

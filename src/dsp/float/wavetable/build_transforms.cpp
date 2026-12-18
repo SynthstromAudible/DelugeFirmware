@@ -17,9 +17,13 @@
 
 #include "dsp/float/wavetable/build_transforms.h"
 
+#include "dsp/float/fft/real_fft.h"
+#include "dsp/float/fft/twiddles.h"
 #include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/wavetable/table.h"
+#include "dsp/float/wavetable/table_builder.h"
 
-import std;
+import std.compat;
 #include <cassert>
 
 namespace deluge::dsp::fp::wavetable {

@@ -17,17 +17,23 @@
 
 #include "storage/wave_table/wave_table.h"
 #include "definitions_cxx.hpp"
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/real_fft.h"
 #include "dsp/fixed/wavetable/band_builder.h"
+#include "dsp/fixed/wavetable/wave_table_data.h"
 #include "memory/allocate_unique.h"
 #include "memory/fast_allocator.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/fft/fft_config_manager.h"
+#include "storage/audio/audio_file.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/file_byte_source.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
+#include "util/containers.h"
+#include "util/exceptions.h"
 #include "util/functions.h"
-import std;
+import std.compat;
 
 using deluge::dsp::fixed::BandBuilder;
 using deluge::dsp::fixed::BandGeometry;

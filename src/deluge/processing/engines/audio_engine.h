@@ -23,6 +23,7 @@
 #include "memory/fast_allocator.h"
 #include "memory/object_pool.h"
 #include "model/output.h"
+#include "model/sample/sample_recorder.h"
 #include "plugin/clap/ext/budget.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
@@ -31,7 +32,7 @@
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 import std.compat;
-#include <libdeluge/scheduler.h>
+#include <clap/plugin.h>
 
 class Song;
 namespace deluge::dsp {
@@ -70,7 +71,7 @@ enum class ReverbModel : uint8_t;
 } // namespace deluge::effects
 namespace deluge::project {
 struct ReverbSettings;
-}
+} // namespace deluge::project
 
 /*
  * ================== Audio rendering ==================

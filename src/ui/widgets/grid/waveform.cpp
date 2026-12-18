@@ -1,8 +1,10 @@
 #include "ui/widgets/grid/waveform.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 
@@ -40,7 +42,7 @@ void draw_col_bar(GridFrame& f, int32_t x, int32_t min24, int32_t max24, int32_t
 		// than clamping it here -- see the header.
 		const RGB color =
 		    rgb.has_value() ? rgb.value().transform([value_here](auto channel) { return (value_here * channel) >> 8; })
-		                    : RGB::monochrome(value_here);
+			                : RGB::monochrome(value_here);
 
 		f.pad(x, y + half, color);
 	}

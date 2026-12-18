@@ -18,9 +18,11 @@
 #include "gui/l10n/effect_names.h"
 
 #include "effects/reverb_presets.h"
+#include "effects/words.h"
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
 
-import std;
+import std.compat;
 
 namespace deluge::l10n {
 

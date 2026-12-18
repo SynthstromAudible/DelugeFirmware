@@ -3,13 +3,14 @@
 // Own file (not folded into convert_spec.cpp / convert_cluster_spec.cpp): deluge_specs_driver
 // dispatches ctest -> driver by matching a function named after the *file's* stem, so a second
 // CPPSPEC_SPEC elsewhere would compile but never actually run under ctest.
+#include "storage/audio/audio_file_format.h"
 #include "storage/audio/stream/stitch.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
+#include <span>
+
+#include "cppspec.hpp"
 
 using namespace deluge::audio::stream;
 

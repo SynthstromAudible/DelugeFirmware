@@ -17,11 +17,13 @@
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/param_address_for.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -36,12 +38,18 @@
 #include <cstring>
 
 #include "processing/players/playing_value.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
+#include "storage/document_format.h"
 #include "storage/value_tree_deserializer.h"
+#include "support/current_song.h"
 #include <optional>
 #include <string_view>
+#include <utility>
+#include <variant>
 
 namespace {
 
@@ -55,8 +63,8 @@ Io io{};
 
 // A kept main saturation lane on a clip's own param set (project/main_keys.h), as a main-saved song leaves one.
 void keepMainSaturationLane(Clip& clip) {
-	auto params = deluge::serialization::Value::makeMap();
-	params.set("saturation", deluge::serialization::Value::makeScalar("0x10000000"));
+	auto params = deluge::serialization::Value::make_map();
+	params.set("saturation", deluge::serialization::Value::make_text("0x10000000"));
 	clip.docClip_->extras.keep(std::string{Clip::kClipParamsKey}, std::move(params));
 }
 
@@ -181,7 +189,7 @@ static Song* load_song(char* xml, size_t xmlLen, deluge::storage::DocumentFormat
 	if (e != Error::NONE) {
 		return nullptr;
 	}
-	currentSong = song;
+	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
 	return song;
 }

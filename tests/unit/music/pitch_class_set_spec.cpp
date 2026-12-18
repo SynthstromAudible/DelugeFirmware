@@ -1,13 +1,14 @@
 
 #include "mock_panic.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 import deluge.music;
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 

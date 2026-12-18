@@ -2,6 +2,7 @@
 #include "plugin/types/arp_rhythm.h"
 #include "util/value_scaling.h"
 
+#include <cstdint>
 #include <utility>
 #include <vector>
 

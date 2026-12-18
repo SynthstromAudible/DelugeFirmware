@@ -15,6 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/float/rows/tone_codec.h"
+#include "serialization/tree.h"
+#include "serialization/value.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/tone.h"
 
 import std.compat;
 
@@ -51,7 +56,7 @@ template <class E, std::size_t N>
 /// The word @p words gives the enum value @p value, as a state's scalar.
 template <class E, std::size_t N>
 [[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
-	return serialization::Value::makeScalar(std::string{words[static_cast<std::size_t>(value)]});
+	return serialization::Value::make_text(std::string{words[static_cast<std::size_t>(value)]});
 }
 
 } // namespace

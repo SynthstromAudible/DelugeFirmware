@@ -20,6 +20,10 @@
 #include "definitions_cxx.hpp"
 #include "model/drum/drum.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_collection.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+#include <cstddef>
 import std.compat;
 
 class NonAudioDrum : public Drum {

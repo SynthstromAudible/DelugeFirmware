@@ -1,3 +1,4 @@
+#include "base/error.h"
 #include "gui/ui/shell_host/card_answers.h"
 
 #include "storage/byte_channel.h"

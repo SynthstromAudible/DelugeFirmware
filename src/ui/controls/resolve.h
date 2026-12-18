@@ -21,6 +21,8 @@
 /// @brief What a gold knob's turn or press does, resolved from the focused owner's pages: pure, so the scenes, a MIDI
 ///        follow and a spec all read the same answer.
 
+#include "plugin/types/remote_controls.h"
+#include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
 

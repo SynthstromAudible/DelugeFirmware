@@ -3,6 +3,7 @@
 ///        made again at its y under its id) and the guard that holds the engine's own note records off while an Edit
 ///        applies.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -10,32 +11,45 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/edits/note_params.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/quantize_row.h"
 #include "model/edits/record_note.h"
 #include "model/edits/repeat_note_edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
 #include "model/edits/row_state.h"
 #include "model/edits/square.h"
 #include "model/instrument/instrument.h"
+#include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "util/structural_edit_probe.h"
 
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::edits::classify_square;

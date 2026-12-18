@@ -1,7 +1,8 @@
 #include "model/drum/expression_combine.h"
 
-#include "cppspec.hpp"
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 // clang-format off
 describe drum_expression("a drum's combined expression", ${

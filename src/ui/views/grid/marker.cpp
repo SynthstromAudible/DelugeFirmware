@@ -1,6 +1,8 @@
 #include "ui/views/grid/marker.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/markers.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

@@ -16,6 +16,8 @@
  */
 #pragma once
 
+#include "base/error.h"
+#include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "io/debug/log.h"
 #include "model/edits/change_effect.h"
@@ -25,18 +27,25 @@
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_setting.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/lane_owner.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/song/song.h"
+#include "plugin/types/setting.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-import std;
+import std.compat;
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the
@@ -227,7 +236,7 @@ inline void songSettingFromMenuIn(::Song& song, std::string_view path, int32_t u
 	for (const deluge::plugin::SettingInfo& row : deluge::project::table_of(deluge::project::SettingGroupId::SONG)) {
 		if (row.path == path) {
 			if (const std::optional<int32_t> stored = deluge::plugin::to_stored(row, user)) {
-				const deluge::serialization::Value value = deluge::serialization::Value::makeNumber(*stored);
+				const deluge::serialization::Value value = deluge::serialization::Value::make_integer(*stored);
 				deluge::edits::Context ctx{song, song.project};
 				deluge::edits::SetSetting edit{
 				    {deluge::project::SettingGroupId::SONG, deluge::project::SongAddress{}}, std::string(path), value};

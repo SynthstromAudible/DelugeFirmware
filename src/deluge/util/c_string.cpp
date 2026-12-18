@@ -1,4 +1,5 @@
 #include "util/c_string.h"
+import std.compat;
 
 /**********************************************************************************************************************\
  * Hexadecimal formatting and parsing helpers

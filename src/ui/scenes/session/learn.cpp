@@ -1,12 +1,17 @@
 /// @file
 /// @brief The session scene's MIDI learn (held LEARN, or the song menu's) and the song menu's macros mode.
 
+#include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/session_macros.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "project/setting_group.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/grid/mode_column.h"
+import std.compat;
 
 namespace deluge::ui::scenes::session {
 
@@ -185,8 +190,8 @@ Result SessionScene::learn_track_input(const bind::SessionClipFact& clip, bool o
 	Result r = handled();
 	(void)r.actions.push_back(
 	    shell::Action{.kind = shell::Action::Kind::Push,
-	                  .id = shell::SceneId{context_menu::kContextMenuSceneKind,
-	                                       static_cast<uint16_t>(context_menu::DescriptorId::AudioSource)}});
+		              .id = shell::SceneId{.kind = context_menu::kContextMenuSceneKind,
+		                                   .arg = static_cast<uint16_t>(context_menu::DescriptorId::AudioSource)}});
 	return r;
 }
 

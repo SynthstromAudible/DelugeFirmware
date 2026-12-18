@@ -1,8 +1,13 @@
 #include "ui/widgets/oled/column_drawings.h"
 
+#include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
 #include "ui/widgets/oled/meters.h"
 #include "ui/widgets/oled/page_drawing.h"

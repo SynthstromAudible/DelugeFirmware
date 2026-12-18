@@ -12,6 +12,7 @@ Gate gates-selftest:
 
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 import unittest
@@ -120,10 +121,32 @@ class Binary(unittest.TestCase):
         path.symlink_to(target)
         return str(path)
 
-    def test_clang_tidy_env_wins(self):
-        chosen = self.fake("env/clang-tidy", "LLVM version 1.0.0")
+    def test_the_tidy_beside_the_compiler_wins_over_clang_tidy_env(self):
+        chosen = self.fake("env/clang-tidy", "LLVM version 23.1.0")
         compiler = self.fake("llvm/clang++", "clang version 23.1.5")
-        self.assertEqual(ts.find_tidy({"CLANG_TIDY": chosen}, compiler, None), chosen)
+        beside = self.fake("llvm/clang-tidy", "LLVM version 23.1.5")
+        self.assertEqual(ts.find_tidy({"CLANG_TIDY": chosen}, compiler, None), beside)
+
+    def test_clang_tidy_env_serves_a_compiler_with_none_beside_it(self):
+        chosen = self.fake("env/clang-tidy", "LLVM version 23.1.0")
+        compiler = self.fake("atfe/clang++", "clang version 23.1.0")
+        on_path = self.fake("path/clang-tidy", "LLVM version 23.1.5")
+        self.assertEqual(
+            ts.find_tidy({"CLANG_TIDY": chosen}, compiler, on_path), chosen
+        )
+
+    def test_each_tree_judges_with_the_tidy_beside_its_own_compiler(self):
+        host = self.fake("usr/bin/clang++", "clang version 23.1.5")
+        host_tidy = self.fake("usr/bin/clang-tidy", "LLVM version 23.1.5")
+        device = self.fake("atfe/bin/clang++", "clang version 23.1.0")
+        device_tidy = self.fake("atfe/bin/clang-tidy", "LLVM version 23.1.0")
+        entry = lambda compiler: {
+            "directory": "/b",
+            "file": "/r/x.cpp",
+            "arguments": [compiler, "-c", "x.cpp"],
+        }
+        self.assertEqual(ts.tidy_for(entry(host)), host_tidy)
+        self.assertEqual(ts.tidy_for(entry(device)), device_tidy)
 
     def test_the_tidy_beside_the_compiler(self):
         compiler = self.fake("llvm/clang++", "clang version 23.1.5")
@@ -342,6 +365,27 @@ class Flags(unittest.TestCase):
         self.assertEqual(ts.flags_for(db, self.config, "src/lib/a.h")[0], "/b/cpp")
         self.assertEqual(ts.flags_for(db, self.config, "src/lib/z.c")[0], "/b/c")
 
+    def test_an_assembly_entry_is_never_borrowed(self):
+        db = [
+            {
+                "directory": "/b/asm",
+                "file": "/r/src/lib/k.s",
+                "arguments": ["cc", "-x", "assembler", "-c", "/r/src/lib/k.s"],
+            },
+            {
+                "directory": "/b/cpp",
+                "file": "/r/build/lib_unity/unity_0_cxx.cxx",
+                "output": "src/lib/CMakeFiles/lib.dir/Debug/unity_0_cxx.cxx.o",
+                "arguments": [
+                    "cc",
+                    "-DCPP",
+                    "-c",
+                    "/r/build/lib_unity/unity_0_cxx.cxx",
+                ],
+            },
+        ]
+        self.assertEqual(ts.flags_for(db, self.config, "src/lib/a.h")[0], "/b/cpp")
+
     def test_a_cpp_file_of_a_library_with_only_c_entries_takes_the_app_entry(self):
         db = [
             {
@@ -486,6 +530,33 @@ class Flags(unittest.TestCase):
             ["-fmodule-file=std=thumb/std.pcm", "-fmodule-file=m=lib/Debug/m.pcm"],
         )
 
+    def test_a_borrowed_entry_takes_its_own_targets_modules_first(self):
+        # CMake builds std once per set of language options: a target's own maps name the one that loads into its
+        # compiles, whatever another target's name first.
+        with tempfile.TemporaryDirectory() as build:
+            for target, mode in (("arm_lib", "arm"), ("thumb_lib", "thumb")):
+                maps = Path(build) / "lib" / "CMakeFiles" / f"{target}.dir" / "Debug"
+                maps.mkdir(parents=True)
+                (maps / "a.cpp.o.modmap").write_text(
+                    f'-fmodule-file="std={mode}/std.bmi"\n'
+                )
+            db = [
+                {
+                    "directory": build,
+                    "file": "/r/src/lib/x.cpp",
+                    "arguments": [
+                        "cc",
+                        "-o",
+                        "lib/CMakeFiles/thumb_lib.dir/Debug/x.cpp.o",
+                        "-c",
+                        "/r/src/lib/x.cpp",
+                    ],
+                }
+            ]
+            ts.built_modules.cache_clear()
+            _, flags = ts.flags_for(db, self.config, "src/lib/a.h")
+        self.assertEqual(flags, ["-fmodule-file=std=thumb/std.bmi"])
+
     def test_a_nested_build_tree_lends_no_modules(self):
         with tempfile.TemporaryDirectory() as build:
             own = Path(build) / "lib" / "Debug"
@@ -509,6 +580,9 @@ class Flags(unittest.TestCase):
 
 
 class ModuleBuild(unittest.TestCase):
+    """build_modules(): each checked entry's module map, then the modules the maps name: by path where ninja names the
+    path (std's, which belong to no target), else by the target whose objects make them (a library's)."""
+
     def setUp(self):
         ts._BUILT.clear()
 
@@ -516,64 +590,86 @@ class ModuleBuild(unittest.TestCase):
         return {
             "directory": directory,
             "file": file,
-            "arguments": ["cc", "-o", output, "-c", file],
+            "arguments": ["cc", f"@{output}.modmap", "-o", output, "-c", file],
         }
 
-    def test_the_targets_that_own_module_interfaces(self):
-        db = [
-            self.entry(
-                "/b",
-                "/r/src/music/music.cppm",
-                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
-            ),
-            self.entry(
-                "/b",
-                "/r/src/music/key.cppm",
-                "src/music/CMakeFiles/deluge_music.dir/Release/key.cppm.obj",
-            ),
-            self.entry(
-                "/b",
-                "/r/src/music/key.cpp",
-                "src/music/CMakeFiles/deluge_music.dir/Debug/key.cpp.obj",
-            ),
-            self.entry(
-                "/t", "/r/src/s/v.cppm", "libs/s/CMakeFiles/deluge_s.dir/Debug/v.cppm.o"
-            ),
-        ]
+    def tree(self, build: str) -> str:
+        (Path(build) / "CMakeCache.txt").write_text(
+            "CMAKE_COMMAND:INTERNAL=/tools/cmake\n"
+        )
+        return build
+
+    def test_the_maps_then_the_modules_they_name_are_built(self):
+        with tempfile.TemporaryDirectory() as build:
+            self.tree(build)
+            x = self.entry(
+                build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o"
+            )
+            c = {
+                "directory": build,
+                "file": "/r/src/lib/y.c",
+                "arguments": ["cc", "-o", "lib/Debug/y.c.o", "-c", "y.c"],
+            }
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                out = ""
+                if command[-1].endswith(".modmap"):  # the build writes the map
+                    path = Path(build) / command[-1]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(
+                        '-fmodule-file="std=CMakeFiles/@std@synth_1.dir/Debug/a.bmi"\n'
+                        '-fmodule-file="m:p=m/CMakeFiles/m.dir/Debug/m-p.pcm"\n'
+                        '-fmodule-file="m=m/CMakeFiles/m.dir/Debug/m.pcm"\n'
+                    )
+                if command[-3:] == ["-t", "targets", "all"]:
+                    out = "CMakeFiles/@std@synth_1.dir/Debug/a.bmi: CXX_COMPILER\nm/Debug/libm.a: LINK\n"
+                return subprocess.CompletedProcess(command, 0, out, "")
+
+            self.assertIsNone(ts.build_modules([x, x, c], run))
+        build_ = ["/tools/cmake", "--build", build, "--config", "Debug"]
         self.assertEqual(
-            ts.module_targets(db), {"/b": ["deluge_music"], "/t": ["deluge_s"]}
+            calls,
+            [
+                build_ + ["--", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o.modmap"],
+                build_ + ["--", "-t", "targets", "all"],
+                build_ + ["--", "CMakeFiles/@std@synth_1.dir/Debug/a.bmi"],
+                build_ + ["--target", "m"],
+            ],
         )
 
-    def test_the_module_targets_are_built_for_each_tree_and_configuration_in_use(self):
+    def test_what_is_built_is_not_built_again(self):
         with tempfile.TemporaryDirectory() as build:
-            (Path(build) / "CMakeCache.txt").write_text(
-                "CMAKE_COMMAND:INTERNAL=/tools/cmake\n"
+            self.tree(build)
+            x = self.entry(
+                build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o"
             )
-            db = [
-                self.entry(
-                    build,
-                    "/r/src/music/music.cppm",
-                    "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
-                ),
-                self.entry(
-                    build,
-                    "/r/src/lib/x.cpp",
-                    "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj",
-                ),
-                self.entry(
-                    build,
-                    "/r/src/lib/y.c",
-                    "src/lib/CMakeFiles/lib.dir/Release/y.c.obj",
-                ),
-            ]
+            calls = []
+
+            def run(command, **kwargs):
+                calls.append(command)
+                if command[-1].endswith(".modmap"):
+                    path = Path(build) / command[-1]
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text("")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            ts.build_modules([x], run)
+            ts.build_modules([x], run)
+        self.assertEqual(len(calls), 1)
+
+    def test_a_single_configuration_tree_is_built_without_a_configuration(self):
+        with tempfile.TemporaryDirectory() as build:
+            self.tree(build)
+            x = self.entry(build, "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/x.cpp.o")
             calls = []
 
             def run(command, **kwargs):
                 calls.append(command)
                 return subprocess.CompletedProcess(command, 0, "", "")
 
-            problem = ts.build_modules(db, [db[1], db[1]], run)
-        self.assertIsNone(problem)
+            self.assertIsNone(ts.build_modules([x], run))
         self.assertEqual(
             calls,
             [
@@ -581,65 +677,35 @@ class ModuleBuild(unittest.TestCase):
                     "/tools/cmake",
                     "--build",
                     build,
-                    "--config",
-                    "Debug",
-                    "--target",
-                    "deluge_music",
+                    "--",
+                    "lib/CMakeFiles/lib.dir/x.cpp.o.modmap",
                 ]
             ],
         )
 
-    def test_a_tree_without_modules_builds_nothing(self):
+    def test_entries_without_a_module_map_build_nothing(self):
         db = [
-            self.entry(
-                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
-            )
+            {
+                "directory": "/b",
+                "file": "/r/src/lib/x.cpp",
+                "arguments": ["cc", "-o", "lib/Debug/x.o", "-c", "x.cpp"],
+            }
         ]
         calls = []
         self.assertIsNone(
-            ts.build_modules(db, db, lambda command, **kwargs: calls.append(command))
+            ts.build_modules(db, lambda command, **kwargs: calls.append(command))
         )
         self.assertEqual(calls, [])
 
     def test_a_failed_build_says_so(self):
-        db = [
-            self.entry(
-                "/b",
-                "/r/src/music/music.cppm",
-                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
-            ),
-            self.entry(
-                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
-            ),
-        ]
+        x = self.entry("/b", "/r/src/lib/x.cpp", "lib/CMakeFiles/lib.dir/Debug/x.cpp.o")
 
         def run(command, **kwargs):
             return subprocess.CompletedProcess(command, 1, "", "error: boom\n")
 
-        problem = ts.build_modules(db, [db[1]], run)
-        self.assertIn("deluge_music", problem)
+        problem = ts.build_modules([x], run)
+        self.assertIn("x.cpp.o.modmap", problem)
         self.assertIn("error: boom", problem)
-
-    def test_a_tree_and_configuration_is_built_once(self):
-        db = [
-            self.entry(
-                "/b",
-                "/r/src/music/music.cppm",
-                "src/music/CMakeFiles/deluge_music.dir/Debug/music.cppm.obj",
-            ),
-            self.entry(
-                "/b", "/r/src/lib/x.cpp", "src/lib/CMakeFiles/lib.dir/Debug/x.cpp.obj"
-            ),
-        ]
-        calls = []
-
-        def run(command, **kwargs):
-            calls.append(command)
-            return subprocess.CompletedProcess(command, 0, "", "")
-
-        ts.build_modules(db, [db[1]], run)
-        ts.build_modules(db, [db[1]], run)
-        self.assertEqual(len(calls), 1)
 
 
 class StagedLines(unittest.TestCase):
@@ -664,5 +730,124 @@ class StagedLines(unittest.TestCase):
                 check_tidy.REPO, check_tidy._STAGED = saved
 
 
+class SharedPass(unittest.TestCase):
+    """One clang-tidy run per file and flags that the clang-tidy, shape and includes gates all read: cached under the
+    staged tree's id, so the second gate to need it reads the first's."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cache = Path(self.tmp.name) / "cache"
+        self.calls = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_tidy(self, command, **kwargs):
+        self.calls.append(command)
+        fixes = next(
+            a for a in command if a.startswith("--export-fixes=")
+        ).removeprefix("--export-fixes=")
+        Path(fixes).write_text("Diagnostics: []\n")
+        return subprocess.CompletedProcess(
+            command, 0, "/r/src/a.cpp:3:1: warning: w [bugprone-x]\n", ""
+        )
+
+    def shared(self, flags=("-DX",), tree="t1", full=True):
+        return ts.shared_pass(
+            Path("/r"),
+            "src/a.cpp",
+            "/b",
+            list(flags),
+            "c++",
+            ("<.*>",),
+            "/bin/clang-tidy",
+            full=full,
+            tree=tree,
+            cache=self.cache,
+            run=self.run_tidy,
+        )
+
+    def test_the_command_takes_every_gates_checks_over_the_directory_config(self):
+        self.shared()
+        command = self.calls[0]
+        config = json.loads(
+            next(a for a in command if a.startswith("--config=")).removeprefix(
+                "--config="
+            )
+        )
+        self.assertIs(config["InheritParentConfig"], True)
+        self.assertEqual(
+            config["Checks"], ",".join([*ts.SHAPE_CHECKS, "misc-include-cleaner"])
+        )
+        self.assertEqual(
+            config["CheckOptions"], {"misc-include-cleaner.IgnoreHeaders": "<.*>"}
+        )
+        self.assertEqual(command[-2:], ["--", "-DX"])
+
+    def test_outside_the_tidy_gates_scope_only_the_include_check_runs(self):
+        self.shared(full=False)
+        command = self.calls[0]
+        self.assertIn("--checks=-*,misc-include-cleaner", command)
+        config = json.loads(
+            next(a for a in command if a.startswith("--config=")).removeprefix(
+                "--config="
+            )
+        )
+        self.assertNotIn("InheritParentConfig", config)
+
+    def test_a_second_gate_reads_the_first_ones_run(self):
+        first = self.shared()
+        second = self.shared()
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(first, second)
+        self.assertIn("[bugprone-x]", second.output)
+        self.assertEqual(second.fixes, "Diagnostics: []\n")
+
+    def test_other_flags_or_another_staged_tree_run_again(self):
+        self.shared()
+        self.shared(flags=("-DY",))
+        self.shared(tree="t2")
+        self.assertEqual(len(self.calls), 3)
+
+    def test_without_a_staged_tree_nothing_is_cached(self):
+        self.shared(tree=None)
+        self.shared(tree=None)
+        self.assertEqual(len(self.calls), 2)
+        self.assertFalse(self.cache.exists())
+
+    def test_the_general_lint_drops_shape_and_include_findings_and_unstaged_lines(self):
+        found = [
+            ts.Finding("src/a.cpp", 3, "bugprone-x", "m"),
+            ts.Finding("src/a.cpp", 9, "bugprone-x", "m"),
+            ts.Finding(
+                "src/a.cpp",
+                3,
+                "cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays",
+                "m",
+            ),
+            ts.Finding("src/a.cpp", 3, "misc-include-cleaner", "m"),
+        ]
+        self.assertEqual(ts.general_findings(found, [[1, 4]]), [found[0]])
+        self.assertEqual(ts.general_findings(found, None), found[:2])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompileArgs(unittest.TestCase):
+    def test_drops_compiler_input_output_and_refused_flags(self):
+        entry = {
+            "directory": "/b",
+            "file": "/r/src/a.cpp",
+            "command": "/usr/bin/clang -DX=1 -I/r/src -mthumb-interwork -o a.o -c /r/src/a.cpp",
+        }
+        self.assertEqual(ts.compile_args(entry), ["-DX=1", "-I/r/src"])
+
+    def test_reads_the_arguments_form(self):
+        entry = {
+            "directory": "/b",
+            "file": "/r/src/a.cpp",
+            "arguments": ["clang++", "-MF", "a.d", "-std=c++26", "/r/src/a.cpp"],
+        }
+        self.assertEqual(ts.compile_args(entry), ["-std=c++26"])

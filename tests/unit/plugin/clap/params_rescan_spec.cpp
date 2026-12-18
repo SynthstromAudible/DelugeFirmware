@@ -1,15 +1,30 @@
 // Params are the instance's: a plugin whose state changes its param list asks its CLAP host to restart while active
 // and rescans everything once deactivated (CLAP lets a param list change only then); one deactivated rescans at once.
 
+#include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
 
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/tree.h"
+#include "serialization/value.h"
 #include "test_clap_host.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <clap/ext/params.h>
+#include <clap/plugin.h>
+#include <clap/version.h>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
+#include <span>
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -23,13 +38,13 @@ struct Morph {
 	};
 	static constexpr PluginDescriptor descriptor() { return {.id = PluginId{"test.morph"}}; }
 	static deluge::serialization::Value encode(const State& state, const CodecContext& /*context*/) {
-		auto map = deluge::serialization::Value::makeMap();
-		map.set("count", deluge::serialization::Value::makeNumber(state.count));
+		auto map = deluge::serialization::Value::make_map();
+		map.set("count", deluge::serialization::Value::make_integer(state.count));
 		return map;
 	}
 	static std::expected<void, StateError> decode(const deluge::serialization::Value& value, State& out,
 	                                              const CodecContext& /*context*/) {
-		if (!value.isMap()) {
+		if (!value.is_map()) {
 			return std::unexpected(StateError::NotAMap);
 		}
 		out.count = deluge::serialization::int_of(value.find("count")).value_or(out.count);

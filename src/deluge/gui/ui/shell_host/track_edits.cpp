@@ -4,42 +4,54 @@
 ///        row changes them (its type buttons, LOAD, SELECT turned and pressed, the vertical encoder, SAVE and the empty
 ///        row's pad). The views call these, so each has one copy.
 
+#include "gui/ui/shell_host/track_edits.h"
+#include "base/error.h"
+#include "definitions.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/track_audition.h"
+#include "model/topology/topology_snapshot.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/load/preset_acquirer.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host/clip_lookup.h"
 #include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host/output_swaps.h"
-#include "gui/ui/shell_host/session_model.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/audio_input_for.h"
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
+#include "model/session/output_swaps.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/next_free_channel.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "storage/load/preset_acquirer.h"
 #include "storage/preset_acquisition.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
 #include "util/notify.h"
 
-import std;
+#include "base/error.h"
+#include "definitions.h"
+#include "project/clip_address.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

@@ -3,9 +3,7 @@
 import std.compat;
 
 extern "C" {
-#include "deluge_storage_stream.h"
-#include "libdeluge/file_io.h" // deluge_efatfs_read_at
-#include "libdeluge/types.h"   // DelugeHandle, DelugeStatus
+#include "libdeluge/types.h" // DelugeHandle, DelugeStatus
 }
 
 namespace deluge::audio::stream {

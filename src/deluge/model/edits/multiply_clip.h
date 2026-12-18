@@ -1,6 +1,8 @@
 #pragma once
 
+#include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note_vector.h"

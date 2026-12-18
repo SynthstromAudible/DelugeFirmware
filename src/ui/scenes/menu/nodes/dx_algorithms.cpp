@@ -1,6 +1,6 @@
 #include "ui/scenes/menu/nodes/dx_algorithms.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

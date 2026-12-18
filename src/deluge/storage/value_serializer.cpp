@@ -18,8 +18,9 @@
 #include "storage/value_serializer.h"
 
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {
 	setMemoryBased();
@@ -29,7 +30,8 @@ ValueSerializer::ValueSerializer(Writes writes) : writes_(writes) {
 
 std::optional<deluge::serialization::Value> ValueSerializer::finish() {
 	write(closing());
-	auto tree = deluge::serialization::parseJson(std::string_view(getBufferPtr(), static_cast<size_t>(bytesWritten())));
+	auto tree =
+	    deluge::serialization::parse_json(std::string_view(getBufferPtr(), static_cast<size_t>(bytesWritten())));
 	reset();
 	write(opening());
 	return tree;

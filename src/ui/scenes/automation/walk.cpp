@@ -3,13 +3,17 @@
 ///        (`AutomationFacts::walk`), five at a time with SHIFT, and a push opens the clip's (or the song's) menu with
 ///        the selection cleared.
 
+#include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 import std.compat;
 
@@ -134,8 +138,8 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 	if (ports_->transport != nullptr && ports_->transport->recording() == bind::TransportRecording::ARRANGEMENT) {
 		(void)r.actions.push_back(
 		    shell::Action{.kind = shell::Action::Kind::Popup,
-		                  .surface = shell::SurfaceRole::Main,
-		                  .popup_string = static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});
+			              .surface = shell::SurfaceRole::Main,
+			              .popup_string = static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});
 		return r;
 	}
 	if (ports_->clip_screen != nullptr) {

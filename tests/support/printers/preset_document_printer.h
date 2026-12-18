@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "project/document.h"
 #include "project/preset_document.h"
 
 #include <ostream>

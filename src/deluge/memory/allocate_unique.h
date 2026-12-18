@@ -1,7 +1,7 @@
 #pragma once
-#include "definitions_cxx.hpp"
+#include "base/error.h"
 #include "util/exceptions.h"
-import std;
+import std.compat;
 
 namespace deluge {
 template <typename T, template <typename> typename Alloc>

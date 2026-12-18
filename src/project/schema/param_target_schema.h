@@ -4,11 +4,14 @@
 /// @brief A param target's schema: its space as a word and its id as the number its owner's plugin pins it to.
 
 #include "project/param_address.h"
-#include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 
 import std;
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 
 /// The words of a param target's space, by ParamSpace.
 inline constexpr std::array<std::string_view, 4> kParamSpaceWords{"engine", "expression", "midiCc", "arp"};
@@ -26,6 +29,6 @@ static_assert(sch::keys_unique(kParamTargetFields));
 
 /// @brief A param target: an identity, so its record is closed.
 inline constexpr sch::RecordDesc kParamTargetDesc =
-    sch::closed_record("paramTarget", param_target_detail::kParamTargetFields);
+    sch::closed_record<param_target_detail::kParamTargetFields>("paramTarget");
 
 } // namespace deluge::project::schema

@@ -1,10 +1,12 @@
 #include "ui/scenes/bind/ports/device_settings.h"
 
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 
@@ -17,11 +19,11 @@ std::optional<serialization::Value> file_value(const plugin::SettingInfo& row, i
 	case plugin::SettingKind::Choice: {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
-		return word ? std::optional{serialization::Value::makeScalar(std::string{*word})} : std::nullopt;
+		return word ? std::optional{serialization::Value::make_text(std::string{*word})} : std::nullopt;
 	}
 	case plugin::SettingKind::Bool:
 	case plugin::SettingKind::Integer:
-		return serialization::Value::makeNumber(stored);
+		return serialization::Value::make_integer(stored);
 	case plugin::SettingKind::Text:
 	case plugin::SettingKind::Structured:
 		break;

@@ -20,15 +20,21 @@
 
 #include "ui/scenes/menu/pads.h"
 
+#include "project/device_settings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h" // is_automation_item
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/patching.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
+#include "ui/scenes/menu/surface_present.h"
+#include "ui/scenes/menu/value_session.h"
 #include "ui/scenes/menu/walk.h"
 
 #include "base/notify/notice_queue.h"
@@ -37,6 +43,11 @@
 #include "base/int_limits.h"
 #include "ui/scenes/menu/shortcut_blink.h"
 #include "ui/scenes/menu/shortcuts.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

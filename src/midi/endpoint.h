@@ -20,9 +20,6 @@
 /// @brief A hosted USB-MIDI endpoint (L4): what belongs to the whole USB device — its identity, its jack names and the
 ///        Deluge's policy towards it — and its ports, each a `Device` of its own.
 
-#include "midi/device_settings.h"
-#include "midi/protocol/mpe_zones.h"
-
 import std.compat;
 
 namespace deluge::midi {

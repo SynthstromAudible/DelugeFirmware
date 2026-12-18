@@ -3,6 +3,7 @@
 // apply.
 
 #include "gui/ui/menu_view_of.h"
+#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -14,7 +15,6 @@
 
 #include "support/mocks/fake_surfaces.h"
 
-#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/edits/setting_edit.h"
@@ -22,15 +22,19 @@
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
+#include <cstddef>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -72,7 +76,7 @@ describe sample_ready_redraws("a source's file finishing loading, or being taken
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::makeScalar("sample"));
+		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		PageRig r;
 		r.open(menu::nodes::source0, ctx);
 		r.shell.tick(20);

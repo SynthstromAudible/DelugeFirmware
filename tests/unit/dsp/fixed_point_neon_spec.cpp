@@ -14,10 +14,10 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -25,7 +25,9 @@
 #include <utility>
 
 #include "support/printers/fixed_point_printer.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

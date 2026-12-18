@@ -5,22 +5,20 @@
 ///        keyed as the reference rows key them, and the synth whose first source carries a chosen number of note
 ///        ranges. The spec and the menu oracle freezer share them.
 
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 
-#include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 
 #include "support/menu_context.h"
-#include "support/menu_engine.h"
 #include "support/oracle_tree.h"
 #include "support/song_fixture.h"
 #include "support/tables_2_fixtures.h"
@@ -29,6 +27,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace deluge::ui::scenes::spec::tables1 {

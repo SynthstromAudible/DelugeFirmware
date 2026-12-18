@@ -18,13 +18,12 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "io/midi/device_app.h" // IWYU pragma: export
-#include "midi/device.h"
-#include "midi/message.h"
+#include "io/midi/device_app.h" // IWYU pragma: export — the legacy tree's name for io/midi/device_app.h
+#include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
 #include "midi/protocol/group_protocol.h"
-#include "model/model_stack.h"
-#include "util/c_string.h"
-import std;
+#include "midi/protocol/mpe_zones.h"
+import std.compat;
 
 // These numbers are what get stored just in the internal Deluge flash memory to represent things.
 #define VENDOR_ID_NONE 0

@@ -40,14 +40,14 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "deluge_storage_sample_peaks.h"
+#include "libdeluge/types.h"
+#include "processing/engines/audio_engine.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/browser/sample_preview.h" // the loader the scenes browser previews through
-#include "gui/ui/browser_host.h"           // shellPreviewer
-#include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
+#include "gui/ui/browser_host.h" // shellPreviewer
+#include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename
@@ -65,20 +65,27 @@
 #include "scenarios/guest_drive.h"           // the shell guest: its tick, its browser
 #include "scenarios/load_invariants.h"       // checkLoadInvariants -- shared with load_policy
 #include "storage/audio/async_sample_load.h" // AsyncSampleLoad::kMaxStalledUs
+#include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
-#include "storage/byte_channel.h" // bytes::interactionTierIo
+#include "storage/audio/audio_load_context.h"
+#include "storage/browse/sample_preview.h" // the loader the scenes browser previews through
+#include "storage/byte_channel.h"          // bytes::interactionTierIo
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/views/waveform/peaks.h"
 #include "util/menu_entry.h"
 
+#include "ui/views/waveform/peaks.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases `printf` to the embedded
 // `printf_`. That implementation emits through `putchar_`, which this harness does not provide, so
@@ -761,7 +768,7 @@ Sample* drawnSample(const char* path) {
 	                      .shown_waveform(deluge::gui::shell_host::waveform_identity(*sample))
 	                      .has_value()
 	           ? sample
-	           : nullptr;
+			   : nullptr;
 }
 
 /// Open the scenes browser on the boot song's first synth clip, as a user opens a source's file selector. Its own

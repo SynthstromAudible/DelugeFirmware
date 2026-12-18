@@ -246,7 +246,7 @@ builds only `golden-vt-render`.
 | corpus-digest-selftest | unit | script | unit | gate | a round-trip fixture's hash empties the firmware version a save records, and only that: a version bump changes no fixture, and any other change still does | tooling | pr | tooling | ~1s |
 | layers-selftest | unit | script | unit | gate | the include-layer checker holds each library to what it declares, counts each rule, and refuses a new src/ directory, a shadowed path and legacy growth | tooling | pr | tooling | ~1s |
 | scale-ids | unit | script | unit | gate | the upgrader names the built-in scales by the firmware's ids in the firmware's order, so a converted song disables the scales it did | tooling | pr | tooling | ~1s |
-| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge | tooling | pr | tooling | ~1s |
+| gates-selftest | unit | script | unit | gate | the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts | tooling | pr | tooling | ~1s |
 | shape | unit | script | unit | gate | every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files | all | pr | tooling | ~260s |
 | moves | unit | script | unit | gate | no file on the branch is a copy of a file in src/deluge: code leaves the legacy tree by rewrite | all | pr | tooling | ~5s |
 | registry-selftest | unit | script | unit | gate | this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal | tooling | pr | tooling | ~1s |
@@ -454,19 +454,20 @@ A directory's `CMakeLists.txt` declares its driver and its trees, the tree names
                         [LIBRARIES ...] [INCLUDES ...] [DEFINITIONS ...])
 
 (`tests/support/cmake/specs.cmake` documents every argument). A new driver is named after its directory under
-`tests/unit`, with `/` and `-` as `_`, plus `_specs` (`deluge_storage_song_preview_specs`). Every driver builds at
-C++26 with `_GLIBCXX_ASSERTIONS`, so a spec directory sets neither. Every `*_spec.cpp` below the directory, down to the
-next directory with its own `CMakeLists.txt`, joins the driver as one ctest test named after its file, and its entry
-point is named after the file's stem: `CPPSPEC_SPEC(<stem without _spec>)`, or `DELUGE_SPEC(<stem>, ...)` from
-`tests/support/spec_main.h`. The three trees (`tests/trees/host`, `tests/trees/arm`, `tests/trees/ubsan`) find spec
-directories by these declarations, so a directory with its own `CMakeLists.txt` needs no other edit. A directory
-holding specs needs that `CMakeLists.txt`, or a parent's below `tests/unit`, declaring a `deluge_specs_driver`: a
-`*_spec.cpp` whose nearest `CMakeLists.txt` declares none, or that has none, fails the configure, as does a
-`CMakeLists.txt` that names no tree. The trees read every `CMakeLists.txt` under `tests/unit`, so each one declares its
-trees; a directory with no spec driver (a standalone driver) declares them with
-`deluge_test_directory(TREES ...)`. A tree that builds none of a directory's specs gets no driver target from it, so a
-call on that target after `deluge_specs_driver` goes inside `if(TARGET <name>)`.
-`tests/support/cmake/libs.cmake` adds each `src/` library once per tree; a spec directory only links them.
+`tests/unit`, with `/` and `-` as `_`, plus `_specs` (`deluge_storage_song_preview_specs`). Every driver builds at C++26
+with `_GLIBCXX_ASSERTIONS`, so a spec directory sets neither. Every `*_spec.cpp` below the directory, down to the next
+directory with its own `CMakeLists.txt`, joins the driver as one ctest test named after its file, and its entry point is
+named after the file's stem: `CPPSPEC_SPEC(<stem without _spec>)`, or `DELUGE_SPEC(<stem>, ...)` from
+`tests/support/spec_main.h`. `DELUGE_SPEC` forwards to `deluge_spec::run_specs` (`tests/support/spec_main.cpp`),
+compiled once per build as `deluge_spec_main`, which every driver links. The three trees (`tests/trees/host`,
+`tests/trees/arm`, `tests/trees/ubsan`) find spec directories by these declarations, so a directory with its own
+`CMakeLists.txt` needs no other edit. A directory holding specs needs that `CMakeLists.txt`, or a parent's below
+`tests/unit`, declaring a `deluge_specs_driver`: a `*_spec.cpp` whose nearest `CMakeLists.txt` declares none, or that
+has none, fails the configure, as does a `CMakeLists.txt` that names no tree. The trees read every `CMakeLists.txt`
+under `tests/unit`, so each one declares its trees; a directory with no spec driver (a standalone driver) declares them
+with `deluge_test_directory(TREES ...)`. A tree that builds none of a directory's specs gets no driver target from it,
+so a call on that target after `deluge_specs_driver` goes inside `if(TARGET <name>)`. `tests/support/cmake/libs.cmake`
+adds each `src/` library once per tree; a spec directory only links them.
 
 Support code shared between test directories lives in `tests/support/mocks/` (stand-ins for product code: the display,
 file I/O, the model hooks, and shared test utilities such as `tracking_allocator.h`), `tests/support/fixtures/`,

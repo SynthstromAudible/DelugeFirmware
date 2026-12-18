@@ -45,7 +45,9 @@
  */
 
 #include "dsp/fixed/fft/real_fft.h"
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/radix.h"
+#include "dsp/fixed/fft/twiddles.h"
 
 import std.compat;
 #include <cassert>

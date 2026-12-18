@@ -1,14 +1,18 @@
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "effects/saturation.h"
 
 #include "dsp/core/kernel.h"
 #include "dsp/fixed/shaping/antialiased_tanh.h"
 
 #include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/printers/fixed_point_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

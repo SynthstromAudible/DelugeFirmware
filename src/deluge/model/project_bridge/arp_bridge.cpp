@@ -19,11 +19,18 @@
 
 #include "arp/params.h"
 
+#include "definitions_cxx.hpp"
 #include "modulation/arpeggiator.h"
+#include "modulation/sync.h"
+#include "plugin/types/arp.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "project/arp_codec.h"
+#include "project/arp_record.h"
 #include "storage/storage_manager.h"
+#include "util/misc.h"
 
-import std;
+import std.compat;
 
 namespace deluge::bridge {
 

@@ -16,21 +16,29 @@
  */
 
 #include "model/fx/track_channel.h"
+#include "board_config.h"
+#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
-#include "dsp/fixed/curves/param_curve.h"
+#include "effects/delay.h"
 #include "effects/mod_fx.h"
+#include "effects/param_fragment.h"
+#include "effects/track_chain.h"
 #include "memory/stack_guard.h"
 #include "model/fx/chain_inputs.h"
 #include "model/fx/channel_setup.h"
+#include "model/fx/effects_owner.h"
+#include "model/fx/reverb_candidate.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "synth/matrix/param_format.h" // param_neutral
 #include "util/functions.h"
@@ -42,7 +50,7 @@ namespace deluge::model {
 
 TrackChannel::TrackChannel()
     : chain_{kModFxRingAllocator, kGranularAllocator, delayArena(),
-             synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
+	         synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 
@@ -93,14 +101,14 @@ TrackChannel::~TrackChannel() {
 	rendered_last_time = rendered;
 	effects::Delay::State delay =
 	    delayWorkingState(reads, core().delay(), binding_.renderEffects().delay, block.should_limit_delay_feedback,
-	                      rendered_last_time, conversions_);
+		                  rendered_last_time, conversions_);
 	if (block.output_type == OutputType::AUDIO) {
 		delay.analog_saturation = 5;
 	}
 
 	const effects::TrackChainInputs in =
 	    trackChainInputs(*this, reads, paramManager, adjustments.volume(), block.reverb_amount_adjust,
-	                     block.side_chain_hit_pending, delay, block.output_type, conversions_);
+		                 block.side_chain_hit_pending, delay, block.output_type, conversions_);
 	effects::TrackBlock levels = chain_.begin_block(in, output.size());
 
 	checkStack("delay");

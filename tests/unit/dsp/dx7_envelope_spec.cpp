@@ -4,16 +4,17 @@
 
 #include "dsp/core/control.h"
 #include "dsp/fixed/dx7/envelope.h"
+#include "dsp/fixed/dx7/envelope_params.h"
 #include "dx7_workloads.h"
 #include "reference_dx7.h"
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace dx7 = deluge::dsp::fixed::dx7;
 using deluge::dsp::Control;

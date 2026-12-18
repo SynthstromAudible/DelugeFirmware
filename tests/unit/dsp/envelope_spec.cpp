@@ -21,10 +21,12 @@
 // by the golden masters). Runs on x86 (SIMDe) and ARM/QEMU via CTest.
 
 #include "synth/modulation/envelope.h"
-#include <cppspec.hpp>
 #include <cstdint>
 
+#include "synth/modulation/envelope_state.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using Stage = Envelope::Stage;

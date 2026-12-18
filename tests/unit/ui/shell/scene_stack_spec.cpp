@@ -1,7 +1,9 @@
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/effects.h"
 #include "unit/ui/widgets/support/frames.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstdint>
@@ -10,6 +12,8 @@
 #include <string>
 
 #include "support/printers/scene_printer.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 

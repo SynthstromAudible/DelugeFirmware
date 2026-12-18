@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
 
@@ -64,5 +64,10 @@ void loadCables(PatchCableSet& set, const deluge::serialization::Value& patchCab
 /// @return The lanes, in the cables' order.
 [[nodiscard]] std::vector<deluge::project::DocCableDepth>
 decodeCableDepths(const deluge::serialization::Value& patchCables, int32_t readAutomationUpToPos);
+
+/// @brief The cables @p patchCables holds as a load keeps them (as loadCables appends them), each by its depth id and
+/// polarity: the model's cable list of a decoded set.
+[[nodiscard]] std::vector<deluge::project::DocCable> decodeCableList(const deluge::serialization::Value& patchCables,
+                                                                     int32_t readAutomationUpToPos);
 
 } // namespace deluge::bridge

@@ -17,11 +17,14 @@
 
 #include "model/edits/midi_cc_model.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "io/debug/log.h"
 
 #include "model/clip/clip.h"
 #include "model/edits/edit_midi_cc.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
@@ -31,8 +34,10 @@
 #include "modulation/params/structure_follow.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits::midi_ccs {
 

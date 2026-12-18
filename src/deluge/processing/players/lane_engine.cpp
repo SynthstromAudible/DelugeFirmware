@@ -16,6 +16,8 @@
  */
 
 #include "processing/players/lane_engine.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "memory/heaps.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/working_copies.h"
@@ -23,9 +25,15 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/tick_interpolation.h"
 #include "playback/playback_handler.h"
+#include "processing/players/binding.h"
+#include "processing/players/played_set.h"
 #include "processing/players/player_commands.h"
+#include "processing/players/set_kind.h"
+#include "project/lane_play.h"
+#include "project/lane_view.h"
 #include "project/lane_write_scope.h"
-import std;
+#include "project/param_layers.h"
+import std.compat;
 
 namespace deluge::players {
 

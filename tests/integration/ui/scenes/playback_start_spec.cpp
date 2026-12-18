@@ -8,7 +8,6 @@
 /// block. The render injection at `InjectAt::StartBeforeClock` stands in for that block and runs the render's sequencer
 /// step, `AudioEngine::tickSongFinalizeWindows`, at the point the device's render can land.
 
-#include "model/song/song.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
@@ -16,11 +15,12 @@
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <cstddef>
 #include <cstdint>
 
+#include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -87,7 +87,7 @@ describe playback_start_spec_body("PlaybackHandler start-up under a preempting r
 	it("a render block that lands while internal-clock playback starts actions no timer tick", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		expect(fixture.song).not_().to_be_null();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
 		reset_to_stopped();
 
@@ -110,7 +110,7 @@ describe playback_start_spec_body("PlaybackHandler start-up under a preempting r
 
 	it("a render block that lands while external-clock playback starts is held off the clock and schedules nothing", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		spec::QuietAudio quiet;
 		reset_to_stopped();
 		const bool midiOut = playbackHandler.midiOutClockEnabled;

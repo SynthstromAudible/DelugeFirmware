@@ -1,6 +1,10 @@
 #include "ui/widgets/oled/text.h"
 
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

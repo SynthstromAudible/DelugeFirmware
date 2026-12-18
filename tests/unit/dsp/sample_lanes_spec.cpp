@@ -19,8 +19,11 @@
 // length (an empty one among them), ramps moving and still; and each kernel's advance against its step's state update.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/sample.h"
 #include "dsp/core/sample_lanes.h"
+#include "dsp/core/types.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/shaping/bit_crush.h"
 #include "dsp/float/shaping/clip_drive.h"
@@ -30,16 +33,16 @@
 
 #include <array>
 #include <bit>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <random>
 #include <tuple>
+#include <utility>
 #include <vector>
 
-#include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

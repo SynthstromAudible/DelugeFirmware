@@ -17,6 +17,7 @@
 #pragma once
 
 #include "synth/matrix_float/descriptors.h"
+#include "synth/matrix_float/math.h"
 
 import std.compat;
 

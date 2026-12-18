@@ -17,9 +17,12 @@
 
 #include "project/clean_header.h"
 
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 
@@ -27,11 +30,11 @@ namespace sch = serialization::schema;
 using serialization::Value;
 
 Value make_clean_document(std::string_view kind, std::string_view firmware, Value body) {
-	Value header = Value::makeMap();
-	header.set("kind", Value::makeScalar(std::string{kind}));
-	header.set("schema", Value::makeNumber(kSchemaRevision));
-	header.set("firmware", Value::makeScalar(std::string{firmware}));
-	Value root = Value::makeMap();
+	Value header = Value::make_map();
+	header.set("kind", Value::make_text(std::string{kind}));
+	header.set("schema", Value::make_integer(kSchemaRevision));
+	header.set("firmware", Value::make_text(std::string{firmware}));
+	Value root = Value::make_map();
 	root.set(std::string{kCleanHeaderKey}, std::move(header));
 	root.set(std::string{kind}, std::move(body));
 	return root;
@@ -39,13 +42,13 @@ Value make_clean_document(std::string_view kind, std::string_view firmware, Valu
 
 std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::string_view kind,
                                                        sch::WalkContext& walk) {
-	const Value* head = root.isMap() ? root.find(kCleanHeaderKey) : nullptr;
-	if (head == nullptr || !head->isMap()) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NOT_A_DOCUMENT, .path = {}});
+	const Value* head = root.is_map() ? root.find(kCleanHeaderKey) : nullptr;
+	if (head == nullptr || !head->is_map()) {
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = {}});
 	}
 	const std::string* named = serialization::text_of(head->find("kind"));
 	if (named == nullptr || *named != kind) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::WRONG_KIND, .path = "deluge/kind"});
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::WrongKind, .path = "deluge/kind"});
 	}
 	if (serialization::int_of(head->find("schema")) != std::optional<int32_t>{static_cast<int32_t>(kSchemaRevision)}) {
 		walk.enter(kCleanHeaderKey);
@@ -56,7 +59,7 @@ std::expected<const Value*, sch::LoadError> clean_body(const Value& root, std::s
 	}
 	const Value* body = root.find(kind);
 	if (body == nullptr) {
-		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NOT_A_DOCUMENT, .path = std::string{kind}});
+		return std::unexpected(sch::LoadError{.kind = sch::LoadError::Kind::NotADocument, .path = std::string{kind}});
 	}
 	return body;
 }

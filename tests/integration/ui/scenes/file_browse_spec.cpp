@@ -6,13 +6,12 @@
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the headers this pulls in.
 #include "support/card_access.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
 #include "ui/scenes/browser/core/file_browse.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <format>
 #include <utility>
 #include <vector>
@@ -21,6 +20,7 @@
 #include <string>
 #include <string_view>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::browser::Browsed;

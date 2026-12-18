@@ -1,0 +1,23 @@
+#pragma once
+
+/// @file
+/// @brief The host's `ClipScreen`: the bodies of an instrument clip screen's arms. The keyboard scene and the legacy
+///        clip screens (`InstrumentClipMinder::buttonAction` and `selectEncoderAction`) call them, so both run one
+///        copy.
+
+import std.compat;
+
+namespace deluge::ui::scenes::bind {
+class ClipScreen;
+} // namespace deluge::ui::scenes::bind
+
+namespace deluge::gui::shell_host {
+
+/// @brief A clip screen's arm bodies (`shell_host/clip_screen.cpp`).
+[[nodiscard]] deluge::ui::scenes::bind::ClipScreen& clip_screen();
+
+/// @brief The instrument clip root's main pad rows @p main_rows and sidebar rows @p side_rows (a bit each) asked to
+///        draw again at once, as `main` asks; nothing while the root is not open (`shell_host/clip_screen.cpp`).
+void redraw_clip_grid(uint32_t main_rows = 0xFFFFFFFF, uint32_t side_rows = 0xFFFFFFFF);
+
+} // namespace deluge::gui::shell_host

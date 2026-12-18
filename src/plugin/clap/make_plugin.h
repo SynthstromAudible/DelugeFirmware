@@ -23,21 +23,30 @@
 #include "plugin/clap/ext/budget.h"
 #include "plugin/clap/ext/state_tree.h"
 #include "plugin/effect.h"
+#include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
+#include "plugin/types/param_mapping.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 
+#include <clap/events.h>
 #include <clap/ext/audio-ports.h>
 #include <clap/ext/note-ports.h>
 #include <clap/ext/params.h>
 #include <clap/ext/state.h>
 #include <clap/ext/tail.h>
+#include <clap/host.h>
+#include <clap/id.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
+#include <clap/stream.h>
+#include <climits>
 
 import std.compat;
-#include <climits>
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect
@@ -388,12 +397,12 @@ private:
 	/// (deluge.state-tree). Each value is written as its float's bits, a whole number, so a load restores it bit for
 	/// bit without the float formatting and parsing code, which is large on the device.
 	bool save(const clap_ostream_t* stream) const {
-		auto document = serialization::Value::makeMap();
+		auto document = serialization::Value::make_map();
 		document.set("state", Inst::encode(inst_.state(), CodecContext{}));
-		auto values = serialization::Value::makeMap();
+		auto values = serialization::Value::make_map();
 		for (const FloatParam& p : inst_.params()) {
 			values.set(std::to_string(p.id.value),
-			           serialization::Value::makeNumber(std::bit_cast<uint32_t>(inst_.value(p.id))));
+			           serialization::Value::make_integer(std::bit_cast<uint32_t>(inst_.value(p.id))));
 		}
 		document.set("params", std::move(values));
 		const std::string text = serialization::write_json(document);
@@ -422,13 +431,13 @@ private:
 			}
 			text.append(chunk.data(), static_cast<std::size_t>(read));
 		}
-		const std::optional<serialization::Value> document = serialization::parseJson(text);
+		const std::optional<serialization::Value> document = serialization::parse_json(text);
 		const serialization::Value* state = document ? document->find("state") : nullptr;
 		if (state == nullptr || !decode(*state, CodecContext{})) {
 			return false;
 		}
 		const serialization::Value* values = document->find("params");
-		if (values == nullptr || !values->isMap()) {
+		if (values == nullptr || !values->is_map()) {
 			return true;
 		}
 		flushed_.clear();
@@ -671,7 +680,7 @@ private:
 		        return end != text;
 	        },
 	    .flush = [](const clap_plugin_t* p, const clap_input_events_t* in,
-	                const clap_output_events_t* /*out*/) { self(p).flush(in); },
+		            const clap_output_events_t* /*out*/) { self(p).flush(in); },
 	};
 	static constexpr clap_plugin_state_t kState{
 	    .save = [](const clap_plugin_t* p, const clap_ostream_t* stream) { return self(p).save(stream); },
@@ -725,7 +734,7 @@ private:
 	        [](const clap_plugin_t* p) {
 		        return self(p).last_status_.load(std::memory_order_relaxed) == Status::Tail
 		                   ? static_cast<uint32_t>(base::kMaxOf<int32_t>)
-		                   : 0U;
+						   : 0U;
 	        },
 	};
 	static constexpr clap_plugin_note_ports_t kNotePorts{
@@ -768,7 +777,7 @@ private:
 		        return true;
 	        },
 	    .decode = [](const clap_plugin_t* p, const serialization::Value* in,
-	                 const CodecContext* context) { return self(p).decode(*in, *context); },
+		             const CodecContext* context) { return self(p).decode(*in, *context); },
 	};
 
 	clap_plugin_t plugin_{};

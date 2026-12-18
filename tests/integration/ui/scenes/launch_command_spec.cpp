@@ -1,11 +1,13 @@
 // A launch, solo, record-arm or disarm from outside the engine: a command naming its clip by id, which the session
 // applies to the clip it finds; a clip the song does not hold makes it do nothing.
 
+#include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "playback/mode/launch_command.h"
 #include "playback/mode/session.h"
 
+#include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"

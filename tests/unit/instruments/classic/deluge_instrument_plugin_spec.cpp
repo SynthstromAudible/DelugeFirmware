@@ -1,11 +1,16 @@
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/state_access.h"
+#include "plugin/plugin.h"
 #include "plugin/state_handle.h"
+#include "plugin/types/plugin_id.h"
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/value_printer.h"
 #include "support/record_state.h"
 
-#include <cppspec.hpp>
 #include <utility>
+
+#include <cppspec.hpp>
 
 // clang-format off
 describe deluge_instrument_plugin("the Deluge instrument as a plugin", ${

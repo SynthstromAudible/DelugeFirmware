@@ -2,8 +2,12 @@
 
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
+#include "project/keyboard_state.h"
+#include "ui/scenes/keyboard/columns/columns.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::keyboard {
 

@@ -25,7 +25,9 @@ from __future__ import annotations
 import argparse
 import fcntl
 import hashlib
+import itertools
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -65,9 +67,40 @@ def run(command: list[str]) -> str:
     return done.stdout
 
 
+# libstdc++'s per-multilib configuration headers: <prefix>/include/c++/<version>/<triple>/<multilib>.
+MULTILIB_INCLUDE = re.compile(r"/include/c\+\+/[^/]+/[^/]+/(.+)$")
+
+
+def multilib_manifest(flags: list[str]) -> Path | None:
+    """The libstdc++ manifest of the multilib @p flags compile for, or None.
+
+    A bare-metal clang searches only its sysroot's base multilib (<sysroot>/lib), so -print-file-name misses the
+    manifest of the one the flags select; they name it in the libstdc++ configuration they include, and its manifest is
+    <sysroot>/lib/<multilib>/libstdc++.modules.json."""
+    sysroot = next(
+        (f.removeprefix("--sysroot=") for f in flags if f.startswith("--sysroot=")),
+        None,
+    )
+    includes = [b for a, b in itertools.pairwise(flags) if a == "-isystem"]
+    includes += [
+        f.removeprefix("-isystem")
+        for f in flags
+        if f.startswith("-isystem") and f != "-isystem"
+    ]
+    if sysroot is None:
+        return None
+    for include in includes:
+        match = MULTILIB_INCLUDE.search(include)
+        if match:
+            manifest = Path(sysroot) / "lib" / match.group(1) / "libstdc++.modules.json"
+            if manifest.is_file():
+                return manifest
+    return None
+
+
 def build(directory: Path, compiler: str, flags: list[str]) -> None:
     """Builds std and std.compat for @p compiler with @p flags into @p directory, with the prelude."""
-    manifest = Path(
+    manifest = multilib_manifest(flags) or Path(
         run([compiler, *flags, "-print-file-name=libstdc++.modules.json"]).strip()
     )
     if not manifest.is_absolute() or not manifest.is_file():

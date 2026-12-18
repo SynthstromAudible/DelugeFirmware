@@ -10,7 +10,6 @@
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
-#include "project/param_address.h"
 
 import std.compat;
 

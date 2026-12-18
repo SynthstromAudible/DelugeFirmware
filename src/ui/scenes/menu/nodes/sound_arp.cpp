@@ -21,11 +21,13 @@
 
 #include "ui/scenes/menu/nodes/sound_arp.h"
 
+#include "project/setting_group.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -34,7 +36,7 @@ namespace deluge::ui::scenes::menu::nodes {
 int32_t get_arp_preset(const MenuContext& ctx) {
 	const std::optional<project::SettingAddress> address =
 	    ctx.ports.tracks != nullptr ? bind::setting_address(arp_row("arpeggiator/preset"), ctx.addresses)
-	                                : std::nullopt;
+		                            : std::nullopt;
 	return address ? static_cast<int32_t>(ctx.ports.tracks->arp_preset(*address)) : 0;
 }
 void set_arp_preset(const MenuContext& ctx, int32_t value) {

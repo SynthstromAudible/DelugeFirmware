@@ -5,9 +5,10 @@
 /// says (a choice as its word, an integer within the row's range, a bool as true or false).
 
 #include "plugin/types/setting.h"
+#include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project::schema {
 

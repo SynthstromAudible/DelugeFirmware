@@ -16,8 +16,9 @@
  */
 
 #include "project/midi_resolver.h"
+#include "project/midi_settings.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 namespace {

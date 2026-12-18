@@ -17,14 +17,18 @@
 
 // The params' formats and the accessor that reads and writes their words.
 
+#include "dsp/core/fixed_point.h"
+#include "modulation/params/param.h"
+#include "synth/matrix/descriptors.h"
 #include "synth/matrix/param_format.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace matrix = deluge::synth::matrix;
 namespace params = deluge::modulation::params;

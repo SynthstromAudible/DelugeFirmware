@@ -19,7 +19,6 @@
 
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
-#include "dsp/core/sample.h"
 #include <argon.hpp>
 #include <argon/vectorize/for_each.hpp>
 import std.compat;

@@ -22,13 +22,19 @@
 ///        the song as the app's knobs do, and the scenario reads the song.
 
 #include "board_controls.hpp"
+#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "model/song/song.h"
+#include "synth/modulation/patch_source.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/scenes/services/mod_target.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include <cstdint>
@@ -40,9 +46,9 @@ namespace deluge::scenarios {
 class NoKnobPresentation final : public deluge::ui::scenes::services::KnobPresentation {
 public:
 	bool suppress_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/) override { return false; }
-	void show_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/, PatchSource /*source1*/,
-	                      PatchSource /*source2*/, const deluge::ui::scenes::overlay::PopupContext& /*context*/,
-	                      uint32_t /*now_ms*/) override {}
+	void show_value_popup(const deluge::ui::scenes::services::ModTurn& /*turn*/, deluge::synth::PatchSource /*source1*/,
+	                      deluge::synth::PatchSource /*source2*/,
+	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {}
 	void value_written() override {}
 	void blink_indicator(int32_t /*knob*/, bool /*bipolar*/) override {}
 	void stop_blink_indicator(int32_t /*knob*/) override {}

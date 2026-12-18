@@ -17,9 +17,13 @@
 
 #include "storage/wave_table/float_table_cache_io.h"
 
+#include "base/error.h"
 #include "io/file.hpp"
+#include "libdeluge/file_io.h"
+#include "storage/wave_table/float_table.h"
+#include "storage/wave_table/float_table_cache.h"
 
-import std;
+import std.compat;
 
 namespace deluge::storage {
 

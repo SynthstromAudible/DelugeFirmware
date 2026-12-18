@@ -17,11 +17,12 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
 #include "model/edits/scale_snapshot.h"
 
-import std;
+import std.compat;
 
 class Song;
 

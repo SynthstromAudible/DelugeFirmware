@@ -1,7 +1,8 @@
 #include "instruments/classic/words.h"
 
-#include <cppspec.hpp>
 #include <string>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 

@@ -1,8 +1,9 @@
 #include "project/device_settings.h"
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/device_settings.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
@@ -14,6 +15,7 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
 #include "io/usb/usb_audio.h"
+#include "libdeluge/usb.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -24,10 +26,14 @@
 #include "processing/metronome/metronome.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/features.h"
-#include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/flash_storage.h"
+#include "ui/scenes/bind/ports/device_settings.h"
 #include "util/value_scaling.h"
 
+#include "board_config.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
 
 import deluge.music;
@@ -95,21 +101,21 @@ static_assert(std::to_underlying(GateType::V_TRIG) == 0 && std::to_underlying(Ga
 
 /// @brief A BOOL row's file form.
 Value flag(bool on) {
-	return Value::makeNumber(on ? 1 : 0);
+	return Value::make_integer(on ? 1 : 0);
 }
 
 /// @brief A CHOICE row's file form for choice @p index: its word, or, for an index the row has no choice at (a value
 ///        the device's flash held that no menu offers), the index itself as a number, which the port's read clamps.
 Value choice(const SettingInfo& row, int64_t index) {
 	return index >= 0 && static_cast<size_t>(index) < row.choices.size()
-	           ? Value::makeScalar(std::string{row.choices[static_cast<size_t>(index)]})
-	           : Value::makeNumber(index);
+	           ? Value::make_text(std::string{row.choices[static_cast<size_t>(index)]})
+			   : Value::make_integer(index);
 }
 
 /// @brief An INTEGER row's file form: the value as the device holds it, which the port reads unclamped, as the menu's
 ///        number widget shows a value past its range until a turn clamps it.
 Value number(int64_t value) {
-	return Value::makeNumber(value);
+	return Value::make_integer(value);
 }
 
 /// @brief A BOOL row the device holds as one `bool`, whose store does nothing more. The audio tier and the clock read
@@ -133,7 +139,7 @@ constexpr std::array<FlagHome, 27> kFlagHomes{{
     {.path = device_path::kAutomationShift, .value = &FlashStorage::automationShift},
     {.path = device_path::kAutomationNudgeNote, .value = &FlashStorage::automationNudgeNote},
     {.path = device_path::kAutomationNoAuditionShortcuts,
-     .value = &FlashStorage::automationDisableAuditionPadShortcuts},
+	 .value = &FlashStorage::automationDisableAuditionPadShortcuts},
     {.path = device_path::kTriggerInAutoStart, .value = &playbackHandler.analogClockInputAutoStart},
     {.path = device_path::kTempoMagnitudeMatching, .value = &playbackHandler.tempoMagnitudeMatchingEnabled},
     {.path = device_path::kUsbDirectMonitoring, .value = &usb_audio::directMonitoring},
@@ -254,7 +260,7 @@ uint8_t scale_code(int32_t index) {
 	}
 	return music::flash_code_of(static_cast<std::size_t>(index) == scales.size()
 	                                ? music::DefaultScale{music::RandomScale{}}
-	                                : music::DefaultScale{music::NoScale{}});
+									: music::DefaultScale{music::NoScale{}});
 }
 
 /// @brief The preset scale a `defaults/scales/disabled/<i>` path names, or nullopt.
@@ -482,7 +488,7 @@ std::optional<Value> load_pads_and_screen(const SettingInfo& row) {
 		// Any byte but V1's selects the current layout, as the shortcut lookups read it.
 		return choice(row, std::to_underlying(FlashStorage::shortcutsVersion == FlashStorage::kShortcutsVersion1
 		                                          ? ShortcutsVersion::V1
-		                                          : ShortcutsVersion::V3));
+												  : ShortcutsVersion::V3));
 	}
 	if (path == device_path::kPlayCursor) {
 		return choice(row, PadLEDs::flashCursor);
@@ -816,7 +822,7 @@ class HostDeviceSettings final : public deluge::ui::scenes::bind::DeviceSettings
 			}
 		}
 		D_PRINTLN("device setting %.*s has no home", static_cast<int>(row.path.size()), row.path.data());
-		return Value::makeNumber(row.default_value);
+		return Value::make_integer(row.default_value);
 	}
 
 	[[nodiscard]] DeviceWrite store(const SettingInfo& row, const Value& value) override {

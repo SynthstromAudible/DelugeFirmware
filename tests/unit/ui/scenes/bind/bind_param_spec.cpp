@@ -1,6 +1,12 @@
+#include "effects/words.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "instruments/classic/words.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/setting.h"
+#include "project/param_address.h"
 #include "support/model_fixture.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/param_display.h"
@@ -8,11 +14,15 @@
 
 #include "support/record_state.h"
 #include <array>
-#include <cppspec.hpp>
+#include <cstdint>
 #include <limits>
+#include <optional>
+#include <utility>
 
 #include "support/printers/owner_id_printer.h"
 #include "support/printers/param_id_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;
 using deluge::plugin::MappingKind;

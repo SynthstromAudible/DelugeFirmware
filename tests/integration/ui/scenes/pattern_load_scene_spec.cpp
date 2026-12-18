@@ -10,20 +10,32 @@
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/lister.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/shell/input_lowering.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
+#include <optional>
+#include <utility>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

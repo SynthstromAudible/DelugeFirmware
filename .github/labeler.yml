@@ -46,7 +46,7 @@
 "area: browser":
   - changed-files:
       - any-glob-to-any-file:
-          - src/deluge/gui/ui/browser/**
+          - src/deluge/storage/browse/**
           - src/ui/scenes/browser/**
 
 "area: files":

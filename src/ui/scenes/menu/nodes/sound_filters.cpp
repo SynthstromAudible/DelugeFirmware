@@ -20,6 +20,8 @@
 ///        the note there on why they are header-visible.
 
 #include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/node.h"
+import std;
 
 namespace deluge::ui::scenes::menu::nodes {
 

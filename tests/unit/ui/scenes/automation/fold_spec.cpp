@@ -1,14 +1,18 @@
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/automation/fold.h"
+#include "ui/scenes/automation/value_scale.h"
+#include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/widgets/grid/row_colour.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::automation;

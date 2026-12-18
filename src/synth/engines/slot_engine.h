@@ -17,10 +17,7 @@
 
 #pragma once
 
-#include "dsp/fixed/pitch/fine_tune.h"
 #include "synth/engines/engine.h"
-
-import std.compat;
 
 namespace deluge::synth {
 

@@ -8,18 +8,16 @@
 /// the legacy view or the scene alone were recorded from views that are gone, and cannot be recorded again. The
 /// reference file is written beside them.
 
-#include "support/automation_ledger.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <map>
 #include <optional>
 #include <set>
@@ -27,6 +25,9 @@
 #include <utility>
 #include <vector>
 
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::automation_ledger;

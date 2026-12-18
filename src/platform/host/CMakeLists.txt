@@ -51,6 +51,8 @@ endif()
 
 # VERSION mirrors the firmware top-level (project(Deluge VERSION ...)) so the generated
 # serialization/release_version.h reports the firmware's version (cmake/release_version.cmake).
+# import std: CMake builds std and std.compat from the manifest cmake/deluge_std_module.cmake writes here.
+set(CMAKE_CXX_STDLIB_MODULES_JSON "${CMAKE_BINARY_DIR}/std_module/modules.json")
 project(DelugeHostSim VERSION 2.0.0 LANGUAGES C CXX)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/deps.cmake)

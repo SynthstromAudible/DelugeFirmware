@@ -3,28 +3,31 @@
 ///        effects and the alternative delay knobs come through the ports the gesture names, and with none the push
 ///        reads a new chain's effects and the normal delay knobs.
 
+#include "effects/words.h"
+#include "gui/l10n/language.h"
+#include "plugin/state_handle.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/param_address.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/knob_push.h"
 
 #include "board_controls.hpp"
 #include "effects/state.h"
-#include "gui/l10n/l10n.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "project/controller_mapping.h"
 #include "project/instrument_slot.h"
 #include "project/song.h"
-#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/ports.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::ui::scenes::bind::KnobFocus;
@@ -69,9 +72,9 @@ struct Rig {
 		// A new sound's delay knobs: the rate on the upper knob, the feedback on the lower.
 		output.controls.write() = {
 		    {.control = {.button = kDelayButton, .knob = kUpperKnob},
-		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
+			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
 		    {.control = {.button = kDelayButton, .knob = 0},
-		     .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayFeedback.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayFeedback.value)}};
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;

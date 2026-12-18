@@ -9,12 +9,13 @@
 /// clearing the clip, stepping presets and a MIDI CC's choice through `bind::ClipScreen`, whose host runs the arm's
 /// body as legacy's minder runs it.
 
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

@@ -4,8 +4,10 @@
 ///        binding the table holds is written even when the engine has lost it, and one it does not hold is not. An
 ///        owner the song does not hold writes the knobs it holds outside any table, if any.
 
+#include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
+#include "midi/endpoint.h"
 #include "model/clip/clip.h"
 #include "model/drum/midi_drum.h"
 #include "model/instrument/kit.h"
@@ -13,16 +15,25 @@
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/midi_command.h"
 #include "model/song/song.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/midi_device_ref.h"
+#include "project/param_address.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -61,11 +72,11 @@ deluge::project::ParamTarget patched(int32_t p) {
 
 /// @brief The element one write produced: the one item of the list it was written into, unboxed.
 std::optional<Value> elementOf(std::optional<Value> items) {
-	if (!items || !items->isArray() || items->items().size() != 1) {
+	if (!items || !items->is_array() || items->items().size() != 1) {
 		return std::nullopt;
 	}
 	const Value& boxed = items->items().front();
-	if (!boxed.isMap() || boxed.entries().size() != 1) {
+	if (!boxed.is_map() || boxed.entries().size() != 1) {
 		return std::nullopt;
 	}
 	return boxed.entries().front().second;
@@ -100,13 +111,13 @@ std::optional<Value> savedClip(Clip& clip, ::Song& song) {
 /// @brief The text of @p key in @p element, or empty.
 std::string text(const Value* element, std::string_view key) {
 	const Value* value = element != nullptr ? element->find(key) : nullptr;
-	return value != nullptr && value->isScalar() ? value->str() : std::string{};
+	return value != nullptr && value->is_scalar() ? value->str() : std::string{};
 }
 
 /// @brief The @p index-th knob of @p element's `midiKnobs`, unboxed, or nullptr.
 const Value* knobAt(const Value& element, size_t index) {
 	const Value* knobs = element.find("midiKnobs");
-	if (knobs == nullptr || !knobs->isArray() || knobs->items().size() <= index) {
+	if (knobs == nullptr || !knobs->is_array() || knobs->items().size() <= index) {
 		return nullptr;
 	}
 	return knobs->items()[index].find("midiKnob");
@@ -115,11 +126,11 @@ const Value* knobAt(const Value& element, size_t index) {
 /// @brief The kit row element of @p kit's save, the first in `soundSources`, unboxed, or nullptr.
 const Value* firstRow(const Value& kit) {
 	const Value* sources = kit.find("soundSources");
-	if (sources == nullptr || !sources->isArray() || sources->items().empty()) {
+	if (sources == nullptr || !sources->is_array() || sources->items().empty()) {
 		return nullptr;
 	}
 	const Value& boxed = sources->items().front();
-	return boxed.isMap() && boxed.entries().size() == 1 ? &boxed.entries().front().second : nullptr;
+	return boxed.is_map() && boxed.entries().size() == 1 ? &boxed.entries().front().second : nullptr;
 }
 
 /// @brief A hosted endpoint named @p name with @p ports ports, made through the device manager as the USB stack makes

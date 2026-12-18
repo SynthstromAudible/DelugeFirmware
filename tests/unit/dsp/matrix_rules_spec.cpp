@@ -12,11 +12,11 @@
 #include "matrix_rules_model.h"
 #include "patch_cases.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <memory>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth;
 using namespace deluge::synth::test;

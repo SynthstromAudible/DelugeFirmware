@@ -3,8 +3,9 @@
 ///        and their instances as the arranger's render reads them, the extent and the zoom limit from the song's
 ///        instances.
 
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
@@ -15,13 +16,18 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "processing/audio_output.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "util/functions.h"
 
-import std;
+#include "board_layout.hpp"
+#include "project/topology/ids.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 

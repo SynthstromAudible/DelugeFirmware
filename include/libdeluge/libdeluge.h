@@ -23,43 +23,43 @@
 #ifndef LIBDELUGE_H
 #define LIBDELUGE_H
 
-#include "abi.h"
-#include "app.h"
-#include "audio_format.h"
-#include "audio_io.h"
-#include "audio_load.h"
-#include "audio_ports.h"
-#include "block_device.h"
-#include "board.h"
-#include "boot.h"
-#include "build_identity.h"
-#include "card.h"
-#include "channel.h"
-#include "clock.h"
-#include "control_surface.h"
-#include "cv_gate.h"
-#include "display.h"
-#include "encoder_io.h"
-#include "fault.h"
-#include "file_bytes.h"
-#include "file_directory.h"
-#include "file_io.h"
-#include "file_prefix.h"
-#include "file_stream.h"
-#include "flash.h"
-#include "memory.h"
-#include "midi_io.h"
-#include "scheduler.h"
-#include "signals.h"
-#include "storage_busy.h"
-#include "stream_io.h"
-#include "streaming_loader.h"
-#include "system.h"
-#include "tier.h"
-#include "timed_output.h"
-#include "types.h"
-#include "usb.h"
-#include "usb_audio.h"
+#include "abi.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "app.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "audio_format.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "audio_io.h"    // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "audio_load.h"  // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "audio_ports.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "block_device.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "board.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "boot.h"  // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "build_identity.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "card.h"    // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "channel.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "clock.h"   // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "control_surface.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "cv_gate.h"    // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "display.h"    // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "encoder_io.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "fault.h"      // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "file_bytes.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "file_directory.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "file_io.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "file_prefix.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "file_stream.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "flash.h"       // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "memory.h"      // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "midi_io.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "scheduler.h"   // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "signals.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "storage_busy.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "stream_io.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "streaming_loader.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "system.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "tier.h"   // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "timed_output.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "types.h"     // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "usb.h"       // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
+#include "usb_audio.h" // IWYU pragma: export — the libdeluge umbrella: bindgen and C users take the whole ABI from it
 
 /* Including the umbrella is always correct. Including one header is a
  * build-time economy, not a boundary. */

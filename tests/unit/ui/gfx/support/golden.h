@@ -1,9 +1,10 @@
 #pragma once
-#include "cppspec.hpp"
 #include "support/golden_update.h"
 #include <fstream>
 #include <sstream>
 #include <string>
+
+#include "cppspec.hpp"
 
 #ifndef GOLDEN_ROOT
 #error "GOLDEN_ROOT must be defined by CMake (deluge_golden_root, tests/support/cmake/golden.cmake)"

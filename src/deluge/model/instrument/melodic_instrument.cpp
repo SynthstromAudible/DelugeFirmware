@@ -16,10 +16,14 @@
  */
 
 #include "model/instrument/melodic_instrument.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "extern.h"
+#include "gui/ui/shell_host/keyboard_facts.h"
+#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -30,6 +34,7 @@
 #include "model/edits/set_param_value.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
 #include "model/note/held_region.h"
 #include "model/note/mpe_capture.h"
 #include "model/project_bridge/mapping_bridge.h"
@@ -39,11 +44,21 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
 #include "project/doc_output.h"
+#include "project/keyboard_state.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
-#include "util/notify.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/record_store.h"
+#include "util/misc.h"
 import std.compat;
 
 namespace {
@@ -632,7 +647,7 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 			ArpNote* arpNote = &arpeggiator.notes[n];
 			if (arpNote->inputCharacteristics[util::to_underlying(whichCharacteristic)]
 			    == channelOrNoteNumber) { // If we're actually identifying by MIDICharacteristic::Note, we could
-				                          // do a much faster search,
+			                              // do a much faster search,
 				// but let's not bother - that's only done when we're receiving MIDI polyphonic aftertouch
 				// messages, and there's hardly much to search through.
 				ModelStackWithNoteRow* modelStackWithNoteRow =
@@ -640,7 +655,7 @@ void MelodicInstrument::polyphonicExpressionEventPossiblyToRecord(ModelStackWith
 				        ->getNoteRowForYNote(
 				            arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::Note)],
 				            modelStack); // No need to create - it should already exist if they're recording a
-				                         // note here.
+							             // note here.
 				NoteRow* noteRow = modelStackWithNoteRow->getNoteRowAllowNull();
 				if (noteRow) {
 					bool success = noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, newValue,

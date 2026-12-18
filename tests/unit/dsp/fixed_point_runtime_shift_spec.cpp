@@ -16,12 +16,12 @@
  */
 #include "dsp/core/fixed_point.h"
 #include "raw_words.h"
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 
@@ -68,7 +68,7 @@ std::size_t clamp_shift_mismatches() {
 			bad += scale_shl_clamp_then_shift(Q<31>::from_raw(x), n).raw()
 			               != lshift_and_saturate_unknown(x, static_cast<uint8_t>(n))
 			           ? 1
-			           : 0;
+					   : 0;
 		}
 	}
 	return bad;

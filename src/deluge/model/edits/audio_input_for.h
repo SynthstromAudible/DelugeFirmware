@@ -5,6 +5,7 @@
 ///        setting's Edit (`audioInputSettingFor`), which writes the track's record and hands the monitoring over.
 
 #include "definitions_cxx.hpp"
+import std.compat;
 
 class AudioOutput;
 class Output;

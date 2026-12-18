@@ -20,13 +20,14 @@
 // reader and live pitch shifter drive it (shift, then refill the vacated head slots).
 
 #include "dsp/fixed/interpolation/interpolator.h"
-#include <array>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <random>
 #include <tuple>
 
+#include "dsp/fixed/interpolation/limits.h"
+
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fixed::Interpolator;

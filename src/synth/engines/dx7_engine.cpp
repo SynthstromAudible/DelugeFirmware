@@ -17,10 +17,21 @@
 
 #include "synth/engines/dx7_engine.h"
 #include "dsp/core/divide.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/fixed/vca/pan.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/source_levels.h"
+#include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/source.h"
-import std;
+#include "synth/sources/source_slot.h"
+#include "synth/types/osc_type.h"
+#include "synth/voice/block_values.h"
+#include "synth/voice/sound_config.h"
+#include "synth/voice/unison_part.h"
+#include "synth/voice/voice_inputs.h"
+import std.compat;
 
 namespace deluge::synth {
 
@@ -40,7 +51,7 @@ void Dx7Engine::calculate_phase_increments(const EngineNote& note) {
 	const int32_t count = config.voicing.unison.count;
 	const std::optional<uint32_t> base =
 	    dx7.ever_active ? wave_phase_increment(note.note_code + config.voicing.transpose + dx7.transpose)
-	                    : std::nullopt;
+		                : std::nullopt;
 	if (!base.has_value()) { // Not sounding, or too high to render (above 22.05 kHz)
 		for (int32_t u = 0; u < count; u++) {
 			parts_[u].active = false;

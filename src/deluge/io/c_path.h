@@ -17,9 +17,8 @@
 
 #pragma once
 
+import std.compat;
 #include <libdeluge/channel.h>
-
-import std;
 
 namespace deluge::io {
 

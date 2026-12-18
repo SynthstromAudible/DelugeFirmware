@@ -1,6 +1,8 @@
 #include "model/edits/set_clip_colour.h"
 
+#include "base/error.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
 #include "model/song/song.h"
 
 namespace deluge::edits {

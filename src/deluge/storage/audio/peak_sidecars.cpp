@@ -17,12 +17,17 @@
 
 #include "storage/audio/peak_sidecars.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread mode, an idle tick at a time
+#include "deluge_storage_sample_peaks.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/scheduler.h"
+#include "libdeluge/types.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_vector.h"
+#include "storage/audio/sidecar_path.h"
 #include "storage/audio/sidecar_policy.h"
+import std.compat;
 
 namespace deluge::storage {
 

@@ -3,14 +3,28 @@
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
+#include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/keyboard.h"
 #include "ui/views/oled/browser.h"
+#include "ui/widgets/core/blink.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::pattern_load {
 
@@ -29,17 +43,17 @@ namespace {
 constexpr std::array<PatternLoadDescriptor, std::to_underlying(bind::PatternRow::Count)> kDescriptors{{
     // `LoadPatternUI::opened`, by the clip: title and folder; the MIDI plug in two pieces (`setupForLoadingPattern`).
     {.title = "Load Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/MELODIC"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/MELODIC"},
     {.title = "Load Kit Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/RHYTHMIC/KIT"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/RHYTHMIC/KIT"},
     {.title = "Load Drum Pattern",
-     .file_icon = &gfx::oled::icons::browserMidi,
-     .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
-     .default_dir = "PATTERNS/RHYTHMIC/DRUM"},
+	 .file_icon = &gfx::oled::icons::browserMidi,
+	 .file_icon_edge = &gfx::oled::icons::browserMidiEdge,
+	 .default_dir = "PATTERNS/RHYTHMIC/DRUM"},
 }};
 static_assert(kDescriptors.size() == std::to_underlying(bind::PatternRow::Count), "one descriptor per row");
 
@@ -288,7 +302,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			(void)r.actions.push_back(Action{
 			    .kind = Action::Kind::Push,
 			    .id = SceneId{context_menu::kContextMenuSceneKind,
-			                  static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
+				              static_cast<uint16_t>(std::to_underlying(context_menu::DescriptorId::DeleteFile))}});
 			return r;
 		}
 		case ButtonId::Load:

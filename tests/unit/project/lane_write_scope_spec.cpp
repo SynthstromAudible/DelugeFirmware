@@ -5,7 +5,10 @@
 #include "project/param_automation.h"
 
 #include <cstdint>
+#include <optional>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::current_lane_write;

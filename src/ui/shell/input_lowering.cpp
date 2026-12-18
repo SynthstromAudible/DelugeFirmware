@@ -1,5 +1,11 @@
 #include "ui/shell/input_lowering.h"
 #include "base/int_limits.h"
+#include "libdeluge/control_surface.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/encoder_acceleration.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/input.h"
 
 import std;
 

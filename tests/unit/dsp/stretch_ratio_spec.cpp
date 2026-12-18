@@ -21,10 +21,10 @@
 #include "synth/sources/sample/stretch_position.h"
 #include "synth/sources/sample/stretch_ratio.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::synth::ratio_undoing_pitch;

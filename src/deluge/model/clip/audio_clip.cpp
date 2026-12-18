@@ -16,8 +16,12 @@
  */
 
 #include "model/clip/audio_clip.h"
+#include "base/panic.h"
+#include "board_layout.hpp"
 #include "clip.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "io/debug/log.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -25,6 +29,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_writes.h"
 #include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/fx/chain_codec.h"
@@ -32,17 +37,21 @@
 #include "model/model_stack.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/param_build.h"
+#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/sample/clip_increment.h"
 #include "model/sample/sample.h"
+#include "model/sample/sample_read_lease.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "model/voice/voice_sample.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_set.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/mode/arrangement.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -50,14 +59,22 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
+#include "processing/players/sound_player.h"
+#include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
 #include "project/lane_write_scope.h"
+#include "project/main_keys.h"
+#include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/sources/sample/sample_stretcher.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/waveform/peaks.h"
+#include "util/misc.h"
 #include "util/notify.h"
-import std;
+import std.compat;
 
 // The clip's peak cache has a column for each of the display's main columns.
 static_assert(deluge::ui::views::waveform::kColumns == kDisplayWidth);
@@ -402,7 +419,7 @@ void AudioClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack, uin
 
 			guide.sequenceSyncStartedAtTick =
 			    playbackHandler.lastSwungTickActioned; // Must do this even if we're going to return due to time
-			                                           // stretching being active
+				                                       // stretching being active
 
 			// Obviously if no voiceSample yet, need to reset envelope for first usage. Otherwise,
 			// If the envelope's now releasing (e.g. from playback just being stopped and then restarted, e.g. by
@@ -845,7 +862,7 @@ justDontTimeStretch:
 				if (timeTilLoop < 1024) {
 					static_cast<AudioOutput*>(this->output)
 					    ->envelope.unconditional_release(Envelope::Stage::FastRelease,
-					                                     8192); // Let's make it extra fast?
+						                                 8192); // Let's make it extra fast?
 				}
 			}
 		}

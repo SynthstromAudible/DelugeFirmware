@@ -1,6 +1,8 @@
 #include "ui/scenes/menu/nodes/note.h"
 
 #include "ui/scenes/bind/ports/note_edits.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/notice_queue.h"

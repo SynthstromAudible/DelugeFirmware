@@ -16,8 +16,11 @@
  */
 
 #include "gui/views/arranger_root.h"
+#include "board_config.h"
+#include "board_layout.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
 
 #include "base/divide.h"
@@ -27,10 +30,13 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/clip_commands.h"
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/instance_lookup.h"
 #include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -47,14 +53,27 @@
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/render_instances.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/pattern_load_open.h"
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 import std.compat;
 
 namespace {
@@ -328,10 +347,10 @@ static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::arranger::Ar
 PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers,
                                                ArrangerRootHooks>
     arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-                 deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
-                                                 .knobs = UIModControllableContext::SONG,
-                                                 .clip_minder = false,
-                                                 .triplets = false}};
+	             deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER,
+	                                             .knobs = UIModControllableContext::SONG,
+	                                             .clip_minder = false,
+	                                             .triplets = false}};
 
 void arrangerFrameUnderAnotherRoot() {
 	arrangerView.graphicsRoutine();

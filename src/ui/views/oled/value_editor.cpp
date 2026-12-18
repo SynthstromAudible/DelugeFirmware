@@ -1,9 +1,11 @@
 #include "ui/views/oled/value_editor.h"
 
-#include "ui/gfx/oled/geometry.h"
+#include "ui/gfx/oled/font.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/popup.h"
 #include "ui/widgets/oled/text.h"
+import std.compat;
 
 namespace deluge::ui::views::oled {
 

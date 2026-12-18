@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 
+#include <cstddef>
 import std.compat;
 
 namespace deluge::storage {

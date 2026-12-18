@@ -1,5 +1,7 @@
 #include "project/next_free_channel.h"
 #include "project/midi_channels.h"
+#include "project/track_kind.h"
+import std.compat;
 
 namespace deluge::project {
 namespace {

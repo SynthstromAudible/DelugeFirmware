@@ -21,7 +21,12 @@
 
 #include "ui/scenes/menu/nodes/sound_fx.h"
 
-#include "ui/widgets/oled/column_drawings.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
+#include "ui/views/oled/menu.h"
 
 import std.compat;
 
@@ -30,15 +35,14 @@ import std.compat;
 #include "ui/scenes/menu/context.h"
 
 #include "effects/state.h"
-#include "effects/words.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/sync.h"
 #include "project/song.h"
-#include "serialization/value.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/nodes/sound_sidechain.h"
+#include "ui/widgets/oled/columns.h"
 
 namespace deluge::ui::scenes::menu::nodes {
 

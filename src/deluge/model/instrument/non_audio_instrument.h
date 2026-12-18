@@ -17,8 +17,16 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
+#include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
+#include "storage/deserializer.h"
 #include "storage/flash_storage.h"
+#include <cstddef>
+import std.compat;
 
 class ModelStack;
 class ModelStackWithSoundFlags;

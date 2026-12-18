@@ -17,6 +17,7 @@
 
 #include "model/clip/unlisted_clips.h"
 
+#include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note.h"
@@ -24,8 +25,9 @@
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
+#include "project/topology/ids.h"
 
-import std;
+import std.compat;
 
 namespace deluge::model {
 

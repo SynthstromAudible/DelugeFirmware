@@ -1,13 +1,17 @@
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 #include "effects/send_and_volume.h"
 
 #include "dsp/core/buffer_view.h"
 #include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 #include "support/printers/fixed_point_printer.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge::effects;
 using deluge::dsp::StereoSample;

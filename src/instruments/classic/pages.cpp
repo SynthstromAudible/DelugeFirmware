@@ -17,12 +17,20 @@
 
 #include "instruments/classic/pages.h"
 
+#include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
+#include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/words.h"
+#include "plugin/remote_controls_publisher.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
 
-import std;
+import std.compat;
 
 namespace deluge::instruments::classic {
 

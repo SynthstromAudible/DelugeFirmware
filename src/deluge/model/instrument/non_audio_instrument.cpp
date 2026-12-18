@@ -16,17 +16,19 @@
  */
 
 #include "model/instrument/non_audio_instrument.h"
+#include "arp/params.h"
+#include "arp/values.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "modulation/arpeggiator.h"
-#include "modulation/params/arp_param_set.h"
-#include "modulation/params/param.h"
-#include "processing/engines/cv_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include "util/misc.h"
 import std.compat;
 
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in

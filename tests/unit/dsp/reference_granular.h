@@ -38,7 +38,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/curves/quick_log.h"
 #include "dsp/fixed/filter/one_pole.h"

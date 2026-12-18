@@ -17,6 +17,7 @@
 
 #include "model/fx/stutter_ui.h"
 #include "gui/ui/ui.h"
+#include "project/owner_key.h"
 #include "util/played_automation.h"
 
 import std.compat;

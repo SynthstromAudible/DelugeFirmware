@@ -6,48 +6,53 @@
 /// `tryGlobalMIDICommands`, `tryGlobalMIDICommandsOff`, `offerNoteToLearnedThings` and `midiCCReceived`) and must hold
 /// unchanged while the MIDI settings resolver takes over the lookups (MIDI settings stage 2). Stage 2b goes through
 /// them one by one: a rule it changes changes its example with it.
+#include "definitions_cxx.hpp"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "io/midi/learned_midi.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "midi/device.h"
 #include "midi/endpoint.h"
+#include "midi/protocol/expression_config.h"
 #include "model/clip/clip.h"
 #include "model/instrument/melodic_instrument.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
-#include "project/mapping_table.h"
+#include "project/device_settings.h"
+#include "project/param_address.h"
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
 #include "support/midi_out_tap.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
-#include "util/functions.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/learned_fixture.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include "util/misc.h"
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
@@ -211,7 +216,7 @@ struct Followed {
 		// First: projecting the store sets the follow channels, which this then overrides.
 		const project::ParamTarget target = project::engine_target(
 		    deluge::bridge::controlTargetOf(deluge::modulation::knobParam(params::LOCAL_LPF_FREQ),
-		                                    params::Kind::UnpatchedSound)
+			                                params::Kind::UnpatchedSound)
 		        .id.value);
 		deluge::test::midi_settings::follow_nothing();
 		deluge::test::midi_settings::follow_cc(cc, target);

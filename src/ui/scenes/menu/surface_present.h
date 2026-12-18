@@ -12,12 +12,15 @@
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/shell/profile.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/list.h"
+#include "ui/widgets/oled/values.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

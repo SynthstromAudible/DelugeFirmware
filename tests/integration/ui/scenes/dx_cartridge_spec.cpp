@@ -6,6 +6,15 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "instruments/classic/source_constants.h"
+#include "instruments/classic/words.h"
+#include "io/file.hpp"
+#include "libdeluge/channel.h"
+#include "libdeluge/control_surface.h"
+#include "libdeluge/file_io.h"
+#include "model/lane_owner.h"
+#include "project/instrument_slot.h"
+#include "support/popup_capture.h"
 #include "support/sound_fixtures.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -13,18 +22,18 @@
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 
+#include "ui/scenes/menu/nodes/dx.h"
+#include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/browser/dx_cartridge_bank.h"
-#include "gui/ui/browser/dx_cartridge_read.h"
 #include "gui/ui/browser_host.h"
-#include "hid/display/display.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
-#include "processing/sound/source_resources.h"
 #include "storage/DX7Cartridge.h"
+#include "storage/browse/dx_cartridge_bank.h"
+#include "storage/browse/dx_cartridge_read.h"
 
 #include "fakes.h"
 #include "support/browser_host_fake.h"
@@ -34,22 +43,28 @@
 #include "support/oracle_table.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/song_fixture.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/oled/menu.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::dx_rig;

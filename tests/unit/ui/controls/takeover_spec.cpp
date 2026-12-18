@@ -1,9 +1,10 @@
 // clang-format off
 #include "ui/controls/takeover.h"
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::ui::controls;
 

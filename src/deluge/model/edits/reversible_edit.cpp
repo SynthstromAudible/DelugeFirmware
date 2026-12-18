@@ -1,9 +1,13 @@
 #include "model/edits/reversible_edit.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "memory/memory_allocator_interface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/song/song.h"
@@ -13,7 +17,7 @@
 #include "project/version_capture.h"
 #include "util/exceptions.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 

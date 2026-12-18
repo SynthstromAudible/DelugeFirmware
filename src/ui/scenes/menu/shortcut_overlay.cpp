@@ -21,11 +21,22 @@
 #include "ui/scenes/menu/shortcut_overlay.h"
 
 #include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
+#include "project/device_settings.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/menu/nodes/patching.h"
+#include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/walk.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/widgets/core/input.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

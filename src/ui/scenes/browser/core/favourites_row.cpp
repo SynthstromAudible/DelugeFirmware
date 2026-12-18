@@ -1,9 +1,15 @@
 #include "ui/scenes/browser/core/favourites_row.h"
 
+#include "gui/l10n/strings.h"
+#include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/views/grid/favourites.h"
 #include "ui/widgets/grid/favourites.h"
+#include "ui/widgets/grid/frame.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::browser {
 

@@ -18,8 +18,9 @@
 #include "model/instrument/drum_pool.h"
 
 #include "model/drum/drum.h"
+#include "project/topology/ids.h"
 
-import std;
+import std.compat;
 
 namespace deluge::model {
 

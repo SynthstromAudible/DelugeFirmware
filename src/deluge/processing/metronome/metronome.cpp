@@ -17,6 +17,7 @@
 
 #include "processing/metronome/metronome.h"
 #include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
 
 import std.compat;
 

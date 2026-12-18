@@ -2,15 +2,17 @@
 // running them in the order the sink and the Edit run them, on every sound drum of a 16-drum kit. Prints
 // MENU-WRITE-PROFILE lines, each phase's total per kit write; the batch Edit's shape is judged from them.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
+#include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "instruments/classic/codec.h"
 #include "instruments/classic/settings.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/instrument/kit.h"
@@ -23,16 +25,21 @@
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
+#include <ratio>
 #include <string>
+#include <string_view>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
@@ -86,9 +93,9 @@ std::optional<Value> value_of(const deluge::plugin::SettingInfo& row, int32_t st
 	if (row.kind == deluge::plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const auto word = deluge::plugin::stored_text(row, stored, unused);
-		return word ? std::optional{Value::makeScalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{Value::make_text(std::string(*word))} : std::nullopt;
 	}
-	return Value::makeNumber(stored);
+	return Value::make_integer(stored);
 }
 
 /// SetEngineSetting::apply's phases on @p slot, as it runs them.

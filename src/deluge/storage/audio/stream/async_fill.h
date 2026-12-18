@@ -16,5 +16,3 @@
  */
 
 #pragma once
-
-#include "deluge_storage_sample_fill.h" // StreamingFillDescriptor (the C-ABI descriptor type)

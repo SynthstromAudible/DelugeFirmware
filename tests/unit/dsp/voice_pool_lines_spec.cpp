@@ -18,6 +18,7 @@
 // is the part's alone, starts silent in a reused slot, and a parked lane touches none.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "synth/pool/owned_pool.h"
 #include "synth/pool/stage.h"
@@ -28,7 +29,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::synth::fp;
 using deluge::dsp::f32;

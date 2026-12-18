@@ -2,17 +2,24 @@
 /// @brief The SHIFT shortcut colour overlay under a sound menu: when it shows, what it paints, and that it takes and
 ///        gives back the main pads and the greyout with SHIFT, as `main`'s `SoundEditor::renderMainPads` does.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/patching.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/pads.h"
 #include "ui/scenes/menu/shortcut_overlay.h"
+#include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/slicing/slicer_scene.h"
@@ -21,10 +28,12 @@
 #include "base/notify/notice_queue.h"
 #include "support/printers/rgb_printer.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
 #include "modulation/params/param.h"
 
 #include "support/menu_rig.h"
@@ -33,13 +42,19 @@
 
 #include "support/mocks/fake_surfaces.h"
 #include "support/printers/rgb_printer.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
 
 #include "support/menu_context.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

@@ -1,10 +1,10 @@
 #include "plugin/types/voice_priority.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <type_traits>
 #include <utility>
+
+#include "cppspec.hpp"
 
 using deluge::plugin::VoicePriority;
 

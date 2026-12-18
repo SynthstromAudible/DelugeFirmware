@@ -2,6 +2,8 @@
 
 #include "project/track_kind.h"
 
+#include <cstdint>
+
 #include <cppspec.hpp>
 
 using namespace deluge::ui::scenes::bind;

@@ -1,14 +1,28 @@
 // tests/unit/deluge/storage/wave_table/float_table_spec.cpp
+#include "definitions_cxx.hpp"
+#include "dsp/core/sample.h"
+#include "dsp/float/fft/complex.h"
+#include "dsp/float/osc/saw_bands.h"
+#include "dsp/float/wavetable/table.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
 #include "dsp/fixed/wavetable/band_builder.h" // kCycleHeadroomBits
 #include "dsp/float/wavetable/build_transforms.h"
 #include "dsp/float/wavetable/table_builder.h"
 
-#include "cppspec.hpp"
+#include "storage/wave_table/float_table_cache.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <span>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace wt = deluge::dsp::fp::wavetable;
 namespace ff = deluge::dsp::fp::fft;

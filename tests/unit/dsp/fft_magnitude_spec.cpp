@@ -1,12 +1,13 @@
+#include "dsp/fixed/fft/complex.h"
 #include "dsp/fixed/fft/magnitude.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using deluge::dsp::fixed::fft::Complex;
 using deluge::dsp::fixed::fft::magnitude;

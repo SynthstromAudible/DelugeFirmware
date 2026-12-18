@@ -1,6 +1,19 @@
 #include "ui/scenes/bind/setting_context.h"
+#include "plugin/types/setting.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/note_address.h"
+#include "project/setting_group.h"
+#include "project/song.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/sound_facts.h"
+#include "ui/scenes/bind/target.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

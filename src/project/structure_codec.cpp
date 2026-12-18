@@ -16,21 +16,34 @@
  */
 
 #include "project/structure_codec.h"
+#include "plugin/types/interpolation_mode.h"
+#include "plugin/types/voice_priority.h"
+#include "project/codec.h"
+#include "project/cv_mode.h"
+#include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/doc_output.h"
+#include "project/drum_type.h"
 #include "project/main_keys.h"
 
+#include "project/midi_channels.h"
 #include "project/note_codec.h"
 
 #include "plugin/types/setting.h"
 #include "project/arp_codec.h"
 #include "project/audio_input.h"
 
-#include "plugin/types/plugin_id.h"
 #include "project/arrangement.h"
 #include "project/launch_style.h"
 #include "project/midi_command.h"
+#include "project/parts.h"
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
+#include "project/topology/ids.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 
 import std.compat;
 
@@ -43,7 +56,7 @@ using serialization::Value;
 namespace {
 
 Value text(std::string_view s) {
-	return Value::makeScalar(std::string(s));
+	return Value::make_text(std::string(s));
 }
 
 /// @brief A mod knob's CC as its `cc` word names it: `none`, `bend`, `aftertouch` (any case, as the firmware reads
@@ -73,12 +86,12 @@ ModKnobCc mod_knob_cc_of(const Value* word) {
 
 /// @brief A MIDI track's `modKnobs`, each knob's `cc` word in turn.
 Value encode_mod_knob_ccs(const PartArray<ModKnobCc>& ccs) {
-	Value knobs = Value::makeArray();
+	Value knobs = Value::make_array();
 	for (const ModKnobCc& cc : ccs) {
-		Value knob = Value::makeMap();
+		Value knob = Value::make_map();
 		switch (cc.kind) {
 		case ModKnobCc::Kind::NUMBER:
-			knob.set("cc", Value::makeNumber(cc.number));
+			knob.set("cc", Value::make_integer(cc.number));
 			break;
 		case ModKnobCc::Kind::BEND:
 			knob.set("cc", text("bend"));
@@ -90,7 +103,7 @@ Value encode_mod_knob_ccs(const PartArray<ModKnobCc>& ccs) {
 			knob.set("cc", text("none"));
 			break;
 		}
-		Value box = Value::makeMap();
+		Value box = Value::make_map();
 		box.set("modKnob", std::move(knob));
 		knobs.append(std::move(box));
 	}
@@ -104,7 +117,7 @@ bool is_midi_element(std::string_view element) {
 } // namespace
 
 Value encode(const DocClip& clip) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	if (!clip.name.empty()) {
 		map.set("clipName", text(clip.name));
 	}
@@ -113,16 +126,16 @@ Value encode(const DocClip& clip) {
 	}
 	for (std::string_view path : {"midiBank", "midiSub", "midiPGM", "bendRange", "bendRangeMPE"}) {
 		if (const std::optional<int32_t>* value = value_at(clip.values, path); value->has_value()) {
-			map.set(std::string{path}, Value::makeNumber(**value));
+			map.set(std::string{path}, Value::make_integer(**value));
 		}
 	}
 	if (clip.values.arp) {
 		map.set("arpeggiator", encode(*clip.values.arp, std::nullopt));
 	}
-	map.set("length", Value::makeNumber(clip.loop_length));
-	map.set("colourOffset", Value::makeNumber(clip.colour_offset));
+	map.set("length", Value::make_integer(clip.loop_length));
+	map.set("colourOffset", Value::make_integer(clip.colour_offset));
 	if (clip.section != 255) {
-		map.set("section", Value::makeNumber(clip.section));
+		map.set("section", Value::make_integer(clip.section));
 	}
 	if (clip.launch_style != LaunchStyle::DEFAULT) {
 		map.set("launchStyle", text(to_string(clip.launch_style)));
@@ -131,7 +144,7 @@ Value encode(const DocClip& clip) {
 }
 
 std::expected<void, LoadError> decode(const Value& clipElement, DocClip& clip) {
-	if (!clipElement.isMap()) {
+	if (!clipElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto section = int_of(clipElement.find("section"))) {
@@ -174,27 +187,27 @@ std::expected<void, LoadError> decode(const Value& clipElement, DocClip& clip) {
 }
 
 Value encode(const DocNoteRow& row, bool in_kit) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	if (!in_kit) {
-		map.set("y", Value::makeNumber(row.y));
+		map.set("y", Value::make_integer(row.y));
 	}
 	if (row.muted) {
-		map.set("muted", Value::makeNumber(1));
+		map.set("muted", Value::make_integer(1));
 	}
 	if (in_kit) {
-		map.set("colourOffset", Value::makeNumber(row.colour_offset));
+		map.set("colourOffset", Value::make_integer(row.colour_offset));
 	}
 	if (row.loop_length_if_independent != 0) {
-		map.set("length", Value::makeNumber(row.loop_length_if_independent));
+		map.set("length", Value::make_integer(row.loop_length_if_independent));
 	}
 	if (row.sequence_direction != SequenceDirection::OBEY_PARENT) {
 		map.set("sequenceDirection", text(to_string(row.sequence_direction)));
 	}
 	if (row.bend_range) {
-		map.set("bendRange", Value::makeNumber(*row.bend_range));
+		map.set("bendRange", Value::make_integer(*row.bend_range));
 	}
 	if (in_kit && row.kit_row) {
-		map.set("drumId", Value::makeNumber(static_cast<int32_t>(std::to_underlying(*row.kit_row))));
+		map.set("drumId", Value::make_integer(static_cast<int32_t>(std::to_underlying(*row.kit_row))));
 	}
 	write_main_keys(row.extras, MainKeyHome::NoteRow, map, map);
 	return map;
@@ -202,7 +215,7 @@ Value encode(const DocNoteRow& row, bool in_kit) {
 
 std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, int32_t& min_y,
                                       const DecodeContext& context) {
-	if (!rowElement.isMap()) {
+	if (!rowElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (auto length = int_of(rowElement.find("length"))) {
@@ -234,31 +247,31 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 }
 
 Value encode(const DocAudioClip& clip) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("filePath", text(clip.file_path));
-	map.set("startSamplePos", Value::makeNumber(static_cast<int32_t>(clip.start_pos)));
-	map.set("endSamplePos", Value::makeNumber(static_cast<int32_t>(clip.end_pos)));
-	map.set("pitchSpeedIndependent", Value::makeNumber(clip.pitch_and_speed_independent ? 1 : 0));
+	map.set("startSamplePos", Value::make_integer(static_cast<int32_t>(clip.start_pos)));
+	map.set("endSamplePos", Value::make_integer(static_cast<int32_t>(clip.end_pos)));
+	map.set("pitchSpeedIndependent", Value::make_integer(clip.pitch_and_speed_independent ? 1 : 0));
 	if (clip.interpolation_mode == plugin::InterpolationMode::Linear) {
-		map.set("linearInterpolation", Value::makeNumber(1));
+		map.set("linearInterpolation", Value::make_integer(1));
 	}
 	if (clip.reversed) {
-		map.set("reversed", Value::makeNumber(1));
+		map.set("reversed", Value::make_integer(1));
 	}
-	map.set("attack", Value::makeNumber(clip.attack));
-	map.set("priority", Value::makeNumber(static_cast<int32_t>(clip.voice_priority)));
+	map.set("attack", Value::make_integer(clip.attack));
+	map.set("priority", Value::make_integer(static_cast<int32_t>(clip.voice_priority)));
 	if (clip.transpose != 0) {
-		map.set("transpose", Value::makeNumber(clip.transpose));
+		map.set("transpose", Value::make_integer(clip.transpose));
 	}
 	if (clip.cents != 0) {
-		map.set("cents", Value::makeNumber(clip.cents));
+		map.set("cents", Value::make_integer(clip.cents));
 	}
-	map.set("overdubsShouldCloneAudioTrack", Value::makeNumber(clip.overdubs_should_clone ? 1 : 0));
+	map.set("overdubsShouldCloneAudioTrack", Value::make_integer(clip.overdubs_should_clone ? 1 : 0));
 	return map;
 }
 
 std::expected<void, LoadError> decode(const Value& clipElement, DocAudioClip& clip) {
-	if (!clipElement.isMap()) {
+	if (!clipElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	if (const std::string* path = text_of(clipElement.find("filePath"))) {
@@ -310,16 +323,16 @@ DocOutput new_output(std::string_view element) {
 }
 
 Value encode_identity(const DocOutput& output, std::string_view element) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	if (output.arrangement->muted_in_arrangement) {
-		map.set("isMutedInArrangement", Value::makeNumber(1));
+		map.set("isMutedInArrangement", Value::make_integer(1));
 	}
 	if (output.arrangement->soloing_in_arrangement) {
-		map.set("isSoloingInArrangement", Value::makeNumber(1));
+		map.set("isSoloingInArrangement", Value::make_integer(1));
 	}
-	map.set("isArmedForRecording", Value::makeNumber(output.arrangement->armed_for_recording ? 1 : 0));
-	map.set("activeModFunction", Value::makeNumber(output.mod_knob_mode));
-	map.set("colour", Value::makeNumber(output.identity->colour));
+	map.set("isArmedForRecording", Value::make_integer(output.arrangement->armed_for_recording ? 1 : 0));
+	map.set("activeModFunction", Value::make_integer(output.mod_knob_mode));
+	map.set("colour", Value::make_integer(output.identity->colour));
 	if (element == "audioTrack") {
 		map.set("name", text(output.identity->name));
 		map.set("mode", text(kAudioModeWords[output.audio->audio_mode]));
@@ -332,7 +345,7 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 	if (!output.identity->dir_path.empty()) {
 		map.set("presetFolder", text(output.identity->dir_path));
 	}
-	map.set("defaultVelocity", Value::makeNumber(output.identity->default_velocity));
+	map.set("defaultVelocity", Value::make_integer(output.identity->default_velocity));
 	if (is_midi_element(element)) {
 		if (output.device->channel == kMidiChannelLowerZone || output.device->channel == kMidiChannelUpperZone) {
 			map.set("zone", text(output.device->channel == kMidiChannelLowerZone ? "lower" : "upper"));
@@ -341,48 +354,48 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 			map.set("internalDest", text("transpose"));
 		}
 		else {
-			map.set("channel", Value::makeNumber(output.device->channel));
+			map.set("channel", Value::make_integer(output.device->channel));
 		}
-		map.set("suffix", Value::makeNumber(output.device->channel_suffix));
-		auto polyToMono = Value::makeMap();
-		polyToMono.set("aftertouch", Value::makeNumber(output.device->collapse_aftertouch ? 1 : 0));
-		polyToMono.set("mpe", Value::makeNumber(output.device->collapse_mpe ? 1 : 0));
-		polyToMono.set("yCC", Value::makeNumber(output.device->output_mpe_y));
+		map.set("suffix", Value::make_integer(output.device->channel_suffix));
+		auto polyToMono = Value::make_map();
+		polyToMono.set("aftertouch", Value::make_integer(output.device->collapse_aftertouch ? 1 : 0));
+		polyToMono.set("mpe", Value::make_integer(output.device->collapse_mpe ? 1 : 0));
+		polyToMono.set("yCC", Value::make_integer(output.device->output_mpe_y));
 		map.set("polyToMonoConversion", std::move(polyToMono));
 		if (!output.mod_knob_ccs.empty()) {
 			map.set("modKnobs", encode_mod_knob_ccs(output.mod_knob_ccs));
 		}
-		auto definition = Value::makeMap();
+		auto definition = Value::make_map();
 		definition.set("name", text(output.device->device_definition_file_name));
-		auto device = Value::makeMap();
+		auto device = Value::make_map();
 		device.set("definitionFile", std::move(definition));
-		auto labels = Value::makeMap();
+		auto labels = Value::make_map();
 		for (const auto& [cc, label] : output.device->cc_labels) {
 			labels.set(std::to_string(cc), text(label));
 		}
 		device.set("ccLabels", std::move(labels));
-		auto hide = Value::makeMap();
-		hide.set("value", Value::makeNumber(output.device->hide_unlabeled_cc ? 1 : 0));
+		auto hide = Value::make_map();
+		hide.set("value", Value::make_integer(output.device->hide_unlabeled_cc ? 1 : 0));
 		device.set("hideUnlabeledCC", std::move(hide));
 		map.set("midiDevice", std::move(device));
 	}
 	else if (element == "cvChannel") {
-		map.set("channel", Value::makeNumber(output.device->channel));
-		map.set("cv2Source", Value::makeNumber(static_cast<int32_t>(output.device->cv2_source)));
+		map.set("channel", Value::make_integer(output.device->channel));
+		map.set("cv2Source", Value::make_integer(static_cast<int32_t>(output.device->cv2_source)));
 	}
 	// A clipless melodic track's ranges, only where one was set: a file with none is as before
 	if (element != "kit" && output.bend_range) {
-		map.set("bendRange", Value::makeNumber(*output.bend_range));
+		map.set("bendRange", Value::make_integer(*output.bend_range));
 	}
 	if (element != "kit" && output.bend_range_mpe) {
-		map.set("bendRangeMPE", Value::makeNumber(*output.bend_range_mpe));
+		map.set("bendRangeMPE", Value::make_integer(*output.bend_range_mpe));
 	}
 	return map;
 }
 
 std::expected<void, LoadError> decode_identity(const Value& outputElement, std::string_view element,
                                                DocOutput& output) {
-	if (!outputElement.isMap()) {
+	if (!outputElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	const Value& o = outputElement;
@@ -462,10 +475,10 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 		}
 		if (const Value* modKnobs = o.find("modKnobs")) {
 			for (const Value* knob : serialization::elements_named(*modKnobs, "modKnob")) {
-				output.mod_knob_ccs.push_back(mod_knob_cc_of(knob->isMap() ? knob->find("cc") : nullptr));
+				output.mod_knob_ccs.push_back(mod_knob_cc_of(knob->is_map() ? knob->find("cc") : nullptr));
 			}
 		}
-		if (const Value* polyToMono = o.find("polyToMonoConversion"); polyToMono != nullptr && polyToMono->isMap()) {
+		if (const Value* polyToMono = o.find("polyToMonoConversion"); polyToMono != nullptr && polyToMono->is_map()) {
 			if (auto v = int_of(polyToMono->find("aftertouch"))) {
 				output.device.write().collapse_aftertouch = *v != 0;
 			}
@@ -476,14 +489,14 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 				output.device.write().output_mpe_y = static_cast<uint8_t>(*v);
 			}
 		}
-		if (const Value* device = o.find("midiDevice"); device != nullptr && device->isMap()) {
+		if (const Value* device = o.find("midiDevice"); device != nullptr && device->is_map()) {
 			if (const Value* definition = device->find("definitionFile");
-			    definition != nullptr && definition->isMap()) {
+			    definition != nullptr && definition->is_map()) {
 				if (const std::string* name = text_of(definition->find("name"))) {
 					output.device.write().device_definition_file_name = *name;
 				}
 			}
-			if (const Value* labels = device->find("ccLabels"); labels != nullptr && labels->isMap()) {
+			if (const Value* labels = device->find("ccLabels"); labels != nullptr && labels->is_map()) {
 				for (const auto& [cc, label] : labels->entries()) {
 					const std::optional<int64_t> number = plugin::whole_number(cc);
 					const std::string* name = text_of(&label);
@@ -493,7 +506,7 @@ std::expected<void, LoadError> decode_identity(const Value& outputElement, std::
 				}
 			}
 			if (const Value* hide = device->find("hideUnlabeledCC"); hide != nullptr) {
-				if (auto v = int_of(hide->isMap() ? hide->find("value") : hide)) {
+				if (auto v = int_of(hide->is_map() ? hide->find("value") : hide)) {
 					output.device.write().hide_unlabeled_cc = *v != 0;
 				}
 			}
@@ -523,22 +536,22 @@ std::string_view drum_element(DrumType type) {
 }
 
 Value encode_identity(const DocDrum& drum) {
-	auto map = Value::makeMap();
+	auto map = Value::make_map();
 	map.set("name", text(drum.name));
 	if (drum.drum_type == DrumType::SOUND && !drum.path.empty()) {
 		map.set("path", text(drum.path));
 	}
 	if (drum.drum_type != DrumType::SOUND) {
-		map.set("channel", Value::makeNumber(drum.channel));
+		map.set("channel", Value::make_integer(drum.channel));
 	}
 	if (drum.drum_type == DrumType::MIDI) {
-		map.set("note", Value::makeNumber(drum.note));
+		map.set("note", Value::make_integer(drum.note));
 	}
 	return map;
 }
 
 std::expected<void, LoadError> decode_identity(const Value& drumElement, std::string_view element, DocDrum& drum) {
-	if (!drumElement.isMap()) {
+	if (!drumElement.is_map()) {
 		return std::unexpected(LoadError::NOT_A_MAP);
 	}
 	drum.drum_type = element == "midiOutput"   ? DrumType::MIDI

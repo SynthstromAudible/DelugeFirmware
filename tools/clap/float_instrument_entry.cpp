@@ -41,7 +41,7 @@ namespace {
 template <class H>
 using WarpInstrument =
     deluge::instruments::fp::FloatInstrument<H, deluge::instruments::fp::WarpRow, deluge::instruments::fp::WfmRow,
-                                             deluge::instruments::fp::ResonatorRow>;
+	                                         deluge::instruments::fp::ResonatorRow>;
 
 constexpr const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER,
                                      CLAP_PLUGIN_FEATURE_STEREO, nullptr};
@@ -83,9 +83,9 @@ deluge::plugin::resources::SharedOnce<Tables>& tables() {
 const clap_plugin_factory_t kFactory{
     .get_plugin_count = [](const clap_plugin_factory_t* /*factory*/) { return 1U; },
     .get_plugin_descriptor = [](const clap_plugin_factory_t* /*factory*/,
-                                uint32_t index) { return index == 0 ? &kDescriptor : nullptr; },
+	                            uint32_t index) { return index == 0 ? &kDescriptor : nullptr; },
     .create_plugin = [](const clap_plugin_factory_t* /*factory*/, const clap_host_t* host,
-                        const char* id) -> const clap_plugin_t* {
+	                    const char* id) -> const clap_plugin_t* {
 	    if (std::strcmp(id, kDescriptor.id) != 0) {
 		    return nullptr;
 	    }

@@ -2,21 +2,24 @@
 // that it is NOT assert(), i.e. that it survives the define every shipped build sets. If someone
 // re-spells the macro in terms of assert(), the trap example below stops trapping and this spec
 // fails -- which is exactly the regression worth catching.
+#include "ui/gfx/oled/geometry.h"
+#include <signal.h>
+#include <stdlib.h>
 #ifndef NDEBUG
 #define NDEBUG 1
 #endif
 
-#include "cppspec.hpp"
-#include "support/spec_main.h"
 #include "ui/gfx/contract.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/gfx/grid/tween.h"
 #include "ui/gfx/oled/canvas.h"
 #include <cassert>
 #include <cstdint>
-#include <cstdlib>
 #include <span>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 #if defined(__unix__) || defined(__APPLE__)
 #define DELUGE_SPEC_CAN_FORK 1

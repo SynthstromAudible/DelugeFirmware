@@ -18,11 +18,14 @@
 #include "io/midi/learned_midi.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
+#include "midi/protocol/expression_config.h"
 #include "storage/storage_manager.h"
 #include "storage/value.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
-import std;
+import std.compat;
 #include <string.h>
 
 LearnedMIDI::LearnedMIDI() {

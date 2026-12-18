@@ -1,9 +1,11 @@
-#include "cppspec.hpp"
-#include "gui/colour/rgb.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/gfx/grid/rgb.h"
 
-#include "support/spec_main.h"
+#include <cstdint>
 #include <sstream>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 namespace {
 // hue wraps mod 192 inside fromHue/fromHuePastel, so 0..191 covers every distinct output.

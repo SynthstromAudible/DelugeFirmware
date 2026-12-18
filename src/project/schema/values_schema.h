@@ -6,11 +6,15 @@
 #include "project/clip_values.h"
 #include "project/instrument_slot.h"
 #include "project/schema/arp_schema.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
 #include "serialization/schema/lookup.h"
 
 import std.compat;
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace values_detail {
 
 /// A MIDI program, bank or sub-bank: 0..127, or kNoMidiProgram for none.
@@ -42,11 +46,11 @@ static_assert(sch::keys_unique(kSoundRoutingFields));
 } // namespace values_detail
 
 inline constexpr sch::RecordDesc kClipValuesDesc =
-    sch::open_record<&ClipValues::extras>("clipValues", values_detail::kClipValuesFields);
+    sch::open_record<&ClipValues::extras, values_detail::kClipValuesFields>("clipValues");
 inline constexpr sch::Schema<ClipValues> kClipValuesSchema{&kClipValuesDesc};
 
 inline constexpr sch::RecordDesc kSoundRoutingDesc =
-    sch::open_record<&SoundRouting::extras>("soundRouting", values_detail::kSoundRoutingFields);
+    sch::open_record<&SoundRouting::extras, values_detail::kSoundRoutingFields>("soundRouting");
 inline constexpr sch::Schema<SoundRouting> kSoundRoutingSchema{&kSoundRoutingDesc};
 
 } // namespace deluge::project::schema

@@ -56,7 +56,9 @@ WarningsAsErrors: false # should be true once we get there
 HeaderFileExtensions: ["h", "hh", "hpp", "hxx"]
 ImplementationFileExtensions: ["c", "cc", "cpp", "cxx"]
 HeaderFilterRegex: "^((?!/(lib|libdeluge)/).)*$" # don't touch external trees (path-segment anchored, so e.g. chord_library.h is still linted)
-ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W"]
+# -Wdocumentation holds Doxygen comments to the declaration they document: an @param naming no parameter, an @return
+# on a void function, a command Doxygen does not know.
+ExtraArgs: ["-Wno-unknown-argument", "-Wno-unknown-warning-option", "-W", "-Wdocumentation", "-Wdocumentation-unknown-command"]
 FormatStyle: file
 CheckOptions:
   - key: cppcoreguidelines-explicit-virtual-functions.IgnoreDestructors

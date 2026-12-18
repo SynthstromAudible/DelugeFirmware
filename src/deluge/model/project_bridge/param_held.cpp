@@ -16,6 +16,8 @@
  */
 
 #include "model/project_bridge/param_held.h"
+#include "base/function_ref.h"
+#include "definitions_cxx.hpp"
 #include "model/project_bridge/controls_bridge.h"
 
 #include "model/clip/clip.h"
@@ -25,15 +27,15 @@
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
-#include "processing/audio_output.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_output.h"
+#include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "util/exceptions.h"
 
-import std;
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -58,7 +60,7 @@ std::optional<project::OwnerId> ParamHolder::adopted() const {
 	if (const auto* output = std::get_if<::Output*>(&owner_)) {
 		return (*output)->doc() != nullptr && (*output)->id()
 		           ? std::optional{project::OwnerId::instrument(*(*output)->id())}
-		           : std::nullopt;
+				   : std::nullopt;
 	}
 	const ::Drum* drum = std::get<::Drum*>(owner_);
 	return drum->doc() != nullptr && drum->id() ? std::optional{project::OwnerId::drum(*drum->id())} : std::nullopt;

@@ -22,9 +22,10 @@
 #include "model/song/song.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "project/owner_key.h"
 #include "project/param_address.h"
 
-import std;
+import std.compat;
 
 namespace deluge::modulation {
 

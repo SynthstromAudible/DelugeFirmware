@@ -1,10 +1,10 @@
 #include "support/scale_presets.h"
 
-#include <cppspec.hpp>
-
 #include <cstdint>
 
 import deluge.music;
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 using namespace deluge::music::western;

@@ -16,40 +16,47 @@
  */
 
 #include "modulation/patch/patch_cable_set.h"
+#include "base/function_ref.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "io/debug/log.h"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
 #include "model/edits/edit_cable.h"
 #include "model/edits/param_address_for.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
+#include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/automation/working_copies.h"
+#include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_publication.h"
-#include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
-#include "playback/mode/playback_mode.h"
-#include "plugin/types/param_mapping.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
-#include "processing/players/reaction_counts.h"
-#include "processing/players/unplayed_reactions.h"
 #include "processing/sound/sound.h"
 #include "project/baselines.h"
 #include "project/edit_guard.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
-#include "synth/matrix/compiler.h"
+#include "synth/modulation/cable.h"
+#include "synth/modulation/patch_routing.h"
 #include "util/exceptions.h"
+#include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
-import std;
+import std.compat;
 #include <libdeluge/system.h>
 #include <string.h>
 
@@ -228,7 +235,7 @@ std::bitset<kNumParamsForPatching> PatchCableSet::followBaselines() {
 PatchCableSet* PatchCableSet::of(ParamCollection* collection) {
 	return collection != nullptr && collection->getParamKind() == deluge::modulation::params::Kind::PatchCable
 	           ? static_cast<PatchCableSet*>(collection)
-	           : nullptr;
+			   : nullptr;
 }
 
 std::bitset<kNumParamsForPatching> PatchCableSet::paramsOutOfStep() const {
@@ -404,7 +411,7 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 	// A cable the list now holds takes its derived lane with it
 	table.push_back(
 	    {.depth = id,
-	     .amount = derived != derivedDepths_.end() ? std::move(derived->amount) : deluge::project::DocAutoParam{}});
+		 .amount = derived != derivedDepths_.end() ? std::move(derived->amount) : deluge::project::DocAutoParam{}});
 	if (derived != derivedDepths_.end()) {
 		derivedDepths_.erase(derived);
 	}
@@ -434,29 +441,35 @@ deluge::project::DocAutoParam* PatchCableSet::docForParam(int32_t c) {
 	return &laneFor(patchCables[c].from, patchCables[c].destination);
 }
 
-void PatchCableSet::relocateDepthsInto(std::vector<deluge::project::DocCableDepth>& slot) {
-	std::vector<deluge::project::DocCableDepth>& current = depths();
-	if (&current == &slot) {
+void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& store) {
+	std::vector<deluge::project::DocCableDepth>* const slot = store.cableDepths();
+	if (slot == nullptr) {
 		return;
 	}
+	std::vector<deluge::project::DocCableDepth>& current = depths();
 	EditGuard guard{ModelEdit::PARAM_STORE};
-	slot = std::move(current);
-	current.clear();
-	externalDepths_ = &slot;
+	if (&current != slot) {
+		*slot = std::move(current);
+		current.clear();
+	}
+	treeDepths_.emplace(store);
 }
 
-void PatchCableSet::bindCables(std::vector<deluge::project::DocCable>& model) {
-	if (modelCables_ == &model) {
+void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
+	std::vector<deluge::project::DocCable>* const model = store.cables();
+	if (model == nullptr) {
 		return;
 	}
 	// The set's list is the truth, as its depth lanes are (relocateDepthsInto): the slot takes it, replacing what it
 	// held, and the set's cables stay where the compile put them, so the routing still indexes them.
-	EditGuard guard{ModelEdit::PARAM_STORE};
 	std::vector<deluge::project::DocCable>& current = cables();
-	model.reserve(kMaxNumPatchCables);
-	model = std::move(current);
-	current.clear();
-	modelCables_ = &model;
+	EditGuard guard{ModelEdit::PARAM_STORE};
+	if (&current != model) {
+		model->reserve(kMaxNumPatchCables);
+		*model = std::move(current);
+		current.clear();
+	}
+	treeCables_.emplace(store);
 }
 
 bool PatchCableSet::rebuildFromList() {
@@ -544,23 +557,27 @@ bool PatchCableSet::takeListAdditions() {
 	return true;
 }
 
-void PatchCableSet::bindDepthsExternal(std::vector<deluge::project::DocCableDepth>& slot) {
+void PatchCableSet::bindDepthsExternal(const deluge::bridge::ParamStoreHandle& store) {
 	EditGuard guard{ModelEdit::PARAM_STORE};
 	ownDepths_.clear();
-	externalDepths_ = &slot;
+	treeDepths_.emplace(store);
 }
 
 void PatchCableSet::ownExternalStores() {
-	if (externalDepths_ != nullptr) {
-		std::vector<deluge::project::DocCableDepth> own = *externalDepths_;
+	if (treeDepths_) {
+		const std::vector<deluge::project::DocCableDepth>* const external = treeDepthList();
+		std::vector<deluge::project::DocCableDepth> own =
+		    external != nullptr ? *external : std::vector<deluge::project::DocCableDepth>{};
 		EditGuard guard{ModelEdit::PARAM_STORE};
 		ownDepths_ = std::move(own);
-		externalDepths_ = nullptr;
+		treeDepths_.reset();
 	}
-	if (modelCables_ != nullptr) {
-		std::vector<deluge::project::DocCable> own = *modelCables_;
+	if (treeCables_) {
+		const std::vector<deluge::project::DocCable>* const external = treeCableList();
+		std::vector<deluge::project::DocCable> own =
+		    external != nullptr ? *external : std::vector<deluge::project::DocCable>{};
 		ownCables_ = std::move(own);
-		modelCables_ = nullptr;
+		treeCables_.reset();
 	}
 }
 

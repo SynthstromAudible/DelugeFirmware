@@ -18,6 +18,10 @@
 #include "project/param_edit.h"
 #include "project/edit_guard.h"
 #include "project/lane_records.h"
+#include "project/lane_view.h"
+#include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 import std.compat;
 
 namespace deluge::project {
@@ -184,7 +188,7 @@ void shift_horizontally(DocAutoParam& p, int32_t amount, int32_t effectiveLength
 		}
 		const int32_t first_wrapping =
 		    static_cast<int32_t>(std::ranges::lower_bound(nodes.nodes().begin(), nodes.nodes().begin() + within_end,
-		                                                  effectiveLength - amount, {}, &RelativeParamNode::pos)
+			                                              effectiveLength - amount, {}, &RelativeParamNode::pos)
 		                         - nodes.nodes().begin());
 		nodes.move(0, first_wrapping, amount);
 		nodes.move(first_wrapping, within_end, amount - effectiveLength);
@@ -531,7 +535,7 @@ int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int
 	}
 	const std::optional<RegionEdges> edges =
 	    region_edges(startPos, length, interpolateLeftNode, interpolateRightNode, effectiveLength, reversed,
-	                 recordingLinearly, posAtWhichClipWillCut);
+		             recordingLinearly, posAtWhichClipWillCut);
 	if (!edges) {
 		return -1;
 	}
@@ -544,7 +548,7 @@ int32_t homogenizeRegion(LaneFrame frame, DocAutoParam& p, int32_t startPos, int
 	const bool late_node_holds = at.present[late] && (!reversed || nodes[at.indexes[late]].interpolated());
 	const int64_t late_offset =
 	    late_node_holds ? nodes[at.indexes[late]].offset()
-	                    : offsetAt(frame, p, static_cast<uint32_t>(edges->positions[late]), effectiveLength, reversed);
+		                : offsetAt(frame, p, static_cast<uint32_t>(edges->positions[late]), effectiveLength, reversed);
 	return reversed ? place_region(nodes, *edges, at, late_offset, start_offset)
 	                : place_region(nodes, *edges, at, start_offset, late_offset);
 }
@@ -1191,7 +1195,7 @@ std::optional<RegionWriteResult> hold_value_for_region(LaneFrame frame, DocAutoP
 	const int64_t held = wide_value_at_pos(LaneView::of(lane, frame.baseline, frame.range), pos, effective_length);
 	const std::optional<RegionWriteResult> result =
 	    setValueForRegion(frame, lane, pos, length, clamp_to(frame.range, held), effective_length, ramp_in, ramp_out,
-	                      recording_linearly, clock_active, live_pos, reversed);
+		                  recording_linearly, clock_active, live_pos, reversed);
 	if (!result || lane.nodes().empty()) {
 		return result; // nothing touched, or a whole-loop hold, which leaves the value as the clip value
 	}

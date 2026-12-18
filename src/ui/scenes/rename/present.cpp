@@ -4,6 +4,9 @@
 
 #include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/shell/profile.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/oled/rename.h"
 #include "ui/widgets/grid/keyboard.h"
 
 namespace deluge::ui::scenes::rename {

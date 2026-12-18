@@ -12,7 +12,7 @@ NM_CANDIDATES = (
     "llvm-nm",
     str(
         Path(os.environ.get("DBT_TOOLCHAIN_PATH") or REPO)
-        / "toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-nm"
+        / "toolchain/current/atfe/bin/llvm-nm"
     ),
 )
 

@@ -4,14 +4,19 @@
 /// @brief The presets `tests/fixtures/card-preset-load.card`'s specs browse, written through the document saver so
 ///        each is in the format the loader reads.
 
+#include "definitions_cxx.hpp"
+#include "model/song/song.h"
+#include "storage/save_dispatch.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/save/document_saver.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/save/document_jobs.h"
+#include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <string>
 
 namespace deluge::ui::scenes::spec {

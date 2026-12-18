@@ -22,6 +22,8 @@
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/types/limits.h"
+#include "synth/voice/unison_part.h"
+#include "synth/voice/voice_inputs.h"
 import std.compat;
 
 namespace deluge::synth {

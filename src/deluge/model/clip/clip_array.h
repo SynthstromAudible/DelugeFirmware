@@ -20,8 +20,8 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "util/containers.h"
-#include "util/structural_edit_probe.h"
-import std;
+#include "util/exceptions.h"
+import std.compat;
 
 class Clip;
 

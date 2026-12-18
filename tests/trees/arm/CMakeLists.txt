@@ -13,6 +13,8 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 if(NOT CMAKE_TOOLCHAIN_FILE)
   set(CMAKE_TOOLCHAIN_FILE ${CMAKE_CURRENT_LIST_DIR}/../../../cmake/arm-linux-clang.cmake)
 endif()
+# import std: CMake builds std and std.compat from the manifest cmake/deluge_std_module.cmake writes here.
+set(CMAKE_CXX_STDLIB_MODULES_JSON "${CMAKE_BINARY_DIR}/std_module/modules.json")
 project(DelugeTestsArm)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/ccache.cmake)
 # The DSP library's DX7 kernel (fixed/dx7/neon_fm_kernel.s) and the dsp specs' test-local copy of it are assembled here.

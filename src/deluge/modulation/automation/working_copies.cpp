@@ -16,7 +16,11 @@
  */
 
 #include "modulation/automation/working_copies.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
 #include "project/lane_write_scope.h"
 
 #include "model/channel/working_copy_table.h"
@@ -49,7 +53,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::modulation {
 

@@ -11,6 +11,8 @@
 /// | SELECT with one row auditioned              | the note-row editor on it                                          |
 /// | anything else                               | the clip screens' own arms (`ClipControls`)                        |
 
+#include "project/clip_address.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -19,6 +21,8 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 
 import std.compat;
 

@@ -43,18 +43,68 @@
 /// @note The spec may include `gui/` and `hid/` (for the model's legacy globals and the pad driver); the
 ///       library may not. Same rule `marker_scene_spec.cpp` and `slicer_scene_spec.cpp` run under.
 
-#include "support/audio_clip_rig.h"
-#include "ui/scenes/arranger/arranger_scene.h"
+#include "base/notify/dirty_set.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "fakes.h"
+#include "gui/l10n/strings.h"
+#include "gui/ui/menu_view_of.h"
+#include "gui/ui/shell_host/host_ports.h"
+#include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
+#include "hid/led/pad_leds.h"
+#include "libdeluge/control_surface.h"
+#include "model/action/action_logger.h"
+#include "model/edits/audio_input_for.h"
+#include "model/sample/sample.h"
+#include "model/sample/sample_recorder.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "playback/playback_handler.h"
+#include "processing/audio_output.h"
+#include "project/setting_group.h"
+#include "storage/flash_storage.h"
+#include "support/audio_clip_answers.h"
+#include "support/card_access.h"
+#include "support/menu_context.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/arranger/arranger_state.h"
+#include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/profile.h"
+#include "ui/scenes/registry.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "model/consequence/consequence_audio_clip_set_sample.h"
 #include "model/model_stack.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/scroll_transition.h"
+#include "ui/widgets/grid/zoom_transition.h"
 #include "util/menu_entry.h"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "support/audio_clip_rig.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {
@@ -1226,7 +1276,6 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		// `oldEndTick - newStartTicks` = `768 - 192` (`AudioClipView::changeUnderlyingSampleStart` in
 		// `origin/main:src/deluge/gui/views/audio_clip_view.cpp`).
 		expect(port.loop_length).to_equal(576);
-
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::TrimFromStartOfAudioClip, saved);
 	});

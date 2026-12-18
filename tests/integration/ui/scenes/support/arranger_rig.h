@@ -9,9 +9,21 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs. The frozen oracle carries all of it.
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/views/instrument_clip_root.h"
+#include "gui/views/performance_root.h"
+#include "hid/button.h"
+#include "hid/display/display.h"
+#include "model/clip/clip_writes.h"
+#include "model/edits/reversible_edit.h"
+#include "model/project_bridge/topology_bridge.h"
+#include "playback/mode/playback_mode.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -20,19 +32,18 @@
 #include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/registry.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/context_menu/audio_input_selector.h"
-#include "gui/ui/load/instrument_load.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/session_model.h"
-#include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
+#include "gui/ui/shell_host/root_views.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -52,6 +63,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
 #include "modulation/automation/record_events.h"
@@ -62,6 +74,7 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "storage/load/instrument_load.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -69,17 +82,24 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "model/edits/reversible_edit.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -311,8 +331,8 @@ inline deluge::project::InstanceId arrange(Song& song, Output& output, Clip* cli
 	deluge::edits::AddInstance add{
 	    track,
 	    {.clip = clip != nullptr ? std::optional{deluge::project::ClipId{clip->id()}} : std::nullopt,
-	     .pos = pos,
-	     .length = length}};
+		 .pos = pos,
+		 .length = length}};
 	const Error error = deluge::edits::apply(ctx, add, nullptr);
 	if (error != Error::NONE || !add.added()) {
 		fixture_failure(std::format("the instance at {} on track {} was refused", pos, std::to_underlying(track)));

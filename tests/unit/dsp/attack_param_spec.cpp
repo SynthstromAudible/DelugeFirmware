@@ -2,11 +2,11 @@
 #include "raw_curves.h"
 #include "raw_matrix.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <limits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace params = deluge::modulation::params;
 

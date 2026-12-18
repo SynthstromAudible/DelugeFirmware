@@ -18,10 +18,12 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 #include "dsp/fixed/timestretch/cache_tail.h"
 #include "model/sample/sample_read_lease.h"
-import std;
+import std.compat;
 
 enum class LateStartAttemptStatus {
 	SUCCESS = 0,

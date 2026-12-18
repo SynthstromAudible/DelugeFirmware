@@ -1,12 +1,14 @@
 #include "ui/widgets/oled/rainfall.h"
 
-#include "cppspec.hpp"
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <set>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using deluge::ui::widgets::oled::Rainfall;
 

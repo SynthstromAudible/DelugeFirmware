@@ -1,6 +1,14 @@
 #include "ui/scenes/bind/model_reader.h"
+#include "plugin/types/setting.h"
+#include "project/doc_drum.h"
+#include "project/drum_type.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "project/song.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/ports.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

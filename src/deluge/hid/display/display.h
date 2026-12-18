@@ -1,11 +1,9 @@
 #pragma once
-#include "definitions_cxx.hpp"
-#include "util/string.h"
-import std;
+#include "base/error.h"
+#include "base/string_format.h"
+import std.compat;
 
-extern "C" {
-#include "util/cfunctions.h"
-}
+extern "C" {}
 
 enum class PopupType {
 	NONE,

@@ -1,8 +1,10 @@
 #include "gui/colour/pad_colour.h"
 
-#include "gui/colour/colour.h"
+#include "storage/flash_storage.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 
-import std;
+import std.compat;
 
 namespace deluge::gui {
 

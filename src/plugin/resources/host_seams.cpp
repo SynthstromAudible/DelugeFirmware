@@ -16,6 +16,7 @@
  */
 #include "plugin/resources/host_seams.h"
 
+#include "plugin/resources/seams.h"
 #include "plugin/resources/wav_reader.h"
 
 import std.compat;

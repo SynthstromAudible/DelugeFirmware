@@ -18,18 +18,23 @@
 #pragma once
 
 #include "project/arrangement.h"
-#include "project/arrangement_codec.h"
+#include "project/backed_params.h"
+#include "project/baselines.h"
+#include "project/clip_params.h"
 #include "project/codec.h"
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
+#include "project/fx_chain.h"
 #include "project/groove.h"
 #include "project/mapping_table.h"
+#include "project/param_automation.h"
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
+#include "project/topology/ids.h"
 #include "project/transport.h"
 #include "serialization/schema/extras.h"
 #include "serialization/value.h"
@@ -45,6 +50,7 @@ struct SongDocument {
 	/// A clip's place in the song: its id, and what its element is.
 	struct ClipEntry {
 		uint32_t id{0};
+		uint32_t track{0};            ///< the id of the output the clip plays on; 0 when the song holds none it names
 		bool audio{false};            ///< an `audioClip` (else an `instrumentClip`)
 		bool in_kit{false};           ///< its note rows belong to a kit's drums
 		bool arrangement_only{false}; ///< in the arrangement's clips rather than the session's
@@ -83,10 +89,24 @@ struct SongDocument {
 	MappingTable mappings;
 	/// The song master's effects.
 	FxChain master_effects;
+	/// The song's own params: the host chain's, its automation over the song's baselines. Named and typed as the live
+	/// song's (project::Song), so a document becomes a live song without regrouping.
+	DocParamManager master_params;
+	/// Each audio, MIDI or CV clip's own params, by clip id.
+	ClipParams clip_params;
+	/// Each instrument's and drum's sets: its clipless set, and each clip's set of it, by (owner, clip).
+	BackedParams backed_params;
+	/// Each owner's baselines: the values its sets' lanes are offsets from.
+	Baselines baselines;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 	/// The entry of the clip with @p id, or nullptr.
 	[[nodiscard]] const ClipEntry* clip_entry(uint32_t id) const;
+	/// @brief The track a clip belongs to.
+	/// @param clip A clip's id.
+	/// @return The id of the output the clip plays on, or nullopt for a clip the document does not hold or one on no
+	///         output the song holds.
+	[[nodiscard]] std::optional<TrackId> track_of(ClipId clip) const;
 
 	bool operator==(const SongDocument&) const = default;
 };

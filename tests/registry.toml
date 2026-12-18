@@ -1848,7 +1848,7 @@ status = "gate"
 gates = "deluge_storage_sample_convert's sample format conversions agree with the app C++ its build.rs compiles"
 areas = ["storage"]
 run = ["cargo", "test", "-p", "deluge_storage_sample_convert"]
-requires = ["cargo", "clang", "arm-none-eabi-gcc"]
+requires = ["cargo", "clang", "dbt-toolchain"]
 tier = "pr"
 job = "storage"
 runtime_s = 60
@@ -2606,9 +2606,9 @@ run = ["python3", "-m", "unittest", "test_check_scale_ids"]
 name = "gates-selftest"
 template = "unittest"
 path = "scripts"
-gates = "the shape gate holds each file to its baseline per check, and the move gate refuses a copy out of src/deluge"
+gates = "the shape gate holds each file to its baseline, the move gate refuses a copy out of src/deluge, the include gate combines the build configs' verdicts"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case", "test_rename_enumerators", "test_check_model_words"]
+run = ["python3", "-m", "unittest", "test_tidy_scope", "test_check_shape", "test_check_moves", "test_enumerator_case", "test_rename_enumerators", "test_check_model_words", "test_check_includes"]
 
 [[harness]]
 name = "shape"
@@ -2644,7 +2644,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2930,6 +2930,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
          "tests/unit/control/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
+         "tests/fixtures/layered_saves/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
@@ -2941,8 +2942,8 @@ paths = ["src/dsp/**", "tests/unit/dsp/**"]
 paths = ["src/effects/**", "src/host/**", "tests/unit/effects/**", "tests/unit/host/**"]
 # The paths a song or preset load takes through the UI: the load and save browsers and the shell's input path.
 [area.ui-browser]
-paths = ["src/deluge/gui/ui/browser/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/gui/ui/load/**",
-         "src/deluge/gui/ui/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
+paths = ["src/deluge/storage/browse/**", "src/deluge/gui/ui/browser_host.*", "src/deluge/storage/load/**",
+         "src/deluge/storage/save/**", "src/ui/scenes/browser/**", "src/ui/shell/**"]
 [area.ui]
 paths = ["src/ui/**", "src/deluge/gui/**", "src/deluge/hid/**", "tests/unit/ui/**", "tests/integration/ui/**",
          "tests/ui-scripts/**", "tests/golden/ui/**", "tests/golden/gfx/**", "tests/fixtures/scenes_spec/**",
@@ -2967,7 +2968,7 @@ paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py"
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
          ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore", ".clang-tidy",
-         ".clangd", ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
+         ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
 
 # A change here can reach any gate: the build system and the runner itself.
 [every-gate]
@@ -2976,4 +2977,4 @@ paths = ["CMakeLists.txt", "**/CMakeLists.txt", "Cargo.toml", "Cargo.lock", "**/
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
          "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
-         "tests/support/cmake/**"]
+         "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]

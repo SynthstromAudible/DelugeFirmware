@@ -1,8 +1,9 @@
 /// @file
 /// @brief The host's `ClipRowFacts`: what an instrument clip's rows show on the main pads, read from the song.
 
-#include "gui/ui/shell_host/shell_host.h"
-
+#include "gui/ui/shell_host/clip_rows.h"
+#include "base/fixed_vector.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/core/divide.h"
 #include "gui/colour/pad_colour.h"
@@ -19,11 +20,20 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/iterance.h"
+#include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "util/misc.h"
 
 import std.compat;
-
 import deluge.music;
 
 namespace deluge::gui::shell_host {

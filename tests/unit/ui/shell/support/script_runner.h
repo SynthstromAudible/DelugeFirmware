@@ -3,12 +3,24 @@
 #include "base/notify/notice_queue.h"
 #include "harness/snapshot.h"
 #include "harness/ui_script.h"
+#include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/notices.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "cppspec.hpp"
 #include "support/golden_update.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/metrics.h"
+#include "ui/widgets/grid/frame.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -18,12 +30,16 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
+
+#include "cppspec.hpp"
 
 #ifndef UI_SCRIPTS_DIR
 #error "UI_SCRIPTS_DIR must be defined by CMake"
@@ -374,7 +390,7 @@ inline std::string state_text(const Shell& shell, FakeSurfaceSet& fake, bool& ov
 			deluge::harness::add_led_line(lines, led_name(id), true,
 			                              state.rate == deluge::ui::widgets::core::BlinkRate::Fast
 			                                  ? deluge::ui::widgets::core::kFastFlashTime
-			                                  : deluge::ui::widgets::core::kFlashTime);
+											  : deluge::ui::widgets::core::kFlashTime);
 			break;
 		}
 	}

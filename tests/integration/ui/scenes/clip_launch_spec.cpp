@@ -3,31 +3,45 @@
 ///        stands for leaves, on the eight-clip song, stopped and playing. Its track members against the arranger's
 ///        frozen frames: the status pads' mutes and solos made through the port leave the frames legacy's presses left.
 
+#include "board_layout.hpp"
+#include "hid/button.h"
+#include "project/clip_address.h"
 #include "support/arranger_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
+#include "support/popup_capture.h"
 #include "support/session_rig.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "support/session_song.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "board_layout.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include <cstdint>
+#include <string_view>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;
@@ -68,25 +82,25 @@ std::vector<Pair> pairs() {
 	return {
 	    {"tap", {p(16, 7, true), p(16, 7, false)}, [](auto& a) { a.toggle(clip_at(7), false); }},
 	    {"shift_tap",
-	     {Step::press(ButtonId::Shift, true), p(16, 5, true), p(16, 5, false), Step::press(ButtonId::Shift, false)},
-	     [](auto& a) { a.toggle(clip_at(5), true); }},
+		 {Step::press(ButtonId::Shift, true), p(16, 5, true), p(16, 5, false), Step::press(ButtonId::Shift, false)},
+		 [](auto& a) { a.toggle(clip_at(5), true); }},
 	    {"solo",
-	     {Step::press(ButtonId::XEnc, true), p(16, 4, true), p(16, 4, false), Step::press(ButtonId::XEnc, false)},
-	     [](auto& a) { a.solo(clip_at(4), false); }},
+		 {Step::press(ButtonId::XEnc, true), p(16, 4, true), p(16, 4, false), Step::press(ButtonId::XEnc, false)},
+		 [](auto& a) { a.solo(clip_at(4), false); }},
 	    {"section", {p(17, 6, true), p(17, 6, false)}, [](auto& a) { a.arm_section(2); }},
 	    {"section_cycle",
-	     {Step::press(ButtonId::Shift, true), p(17, 0, true), p(17, 0, false), Step::press(ButtonId::Shift, false)},
-	     [](auto& a) { a.cycle_clip_section(clip_at(0)); }},
+		 {Step::press(ButtonId::Shift, true), p(17, 0, true), p(17, 0, false), Step::press(ButtonId::Shift, false)},
+		 [](auto& a) { a.cycle_clip_section(clip_at(0)); }},
 	    // With nothing queued, the next-section command arms a section only once the song has ticked; the rig's
 	    // transport has not, so legacy leaves the log as it was, and so must the port.
 	    {"next_section",
-	     {Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 1)},
-	     [](auto& a) { a.next_section_command(1); },
-	     false,
-	     false},
+		 {Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 1)},
+		 [](auto& a) { a.next_section_command(1); },
+		 false,
+		 false},
 	    {"repeats_til_launch",
-	     {p(16, 7, true), p(16, 7, false), Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 2)},
-	     [](auto& a) {
+		 {p(16, 7, true), p(16, 7, false), Step::turn(deluge::ui::widgets::core::EncoderRole::Select, 2)},
+		 [](auto& a) {
 		     a.toggle(clip_at(7), false);
 		     a.next_section_command(2);
 	     }},

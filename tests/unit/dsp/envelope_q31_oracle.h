@@ -19,7 +19,6 @@
 // The classic ADSR that reads the decay tables and changes stage at a block's edge: the classic curve's oracle for
 // src/synth/modulation/envelope.{h,cpp}. Do not edit.
 
-#include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h" // get_decay4/8, kLinearTableInterpolator
 #include "dsp/fixed/osc/sine_table.h"                    // kSineTable (sine-shaped fast-release)
@@ -264,7 +263,7 @@ inline EnvelopeQ31Oracle::StepOutcome EnvelopeQ31Oracle::step_release(uint32_t r
 	// The release table's curve (its interpolation is Q31) times the level the release started from
 	current_level_ =
 	    mul_as_wrap<Q<31>>(Q<31>::from_raw(kLinearTableInterpolator.interpolate(stage_position_, 23, release_table)),
-	                       level_at_stage_entry_);
+		                   level_at_stage_entry_);
 	return StepOutcome::EMIT_LEVEL;
 }
 

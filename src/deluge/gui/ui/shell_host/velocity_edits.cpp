@@ -6,19 +6,22 @@
 /// Velocities are MIDI velocities (1..127); ticks are the clip's. A relative scale's ratio is rounded exactly through
 /// `automation::RelativeScale`, which divides on the FPU; nothing here divides an integer.
 
+#include "gui/ui/shell_host/velocity_edits.h"
+#include "base/error.h"
+#include "board_layout.hpp"
+#include "gui/ui/shell_host/audition_voices.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/mpe_capture.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/note_edit_seam.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -36,15 +39,28 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/note_spelling.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
-#include "util/functions.h"
+#include "ui/scenes/timeline/timeline.h"
 #include "util/notify.h"
 #include "util/string.h"
 
+#include "base/error.h"
+#include "gui/ui/shell_host/audition_voices.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 import std.compat;
 
 namespace deluge::gui::shell_host {
@@ -201,7 +217,7 @@ public:
 		::InstrumentClip* clip = instrument_clip(project::ClipId{address.clip_id});
 		return clip != nullptr && clip->output != nullptr
 		           ? static_cast<uint8_t>(static_cast<Instrument*>(clip->output)->defaultVelocity)
-		           : uint8_t{0};
+				   : uint8_t{0};
 	}
 
 	[[nodiscard]] std::string row_name(project::ClipAddress address,

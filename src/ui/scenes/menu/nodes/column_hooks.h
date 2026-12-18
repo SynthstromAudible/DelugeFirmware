@@ -7,6 +7,7 @@
 ///        string are `Node::column_name`, and `showColumnLabel()`/`showNotification()` are `Node` flags.
 
 #include "ui/scenes/menu/node.h"
+#include "ui/widgets/oled/column_drawings.h"
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;

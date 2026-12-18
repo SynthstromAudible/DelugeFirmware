@@ -3,20 +3,30 @@
 
 #include "ui/scenes/slicing/slicer_scene.h"
 
-#include "project/device_settings.h"
-#include "ui/scenes/bind/device_reader.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
+#include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
 
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/grid/slicer.h"
 #include "ui/views/grid/waveform.h"
+#include "ui/views/oled/slicer_count.h"
+#include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/oled/detail/int_to_string.h"
 
-#include "ui/gfx/grid/palette.h"
-
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/pad_grid.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

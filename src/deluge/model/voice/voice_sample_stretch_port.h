@@ -17,6 +17,10 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
+#include "dsp/fixed/timestretch/hop_planner.h"
+#include "synth/sources/sample/perc_fill.h"
 #include "synth/sources/sample/sample_stretch_port.h"
 
 import std.compat;

@@ -24,7 +24,6 @@
 #include "io/stall_bound.h"
 #include "processing/sound/sound_drum.h"
 #include "runtime/app_loop.h"
-#include "util/c_string.h"
 import std.compat;
 
 class Output;

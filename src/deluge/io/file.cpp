@@ -1,7 +1,10 @@
 #include "io/file.hpp"
 
 #include "io/c_path.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_directory.h"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 
 import std.compat;
 

@@ -3,11 +3,12 @@
 /// @brief Input to the instrument clip root as the device delivers it: the root queues each pad, button and turn, and
 ///        the scene takes it on the root's next tick, so a gesture is followed by a tick before its effect is read.
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 
+#include "definitions_cxx.hpp"
 #include <cstdint>
 
 namespace deluge::ui::test::root_input {

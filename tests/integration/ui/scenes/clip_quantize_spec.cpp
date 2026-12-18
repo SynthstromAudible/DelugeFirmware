@@ -8,16 +8,18 @@
 /// The synth song's rows r1, r2 and r3 are on pad rows 1, 3 and 5, a square 24 ticks: r1 has notes at 48, 72 and 336,
 /// r2 at 120 and 288, r3 at 216, all on the grid. The examples move r2's first note to 125 and r3's to 211 first.
 
+#include "board_layout.hpp"
+#include "gui/ui/shell_host/clip_edits.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -28,12 +30,9 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 
-#include "support/clip_note_rig.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"
-
-#include "cppspec.hpp"
 
 #include <cstdint>
 #include <format>
@@ -42,6 +41,15 @@
 #include <string>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_params.h"
+#include "ui/scenes/bind/ports/ports.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

@@ -1,6 +1,9 @@
 #include "ui/widgets/grid/accidental_rows.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/rows.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::widgets::grid {
 
@@ -45,8 +48,8 @@ HiddenCells hidden_cells(std::span<const NoteCell> notes, bool tails, int32_t w,
 		const int32_t v = note.velocity;
 		cells.colours[static_cast<size_t>(x)] =
 		    note.starts_within ? colour.forBlur()
-		                       : colour.adjustFractional(static_cast<uint16_t>((65 + v + (v >> 1)) << 8),
-		                                                 static_cast<uint16_t>(255 << 8));
+			                   : colour.adjustFractional(static_cast<uint16_t>((65 + v + (v >> 1)) << 8),
+			                                             static_cast<uint16_t>(255 << 8));
 		cells.touched.set(static_cast<size_t>(x));
 	}
 	return cells;

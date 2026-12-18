@@ -1,9 +1,14 @@
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "gui/l10n/strings.h"
+#include "ui/scenes/performance/performance_state.h"
+#include "ui/views/grid/performance.h"
+#include "ui/views/oled/performance.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::performance {
 

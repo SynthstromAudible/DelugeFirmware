@@ -1,8 +1,10 @@
 #include "plugin/types/arp_rhythm.h"
+#include "plugin/types/display_mapping.h"
+
+#include <cstddef>
+#include <string>
 
 #include <cppspec.hpp>
-
-#include <string>
 
 using namespace deluge::plugin;
 

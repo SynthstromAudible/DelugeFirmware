@@ -1,10 +1,10 @@
 #include "ui/scenes/services/row_blink.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstdint>
 #include <optional>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::ui::scenes::services::RowBlink;
 

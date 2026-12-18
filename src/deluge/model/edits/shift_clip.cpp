@@ -1,12 +1,20 @@
 #include "model/edits/shift_clip.h"
 
+#include "base/error.h"
 #include "model/clip/clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/lane_records.h"
 #include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "project/baselines.h"
+#include "project/lane_records.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/param_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 
@@ -38,7 +46,7 @@ std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
 		                                  [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
 		                                      project::DocAutoParam& lane) {
 			                                  return shift_lane_recorded(owner, address, lane, shiftAmount_,
-			                                                             shiftAutomation_, shiftSequenceAndMPE_);
+											                             shiftAutomation_, shiftSequenceAndMPE_);
 		                                  }),
 		                     LaneDirection::Undo};
 	}

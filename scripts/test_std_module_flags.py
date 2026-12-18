@@ -37,6 +37,46 @@ class Directory(unittest.TestCase):
         self.assertIn("-isystem/d/overlay", flags)
 
 
+class MultilibManifest(unittest.TestCase):
+    """A bare-metal clang searches only the sysroot's base multilib; the flags' libstdc++ configuration names theirs."""
+
+    def sysroot(self, root: Path) -> Path:
+        sysroot = root / "arm-none-eabi"
+        lib = sysroot / "lib" / "thumb" / "v7-a+simd" / "hard"
+        lib.mkdir(parents=True)
+        (lib / "libstdc++.modules.json").write_text("{}")
+        return sysroot
+
+    def test_the_multilib_of_the_libstdcxx_include_is_found(self):
+        with tempfile.TemporaryDirectory() as d:
+            sysroot = self.sysroot(Path(d))
+            include = sysroot / "include/c++/16.2.1/arm-none-eabi/thumb/v7-a+simd/hard"
+            for flags in (
+                [f"--sysroot={sysroot}", f"-isystem{include}"],
+                [f"--sysroot={sysroot}", "-isystem", str(include)],
+            ):
+                self.assertEqual(
+                    smf.multilib_manifest(flags),
+                    sysroot / "lib/thumb/v7-a+simd/hard/libstdc++.modules.json",
+                )
+
+    def test_flags_without_a_sysroot_or_a_multilib_name_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            sysroot = self.sysroot(Path(d))
+            self.assertIsNone(smf.multilib_manifest([f"--sysroot={sysroot}"]))
+            self.assertIsNone(
+                smf.multilib_manifest(["-isystem/x/include/c++/16/arm-none-eabi/thumb"])
+            )
+
+    def test_a_multilib_without_a_manifest_names_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            sysroot = self.sysroot(Path(d))
+            include = sysroot / "include/c++/16.2.1/arm-none-eabi/arm/v5te/hard"
+            self.assertIsNone(
+                smf.multilib_manifest([f"--sysroot={sysroot}", f"-isystem{include}"])
+            )
+
+
 class Reuse(unittest.TestCase):
     def test_a_built_directory_is_not_built_again(self):
         with tempfile.TemporaryDirectory() as work:

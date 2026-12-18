@@ -24,6 +24,7 @@
 // hardware's do. Across blocks switching analog, digital and back, the response's State is bit for bit untouched by a
 // digital block, and the next analog block resumes from it.
 
+#include "dsp/core/stereo_sample.h"
 #include "dsp/fixed/delay/feedback_shaper.h"
 
 #include "bench/reference_impulse_response.h"
@@ -32,23 +33,21 @@
 #include "dsp/core/stereo.h"
 #include "dsp/fixed/delay/analog_impulse_response.h"
 #include "dsp/fixed/noise/noise.h"
-#include "dsp/fixed/shaping/tanh.h"
 #include "raw_words.h"
 
 #include "raw_frame.h"
 #include "raw_shaping.h"
 #include <algorithm>
 #include <array>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <limits>
 #include <span>
 #include <type_traits>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fixed;

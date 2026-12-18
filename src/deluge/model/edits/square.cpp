@@ -2,6 +2,7 @@
 
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+import std.compat;
 
 namespace deluge::edits {
 

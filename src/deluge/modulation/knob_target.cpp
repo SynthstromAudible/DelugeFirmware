@@ -18,7 +18,11 @@
 #include "modulation/knob_target.h"
 
 #include "instruments/classic/cables.h"
+#include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
+import std.compat;
 
 namespace deluge::modulation {
 

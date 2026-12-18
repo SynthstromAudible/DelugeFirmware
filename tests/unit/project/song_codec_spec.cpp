@@ -1,10 +1,21 @@
 #include "codec_support.h"
+#include "plugin/types/sync.h"
+#include "project/codec.h"
+#include "project/groove.h"
+#include "project/reverb_settings.h"
+#include "project/scale_settings.h"
 #include "project/song_codec.h"
+#include "project/transport.h"
 #include "serialization/parse_json.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/groove_printer.h"
 #include "support/printers/project_result_printer.h"
 #include "support/printers/song_settings_printer.h"
+
+#include <cstdint>
+
+import deluge.music;
 
 #include <cppspec.hpp>
 
@@ -17,9 +28,9 @@ namespace {
 /// @param encoded The Map an encode produced.
 /// @return The song element read back from the written JSON.
 Value as_song(const Value& encoded) {
-	auto root = Value::makeMap();
+	auto root = Value::make_map();
 	root.set("song", encoded);
-	return *deluge::serialization::parseJson(deluge::serialization::write_json(root))->find("song");
+	return *deluge::serialization::parse_json(deluge::serialization::write_json(root))->find("song");
 }
 } // namespace
 

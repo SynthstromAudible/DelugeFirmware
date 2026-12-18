@@ -19,23 +19,29 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "gui/views/instrument_clip_root.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_root_view.h"
+#include "hid/button.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
+#include "gui/ui/shell_host/drum_creator.h"
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/note_clipboard.h"
-#include "gui/ui/shell_host/output_swaps.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_host/song_clip_timeline.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/randomize_drums.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -46,12 +52,20 @@
 #include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"
+#include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "storage/load/randomize_drums.h"
 #include "storage/preset_acquisition.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/widgets/core/input.h"
 
-import std;
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/ports.h"
+import std.compat;
 
 namespace {
 
@@ -229,10 +243,10 @@ static_assert(deluge::gui::ui::RootSceneMembers<InstrumentClipScene>);
 PLACE_SDRAM_BSS InstrumentClipRootView instrumentClipView{
     &instrument_clip_scene, deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind,
     deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP,
-                                    .knobs = UIModControllableContext::CLIP,
-                                    .clip_minder = true,
-                                    .triplets = true,
-                                    .blank_while_leaving = true}};
+	                                .knobs = UIModControllableContext::CLIP,
+	                                .clip_minder = true,
+	                                .triplets = true,
+	                                .blank_while_leaving = true}};
 
 RootUI& instrumentClipRootView() {
 	return instrumentClipView;

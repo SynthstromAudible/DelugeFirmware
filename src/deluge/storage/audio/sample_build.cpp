@@ -30,7 +30,10 @@
 
 #include "storage/audio/sample_build.h"
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // kFilenameBufferSize
+#include "libdeluge/channel.h"
+#include "libdeluge/types.h"
 #include "model/sample/sample.h"
 #include "storage/audio/audio_file_format.h" // RawDataFormat
 #include "storage/audio/audio_file_manager.h"

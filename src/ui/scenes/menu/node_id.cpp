@@ -1,4 +1,5 @@
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/node.h"
 
 import std.compat;
 

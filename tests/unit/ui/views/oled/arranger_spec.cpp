@@ -1,13 +1,15 @@
 #include "ui/views/oled/arranger.h"
 #include "ui/views/oled/detail/layout.h"
-#include "unit/ui/gfx/support/golden.h"
 #include "unit/ui/views/oled/support/fixtures.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
+#include "unit/ui/widgets/support/frames.h"
 #include <array>
 #include <cstdint>
+#include <span>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::views::oled;

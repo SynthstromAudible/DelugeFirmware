@@ -23,8 +23,6 @@
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h" // openUI, getRootUI
@@ -34,15 +32,11 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // Screensaver::settingsChanged, for reapplyLiveSettingsAfterReset
-#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
-#include "model/clip/audio_clip.h"
-#include "model/model_stack.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h" // getCurrentOutputType
 #include "processing/stem_export/stem_export.h"
@@ -51,10 +45,15 @@
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/scene.h" // SceneKind
+#include "ui/widgets/core/style.h"
 #include "util/notify.h"
 
+#include "storage/load/song_actions.h"
+#include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/menu/context.h"
 import std;
 
 namespace deluge::gui::ui {
@@ -83,7 +82,7 @@ void openPerformanceView(PerformanceEditingMode mode) {
 	// `resetPerformanceView` guard ("cause that would reset param assignments to FX columns") does.
 	deluge::ui::scenes::performance::performance_scene().set_editing_mode(
 	    mode == PerformanceEditingMode::VALUE ? deluge::ui::scenes::performance::EditingMode::Value
-	                                          : deluge::ui::scenes::performance::EditingMode::Param);
+		                                      : deluge::ui::scenes::performance::EditingMode::Param);
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 

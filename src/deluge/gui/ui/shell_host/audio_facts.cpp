@@ -1,13 +1,18 @@
+#include "ui/scenes/bind/ports/audio_facts.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/audio_facts.h"
+#include "gui/ui/shell_host/take_actions.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/stem_export/stem_export.h"
 
-import std;
+#include "effects/state.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

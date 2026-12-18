@@ -26,6 +26,9 @@
 /// recorder screen. The open ticks the guest until the screen is pushed, so each leg checks its take on the step that
 /// started it; after that the guest runs on its own wake, the UI timer the app loop fires.
 
+#include "libdeluge/file_io.h"
+#include "modulation/action/action_type.h"
+#include "project/device_settings.h"
 #include "scenarios/follow_channel.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/slot_coherence.h"
@@ -35,14 +38,11 @@
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/load/instrument_load.h"
-#include "gui/ui/load/song_loader.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/take_actions.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -64,21 +64,24 @@
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/load/instrument_load.h"
+#include "storage/load/song_loader.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"
-#include "ui/shell/shell.h"
 #include "util/menu_entry.h"
-#include "util/misc.h"
 
+#include "modulation/action/action_type.h"
+#include "project/device_settings.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
+#include <expected>
 #include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unistd.h>
 #include <utility>
 #include <vector>

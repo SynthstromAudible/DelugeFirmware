@@ -11,26 +11,34 @@
 /// `main` or next saves no value: see sound_saves(), and a MIDI clip's arp (its settings).
 
 #include "arp/params.h"
+#include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "project/baselines.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "storage/document_format.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace project = deluge::project;

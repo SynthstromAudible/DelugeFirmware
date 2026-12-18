@@ -1,7 +1,19 @@
+#include "definitions_cxx.hpp"
+#include "gui/support/fake_legacy_hid.h"
+#include "gui/support/fake_legacy_ui.h"
+#include "gui/ui/ui.h"
+#include "hid/button.h"
+#include "libdeluge/board.h"
 #include "support/shell_host_ui_rig.h"
 
-#include "cppspec.hpp"
+#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
+#include <cstddef>
+#include <cstdint>
+#include <span>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;

@@ -1,3 +1,7 @@
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "libdeluge/file_io.h"
+#include "libdeluge/types.h"
 #include "storage/song_preview.h"
 #include "storage/storage_manager.h"
 
@@ -5,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -13,6 +18,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/gfx/grid/rgb.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"

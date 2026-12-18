@@ -1,11 +1,14 @@
 #include "ui/scenes/keyboard/layouts/basic.h"
-
 #include "base/divide.h"
 #include "base/int_limits.h"
 #include "base/notify/notice_queue.h"
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/keyboard/layout.h"
+#include "ui/scenes/keyboard/notes.h"
 
 import std.compat;
+import deluge.music;
 
 namespace deluge::ui::scenes::keyboard {
 

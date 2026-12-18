@@ -194,11 +194,11 @@ public:
 			                         fixed::Strike::step(ex1_down_, b, ex1_down_state_));
 			const Q<27> body1 =
 			    add_sat(fixed::ChamberlinSvf<1>::step<fixed::ChamberlinSvfMode::BAND>(body1_, b, body1_state_, e1),
-			            detail::sixteenth(e1, body1_.truncate_bits));
+				        detail::sixteenth(e1, body1_.truncate_bits));
 			const Q<27> e2 = fixed::Strike::step(ex2_, b, ex2_state_);
 			const Q<27> body2 =
 			    add_sat(fixed::ChamberlinSvf<1>::step<fixed::ChamberlinSvfMode::BAND>(body2_, b, body2_state_, e2),
-			            detail::sixteenth(e2, body2_.truncate_bits));
+				        detail::sixteenth(e2, body2_.truncate_bits));
 			const Q<27> band =
 			    fixed::ChamberlinSvf<1>::step<fixed::ChamberlinSvfMode::BAND>(noise_, b, noise_state_, noise[i]);
 			const Q<27> envelope = fixed::Strike::step(noise_env_, b, noise_env_state_);

@@ -2,24 +2,43 @@
 // added to the output; slot params published by stable id and modulated from the layer pass (LastNote included); a
 // ringing slot keeps the layer live; a kind change rescans and crossfades; a chain the host cannot allocate is refused.
 
+#include "dsp/float/warp/warp_osc.h"
 #include "effects/kinds/string.h"
 #include "effects/kinds/svf.h"
+#include "effects/slot_state.h"
 #include "instruments/float/float_instrument.h"
+#include "instruments/float/matrix.h"
 #include "instruments/float/rows/warp_row.h"
 
+#include "instruments/float/slot_edits.h"
+#include "instruments/float/state.h"
+#include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/param.h"
+#include "serialization/value.h"
+#include "synth/matrix_float/descriptors.h"
+#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -160,8 +179,8 @@ describe float_slots("a float layer's post-sum slot chain", ${
 	});
 
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {
-		auto unknown = serialization::Value::makeMap();
-		unknown.set("knob", serialization::Value::makeNumber(3));
+		auto unknown = serialization::Value::make_map();
+		unknown.set("knob", serialization::Value::make_integer(3));
 		Direct::State st = with_slots({slot(2, "deluge.fx.svf"), effects::SlotState{.id = 5, .kind = "acme.fx.thing", .state = unknown}});
 		st.layers[0].slots.next_id = 9;
 		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(2, 1)), .slot = 3};

@@ -1,10 +1,11 @@
 #include "base/notify/dirty_set.h"
-#include "cppspec.hpp"
-#include "support/spec_main.h"
+#include <atomic>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <thread>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::base::notify;
 

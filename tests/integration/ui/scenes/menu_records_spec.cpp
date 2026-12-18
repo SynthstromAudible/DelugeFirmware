@@ -5,17 +5,22 @@
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "instruments/classic/sound_state.h"
+#include "model/drum/midi_drum.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
+#include "serialization/value.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/value_session.h"
-#include "ui/scenes/services/view_state.h"
 
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -24,19 +29,26 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "storage/multi_range/multi_range.h"
+#include "ui/shell/profile.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "support/printers/doc_clip_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
 #include "instruments/classic/state_access.h"
 
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -47,7 +59,7 @@ namespace {
 
 /// @brief Give source @p s of @p sound three sample ranges, recorded as a gesture records them.
 void give_three_ranges(::Sound& sound, int32_t s) {
-	deluge::edits::settingFor(sound, s == 0 ? "osc1/type" : "osc2/type", Value::makeScalar("sample"));
+	deluge::edits::settingFor(sound, s == 0 ? "osc1/type" : "osc2/type", Value::make_text("sample"));
 	(void)sound.getOrCreateFirstRange(s);
 	sound.sourceResources[s].ranges.getElement(0)->topNote = 40;
 	sound.sourceResources[s].ranges.insertMultiRange(1)->topNote = 60;
@@ -210,7 +222,7 @@ describe menu_range_writes("the range picker's writes", ${
 	it("labels row 63 by its own top note on a source with more ranges than the picker lists", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		sound.sourceResources[0].ranges.getElement(0)->topNote = 20;
 		for (int32_t i = 1; i < 66; i++) {
@@ -323,7 +335,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 	it("opens the sample browser on the range's recorded file", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
-		deluge::edits::settingFor(sound, "osc1/type", Value::makeScalar("sample"));
+		deluge::edits::settingFor(sound, "osc1/type", Value::make_text("sample"));
 		auto* range = sound.getOrCreateFirstRange(0);
 		range->getAudioFileHolder()->filePath = "SAMPLES/KICKS/K1.WAV";
 		deluge::edits::recordRanges(sound, 0);
@@ -355,7 +367,7 @@ describe menu_records("a menu's questions, answered from the record", ${
 		expect(menu::relevance::is_midi_out(subtractive)).to_be_false();
 		expect(menu::relevance::stutter_quantize_allowed(subtractive)).to_equal(
 		    !sound.effects().stutter.use_song_stutter);
-		deluge::edits::settingFor(sound, "mode", Value::makeScalar("fm"));
+		deluge::edits::settingFor(sound, "mode", Value::make_text("fm"));
 		const MenuContext fm = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		expect(menu::relevance::is_fm(fm)).to_be_true();
 		expect(menu::relevance::is_subtractive(fm)).to_be_false();

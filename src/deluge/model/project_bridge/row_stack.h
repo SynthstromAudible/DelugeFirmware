@@ -26,6 +26,7 @@
 
 #include "base/function_ref.h"
 #include "project/note_address.h"
+#include "project/topology/ids.h"
 
 import std.compat;
 

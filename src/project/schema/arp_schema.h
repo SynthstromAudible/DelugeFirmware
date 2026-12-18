@@ -5,13 +5,24 @@
 /// none.
 
 #include "plugin/types/arp.h"
+#include "plugin/types/setting.h"
 #include "project/arp_record.h"
+#include "project/boxed.h"
 #include "project/hex_bytes.h"
 #include "project/schema/row_fields.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/fields.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/typed_ops.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 
 import std.compat;
 
 namespace deluge::project::schema {
+
+namespace sch = deluge::serialization::schema;
 namespace arp_detail {
 
 [[nodiscard]] consteval const plugin::SettingInfo& row(std::string_view path) {
@@ -22,25 +33,22 @@ namespace arp_detail {
 template <std::size_t I>
 struct HostValue {
 	static constexpr auto kBit = static_cast<uint16_t>(1U << I);
-	static bool has_value(const void* record) { return (static_cast<const ArpRecord*>(record)->host_held & kBit) != 0; }
-	static const void* value(const void* record) { return &static_cast<const ArpRecord*>(record)->host_values[I]; }
-	static void* emplace(void* record) {
-		auto& arp = *static_cast<ArpRecord*>(record);
+	static bool has_value(const ArpRecord& arp) { return (arp.host_held & kBit) != 0; }
+	static const int32_t& value(const ArpRecord& arp) { return arp.host_values[I]; }
+	static int32_t& emplace(ArpRecord& arp) {
 		arp.host_held |= kBit;
 		arp.host_values[I] = 0;
-		return &arp.host_values[I];
+		return arp.host_values[I];
 	}
-	static void reset(void* record) {
-		auto& arp = *static_cast<ArpRecord*>(record);
+	static void reset(ArpRecord& arp) {
 		arp.host_held &= static_cast<uint16_t>(~kBit);
 		arp.host_values[I] = 0;
 	}
-	static constexpr sch::OptionalOps kOps{&has_value, &value, &emplace, &reset};
+	static constexpr sch::OptionalOps kOps = sch::optional_ops_of<&has_value, &value, &emplace, &reset>();
 };
 
 /// The sync type is a choice whose words are the numbers the record stores (0, 10, 19): written as its word.
-inline void write_sync_type(const void* member, const sch::ScalarRule& rule, sch::Writer& out) {
-	const uint8_t type = *static_cast<const uint8_t*>(member);
+inline void write_sync_type(const uint8_t& type, const sch::ScalarRule& rule, sch::Writer& out) {
 	const std::string word = std::to_string(type);
 	if (std::ranges::contains(rule.words, std::string_view{word})) {
 		out.text(word);
@@ -49,22 +57,22 @@ inline void write_sync_type(const void* member, const sch::ScalarRule& rule, sch
 		out.integer(type); // a type with no word: reading it back fails at its path
 	}
 }
-inline std::expected<void, sch::LoadError::Kind> read_sync_type(void* member, const sch::ScalarRule& rule,
+inline std::expected<void, sch::LoadError::Kind> read_sync_type(uint8_t& type, const sch::ScalarRule& rule,
                                                                 sch::Reader& in, sch::WalkContext& context) {
 	const std::optional<std::string> word = in.text();
 	if (!word) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	if (!std::ranges::contains(rule.words, std::string_view{*word})) {
 		context.note(sch::LoadNote::Kind::UnknownWord);
 		return {};
 	}
-	uint8_t type = 0;
-	std::from_chars(word->data(), word->data() + word->size(), type);
-	*static_cast<uint8_t*>(member) = type;
+	uint8_t read = 0;
+	std::from_chars(word->data(), word->data() + word->size(), read);
+	type = read;
 	return {};
 }
-inline constexpr sch::ScalarCodec kSyncTypeCodec{.form = "integer", .write = &write_sync_type, .read = &read_sync_type};
+inline constexpr sch::ScalarCodec kSyncTypeCodec = sch::scalar_codec_of<&write_sync_type, &read_sync_type>("integer");
 
 inline constexpr sch::FieldDesc kHostNumber = sch::value_scalar<int32_t>();
 
@@ -91,21 +99,21 @@ inline constexpr std::array kSettingFields{
 /// A byte array written as the song file writes it: hex text, two digits a byte. Its form is `hex`, and its rule's max
 /// is its byte count.
 template <std::size_t N>
-inline void write_hex_bytes(const void* member, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
-	out.text(hex_of(*static_cast<const std::array<int8_t, N>*>(member)));
+inline void write_hex_bytes(const std::array<int8_t, N>& bytes, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.text(hex_of(bytes));
 }
 template <std::size_t N>
-inline std::expected<void, sch::LoadError::Kind> read_hex_bytes(void* member, const sch::ScalarRule& /*rule*/,
-                                                                sch::Reader& in, sch::WalkContext& /*context*/) {
+inline std::expected<void, sch::LoadError::Kind> read_hex_bytes(std::array<int8_t, N>& bytes,
+                                                                const sch::ScalarRule& /*rule*/, sch::Reader& in,
+                                                                sch::WalkContext& /*context*/) {
 	const std::optional<std::string> text = in.text();
-	if (!text || text->size() != 2 * N || !read_hex(*text, *static_cast<std::array<int8_t, N>*>(member))) {
-		return std::unexpected(sch::LoadError::Kind::WRONG_TYPE);
+	if (!text || text->size() != 2 * N || !read_hex(*text, bytes)) {
+		return std::unexpected(sch::LoadError::Kind::WrongType);
 	}
 	return {};
 }
 template <std::size_t N>
-inline constexpr sch::ScalarCodec kHexBytesCodec{
-    .form = "hex", .write = &write_hex_bytes<N>, .read = &read_hex_bytes<N>};
+inline constexpr sch::ScalarCodec kHexBytesCodec = sch::scalar_codec_of<&write_hex_bytes<N>, &read_hex_bytes<N>>("hex");
 /// The rule of an @p N byte array: its byte count.
 template <std::size_t N>
 inline constexpr sch::ScalarRule kHexBytesRule{.min = N, .max = N};
@@ -126,23 +134,23 @@ template <std::size_t... I>
 }
 inline constexpr auto kGeneratedFields = generated_fields(std::make_index_sequence<kArpLockedSetCount>{});
 static_assert(sch::keys_unique(kGeneratedFields));
-inline constexpr sch::RecordDesc kGeneratedDesc{.name = "arpGenerated", .fields = kGeneratedFields};
+inline constexpr sch::RecordDesc kGeneratedDesc = sch::closed_record<kGeneratedFields>("arpGenerated");
 inline constexpr sch::FieldDesc kGeneratedValue = sch::value_record(kGeneratedDesc);
 
 /// The generated values' box as an optional.
 struct GeneratedBox {
 	using Box = Boxed<ArpGenerated>;
-	static bool has_value(const void* member) { return static_cast<const Box*>(member)->has_value(); }
-	static const void* value(const void* member) { return &**static_cast<const Box*>(member); }
-	static void* emplace(void* member) { return &static_cast<Box*>(member)->emplace(); }
-	static void reset(void* member) { static_cast<Box*>(member)->reset(); }
-	static constexpr sch::OptionalOps kOps{&has_value, &value, &emplace, &reset};
+	static bool has_value(const Box& box) { return box.has_value(); }
+	static const ArpGenerated& value(const Box& box) { return *box; }
+	static ArpGenerated& emplace(Box& box) { return box.emplace(); }
+	static void reset(Box& box) { box.reset(); }
+	static constexpr sch::OptionalOps kOps = sch::optional_ops_of<&has_value, &value, &emplace, &reset>();
 };
 
 inline constexpr std::array kGeneratedField{
     sch::FieldDesc{.key = "generated",
-                   .access = sch::kMemberAccess<&ArpRecord::generated>,
-                   .shape = sch::OptionalShape{&GeneratedBox::kOps, &kGeneratedValue}}};
+	               .access = sch::kMemberAccess<&ArpRecord::generated>,
+	               .shape = sch::OptionalShape{.ops = &GeneratedBox::kOps, .value = &kGeneratedValue}}};
 
 inline constexpr auto kFields =
     sch::join(kSettingFields, host_fields(std::make_index_sequence<plugin::kArpHostRows.size()>{}), kGeneratedField);
@@ -153,7 +161,7 @@ static_assert(binds_each_row(kFields, plugin::kArpRows, kDerived), "every arp ro
 
 } // namespace arp_detail
 
-inline constexpr sch::RecordDesc kArpDesc = sch::open_record<&ArpRecord::extras>("arp", arp_detail::kFields);
+inline constexpr sch::RecordDesc kArpDesc = sch::open_record<&ArpRecord::extras, arp_detail::kFields>("arp");
 inline constexpr sch::Schema<ArpRecord> kArpSchema{&kArpDesc};
 
 } // namespace deluge::project::schema

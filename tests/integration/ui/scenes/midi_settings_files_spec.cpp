@@ -19,7 +19,10 @@
 /// @brief `SETTINGS/MIDI/` read and written through deluge::midi::settings, on an empty card (the inline arm: the
 ///        specs never finish booting). The channel arm is the settings-channel gate's.
 
-#include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
+#include "libdeluge/file_io.h"
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_settings.h"
 
 #include "base/notify/notice_queue.h"
 #include "io/file.hpp"
@@ -31,6 +34,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>

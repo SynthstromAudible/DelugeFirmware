@@ -21,8 +21,11 @@
 /// @brief A float wavetable as an audio file: the file manager finds, keys (by file and kind), leases and evicts it;
 /// its table comes from the card cache or a build of the WAV.
 
+#include "base/error.h"
 #include "definitions_cxx.hpp" // AudioFileType
+#include "dsp/float/wavetable/table.h"
 #include "storage/audio/audio_file.h"
+#include "storage/audio/audio_file_format.h"
 #include "storage/wave_table/float_table.h"
 
 import std.compat;

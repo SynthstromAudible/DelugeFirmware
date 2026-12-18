@@ -3,20 +3,24 @@
 ///        the release that ends it.
 
 #include "base/notify/notice_queue.h"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
 
 // The fakes before CppSpec, whose macros their bodies would otherwise meet
 #include "support/note_edit_fakes.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 

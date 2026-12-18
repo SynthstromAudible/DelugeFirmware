@@ -10,7 +10,6 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -18,6 +17,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <utility>
 #include <variant>
 
 namespace deluge::serialization::schema::test {
@@ -37,7 +37,7 @@ public:
 	/// @brief A random document of the record @p desc describes.
 	/// @param desc The record's descriptor.
 	/// @return The document.
-	[[nodiscard]] Value record(const RecordDesc& desc) { return fields(desc, Value::makeMap()); }
+	[[nodiscard]] Value record(const RecordDesc& desc) { return fields(desc, Value::make_map()); }
 
 private:
 	template <typename... Fs>
@@ -49,14 +49,14 @@ private:
 		return std::uniform_int_distribution<int64_t>{low, high}(rng_);
 	}
 	[[nodiscard]] bool one_in(int64_t n) { return pick(1, n) == 1; }
-	[[nodiscard]] static Value null() { return Value::makeScalar("null", ScalarKind::LITERAL); }
+	[[nodiscard]] static Value null() { return Value::make_null(); }
 
 	Value fields(const RecordDesc& desc, Value map) {
 		for (const FieldDesc& field : desc.fields) {
 			map.set(std::string{field.key}, value(field));
 		}
 		if (options_.unknown_keys && one_in(3)) {
-			map.set("zzUnknown", Value::makeNumber(pick(-9, 9)));
+			map.set("zzUnknown", Value::make_integer(pick(-9, 9)));
 		}
 		return map;
 	}
@@ -76,19 +76,19 @@ private:
 	Value variant(const VariantDesc& desc) {
 		const Alternative& alternative =
 		    desc.alternatives[static_cast<std::size_t>(pick(0, std::ssize(desc.alternatives) - 1))];
-		Value map = Value::makeMap();
-		map.set(std::string{kKindKey}, Value::makeScalar(std::string{alternative.word}));
+		Value map = Value::make_map();
+		map.set(std::string{kKindKey}, Value::make_text(std::string{alternative.word}));
 		return fields(*alternative.record, std::move(map));
 	}
 
 	Value list(const ListShape& shape) {
 		const auto count =
 		    std::min(shape.ops->capacity, static_cast<std::size_t>(pick(0, static_cast<int64_t>(options_.max_items))));
-		Value items = Value::makeArray();
+		Value items = Value::make_array();
 		for (std::size_t i = 0; i < count; ++i) {
 			Value item = value(*shape.element);
 			if (!shape.id_key.empty()) {
-				item.replace_or_append(shape.id_key, Value::makeNumber(fresh_id(shape)));
+				item.replace_or_append(shape.id_key, Value::make_integer(fresh_id(shape)));
 			}
 			items.append(std::move(item));
 		}
@@ -127,10 +127,10 @@ private:
 		if (!options_.plugin_nodes) {
 			return null();
 		}
-		Value node = Value::makeMap();
-		node.set(std::string{kVersionKey}, Value::makeNumber(shape.ops->version));
-		node.set(std::string{kTickMagnitudeKey}, Value::makeNumber(0));
-		node.set(std::string{kEntriesKey}, Value::makeMap());
+		Value node = Value::make_map();
+		node.set(std::string{kVersionKey}, Value::make_integer(shape.ops->version));
+		node.set(std::string{kTickMagnitudeKey}, Value::make_integer(0));
+		node.set(std::string{kEntriesKey}, Value::make_map());
 		return node;
 	}
 
@@ -141,51 +141,51 @@ private:
 			}
 		}
 		if (!shape.rule.words.empty()) {
-			return Value::makeScalar(
+			return Value::make_text(
 			    std::string{shape.rule.words[static_cast<std::size_t>(pick(0, std::ssize(shape.rule.words) - 1))]});
 		}
 		const std::string_view form = shape.codec->form;
 		if (form == "bool") {
-			return Value::makeScalar(one_in(2) ? "true" : "false", ScalarKind::LITERAL);
+			return Value::make_bool(one_in(2));
 		}
 		if (form == "text") {
-			return Value::makeScalar(text());
+			return Value::make_text(text());
 		}
 		if (form == "real") {
 			return real();
 		}
 		if (form == "hex") {
-			return Value::makeScalar(hex(shape.rule.max)); // a byte array, its rule's max its byte count
+			return Value::make_text(hex(shape.rule.max)); // a byte array, its rule's max its byte count
 		}
 		if (form == "usbId") {
-			return Value::makeScalar(std::format("0x{:04x}", pick(0, 0xFFFF)));
+			return Value::make_text(std::format("0x{:04x}", pick(0, 0xFFFF)));
 		}
 		if (form == "pitchClasses") {
 			return pitch_classes();
 		}
 		if (form == "key") {
-			Value key = Value::makeMap();
-			key.set("tuning", Value::makeScalar("12-edo"));
-			key.set("root", Value::makeNumber(pick(-128, 127)));
+			Value key = Value::make_map();
+			key.set("tuning", Value::make_text("12-edo"));
+			key.set("root", Value::make_integer(pick(-128, 127)));
 			key.set("mode", pitch_classes());
 			return key;
 		}
 		if (form == "scaleIds") {
-			Value ids = Value::makeArray(); // not ids any scale has: a decode ignores them
+			Value ids = Value::make_array(); // not ids any scale has: a decode ignores them
 			for (int64_t n = pick(0, 3); n > 0; --n) {
-				ids.append(Value::makeScalar(text()));
+				ids.append(Value::make_text(text()));
 			}
 			return ids;
 		}
-		return Value::makeNumber(integer(shape.rule));
+		return Value::make_integer(integer(shape.rule));
 	}
 
 	/// A list of pitch classes, ascending, as a key's mode or a user scale holds them.
 	Value pitch_classes() {
-		Value classes = Value::makeArray();
+		Value classes = Value::make_array();
 		for (int64_t pc = 0; pc < 12; ++pc) {
 			if (one_in(2)) {
-				classes.append(Value::makeNumber(pc));
+				classes.append(Value::make_integer(pc));
 			}
 		}
 		return classes;
@@ -194,17 +194,17 @@ private:
 	/// A value just outside @p shape's rule: a word no list has, or a number one past an end the rule narrows.
 	std::optional<Value> out_of_range(const ScalarShape& shape) {
 		if (!shape.rule.words.empty()) {
-			return Value::makeScalar("zzNoSuchWord");
+			return Value::make_text("zzNoSuchWord");
 		}
 		if (shape.codec->form != "integer") {
 			return std::nullopt;
 		}
 		constexpr int64_t kNarrowest = std::numeric_limits<int32_t>::max();
 		if (shape.rule.max < kNarrowest) {
-			return Value::makeNumber(shape.rule.max + 1);
+			return Value::make_integer(shape.rule.max + 1);
 		}
 		if (shape.rule.min > -kNarrowest) {
-			return Value::makeNumber(shape.rule.min - 1);
+			return Value::make_integer(shape.rule.min - 1);
 		}
 		return std::nullopt;
 	}
@@ -226,9 +226,7 @@ private:
 	/// A real a float holds exactly, so that a float member reads back what was written.
 	Value real() {
 		const auto value = static_cast<double>(std::uniform_real_distribution<float>{-1000.F, 1000.F}(rng_));
-		std::array<char, 32> digits{};
-		const auto [end, error] = std::to_chars(digits.data(), digits.data() + digits.size(), value);
-		return Value::makeScalar(std::string{digits.data(), end}, ScalarKind::NUMBER);
+		return Value::make_real(value);
 	}
 
 	std::string hex(int64_t bytes) {

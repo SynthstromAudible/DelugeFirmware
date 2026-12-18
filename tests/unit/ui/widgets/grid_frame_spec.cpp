@@ -1,12 +1,20 @@
 #include "support/frames.h"
 #include "support/printers/grid_rect_printer.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/response.h"
 #include "ui/widgets/grid/frame.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
 
-#include "cppspec.hpp"
 #include "support/printers/pad_flash_printer.h"
 #include "support/printers/rgb_printer.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui;

@@ -1,13 +1,15 @@
 #include "model/edits/set_cable_polarity.h"
 
+#include "base/error.h"
 #include "instruments/classic/cables.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 #include "model/project_bridge/param_stack.h"
-#include "model/song/song.h"
-#include "modulation/patch/patch_cable_set.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 

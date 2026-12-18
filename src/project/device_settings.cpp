@@ -18,6 +18,10 @@
 #include "project/device_settings.h"
 
 #include "plugin/types/display_mapping.h"
+#include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
+#include "plugin/types/sync.h"
+#include "project/features.h"
 
 import std.compat;
 
@@ -117,8 +121,8 @@ constexpr int32_t kAmber = 6;
 /// scale is no default, so it has no choice.
 constexpr std::array<std::string_view, kScaleCount + 2> kScaleWords =
     stored_words<"major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian", "melodicMinor",
-                 "harmonicMinor", "hungarianMinor", "marva", "arabian", "wholeTone", "blues", "pentatonicMinor",
-                 "hirajoshi", "random", "none">;
+	             "harmonicMinor", "hungarianMinor", "marva", "arabian", "wholeTone", "blues", "pentatonicMinor",
+	             "hirajoshi", "random", "none">;
 /// The song the device opens as it starts, in the order the flash setting numbers them.
 constexpr std::array<std::string_view, 4> kStartupSongWords =
     stored_words<"blank", "template", "lastOpened", "lastSaved">;
@@ -194,7 +198,7 @@ constexpr std::array kDefaultsRows = [] {
 	    integer(device_path::kMagnitude, 0, 6, kResetMagnitude),
 	    // 16th notes at the reset magnitude.
 	    integer(device_path::kSwingInterval, 0, plugin::kNumSwingIntervals - 1, 8 - kResetMagnitude,
-	            SettingUnits::SyncLevel),
+		        SettingUnits::SyncLevel),
 	    choice(device_path::kScale, kScaleWords, 0),
 	    integer(device_path::kVelocity, 1, 127, 64),
 	    integer(device_path::kBendRange, 0, 96, 2),
@@ -205,7 +209,7 @@ constexpr std::array kDefaultsRows = [] {
 	    integer(device_path::kHoldTime, 1, 20, 2),
 	    // Quantised to 16th notes; no triplet or dotted level.
 	    integer(device_path::kRecordQuantize, 0, std::to_underlying(plugin::SyncType::Triplet) - 1, 8,
-	            SettingUnits::SyncLevel),
+		        SettingUnits::SyncLevel),
 	    boolean(device_path::kRecordMargins, 1),
 	    choice(device_path::kThresholdRecording, kThresholdWords, 0),
 	    choice(device_path::kNewClipType, kNewClipTypeWords, 0),
@@ -242,14 +246,14 @@ constexpr std::array kPadsAndScreenRows{
     choice(device_path::kFavouritesLayout, kFavouritesLayoutWords, std::to_underlying(FavouritesLayout::FAVOURITES)),
     // A menu shows four times the level, as the pad brightness item does.
     SettingInfo{.path = device_path::kPadBrightness,
-                .kind = SettingKind::Integer,
-                .min = 0,
-                .max = kBrightestPadLevel,
-                .user = {.user_min = 0,
-                         .user_max = kPadLevelShown * kBrightestPadLevel,
-                         .stored_min = 0,
-                         .stored_max = kBrightestPadLevel},
-                .default_value = kBrightestPadLevel},
+	            .kind = SettingKind::Integer,
+	            .min = 0,
+	            .max = kBrightestPadLevel,
+	            .user = {.user_min = 0,
+	                     .user_max = kPadLevelShown * kBrightestPadLevel,
+	                     .stored_min = 0,
+	                     .stored_max = kBrightestPadLevel},
+	            .default_value = kBrightestPadLevel},
     choice(device_path::kScreensaverMode, kScreensaverWords, std::to_underlying(ScreensaverMode::DELUGE)),
     integer(device_path::kScreensaverTimeout, 1, 60, 5),
     choice(device_path::kSamplePreview, kSamplePreviewWords, 1),
@@ -298,7 +302,7 @@ constexpr std::array kMidiRows{
     integer(device_path::kFollowKitRootNote, 0, 127, kResetKitRootNote),
     choice(device_path::kFollowFeedbackChannel, kFeedbackChannelWords, 0),
     choice(device_path::kFollowFeedbackAutomation, kFeedbackAutomationWords,
-           std::to_underlying(FeedbackAutomation::DISABLED)),
+	       std::to_underlying(FeedbackAutomation::DISABLED)),
     boolean(device_path::kFollowFeedbackFilter, 0),
     boolean(device_path::kFollowDisplayParam, 0),
     boolean(device_path::kMidiSelectKitRow, 0),

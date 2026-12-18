@@ -3,29 +3,38 @@
 ///        and its drain fires the device hook that follows a colour change once, however many raised it. And after an
 ///        undo the clip view draws each row of an undone kit row drag in its own colour.
 
+#include "definitions_cxx.hpp"
+#include "model/edits/scale_change_request.h"
+#include "project/note_params.h"
 #include "support/clip_note_rig.h"
+#include "support/differential/differential.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/row_colours.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/clip/row_colours.h"
 #include "model/edits/change_scale.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 
-#include "cppspec.hpp"
-
 #include <cstdint>
 #include <optional>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "definitions_cxx.hpp"
+#include "project/note_params.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

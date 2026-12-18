@@ -19,7 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "util/containers.h"
-import std;
+import std.compat;
 
 class AudioFile;
 

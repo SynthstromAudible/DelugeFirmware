@@ -1,15 +1,20 @@
 // A clip the model no longer holds waits whole in its song's unlisted clips: re-added under its id, the same object
 // comes back; let go of, it is handed to the render to free (its record goes when it is freed).
 
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 
+#include "project/topology/ids.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;

@@ -20,17 +20,25 @@
 // the noise drawn, over random old heads, shifts, crossfades and moments, mono and stereo, on several histories. The
 // one difference is Q14's: a repitching head is held far enough behind the latest frame for the rest of the block.
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/noise/cong.h"
+#include "dsp/fixed/pitch_shift/input_history.h"
+#include "dsp/fixed/pitch_shift/play_head.h"
 #include "pitch_shift_histories.h"
+#include "pitch_shift_workloads.h"
 #include "reference_hop_plan.h"
 
 #include "dsp/fixed/pitch_shift/hop_planner.h"
 
-#include <cppspec.hpp>
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace ps = deluge::dsp::fixed::pitch_shift;

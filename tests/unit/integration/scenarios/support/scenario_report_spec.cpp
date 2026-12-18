@@ -17,14 +17,14 @@
 
 #include "scenarios/support/scenario_report.h"
 
-#include "output_matchers.h"
-
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
 #include <string>
+
+#include "cppspec.hpp"
+#include "output_matchers.h"
 
 using deluge::scenarios::ScenarioReport;
 using deluge::scenarios::Wait;

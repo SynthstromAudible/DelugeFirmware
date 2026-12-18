@@ -17,11 +17,17 @@
 
 #include "model/mod_controllable/delay_type.h"
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
+#include "effects/delay.h"
+#include "effects/param_fragment.h"
+#include "effects/words.h"
 #include "libdeluge/system.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
@@ -33,16 +39,16 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "util/functions.h"
 #include "util/structural_edit_probe.h"
 
-import std;
+import std.compat;
 
 namespace params = deluge::modulation::params;
 
@@ -182,7 +188,7 @@ void resolve(Song& song, EffectsOwner owner, bool couldSound) {
 	if (resolved != type) {
 		// Through the owner's slot or chain where it has one, so the model's record holds the type too.
 		deluge::serialization::Value value =
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(resolved)));
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(resolved)));
 		// In the song being settled, which a load has not made current yet: each owner plays its record already.
 		deluge::edits::changeEffect(song, owner, "delay/type", std::move(value));
 	}
@@ -267,7 +273,7 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 	// change that lifted the feedback (itself an Edit when it is the knob's), as an undo step of its own; it reads and
 	// writes only the owner's delay type, so the outer Edit, still applying, is not disturbed by it.
 	deluge::edits::changeEffect(effects, "delay/type",
-	                            deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
+	                            deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(
 	                                deluge::effects::next_delay_type(deluge::effects::DelayType::Off)))));
 }
 
@@ -289,7 +295,7 @@ std::size_t reserveIn(ParamManager& paramManager, bool sound, const deluge::effe
 	// The render's rate with no cable or modulation on it.
 	const int32_t value =
 	    sound ? deluge::players::shownValue(*paramManager.getPatchedParamSet(), params::GLOBAL_DELAY_RATE)
-	          : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
+		      : deluge::players::shownValue(*paramManager.getUnpatchedParamSet(), params::UNPATCHED_DELAY_RATE);
 	const int32_t userRate = deluge::effects::final_value(deluge::effects::Delay::kRate, value);
 	// The final value is the rate's Q24 word; the tape's shape takes the word back.
 	const deluge::dsp::Q<24> rate = deluge::effects::synced_delay_rate(deluge::dsp::Q<24>::from_raw(userRate), settings,

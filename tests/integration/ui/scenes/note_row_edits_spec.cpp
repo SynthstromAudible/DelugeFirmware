@@ -6,13 +6,19 @@
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`); pad row 2 shows a pitch with no row.
 /// The kit song's three drums are on pad rows 0 to 2.
 
+#include "board_layout.hpp"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/audition_voices.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
+#include "gui/ui/shell_host/note_row_edits.h"
+#include "gui/ui/shell_host/note_writes.h"
+#include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/note_edits.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
@@ -34,18 +40,30 @@
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <initializer_list>
 #include <optional>
+#include <stdio.h>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
+
+#include "board_layout.hpp"
+#include "modulation/action/action_type.h"
+#include "project/note_address.h"
+#include "project/topology/ids.h"
+#include <cstdint>
+#include <variant>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.music;

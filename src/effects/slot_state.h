@@ -35,7 +35,7 @@ using SlotId = uint8_t;
 struct SlotState {
 	SlotId id = 0;
 	std::string kind; ///< e.g. "deluge.fx.svf"; owned, so a kind read from a file and not known here is kept.
-	serialization::Value state = serialization::Value::makeMap(); ///< The effect's own (deluge.state-tree); may nest.
+	serialization::Value state = serialization::Value::make_map(); ///< The effect's own (deluge.state-tree); may nest.
 	bool operator==(const SlotState&) const = default;
 };
 

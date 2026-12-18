@@ -1,10 +1,10 @@
 // tests/unit/deluge/storage/audio/stream/read_source_spec.cpp
 #include "mock_read_source.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstddef>
+
+#include "cppspec.hpp"
 
 using namespace deluge::audio::stream;
 

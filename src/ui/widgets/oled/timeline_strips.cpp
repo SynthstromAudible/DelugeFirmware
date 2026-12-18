@@ -1,4 +1,6 @@
 #include "ui/widgets/oled/timeline_strips.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 

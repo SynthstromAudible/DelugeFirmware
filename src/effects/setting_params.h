@@ -18,7 +18,6 @@
 #pragma once
 
 #include "effects/state.h"
-#include "effects/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/value.h"
@@ -52,29 +51,29 @@ inline constexpr plugin::ParamId kCompBlend{1037};
 /// their choices; the compressor's six are continuous and have no stepper.
 inline constexpr std::array<plugin::ParamInfo, 14> kSettingParams{{
     {.id = setting::kDelayPingPong,
-     .file_name = "delay/pingPong",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "delay/pingPong",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kDelayType,
-     .file_name = "delay/type",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "delay/type",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kDelaySyncType,
-     .file_name = "delay/syncType",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "delay/syncType",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kDelaySyncLevel,
-     .file_name = "delay/syncLevel",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "delay/syncLevel",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kLpfMode,
-     .file_name = "lpfMode",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "lpfMode",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kHpfMode,
-     .file_name = "hpfMode",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "hpfMode",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kSidechainSyncLevel,
-     .file_name = "sidechain/syncLevel",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "sidechain/syncLevel",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kModFxType,
-     .file_name = "modFXType",
-     .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
+	 .file_name = "modFXType",
+	 .flags = plugin::ParamFlag::Stepped | plugin::ParamFlag::Enum | plugin::ParamFlag::Setting},
     {.id = setting::kCompThreshold, .file_name = "audioCompressor/thresh", .flags = plugin::ParamFlag::Setting},
     {.id = setting::kCompRatio, .file_name = "audioCompressor/ratio", .flags = plugin::ParamFlag::Setting},
     {.id = setting::kCompAttack, .file_name = "audioCompressor/attack", .flags = plugin::ParamFlag::Setting},

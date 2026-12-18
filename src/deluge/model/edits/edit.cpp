@@ -1,4 +1,5 @@
 #include "model/edits/edit.h"
+#include "base/error.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
 #include "project/lane_write_scope.h"

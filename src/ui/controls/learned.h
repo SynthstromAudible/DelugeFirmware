@@ -21,6 +21,8 @@
 /// @brief Learned MIDI knobs: a CC or pitch bend a knob of the song's mapping table is learned to moves the knob's
 ///        param, found by address among the owners that play.
 
+#include "plugin/types/param.h"
+#include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"

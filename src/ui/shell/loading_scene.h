@@ -1,8 +1,8 @@
 #pragma once
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/state.h"
-
-import std.compat;
+#include "ui/widgets/oled/frame.h"
 
 namespace deluge::ui::shell {
 

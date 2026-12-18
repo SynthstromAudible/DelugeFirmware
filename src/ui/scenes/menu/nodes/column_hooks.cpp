@@ -20,10 +20,13 @@
 
 #include "ui/scenes/menu/nodes/column_hooks.h"
 
+#include "instruments/classic/sound_state.h"
+#include "project/doc_audio_clip.h"
+#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h" // node_text, for the formatted names the level columns cut
-#include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/dx.h"
 
 #include "effects/words.h"
 #include "gui/l10n/effect_names.h"
@@ -35,6 +38,13 @@
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/present.h"
+#include "ui/widgets/oled/column_drawings.h"
+#include "ui/widgets/oled/columns.h"
 
 import std.compat;
 
@@ -460,10 +470,10 @@ std::optional<ui::widgets::oled::DrawColumn> graph(const MenuContext& ctx, int32
 	return ui::widgets::oled::DrawColumn{
 	    .shape = ui::widgets::oled::DrawColumn::Shape::FilterGraph,
 	    .filter = {.freq_raw = freq,
-	               .reso_raw = bindings::read(reso, ctx),
-	               .morph_raw = bindings::read(morph, ctx),
-	               .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::Svf,
-	               .hpf = hpf},
+		           .reso_raw = bindings::read(reso, ctx),
+		           .morph_raw = bindings::read(morph, ctx),
+		           .morphable = filter_family_of(ctx, hpf) == deluge::effects::FilterFamily::Svf,
+		           .hpf = hpf},
 	    .span_next = 1};
 }
 
@@ -666,7 +676,7 @@ ValueText mod_fx_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	const auto type = static_cast<size_t>(choice_of(mod_fx_type, ctx, bindings::read(mod_fx_type, ctx)));
 	return type < static_cast<size_t>(deluge::effects::kNumModFxTypes)
 	           ? put(deluge::l10n::mod_fx_name(static_cast<deluge::effects::ModFxType>(type)), out)
-	           : kValueTextFallback;
+			   : kValueTextFallback;
 }
 
 } // namespace deluge::ui::scenes::menu::nodes

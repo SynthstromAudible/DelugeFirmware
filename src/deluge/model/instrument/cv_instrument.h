@@ -17,9 +17,16 @@
 
 #pragma once
 
-#include "model/instrument/cv_instrument.h"
+#include "definitions_cxx.hpp"
+#include "model/instrument/instrument.h"
 #include "model/instrument/non_audio_instrument.h"
+#include "model/model_stack.h"
+#include "model/output.h"
+#include "modulation/arpeggiator.h"
 #include "project/cv_mode.h"
+#include "storage/deserializer.h"
+#include "storage/storage_manager.h"
+import std.compat;
 
 class ParamManagerForTimeline;
 class ModelStackWithThreeMainThings;

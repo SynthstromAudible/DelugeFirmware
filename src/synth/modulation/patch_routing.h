@@ -17,6 +17,7 @@
 #pragma once
 
 #include "synth/modulation/cable.h"
+#include "synth/modulation/patch_source.h"
 
 import std.compat;
 

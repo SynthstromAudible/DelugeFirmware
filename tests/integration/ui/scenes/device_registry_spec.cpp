@@ -2,13 +2,13 @@
 /// @brief The host's MIDI device registry (`io/midi/device_registry.h`): a cable's session handle and back.
 
 #include "io/midi/device_registry.h"
-#include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
+#include "midi/device_id.h"
 #include "support/spec_device.h"
 
 #include <array>
 #include <cstddef>
-#include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"

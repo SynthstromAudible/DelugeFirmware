@@ -15,6 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/sample_read/stage.h"
+#include "dsp/fixed/interpolation/interpolator.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 
 #include <argon.hpp>
 import std.compat;

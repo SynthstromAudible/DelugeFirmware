@@ -19,19 +19,23 @@
 // flush-to-zero; mul_add fuses exactly when kFusedMulAdd says so; the transpose is its own inverse.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/pack.h"
 #include "dsp/core/pack_f32.h"
 #include "dsp/core/recip_estimate.h"
 
 #include <array>
 #include <bit>
 #include <cmath>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <random>
 
+#include "dsp/core/sample.h"
+
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

@@ -38,6 +38,9 @@
 ///       declared style is KNOB while what it *draws* is neither. `Hint::None` is the honest answer, the convention for
 ///       a column whose legacy style does not match what it draws.
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
@@ -48,8 +51,10 @@
 
 #include "instruments/classic/words.h"
 #include "ui/gfx/oled/icons.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/values.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -83,11 +88,11 @@ inline std::optional<deluge::ui::widgets::oled::ArtColumn> voice_count_art(const
 inline constexpr Node voice_count = with_affect_entire(with_column_name(
     with_value_text(
         with_column_art(with_value_style(setting_item(sid(deluge::l10n::String::STRING_FOR_MAX_VOICES), Kind::Int,
-                                                      {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
-                                                       .path = "maxVoices",
-                                                       .fan_out_when = fan_out::kPolyphonic}),
-                                         deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}),
-                        voice_count_art),
+		                                              {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
+		                                               .path = "maxVoices",
+		                                               .fan_out_when = fan_out::kPolyphonic}),
+		                                 deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}),
+		                voice_count_art),
         off_at_zero_text),
     sid(deluge::l10n::String::STRING_FOR_MAX_VOICES_SHORT)));
 
@@ -101,19 +106,19 @@ inline constexpr deluge::ui::scenes::bind::Target kPolyphonic{.kind = deluge::ui
 inline const Node* polyphony_chain(const MenuContext& ctx, const MenuState&) {
 	return bindings::stored(kPolyphonic, ctx) == static_cast<int32_t>(instruments::classic::PolyphonyMode::Poly)
 	           ? &voice_count
-	           : nullptr;
+			   : nullptr;
 }
 
 inline constexpr Node polyphony = with_affect_entire(
     with_column_name(with_chain_falls_back_to_selection(with_select_chain(
                          setting_item(sid(deluge::l10n::String::STRING_FOR_POLYPHONY), Kind::Enum, kPolyphonic),
                          polyphony_chain, kPolyphonyChain)),
-                     sid(deluge::l10n::String::STRING_FOR_POLYPHONY_SHORT)));
+	                 sid(deluge::l10n::String::STRING_FOR_POLYPHONY_SHORT)));
 inline constexpr Node portamento =
     with_column_draw(with_column_name(param(sid(deluge::l10n::String::STRING_FOR_PORTAMENTO),
-                                            sound_param(deluge::instruments::classic::param::kPortamento), Hint::None),
-                                      sid(deluge::l10n::String::STRING_FOR_PORTAMENTO_SHORT)),
-                     glide_draw);
+	                                        sound_param(deluge::instruments::classic::param::kPortamento), Hint::None),
+	                                  sid(deluge::l10n::String::STRING_FOR_PORTAMENTO_SHORT)),
+	                 glide_draw);
 
 inline constexpr const Node* kVoiceChildren[] = {&voice_priority, &polyphony, &voice_count, &portamento, &unison};
 inline constexpr Node voice =

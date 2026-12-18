@@ -18,10 +18,12 @@
 #pragma once
 
 #include "arp/params.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "project/param_address.h"
 
 import std.compat;

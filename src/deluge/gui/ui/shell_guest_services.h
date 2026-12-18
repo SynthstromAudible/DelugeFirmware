@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "gui/ui/ui.h"
+#include "definitions_cxx.hpp"
 #include "hid/button.h"
 
 import std.compat;

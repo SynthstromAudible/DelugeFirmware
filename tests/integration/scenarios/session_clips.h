@@ -3,12 +3,12 @@
 /// @file
 /// @brief The session's clip gestures as the scenarios drive them: a clip made, removed, cloned or converted through
 /// the
-///        host's model (`gui/ui/shell_host/session_model.h`), at the rows layout's row as the press named it, which the
+///        host's model (`model/session/session_model.h`), at the rows layout's row as the press named it, which the
 ///        legacy session view once offered the scenarios as its own members.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/session_model.h"
 #include "model/clip/clip.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
 
 #include <cstdint>

@@ -112,7 +112,7 @@ struct EnvelopeCurve {
 		}
 		return eighths > 0
 		           ? steep(static_cast<uint32_t>(eighths), position)
-		           : sub_wrap(Q<31>::max(), steep(static_cast<uint32_t>(-eighths), kEnvelopeStageEnd - position));
+				   : sub_wrap(Q<31>::max(), steep(static_cast<uint32_t>(-eighths), kEnvelopeStageEnd - position));
 	}
 
 	/// @brief The least position at which the rising curve, full scale less @ref falling, is at least @p level.

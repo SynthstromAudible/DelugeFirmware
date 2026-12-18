@@ -57,31 +57,36 @@
 ///      the warning on `Action` in `ui/shell/scene.h`.
 ///
 #include "base/error.h"
-#include "project/device_settings.h"
+#include "base/int_limits.h"
+#include "ui/gfx/oled/icon.h"
+#include "ui/scenes/bind/ports/favourites.h"
+#include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/core/favourites_row.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/shortcut_blink.h"
-#include "ui/shell/scene.h"
-#include "ui/widgets/core/response.h"
-#include "ui/widgets/core/state.h"
-#include "ui/widgets/grid/effects.h"
-#include "ui/widgets/grid/keyboard.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text_edit.h"
-
-#include "base/int_limits.h"
-#include "ui/gfx/grid/pad_grid.h"
-#include "ui/gfx/oled/icon.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
 #include "ui/views/grid/blink.h"
 #include "ui/views/grid/favourites.h"
 #include "ui/views/grid/keyboard.h"
 #include "ui/views/grid/pad_image.h"
 #include "ui/views/oled/browser.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/keyboard.h"
+#include "ui/widgets/grid/waveform.h"
+#include "ui/widgets/oled/frame.h"
+#include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
 
@@ -180,8 +185,8 @@ struct Descriptor {
 	/// The port of each subclass's own dissection -- `SampleBrowser::opened`'s `currentPath`/`searchFilename` split
 	/// (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`) and
 	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition`
-	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Both end in "a folder plus a filename
-	/// to select", which is exactly what a `bind::ListingSpec` takes.
+	/// (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Both end in "a folder plus a
+	/// filename to select", which is exactly what a `bind::ListingSpec` takes.
 	///
 	/// @param ctx  What the browser was opened over.
 	/// @param dir  Out: the directory to list. Left empty to use `Descriptor::default_dir`.
@@ -200,10 +205,10 @@ struct Descriptor {
 	///
 	/// @note **Every file descriptor answers `DeferAndWait`, and that is a finding rather than a stub.** (The `.syx`
 	///       one's read goes through `loadDxCartridgeFile` into the bank, for the same reason as the two below.)
-	///       `SampleBrowser`'s file arm requests a sample claim (`gui/ui/browser/sample_claim.h`),
+	///       `SampleBrowser`'s file arm requests a sample claim (`storage/browse/sample_claim.h`),
 	///       which reaches `soundEditor`, `AudioEngine`, `slicer`, `PadLEDs` and
 	///       `instrumentClipView`; `LoadMidiDeviceDefinitionUI`'s requests the instrument load
-	///       (`gui/ui/load/instrument_load.h`). Both are `gui/` symbols this layer may not name
+	///       (`storage/load/instrument_load.h`). Both are `gui/` symbols this layer may not name
 	///       (`scripts/layers.toml`, `scenes-includes-outside`). That is the same wall
 	///       `ui/scenes/menu/action.h` was built for, and the same answer: the scene hands the chosen
 	///       path to its `BrowserHost`, and the application's host performs the load.
@@ -421,11 +426,11 @@ public:
 			return {};
 		}
 		if (id_ == BrowserId::MidiDeviceDefinition) {
-			return deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFFu, 0};
+			return deluge::ui::widgets::grid::GreyoutMask{.cols = 0xFFFFFFFFu, .rows = 0};
 		}
 		return pads_ != BrowserPads::Root || keyboard_visible_ || ctx_.root_is_keyboard
-		           ? deluge::ui::widgets::grid::GreyoutMask{0b10u, 0}
-		           : deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
+		           ? deluge::ui::widgets::grid::GreyoutMask{.cols = 0b10u, .rows = 0}
+				   : deluge::ui::widgets::grid::GreyoutMask{.cols = 0xFFFFFFFEu, .rows = 0};
 	}
 
 	/// @name Observable state, for specs and for whoever wires this up.

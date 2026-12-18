@@ -22,12 +22,12 @@
 
 #include "dsp/fixed/timestretch/waveform_search.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace ts = deluge::dsp::fixed::timestretch;

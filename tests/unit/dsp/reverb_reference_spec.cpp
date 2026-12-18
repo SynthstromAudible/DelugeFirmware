@@ -3,10 +3,11 @@
 #include "reference_reverb.h"
 #include "reverb_workload_records.h"
 #include "reverb_workloads.h"
-#include <cppspec.hpp>
+#include <cstddef>
 #include <tuple>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace rw = reverb_workloads;

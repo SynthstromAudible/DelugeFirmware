@@ -18,8 +18,9 @@
 #pragma once
 
 #include "button.h"
+#include "definitions_cxx.hpp"
+import std.compat;
 #include <stddef.h>
-import std;
 
 namespace Buttons {
 

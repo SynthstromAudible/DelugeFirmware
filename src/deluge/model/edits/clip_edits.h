@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "base/error.h"
 #include "model/clip/clip_writes.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 

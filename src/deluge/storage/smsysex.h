@@ -1,11 +1,11 @@
-#include "definitions_cxx.hpp"
-#include "io/midi/midi_device_manager.h"
+#include "midi/device.h"
+#include "midi/protocol/group_protocol.h"
 #include "runtime/app_loop.h"
 #include "storage/storage_manager.h"
 
 #include "io/file.hpp"
 #include "storage/fs_status.h"
-import std;
+import std.compat;
 
 struct FILdata;
 

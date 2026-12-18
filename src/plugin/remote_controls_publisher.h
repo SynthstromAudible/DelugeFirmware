@@ -22,6 +22,7 @@
 ///        pointers, the way a plugin publishes its param naming.
 
 #include "plugin/state_handle.h"
+#include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/remote_controls.h"
 

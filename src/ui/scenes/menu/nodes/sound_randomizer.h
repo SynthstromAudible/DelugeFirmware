@@ -58,6 +58,7 @@
 ///       `Node::selection_is_toggle` -- see its own definition below and `node.h`'s doc.
 
 #include "arp/params.h"
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -79,22 +80,22 @@ namespace deluge::ui::scenes::menu::nodes {
 #define DELUGE_RANDOMIZER_MIDI(node_name, name_id, title_id, path, hint)                                               \
 	inline constexpr Node node_name = with_short_column_label(                                                         \
 	    with_title(setting_item(sid(deluge::l10n::String::name_id), Kind::Int, arp_row(path, false), hint),            \
-	               sid(deluge::l10n::String::title_id)))
+		           sid(deluge::l10n::String::title_id)))
 
 /// @brief One sound-side randomizer column: an unpatched `ParamRef`, never with a MIDI or gate drum selected, which
 ///        the kit's own effects keep selected (`RandomizerUnpatchedParam::isRelevant`'s `editingNonAudioDrumRow()`).
 #define DELUGE_RANDOMIZER_PARAM(node_name, name_id, title_id, param_id, rel, hint)                                     \
 	inline constexpr Node node_name =                                                                                  \
 	    with_relevant(with_short_column_label(param(sid(deluge::l10n::String::name_id), arp_param(param_id), hint,     \
-	                                                rel, sid(deluge::l10n::String::title_id))),                        \
-	                  relevance::not_non_audio_drum_row)
+		                                            rel, sid(deluge::l10n::String::title_id))),                        \
+		              relevance::not_non_audio_drum_row)
 
 inline constexpr Node randomizer_lock =
     with_affect_entire(with_column_art(with_short_column_label(with_flips_in_list(with_selection_is_toggle(with_title(
                                            setting_item(sid(deluge::l10n::String::STRING_FOR_RANDOMIZER_LOCK),
-                                                        Kind::Enum, arp_row("arpeggiator/randomizerLock")),
+										                Kind::Enum, arp_row("arpeggiator/randomizerLock")),
                                            sid(deluge::l10n::String::STRING_FOR_ARP_RANDOMIZER_LOCK_TITLE))))),
-                                       lock_art));
+	                                   lock_art));
 
 // `RandomizerUnpatchedParam::isRelevant`
 // (`origin/main:src/deluge/gui/menu_item/randomizer/randomizer_unpatched_param.h`) -- the non-global ids need the
@@ -114,9 +115,9 @@ DELUGE_RANDOMIZER_MIDI(spread_octave_midi, STRING_FOR_SPREAD_OCTAVE, STRING_FOR_
 /// A global id, so with the arp off too; not on a MIDI or gate drum row, which the kit's own effects keep selected.
 inline constexpr Node spread_velocity =
     with_relevant(with_short_column_label(param(sid(deluge::l10n::String::STRING_FOR_SPREAD_VELOCITY),
-                                                arp_param(deluge::arp::param::kSpreadVelocity), Hint::Bar, ParamShows{},
-                                                sid(deluge::l10n::String::STRING_FOR_SPREAD_VELOCITY_MENU_TITLE))),
-                  relevance::not_non_audio_drum_row);
+	                                            arp_param(deluge::arp::param::kSpreadVelocity), Hint::Bar, ParamShows{},
+	                                            sid(deluge::l10n::String::STRING_FOR_SPREAD_VELOCITY_MENU_TITLE))),
+	              relevance::not_non_audio_drum_row);
 DELUGE_RANDOMIZER_MIDI(spread_velocity_midi, STRING_FOR_SPREAD_VELOCITY, STRING_FOR_SPREAD_VELOCITY_MENU_TITLE,
                        "arpeggiator/spreadVelocity", Hint::Bar);
 

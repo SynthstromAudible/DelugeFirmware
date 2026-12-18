@@ -16,8 +16,9 @@
  */
 
 #include "model/consequence/consequence_output_existence.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/song/song.h"

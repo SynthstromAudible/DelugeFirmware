@@ -16,6 +16,7 @@
  */
 
 #include "storage/multi_range/multi_wave_table_range.h"
+#include "storage/audio/audio_file_holder.h"
 
 MultiWaveTableRange::MultiWaveTableRange() {
 }

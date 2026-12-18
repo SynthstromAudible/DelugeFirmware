@@ -1,4 +1,5 @@
 #include "ui/widgets/core/knob_indicator.h"
+#include "ui/widgets/core/led_frame.h"
 
 import std.compat;
 

@@ -17,6 +17,11 @@
 
 #include "model/project_bridge/param_ids.h"
 
+#include "model/project_bridge/owner_plugin.h"
+#include "modulation/params/param.h"
+#include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "ui/controls/follow.h"
 
 #include "arp/params.h"
@@ -27,8 +32,11 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
+#include "project/doc_drum.h"
+#include "project/doc_output.h"
+#include "project/song.h"
 
-import std;
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -174,6 +182,20 @@ deluge::plugin::ParamId depthOfCableWord(deluge::plugin::ParamId cable) {
 
 deluge::plugin::ParamId cableWordIdOf(deluge::plugin::ParamId depth) {
 	return deluge::plugin::ParamId{cableWordOf(depth)};
+}
+
+bool ownerNamesParam(const deluge::project::Song& song, const deluge::project::OwnerId& owner,
+                     deluge::plugin::ParamId id) {
+	bool sound = false;
+	if (owner.kind == deluge::project::OwnerId::Kind::INSTRUMENT) {
+		const deluge::project::DocOutput* output = song.output_structure.find(owner.id);
+		sound = output != nullptr && static_cast<bool>(output->instrument);
+	}
+	else if (owner.kind == deluge::project::OwnerId::Kind::DRUM) {
+		const deluge::project::DocDrum* drum = song.drum_structure.find(owner.id);
+		sound = drum != nullptr && drum->drum_type == DrumType::SOUND;
+	}
+	return !sound || instrument::runtime_slot(id).has_value();
 }
 
 deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {

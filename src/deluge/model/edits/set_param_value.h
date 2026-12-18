@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/lane_target.h"
 #include "project/interpolation.h"

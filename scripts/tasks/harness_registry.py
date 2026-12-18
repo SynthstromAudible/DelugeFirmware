@@ -76,7 +76,7 @@ PROBES = {
     "arm-linux-gnueabihf-gcc": (
         "apt install g++-arm-linux-gnueabihf -- clang builds for arm-linux against its sysroot, /usr/arm-linux-gnueabihf"
     ),
-    "arm-none-eabi-gcc": (
+    "dbt-toolchain": (
         "run ./dbt once (without DBT_NOENV) to fetch the pinned toolchain into toolchain/current, "
         "or point DBT_TOOLCHAIN_PATH at a directory holding one"
     ),
@@ -906,11 +906,13 @@ def probe(requirement: str, root: Path) -> bool:
         case "arm-linux-gnueabihf-gcc":
             # What the arm-linux builds use of it: the sysroot's C library and libstdc++, which clang links against.
             return (Path("/usr/arm-linux-gnueabihf/include/stdio.h")).is_file()
-        case "arm-none-eabi-gcc":
-            # Where deluge_storage_sample_convert's build.rs looks for the device compiler.
-            base = Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root)
-            return (
-                base / "toolchain/current/arm-none-eabi-gcc/bin/arm-none-eabi-g++"
+        case "dbt-toolchain":
+            # What deluge_storage_sample_convert's build.rs takes from it: ATfE's clang++ and the GCC sysroot.
+            current = (
+                Path(os.environ.get("DBT_TOOLCHAIN_PATH") or root) / "toolchain/current"
+            )
+            return (current / "atfe/bin/clang++").is_file() and (
+                current / "arm-none-eabi-gcc/arm-none-eabi/include/stdio.h"
             ).is_file()
         case "song-corpus":
             for var in ("DELUGE_SONG_CORPUS", "DELUGE_BACKUP"):

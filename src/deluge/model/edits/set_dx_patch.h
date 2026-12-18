@@ -1,10 +1,9 @@
 #pragma once
 
-#include "instruments/classic/sound_state.h"
+#include "base/error.h"
+#include "instruments/classic/source_constants.h"
 #include "model/edits/edit.h"
 #include "project/instrument_slot.h"
-
-import std.compat;
 
 namespace deluge::edits {
 

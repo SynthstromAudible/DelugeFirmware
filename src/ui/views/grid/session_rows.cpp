@@ -1,6 +1,10 @@
 #include "ui/views/grid/session_rows.h"
 
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/views/grid/track_sidebar.h"
+#include "ui/widgets/grid/frame.h"
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

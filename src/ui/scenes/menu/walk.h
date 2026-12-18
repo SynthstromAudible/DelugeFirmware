@@ -3,7 +3,10 @@
 /// @file
 /// @brief The menu's walk through its tree, and the read-only page queries the walk, the view and the buttons share.
 
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/menu/value_session.h"
 #include "ui/shell/scene.h"

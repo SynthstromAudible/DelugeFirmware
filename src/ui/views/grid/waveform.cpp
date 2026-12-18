@@ -1,6 +1,9 @@
 #include "ui/views/grid/waveform.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/waveform.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::views::grid {
 

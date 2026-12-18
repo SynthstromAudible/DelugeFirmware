@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "gui/colour/colour.h"
 #include "midi/device.h"
 
 import deluge.music;
+import std.compat;
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1
 

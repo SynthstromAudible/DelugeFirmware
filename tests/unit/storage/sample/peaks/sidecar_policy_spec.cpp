@@ -17,6 +17,8 @@
 
 #include "storage/audio/sidecar_policy.h"
 
+#include <cstdint>
+
 #include "cppspec.hpp"
 
 // When a sample's sidecar is written: after its lookup, when it completes, grows by a quarter, or learns a pitch.

@@ -24,8 +24,8 @@
 /// `indicator_leds` and `View`. This header names no port type, so `UI`'s base hooks and the views include it.
 
 #include "board_layout.hpp"
-#include "gui/colour/colour.h"
 #include "project/param_address.h"
+#include "ui/gfx/grid/rgb.h"
 
 import std.compat;
 

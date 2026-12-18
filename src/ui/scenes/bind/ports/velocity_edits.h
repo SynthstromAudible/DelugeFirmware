@@ -7,6 +7,7 @@
 /// Velocities are MIDI velocities, 1..127 in a `uint8_t` (0 for none); none is fixed point. Ticks are the clip's.
 
 #include "project/clip_address.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 

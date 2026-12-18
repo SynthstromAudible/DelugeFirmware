@@ -1,9 +1,18 @@
 #include "model/edits/delete_param_automation.h"
 
+#include "base/error.h"
 #include "model/action/action_logger.h"
+#include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
+#include "model/edits/lane_records.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/set_param_value.h"
 #include "model/project_bridge/lane_target.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
+#include "project/lane_records.h"
+#include "project/param_address.h"
+import std;
 
 namespace deluge::edits {
 

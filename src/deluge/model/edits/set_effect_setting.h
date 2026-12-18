@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/fx_chain.h"
 #include "serialization/value.h"

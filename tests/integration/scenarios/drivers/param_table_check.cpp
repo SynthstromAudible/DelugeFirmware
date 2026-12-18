@@ -28,12 +28,11 @@
 //     recorded
 
 #include "arp/params.h"
-#include "effects/bitcrush.h"
-#include "effects/compressor.h"
+#include "definitions_cxx.hpp"
 #include "effects/delay.h"
-#include "effects/equalizer.h"
 #include "effects/filter.h"
 #include "effects/mod_fx.h"
+#include "effects/param_fragment.h"
 #include "effects/reverb.h"
 #include "effects/stutter.h"
 #include "host/chains/naming.h"
@@ -48,17 +47,23 @@
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
+#include "plugin/types/param_naming.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_defaults_reference.h"
 #include "scenarios/drivers/param_names_reference.h"
 #include "support/main_numbering.h"
 #include "synth/matrix/descriptors.h"
 #include "util/functions.h"
+#include "util/misc.h"
 
+#include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -226,7 +231,7 @@ struct Checker {
 		    && deluge::ui::scenes::spec::main_numbering::arp_id_of_patched(info.id.value).has_value();
 		const deluge::plugin::ParamFlags flags =
 		    destination_only ? reference_predicates::flagsOf(kind, index) | deluge::plugin::ParamFlag::DestinationOnly
-		                     : reference_predicates::flagsOf(kind, index);
+			                 : reference_predicates::flagsOf(kind, index);
 		if (info.flags != flags) {
 			std::fprintf(io.err, "%s %u: flags %#x, the runtime's predicates give %#x\n", table, info.id.value,
 			             info.flags.bits, flags.bits);

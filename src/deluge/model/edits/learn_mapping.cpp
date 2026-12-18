@@ -1,29 +1,42 @@
 #include "model/edits/learn_mapping.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 
+#include "instruments/classic/params.h"
 #include "io/debug/log.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
+#include "midi/protocol/mpe_zones.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/bend_range_for.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/edits/setting_edit.h"
+#include "model/fx/effects_owner.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
+#include "model/lane_owner.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/mapping_bridge.h"
 #include "model/project_bridge/midi_command.h"
+#include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_snapshot.h"
+#include "modulation/knob_target.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
-#include "processing/sound/sound_drum.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/param_address.h"
+#include "synth/modulation/cable.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 
@@ -70,7 +83,7 @@ std::optional<deluge::project::OwnerParamTarget> knobTargetIn(const deluge::mode
 	const bool isSound = effects->sound != nullptr;
 	return deluge::project::OwnerParamTarget{
 	    *address, deluge::bridge::controlTargetOf(param, isSound ? deluge::bridge::OwnerPlugin::INSTRUMENT
-	                                                             : deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE)};
+		                                                         : deluge::bridge::OwnerPlugin::GLOBAL_EFFECTABLE)};
 }
 
 /// The kit whose row @p drum is.

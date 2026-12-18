@@ -7,6 +7,7 @@
 #include "host/chains/naming.h"
 #include "instrument_test_plugins.h"
 #include "instruments/classic/naming.h"
+#include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
 
 #include <array>

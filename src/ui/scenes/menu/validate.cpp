@@ -65,7 +65,12 @@
 #include "ui/scenes/menu/validate.h"
 
 #include "arp/params.h"
+#include "base/fixed_vector.h"
+#include "plugin/types/param.h"
+#include "project/device_settings.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
+#include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/shortcuts.h"
 
@@ -73,7 +78,7 @@
 #include "instruments/classic/params.h"
 #include "ui/gfx/grid/pad_grid.h" // kMaxGridCols / kMaxGridRows -- the widest pad grid to sweep
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 

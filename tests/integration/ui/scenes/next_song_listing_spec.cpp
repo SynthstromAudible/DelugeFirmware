@@ -3,18 +3,19 @@
 ///        browsers' order, wrapping at either end, listed through a lister.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host/walks/next_song_listing.h"
+#include "storage/browse/walks/next_song_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "util/name_compare.h"
 
 #include "fakes.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

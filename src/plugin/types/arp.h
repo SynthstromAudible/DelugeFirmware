@@ -25,7 +25,9 @@
 /// gate, rhythm, …) are params on a sound and on the whole-kit arp; they are settings only on a MIDI or CV clip and
 /// on a MIDI or gate kit row, where nothing automates them. A file writes them as signed 32-bit numbers.
 
+#include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 
 import std.compat;
@@ -190,10 +192,10 @@ inline constexpr std::array kRows{
     integer("arpeggiator/chordType", 0, kArpChordTypes - 1, 0, SettingUnits::None, &kChordTypeExtras),
     // The level itself (1–9, 0 = off), whatever the song's tick magnitude; a sound's element holds it relative.
     SettingInfo{.path = "arpeggiator/syncLevel",
-                .min = 0,
-                .max = kMaxSyncLevel,
-                .units = SettingUnits::SyncLevel,
-                .extras = &kSyncExtras},
+	            .min = 0,
+	            .max = kMaxSyncLevel,
+	            .units = SettingUnits::SyncLevel,
+	            .extras = &kSyncExtras},
     choice("arpeggiator/syncType", kArpSyncTypeWords),
     SettingInfo{.path = "arpeggiator/randomizerLock", .kind = SettingKind::Bool},
     SettingInfo{.path = "arpeggiator/kitArp", .kind = SettingKind::Bool, .default_value = 1, .extras = &kKitArpExtras},

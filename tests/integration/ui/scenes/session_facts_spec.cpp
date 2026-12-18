@@ -1,11 +1,14 @@
 /// @file
 /// @brief The host's `SessionFacts` against the song and transport legacy's session view reads.
 
+#include "definitions_cxx.hpp"
 #include "project/lane_write_scope.h"
+#include "project/track_kind.h"
 #include "support/differential/differential.h"
+#include "support/popup_capture.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_facts.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/audio_input_for.h"
@@ -13,16 +16,29 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "model/song/song.h"
 #include "processing/audio_output.h"
+#include "support/session_song.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <cstring>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "ui/views/oled/clip_name.h"
+#include "ui/views/oled/session_main.h"
+
+#include "definitions_cxx.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include <cstdint>
+#include <optional>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

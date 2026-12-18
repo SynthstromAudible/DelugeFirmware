@@ -9,16 +9,16 @@
 /// a clear and a clear of every lane each open their own. The two-pad line keys its values through the FPU
 /// (`float`), and the view's columns divide only there.
 
+#include "gui/ui/shell_host/automation_edits.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/note_edits.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
+#include "instruments/classic/cable_records.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/mod_matrix.h"
 #include "memory/memory_allocator_interface.h"
@@ -40,12 +40,12 @@
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/shift_lane.h"
-#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/copied_param_automation.h"
 #include "modulation/automation/lane_ops.h"
@@ -55,13 +55,25 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
 #include "processing/players/playing_value.h"
+#include "project/clip_address.h"
 #include "project/interpolation.h"
+#include "project/note_params.h"
+#include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "util/notify.h"
 
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "project/param_node.h"
+#include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 import std.compat;
 
 namespace deluge::gui::shell_host::automation {
@@ -520,7 +532,7 @@ public:
 		}
 		// The label's Edit marks the track edited, so the label is saved with the song or preset.
 		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
-		                       serialization::Value::makeScalar(std::string{name}));
+		                       serialization::Value::make_text(std::string{name}));
 		return true;
 	}
 

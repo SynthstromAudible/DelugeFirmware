@@ -44,7 +44,6 @@
 #include "dsp/core/constexpr_for.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/kernel.h"
-#include "dsp/core/types.h"
 #include "dsp/core/wrapping.h"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "dsp/fixed/dx7/lookup.h"

@@ -5,6 +5,8 @@
 /// 16-digit node records (the value, then the position with bit 31 its interpolation flag).
 
 #include "project/param_automation.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
 #include "serialization/value.h"
 
 import std.compat;

@@ -1,4 +1,6 @@
 #include "ui/scenes/services/source_names.h"
+#include "gui/l10n/strings.h"
+#include "synth/modulation/patch_source.h"
 
 namespace deluge::ui::scenes::services {
 

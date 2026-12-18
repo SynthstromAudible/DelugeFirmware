@@ -1,5 +1,7 @@
 #include "button.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+import std.compat;
 
 namespace deluge::hid {
 

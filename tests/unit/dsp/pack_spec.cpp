@@ -37,15 +37,14 @@
 
 #include <array>
 #include <concepts>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 

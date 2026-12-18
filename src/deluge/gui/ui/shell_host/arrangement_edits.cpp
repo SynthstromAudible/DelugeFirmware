@@ -3,21 +3,25 @@
 ///        id, each through the instance Edits and filed as one undo step as `main` files the arranger's gesture, with
 ///        the arrangement's playback told of every span an edit changes.
 
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "base/error.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 
 #include "gui/ui/shell_host/instance_lookup.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "hid/display/display.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clear_song_automation.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/shift_song_time.h"
@@ -27,17 +31,28 @@
 #include "model/song/song.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/render_instances.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/lane_publication.h"
 #include "modulation/params/param_manager.h"
-#include "modulation/params/param_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "util/notify.h"
 
-import std;
+#include "base/error.h"
+#include "memory/heaps.h"
+#include "model/edits/edit.h"
+#include "modulation/action/action_type.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 
@@ -327,9 +342,9 @@ public:
 		Action* step = nullptr;
 		const Error error =
 		    arrangement.doUniqueCloneOnClipInstance(*output, id, instance->length, true, &step,
-		                                            edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
-		                                                               .addition = ActionAddition::NOT_ALLOWED,
-		                                                               .break_history_without_step = true});
+			                                        edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                                                           .addition = ActionAddition::NOT_ALLOWED,
+			                                                           .break_history_without_step = true});
 		if (error != Error::NONE) {
 			return refuse_error(error);
 		}
@@ -381,10 +396,10 @@ public:
 		Action* action = nullptr;
 		const std::expected<project::ClipId, Error> handed =
 		    edits::hand_in(ctx, *made, model::ClipList::ARRANGEMENT_ONLY, 0,
-		                   edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
-		                                      .addition = ActionAddition::NOT_ALLOWED,
-		                                      .break_history_without_step = true},
-		                   &action);
+			               edits::StepOpening{.type = ActionType::CLIP_INSTANCE_EDIT,
+			                                  .addition = ActionAddition::NOT_ALLOWED,
+			                                  .break_history_without_step = true},
+			               &action);
 		if (!handed) {
 			return refuse_error(handed.error());
 		}

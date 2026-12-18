@@ -5,18 +5,32 @@
 ///        named as `main`'s row, checking what the scene then shows (`automation_view::misrendered`) as the row does.
 
 #include "model/clip/instrument_clip.h"
+#include "model/song/song.h"
+#include "modulation/params/param_targets.h"
 #include "project/interpolation.h"
-#include "upstream_5459/main_editor.h"
-
-#include "cppspec.hpp"
+#include "project/param_address.h"
+#include "support/automation_view_check.h"
+#include "support/popup_capture.h"
+#include "ui/scenes/automation/automation_scene.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
+
+#include "support/automation_ledger.h"
+#include "upstream_5459/main_editor.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::test::upstream_5459;

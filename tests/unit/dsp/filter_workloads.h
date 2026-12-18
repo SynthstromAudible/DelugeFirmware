@@ -38,7 +38,6 @@
 #pragma once
 
 #include "dsp/core/stereo_sample.h"
-#include "dsp/core/types.h"
 #include "dsp/fixed/filter/filter_modes.h"
 #include "dsp/fixed/noise/congruential_step.h"
 #include "reference_filters.h"
@@ -49,11 +48,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <ios>
 #include <optional>
 #include <ostream>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace filter_workloads {
@@ -501,7 +502,7 @@ inline constexpr HighPassSlot kHighNotch{.kind = HighPassSlot::Kind::SVF, .svf =
 		             .blocks = kBlocks,
 		             .step = [](size_t b) {
 			             constexpr std::array<LowPassLadderMode, 3> kModes{LM::TRANSISTOR_12DB, LM::TRANSISTOR_24DB,
-			                                                               LM::TRANSISTOR_24DB_DRIVE};
+						                                                   LM::TRANSISTOR_24DB_DRIVE};
 			             FilterStep s = at(b);
 			             s.event = b == 0 ? Event::ZERO : Event::NONE;
 			             s.signal = b % 5 == 4 ? Signal::LOUD : Signal::VOICE;
@@ -592,11 +593,11 @@ inline constexpr HighPassSlot kHighNotch{.kind = HighPassSlot::Kind::SVF, .svf =
 		             }});
 		w.push_back(
 		    {.id = id(FADE_MONO),
-		     .name = name("fade_mono", "fade_stereo"),
-		     .target = Target::DRY_WET_FADE,
-		     .stereo = stereo,
-		     .blocks = kBlocks,
-		     .step = [](size_t b) {
+			 .name = name("fade_mono", "fade_stereo"),
+			 .target = Target::DRY_WET_FADE,
+			 .stereo = stereo,
+			 .blocks = kBlocks,
+			 .step = [](size_t b) {
 			     FilterStep s = at(b);
 			     s.event = b == 0 || b == 14 || b == 22 ? Event::RESET_FADE : b == 12 ? Event::ZERO : Event::NONE;
 			     return s;

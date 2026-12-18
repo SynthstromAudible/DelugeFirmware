@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "dsp/core/stereo_sample.h"
 #include "libdeluge/audio_ports.h"
 #include "util/functions.h"
 import std.compat;

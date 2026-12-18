@@ -23,6 +23,8 @@
 #include <clap/ext/params.h>
 #include <clap/host.h>
 
+#include <clap/id.h>
+#include <clap/version.h>
 import std.compat;
 
 /// @file

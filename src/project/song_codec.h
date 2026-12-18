@@ -25,6 +25,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.music;
 
 namespace deluge::project {
 

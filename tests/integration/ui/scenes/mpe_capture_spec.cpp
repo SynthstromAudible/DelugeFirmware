@@ -5,7 +5,7 @@
 ///
 /// The synth song's row on pad row 1 has notes at squares 2, 3 and 14 (ticks 48, 72 and 336), each a square long.
 
-#include "gui/ui/note_edit_seam.h"
+#include "modulation/action/action_type.h"
 #include "project/note_address.h"
 
 #include "definitions_cxx.hpp"
@@ -26,14 +26,15 @@
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <stdio.h>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace diff = deluge::ui::test::differential;

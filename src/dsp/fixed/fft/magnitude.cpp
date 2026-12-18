@@ -15,8 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/fixed/fft/magnitude.h"
+#include "dsp/fixed/fft/complex.h"
 
-import std;
+import std.compat;
 
 namespace deluge::dsp::fixed::fft {
 

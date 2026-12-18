@@ -1,16 +1,29 @@
 // clang-format off
+#include "instruments/classic/cables.h"
 #include "instruments/classic/pages.h"
 #include "effects/setting_params.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/params.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/words.h"
+#include "plugin/remote_controls_publisher.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/remote_controls.h"
 #include "support/printers/knob_pair_printer.h"
 #include "support/printers/param_id_printer.h"
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/remote_controls_printer.h"
 #include "instruments/classic/state_rules.h"
-#include <cppspec.hpp>
+#include "synth/types/synth_mode.h"
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 namespace ip = deluge::instruments::classic::param;

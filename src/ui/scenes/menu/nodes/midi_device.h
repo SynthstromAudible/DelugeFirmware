@@ -105,12 +105,16 @@
 ///       (`mpe_zone` is reached only through `mpe_direction`'s `chain_targets`), so
 ///       `validate_tree`'s sibling-scoped `NameCollision` rule does not fire on the pair.
 
+#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
 
 #include "plugin/types/display_mapping.h"
+#include "ui/widgets/core/frame_context.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/values.h"
 
 import std.compat;
 
@@ -288,10 +292,10 @@ inline constexpr Node mpe_direction = with_select_chain(
 /// `DefaultVelocityToLevel::getMaxValue` is `kMaxMenuValue`
 /// (`origin/main:src/deluge/gui/menu_item/midi/default_velocity_to_level.h`); `IntegerWithOff` draws 0 as "OFF"
 /// (`origin/main:src/deluge/gui/menu_item/integer.cpp`), which is `ValueStyle::off_at_zero`.
-inline constexpr Node device_default_velocity_to_level =
-    with_value_style(int_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), get_device_velocity_to_level,
-                              set_device_velocity_to_level, IntRange{0, plugin::kMaxMenuSteps, 1}),
-                     deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
+inline constexpr Node device_default_velocity_to_level = with_value_style(
+    int_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), get_device_velocity_to_level, set_device_velocity_to_level,
+	         IntRange{.min = 0, .max = plugin::kMaxMenuSteps, .step = 1}),
+    deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true});
 
 inline constexpr Node device_send_clock =
     toggle_item(sid(deluge::l10n::String::STRING_FOR_CLOCK_OUT), get_device_send_clock, set_device_send_clock);

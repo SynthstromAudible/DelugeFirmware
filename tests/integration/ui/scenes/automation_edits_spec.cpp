@@ -8,19 +8,29 @@
 /// each case with no file there. The port's call, from the same setup, must leave the same lanes, and raise the
 /// popups the edit raised (a gesture's other popups, its zoom or its scroll, are the gesture's).
 
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
+#include "model/edits/set_param_value.h"
+#include "plugin/types/param.h"
+#include "project/baselines.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/param_edit.h"
+#include "project/param_node.h"
 #include "support/automation_rig.h"
 #include "support/differential/differential.h"
 #include "support/differential/frozen.h"
 #include "support/midi_out_tap.h"
+#include "support/note_edit_rig.h"
 #include "support/transport_ticks.h"
 
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/automation_lanes.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -49,16 +59,15 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "support/automation_ledger.h"
 #include "support/lane_stacks.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/rename/rename_scene.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
@@ -80,7 +89,24 @@
 #include <variant>
 #include <vector>
 
+#include "definitions_cxx.hpp"
+#include "model/edits/edit.h"
 #include "modulation/action/action_type.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/param_node.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/target.h"
+
+#include "support/automation_ledger.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace am = deluge::ui::test::automation;
@@ -299,57 +325,57 @@ constexpr uint8_t kRenamedCc = 74;
 const std::vector<OracleCase>& oracle_cases() {
 	static const std::vector<OracleCase> cases{
 	    {"write_region_square_3", K::SYNTH, editor(), [](RootRun& run) { run.feed(Steps{}.pad(3, 5)); },
-	     [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); }},
+		 [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); }},
 	    {"write_region_beside_range", K::SYNTH, editor().then(range()),
-	     [](RootRun& run) { run.feed(Steps{}.pad(10, 4)); },
-	     [](bind::AutomationEdits& edits) { return pad_write(edits, 10, 4); }},
+		 [](RootRun& run) { run.feed(Steps{}.pad(10, 4)); },
+		 [](bind::AutomationEdits& edits) { return pad_write(edits, 10, 4); }},
 	    {"write_region_inside_range", K::SYNTH, editor().then(range()),
-	     [](RootRun& run) { run.feed(Steps{}.pad(5, 4)); },
-	     [](bind::AutomationEdits& edits) { return pad_write(edits, 5, 4); }},
+		 [](RootRun& run) { run.feed(Steps{}.pad(5, 4)); },
+		 [](bind::AutomationEdits& edits) { return pad_write(edits, 5, 4); }},
 	    {"fill_linear_squares_2_to_9", K::SYNTH, editor(), [](RootRun& run) { run.feed(range()); },
-	     [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::from_toggle(true)); }},
+		 [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::from_toggle(true)); }},
 	    {"fill_linear_squares_2_to_9_interpolation_off", K::SYNTH,
-	     editor().then(Steps{}.hold(ButtonId::Shift).pad(0, 6).release(ButtonId::Shift)),
-	     [](RootRun& run) { run.feed(range()); },
-	     [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::step()); }},
+		 editor().then(Steps{}.hold(ButtonId::Shift).pad(0, 6).release(ButtonId::Shift)),
+		 [](RootRun& run) { run.feed(range()); },
+		 [](bind::AutomationEdits& edits) { return range_write(edits, project::Interpolation::step()); }},
 	    {"shift_right_one_square", K::SYNTH, editor().pad(4, 3),
-	     [](RootRun& run) {
+		 [](RootRun& run) {
 		     run.feed(Steps{}.hold(ButtonId::YEnc).turn(EncoderRole::Horizontal, 1).release(ButtonId::YEnc));
 	     },
-	     [](bind::AutomationEdits& edits) {
+		 [](bind::AutomationEdits& edits) {
 		     const ClipColumns columns;
 		     const int32_t square = columns.pos(1) - columns.pos(0);
 		     edits.shift(lpf(), square);
 		     return std::format("shift={}", square);
 	     },
-	     "shift=24"},
+		 "shift=24"},
 	    {"clear", K::SYNTH, editor().pad(4, 3),
-	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
-	     [](bind::AutomationEdits& edits) {
+		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+		 [](bind::AutomationEdits& edits) {
 		     edits.clear(lpf());
 		     return std::string{};
 	     }},
 	    {"clear_all_kit_affect_entire", K::KIT_AFFECT_ENTIRE,
-	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
-	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
-	     [](bind::AutomationEdits& edits) {
+		 editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
+		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+		 [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 		     edits.clear_all(owner);
 		     return std::format("source={}", std::to_underlying(owner.source));
 	     },
-	     "source=2"},
+		 "source=2"},
 	    {"copy_then_paste_one_window_right", K::SYNTH, editor().pad(4, 3).then(two_windows()),
-	     [](RootRun& run) {
+		 [](RootRun& run) {
 		     run.feed(Steps{}
-		                  .chord(ButtonId::Learn, ButtonId::XEnc)
-		                  .turn(EncoderRole::Horizontal, 1)
-		                  .hold(ButtonId::Learn)
-		                  .chord(ButtonId::Shift, ButtonId::XEnc)
-		                  .release(ButtonId::Learn));
+			              .chord(ButtonId::Learn, ButtonId::XEnc)
+			              .turn(EncoderRole::Horizontal, 1)
+			              .hold(ButtonId::Learn)
+			              .chord(ButtonId::Shift, ButtonId::XEnc)
+			              .release(ButtonId::Learn));
 	     },
-	     [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, lpf()); }, "copied=1 pasted=1"},
+		 [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, lpf()); }, "copied=1 pasted=1"},
 	    {"rename_cc_74", K::MIDI, Steps{}.pad(kCc74X, kCc74Y),
-	     [](RootRun& run) {
+		 [](RootRun& run) {
 		     // The rename editor's confirm, as its CC target writes the name it holds.
 		     deluge::ui::scenes::menu::MenuContext ctx{};
 		     ctx.ports = deluge::gui::shell_host::host_ports();
@@ -359,76 +385,76 @@ const std::vector<OracleCase>& oracle_cases() {
 		     (void)rename::target(rename::TargetId::MidiCc).write(ctx, kCcLabel);
 		     run.settle();
 	     },
-	     [](bind::AutomationEdits& edits) {
+		 [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, false);
 		     return std::format("renamed={}", edits.rename_cc(owner, kRenamedCc, kCcLabel) ? 1 : 0);
 	     },
-	     "renamed=1"},
+		 "renamed=1"},
 	    {"cv_copy_expression_paste_one_window_right", K::CV, cv_editor().pad(4, 3).then(two_windows()),
-	     [](RootRun& run) {
+		 [](RootRun& run) {
 		     run.feed(Steps{}
-		                  .chord(ButtonId::Learn, ButtonId::XEnc)
-		                  .turn(EncoderRole::Horizontal, 1)
-		                  .hold(ButtonId::Learn)
-		                  .chord(ButtonId::Shift, ButtonId::XEnc)
-		                  .release(ButtonId::Learn));
+			              .chord(ButtonId::Learn, ButtonId::XEnc)
+			              .turn(EncoderRole::Horizontal, 1)
+			              .hold(ButtonId::Learn)
+			              .chord(ButtonId::Shift, ButtonId::XEnc)
+			              .release(ButtonId::Learn));
 	     },
-	     [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, selected_lane()); },
-	     "copied=1 pasted=1"},
+		 [](bind::AutomationEdits& edits) { return copy_then_paste_right(edits, selected_lane()); },
+		 "copied=1 pasted=1"},
 	    {"clear_all_arrangement", K::ARRANGEMENT,
-	     editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
-	     [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
-	     [](bind::AutomationEdits& edits) {
+		 editor().pad(4, 3).then(Steps{}.chord(ButtonId::Shift, ButtonId::Clip)),
+		 [](RootRun& run) { run.feed(Steps{}.chord(ButtonId::XEnc, ButtonId::Back)); },
+		 [](bind::AutomationEdits& edits) {
 		     const bind::LaneOwner owner = deluge::gui::shell_host::automation_facts().owner_of(std::nullopt, true);
 		     edits.clear_all(owner);
 		     return std::format("source={}", std::to_underlying(owner.source));
 	     },
-	     "source=6"},
+		 "source=6"},
 	    {"paste_while_playing", K::SYNTH, editor().pad(4, 3).chord(ButtonId::Learn, ButtonId::XEnc).pad(4, 6),
-	     [](RootRun& run) {
+		 [](RootRun& run) {
 		     run.feed(Steps{}.hold(ButtonId::Learn).chord(ButtonId::Shift, ButtonId::XEnc).release(ButtonId::Learn));
 	     },
-	     [](bind::AutomationEdits& edits) {
+		 [](bind::AutomationEdits& edits) {
 		     return std::format("pasted={}", edits.paste(lpf(), ClipColumns{}.window()) ? 1 : 0);
 	     },
-	     "pasted=1", true, false},
+		 "pasted=1", true, false},
 	    {"write_region_makes_cable", K::SYNTH, Steps{}.pad(kCableX, kCableY),
-	     [](RootRun& run) { run.feed(Steps{}.pad(4, 5)); },
-	     [](bind::AutomationEdits& edits) {
+		 [](RootRun& run) { run.feed(Steps{}.pad(4, 5)); },
+		 [](bind::AutomationEdits& edits) {
 		     edits.write_region(selected_lane(), ClipColumns{}.square(4),
-		                        scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
-		                        project::Interpolation::step());
+			                    scale::press_knob(bind::LaneShape::CableDepth, {.y = 5}, false),
+			                    project::Interpolation::step());
 		     return std::string{};
 	     }},
 	    {"write_region_marks_synth_edited",
-	     K::SYNTH,
-	     editor(),
-	     [](RootRun& run) { run.feed(Steps{}.pad(3, 5)); },
-	     [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); },
-	     {},
-	     false,
-	     true},
+		 K::SYNTH,
+		 editor(),
+		 [](RootRun& run) { run.feed(Steps{}.pad(3, 5)); },
+		 [](bind::AutomationEdits& edits) { return pad_write(edits, 3, 5); },
+		 {},
+		 false,
+		 true},
 	    {"write_at_knobs_unautomated_lane", K::SYNTH, editor(),
-	     [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
-	     [](bind::AutomationEdits& edits) { return knob_write(edits, -4); }},
+		 [](RootRun& run) { run.feed(Steps{}.turn(EncoderRole::GoldUpper, -4)); },
+		 [](bind::AutomationEdits& edits) { return knob_write(edits, -4); }},
 	    {"fill_linear_to_column_at_length", K::SYNTH,
-	     editor().then(Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc)),
-	     [](RootRun& run) {
+		 editor().then(Steps{}.hold(ButtonId::XEnc).turn(EncoderRole::Horizontal, -1).release(ButtonId::XEnc)),
+		 [](RootRun& run) {
 		     run.feed(Steps{}
-		                  .down(kRangeFirstX, kRangeFirstY)
-		                  .down(kEdgeX, kRangeSecondY)
-		                  .up(kEdgeX, kRangeSecondY)
-		                  .up(kRangeFirstX, kRangeFirstY));
+			              .down(kRangeFirstX, kRangeFirstY)
+			              .down(kEdgeX, kRangeSecondY)
+			              .up(kEdgeX, kRangeSecondY)
+			              .up(kRangeFirstX, kRangeFirstY));
 	     },
-	     [](bind::AutomationEdits& edits) {
+		 [](bind::AutomationEdits& edits) {
 		     (void)pad_write(edits, kRangeFirstX, kRangeFirstY);
 		     const ClipColumns columns;
 		     edits.fill_linear(lpf(), {.pos = columns.pos(kRangeFirstX), .knob = row_knob(kRangeFirstY)},
-		                       {.pos = columns.pos(kEdgeX), .knob = row_knob(kRangeSecondY)}, columns.window(),
-		                       project::Interpolation::from_toggle(true));
+			                   {.pos = columns.pos(kEdgeX), .knob = row_knob(kRangeSecondY)}, columns.window(),
+			                   project::Interpolation::from_toggle(true));
 		     return std::format("edge={} length={}", columns.pos(kEdgeX), columns.length);
 	     },
-	     "edge=384 length=384"},
+		 "edge=384 length=384"},
 	};
 	return cases;
 }
@@ -438,7 +464,7 @@ MIDIInstrument* current_midi() {
 	Clip* const clip = getCurrentClip();
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<MIDIInstrument*>(clip->output)
-	           : nullptr;
+			   : nullptr;
 }
 
 /// @brief Whether the current clip's instrument is marked edited; none for an audio clip.

@@ -19,9 +19,9 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note_row.h"
+#include "project/topology/ids.h"
 
 import std.compat;
-
 import deluge.music;
 
 class InstrumentClip;

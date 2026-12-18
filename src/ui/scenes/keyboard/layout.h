@@ -6,6 +6,7 @@
 
 #include "gui/l10n/strings.h"
 #include "project/keyboard_state.h"
+#include "project/track_kind.h"
 #include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/clip_notes.h"
@@ -128,7 +129,7 @@ protected:
 	[[nodiscard]] uint8_t highlighted(int32_t note) const {
 		return ctx_->facts != nullptr && note >= 0 && note < kHighestKeyboardNote
 		           ? ctx_->facts->highlighted_notes()[note]
-		           : 0;
+				   : 0;
 	}
 	[[nodiscard]] uint8_t norns(int32_t note) const {
 		return ctx_->facts != nullptr && note >= 0 && note < kHighestKeyboardNote ? ctx_->facts->norns_notes()[note]

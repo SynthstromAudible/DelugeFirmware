@@ -17,11 +17,12 @@
 
 #include "storage/byte_channel.h"
 
-#include "definitions_cxx.hpp"
-#include "hid/display/display.h"
-#include "io/file.hpp"
+#include "base/panic.h"
+#include "definitions.h"
 #include "io/stall_bound.h"
+#include "libdeluge/channel.h"
 #include "libdeluge/file_bytes.h"
+#include "libdeluge/types.h"
 #include "runtime/app_loop.h"
 #include "util/boot.h"
 

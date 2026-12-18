@@ -16,7 +16,11 @@
  */
 
 #include "playback/mode/session.h"
+#include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -26,13 +30,17 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_length.h"
+#include "model/edits/edit.h"
 #include "model/note/note_row.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "playback/mode/launch_command.h"
+#include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
@@ -44,19 +52,19 @@
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
-import std;
+import std.compat;
 #include <string.h>
 // #include <algorithm>
-#include "gui/ui/load/song_loader.h"
-#include "hid/buttons.h"
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/model_stack.h"
 #include "model/topology/render_walk.h"
 #include "playback/mode/arrangement.h"
+#include "project/topology/ids.h"
+#include "storage/load/song_loader.h"
 #include "storage/storage_manager.h"
+#include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "util/containers.h"
-#include "util/notify.h"
 
 Session session{};
 
@@ -401,10 +409,11 @@ void Session::doLaunch(bool isFillLaunch) {
 	// Clip launching. But in the case where soloing is stopping entirely, other Clips are going to be launching, so
 	// we'll need to actually set these on all Outputs.
 	if (!anySoloingAfter && currentSong->anyClipsSoloing) {
-		for (Output* output = currentSong->live.media.first_output; output; output = output->next) {
+		deluge::model::for_each_output(*currentSong, [&](Output& each) {
+			Output* const output = &each;
 			output->alreadyGotItsNewClip = false;
 			output->isGettingSoloingClip = false;
-		}
+		});
 	}
 	int32_t distanceTilLaunchEvent = 0; // For if clips automatically armed cos they just started recording a loop
 
@@ -1520,7 +1529,7 @@ void Session::userWantsToArmClipsToStartOrSolo(uint8_t section, Clip* clip, bool
 		// for the longest Clip.
 		waitForClip = currentSong->getLongestActiveClipWithMultipleOrFactorLength(
 		    clip->loopLength()); // Allow it to return our same Clip if it wants - and if it's active, which could be
-		                         // what we want in the case of arming-to-solo if Clip already active
+			                     // what we want in the case of arming-to-solo if Clip already active
 
 		if (clip->launchStyle() == LaunchStyle::FILL) {
 			longestStartingClipLength = waitForClip->loopLength();
@@ -1742,7 +1751,7 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 	if (clip) {
 		if (clip->launchStyle() == LaunchStyle::DEFAULT || !doLateStart) {
 			if (!doLateStart && allowLateStart) { // Reminder - late start is never allowed for sections - just cos it's
-				                                  // not that useful, and tricky to implement
+			                                      // not that useful, and tricky to implement
 
 				// See if that given point was only just reached a few milliseconds ago - in which case we'll do a "late
 				// start"
@@ -1824,7 +1833,7 @@ void Session::armClipsToStartOrSoloWithQuantization(uint32_t pos, uint32_t quant
 								thatClip->setArmState(thatClip->activeIfNoSolo
 								                          ? getSectionLaunchStopArmStateForActiveClip(
 								                                thatClip, outputsTakenBySectionLaunch)
-								                          : ArmState::OFF);
+														  : ArmState::OFF);
 							}
 						}
 
@@ -2422,7 +2431,7 @@ void Session::afterMoveToPos(int32_t newPos, bool doingComplete, int32_t buttonP
 			giveClipOpportunityToBeginLinearRecording(clip, c, buttonPressLatency);
 
 			if (clip->armState == ArmState::ON_NORMAL) { // Rohan: What's this for again? Auto arming of
-				                                         // sections? I think not linear recording...
+			                                             // sections? I think not linear recording...
 				distanceTilLaunchEvent = std::max(distanceTilLaunchEvent, clip->loopLength());
 			}
 
@@ -2930,7 +2939,7 @@ bool Session::deletingClipWhichCouldBeAbandonedOverdub(Clip* clip) {
 
 	bool shouldBeActiveWhileExistent =
 	    clip->activeIfNoSolo; // Yep, this works better (in some complex scenarios I tested) than calling
-	                          // isClipActive(), which would take soloing into account
+		                      // isClipActive(), which would take soloing into account
 
 	if (shouldBeActiveWhileExistent && !(playbackHandler.playbackState && currentPlaybackMode == &arrangement)) {
 		int32_t newClipIndex;

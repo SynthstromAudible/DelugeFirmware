@@ -20,10 +20,14 @@
 // not written, stretches its partials with dispersion, and every Poly lane equals its Mono bit for bit.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/kernel.h"
 #include "dsp/core/mono.h"
+#include "dsp/core/pack.h"
+#include "dsp/core/pack_f32.h"
 #include "dsp/core/poly.h"
+#include "dsp/core/poly_kernel.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/delay/delay_line.h"
-#include "dsp/float/math/detail.h"
 #include "dsp/float/physical/string.h"
 
 #include "float_kernel_records.h"
@@ -33,7 +37,7 @@
 #include <bit>
 #include <cmath>
 #include <complex>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <numbers>
@@ -43,6 +47,7 @@
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using fp::delay::Layout;

@@ -3,19 +3,37 @@
 ///        pinned here against recording ports, case by case from the minder's `buttonAction` and `selectEncoderAction`;
 ///        their bodies are the host's, which the legacy minder calls too.
 
+#include "project/clip_address.h"
+#include "project/drum_type.h"
+#include "project/keyboard_state.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "support/spec_main.h"
+
+import deluge.music;
+
+#include "cppspec.hpp"
 
 using deluge::ui::scenes::deluge_profile;
 using deluge::ui::shell::ButtonId;

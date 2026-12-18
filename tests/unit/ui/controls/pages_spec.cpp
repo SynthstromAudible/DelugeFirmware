@@ -1,5 +1,20 @@
 // clang-format off
 #include "board_controls.hpp"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/remote_controls_publisher.h"
+#include "plugin/state_handle.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/doc_output.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "synth/types/synth_mode.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
 #include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
 #include "project/song.h"
@@ -15,12 +30,15 @@
 #include <algorithm>
 #include <array>
 #include "instruments/classic/state_rules.h"
-#include <cppspec.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <new>
 #include <string>
+#include <variant>
 #include "mock_panic.h"
+
+#include <cppspec.hpp>
 
 using namespace deluge;
 namespace ip = deluge::instruments::classic::param;

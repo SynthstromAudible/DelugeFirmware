@@ -249,7 +249,7 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 		    perc ? percussive_channel(f, {97, 131, 173, 211, 149}, 0) : static_cast<int32_t>(f * 0x0200'0000U);
 		input_ring[f * NUM_MONO_INPUT_CHANNELS + 1] =
 		    perc ? percussive_channel(f, {149, 97, 211, 131, 173}, 0x5bd1'e995U)
-		         : static_cast<int32_t>(f * 0x0100'0000U);
+			     : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
 	const auto channel = config_.stereo ? synth::InputChannel::Stereo : synth::InputChannel::Left;

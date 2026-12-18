@@ -1,9 +1,20 @@
 #include "controls_test_plugins.h"
 #include "project/clean_codec.h"
+#include "project/clean_header.h"
+#include "project/controller_mapping.h"
+#include "project/doc_note.h"
 #include "project/document.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/note_probability.h"
+#include "project/preset_document.h"
+#include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
+#include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -14,15 +25,17 @@
 #include "project/iterance.h"
 #include "support/printers/doc_note_printer.h"
 
-#include <cppspec.hpp>
-
+#include <cstdint>
 #include <cstdlib>
 
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include <cppspec.hpp>
+
 using namespace deluge::project;
-using deluge::serialization::parseJson;
+using deluge::serialization::parse_json;
 using deluge::serialization::Value;
 using deluge::serialization::write_json;
 namespace sch = deluge::serialization::schema;
@@ -35,7 +48,7 @@ const CodecPlugins& plugins() {
 constexpr std::string_view kFirmware = "c2.0.0-dev";
 
 SongDocument legacy_song() {
-	return *decode_song(*deluge::serialization::parseXml(R"(<song inputTickMagnitude="2" swingAmount="10">
+	return *decode_song(*deluge::serialization::parse_xml(R"(<song inputTickMagnitude="2" swingAmount="10">
 	    <reverb roomSize="1073741824"/>
 	    <sections><section id="0" numRepeats="2" midiCommandChannel="1" midiCommandNote="60"/></sections>
 	    <instruments>
@@ -50,7 +63,7 @@ SongDocument legacy_song() {
 }
 
 Value through_text(const Value& document) {
-	return *parseJson(write_json(document));
+	return *parse_json(write_json(document));
 }
 } // namespace
 
@@ -88,19 +101,19 @@ describe clean_codec("the clean format's envelope", ${
 	});
 
 	it("tells a legacy document from a clean one, and refuses it", _ {
-		const Value old = *deluge::serialization::parseXml(R"(<song/>)");
+		const Value old = *deluge::serialization::parse_xml(R"(<song/>)");
 		expect(is_clean_document(old)).to_equal(false);
-		expect(decode_clean(old, plugins()).error().kind).to_equal(sch::LoadError::Kind::NOT_A_DOCUMENT);
+		expect(decode_clean(old, plugins()).error().kind).to_equal(sch::LoadError::Kind::NotADocument);
 	});
 
 	it("refuses a preset as a song", _ {
 		const Value preset = encode_preset_clean(extract_preset(legacy_song(), 1), 2, kFirmware, plugins());
-		expect(decode_clean(preset, plugins()).error()).to_equal(sch::LoadError{sch::LoadError::Kind::WRONG_KIND, "deluge/kind"});
+		expect(decode_clean(preset, plugins()).error()).to_equal(sch::LoadError{sch::LoadError::Kind::WrongKind, "deluge/kind"});
 	});
 
 	it("reads a document of another revision, noting it", _ {
 		Value written = through_text(encode_clean(legacy_song(), kFirmware, plugins()));
-		written.find_mut("deluge")->replace_or_append("schema", Value::makeNumber(kSchemaRevision + 1));
+		written.find_mut("deluge")->replace_or_append("schema", Value::make_integer(kSchemaRevision + 1));
 		const auto back = decode_clean(written, plugins());
 		expect(back).to_have_value();
 		expect(back->report.notes).to_equal(std::vector<sch::LoadNote>{{sch::LoadNote::Kind::SchemaRevisionDiffers, "deluge/schema"}});
@@ -124,7 +137,7 @@ describe clean_codec("the clean format's envelope", ${
 		Value two = one;
 		Value outputs = *one.find("preset")->find("outputs");
 		Value second = outputs.items()[0];
-		second.replace_or_append("id", Value::makeNumber(9));
+		second.replace_or_append("id", Value::make_integer(9));
 		outputs.append(second);
 		two.find_mut("preset")->replace_or_append("outputs", outputs);
 		const auto back = decode_preset_clean(through_text(two), plugins());
@@ -138,7 +151,7 @@ describe clean_codec("the clean format's envelope", ${
 		const schema::CleanContext clean{&plugins(), 1};
 		for (uint32_t seed = 1; seed <= 100; ++seed) {
 			const auto checked = sch::test::round_trip(schema::kSongSchema,
-			    sch::test::Generator{seed}.record(schema::kSongDesc), &clean);
+			    sch::test::Generator{seed}.record(schema::kSongDesc), clean);
 			expect(checked.error_or(std::string{})).to_equal(std::string{});
 		}
 	});

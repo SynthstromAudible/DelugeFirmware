@@ -18,16 +18,20 @@
 // The sample read head's state, seat, level copy and play byte (dsp/fixed/sample_read/read_head.h) against the
 // legacy reader's records: its seats and copies (R10) and its reference byte (A0).
 
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/sample_read/read_head.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <type_traits>
 
 #include "read_head_chunks.h"
 #include "time_stretcher_records.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 namespace r = time_stretcher_records;
@@ -80,7 +84,7 @@ Tally seat_mismatches() {
 			const ReadHead::State want = state_of(row.after, src);
 			t.bad += std::get<ReadHead::Reading>(state.cursor).frame == std::get<ReadHead::Reading>(want.cursor).frame
 			             ? 0
-			             : 1;
+						 : 1;
 			t.bad += chunks.held() == std::optional<int32_t>(row.after.chunk_index) ? 0 : 1;
 		}
 		t.misses += chunks.misses();

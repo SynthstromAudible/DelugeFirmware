@@ -1,23 +1,27 @@
 // The clip lists are the model's: an Edit's write to them is what the clips stage makes the runtime follow (a clip
 // added as a clone, a dropped clip kept unlisted and taken back, the order), and a record-only write never moves it.
 
+#include "model/clip/clip_array.h"
 #include "model/clip/clip_reconciler.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "project/containers.h"
 #include "project/lane_write_scope.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::project::ClipId;

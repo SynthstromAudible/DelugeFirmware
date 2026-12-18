@@ -16,15 +16,16 @@
  */
 
 #include "model/clip/note_regrouper.h"
-
+#include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/note/note_row_vector.h"
 #include "model/song/song.h"
+#include "project/topology/ids.h"
 #include "util/exceptions.h"
 
-import std;
-
+import std.compat;
 import deluge.music;
 
 namespace {

@@ -17,6 +17,7 @@
 
 #include "base/timer_count.h"
 #include "board_config.h" // XTAL_SPEED_MHZ
+#include <stdint.h>
 
 uint32_t superfastTimerCountToNS(uint32_t timerCount) {
 	return (uint64_t)timerCount * 400000000 / XTAL_SPEED_MHZ;

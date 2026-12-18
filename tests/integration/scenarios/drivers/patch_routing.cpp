@@ -37,7 +37,9 @@
 #include <utility>
 #include <vector>
 
+#include "plugin/types/param.h"
 #include "scenarios/drivers/driver.h"
+#include "synth/modulation/cable.h"
 
 namespace {
 

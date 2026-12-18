@@ -5,11 +5,14 @@
 ///        a line and answers reads from public maps and fields.
 
 #include "project/clip_address.h"
+#include "project/drum_type.h"
 #include "project/iterance.h"
+#include "project/keyboard_state.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
+#include "project/track_kind.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
@@ -22,6 +25,7 @@
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/note_writes.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_audition.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -34,6 +38,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>

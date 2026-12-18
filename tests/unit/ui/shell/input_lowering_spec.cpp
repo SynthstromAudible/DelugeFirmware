@@ -1,10 +1,18 @@
+#include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
 #include "ui/shell/input_lowering.h"
 
-#include "cppspec.hpp"
-
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
 #include <utility>
 
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 using deluge::ui::widgets::core::EncoderRole;

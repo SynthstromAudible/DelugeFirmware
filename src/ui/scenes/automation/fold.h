@@ -8,7 +8,7 @@
 /// and relative scale are `VelocityRamp` and `RelativeScale` (`ui/scenes/automation/velocity.h`), rounded exactly.
 
 #include "ui/gfx/grid/rgb.h"
-#include "ui/scenes/automation/velocity.h"
+#include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 
 import std.compat;

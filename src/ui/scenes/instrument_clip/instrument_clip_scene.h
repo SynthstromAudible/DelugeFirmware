@@ -8,19 +8,32 @@
 /// the note-edit session (`services::NoteEditSession`). `instrument_clip/present.cpp` turns the facts into the grid
 /// views' data and `instrument_clip/present_oled.cpp` the name screen.
 
+#include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
 #include "project/song.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
 #include "ui/views/grid/note_grid.h"
 #include "ui/views/oled/clip_name.h"
+#include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 #include "ui/widgets/core/state.h"
 #include "ui/widgets/grid/columns.h"
@@ -28,7 +41,6 @@
 #include "ui/widgets/grid/rows.h"
 #include "ui/widgets/grid/slides.h"
 #include "ui/widgets/oled/frame.h"
-#include "ui/widgets/oled/scroll_text.h"
 
 import std.compat;
 

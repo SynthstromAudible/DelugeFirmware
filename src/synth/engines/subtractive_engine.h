@@ -16,7 +16,10 @@
  */
 #pragma once
 
+#include "dsp/core/fixed_point.h"
 #include "synth/engines/dual_source_engine.h"
+#include "synth/engines/engine.h"
+#include "synth/types/limits.h"
 import std.compat;
 
 namespace deluge::synth {

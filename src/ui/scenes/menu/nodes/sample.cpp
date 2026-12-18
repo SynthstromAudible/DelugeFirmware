@@ -19,22 +19,24 @@
 /// @brief The members of the three sample items. See `nodes/sample.h`.
 
 #include "ui/scenes/menu/nodes/sample.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/browser/browser_kind.h"
+#include "ui/shell/scene.h"
 #include "ui/views/oled/menu.h"
 
 #include "ui/scenes/browser/browser_scene.h" // FileBrowserItem::on_focus opens this
 #include "ui/scenes/marker/marker_scene.h"   // MarkerItem::on_focus opens this
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
-#include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h" // AudioRecorderItem::on_focus opens this
 
 #include "project/sample_marker.h"
 
 #include "ui/shell/profile.h"
-#include "ui/widgets/oled/text.h"
-import std;
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/oled/frame.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

@@ -1,5 +1,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/param_info.h"

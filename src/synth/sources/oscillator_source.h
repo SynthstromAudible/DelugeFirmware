@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "dsp/core/types.h"       // std::span<dsp::Q<31>>
+#include "dsp/core/fixed_point.h"
 #include "synth/sources/source.h" // Source, SourceBlock, BlockControls
 import std.compat;
 

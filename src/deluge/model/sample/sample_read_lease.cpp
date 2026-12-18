@@ -17,12 +17,15 @@
 
 #include "model/sample/sample_read_lease.h"
 
+#include "deluge_storage_sample_source.h"
 #include "harness/streaming_underrun.h"
+#include "libdeluge/types.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_playback_guide.h"
+#include "storage/audio/stream/sample_stream.h"
 #include "storage/cluster/cluster.h"
 
-import std;
+import std.compat;
 
 SampleReadLease::~SampleReadLease() {
 	let_go();
@@ -111,11 +114,11 @@ void SampleReadLease::ensure_source() {
 	if (source_ == nullptr) {
 		source_ = deluge_sample_source_open(
 		    backing, DelugeSampleGeometry{.audio_data_start_bytes = sample_->audioDataStartPosBytes,
-		                                  .audio_data_length_bytes = sample_->audioDataLengthBytes,
-		                                  .cluster_size_bytes = static_cast<uint32_t>(Cluster::size),
-		                                  .byte_depth = sample_->byteDepth,
-		                                  .num_channels = sample_->numChannels,
-		                                  .raw_data_format = static_cast<uint8_t>(sample_->rawDataFormat)});
+			                              .audio_data_length_bytes = sample_->audioDataLengthBytes,
+			                              .cluster_size_bytes = static_cast<uint32_t>(Cluster::size),
+			                              .byte_depth = sample_->byteDepth,
+			                              .num_channels = sample_->numChannels,
+			                              .raw_data_format = static_cast<uint8_t>(sample_->rawDataFormat)});
 		source_backing_ = backing;
 	}
 }
@@ -129,7 +132,7 @@ SampleReadLease::Residency SampleReadLease::seat_chunk(int32_t index, Direction 
 	DelugeSampleRegion region;
 	const RegionOutcome outcome = regionOutcomeFrom(
 	    deluge_sample_region_acquire_ex(source_, static_cast<uint32_t>(index), static_cast<int8_t>(direction),
-	                                    static_cast<uint32_t>(priority_), &region));
+		                                static_cast<uint32_t>(priority_), &region));
 	if (outcome != RegionOutcome::Ready) {
 		return outcome == RegionOutcome::Loading ? Residency::LOADING : Residency::UNAVAILABLE;
 	}

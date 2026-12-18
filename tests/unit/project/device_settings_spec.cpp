@@ -1,12 +1,13 @@
+#include "plugin/types/setting.h"
 #include "project/device_settings.h"
+#include "project/features.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "serialization/value.h"
 #include "support/scale_presets.h"
 
-#include "cppspec.hpp"
-#include "support/matchers/value_matchers.h"
-
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -16,7 +17,11 @@
 #include <utility>
 #include <vector>
 
+#include "support/matchers/value_matchers.h"
+
 import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;
@@ -210,7 +215,7 @@ describe device_settings("the DEVICE setting group", ${
 		Song song;
 		const SettingAddress device{SettingGroupId::DEVICE, DeviceAddress{}};
 		expect(read_setting(song, device, device_path::kCpuIndicator).has_value()).to_be_false();
-		expect(write_setting(song, device, device_path::kCpuIndicator, deluge::serialization::Value::makeNumber(0)))
+		expect(write_setting(song, device, device_path::kCpuIndicator, deluge::serialization::Value::make_integer(0)))
 		    .to_be_false();
 		expect(holds_setting(song, device, device_path::kCpuIndicator)).to_be_false();
 	});

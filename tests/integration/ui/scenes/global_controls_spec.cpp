@@ -48,11 +48,23 @@
 /// The stub claims nothing, so `UI::buttonAction`'s base (`return ActionResult::NOT_DEALT_WITH`, `gui/ui/ui.h`)
 /// hands every button on to the transport tail in `Buttons::buttonAction`.
 
+#include "base/notify/dirty_set.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
+#include "hid/button.h"
+#include "hid/display/oled_canvas/canvas.h"
+#include "libdeluge/control_surface.h"
+#include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/features.h"
+#include "project/setting_group.h"
 #include "project/song.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/global_controls.h"
@@ -61,7 +73,9 @@
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 
 #include "gui/l10n/strings.h"
@@ -83,14 +97,20 @@
 #include "support/printers/transport_action_printer.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
+#include "ui/widgets/core/led_frame.h"
+
+#include "support/current_song.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
@@ -700,7 +720,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `grep "public RootUI"`); `Buttons::buttonAction`'s tail runs for any current UI that
 		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `hid/buttons.cpp`), root or not.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -936,7 +956,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The arm's model write is `Song::setInputTickScaleClip`, and it is what is asserted. Without a clip minder on
 		// screen the arm takes its alert branch and writes nothing.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
@@ -969,7 +989,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("sync scaling: refuses while recording to the arrangement, with the popup string", _ {
 		// The arm's `cant:` label.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -994,7 +1014,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The `Fill` branch's note-editor test and its final fill toggle. The two note-fill halves are not ported; this
 		// is the arm's "otherwise", which is.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
@@ -1028,7 +1048,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// watching it come back 0 proves the arm's body ran, and leaving it poisoned proves the
 		// `allowedToDoReversion()` guard held.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		actionLogger.deleteAllLogs();
@@ -1053,13 +1073,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// skipped, while the arm is still claimed.
 		pending_global_midi_clusters() = kPoison;
 		Song* const saved = currentSong;
-		currentSong = nullptr;
+		deluge::test::make_current(nullptr);
 		expect(actionLogger.allowedToDoReversion()).to_be_false();
 		const Result guarded = rig.press(ButtonId::Back, true, 22'100);
 		expect(guarded.handled).to_be_true();
 		expect(pending_global_midi_clusters()).to_equal(kPoison);
 		rig.press(ButtonId::Back, false, 22'105);
-		currentSong = saved;
+		deluge::test::make_current(saved);
 	});
 
 	it("shift+SELECT_ENC: pushes the menu scene at the settings root", _ {
@@ -1068,7 +1088,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// (`SoundEditor::setup` in `origin/main:src/deluge/gui/ui/sound_editor.cpp`) and shift is held by this arm's
 		// own condition, so main always lands on `settingsRootMenu` (`SoundEditor::setup`'s `else` arm).
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1097,7 +1117,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `getGreyoutColsAndRows` decides by the root UI alone: an instrument clip under the settings menu keeps its
 		// audition column lit.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1116,7 +1136,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("shift+SELECT_ENC: refuses while recording to the arrangement", _ {
 		// The arm's `RecordingMode::ARRANGEMENT` popup.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1135,7 +1155,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("LEDs: declares exactly Play, Record, TapTempo, SyncScaling, Save and Load, by identity", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1158,7 +1178,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("LEDs: tracks the model: playback, recording, metronome, sync scaling, and the two holds", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1233,7 +1253,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::CLIP_VIEW)]).to_be_false();
 
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
@@ -1308,7 +1328,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("time: a clip's arming runs the flash while a clip is armed, and stops it with the phase off", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		deluge::base::notify::DirtySet arming;
@@ -1349,7 +1369,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("time: every write of a clip's arm state tells the flash, a pending overdub's included", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		fixture.clip->setArmState(ArmState::OFF);
@@ -1378,7 +1398,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// phase every normal blink shares, whose toggles the shell wakes for (`shell::led_next_change`), so the service asks for
 		// no timer of its own.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		currentSong = fixture.song;
+		deluge::test::make_current(fixture.song);
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		GlobalControls::ViewState vs;

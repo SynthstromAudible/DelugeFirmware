@@ -2,15 +2,17 @@
 /// @brief What the browser's two surfaces show, as the plain structs the views draw. Const members: nothing here writes
 ///        the scene or reads a frame.
 
-#include "project/device_settings.h"
-#include "ui/gfx/oled/font.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/grid/favourites.h"
+#include "ui/views/grid/keyboard.h"
+#include "ui/views/oled/browser.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/widgets/core/style.h"
-#include "ui/widgets/grid/favourites.h"
 #include "ui/widgets/grid/keyboard.h"
 #include "ui/widgets/grid/shortcut_blink.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/grid/waveform.h"
 
 import std.compat;
 

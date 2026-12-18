@@ -2,6 +2,8 @@
 /// @brief `deluge::model::EffectsOwner` and the functions over it: what each owner kind's `effectsOwner()` names, and
 ///        how a store, a bind and a projection reach the settings and the render's copy.
 
+#include "definitions_cxx.hpp"
+#include "dsp/core/fixed_point.h"
 #include "effects/plugin.h"
 #include "effects/state.h"
 #include "effects/words.h"
@@ -11,29 +13,38 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "modulation/sync.h"
 #include "plugin/types/sync.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
+#include "project/song.h"
 #include "storage/storage_manager.h"
 
+#include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "model/mod_controllable/filters/filter_config.h"
 #include "support/printers/effect_states_printer.h"
-#include "support/spec_main.h"
+
+#include "cppspec.hpp"
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
@@ -44,6 +55,7 @@ namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
 using deluge::model::EffectsOwner;
 using deluge::serialization::Value;
+using Q31 = deluge::dsp::Q<31>;
 
 namespace {
 
@@ -55,7 +67,7 @@ struct SettingCase {
 };
 
 Value word(std::string_view text) {
-	return Value::makeScalar(std::string{text});
+	return Value::make_text(std::string{text});
 }
 
 std::vector<SettingCase> settingCases() {
@@ -66,28 +78,34 @@ std::vector<SettingCase> settingCases() {
 	    {"lpfMode", word(fx::to_string(LpfMode::SvfNotch)), [](E& e) { e.filter.lpf_mode = LpfMode::SvfNotch; }},
 	    {"hpfMode", word(fx::to_string(HpfMode::SvfBand)), [](E& e) { e.filter.hpf_mode = HpfMode::SvfBand; }},
 	    {"filterRoute", word(fx::to_string(FilterRoute::Parallel)),
-	     [](E& e) { e.filter.route = FilterRoute::Parallel; }},
-	    {"clippingAmount", Value::makeNumber(7), [](E& e) { e.saturation.clipping_amount = 7; }},
-	    {"delay/pingPong", Value::makeNumber(0), [](E& e) { e.delay.ping_pong = false; }},
+		 [](E& e) { e.filter.route = FilterRoute::Parallel; }},
+	    {"clippingAmount", Value::make_integer(7), [](E& e) { e.saturation.clipping_amount = 7; }},
+	    {"delay/pingPong", Value::make_integer(0), [](E& e) { e.delay.ping_pong = false; }},
 	    {"delay/type", word(fx::to_string(fx::DelayType::Analog)), [](E& e) { e.delay.type = fx::DelayType::Analog; }},
-	    {"delay/syncType", Value::makeNumber(10), [](E& e) { e.delay.sync_type = SyncType::Triplet; }},
-	    {"delay/syncLevel", Value::makeNumber(5),
-	     [](E& e) { e.delay.sync_level = deluge::plugin::sync_level_from_index(5); }},
-	    {"sidechain/attack", Value::makeNumber(12345), [](E& e) { e.sidechain.attack = 12345; }},
-	    {"sidechain/release", Value::makeNumber(23456), [](E& e) { e.sidechain.release = 23456; }},
-	    {"sidechain/syncType", Value::makeNumber(19), [](E& e) { e.sidechain.sync_type = SyncType::Dotted; }},
-	    {"sidechain/syncLevel", Value::makeNumber(3),
-	     [](E& e) { e.sidechain.sync_level = deluge::plugin::sync_level_from_index(3); }},
-	    {"audioCompressor/attack", Value::makeNumber(9 << 24), [](E& e) { e.compressor.attack = 9 << 24; }},
-	    {"audioCompressor/release", Value::makeNumber(10 << 24), [](E& e) { e.compressor.release = 10 << 24; }},
-	    {"audioCompressor/thresh", Value::makeNumber(11 << 24), [](E& e) { e.compressor.threshold = 11 << 24; }},
-	    {"audioCompressor/ratio", Value::makeNumber(12 << 24), [](E& e) { e.compressor.ratio = 12 << 24; }},
-	    {"audioCompressor/compHPF", Value::makeNumber(13 << 24), [](E& e) { e.compressor.sidechain_hpf = 13 << 24; }},
-	    {"audioCompressor/compBlend", Value::makeNumber(14 << 24), [](E& e) { e.compressor.blend = 14 << 24; }},
-	    {"stutter/quantized", Value::makeNumber(0), [](E& e) { e.stutter.quantized = false; }},
-	    {"stutter/reverse", Value::makeNumber(1), [](E& e) { e.stutter.reversed = true; }},
-	    {"stutter/pingPong", Value::makeNumber(1), [](E& e) { e.stutter.ping_pong = true; }},
-	    {"stutter/useSongStutter", Value::makeNumber(0), [](E& e) { e.stutter.use_song_stutter = false; }},
+	    {"delay/syncType", Value::make_integer(10), [](E& e) { e.delay.sync_type = SyncType::Triplet; }},
+	    {"delay/syncLevel", Value::make_integer(5),
+		 [](E& e) { e.delay.sync_level = deluge::plugin::sync_level_from_index(5); }},
+	    {"sidechain/attack", Value::make_integer(12345), [](E& e) { e.sidechain.attack = 12345; }},
+	    {"sidechain/release", Value::make_integer(23456), [](E& e) { e.sidechain.release = 23456; }},
+	    {"sidechain/syncType", Value::make_integer(19), [](E& e) { e.sidechain.sync_type = SyncType::Dotted; }},
+	    {"sidechain/syncLevel", Value::make_integer(3),
+		 [](E& e) { e.sidechain.sync_level = deluge::plugin::sync_level_from_index(3); }},
+	    {"audioCompressor/attack", Value::make_integer(9 << 24),
+		 [](E& e) { e.compressor.attack = Q31::from_raw(9 << 24); }},
+	    {"audioCompressor/release", Value::make_integer(10 << 24),
+		 [](E& e) { e.compressor.release = Q31::from_raw(10 << 24); }},
+	    {"audioCompressor/thresh", Value::make_integer(11 << 24),
+		 [](E& e) { e.compressor.threshold = Q31::from_raw(11 << 24); }},
+	    {"audioCompressor/ratio", Value::make_integer(12 << 24),
+		 [](E& e) { e.compressor.ratio = Q31::from_raw(12 << 24); }},
+	    {"audioCompressor/compHPF", Value::make_integer(13 << 24),
+		 [](E& e) { e.compressor.sidechain_hpf = Q31::from_raw(13 << 24); }},
+	    {"audioCompressor/compBlend", Value::make_integer(14 << 24),
+		 [](E& e) { e.compressor.blend = Q31::from_raw(14 << 24); }},
+	    {"stutter/quantized", Value::make_integer(0), [](E& e) { e.stutter.quantized = false; }},
+	    {"stutter/reverse", Value::make_integer(1), [](E& e) { e.stutter.reversed = true; }},
+	    {"stutter/pingPong", Value::make_integer(1), [](E& e) { e.stutter.ping_pong = true; }},
+	    {"stutter/useSongStutter", Value::make_integer(0), [](E& e) { e.stutter.use_song_stutter = false; }},
 	};
 }
 

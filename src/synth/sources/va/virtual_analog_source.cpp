@@ -15,6 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/va/virtual_analog_source.h"
+#include "dsp/core/phasor.h"
+#include "synth/sources/va/va_shapes.h"
 
 namespace deluge::synth {
 

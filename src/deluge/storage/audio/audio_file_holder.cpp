@@ -18,10 +18,14 @@
 #include "storage/audio/audio_file_holder.h"
 
 #include "base/notify/dirty_set.h"
+#include "base/panic.h"
+#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "storage/audio/audio_file.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/audio_load_context.h"
 #include "storage/audio/load_trace.h"
+import std.compat;
 
 AudioFileHolder::AudioFileHolder() {
 	audioFile = nullptr;

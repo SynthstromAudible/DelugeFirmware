@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "io/midi/midi_engine.h"
 #include "util/misc.h"
 

@@ -5,7 +5,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/library_warnings.cmake)
 # deluge_library_target(<target> [ARM])
 #
 # The flags every library below the app builds with: a unity build and no LTO (so -finline-functions does the inlining,
-# at the default threshold). The app keeps an inline threshold of 5, which keeps its image small; library code inlines
+# at the default threshold; the C++ batches are cmake/deluge_std_module.cmake's, since CMake leaves scanned sources out
+# of its own). The app keeps an inline threshold of 5, which keeps its image small; library code inlines
 # more, since DSP code needs it (the mod-matrix spike measured its evaluator 15 % slower with only always_inline
 # functions inlined). DELUGE_LIBRARY marks the target so that the app's threshold leaves it alone.
 #
@@ -28,7 +29,6 @@ function(deluge_library_target target)
     CXX_STANDARD_REQUIRED ON
     CXX_EXTENSIONS ON
     UNITY_BUILD true
-    CXX_SCAN_FOR_MODULES OFF
     DELUGE_LIBRARY TRUE
   )
   target_compile_definitions(${target} PUBLIC

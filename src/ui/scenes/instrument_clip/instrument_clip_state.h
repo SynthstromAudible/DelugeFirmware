@@ -4,8 +4,9 @@
 ///        row, its blink and the remembered targets are the note-edit session's; scroll, zoom and follow are the
 ///        scene's `timeline::TimelineState`.
 
+#include "project/note_address.h"
 #include "project/topology/ids.h"
-#include "ui/scenes/bind/ports/clip_rows.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/widgets/grid/row_collapse.h"
 

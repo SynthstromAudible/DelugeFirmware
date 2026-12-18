@@ -7,8 +7,6 @@
 #include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
 
-import std;
-
 namespace deluge::ui::scenes::services {
 
 /// @brief @p source's four-character name, as the mod matrix's columns and a cable's popup show it.

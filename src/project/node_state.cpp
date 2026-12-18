@@ -1,6 +1,6 @@
 #include "project/node_state.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 

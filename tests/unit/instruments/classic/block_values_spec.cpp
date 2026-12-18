@@ -1,8 +1,15 @@
+#include "dsp/core/fixed_point.h"
+#include "dsp/fixed/filter/filter_modes.h"
+#include "effects/filter_slots.h"
+#include "effects/words.h"
+#include "instruments/classic/block_facts.h"
 #include "instruments/classic/deluge_synth.h"
 
-#include <cppspec.hpp>
+#include <array>
 #include <cstdint>
 #include <limits>
+
+#include <cppspec.hpp>
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;

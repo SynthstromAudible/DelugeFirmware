@@ -1,13 +1,20 @@
 #include "support/frames.h"
+#include "ui/gfx/oled/canvas.h"
+#include "ui/gfx/oled/geometry.h"
 #include "ui/gfx/oled/icons.h"
 #include "ui/widgets/core/metrics.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/core/state.h"
 #include "ui/widgets/core/style.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "unit/ui/gfx/support/golden.h"
+
+#include <cstdint>
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui;
 using namespace deluge::ui::widgets::oled;

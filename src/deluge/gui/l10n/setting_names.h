@@ -57,8 +57,8 @@ public:
 
 	constexpr NamesOwner(plugin::PluginId owner)
 	    : index_{owner == plugin::kDelugeInstrument   ? kDelugeInstrumentIndex
-	             : owner == plugin::kGlobalEffectable ? kGlobalEffectableIndex
-	                                                  : kOtherEngineIndex} {}
+		         : owner == plugin::kGlobalEffectable ? kGlobalEffectableIndex
+		                                              : kOtherEngineIndex} {}
 	constexpr NamesOwner(project::SettingGroupId owner) : index_{std::to_underlying(owner)} {}
 
 	/// @brief The owner as a byte: a setting group's value, then the Deluge instrument, the global effectable and any

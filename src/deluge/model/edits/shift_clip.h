@@ -1,8 +1,14 @@
 #pragma once
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_records.h"
+#include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
+#include "project/lane_records.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 
 import std.compat;
 

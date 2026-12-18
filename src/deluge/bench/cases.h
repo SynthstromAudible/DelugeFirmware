@@ -2173,6 +2173,31 @@ private:
 	int32_t value_{0};
 };
 
+/// @brief What one publish of the song's topology costs at an operation's end: the snapshot built from the records and
+/// the runtime lists of a song of kTopologyOutputs outputs, and freed (the build, without the swap or the retire).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The song
+/// is a blank song of the case's own (the bench runs before the app has one) holding kTopologyOutputs MIDI outputs.
+class TopologyPublishCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t built_{0};
+};
+
+/// @brief What the render-epoch retire of model payloads costs: kRetiredPayloads payloads let go of, then reclaimed
+/// once two render blocks have begun since, through a queue of the case's own (their destroy counts, frees nothing).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+class ModelRetireCase {
+public:
+	void setup(std::size_t n);
+	void block(std::size_t n);
+
+private:
+	std::size_t destroyed_{0};
+};
+
 /// @brief The float kernels' bench settings, one struct per kernel: the kernel, its settings for a lane and block, and
 /// whether the settings change every block.
 struct FloatOnePoleSettings {

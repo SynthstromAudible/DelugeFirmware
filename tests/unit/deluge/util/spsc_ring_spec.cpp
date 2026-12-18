@@ -1,9 +1,10 @@
 #include "util/spsc_ring.h"
 
-#include "cppspec.hpp"
 #include <cstddef>
 #include <ostream>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using deluge::util::SpscRing;
 

@@ -17,12 +17,15 @@
 
 #pragma once
 
+#include "effects/chain_core.h"
+#include "effects/filter.h"
 #include "effects/master_chain.h"
 #include "model/fx/chain_conversions.h"
 #include "model/fx/chain_view.h"
 #include "model/fx/effects_binding.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/knob_carrier.h"
+import std;
 
 namespace deluge::model {
 

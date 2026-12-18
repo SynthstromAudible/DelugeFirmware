@@ -16,12 +16,14 @@
  */
 
 #include "model/sample/sample_holder_for_voice.h"
-#include "io/debug/log.h"
+#include "base/panic.h"
+#include "definitions.h"
+#include "definitions_cxx.hpp"
+#include "deluge_storage_sample_reader.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_transpose.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
-#include "storage/storage_manager.h"
 import std.compat;
 
 SampleHolderForVoice::SampleHolderForVoice() {
@@ -155,7 +157,7 @@ void SampleHolderForVoice::sampleBeenSet(bool reversed, bool manuallySelected) {
 			        || ((Sample*)audioFile)->fileLoopStartSamples < ((Sample*)audioFile)->fileLoopEndSamples)) {
 				loopStartPos =
 				    ((Sample*)audioFile)->fileLoopStartSamples; // If it's 0, that'll translate to meaning no loop start
-				                                                // pos, which is exactly what we want in that case
+					                                            // pos, which is exactly what we want in that case
 			}
 		}
 	}

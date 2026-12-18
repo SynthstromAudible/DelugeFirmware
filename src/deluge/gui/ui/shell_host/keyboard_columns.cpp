@@ -2,11 +2,12 @@
 /// @brief The host's `KeyboardColumns`: the model actions of the keyboard's sidebar columns, moved here out of the
 ///        legacy columns, which call them too until they go.
 
-#include "gui/ui/shell_host/shell_host.h"
-
+#include "gui/ui/shell_host/keyboard_columns.h"
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "dsp/fixed/dx7/algorithms.h"
 #include "gui/ui/ui.h"
+#include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -14,11 +15,14 @@
 #include "model/song/song.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/arrangement.h"
+#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
-import std;
+import std.compat;
+import deluge.music;
 
 namespace deluge::gui::shell_host {
 

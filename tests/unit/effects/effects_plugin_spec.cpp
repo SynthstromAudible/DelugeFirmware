@@ -1,12 +1,18 @@
 #include "effect_test_states.h"
 #include "effects/plugin.h"
+#include "effects/state.h"
+#include "effects/words.h"
+#include "plugin/plugin.h"
 #include "plugin/state_handle.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/state_handle_printer.h"
 #include "support/printers/value_printer.h"
 
+#include <utility>
+
 #include <cppspec.hpp>
-#include <ostream>
 
 using deluge::effects::DelugeEffects;
 using deluge::plugin::StateHandle;

@@ -16,6 +16,9 @@
  */
 
 #include "ui/controls/takeover.h"
+#include "project/controller_mapping.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
 
 import std.compat;
 

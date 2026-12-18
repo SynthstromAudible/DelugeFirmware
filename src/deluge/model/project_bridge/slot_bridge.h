@@ -17,12 +17,15 @@
 
 #pragma once
 
-#include "definitions_cxx.hpp" // Error
+#include "base/error.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
+#include "plugin/plugin.h"
 #include "project/instrument_slot.h"
+#include "serialization/firmware_version.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 class Kit;
 class Output;

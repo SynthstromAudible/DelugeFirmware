@@ -16,6 +16,7 @@
  */
 
 #include "dsp/float/wavetable/quantise.h"
+#include "dsp/core/sample.h"
 
 import std.compat;
 #include <argon.hpp>

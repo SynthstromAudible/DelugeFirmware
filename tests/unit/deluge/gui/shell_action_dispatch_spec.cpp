@@ -18,15 +18,15 @@
 /// (`MenuScene::take_action`, `ui/scenes/menu/menu_scene.h`). Nothing in the shell, and nothing in the scene, can fail
 /// when a tick skips the poll. Only these examples can.
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_runtime.h"
 #include "support/fake_legacy_hid.h"
 #include "support/fake_legacy_ui.h"
 
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
-
-#include "cppspec.hpp"
 
 #include <array>
 #include <cstddef>
@@ -34,6 +34,10 @@
 #include <optional>
 #include <span>
 
+#include "ui/shell/scene.h"
+#include "ui/widgets/oled/frame.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::gui::ui::ShellHostUI;

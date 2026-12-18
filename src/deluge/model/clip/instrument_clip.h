@@ -16,17 +16,22 @@
  */
 
 #pragma once
-import std.compat;
-
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
+#include "io/midi/learned_midi.h"
 #include "model/clip/clip.h"
 #include "model/note/note_row_vector.h"
+#include "model/timeline_counter.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 
+import std.compat;
 import deluge.music;
 
 struct DetachedRow;

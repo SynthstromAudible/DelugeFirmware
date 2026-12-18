@@ -15,12 +15,27 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/float/rows/resonator_row.h"
+#include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
+#include "instruments/float/engine_row.h"
 #include "instruments/float/rows/tone_codec.h"
 #include "instruments/float/rows/tone_controls.h"
 
 #include "dsp/float/envelope/envelope.h"
 #include "dsp/float/shaping/macro_curves.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
+#include "synth/pool/bank_shapes.h"
+#include "synth/pool/filter_amp_stage.h"
+#include "synth/pool/resonator_stage.h"
+#include "synth/pool/resonator_voice.h"
+#include "synth/pool/shaper_stage.h"
+#include "synth/pool/stage.h"
+#include "synth/pool/tone.h"
 
 import std.compat;
 
@@ -70,37 +85,37 @@ constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
     {.id = ParamId{kResonatorExciterLevel}, .name = "exciterLevel", .default_value = 0.8f},
     {.id = ParamId{kResonatorExciterShape}, .name = "exciterShape", .default_value = 0.5f},
     {.id = ParamId{kResonatorDecay},
-     .name = "decay",
-     .min = 0.05f,
-     .max = 30.f,
-     .default_value = 2.f,
-     .space = ModSpace::Log},
+	 .name = "decay",
+	 .min = 0.05f,
+	 .max = 30.f,
+	 .default_value = 2.f,
+	 .space = ModSpace::Log},
     {.id = ParamId{kResonatorBrightness}, .name = "brightness", .default_value = 0.5f},
     {.id = ParamId{kResonatorPosition}, .name = "position", .default_value = 0.3f},
     {.id = ParamId{kResonatorStructure}, .name = "structure", .default_value = 0.4f}, // Modal: marimba
     {.id = ParamId{kResonatorCharacter}, .name = "character", .default_value = 0.5f},
     {.id = ParamId{kResonatorReleaseDamping}, .name = "releaseDamping", .default_value = 0.5f},
     {.id = ParamId{kResonatorCutoff},
-     .name = "cutoff",
-     .min = 20.f,
-     .max = 20000.f,
-     .default_value = 20000.f,
-     .space = ModSpace::Log},
+	 .name = "cutoff",
+	 .min = 20.f,
+	 .max = 20000.f,
+	 .default_value = 20000.f,
+	 .space = ModSpace::Log},
     {.id = ParamId{kResonatorResonance}, .name = "resonance", .min = 0.5f, .max = 40.f, .default_value = 0.70710678f},
     {.id = ParamId{kResonatorShaperAmount}, .name = "shaperAmount", .default_value = 0.f},
     {.id = ParamId{kResonatorLpgLevel}, .name = "lpgLevel", .default_value = 1.f},
     {.id = ParamId{kResonatorLpgColour}, .name = "lpgColour", .default_value = 0.5f},
     {.id = ParamId{kResonatorLpgDecay}, .name = "lpgDecay", .default_value = 0.5f},
     {.id = ParamId{kResonatorExciter},
-     .name = "exciter",
-     .max = static_cast<float>(kExciterNames.size() - 1),
-     .flags = kSetting,
-     .choices = kExciterNames},
+	 .name = "exciter",
+	 .max = static_cast<float>(kExciterNames.size() - 1),
+	 .flags = kSetting,
+	 .choices = kExciterNames},
     {.id = ParamId{kResonatorResonator},
-     .name = "resonator",
-     .max = static_cast<float>(kResonatorNames.size() - 1),
-     .flags = kSetting,
-     .choices = kResonatorNames},
+	 .name = "resonator",
+	 .max = static_cast<float>(kResonatorNames.size() - 1),
+	 .flags = kSetting,
+	 .choices = kResonatorNames},
 }};
 
 /// @return @p value as a step of @p count kinds: rounded, held to [0, count − 1].
@@ -167,17 +182,17 @@ synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
 }
 
 serialization::Value ResonatorRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::makeMap();
+	auto out = serialization::Value::make_map();
 	out.set("exciter",
-	        serialization::Value::makeScalar(std::string{kExciterWords[static_cast<std::size_t>(sound.exciter)]}));
+	        serialization::Value::make_text(std::string{kExciterWords[static_cast<std::size_t>(sound.exciter)]}));
 	out.set("resonator",
-	        serialization::Value::makeScalar(std::string{kResonatorWords[static_cast<std::size_t>(sound.resonator)]}));
+	        serialization::Value::make_text(std::string{kResonatorWords[static_cast<std::size_t>(sound.resonator)]}));
 	encode_tone(sound.tone, out);
 	return out;
 }
 
 bool ResonatorRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.isMap()) {
+	if (!value.is_map()) {
 		return false;
 	}
 	bool ok = true;

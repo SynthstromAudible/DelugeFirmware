@@ -6,18 +6,28 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_host/guest_scenes.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/load_browsers.h"
+#include "gui/ui/shell_host/pattern_load_port.h"
+#include "gui/ui/shell_host/preset_load_port.h"
 #include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/menu/context.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 
 #include "util/pattern_load_open.h"
 
+#include "model/edits/note_params.h"
+#include "ui/scenes/bind/ports/pattern_load.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/menu/context.h"
 import std;
 
 namespace deluge::gui::ui {

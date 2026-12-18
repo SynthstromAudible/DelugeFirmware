@@ -4,6 +4,8 @@
 /// @brief The pad-entry Edits: a note placed, a square's notes removed, a note's length set. They implement the clip
 ///        grid's NoteWrites port (`ui/scenes/bind/ports/note_writes.h`) and the clip view's pad presses.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "project/iterance.h"
 #include "project/note_address.h"

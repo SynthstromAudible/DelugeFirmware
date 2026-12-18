@@ -17,7 +17,6 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/mode.h"
 #include "dsp/core/poly_kernel.h"
 #include "dsp/core/stereo_vector.h"
 #include "dsp/core/types.h"

@@ -1,18 +1,32 @@
-#include "support/script_runner.h"
-#include "ui/shell/shell.h"
+#include "base/notify/dirty_set.h"
+#include "libdeluge/board.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/gfx/oled/font.h"
+#include "ui/gfx/oled/geometry.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/text.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <utility>
 
+#include "support/script_runner.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 using namespace deluge::ui::shell;
 
@@ -65,7 +79,7 @@ public:
 			deluge::ui::widgets::oled::text(
 			    frame, {0, b.h - 10, b.w, 10}, n,
 			    deluge::ui::widgets::oled::TextStyle{deluge::ui::gfx::oled::FontId::Apple7,
-			                                         deluge::ui::widgets::oled::Align::Centre});
+				                                     deluge::ui::widgets::oled::Align::Centre});
 		}
 	}
 

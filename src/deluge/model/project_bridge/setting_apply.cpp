@@ -16,6 +16,12 @@
  */
 
 #include "model/project_bridge/setting_apply.h"
+#include "base/error.h"
+#include "definitions_cxx.hpp"
+#include "effects/state.h"
+#include "instruments/classic/sound_state.h"
+#include "instruments/classic/source_constants.h"
+#include "libdeluge/system.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
@@ -23,17 +29,15 @@
 #include "effects/settings.h"
 #include "effects/words.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/dx7_init_voice.h"
-#include "instruments/classic/settings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/filters/filter_config.h"
 #include "model/model_stack.h"
 #include "model/song/song.h"
+#include "modulation/sync.h"
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -41,10 +45,10 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "serialization/tree.h"
+#include "serialization/value.h"
 #include "storage/multi_range/multi_wave_table_range.h"
 #include "util/comparison.h"
-#include "util/notify.h"
-import std;
+import std.compat;
 
 namespace deluge::bridge {
 
@@ -81,14 +85,14 @@ ModelStackWithSoundFlags* modelStackFor(void* memory, ::Sound& sound, ::Song& so
 		ParamManager* params = deluge::bridge::held_params(&drum, nullptr);
 		return params != nullptr
 		           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &drum, clip, params)->addSoundFlags()
-		           : nullptr;
+				   : nullptr;
 	}
 	auto& synth = static_cast<SoundInstrument&>(sound);
 	Clip* clip = synth.getActiveClip();
 	ParamManager* params = clip != nullptr ? &clip->paramManager : deluge::bridge::held_params(&synth, nullptr);
 	return params != nullptr
 	           ? setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, &synth, clip, params)->addSoundFlags()
-	           : nullptr;
+			   : nullptr;
 }
 
 /// The settings @p from with the effect setting at @p path made @p text / @p number, as its menu sets it; nullopt when
@@ -138,22 +142,22 @@ std::optional<deluge::effects::EffectStates> withEffectValue(deluge::effects::Ef
 		e.sidechain.sync_level = deluge::plugin::sync_level_from_index(number);
 	}
 	else if (path == "audioCompressor/attack") {
-		e.compressor.attack = number;
+		e.compressor.attack = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/release") {
-		e.compressor.release = number;
+		e.compressor.release = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/thresh") {
-		e.compressor.threshold = number;
+		e.compressor.threshold = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/ratio") {
-		e.compressor.ratio = number;
+		e.compressor.ratio = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/compHPF") {
-		e.compressor.sidechain_hpf = number;
+		e.compressor.sidechain_hpf = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "audioCompressor/compBlend") {
-		e.compressor.blend = number;
+		e.compressor.blend = deluge::dsp::Q<31>::from_raw(number); // a setting's word
 	}
 	else if (path == "stutter/quantized") {
 		e.stutter.quantized = on;
@@ -299,7 +303,7 @@ Error applyChange(::Sound& sound, const deluge::instruments::classic::SoundState
 		// Ranges are copied only when they may differ: a retyped slot's runtime reshaped its own
 		const bool rangesDiffer =
 		    retyped ? sound.sourceResources[s].heldRanges() != deluge::instruments::classic::source_ranges(after, id)
-		            : !deluge::instruments::classic::same_ranges(before, after, id);
+			        : !deluge::instruments::classic::same_ranges(before, after, id);
 		if (rangesDiffer) {
 			// A copy: applying them writes the sound's record, which `after` may be
 			const std::vector<synth::SourceRange> wanted = deluge::instruments::classic::source_ranges(after, id);
@@ -342,7 +346,7 @@ Error applyEffectSetting(deluge::model::EffectsOwner owner, std::string_view pat
 	}
 	const std::optional<deluge::effects::EffectStates> next =
 	    withEffectValue(owner.effects(), path, *deluge::serialization::text_of(&value),
-	                    deluge::serialization::int_of(&value).value_or(0));
+		                deluge::serialization::int_of(&value).value_or(0));
 	if (!next) {
 		return Error::UNSPECIFIED;
 	}

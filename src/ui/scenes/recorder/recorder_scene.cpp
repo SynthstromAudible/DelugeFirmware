@@ -2,22 +2,26 @@
 /// @brief `RecorderScene`. See `recorder_scene.h`.
 
 #include "ui/scenes/recorder/recorder_scene.h"
-
 #include "base/error.h"
-#include "ui/views/grid/blink.h"
-#include "ui/views/oled/recorder.h"
-#include "ui/widgets/oled/frame.h"
-
-#include "base/notify/notice_queue.h"
-
-#include "ui/scenes/bind/ports/ports.h"
-#include "ui/scenes/bind/target.h"
-#include "ui/widgets/grid/frame.h"
-
 #include "base/int_limits.h"
+#include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/setting_group.h"
-#include "project/song.h"
+#include "serialization/value.h"
+#include "ui/scenes/bind/ports/audio_facts.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/take_actions.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/context.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/blink.h"
+#include "ui/views/oled/recorder.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/grid/shortcut_blink.h"
+#include "ui/widgets/oled/frame.h"
 
 import std.compat;
 
@@ -272,8 +276,8 @@ bind::TakeTarget RecorderScene::take_target() const {
 	    .slot = *ctx_.addresses.slot,
 	    .source = source,
 	    .range = ctx_.ports.sound != nullptr ? ctx_.ports.sound->range_identity(*ctx_.addresses.slot, source,
-	                                                                            static_cast<uint16_t>(ctx_.range_index))
-	                                         : std::nullopt,
+		                                                                        static_cast<uint16_t>(ctx_.range_index))
+		                                     : std::nullopt,
 	};
 }
 

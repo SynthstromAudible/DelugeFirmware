@@ -16,7 +16,9 @@
  */
 
 #include "storage/audio/audio_file_format.h"
+#include "definitions_cxx.hpp"
 #include "libdeluge/audio_format.h" // the Rust WAV/AIFF decoder's C ABI
+#include "libdeluge/types.h"
 #include "storage/audio/audio_byte_source.h"
 import std.compat;
 
@@ -203,7 +205,7 @@ std::expected<DelugeAudioHeader, Error> decodeHeader(AudioByteSource& src, WalkO
 
 		const DelugeAudioParseStatus status =
 		    deluge_audio_header_parser_feed(&parser, reinterpret_cast<const uint8_t*>(bytes->data()),
-		                                    static_cast<uint32_t>(bytes->size()), want.start, &header);
+			                                static_cast<uint32_t>(bytes->size()), want.start, &header);
 		if (status == DELUGE_AUDIO_PARSE_DONE) {
 			return header;
 		}

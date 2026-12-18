@@ -1,18 +1,23 @@
 #include "model/edits/resize_audio_clip.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/clip_length.h"
-#include "model/edits/set_setting.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
-#include "project/setting_group.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
 
 import std.compat;
 

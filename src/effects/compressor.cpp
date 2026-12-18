@@ -16,6 +16,7 @@
  */
 
 #include "effects/compressor.h"
+#include "effects/state.h"
 
 namespace deluge::effects {
 

@@ -1,8 +1,17 @@
 #include "ui/scenes/bind/knob_assignment.h"
 
 #include "effects/setting_params.h"
+#include "plugin/types/param.h"
+#include "project/param_address.h"
+#include "project/song.h"
+#include "ui/controls/board.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/page.h"
+#include "ui/controls/pages.h"
 #include "ui/controls/resolve.h"
+#include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/page_sources.h"
+import std.compat;
 
 namespace deluge::ui::scenes::bind {
 

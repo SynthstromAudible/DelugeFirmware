@@ -1,7 +1,9 @@
-#include "cppspec.hpp"
 #include "support/frames.h"
-#include "support/spec_main.h"
 #include "ui/widgets/core/repaint_gate.h"
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using deluge::ui::widgets::core::RepaintGate;
 

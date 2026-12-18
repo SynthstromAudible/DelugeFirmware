@@ -9,6 +9,7 @@
 /// touch. Velocities are MIDI velocities (1..127); ticks are the clip's.
 
 #include "project/clip_address.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 
 import std.compat;

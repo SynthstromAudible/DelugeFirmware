@@ -17,7 +17,7 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
-#include "dsp/float/osc/saw_bands.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/u32_pack.h"
 
 import std.compat;

@@ -21,12 +21,12 @@
 #include "main_envelope_records.h"
 #include "main_envelope_stimuli.h"
 
-#include <algorithm>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace me = deluge::test::main_envelope;
 

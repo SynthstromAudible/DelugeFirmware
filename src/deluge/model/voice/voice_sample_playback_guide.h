@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "model/sample/sample_playback_guide.h"
+import std.compat;
 
 class SourceResources;
 class Sample;

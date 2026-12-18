@@ -2,12 +2,21 @@
 /// @brief The session scene's grid layout: a track a column, a section a row; the mode column (Launch, Edit, the loop
 ///        pads), the section column, the pads' launch, selection and copy, and the selected clip's pulse.
 
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/session/session_scene.h"
 
-import std;
+import std.compat;
 
-#include "ui/gfx/grid/palette.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/grid/grid_cell.h"
+#include "ui/widgets/grid/mode_column.h"
 #include "ui/widgets/grid/selection_pulse.h"
 
 #include "base/notify/notice_queue.h"
@@ -639,10 +648,11 @@ void SessionScene::pulse_step() {
 		const RGB track = RGB::fromHue(c.output_hue);
 		const RGB clip =
 		    widgets::grid::grid_cell_colour(widgets::grid::GridCell{.track_hue = c.output_hue,
-		                                                            .active = c.active,
-		                                                            .soloing = c.soloing || c.armed_to_solo,
-		                                                            .armed = c.armed,
-		                                                            .any_soloing = f->any_soloing()});
+			                                                        .active = c.active,
+			                                                        .soloing = c.soloing || c.armed_to_solo,
+			                                                        .armed = c.armed,
+			                                                        .any_soloing = f->any_soloing(),
+			                                                        .pulse = std::nullopt});
 		const bool full = clip == track;
 		const int32_t ceiling = full ? kMaxProgressFull : kMaxProgressDim;
 		const int32_t step = (full ? kBlendOffsetFull : kBlendOffsetDim) * (pulse_forward_ ? 1 : -1);

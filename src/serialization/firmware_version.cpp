@@ -1,19 +1,16 @@
 #include "serialization/firmware_version.h"
-import std.compat;
+#include "serialization/semver.h"
+import std;
 
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
-	Type type;
-
-	if (version_string[0] == 'c') {
-		type = Type::COMMUNITY;
-		version_string = version_string.substr(1);
-	}
-	else {
-		type = Type::OFFICIAL;
+	const bool community = version_string.starts_with('c');
+	const Type type = community ? Type::Community : Type::Official;
+	if (community) {
+		version_string.remove_prefix(1);
 	}
 	auto parse_result = SemVer::parse(version_string);
 	if (!parse_result) {
-		return {Type::UNKNOWN, {0, 0, 0}};
+		return {Type::Unknown, SemVer{}};
 	}
 	return FirmwareVersion{type, parse_result.value()};
 }

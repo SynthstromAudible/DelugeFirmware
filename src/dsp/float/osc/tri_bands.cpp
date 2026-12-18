@@ -17,9 +17,11 @@
 #include "dsp/float/osc/tri_bands.h"
 
 #include "board_config.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/detail/quarter_sine.h"
+#include "dsp/float/osc/saw_bands.h"
 
-import std;
+import std.compat;
 
 namespace deluge::dsp::fp {
 

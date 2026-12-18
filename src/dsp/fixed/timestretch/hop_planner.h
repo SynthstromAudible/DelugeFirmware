@@ -19,13 +19,13 @@
 #include "base/int_limits.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/noise/cong.h"
-#include "dsp/fixed/sample_read/frame_source.h"
 #include "dsp/fixed/timestretch/crossfade.h"
 #include "dsp/fixed/timestretch/hop_tuning.h"
 #include "dsp/fixed/timestretch/perc_analysis.h"
 
-import std.compat;
 #include <climits>
+
+import std.compat;
 
 namespace deluge::dsp::fixed::timestretch {
 
@@ -261,7 +261,7 @@ struct LoopPlan {
 	if (request.loop) {
 		const LoopPlan lp =
 		    loop_crossfade(*request.loop, request.position_frames, request.combined, request.ratio, request.increment,
-		                   request.shape.min_width, request.direction, request.length_frames);
+			               request.shape.min_width, request.direction, request.length_frames);
 		if (lp.kind == LoopPlan::Kind::CROSSFADE) {
 			return {.kind = HopPlan::Kind::LOOP_CROSSFADE,
 			        .start_frame = lp.start_frame,

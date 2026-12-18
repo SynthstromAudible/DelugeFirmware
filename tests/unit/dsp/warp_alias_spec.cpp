@@ -21,28 +21,31 @@
 // everything else is alias. WARP_ALIAS_PRINT=1 prints the measurements for re-recording.
 
 #include "dsp/core/flush_to_zero.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/osc/saw_bands.h"
 #include "dsp/float/osc/tri_bands.h"
 #include "dsp/float/osc/u32_pack.h"
 #include "dsp/float/warp/warp_osc.h"
 
+#include "dsp/float/wavetable/table.h"
 #include "float_wavetable_tables.h"
 #include "warp_alias_records.h"
 
 #include <array>
 #include <cmath>
-#include <cppspec.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <numbers>
+#include <span>
 #include <utility>
 #include <vector>
 
 #include "warp_spec_support.h"
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 using namespace deluge::dsp;
 using namespace deluge::dsp::fp;
@@ -69,20 +72,20 @@ struct Case {
 // ties them to single-copy renders this gate holds.
 constexpr std::array<Case, 15> kModes{
     {{.mode = warp::Mode::FM_LINEAR},
-     {.mode = warp::Mode::FM_PHASE},
-     {.mode = warp::Mode::SYNC_HARD},
-     {.mode = warp::Mode::SYNC_RATIO},
-     {.mode = warp::Mode::RING},
-     {.mode = warp::Mode::AM},
-     {.mode = warp::Mode::PW_SQUEEZE},
-     {.mode = warp::Mode::PW_ASYM},
-     {.mode = warp::Mode::PW_HARMONIC},
-     {.mode = warp::Mode::FOLD},
-     {.mode = warp::Mode::DRIVE},
-     {.mode = warp::Mode::FM_PHASE, .feedback = true, .shape = warp::Shape::SINE, .depth = 0.2f},
-     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FM_PHASE},
-     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::SYNC_HARD},
-     {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FOLD}}};
+	 {.mode = warp::Mode::FM_PHASE},
+	 {.mode = warp::Mode::SYNC_HARD},
+	 {.mode = warp::Mode::SYNC_RATIO},
+	 {.mode = warp::Mode::RING},
+	 {.mode = warp::Mode::AM},
+	 {.mode = warp::Mode::PW_SQUEEZE},
+	 {.mode = warp::Mode::PW_ASYM},
+	 {.mode = warp::Mode::PW_HARMONIC},
+	 {.mode = warp::Mode::FOLD},
+	 {.mode = warp::Mode::DRIVE},
+	 {.mode = warp::Mode::FM_PHASE, .feedback = true, .shape = warp::Shape::SINE, .depth = 0.2f},
+	 {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FM_PHASE},
+	 {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::SYNC_HARD},
+	 {.mode = warp::Mode::SUPER, .depth = 0.f, .beside = warp::Mode::FOLD}}};
 
 /// The output-rate render of @p c at @p rate: kWarmup + kBins samples, the warm-up dropped.
 [[nodiscard]] std::vector<f32> render(Case c, warp::Rate rate) {

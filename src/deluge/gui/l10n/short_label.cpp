@@ -18,6 +18,8 @@
 #include "gui/l10n/short_label.h"
 
 #include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h"
+import std;
 
 namespace deluge::l10n {
 

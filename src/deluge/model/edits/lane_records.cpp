@@ -1,13 +1,20 @@
 #include "model/edits/lane_records.h"
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/lane_states.h"
+#include "model/edits/owner_lanes.h"
+#include "model/edits/reversible_edit.h"
 #include "model/project_bridge/lane_target.h"
-#include "model/song/song.h"
 #include "modulation/automation/lane_ops.h"
 #include "project/baselines.h"
+#include "project/lane_records.h"
+#include "project/node_state.h"
 #include "project/owner_key.h"
+#include "project/param_address.h"
+#include "project/param_edit.h"
 
-import std;
+import std.compat;
 
 namespace deluge::edits {
 
@@ -130,8 +137,8 @@ std::optional<RecordedLanes> trim_lanes(Context& ctx, std::span<const LaneOwnerS
 	const auto end = static_cast<int32_t>(length);
 	std::vector<LaneEntry> entries =
 	    record_lanes(ctx, owners,
-	                 [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
-	                     project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
+		             [&](const LaneOwnerSpan& owner, const project::ParamAddress& address,
+		                 project::DocAutoParam& lane) -> std::optional<project::LaneRecord> {
 		                 const auto& nodes = lane.nodes();
 		                 if (nodes.empty() || nodes[nodes.size() - 1].pos < end) {
 			                 return std::nullopt; // nothing past the end: what plays is not read

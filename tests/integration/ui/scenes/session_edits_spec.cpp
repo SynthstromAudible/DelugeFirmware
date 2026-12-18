@@ -1,17 +1,26 @@
 /// @file
 /// @brief The host's `SessionEdits` on the eight-clip song: what each edit makes of the song, and each refusal.
 
+#include "project/clip_address.h"
+#include "project/track_kind.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/session_edits.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "support/session_song.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 
-#include "cppspec.hpp"
-
+#include <cstdint>
+#include <expected>
 #include <string>
 
+#include "project/clip_address.h"
+#include "project/track_kind.h"
+#include <cstdint>
+#include <expected>
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ss = deluge::ui::test::session;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "ui/controls/knob_focus.h"
-#include "ui/scenes/bind/target.h"
 
 namespace deluge::ui::scenes::bind {
 

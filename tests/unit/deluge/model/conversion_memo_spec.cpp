@@ -3,8 +3,9 @@
 
 #include "model/fx/conversion_memo.h"
 
-#include "cppspec.hpp"
 #include <cstdint>
+
+#include "cppspec.hpp"
 
 using deluge::model::ConversionMemo;
 

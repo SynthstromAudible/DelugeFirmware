@@ -16,11 +16,15 @@
  */
 
 #include "io/usb/usb_audio.h"
-#include "definitions.h"
+#include "board_config.h"
+#include "dsp/core/stereo_sample.h" // IWYU pragma: keep — it takes sizeof(StereoSample); the headers it uses declare the alias opaquely
 #include "io/midi/midi_engine.h"
+#include "libdeluge/audio_ports.h"
+#include "libdeluge/types.h"
 #include "libdeluge/usb.h"
 #include "libdeluge/usb_audio.h"
 #include "storage/flash_storage.h"
+#include "util/functions.h"
 import std.compat;
 
 static_assert(sizeof(StereoSample) == sizeof(DelugeStereoSample));

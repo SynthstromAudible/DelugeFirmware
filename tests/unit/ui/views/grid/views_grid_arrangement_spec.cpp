@@ -1,13 +1,17 @@
 #include "ui/gfx/grid/palette.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/views/grid/arrangement.h"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/widgets/grid/instance_row.h"
+#include "ui/widgets/grid/sidebar.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include "support/printers/rgb_printer.h"
-#include "support/spec_main.h"
 #include <array>
+#include <cstdint>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::views::grid;
 using namespace deluge::ui::widgets::grid;

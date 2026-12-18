@@ -1,14 +1,26 @@
+#include "ui/scenes/bind/ports/session_macros.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_host/session_macros.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "playback/mode/launch_command.h"
 #include "playback/mode/session.h"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/services/macro_cell.h"
 #include "ui/widgets/grid/columns.h"
 
-import std;
+#include "definitions_cxx.hpp"
+#include "project/arrangement.h"
+#include "project/clip_address.h"
+#include "project/topology/ids.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/session_macros.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

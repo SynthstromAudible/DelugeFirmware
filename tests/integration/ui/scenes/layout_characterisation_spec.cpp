@@ -23,14 +23,18 @@
 /// sample_claim scenario, which runs those claims against a card. For those rows it pins mod button 6's lower knob and
 /// the record, not that the pitch adjust survives: that is pinned here, on the clip view's new row.
 
+#include "board_config.h"
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
+#include "instruments/classic/pages.h"
+#include "instruments/classic/params.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "instruments/classic/naming.h"
 #include "model/clip/instrument_clip.h"
@@ -58,9 +62,11 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/controller_mapping.h"
 #include "project/controls_codec.h"
+#include "project/setting_group.h"
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
+#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "util/functions.h"
 
@@ -70,17 +76,17 @@
 #include "support/root_input.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.
@@ -137,7 +143,7 @@ std::vector<std::string> engine_layout(const Sound& sound) {
 
 /// @brief The first `modKnobs` in @p value, searched depth first.
 const Value* find_mod_knobs(const Value& value) {
-	if (value.isMap()) {
+	if (value.is_map()) {
 		if (const Value* found = value.find("modKnobs")) {
 			return found;
 		}
@@ -147,7 +153,7 @@ const Value* find_mod_knobs(const Value& value) {
 			}
 		}
 	}
-	if (value.isArray()) {
+	if (value.is_array()) {
 		for (const Value& item : value.items()) {
 			if (const Value* found = find_mod_knobs(item)) {
 				return found;
@@ -160,13 +166,13 @@ const Value* find_mod_knobs(const Value& value) {
 /// @brief The scalar text at @p key of @p element, or empty.
 std::string text_at(const Value& element, std::string_view key) {
 	const Value* value = element.find(key);
-	return value != nullptr && value->isScalar() ? value->str() : std::string{};
+	return value != nullptr && value->is_scalar() ? value->str() : std::string{};
 }
 
 /// @brief A file's `modKnobs` list, as names; a missing list reads as no knobs.
 std::vector<std::string> file_layout(const Value* modKnobs) {
 	std::vector<std::string> out;
-	if (modKnobs == nullptr || !modKnobs->isArray()) {
+	if (modKnobs == nullptr || !modKnobs->is_array()) {
 		return out;
 	}
 	for (const Value& boxed : modKnobs->items()) {
@@ -202,7 +208,7 @@ std::vector<std::string> preset_layout(const std::function<void()>& write) {
 
 /// @brief The song form: `<modKnobs>` as `encode_controls` writes @p record.
 std::vector<std::string> song_layout(const std::vector<project::ControllerMapping>& record) {
-	Value element = Value::makeMap();
+	Value element = Value::make_map();
 	project::encode_controls(record, deluge::instruments::classic::kNaming, element);
 	return file_layout(element.find("modKnobs"));
 }
@@ -249,7 +255,7 @@ void expect_row_layout(auto& self, spec::SongFixture& f, SoundDrum& drum, const 
 
 /// @brief The menu's write of the synth mode on @p sound: `edits::settingFor`, an Edit on its slot when it has one.
 void set_mode(Sound& sound, const char* mode) {
-	deluge::edits::settingFor(sound, "mode", Value::makeScalar(mode));
+	deluge::edits::settingFor(sound, "mode", Value::make_text(mode));
 }
 
 /// @brief A plain param's knob target.
@@ -554,21 +560,21 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			SoundDrum* synth = spec::add_drum<SoundDrum>(f);
 			// The menu's fan-out for the mode (`fan_out::kRingable`) takes a drum whose oscillators are both
 			// ringable: the second row's are made saws, the first keeps its samples.
-			deluge::edits::settingFor(*synth, "osc1/type", Value::makeScalar("saw"));
-			deluge::edits::settingFor(*synth, "osc2/type", Value::makeScalar("saw"));
+			deluge::edits::settingFor(*synth, "osc1/type", Value::make_text("saw"));
+			deluge::edits::settingFor(*synth, "osc2/type", Value::make_text("saw"));
 			// A sample row's knobs (`Sound::setupAsSample`): mod button 6's lower knob is the pitch adjust.
 			constexpr Layout kRow = with_knob(kDefaultSynth, 6, 0, "pitch");
 			constexpr Layout kRowFm = with_knob(kDefaultFm, 6, 0, "pitch");
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRow);
 			deluge::edits::Context ctx{*f.song, f.song->project};
-			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::makeScalar("fm"),
+			deluge::edits::SetKitSetting fm{*f.instrument->id(), "mode", Value::make_text("fm"),
 			                                deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, fm))).to_equal(int(Error::NONE), "the kit's FM mode edit");
 			expect(fm.drums_written()).to_equal(1u);
 			expect_row_layout(self, f, *sample, kRow);
 			expect_row_layout(self, f, *synth, kRowFm);
-			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::makeScalar("subtractive"),
+			deluge::edits::SetKitSetting back{*f.instrument->id(), "mode", Value::make_text("subtractive"),
 			                                  deluge::ui::scenes::menu::fan_out::kRingable};
 			expect(int(deluge::edits::apply(ctx, back))).to_equal(int(Error::NONE), "the kit's subtractive mode edit");
 			expect(back.drums_written()).to_equal(1u);

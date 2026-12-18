@@ -18,6 +18,12 @@
 #pragma once
 
 #include "base/function_ref.h"
+#include "board_layout.hpp"
+#include "dsp/core/fixed_point.h"
+#include "effects/state.h"
+#include "modulation/knob_target.h"
+#include "processing/players/param_reads.h"
+#include "processing/players/set_kind.h"
 #include "processing/players/sound_player.h"
 
 #include "bench/render_profile.h"
@@ -42,16 +48,21 @@
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
 #include "project/slot_writer.h"
-#include "serialization/value.h"
+#include "storage/audio/sample_load_walk.h"
+#include "storage/multi_range/multi_range.h"
 #include "synth/engines/engine_table.h"
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/lfo.h"
+#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
-#include "util/misc.h"
-import std;
+#include "synth/voice/voice_clock.h"
+#include "synth/voice/voice_host.h"
+#include "util/containers.h"
+import std.compat;
+#include <cstddef>
 
 struct CableGroup;
 namespace deluge::dsp {

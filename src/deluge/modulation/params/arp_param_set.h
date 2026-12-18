@@ -5,9 +5,15 @@
 
 #include "arp/params.h"
 #include "arp/values.h"
+#include "definitions_cxx.hpp"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_collection.h"
 #include "modulation/params/param_set.h"
+#include "plugin/types/param.h"
+#include "processing/players/set_kind.h"
 
-import std;
+import std.compat;
 
 /// @brief The runtime store of one arp's params: a sound's, a kit's, a kit row's, or a MIDI or CV clip's. It sits in
 ///        its owner's ParamManager as the last main collection, so playback, undo, cloning and stealing carry it as
@@ -20,7 +26,7 @@ public:
 	ArpParamSet(ArpParamSet const& other);
 	Error clone(ParamCollection*& result, bool copy_automation,
 	            int32_t reverse_direction_with_length = 0) const override;
-	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::Arp; }
+	deluge::modulation::params::Kind getParamKind() const override { return deluge::modulation::params::Kind::Arp; }
 
 	/// @brief An arp set (a sound's rate is the base of the matrix's arp-rate destination: model::onLaneChanged
 	/// repatches

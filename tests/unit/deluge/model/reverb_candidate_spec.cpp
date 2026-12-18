@@ -4,10 +4,11 @@
 
 #include "model/fx/reverb_candidate.h"
 
-#include "cppspec.hpp"
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+#include "cppspec.hpp"
 
 namespace {
 

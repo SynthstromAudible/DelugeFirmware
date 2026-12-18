@@ -1,8 +1,16 @@
 #include "support/model_fixture.h"
 
-#include "instruments/classic/codec.h"
+#include "effects/state.h"
 #include "instruments/classic/deluge_synth.h"
+#include "instruments/classic/sound_state.h"
+#include "plugin/state_handle.h"
+#include "project/clip_address.h"
 #include "project/doc_note_row.h"
+#include "project/drum_type.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/setting_group.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
 
 #include <utility>
@@ -26,7 +34,7 @@ ModelFixture::ModelFixture() {
 		(void)(*song.output_structure.write(track.output_id));
 	}
 	(void)project::write_setting(song, {project::SettingGroupId::INSTRUMENT_DEVICE, kCvTrack}, "channel",
-	                             serialization::Value::makeNumber(2));
+	                             serialization::Value::make_integer(2));
 	for (const project::ClipAddress clip : {kSynthClip, kMidiClip, kKitClip}) {
 		song.clip_structure.getOrCreate(clip.clip_id).values.arp.emplace();
 	}

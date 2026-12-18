@@ -19,6 +19,7 @@
 
 #include "effects/codec.h"
 #include "effects/state.h"
+#include "plugin/plugin.h"
 #include "support/printers/value_printer.h"
 
 #include <ostream>

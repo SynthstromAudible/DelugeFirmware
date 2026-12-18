@@ -3,6 +3,7 @@
 // stutter, and the song's own params edit the clip as they do unlinked. A sweep is one undo step; undoing it after a
 // preset save moved the baseline moves every clip back by what the turn did.
 
+#include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/ui.h"
@@ -16,16 +17,19 @@
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
-#include "processing/sound/sound_drum.h"
-#include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
 #include "project/doc_output.h"
+#include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "project/param_node.h"
 #include "serialization/value.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 
@@ -34,15 +38,14 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
@@ -282,8 +285,8 @@ describe track_link_params("Track Link (params)", ${
 		const Transport saved;
 		const auto owner = deluge::model::owner_of(*loaded.synth);
 		using deluge::serialization::Value;
-		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::makeNumber(0));
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(1));
+		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
 		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		const int64_t before = offset_of(song, rate);
@@ -291,7 +294,7 @@ describe track_link_params("Track Link (params)", ${
 		expect(song.project.baselines.param(loaded.owner, ip::kStutterRate)).to_equal(baseline);
 		expect(offset_of(song, rate)).not_().to_equal(before);
 		expect(deluge::bridge::stutterAt(song, rate, false)).to_be_true();
-		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::makeNumber(0));
+		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(0));
 		end_step();
 		expect(turn(rate, 0x08000000)).to_be_true();
 		expect(song.project.baselines.param(loaded.owner, ip::kStutterRate)).not_().to_equal(baseline);

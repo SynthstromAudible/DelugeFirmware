@@ -16,8 +16,9 @@
  */
 
 #include "ui/controls/section.h"
+#include "ui/controls/knob_focus.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::controls {
 

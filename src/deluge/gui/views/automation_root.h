@@ -22,11 +22,12 @@
 ///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
 ///        takes no members of its own).
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/rgb.h"
 #include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
 import std.compat;

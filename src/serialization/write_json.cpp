@@ -1,102 +1,118 @@
 #include "serialization/write_json.h"
+#include "serialization/value.h"
 
 import std.compat;
 
 namespace deluge::serialization {
 namespace {
 
-void write_text(std::string& out, const std::string& text) {
-	out += '"';
-	for (unsigned char c : text) {
-		switch (c) {
-		case '"':
-			out += "\\\"";
-			break;
-		case '\\':
-			out += "\\\\";
-			break;
-		case '\n':
-			out += "\\n";
-			break;
-		case '\t':
-			out += "\\t";
-			break;
-		case '\r':
-			out += "\\r";
-			break;
-		default:
-			if (c < 0x20) {
-				char escaped[7];
-				std::snprintf(escaped, sizeof escaped, "\\u%04x", c);
-				out += escaped;
+/// @brief A document being written as JSON: one entry per line, tab-indented.
+class JsonText {
+public:
+	/// @brief Write @p text as a quoted JSON string.
+	void text(const std::string& text) {
+		out_ += '"';
+		for (const unsigned char c : text) {
+			escape(c);
+		}
+		out_ += '"';
+	}
+
+	/// @brief Write @p value at nesting @p depth.
+	void value(const Value& value, int depth) {
+		switch (value.type()) {
+		case Value::Type::Scalar:
+			if (value.is_text()) {
+				text(value.str());
 			}
 			else {
-				out += static_cast<char>(c);
+				out_ += value.str();
+			}
+			return;
+		case Value::Type::Map:
+			container(value.entries(), '{', '}', depth, [&](const auto& entry) {
+				text(entry.first);
+				out_ += ": ";
+				this->value(entry.second, depth + 1);
+			});
+			return;
+		case Value::Type::Array:
+			container(value.items(), '[', ']', depth, [&](const Value& item) { this->value(item, depth + 1); });
+			return;
+		}
+	}
+
+	/// @brief The text written, ended by a newline.
+	[[nodiscard]] std::string take() && {
+		out_ += '\n';
+		return std::move(out_);
+	}
+
+private:
+	void escape(unsigned char c) {
+		switch (c) {
+		case '"':
+			out_ += "\\\"";
+			return;
+		case '\\':
+			out_ += "\\\\";
+			return;
+		case '\n':
+			out_ += "\\n";
+			return;
+		case '\t':
+			out_ += "\\t";
+			return;
+		case '\r':
+			out_ += "\\r";
+			return;
+		default:
+			if (c < 0x20) {
+				static constexpr std::array<char, 16> kHex{'0', '1', '2', '3', '4', '5', '6', '7',
+				                                           '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'};
+				out_ += "\\u00";
+				out_ += kHex[c >> 4];
+				out_ += kHex[c & 0xF];
+			}
+			else {
+				out_ += static_cast<char>(c);
 			}
 		}
 	}
-	out += '"';
-}
 
-void write_value(std::string& out, const Value& value, int depth) {
-	const auto indent = [&](int d) { out.append(static_cast<size_t>(d), '\t'); };
-	switch (value.type()) {
-	case Value::Type::Scalar:
-		if (value.scalarKind() == ScalarKind::TEXT) {
-			write_text(out, value.str());
-		}
-		else {
-			out += value.str();
-		}
-		return;
-	case Value::Type::Map: {
-		if (value.entries().empty()) {
-			out += "{}";
+	/// @brief Write @p items between @p open and @p close, one per line at @p depth + 1, each by @p write_item.
+	template <typename Items, typename WriteItem>
+	void container(const Items& items, char open, char close, int depth, WriteItem write_item) {
+		if (items.empty()) {
+			out_ += open;
+			out_ += close;
 			return;
 		}
-		out += "{\n";
+		out_ += open;
+		out_ += '\n';
 		bool first = true;
-		for (const auto& [key, child] : value.entries()) {
-			out += first ? "" : ",\n";
+		for (const auto& item : items) {
+			out_ += first ? "" : ",\n";
 			first = false;
 			indent(depth + 1);
-			write_text(out, key);
-			out += ": ";
-			write_value(out, child, depth + 1);
+			write_item(item);
 		}
-		out += '\n';
+		out_ += '\n';
 		indent(depth);
-		out += '}';
-		return;
+		out_ += close;
 	}
-	case Value::Type::Array: {
-		if (value.items().empty()) {
-			out += "[]";
-			return;
-		}
-		out += "[\n";
-		bool first = true;
-		for (const Value& item : value.items()) {
-			out += first ? "" : ",\n";
-			first = false;
-			indent(depth + 1);
-			write_value(out, item, depth + 1);
-		}
-		out += '\n';
-		indent(depth);
-		out += ']';
-		return;
-	}
-	}
-}
+
+	void indent(int depth) { out_.append(static_cast<size_t>(depth), '\t'); }
+
+	std::string out_;
+};
 
 } // namespace
 
 std::string write_json(const Value& document) {
-	std::string out;
-	write_value(out, document, 0);
-	out += '\n';
-	return out;
+	JsonText out;
+	out.value(document, 0);
+	return std::move(out).take();
 }
 
 } // namespace deluge::serialization

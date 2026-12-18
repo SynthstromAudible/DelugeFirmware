@@ -20,15 +20,17 @@
 /// say, AR and MPE hold while the note does, and an ADSR's sustain, decay and release decide. The modes come from a
 /// song file's `envelopeNSettings`.
 
+#include "model/model_stack.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
 
-#include "cppspec.hpp"
 #include "support/song_load.h"
-#include "support/spec_main.h"
 
 #include <string>
 #include <string_view>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;
 

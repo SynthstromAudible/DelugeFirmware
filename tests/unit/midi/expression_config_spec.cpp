@@ -17,11 +17,14 @@
 
 #include "midi/message.h"
 #include "midi/protocol/expression_config.h"
+#include "midi/protocol/expression_input.h"
 #include "midi/protocol/rpn.h"
 
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::midi;
 

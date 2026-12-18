@@ -3,6 +3,8 @@
 ///        undo wipe on entry, the play cursor, the redraws of a read with pending columns, and when a reopen keeps
 ///        its view.
 
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "project/device_settings.h"
@@ -10,28 +12,31 @@
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/playhead.h"
 #include "ui/views/grid/slicer.h"
 #include "ui/views/oled/slicer_count.h"
+#include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/columns.h"
 
 #include "fake_slice_ops.h"
 #include "fakes.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "cppspec.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using deluge::project::device_path;

@@ -1,12 +1,14 @@
+#include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/automation/velocity.h"
 
-#include "cppspec.hpp"
-
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::scenes::automation;

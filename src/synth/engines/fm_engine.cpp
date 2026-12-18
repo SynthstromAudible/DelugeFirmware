@@ -20,16 +20,23 @@
 #include "dsp/core/fixed_point.h"
 #include "dsp/core/fixed_point_neon.h"
 #include "dsp/core/phasor.h"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/fixed/noise/cong.h"
 #include "dsp/fixed/osc/sine.h" // deluge::dsp::fixed::sine / sine_fm_operator
 #include "dsp/fixed/vca/pan.h"
+#include "synth/engines/engine.h"
+#include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
+#include "synth/engines/slot_engine.h"
+#include "synth/engines/source_levels.h"
+#include "synth/sources/source.h"
+#include "synth/sources/source_slot.h"
+#include "synth/sources/source_state.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
-import std;
+import std.compat;
 
 using namespace deluge;
 
@@ -794,9 +801,9 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 		while (true) {
 			const QVec<31> sine_value_vector =
 			    sine_of_core_phases(phase_word + increment_word + (phase_shift(fm_sample[0]) << 8),
-			                        phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
-			                        phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
-			                        phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
+				                    phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
+				                    phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
+				                    phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
 
 			// Rounded, as a held level is
 			add_into(this_sample, mul_doubling_r_sat(ramp.next(), sine_value_vector));
@@ -815,9 +822,9 @@ void FMEngine::render_fm_add(Q<31>* buffer_start, int32_t num_samples, const Q<3
 		while (true) {
 			const QVec<31> sine_value_vector =
 			    sine_of_core_phases(phase_word + increment_word + (phase_shift(fm_sample[0]) << 8),
-			                        phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
-			                        phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
-			                        phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
+				                    phase_word + (2 * increment_word) + (phase_shift(fm_sample[1]) << 8),
+				                    phase_word + (3 * increment_word) + (phase_shift(fm_sample[2]) << 8),
+				                    phase_word + (4 * increment_word) + (phase_shift(fm_sample[3]) << 8));
 
 			// A held level rounds
 			add_into(this_sample, mul_doubling_r_sat(sine_value_vector, as_floor<Q<30>>(amplitude_now)));

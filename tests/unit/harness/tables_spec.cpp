@@ -25,12 +25,12 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/core/input.h"
 
-#include "cppspec.hpp"
-
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 using namespace deluge::ui::shell;

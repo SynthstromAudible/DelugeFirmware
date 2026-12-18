@@ -16,8 +16,12 @@
  */
 
 #include "project/midi_settings_projection.h"
+#include "project/device_settings.h"
+#include "project/midi_resolver.h"
+#include "project/midi_settings.h"
+#include "project/midi_settings_store.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 

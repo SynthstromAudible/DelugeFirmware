@@ -1,11 +1,16 @@
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/view_actions.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/shell/scene.h"
+import std.compat;
 
 namespace deluge::gui::shell_host {
 namespace {

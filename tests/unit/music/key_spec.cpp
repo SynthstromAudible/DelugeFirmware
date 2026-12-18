@@ -1,10 +1,6 @@
-#include "support/scale_presets.h"
-
-#include "support/printers/pitch_class_set_printer.h"
-
 #include "mock_panic.h"
-
-#include <cppspec.hpp>
+#include "support/printers/pitch_class_set_printer.h"
+#include "support/scale_presets.h"
 
 #include <array>
 #include <cstdint>
@@ -12,6 +8,8 @@
 #include <vector>
 
 import deluge.music;
+
+#include <cppspec.hpp>
 
 using namespace deluge::music;
 

@@ -3,11 +3,18 @@
 ///        transition image and stores equal legacy's frozen ones; the squares read as a press reads them; the rows,
 ///        screen and drum names read as the clip.
 
+#include "board_layout.hpp"
+#include "project/clip_address.h"
+#include "project/note_address.h"
+#include "project/note_params.h"
+#include "project/note_probability.h"
 #include "support/clip_note_rig.h"
+#include "support/differential/differential.h"
 #include "support/instrument_clip_ledger.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
-#include "unit/ui/widgets/support/frames.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/scenes/bind/ports/keyboard_facts.h"
 
 #include "gui/ui/shell_host/clip_frames.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -22,26 +29,23 @@
 #include "model/song/song.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"
-#include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/views/grid/row_composite.h"
-#include "ui/widgets/grid/accidental_rows.h"
 #include "ui/widgets/grid/rows.h"
-
-#include "cppspec.hpp"
 
 #include <algorithm>
 #include <array>
-#include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
-#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace ne = deluge::ui::test::note_edit;

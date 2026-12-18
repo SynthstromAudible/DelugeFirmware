@@ -1,4 +1,4 @@
-# Specs for src/deluge/gui/ui/slice_core.cpp: the slicer's audition through the real SliceCore, in the world
+# Specs for src/deluge/model/instrument/slice_core.cpp: the slicer's audition through the real SliceCore, in the world
 # mock_slicer_env.cpp builds for it, so no other spec shares this binary. DEFINITIONS: libstdc++'s parallel backend
 # (oneTBB) pulls in <immintrin.h>, which collides with SIMDe's NEON names; the firmware has no TBB, so the serial
 # backend. mock_storage.cpp supplies the freezeWithError (it aborts, so a freeze fails the spec) and
@@ -7,7 +7,7 @@
 # deluge_serialization. model_hooks_for_tests.cpp gives the lanes the record holds their model memory. The range Edit the audition makes reads the record through the instrument's state access.
 deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
   SOURCES
-    ${DELUGE_REPO_ROOT}/src/deluge/gui/ui/slice_core.cpp
+    ${DELUGE_REPO_ROOT}/src/deluge/model/instrument/slice_core.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_slicer_env.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_display.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp

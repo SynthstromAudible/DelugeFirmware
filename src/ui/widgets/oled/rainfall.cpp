@@ -17,6 +17,8 @@
 
 #include "ui/widgets/oled/rainfall.h"
 
+#include "ui/gfx/oled/geometry.h"
+#include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;

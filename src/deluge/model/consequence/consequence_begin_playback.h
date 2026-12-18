@@ -17,7 +17,9 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include "model/consequence/consequence.h"
+import std.compat;
 
 class ConsequenceBeginPlayback final : public Consequence {
 public:

@@ -12,22 +12,26 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/song/song.h"
+#include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
 #include "processing/sound/sound_drum.h"
+#include "project/clip_address.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
 
+#include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <string>
-#include <vector>
+#include <string_view>
+#include <utility>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::project::SettingGroupId;
@@ -74,7 +78,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 	it("reaches every lane its row applies to, and not a gate lane where it does not", _ {
 		Lanes l;
 		const std::string clip_before = kit_clip(l, "arpeggiator/numOctaves");
-		expect(apply(l, "arpeggiator/numOctaves", Value::makeNumber(3))).to_equal(3u);
+		expect(apply(l, "arpeggiator/numOctaves", Value::make_integer(3))).to_equal(3u);
 		for (Drum* drum : std::initializer_list<Drum*>{l.sound, l.second, l.midi}) {
 			expect(lane(l, *drum, "arpeggiator/numOctaves")).to_equal("3");
 		}
@@ -85,7 +89,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 
 	it("reaches every lane, gate included, for a row every lane has", _ {
 		Lanes l;
-		expect(apply(l, "arpeggiator/arpMode", Value::makeScalar("arp"))).to_equal(4u);
+		expect(apply(l, "arpeggiator/arpMode", Value::make_text("arp"))).to_equal(4u);
 		for (Drum* drum : std::initializer_list<Drum*>{l.sound, l.second, l.midi, l.gate}) {
 			expect(lane(l, *drum, "arpeggiator/arpMode")).to_equal("arp");
 		}
@@ -106,7 +110,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 		const std::string sound_before = lane(l, *l.sound, "arpeggiator/kitArp");
 		const std::string second_before = lane(l, *l.second, "arpeggiator/kitArp");
 		expect(second_tails).to_be_false();
-		const uint32_t written = apply(l, "arpeggiator/kitArp", Value::makeNumber(1), true);
+		const uint32_t written = apply(l, "arpeggiator/kitArp", Value::make_integer(1), true);
 		expect(written).to_equal(2u + (sound_tails ? 1u : 0u) + (second_tails ? 1u : 0u));
 		expect(lane(l, *l.sound, "arpeggiator/kitArp")).to_equal(sound_tails ? std::string{"1"} : sound_before);
 		expect(lane(l, *l.second, "arpeggiator/kitArp")).to_equal(second_before);
@@ -117,7 +121,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 	it("leaves a lane as it was where the value is refused", _ {
 		Lanes l;
 		const std::string before = lane(l, *l.midi, "arpeggiator/numOctaves");
-		expect(apply(l, "arpeggiator/numOctaves", Value::makeNumber(99))).to_equal(0u);
+		expect(apply(l, "arpeggiator/numOctaves", Value::make_integer(99))).to_equal(0u);
 		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal(before);
 	});
 
@@ -128,7 +132,7 @@ describe set_kit_lane_setting("an arp setting written across a kit's lanes", ${
 			l.midi->writeDoc()->arp.reset();
 		}
 		l.midi->arpSettings.numOctaves = 5;
-		(void)apply(l, "arpeggiator/stepRepeat", Value::makeNumber(2));
+		(void)apply(l, "arpeggiator/stepRepeat", Value::make_integer(2));
 		expect(lane(l, *l.midi, "arpeggiator/numOctaves")).to_equal("5");
 	});
 });

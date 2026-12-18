@@ -2,8 +2,11 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/control_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/performance_params.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
@@ -16,16 +19,20 @@
 #include "model/consequence/consequence_param_change.h"
 #include "model/control_write.h"
 #include "model/edits/cable_model.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
 #include "model/edits/set_cable_polarity.h"
 #include "model/edits/set_clip_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/set_patch_cable.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/lane_ops.h"
 #include "modulation/automation/record_events.h"
 #include "modulation/params/lane_publication.h"
@@ -33,17 +40,26 @@
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable.h"
 #include "playback/playback_handler.h"
+#include "processing/players/played_set.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/instrument_slot.h"
+#include "project/interpolation.h"
 #include "project/lane_write_scope.h"
+#include "project/node_state.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
 #include "project/param_node.h"
+#include "storage/document_format.h"
 #include "support/lane_stacks.h"
+#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
@@ -56,19 +72,36 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
+#include "definitions_cxx.hpp"
+#include "instruments/classic/cables.h"
+#include "model/edits/edit.h"
+#include "model/edits/reversible_edit.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/edit_guard.h"
+#include "project/instrument_slot.h"
+#include "project/interpolation.h"
+#include "project/node_state.h"
+#include "project/param_layers.h"
+#include "project/record_store.h"
+#include "project/setting_group.h"
+#include "synth/modulation/cable.h"
+#include "ui/scenes/bind/ports/automation_edits.h"
+#include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
@@ -164,7 +197,7 @@ int32_t value_at(Song& song, const project::ParamAddress& address, uint32_t pos)
 	const project::DocAutoParam* lane = lane_at(song, address);
 	return lane != nullptr
 	           ? project::getValueAtPos({.baseline = project::baseline_for(song.project, address)}, *lane, pos, kLoop)
-	           : 0;
+			   : 0;
 }
 
 /// Apply SetClipValue as a control's write does: in the parameter-change step, joining an open one.
@@ -238,8 +271,8 @@ bool menu_write(const Loaded& loaded, const Clip* clip, int32_t value) {
 	                            .clip = project::ClipAddress{clip->id()}};
 	return deluge::gui::shell_host::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::PARAM, .param = ip::kLpfFrequency},
-	     .where = where,
-	     .param_value = value});
+		 .where = where,
+		 .param_value = value});
 }
 
 /// The route's cable menu set to @p value on @p clip.
@@ -248,9 +281,9 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 	                            .clip = project::ClipAddress{clip->id()}};
 	return deluge::gui::shell_host::host_ports().writes->write(
 	    {.target = {.kind = bind::Target::Kind::CABLE, .param = route_of(loaded, clip).id},
-	     .where = where,
-	     .param_value = value,
-	     .polarity = deluge::instruments::classic::Polarity::Bipolar});
+		 .where = where,
+		 .param_value = value,
+		 .polarity = deluge::instruments::classic::Polarity::Bipolar});
 }
 
 void link(Song& song, const Output& output, bool on = true) {

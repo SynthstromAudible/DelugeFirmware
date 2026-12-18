@@ -1,4 +1,6 @@
 #include "storage/existence_policy.h"
+#include "io/file.hpp"
+import std;
 
 namespace deluge::storage {
 

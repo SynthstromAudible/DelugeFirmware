@@ -34,12 +34,13 @@
 
 #include "ui/scenes/menu/nodes/roots.h"
 
+#include "plugin/types/setting.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 
-#include "base/notify/dirty_set.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
+import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
 

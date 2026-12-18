@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/doc_output.h"
 #include "project/setting_group.h"

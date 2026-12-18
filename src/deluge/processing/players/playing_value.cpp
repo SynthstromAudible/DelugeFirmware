@@ -23,11 +23,16 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/automation/lane_ops.h"
+#include "modulation/params/lane_publication.h"
 #include "modulation/params/lane_snapshot.h"
 #include "modulation/params/param_collection.h"
 #include "processing/players/address_index.h"
 #include "processing/players/binding.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
+#include "project/param_layers.h"
+import std.compat;
 
 namespace deluge::players {
 
@@ -80,11 +85,14 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 	const auto at = [&](project::LaneView lane, int32_t base) {
 		return lane.empty() || !collection.positioned()
 		           ? base
-		           : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
-		                                    collection.lastPlayedLength(), collection.lastPlayedReversed());
+				   : project::getValueAtPos(lane, static_cast<uint32_t>(collection.lastPlayedPos()),
+				                            collection.lastPlayedLength(), collection.lastPlayedReversed());
 	};
-	// The model's lane, else the published one (a set whose model holds no store of its own)
-	if (const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
+	// The model's lane, else the published one (a set whose model holds no store of its own); the render reads only
+	// the published one
+	const bool render = memory::onRenderTier();
+	if (const project::DocAutoParam* lane =
+	        render ? nullptr : const_cast<ParamCollection&>(collection).findDocParamForKey(key)) {
 		const int32_t baseline = const_cast<ParamCollection&>(collection).baselineOf(key);
 		const project::ParamRange range = const_cast<ParamCollection&>(collection).paramRange();
 		return at(project::LaneView::of(*lane, baseline, range), project::base_value(baseline, *lane, range));
@@ -95,12 +103,24 @@ int32_t unplayedValue(const ParamCollection& collection, int32_t key) {
 			return at(lane != nullptr ? lane->view(published->frame(key)) : project::LaneView{}, *base);
 		}
 	}
+	else if (render) {
+		modulation::noteRenderUnpublishedRead(); // a collection not yet published: the render reads no model
+	}
 	return 0; // a lane neither the model nor its publication holds
 }
 
 } // namespace
 
 bool containsSomething(const ParamCollection& collection, int32_t key, uint32_t neutral) {
+	if (memory::onRenderTier()) {
+		// The render reads the published lane
+		const modulation::LaneSnapshot* published = collection.published();
+		if (published == nullptr) {
+			modulation::noteRenderUnpublishedRead();
+		}
+		const modulation::PublishedLane* lane = published != nullptr ? published->find(key) : nullptr;
+		return (lane != nullptr && lane->count != 0) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
+	}
 	const project::DocAutoParam* lane = const_cast<ParamCollection&>(collection).findDocParamForKey(key);
 	return (lane != nullptr && !lane->nodes().empty()) || static_cast<uint32_t>(shownValue(collection, key)) != neutral;
 }

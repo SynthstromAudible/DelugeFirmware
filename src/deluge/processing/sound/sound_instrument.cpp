@@ -16,10 +16,14 @@
  */
 
 #include "processing/sound/sound_instrument.h"
-#include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "base/panic.h"
 #include "definitions_cxx.hpp"
-#include "dsp/core/stereo_sample.h"
+#include "dsp/core/fixed_point.h"
+#include "libdeluge/system.h"
 #include "model/clip/instrument_clip.h"
+#include "model/fx/reverb_candidate.h"
+#include "model/instrument/melodic_instrument.h"
+#include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -29,20 +33,26 @@
 #include "model/song/song.h"
 #include "model/voice/voice_part.h"
 #include "modulation/arpeggiator.h"
-#include "modulation/params/arp_param_set.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
+#include "processing/sound/sound.h"
+#include "project/arp_record.h"
 #include "project/doc_clip.h"
 #include "project/lane_write_scope.h"
+#include "project/param_address.h"
 #include "storage/audio/audio_file_manager.h"
+#include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
 #include "util/misc.h"
+#include <cstddef>
+import std.compat;
 
 namespace params = deluge::modulation::params;
 
@@ -90,7 +100,7 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 	                   presetClip != nullptr ? presetArp : ownArp, NULL);
 	if (clipForSavingOutputOnly == nullptr) {
 		deluge::bridge::writeBaselines(writer, *song, deluge::bridge::baselineOwnerOf(*this),
-		                               deluge::bridge::BaselineHolder::SOUND);
+		                               deluge::bridge::BaselineHolder::Sound);
 	}
 
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);

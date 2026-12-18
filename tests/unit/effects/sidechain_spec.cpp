@@ -1,13 +1,17 @@
+#include "dsp/core/fixed_point.h"
 #include "effects/sidechain.h"
 
 #include "dsp/core/control.h"
 #include "dsp/fixed/dynamics/duck_envelope.h"
 #include "dsp/fixed/dynamics/duck_gain.h"
+#include "effects/state.h"
+#include "plugin/types/sync.h"
 #include "util/lookuptables/lookuptables.h"
 
-#include <cppspec.hpp>
 #include <cstdint>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using deluge::dsp::Q;
 using namespace deluge::effects;

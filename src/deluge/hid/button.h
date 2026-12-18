@@ -1,5 +1,6 @@
 #pragma once
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 import std.compat;
 

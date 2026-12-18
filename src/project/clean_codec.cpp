@@ -1,12 +1,26 @@
 #include "project/clean_codec.h"
 
+#include "project/backed_params.h"
+#include "project/baselines.h"
+#include "project/clean_header.h"
+#include "project/controller_mapping.h"
+#include "project/doc_note_row.h"
+#include "project/document.h"
+#include "project/lane_write_scope.h"
+#include "project/mapping_table.h"
 #include "project/note_codec.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
 
+#include "project/preset_document.h"
+#include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
 #include "serialization/schema/codec.h"
-#include "serialization/tree.h"
+#include "serialization/schema/descriptor.h"
+#include "serialization/schema/report.h"
+#include "serialization/value.h"
 
-import std;
+import std.compat;
 
 namespace deluge::project {
 namespace {
@@ -25,7 +39,7 @@ struct Overloaded : Fs... {
 template <typename R>
 Value document(std::string_view kind, sch::Schema<R> schema, const R& record, std::string_view firmware,
                const schema::CleanContext& context) {
-	return make_clean_document(kind, firmware, sch::encode(schema, record, &context));
+	return make_clean_document(kind, firmware, sch::encode(schema, record, context));
 }
 
 template <typename R>
@@ -33,13 +47,14 @@ std::expected<sch::Loaded<R>, sch::LoadError> read_document(const Value& root, s
                                                             sch::Schema<R> schema, const CodecPlugins& plugins) {
 	// A decode takes each plugin node's own tick magnitude; the context's is for writing.
 	const schema::CleanContext context{&plugins, 0};
-	return read_clean_document(root, kind, schema, &context);
+	const DefaultWriteScope scope{LaneWrite::Load};
+	return read_clean_document(root, kind, schema, sch::WalkContext{context});
 }
 
 } // namespace
 
 bool is_clean_document(const Value& root) {
-	return root.isMap() && root.find(kCleanHeaderKey) != nullptr;
+	return root.is_map() && root.find(kCleanHeaderKey) != nullptr;
 }
 
 Value encode_clean(const SongDocument& song, std::string_view firmware, const CodecPlugins& plugins) {
@@ -50,6 +65,9 @@ Value encode_clean(const SongDocument& song, std::string_view firmware, const Co
 std::expected<sch::Loaded<SongDocument>, sch::LoadError> decode_clean(const Value& root, const CodecPlugins& plugins) {
 	auto loaded = read_document(root, kSongKind, schema::kSongSchema, plugins);
 	if (loaded) {
+		// The song's params are saved at their values; a load takes its baselines from them, as from any file
+		const DefaultWriteScope scope{LaneWrite::Load};
+		take_song_baselines(loaded->value);
 		// Each note's fields are read alone; a row holds them as the firmware's reader would make it.
 		for (auto& [id, clip] : loaded->value.clips) {
 			for (DocNoteRow& row : clip.note_rows) {
@@ -72,6 +90,20 @@ PresetDocument extract_preset(const SongDocument& song, uint32_t output_id) {
 	for (const SongDocument::DrumEntry& drum : entry->drums) {
 		preset.drums.emplace(drum.id, song.drums.at(drum.id));
 		drums.insert(drum.id);
+	}
+	// The output's and its drums' param state: their baselines and clipless sets (a clip's sets stay in the song)
+	const DefaultWriteScope scope{LaneWrite::Load}; // a preset is read out of the song as a load reads it
+	const auto carry = [&](const OwnerId& owner) {
+		if (const DocParamManager* set = song.backed_params.find(owner, std::nullopt)) {
+			preset.backed_params.by_owner.emplace(BackedParamKey{.owner = owner, .clip_id = std::nullopt}, *set);
+		}
+		if (const DocBaselines* table = song.baselines.of(owner)) {
+			*preset.baselines.by_owner.write(owner) = *table;
+		}
+	};
+	carry(OwnerId::instrument(output_id));
+	for (const uint32_t drum : drums) {
+		carry(OwnerId::drum(drum));
 	}
 	const auto own = [&](const Mapping& mapping) {
 		return std::visit(

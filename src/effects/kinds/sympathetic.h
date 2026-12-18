@@ -18,11 +18,19 @@
 #pragma once
 
 #include "dsp/core/pack_f32.h"
+#include "dsp/core/sample.h"
 #include "dsp/float/math/detail.h"
 #include "dsp/float/math/exp2_fast.h"
 #include "dsp/float/physical/fir_string.h"
 #include "effects/kinds/kind_support.h"
 #include "plugin/effect.h"
+#include "plugin/instrument.h"
+#include "plugin/plugin.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_mapping.h"
+#include "plugin/types/plugin_id.h"
+#include "serialization/value.h"
 
 import std.compat;
 
@@ -85,20 +93,20 @@ public:
 		static constexpr std::array<plugin::FloatParam, 6> kParams{{
 		    {.id = kPitch, .name = "pitch", .max = 127.f, .default_value = 50.f, .scope = plugin::ModScope::Layer},
 		    {.id = kTuning,
-		     .name = "tuning",
-		     .max = static_cast<float>(kTunings.size() - 1),
-		     .default_value = 1.f,
-		     .flags = plugin::ParamFlags{plugin::ParamFlag::Stepped} | plugin::ParamFlag::Enum,
-		     .scope = plugin::ModScope::Layer,
-		     .choices = kTunings},
+			 .name = "tuning",
+			 .max = static_cast<float>(kTunings.size() - 1),
+			 .default_value = 1.f,
+			 .flags = plugin::ParamFlags{plugin::ParamFlag::Stepped} | plugin::ParamFlag::Enum,
+			 .scope = plugin::ModScope::Layer,
+			 .choices = kTunings},
 		    {.id = kCoupling, .name = "coupling", .default_value = 0.4f, .scope = plugin::ModScope::Layer},
 		    {.id = kDecay,
-		     .name = "decay",
-		     .min = 0.5f,
-		     .max = 30.f,
-		     .default_value = 8.f,
-		     .space = plugin::ModSpace::Log,
-		     .scope = plugin::ModScope::Layer},
+			 .name = "decay",
+			 .min = 0.5f,
+			 .max = 30.f,
+			 .default_value = 8.f,
+			 .space = plugin::ModSpace::Log,
+			 .scope = plugin::ModScope::Layer},
 		    {.id = kBrightness, .name = "brightness", .default_value = 0.5f, .scope = plugin::ModScope::Layer},
 		    {.id = kLevel, .name = "level", .default_value = 0.5f, .scope = plugin::ModScope::Layer},
 		}};

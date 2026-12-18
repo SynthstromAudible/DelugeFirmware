@@ -32,13 +32,11 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "cppspec.hpp"
-
-#include "support/spec_main.h"
-
 #include <cstdint>
 #include <optional>
 #include <string>
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 

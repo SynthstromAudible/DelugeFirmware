@@ -20,18 +20,41 @@
 ///        `audio_clip_scene.h` for the predicates, the playhead rule and the sidebar.
 
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "base/notify/dirty_set.h"
+#include "project/clip_address.h"
+#include "serialization/value.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/ports.h"
+#include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/global_controls.h"
 
 #include "base/notify/notice_queue.h"
 #include "project/timeline_limits.h"
-#include "ui/gfx/grid/palette.h"
+#include "ui/scenes/services/peak_retry.h"
+#include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/grid/audio_clip.h"
+#include "ui/views/grid/clip_sidebar.h"
+#include "ui/views/grid/pad_image.h"
+#include "ui/views/grid/playhead.h"
+#include "ui/views/oled/clip_name.h"
+#include "ui/views/waveform/peaks.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
-#include "ui/widgets/grid/sidebar.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/waveform.h"
-#include "ui/widgets/oled/misc.h"
-#include "ui/widgets/oled/scroll_text.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/frame.h"
 
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -43,13 +66,12 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "project/track_kind.h"
-#include "serialization/tree.h"
 #include "ui/gfx/grid/exp_table.h"
 #include "ui/gfx/grid/pad_grid.h"
 #include "ui/scenes/services/waveform_paint.h"
 #include "ui/views/grid/waveform.h"
 
-import std;
+import std.compat;
 
 import deluge.music;
 
@@ -871,8 +893,8 @@ Result AudioClipScene::clip_horizontal_encoder_action(int32_t offset, const UiCo
 		if (!scrollable_and_zoomable()) {
 			(void)r.actions.push_back(
 			    ShellAction{.kind = ShellAction::Kind::Popup,
-			                .surface = SurfaceRole::Main,
-			                .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
+				            .surface = SurfaceRole::Main,
+				            .popup_string = sid(deluge::l10n::String::STRING_FOR_CANT_EDIT_LENGTH)});
 			return r;
 		}
 		const auto old_length = static_cast<uint32_t>(loop_length());

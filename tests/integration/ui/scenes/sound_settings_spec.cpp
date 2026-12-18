@@ -4,12 +4,12 @@
 
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
+#include "serialization/value.h"
 #include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
-#include "ui/scenes/menu/nodes/nodes.h"
 
 #include "instruments/classic/settings.h"
 #include "model/edits/setting_edit.h"
@@ -20,17 +20,23 @@
 #include "support/menu_engine.h"
 #include "support/song_fixture.h"
 
-#include "cppspec.hpp"
-
 #include "support/menu_context.h"
-#include "support/spec_main.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/scenes/menu/nodes/sound_root.h"
+#include "ui/scenes/menu/nodes/sound_voice.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
 #include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -186,7 +192,7 @@ describe sound_settings_listed("the menu lists a target node only where its sett
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::makeScalar("saw"));
+		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "osc1/type", deluge::serialization::Value::make_text("saw"));
 		std::array<const Node*, menu::kMaxDynamicChildren> listed{};
 		const size_t n = bindings::listed_children(menu::nodes::source0, ctx, listed);
 		const auto lists = [&](const Node& node) {
@@ -203,7 +209,7 @@ describe sound_settings_listed("the menu lists a target node only where its sett
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "polyphonic", deluge::serialization::Value::makeScalar("mono"));
+		deluge::edits::settingFor(*spec::menu_engine(ctx, *f.song).sound, "polyphonic", deluge::serialization::Value::make_text("mono"));
 		std::array<const Node*, menu::kMaxDynamicChildren> listed{};
 		const size_t n = bindings::listed_children(menu::nodes::voice, ctx, listed);
 		const auto found =

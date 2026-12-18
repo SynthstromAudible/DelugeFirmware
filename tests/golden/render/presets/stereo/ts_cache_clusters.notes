@@ -1,0 +1,4 @@
+# A stretched stereo voice writing its sample cache across cache clusters: the 40,960-frame tone's cache is about
+# 240 KB, so its first pass crosses the 32 KB cluster about 7 times, each crossing splitting a block's read in two.
+4608 90 48 64
+80000 80 48 40

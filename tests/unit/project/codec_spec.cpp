@@ -2,11 +2,13 @@
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 
+#include <cstdint>
+
 #include <cppspec.hpp>
 
 using namespace deluge::project;
-using deluge::serialization::parseJson;
-using deluge::serialization::parseXml;
+using deluge::serialization::parse_json;
+using deluge::serialization::parse_xml;
 
 // clang-format off
 describe codec("the model's codec foundation", ${
@@ -26,12 +28,12 @@ describe codec("the model's codec foundation", ${
 	});
 
 	it("reads a song's tick magnitude", _ {
-		auto doc = parseXml(R"(<song firmwareVersion="c1.3.0" inputTickMagnitude="3"></song>)");
+		auto doc = parse_xml(R"(<song firmwareVersion="c1.3.0" inputTickMagnitude="3"></song>)");
 		expect(decode_context(*doc->find("song")).input_tick_magnitude).to_equal(3);
 	});
 
 	it("takes a tick magnitude of 1 when the song gives none", _ {
-		auto doc = parseXml(R"(<song></song>)");
+		auto doc = parse_xml(R"(<song></song>)");
 		expect(decode_context(*doc->find("song")).input_tick_magnitude).to_equal(1);
 	});
 });

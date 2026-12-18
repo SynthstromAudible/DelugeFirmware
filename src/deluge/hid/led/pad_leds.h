@@ -17,9 +17,10 @@
 
 #pragma once
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/colour/colour.h"
 #include "libdeluge/control_surface.h"
+#include "ui/gfx/grid/rgb.h"
 import std.compat;
 
 #define FLASH_CURSOR_FAST 0

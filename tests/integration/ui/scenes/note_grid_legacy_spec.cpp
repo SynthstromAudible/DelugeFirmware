@@ -12,16 +12,14 @@
 /// the views, so the legacy images are the goldens: frozen under
 /// `tests/golden/ui/instrument_clip_oracle/note_grid_legacy_spec.tsv` (`support/legacy_answers.h`).
 
-#include "support/clip_note_rig.h"
-#include "support/legacy_answers.h"
-#include "support/note_edit_rig.h"
-#include "unit/ui/widgets/support/frames.h"
-
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
 #include "gui/colour/pad_colour.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/clip_facts.h"
+#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/pad_leds.h"
@@ -34,7 +32,17 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
 #include "project/iterance.h"
+#include "project/note_probability.h"
+#include "project/topology/ids.h"
+#include "storage/flash_storage.h"
+#include "support/clip_note_rig.h"
+#include "support/legacy_answers.h"
+#include "support/note_edit_rig.h"
+#include "support/printers/rgb_printer.h"
+#include "support/session_rig.h"
+#include "ui/gfx/grid/rgb.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/services/clip_sidebar_rows.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -42,16 +50,12 @@
 #include "ui/views/grid/note_grid.h"
 #include "ui/widgets/grid/columns.h"
 #include "ui/widgets/grid/rows.h"
-#include "ui/widgets/grid/sidebar.h"
+#include "unit/ui/widgets/support/frames.h"
 #include "util/note_editor_open.h"
-#include "util/sound_menu_open.h"
-
-#include "cppspec.hpp"
-
-#include "support/printers/rgb_printer.h"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -64,6 +68,8 @@
 #include "support/spec_main.h"
 
 import deluge.music;
+
+#include "cppspec.hpp"
 
 /// `PlaybackHandler`'s "the swung-tick answer is zero" latch (`playback/playback_handler.cpp`): held, a clip's live
 /// position is its last processed one, so a frame shows the tick the case set.

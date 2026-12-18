@@ -20,53 +20,55 @@
 /// @note The answers are rows of a reference table, not live calls: the spec includes no main-menu header, and the
 ///       last group asks that it asked every row (`OracleTable::unasked`).
 
+#include "base/notify/dirty_set.h"
+#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "hid/display/display.h"
+#include "model/edits/setting_edit.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "plugin/types/param_kind.h"
+#include "processing/sound/sound_instrument.h"
+#include "processing/sound/source_resources.h"
+#include "project/mapping_table.h"
 #include "project/song.h"
 #include "support/fake_ports.h"
+#include "support/main_numbering.h"
+#include "support/matchers/address_of.h"
+#include "support/menu_engine.h"
+#include "support/mocks/fake_surfaces.h"
+#include "support/oracle_table.h"
+#include "support/oracle_tree.h"
+#include "support/printers/controller_mapping_printer.h"
+#include "support/song_fixture.h"
+#include "support/tables_1_fixtures.h"
+#include "support/tables_2_fixtures.h"
+#include "synth/sources/source_state.h"
+#include "ui/gfx/oled/glyphs.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/node_id.h"
+#include "ui/scenes/menu/nodes/multi_range.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/sound_filters.h"
+#include "ui/scenes/menu/nodes/sound_osc.h"
 #include "ui/scenes/menu/relevance.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/menu/validate.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
-#include "ui/scenes/services/view_state.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/shell.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "unit/ui/widgets/support/frames.h"
 
-#include "ui/shell/profiles/deluge.h"
-#include "ui/shell/shell.h"
-
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
-#include "hid/display/display.h"
-#include "storage/flash_storage.h"
-#include "ui/gfx/oled/glyphs.h"
-
-#include "model/clip/instrument_clip.h"
-#include "model/song/song.h"
-#include "processing/sound/sound_instrument.h"
-#include "processing/sound/source_resources.h"
-
-#include "support/known_differences.h"
-#include "support/main_numbering.h"
-#include "support/menu_engine.h"
-#include "support/oracle_table.h"
-#include "support/oracle_tree.h"
-#include "support/song_fixture.h"
-#include "support/tables_1_fixtures.h"
-
-#include "support/mocks/fake_surfaces.h"
-#include "support/printers/controller_mapping_printer.h"
-#include "unit/ui/gfx/support/golden.h"
-
-#include "cppspec.hpp"
-#include "support/matchers/address_of.h"
-
-#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -75,8 +77,11 @@
 
 #include "support/menu_context.h"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 
 import deluge.music;
+
+#include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

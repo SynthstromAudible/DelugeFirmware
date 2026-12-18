@@ -79,6 +79,10 @@
 ///       (`Type::showColumnLabel` and `Type::showNotification` in
 ///       `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`).
 
+#include "gui/l10n/strings.h"
+#include "instruments/classic/params.h"
+#include "project/setting_group.h"
+#include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -90,8 +94,11 @@
 #include "ui/scenes/menu/relevance.h"
 
 #include "plugin/types/display_mapping.h"
+#include "ui/views/oled/menu.h"
+#include "ui/widgets/oled/columns.h"
+#include "ui/widgets/oled/values.h"
 
-import std;
+import std.compat;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -139,12 +146,12 @@ inline constexpr Node eq_treble =
     param(sid(deluge::l10n::String::STRING_FOR_TREBLE), sound_param(deluge::instruments::classic::param::kTreble));
 inline constexpr Node eq_bass_freq =
     with_column_name(param(sid(deluge::l10n::String::STRING_FOR_BASS_FREQUENCY),
-                           sound_param(deluge::instruments::classic::param::kBassFreq)),
-                     sid(deluge::l10n::String::STRING_FOR_BASS_FREQUENCY_SHORT));
+	                       sound_param(deluge::instruments::classic::param::kBassFreq)),
+	                 sid(deluge::l10n::String::STRING_FOR_BASS_FREQUENCY_SHORT));
 inline constexpr Node eq_treble_freq =
     with_column_name(param(sid(deluge::l10n::String::STRING_FOR_TREBLE_FREQUENCY),
-                           sound_param(deluge::instruments::classic::param::kTrebleFreq)),
-                     sid(deluge::l10n::String::STRING_FOR_TREBLE_FREQUENCY_SHORT));
+	                       sound_param(deluge::instruments::classic::param::kTrebleFreq)),
+	                 sid(deluge::l10n::String::STRING_FOR_TREBLE_FREQUENCY_SHORT));
 
 /// `EqMenu::ensureCorrectItemsOrderAndGetValues` (`origin/main:src/deluge/gui/menu_item/eq/eq_menu.h`) orders the four
 /// as the graph's handles run, left to right: bass, bass frequency, treble frequency, treble.
@@ -157,27 +164,27 @@ inline constexpr Node eq =
 
 inline constexpr Node delay_amount = with_column_draw(
     with_column_name(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_AMOUNT),
-                                            sound_param(deluge::instruments::classic::param::kDelayFeedback), Hint::Bar,
-                                            nullptr, sid(deluge::l10n::String::STRING_FOR_DELAY_AMOUNT))),
-                     sid(deluge::l10n::String::STRING_FOR_AMOUNT_SHORT)),
+	                                        sound_param(deluge::instruments::classic::param::kDelayFeedback), Hint::Bar,
+	                                        nullptr, sid(deluge::l10n::String::STRING_FOR_DELAY_AMOUNT))),
+	                 sid(deluge::l10n::String::STRING_FOR_AMOUNT_SHORT)),
     delay_amount_draw);
 inline constexpr Node delay_ping_pong = with_affect_entire(with_column_art(
     with_selection_is_toggle(
         with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_PINGPONG), Kind::Enum,
-                                {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/pingPong"}),
-                   sid(deluge::l10n::String::STRING_FOR_DELAY_PINGPONG))),
+		                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/pingPong"}),
+		           sid(deluge::l10n::String::STRING_FOR_DELAY_PINGPONG))),
     switch_art));
 inline constexpr Node delay_sync = with_affect_entire(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SYNC), Kind::SyncLevel,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/syncLevel"}),
-               sid(deluge::l10n::String::STRING_FOR_DELAY_SYNC)));
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/syncLevel"}),
+	           sid(deluge::l10n::String::STRING_FOR_DELAY_SYNC)));
 inline constexpr Node delay_rate = with_patch_chain(
     param(sid(deluge::l10n::String::STRING_FOR_RATE), sound_param(deluge::instruments::classic::param::kDelayRate),
-          Hint::Knob, nullptr, sid(deluge::l10n::String::STRING_FOR_DELAY_RATE)));
+	      Hint::Knob, nullptr, sid(deluge::l10n::String::STRING_FOR_DELAY_RATE)));
 inline constexpr Node delay_type = with_affect_entire(
     with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_TYPE), Kind::Enum,
-                            {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/type"}),
-               sid(deluge::l10n::String::STRING_FOR_DELAY_TYPE)));
+	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/type"}),
+	           sid(deluge::l10n::String::STRING_FOR_DELAY_TYPE)));
 
 inline constexpr const Node* kDelayChildren[] = {&delay_amount, &delay_ping_pong, &delay_sync, &delay_rate,
                                                  &delay_type};
@@ -192,17 +199,17 @@ inline constexpr Node delay = submenu(sid(deluge::l10n::String::STRING_FOR_DELAY
 
 inline constexpr Node reverb_amount =
     with_column_name(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_AMOUNT),
-                                            sound_param(deluge::instruments::classic::param::kReverbAmount), Hint::Bar,
-                                            nullptr, sid(deluge::l10n::String::STRING_FOR_REVERB_AMOUNT))),
-                     sid(deluge::l10n::String::STRING_FOR_AMOUNT_SHORT));
+	                                        sound_param(deluge::instruments::classic::param::kReverbAmount), Hint::Bar,
+	                                        nullptr, sid(deluge::l10n::String::STRING_FOR_REVERB_AMOUNT))),
+	                 sid(deluge::l10n::String::STRING_FOR_AMOUNT_SHORT));
 inline constexpr Node reverb_room_size =
     with_name_text(with_value_text(setting_item(sid(deluge::l10n::String::STRING_FOR_ROOM_SIZE), Kind::Int,
-                                                {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                                 .path = "reverb/roomSize",
-                                                 .group = deluge::project::SettingGroupId::SONG},
-                                                Hint::Knob),
-                                   reverb_room_size_text),
-                   reverb_room_size_text);
+	                                            {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                             .path = "reverb/roomSize",
+	                                             .group = deluge::project::SettingGroupId::SONG},
+	                                            Hint::Knob),
+	                               reverb_room_size_text),
+	               reverb_room_size_text);
 inline constexpr Node reverb_damping = setting_item(sid(deluge::l10n::String::STRING_FOR_DAMPING), Kind::Int,
                                                     {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                      .path = "reverb/dampening",
@@ -210,18 +217,18 @@ inline constexpr Node reverb_damping = setting_item(sid(deluge::l10n::String::ST
                                                     Hint::Knob);
 inline constexpr Node reverb_width =
     with_name_text(with_value_text(setting_item(sid(deluge::l10n::String::STRING_FOR_WIDTH), Kind::Int,
-                                                {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                                 .path = "reverb/width",
-                                                 .group = deluge::project::SettingGroupId::SONG},
-                                                Hint::Knob),
-                                   reverb_width_text),
-                   reverb_width_text);
+	                                            {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                             .path = "reverb/width",
+	                                             .group = deluge::project::SettingGroupId::SONG},
+	                                            Hint::Knob),
+	                               reverb_width_text),
+	               reverb_width_text);
 inline constexpr Node reverb_model =
     with_column_name(setting_item(sid(deluge::l10n::String::STRING_FOR_MODEL), Kind::Enum,
-                                  {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                   .path = "reverb/model",
-                                   .group = deluge::project::SettingGroupId::SONG}),
-                     sid(deluge::l10n::String::STRING_FOR_MODEL_SHORT));
+	                              {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                               .path = "reverb/model",
+	                               .group = deluge::project::SettingGroupId::SONG}),
+	                 sid(deluge::l10n::String::STRING_FOR_MODEL_SHORT));
 inline constexpr Node reverb_pan = with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_PAN), Kind::Int,
                                                            {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
                                                             .path = "reverb/pan",
@@ -239,37 +246,38 @@ inline constexpr Node reverb_lpf = setting_item(sid(deluge::l10n::String::STRING
                                                  .group = deluge::project::SettingGroupId::SONG},
                                                 Hint::Lpf);
 
-inline constexpr Node reverb_sidechain_volume =
-    with_leaf_text(with_column_name(with_value_text(int_item(sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING),
-                                                             get_reverb_sidechain_volume, set_reverb_sidechain_volume,
-                                                             IntRange{-1, plugin::kMaxMenuSteps, 1}, Hint::Ducking),
-                                                    ducking_auto_text),
-                                    sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING_SHORT)),
-                   ducking_auto_text);
+inline constexpr Node reverb_sidechain_volume = with_leaf_text(
+    with_column_name(
+        with_value_text(int_item(sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING), get_reverb_sidechain_volume,
+		                         set_reverb_sidechain_volume,
+		                         IntRange{.min = -1, .max = plugin::kMaxMenuSteps, .step = 1}, Hint::Ducking),
+		                ducking_auto_text),
+        sid(deluge::l10n::String::STRING_FOR_VOLUME_DUCKING_SHORT)),
+    ducking_auto_text);
 inline constexpr Node reverb_sidechain_shape =
     with_column_name(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SHAPE), Kind::Int,
-                                             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                              .path = "reverb/compressor/shape",
-                                              .group = deluge::project::SettingGroupId::SONG},
-                                             Hint::Knob),
-                                sid(deluge::l10n::String::STRING_FOR_SIDECH_SHAPE_MENU_TITLE)),
-                     sid(deluge::l10n::String::STRING_FOR_SHAPE_SHORT));
+	                                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                          .path = "reverb/compressor/shape",
+	                                          .group = deluge::project::SettingGroupId::SONG},
+	                                         Hint::Knob),
+	                            sid(deluge::l10n::String::STRING_FOR_SIDECH_SHAPE_MENU_TITLE)),
+	                 sid(deluge::l10n::String::STRING_FOR_SHAPE_SHORT));
 inline constexpr Node reverb_sidechain_attack =
     with_affect_entire(with_column_name(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_ATTACK), Kind::Int,
-                                                                {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                                                 .path = "reverb/compressor/attack",
-                                                                 .group = deluge::project::SettingGroupId::SONG},
-                                                                Hint::Attack),
-                                                   sid(deluge::l10n::String::STRING_FOR_SIDECH_ATTACK_MENU_TITLE)),
-                                        sid(deluge::l10n::String::STRING_FOR_ATTACK_SHORT)));
+	                                                            {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                                             .path = "reverb/compressor/attack",
+	                                                             .group = deluge::project::SettingGroupId::SONG},
+	                                                            Hint::Attack),
+	                                               sid(deluge::l10n::String::STRING_FOR_SIDECH_ATTACK_MENU_TITLE)),
+	                                    sid(deluge::l10n::String::STRING_FOR_ATTACK_SHORT)));
 inline constexpr Node reverb_sidechain_release = with_affect_entire(
     with_column_name(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_RELEASE), Kind::Int,
-                                             {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
-                                              .path = "reverb/compressor/release",
-                                              .group = deluge::project::SettingGroupId::SONG},
-                                             Hint::Release),
-                                sid(deluge::l10n::String::STRING_FOR_SIDECH_RELEASE_MENU_TITLE)),
-                     sid(deluge::l10n::String::STRING_FOR_RELEASE_SHORT)));
+	                                         {.kind = deluge::ui::scenes::bind::Target::Kind::MODEL,
+	                                          .path = "reverb/compressor/release",
+	                                          .group = deluge::project::SettingGroupId::SONG},
+	                                         Hint::Release),
+	                            sid(deluge::l10n::String::STRING_FOR_SIDECH_RELEASE_MENU_TITLE)),
+	                 sid(deluge::l10n::String::STRING_FOR_RELEASE_SHORT)));
 inline constexpr Node reverb_sidechain_sync = with_affect_entire(sync_level_item(
     sid(deluge::l10n::String::STRING_FOR_SYNC), sid(deluge::l10n::String::STRING_FOR_SIDECHAIN_SYNC),
     get_reverb_sidechain_sync, set_reverb_sidechain_sync, kSidechainSyncRange, relevance::reverb_sidechain_on));
@@ -279,7 +287,7 @@ inline constexpr const Node* kReverbSidechainChildren[] = {&reverb_sidechain_vol
                                                            &reverb_sidechain_sync};
 inline constexpr Node reverb_sidechain = with_fixed_columns(
     submenu(sid(deluge::l10n::String::STRING_FOR_REVERB_SIDECHAIN), kReverbSidechainChildren, Layout::Horizontal,
-            nullptr, sid(deluge::l10n::String::STRING_FOR_REVERB_SIDECH_MENU_TITLE)));
+	        nullptr, sid(deluge::l10n::String::STRING_FOR_REVERB_SIDECH_MENU_TITLE)));
 
 inline constexpr const Node* kReverbChildren[] = {&reverb_amount, &reverb_room_size, &reverb_damping,
                                                   &reverb_width,  &reverb_model,     &reverb_pan,
@@ -291,19 +299,19 @@ inline constexpr Node reverb =
 
 inline constexpr Node stutter_rate = with_turn(
     with_leaf_text(with_value_text(param(sid(deluge::l10n::String::STRING_FOR_RATE),
-                                         sound_param(deluge::instruments::classic::param::kStutterRate), Hint::Knob,
-                                         nullptr, sid(deluge::l10n::String::STRING_FOR_STUTTER_RATE)),
-                                   stutter_rate_text),
-                   stutter_rate_text),
+	                                     sound_param(deluge::instruments::classic::param::kStutterRate), Hint::Knob,
+	                                     nullptr, sid(deluge::l10n::String::STRING_FOR_STUTTER_RATE)),
+	                               stutter_rate_text),
+	               stutter_rate_text),
     stutter_rate_turn);
 inline constexpr Node stutter_direction = with_affect_entire(with_value_text(
     with_column_art(dynamic_enumeration(sid(deluge::l10n::String::STRING_FOR_DIRECTION), stutter_direction_names,
-                                        get_stutter_direction, set_stutter_direction),
-                    stutter_direction_art),
+	                                    get_stutter_direction, set_stutter_direction),
+	                stutter_direction_art),
     stutter_direction_text));
 inline constexpr Node stutter_quantize =
     with_affect_entire(toggle_item(sid(deluge::l10n::String::STRING_FOR_QUANTIZE), get_stutter_quantize,
-                                   set_stutter_quantize, relevance::stutter_quantize_allowed));
+	                               set_stutter_quantize, relevance::stutter_quantize_allowed));
 
 inline constexpr const Node* kStutterChildren[] = {&stutter_rate, &stutter_direction, &stutter_quantize};
 inline constexpr Node stutter =
@@ -314,31 +322,31 @@ inline constexpr Node stutter =
 inline constexpr Node mod_fx_type =
     with_affect_entire(with_option_list_column(without_notification(without_column_label(with_slots(
         with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_TYPE), Kind::Enum,
-                                {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "modFXType"}),
-                   sid(deluge::l10n::String::STRING_FOR_MODFX_TYPE)),
+		                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "modFXType"}),
+		           sid(deluge::l10n::String::STRING_FOR_MODFX_TYPE)),
         4))))); // `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`
 inline constexpr Node mod_fx_depth =
     with_name_text(with_value_text(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_DEPTH),
-                                                          sound_param(deluge::instruments::classic::param::kModFXDepth),
-                                                          Hint::Bar, param_shows::kModFxDepth,
-                                                          sid(deluge::l10n::String::STRING_FOR_MODFX_DEPTH))),
-                                   mod_fx_depth_text),
-                   mod_fx_depth_text);
+	                                                      sound_param(deluge::instruments::classic::param::kModFXDepth),
+	                                                      Hint::Bar, param_shows::kModFxDepth,
+	                                                      sid(deluge::l10n::String::STRING_FOR_MODFX_DEPTH))),
+	                               mod_fx_depth_text),
+	               mod_fx_depth_text);
 inline constexpr Node mod_fx_rate = with_patch_chain(
     param(sid(deluge::l10n::String::STRING_FOR_RATE), sound_param(deluge::instruments::classic::param::kModFXRate),
-          Hint::Knob, param_shows::kModFxIsOn, sid(deluge::l10n::String::STRING_FOR_MODFX_RATE)));
+	      Hint::Knob, param_shows::kModFxIsOn, sid(deluge::l10n::String::STRING_FOR_MODFX_RATE)));
 inline constexpr Node mod_fx_feedback = with_name_text(
     with_value_text(param(sid(deluge::l10n::String::STRING_FOR_FEEDBACK),
-                          sound_param(deluge::instruments::classic::param::kModFXFeedback), Hint::Knob,
-                          param_shows::kModFxFeedback, sid(deluge::l10n::String::STRING_FOR_MODFX_FEEDBACK)),
-                    mod_fx_feedback_text),
+	                      sound_param(deluge::instruments::classic::param::kModFXFeedback), Hint::Knob,
+	                      param_shows::kModFxFeedback, sid(deluge::l10n::String::STRING_FOR_MODFX_FEEDBACK)),
+	                mod_fx_feedback_text),
     mod_fx_feedback_text);
 inline constexpr Node mod_fx_offset =
     with_name_text(with_value_text(param(sid(deluge::l10n::String::STRING_FOR_OFFSET),
-                                         sound_param(deluge::instruments::classic::param::kModFXOffset), Hint::Knob,
-                                         param_shows::kModFxOffset, sid(deluge::l10n::String::STRING_FOR_MODFX_OFFSET)),
-                                   mod_fx_offset_text),
-                   mod_fx_offset_text);
+	                                     sound_param(deluge::instruments::classic::param::kModFXOffset), Hint::Knob,
+	                                     param_shows::kModFxOffset, sid(deluge::l10n::String::STRING_FOR_MODFX_OFFSET)),
+	                               mod_fx_offset_text),
+	               mod_fx_offset_text);
 
 inline constexpr const Node* kModFxChildren[] = {&mod_fx_type, &mod_fx_depth, &mod_fx_rate, &mod_fx_feedback,
                                                  &mod_fx_offset};
@@ -349,16 +357,16 @@ inline constexpr Node mod_fx = with_page_title(
 
 inline constexpr Node saturation = with_affect_entire(with_value_style(
     setting_item(sid(deluge::l10n::String::STRING_FOR_SATURATION), Kind::Int,
-                 {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "clippingAmount"}, Hint::Bar),
+	             {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "clippingAmount"}, Hint::Bar),
     deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}));
 inline constexpr Node bitcrush = param(sid(deluge::l10n::String::STRING_FOR_BITCRUSH),
                                        sound_param(deluge::instruments::classic::param::kBitcrushAmount), Hint::Bar);
 inline constexpr Node decimation =
     param(sid(deluge::l10n::String::STRING_FOR_DECIMATION),
-          sound_param(deluge::instruments::classic::param::kSampleRateReduction), Hint::Bar);
+	      sound_param(deluge::instruments::classic::param::kSampleRateReduction), Hint::Bar);
 inline constexpr Node wavefold =
     with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_WAVEFOLD),
-                           sound_param(deluge::instruments::classic::param::kWaveFold), Hint::Bar));
+	                       sound_param(deluge::instruments::classic::param::kWaveFold), Hint::Bar));
 
 inline constexpr const Node* kDistortionChildren[] = {&saturation, &bitcrush, &decimation, &wavefold};
 inline constexpr Node distortion =

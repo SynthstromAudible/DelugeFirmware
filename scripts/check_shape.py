@@ -57,20 +57,19 @@ from enumerator_case import (
     all_caps_enumerators,
 )
 from tidy_scope import (
-    SHAPE_CHECKS,
     Finding,
     build_compiler,
     build_modules,
-    entry_for,
-    flags_for,
     in_scope,
     parse_findings,
-    run_tidy,
     scope_files,
     shape_check_of,
+    shared_pass,
+    staged_tree,
     tidy_binary,
     version_problem,
 )
+from tidy_shared import shared_inputs
 
 REPO = Path(__file__).resolve().parent.parent
 HEADER = "# Shape baseline: file<TAB>check<TAB>count. A count may only fall.\n"
@@ -216,16 +215,26 @@ def default_runner(repo: Path, config: check_layers.Config) -> Runner | str:
     if problem:
         return f"check_shape: {problem}"
     database = json.loads(database_path.read_text())
-    checks = "-*," + ",".join(SHAPE_CHECKS)
+    # The pass is the one the clang-tidy and includes gates share (shared_pass()): its other checks' findings count
+    # nothing here (shape_counts()).
 
     def run(path: str) -> tuple[list[Finding], list[str]]:
-        problem = build_modules(database, [entry_for(database, config, path)])
+        inputs = shared_inputs(repo, config, database, path)
+        problem = build_modules([inputs.entry])
         if problem:
             return [], [f"check_shape: {problem}"]
-        directory, flags = flags_for(database, config, path)
-        return parse_findings(
-            run_tidy(repo, path, directory, flags, checks), repo, path
+        shared = shared_pass(
+            repo,
+            path,
+            inputs.directory,
+            inputs.flags,
+            inputs.language,
+            inputs.ignore_headers,
+            tidy_binary(),
+            full=True,
+            tree=staged_tree(),
         )
+        return parse_findings(shared.output, repo, path)
 
     return run
 

@@ -15,19 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include "project/device_settings.h"
+#include "project/midi_device_ref.h"
+#include "project/midi_resolver.h"
+#include "project/midi_settings.h"
 #include "project/midi_settings_projection.h"
 #include "project/midi_settings_store.h"
+#include "project/param_address.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
 
-#include <cppspec.hpp>
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <cppspec.hpp>
 
 using namespace deluge::project;
 

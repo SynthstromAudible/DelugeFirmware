@@ -7,14 +7,23 @@
 #include "instruments/float/notes.h"
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/effect.h"
+#include "plugin/events.h"
+#include "plugin/instrument.h"
+#include "plugin/types/mod_space.h"
+#include "plugin/types/param.h"
+#include "synth/matrix_float/descriptors.h"
 #include "synth/matrix_float/evaluator.h"
 
+#include "synth/matrix_float/program.h"
 #include "test_host.h"
 
 #include <array>
-#include <cppspec.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
+
+#include <cppspec.hpp>
 
 namespace {
 
@@ -36,23 +45,23 @@ Note& play(NoteMap& notes, int16_t key, plugin::NoteId id, bool both = false) {
 /// A kind's params as a slot holds them: a pitch 0–127 first, its dry/wet.
 constexpr std::array<plugin::FloatParam, 3> kPitchKind{
     plugin::FloatParam{.id = plugin::ParamId{0},
-                       .name = "pitch",
-                       .min = 0.f,
-                       .max = 127.f,
-                       .default_value = 57.f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "pitch",
+	                   .min = 0.f,
+	                   .max = 127.f,
+	                   .default_value = 57.f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::ParamId{1},
-                       .name = "damping",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 0.5f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "damping",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 0.5f,
+	                   .scope = plugin::ModScope::Layer},
     plugin::FloatParam{.id = plugin::kDryWetParam,
-                       .name = "dry/wet",
-                       .min = 0.f,
-                       .max = 1.f,
-                       .default_value = 1.f,
-                       .scope = plugin::ModScope::Layer},
+	                   .name = "dry/wet",
+	                   .min = 0.f,
+	                   .max = 1.f,
+	                   .default_value = 1.f,
+	                   .scope = plugin::ModScope::Layer},
 };
 
 [[nodiscard]] bool same_pass(const mf::Program::Pass& a, const mf::Program::Pass& b) {

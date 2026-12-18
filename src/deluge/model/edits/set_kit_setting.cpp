@@ -1,14 +1,22 @@
 #include "model/edits/set_kit_setting.h"
 
+#include "base/error.h"
+#include "definitions_cxx.hpp"
 #include "instruments/classic/settings.h"
+#include "instruments/classic/sound_state.h"
 #include "model/drum/drum.h"
+#include "model/edits/edit.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "plugin/types/setting.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/instrument_slot.h"
+#include "serialization/value.h"
+import std.compat;
 
 namespace deluge::edits {
 

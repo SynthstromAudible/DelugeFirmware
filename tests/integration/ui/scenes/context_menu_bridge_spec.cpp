@@ -3,23 +3,24 @@
 ///        sidebar column and both scroll encoders as it is (`GridPadClaim::AuditionOnly`,
 ///        `Scene::passes_scroll_to_root`), and the audition column is the window's.
 
+#include "definitions_cxx.hpp"
+#include "gui/l10n/language.h"
 #include "support/song_fixture.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
-#include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — declares namespace deluge::ui::scenes::context_menu, which the cm alias names
 
-#include "cppspec.hpp"
-
+#include <cstdint>
 #include <format>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

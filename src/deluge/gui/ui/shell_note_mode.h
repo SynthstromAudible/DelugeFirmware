@@ -41,7 +41,6 @@
 
 #include "definitions_cxx.hpp" // ActionResult
 #include "hid/button.h"
-#include "util/note_editor_open.h" // noteEditorOpen(), noteRowEditorOpen(), for the gated pairs' callers
 
 import std.compat;
 

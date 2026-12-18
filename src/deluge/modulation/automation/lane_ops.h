@@ -23,7 +23,9 @@
 
 #include "modulation/action/action_type.h"
 #include "project/interpolation.h"
+#include "project/lane_records.h"
 #include "project/lane_view.h"
+#include "project/param_automation.h"
 #include "project/param_edit.h"
 
 import std.compat;

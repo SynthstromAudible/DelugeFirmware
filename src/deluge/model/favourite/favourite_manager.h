@@ -20,7 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "model/favourite/favourites_policy.h"
 #include "storage/byte_channel.h"
-#include "storage/storage_manager.h"
+#include "storage/deserializer.h"
 import std.compat;
 
 // Number of favourite slots per bank (one pad row). NB: this is *not* the colour-palette size or the

@@ -1,14 +1,15 @@
+#include "gui/ui/shell_host/edit_sink.h"
+#include "base/error.h"
 #include "board_controls.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/settings.h"
-#include "gui/l10n/l10n.h"
+#include "gui/l10n/strings.h" // IWYU pragma: keep — it names String enumerators; notify.h declares the enum opaquely
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_host/shell_host.h"
+#include "gui/ui/shell_host/control_facts.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -31,7 +32,6 @@
 #include "model/edits/set_effect_setting.h"
 #include "model/edits/set_engine_setting.h"
 #include "model/edits/set_kit_lane_setting.h"
-#include "model/edits/set_kit_param_value.h"
 #include "model/edits/set_kit_setting.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/edits/set_param_value.h"
@@ -43,29 +43,58 @@
 #include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/project_bridge/controls_bridge.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/mapping_bridge.h"
-#include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_stack.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_behaviour.h"
-#include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
-#include "playback/recording_pass.h"
+#include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/doc_output.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/owner_key.h"
+#include "project/param_address.h"
 #include "project/setting_group.h"
-#include "ui/scenes/bind/dispatch.h"
-#include "ui/scenes/bind/knob_assignment.h"
+#include "project/topology/ids.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
 #include "util/notify.h"
 
-import std;
+#include "base/error.h"
+#include "effects/state.h"
+#include "modulation/action/action_type.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/kit_row_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/topology/ids.h"
+#include "serialization/value.h"
+#include "ui/controls/board.h"
+#include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
+#include "ui/scenes/bind/target.h"
+import std.compat;
 
 // The input a new audio track starts on: unsaved song state (`model/song/song.cpp`), set by the audio-source menu.
 extern AudioInputChannel defaultAudioOutputInputChannel;
@@ -85,9 +114,9 @@ std::optional<serialization::Value> value_of(const plugin::SettingInfo& row, int
 	if (row.kind == plugin::SettingKind::Choice) {
 		std::array<char, 1> unused{};
 		const std::optional<std::string_view> word = plugin::stored_text(row, stored, unused);
-		return word ? std::optional{serialization::Value::makeScalar(std::string(*word))} : std::nullopt;
+		return word ? std::optional{serialization::Value::make_text(std::string(*word))} : std::nullopt;
 	}
-	return serialization::Value::makeNumber(stored);
+	return serialization::Value::make_integer(stored);
 }
 
 /// @brief Whether writing a value ends a kit row's notes: a sample played once (`Repeat::writeCurrentValue` in
@@ -293,8 +322,8 @@ bool HostEditSink::write_param(const project::ParamAddress& address, int32_t val
 	using deluge::ui::controls::Resolution;
 	const deluge::model::ControlSource source =
 	    resolution == Resolution::Learned  ? deluge::model::ControlSource::Learned
-	    : resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
-	                                       : deluge::model::ControlSource::Knob;
+		: resolution == Resolution::Follow ? deluge::model::ControlSource::Follow
+		                                   : deluge::model::ControlSource::Knob;
 	if (deluge::model::control_write(
 	        *currentSong, {.address = address, .value = value, .source = source},
 	        {.region_length = length, .follows_playing = resolution == Resolution::Follow, .region_pos = pos})
@@ -403,7 +432,7 @@ bool HostEditSink::write_text(const deluge::ui::scenes::bind::Target& target, co
 		refusals_++;
 		return false;
 	}
-	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::makeScalar(std::string{text})};
+	edits::SetSetting edit{*address, std::string{target.path}, serialization::Value::make_text(std::string{text})};
 	return counted_apply(edit);
 }
 
@@ -612,7 +641,7 @@ bool HostEditSink::chain_view(project::ChainAddress chain, std::string_view key,
 	if (currentSong == nullptr) {
 		return false;
 	}
-	edits::SetChainView edit{chain, std::string{key}, serialization::Value::makeScalar(std::string{word})};
+	edits::SetChainView edit{chain, std::string{key}, serialization::Value::make_text(std::string{word})};
 	return counted_apply(edit);
 }
 

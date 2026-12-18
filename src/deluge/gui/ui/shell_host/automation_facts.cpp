@@ -8,21 +8,22 @@
 /// position the port answers (an integer, the knob position plus 64). Nothing on the column reads divides: the window's
 /// positions are sums and shifts, and a triplets view's divides through the FPU (`base::divide`).
 
+#include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/shell_host.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/automation_root.h"
 
 #include "gui/ui/shell_host/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "hid/led/indicator_leds.h"
+#include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/params.h"
@@ -45,25 +46,41 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "modulation/params/param_targets.h"
+#include "modulation/patch/patch_cable.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
+#include "project/clip_address.h"
 #include "project/owner_plugin.h"
+#include "project/param_address.h"
+#include "project/topology/ids.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
+#include "ui/widgets/core/led_frame.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
+import std.compat;
 #include <etl/string.h>
 
-import std.compat;
+#include "effects/state.h"
+#include "host/chains/params.h"
+#include "model/edits/reversible_edit.h"
+#include "plugin/types/param.h"
+#include "project/clip_address.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/root_views.h"
 
 namespace deluge::gui::shell_host::automation {
 
@@ -98,7 +115,7 @@ constexpr uint32_t cc_of_expression(uint32_t dimension) {
 	::Clip* const clip = owner.kind == OwnerId::Kind::CLIP ? clip_of(owner, std::nullopt) : nullptr;
 	return clip != nullptr && clip->output != nullptr && clip->output->type == OutputType::MIDI_OUT
 	           ? static_cast<::MIDIInstrument*>(clip->output)
-	           : nullptr;
+			   : nullptr;
 }
 
 /// The address of @p owner itself, naming no param.
@@ -307,8 +324,8 @@ public:
 		const project::PluginParam param{.plugin = plugin_of(address), .target = lane_address(address).target()};
 		bind::LaneFacts out{
 		    .shape = bind::is_cable(param)     ? bind::LaneShape::CableDepth
-		             : bind::is_bipolar(param) ? bind::LaneShape::Bipolar
-		                                       : bind::LaneShape::Unipolar,
+			         : bind::is_bipolar(param) ? bind::LaneShape::Bipolar
+			                                   : bind::LaneShape::Unipolar,
 		    .automated = lane && automated(*lane),
 		    .midi_range = midi_of(address.owner) != nullptr,
 		    .effective_length = effective_length(address, lane),
@@ -357,7 +374,7 @@ public:
 		const std::optional<bridge::LaneTarget> lane = lane_of(address);
 		const std::optional<int32_t> value =
 		    lane ? deluge::model::control_value(*currentSong, lane_address(address), {.follows_playing = true})
-		         : std::nullopt;
+			     : std::nullopt;
 		if (!value) {
 			return absent_knob(address);
 		}

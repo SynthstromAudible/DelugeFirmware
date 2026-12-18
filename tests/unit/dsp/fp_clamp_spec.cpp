@@ -19,10 +19,10 @@
 #include "dsp/float/math/clamp.h"
 
 #include <cmath>
-#include <cppspec.hpp>
 #include <limits>
 
 #include "support/spec_main.h"
+#include <cppspec.hpp>
 
 namespace {
 using deluge::dsp::fp::clamp_nan_low;

@@ -18,7 +18,6 @@
 #pragma once
 
 #include "dsp/core/kernel.h"
-#include "dsp/core/pack_f32.h"
 #include "dsp/core/sample.h"
 #include "dsp/float/math/param_ramp.h"
 #include "dsp/float/math/sine.h"
@@ -66,7 +65,7 @@ struct FmPair {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&CoefficientsT::carrier_frequency, &CoefficientsT::modulator_frequency, &CoefficientsT::amount,
-		               &CoefficientsT::feedback};
+			           &CoefficientsT::feedback};
 	};
 	using Coefficients = CoefficientsT<f32>;
 
@@ -83,8 +82,8 @@ struct FmPair {
 		// NOLINTNEXTLINE(readability-identifier-naming): `fields` is the name poly_kernel requires.
 		static constexpr auto fields =
 		    std::tuple{&StateT::carrier_phase,     &StateT::modulator_phase,     &StateT::previous_sample,
-		               &StateT::carrier_frequency, &StateT::modulator_frequency, &StateT::amount,
-		               &StateT::feedback};
+			           &StateT::carrier_frequency, &StateT::modulator_frequency, &StateT::amount,
+			           &StateT::feedback};
 	};
 	using State = StateT<f32>;
 

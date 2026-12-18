@@ -3,19 +3,21 @@
 ///        effects with the kit-global latch set and clear: every main-grid pad's colour and occupancy, as
 ///        `tests/golden/ui/menu_oracle/clip_shortcut_overview.tsv` holds them.
 
+#include "board_layout.hpp"
+#include "ui/gfx/grid/rgb.h"
 #include "util/menu_entry.h"
 
 #include "support/clip_overview_cases.h"
 #include "support/oracle_table.h"
 #include "support/oracle_tree.h"
 
-#include "cppspec.hpp"
-
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <vector>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace spec = deluge::ui::scenes::spec;

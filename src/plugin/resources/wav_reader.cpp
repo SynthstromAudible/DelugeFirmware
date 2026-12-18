@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "plugin/resources/wav_reader.h"
+#include "plugin/resources/seams.h"
 
 import std.compat;
 

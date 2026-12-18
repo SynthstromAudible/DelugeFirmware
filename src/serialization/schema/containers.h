@@ -4,6 +4,7 @@
 /// @brief The optional, list and variant ops for standard containers.
 
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/function_ref.h"
 
 import std.compat;
 
@@ -36,7 +37,7 @@ struct SequenceTraits {
 	static Appended append(void* list, std::size_t /*index*/, std::size_t /*alternative*/,
 	                       FunctionRef<void(void*)> fill) {
 		fill(&static_cast<C*>(list)->emplace_back());
-		return Appended::YES;
+		return Appended::Yes;
 	}
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
 };
@@ -63,12 +64,12 @@ struct ListTraits<std::array<V, N>> {
 	static void clear(void* list) { static_cast<C*>(list)->fill(V{}); }
 	static Appended append(void* list, std::size_t index, std::size_t /*alternative*/, FunctionRef<void(void*)> fill) {
 		if (index >= N) {
-			return Appended::FULL;
+			return Appended::Full;
 		}
 		V& item = (*static_cast<C*>(list))[index];
 		item = V{};
 		fill(&item);
-		return Appended::YES;
+		return Appended::Yes;
 	}
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append, .capacity = N};
 };
@@ -91,7 +92,7 @@ struct ListTraits<std::map<K, V, Compare, A>> {
 		Item item{};
 		fill(&item);
 		const bool inserted = static_cast<C*>(list)->try_emplace(std::move(item.first), std::move(item.second)).second;
-		return inserted ? Appended::YES : Appended::DUPLICATE_ID;
+		return inserted ? Appended::Yes : Appended::DuplicateId;
 	}
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
 };

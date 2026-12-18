@@ -1,13 +1,27 @@
 // The shell's headers reach libdeluge/types.h, whose DelugeFileLocation::context the cppspec `context` macro would
 // rewrite, so they come before anything that includes cppspec.
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "libdeluge/control_surface.h"
 #include "support/mocks/fake_surfaces.h"
+#include "ui/gfx/grid/pad_grid.h"
+#include "ui/gfx/grid/rect.h"
+#include "ui/gfx/grid/rgb.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/router.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "cppspec.hpp"
-#include "unit/ui/gfx/support/golden.h"
+#include "ui/shell/surfaces.h"
+#include "ui/widgets/core/input.h"
+#include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/style.h"
+#include "ui/widgets/grid/effects.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -15,7 +29,10 @@
 #include <string_view>
 
 #include "support/printers/rgb_printer.h"
+
+#include "cppspec.hpp"
 #include "support/spec_main.h"
+#include "unit/ui/gfx/support/golden.h"
 using namespace deluge::ui::shell;
 using deluge::base::notify::Dirty;
 

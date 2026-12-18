@@ -1,9 +1,30 @@
 // clang-format off
+#include "plugin/types/param.h"
+#include "plugin/types/plugin_id.h"
+#include "project/clip_address.h"
+#include "project/controller_mapping.h"
+#include "project/fx_chain.h"
+#include "project/instrument_slot.h"
+#include "project/mapping_table.h"
+#include "project/midi_command.h"
+#include "project/param_address.h"
+#include "project/setting_group.h"
+#include "serialization/value.h"
 #include "ui/controls/facts.h"
+#include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/owner_id_printer.h"
+#include "ui/controls/takeover.h"
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include <cppspec.hpp>
 
 using namespace deluge;
@@ -153,7 +174,7 @@ describe sink("the controls' sink and facts", ${
 		RecordingKnobSink recording;
 		Sink& sink = recording;
 		const EffectOwner owner = project::ChainAddress{.kind = project::ChainAddress::Kind::SONG};
-		expect(sink.write_effect(owner, "delay/amount", serialization::Value::makeNumber(1))).to_be_true();
+		expect(sink.write_effect(owner, "delay/amount", serialization::Value::make_integer(1))).to_be_true();
 		expect(recording.effect_path).to_equal(std::string{"delay/amount"});
 		expect(recording.effect_owner).to_equal(std::optional<EffectOwner>{owner});
 		expect(sink.chain_view(std::get<project::ChainAddress>(owner), "currentFilterType", "hpf")).to_be_true();

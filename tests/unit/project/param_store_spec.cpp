@@ -1,6 +1,11 @@
+#include "plugin/types/param.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/song.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
 
 #include <cppspec.hpp>
 

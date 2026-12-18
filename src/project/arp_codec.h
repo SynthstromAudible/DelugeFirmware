@@ -8,6 +8,7 @@
 /// pattern are the engine's; neither function reads or writes them.
 
 #include "project/arp_record.h"
+#include "project/boxed.h"
 #include "serialization/value.h"
 
 import std.compat;

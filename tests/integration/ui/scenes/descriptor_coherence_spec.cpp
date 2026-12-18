@@ -17,31 +17,63 @@
 /// `skipped_nodes`.
 
 #include "arp/params.h"
+#include "effects/settings.h"
+#include "effects/words.h"
+#include "gui/l10n/l10n.h"
 #include "gui/l10n/param_names.h"
+#include "gui/l10n/setting_names.h"
+#include "model/song/song.h"
+#include "modulation/params/param.h"
+#include "plugin/types/display_mapping.h"
+#include "plugin/types/param.h"
+#include "plugin/types/param_kind.h"
+#include "plugin/types/plugin_id.h"
+#include "plugin/types/setting.h"
+#include "processing/engines/audio_engine.h"
+#include "processing/sound/sound.h"
 #include "project/lane_write_scope.h"
-#include "support/descriptor_cases.h"
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
+#include "model/drum/midi_drum.h" // IWYU pragma: keep — it makes MIDIDrums through the fixtures' templates, which need the class complete here
 #include "model/project_bridge/param_ids.h"
+#include "support/menu_engine.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/nodes.h"
+#include "ui/scenes/menu/nodes/note.h"
+#include "ui/scenes/menu/nodes/roots.h"
+#include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_arp.h"
+#include "ui/scenes/menu/nodes/sound_fx.h"
+#include "ui/scenes/menu/nodes/sound_master.h"
+#include "ui/scenes/menu/nodes/sound_sidechain.h"
 #include "ui/scenes/menu/present.h"
 #include "ui/scenes/profile.h"
 
 #include "support/oracle_tree.h"
-#include "support/record_state.h"
 #include "support/tables_2_fixtures.h"
 #include "support/tables_3_fixtures.h"
+#include "ui/shell/profile.h"
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <set>
+#include <span>
+#include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
+
+#include "support/descriptor_cases.h"
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
 
 namespace {
 
@@ -238,14 +270,14 @@ struct Undriven {
 const std::vector<Undriven>& undriven_rows() {
 	static const std::vector<Undriven> list{
 	    {"deviceDefinitionFileName", RANGE | READ | WRITE,
-	     "the row is the definition file's name (text); the node is a checkbox of whether a file is linked, and "
-	     "toggling it opens the file browser"},
+		 "the row is the definition file's name (text); the node is a checkbox of whether a file is linked, and "
+		 "toggling it opens the file browser"},
 	    {"mode", RANGE | READ | WRITE,
-	     "one menu item lists the audio sources over two rows, the mode and the input channel, so no menu value is one "
-	     "row's value"},
+		 "one menu item lists the audio sources over two rows, the mode and the input channel, so no menu value is one "
+		 "row's value"},
 	    {"inputChannel", RANGE | READ | WRITE, "as mode: the item's list spans the mode row too"},
 	    {"outputRecordingFrom", RANGE | READ | WRITE,
-	     "the menu lists the song's other tracks by position, where the row holds a track's durable id"},
+		 "the menu lists the song's other tracks by position, where the row holds a track's durable id"},
 	};
 	return list;
 }
@@ -566,16 +598,16 @@ struct Subtree {
 const std::vector<Subtree>& subtrees() {
 	static const std::vector<Subtree> list{
 	    {&nodes::note_editor_root,
-	     "the selected note's property, edited as an offset over every note under a zoomed-out square: no row"},
+		 "the selected note's property, edited as an offset over every note under a zoomed-out square: no row"},
 	    {&nodes::note_row_editor_root, "the selected note row's property, edited as an offset over its notes: no row"},
 	    {&nodes::song_threshold_recording, "the song's recording threshold mode: a runtime field seeded from "
-	                                       "FlashStorage when the song is made, and not saved: no row"},
+		                                   "FlashStorage when the song is made, and not saved: no row"},
 	    {&nodes::voice_usage, "a readout of the voices sounding, which the scene samples: no row"},
 	    {&nodes::vibrato,
-	     "the strength of one patch cable (LFO 1 to pitch), which the sound's cable list holds: no row"},
+		 "the strength of one patch cable (LFO 1 to pitch), which the sound's cable list holds: no row"},
 	    {&nodes::sidechain_volume,
-	     "the strength of one patch cable (sidechain to volume), which the sound's cable list "
-	     "holds: no row"},
+		 "the strength of one patch cable (sidechain to volume), which the sound's cable list "
+		 "holds: no row"},
 	};
 	return list;
 }

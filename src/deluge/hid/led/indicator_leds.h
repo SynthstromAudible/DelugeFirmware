@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "board_config.h"
 #include "definitions_cxx.hpp"
 import std.compat;
 

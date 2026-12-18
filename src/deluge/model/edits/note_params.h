@@ -4,7 +4,10 @@
 /// @brief A note's and a row's own params changed as Edits: the held-note encoders, the row editor and the menus'
 ///        note editors change values through them.
 
+#include "base/error.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "project/note_address.h"
 #include "project/note_params.h"
 
 import std.compat;

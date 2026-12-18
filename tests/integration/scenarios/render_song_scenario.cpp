@@ -117,6 +117,17 @@
 ///     (`RENDER_RECORD_OUTPUTS`, read by the check).
 ///   - `RS-RESULT failures=<n>`.
 
+#include "definitions.h"
+#include "model/lane_owner.h"
+#include "modulation/action/action_type.h"
+#include "playback/mode/launch_command.h"
+#include "processing/players/param_reads.h"
+#include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "project/param_layers.h"
+#include "project/param_node.h"
+#include "project/reverb_settings.h"
+#include "project/topology/ids.h"
 #include "scenarios/drum_rebuild.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -124,7 +135,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "effects/words.h"
-#include "gui/ui/load/song_loader.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -175,17 +185,22 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
+#include "serialization/value.h"
+#include "storage/load/song_loader.h"
 #include "support/lane_values.h"
+#include "ui/scenes/services/follow.h"
 #include "util/output_trace.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -451,7 +466,7 @@ void switchDelays(uint64_t block) {
 		    deluge::model::effects_owner_of(owner)->effects().delay.type == deluge::effects::DelayType::Analog;
 		deluge::edits::changeEffect(
 		    owner, "delay/type",
-		    deluge::serialization::Value::makeScalar(std::string(deluge::effects::to_string(
+		    deluge::serialization::Value::make_text(std::string(deluge::effects::to_string(
 		        analog ? deluge::effects::DelayType::Digital : deluge::effects::DelayType::Analog))));
 		g_tracksSwitched++;
 		printf("RS-DELAY-SWITCH block=%llu analog=%d\n", static_cast<unsigned long long>(block),
@@ -522,7 +537,7 @@ void readModFxSwitches() {
 /// @p block.
 void switchModFx(uint64_t block, const ModFxSwitch& switched) {
 	forEachModFxOwner(switched.owner, [&](deluge::model::LaneOwner owner, const std::string& name) {
-		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::makeScalar(switched.type));
+		deluge::edits::changeEffect(owner, "modFXType", deluge::serialization::Value::make_text(switched.type));
 		g_tracksModFxSwitched++;
 		const std::string now(
 		    deluge::effects::to_string(deluge::model::effects_owner_of(owner)->effects().mod_fx.type));
@@ -1007,7 +1022,7 @@ void turnRowKnob(uint64_t block, const KnobTurn& turn) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-	                                                       deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
 	        ->getPatchedAutoParamFromId(id);
 	deluge::edits::Context context{*currentSong, currentSong->project};
 	deluge::edits::SetParamValue edit{*deluge::edits::addressFor(*lane), turn.value, 0, 0,
@@ -1064,7 +1079,7 @@ void editSource(uint64_t block) {
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithAutoParam* lane =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, currentSong, clip, clip->getNoteRowId(row, 0), row,
-	                                                       deluge::model::owner_of(*row->drum), &row->paramManager)
+		                                                   deluge::model::owner_of(*row->drum), &row->paramManager)
 	        ->getPatchedAutoParamFromId(deluge::modulation::params::LOCAL_LPF_FREQ);
 	const int32_t eighth = clip->loopLength() / 8;
 	deluge::edits::Context context{*currentSong, currentSong->project};
@@ -1819,9 +1834,10 @@ void report() {
 #if ALPHA_OR_BETA_VERSION
 	const uint32_t storeEdits = deluge::renderStructuralEdits(deluge::StructuralContainer::PARAM_STORE);
 	printf("RS-STORE render_edits=%u\n", storeEdits);
-	printf("RS-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n", deluge::modulation::renderModelReads,
-	       deluge::modulation::renderModelWrites, deluge::modulation::laneRequestOverflows);
-	if (deluge::modulation::renderModelReads != 0 || deluge::modulation::renderModelWrites != 0) {
+	printf("RS-SNAPSHOT model_reads=%u render_writes=%u requests_dropped=%u\n",
+	       deluge::modulation::renderUnpublishedReads, deluge::modulation::renderModelWrites,
+	       deluge::modulation::laneRequestOverflows);
+	if (deluge::modulation::renderUnpublishedReads != 0 || deluge::modulation::renderModelWrites != 0) {
 		g_report.fail("SNAPSHOT the render read or wrote a lane in the model");
 	}
 	if (deluge::modulation::laneRequestOverflows != 0) {

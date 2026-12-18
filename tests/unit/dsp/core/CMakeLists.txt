@@ -27,8 +27,7 @@ foreach(_mode arm thumb)
   # The vector probes: this target has a real <arm_neon.h>, so argon needs nothing more.
   target_link_libraries(fixed_point_probe_${_mode} PRIVATE argon)
   target_compile_options(fixed_point_probe_${_mode} PRIVATE ${_fixed_point_probe_options} -m${_mode})
-  # The device's flags change the language (-fsigned-char): std is built again with them (cmake/deluge_std_module.cmake).
-  set_target_properties(fixed_point_probe_${_mode} PROPERTIES POSITION_INDEPENDENT_CODE OFF DELUGE_STD_OWN TRUE)
+  set_target_properties(fixed_point_probe_${_mode} PROPERTIES POSITION_INDEPENDENT_CODE OFF)
 endforeach()
 
 find_program(LLVM_OBJDUMP NAMES llvm-objdump REQUIRED)

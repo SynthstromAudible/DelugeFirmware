@@ -20,6 +20,7 @@
 #include "processing/players/published_source.h"
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
+#include "project/param_node.h"
 import std.compat;
 
 namespace deluge::players {

@@ -17,12 +17,11 @@
 
 #include "storage/storage_manager.h"
 
-#include "cppspec.hpp"
-
 #include <array>
 #include <cstddef>
 #include <string>
 
+#include "cppspec.hpp"
 #include "support/spec_main.h"
 
 namespace {

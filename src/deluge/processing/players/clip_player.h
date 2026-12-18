@@ -25,6 +25,8 @@ import std.compat;
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
+#include "processing/players/set_kind.h"
+#include "project/lane_play.h"
 
 class Instrument;
 class InstrumentClip;

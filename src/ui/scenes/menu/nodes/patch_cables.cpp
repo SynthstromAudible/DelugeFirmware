@@ -20,22 +20,38 @@
 ///        `nodes/patch_cables.h` for the map from legacy globals and for what did not come across.
 
 #include "ui/scenes/menu/nodes/patch_cables.h"
+#include "base/notify/dirty_set.h"
+#include "effects/state.h"
+#include "gui/l10n/strings.h"
+#include "instruments/classic/sound_state.h"
+#include "project/instrument_slot.h"
+#include "project/param_address.h"
+#include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/bind/target.h"
+#include "ui/scenes/menu/chains.h"
+#include "ui/scenes/menu/menu_state.h"
+#include "ui/scenes/menu/node.h"
+#include "ui/scenes/menu/nodes/detail.h"
 #include "ui/scenes/menu/nodes/patching.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
-#include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/profile.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/views/oled/menu.h"
+#include "ui/views/oled/menu_cables.h"
 #include "ui/widgets/core/led_frame.h"
+#include "ui/widgets/core/response.h"
+#include "ui/widgets/grid/frame.h"
+#include "ui/widgets/oled/frame.h"
 #include "ui/widgets/oled/list.h"
-#include "ui/widgets/oled/routing.h"
-#include "ui/widgets/oled/text.h"
+#include "ui/widgets/oled/value_steps.h"
 #include "ui/widgets/oled/values.h"
 
 #include "gui/l10n/param_names.h"
@@ -522,7 +538,7 @@ deluge::ui::widgets::core::Response SourceSelectionItem::draw(deluge::ui::widget
 	Rows text;
 	const deluge::ui::widgets::core::Response r =
 	    deluge::ui::views::oled::menu_list(f, present(state, std::span<const PatchSource>{sources, n}, text),
-	                                       state.list[depth_of(state)], state.scroll[depth_of(state)]);
+		                                   state.list[depth_of(state)], state.scroll[depth_of(state)]);
 	// `selectEncoderAction`'s `s = sourceMenuContents[newValue]`: the cursor IS the value, so the scene republishes it
 	// from the list's cursor every frame, after the view has moved it.
 	const int32_t cursor = state.list[depth_of(state)].cursor;
@@ -743,9 +759,9 @@ bool PatchCableStrengthItem::write_polarity(const MenuContext& ctx, const MenuSt
 		if (address) {
 			(void)ctx.ports.writes->write(
 			    {.target = {.kind = deluge::ui::scenes::bind::Target::Kind::CABLE, .param = address->id},
-			     .where = ctx.addresses,
-			     .polarity = polarity,
-			     .polarity_only = true});
+				 .where = ctx.addresses,
+				 .polarity = polarity,
+				 .polarity_only = true});
 			written = true;
 		}
 	}
@@ -991,19 +1007,19 @@ SourcePress PatchCableStrengthItem::source_press(const MenuContext& /*ctx*/, Men
 
 const Node source_selection_regular =
     with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kSourceSelectionRegularItem),
-                      &source_selection_regular_chain, kSourceSelectionRegularChain);
+	                  &source_selection_regular_chain, kSourceSelectionRegularChain);
 
 const Node patch_cable_strength_regular =
     with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kPatchCableStrengthRegularItem),
-                      &patch_cable_strength_chain, kPatchCableStrengthChain);
+	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
 
 const Node source_selection_range =
     with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kSourceSelectionRangeItem),
-                      &source_selection_range_chain, kSourceSelectionRangeChain);
+	                  &source_selection_range_chain, kSourceSelectionRangeChain);
 
 const Node patch_cable_strength_range =
     with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kPatchCableStrengthRangeItem),
-                      &patch_cable_strength_chain, kPatchCableStrengthChain);
+	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
 
 } // namespace deluge::ui::scenes::menu::nodes
 
@@ -1077,16 +1093,16 @@ namespace {
 /// Main's `modSourceShortcuts` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), [column][row].
 constexpr PatchSource kModSources[2][8] = {
     {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
-     PatchSource::NotAvailable, PatchSource::LfoGlobal1, PatchSource::Envelope0, PatchSource::X},
+	 PatchSource::NotAvailable, PatchSource::LfoGlobal1, PatchSource::Envelope0, PatchSource::X},
     {PatchSource::Aftertouch, PatchSource::Velocity, PatchSource::Random, PatchSource::Note, PatchSource::Sidechain,
-     PatchSource::LfoLocal1, PatchSource::Envelope1, PatchSource::Y},
+	 PatchSource::LfoLocal1, PatchSource::Envelope1, PatchSource::Y},
 };
 /// Main's `modSourceShortcutsSecondLayer`.
 constexpr PatchSource kModSourcesSecondLayer[2][8] = {
     {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
-     PatchSource::NotAvailable, PatchSource::LfoGlobal2, PatchSource::Envelope2, PatchSource::NotAvailable},
+	 PatchSource::NotAvailable, PatchSource::LfoGlobal2, PatchSource::Envelope2, PatchSource::NotAvailable},
     {PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable, PatchSource::NotAvailable,
-     PatchSource::NotAvailable, PatchSource::LfoLocal2, PatchSource::Envelope3, PatchSource::NotAvailable},
+	 PatchSource::NotAvailable, PatchSource::LfoLocal2, PatchSource::Envelope3, PatchSource::NotAvailable},
 };
 
 } // namespace

@@ -9,6 +9,11 @@
 /// LEDs. A case's last step is `kUndoWalk`: its frame adds the undo log (`undo_log`), each step undone and redone in
 /// turn with the song after each, so a later host's steps are compared with legacy's step by step.
 
+#include "board_layout.hpp"
+#include "definitions_cxx.hpp"
+#include "gui/ui/shell_runtime.h"
+#include "gui/views/automation_root.h"
+#include "gui/views/instrument_clip_root.h"
 #include "support/differential/differential.h"
 #include "support/note_edit_rig.h"
 #include "support/session_rig.h"
@@ -23,9 +28,12 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "util/synth_noise.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <initializer_list>

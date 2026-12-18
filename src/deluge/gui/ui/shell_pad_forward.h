@@ -49,7 +49,7 @@
 /// include (`scenes-includes-outside`, `scripts/layers.toml`). **Its own translation unit**
 /// for the same `deluge_ui_scenes` closure reason `shell_action_dispatch.h` gives.
 
-#include "definitions_cxx.hpp" // kDisplayWidth, kSideBarWidth
+#include "board_layout.hpp"
 #include "ui/gfx/grid/rgb.h"
 
 import std.compat;

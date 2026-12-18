@@ -17,13 +17,17 @@
 
 #include "model/sample/pitch_scan.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: thread-mode work
+#include "deluge_storage_sample_reader.h"
 #include "dsp/core/fixed_point.h"
 #include "dsp/fixed/interpolation/table_interpolation.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/clock.h" // deluge_clock_now
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
+#include "model/sample/recorder_write_policy.h"
 #include "model/sample/sample.h"
+#include "model/sample/sample_reader_bridge.h"
 #include "processing/engines/audio_engine.h"
 #include "util/lookuptables/lookuptables.h" // hanningWindow
 import std.compat;
@@ -150,7 +154,7 @@ PitchScan::ReadOutcome PitchScan::stepRead() {
 			// If our grabbed window would end beyond the end of the audio file, shift it left
 			s.beginningOffsetForPitchDetection =
 			    std::min(s.beginningOffsetForPitchDetection,
-			             (int32_t)(s.audioDataStartPosBytes + s.audioDataLengthBytes
+				         (int32_t)(s.audioDataStartPosBytes + s.audioDataLengthBytes
 			                       - (kPitchDetectWindowSize << lengthDoublings_) * s.numChannels * s.byteDepth));
 			// And not further left than where we are right now
 			s.beginningOffsetForPitchDetection = std::max(s.beginningOffsetForPitchDetection, currentOffset_);
@@ -229,7 +233,7 @@ PitchScan::Progress PitchScan::tick() {
 		case Phase::Analyse: {
 			const Sample::PitchVerdict verdict =
 			    sample_->analysePitchWindow(buffer_, lengthDoublings_, defaultLengthDoublings_, limits_.minFreqHz,
-			                                limits_.maxFreqHz, limits_.doPrimeTest);
+				                            limits_.maxFreqHz, limits_.doPrimeTest);
 			if (verdict.kind == Sample::PitchVerdict::Kind::LongerLength) {
 				lengthDoublings_++; // one doubling at a time: this can correct an incorrect reading
 				startPass();
