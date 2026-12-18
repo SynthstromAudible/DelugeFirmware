@@ -1248,13 +1248,21 @@ def cmd_record_reach(
     out = root / tb.COVERAGE_TREE.parent / "reach"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
+    binary = builds.known["golden-vt-render-cov"].outputs(root)[0]
+    built = binary.stat().st_mtime_ns
+    replaced: list[str] = []
 
     def run(h: hr.Harness) -> bool:
         profiles = out / h.name
         profiles.mkdir()
         env = {"LLVM_PROFILE_FILE": str(profiles / "cov-%c%8m.profraw")}
         with (out / f"{h.name}.log").open("w") as log:
-            return _run_one(root, h, [], False, None, log, builds.known, env)
+            ok = _run_one(root, h, [], False, None, log, builds.known, env)
+        # A gate that runs a build of its own into the coverage target replaces the instrumented harness, and every
+        # profile after it would be measured against a binary with no coverage.
+        if binary.stat().st_mtime_ns != built:
+            replaced.append(h.name)
+        return ok
 
     parallel, alone = schedule(covered)
     passed: dict[str, bool] = {}
@@ -1266,6 +1274,13 @@ def cmd_record_reach(
         passed[h.name] = run(h)
         print(f"reach: {h.name} {'ran' if passed[h.name] else 'FAILED'}", flush=True)
 
+    if replaced:
+        print(
+            f"test: --record-reach: the coverage harness was rebuilt while {', '.join(sorted(set(replaced)))} ran "
+            "(the first named, or one running beside it, builds into CARGO_TARGET_DIR); nothing recorded",
+            file=sys.stderr,
+        )
+        return 1
     tree = root / tb.COVERAGE_TREE
     deps = subprocess.run(
         ["ninja", "-C", str(tree), "-t", "deps"],
@@ -1274,7 +1289,6 @@ def cmd_record_reach(
         check=True,
     ).stdout
     objects = reach.read_objects(tree, deps, root)
-    binary = builds.known["golden-vt-render-cov"].outputs(root)[0]
     profdata, llvm_cov = (
         llvm_root.host_tool("llvm-profdata"),
         llvm_root.host_tool("llvm-cov"),
