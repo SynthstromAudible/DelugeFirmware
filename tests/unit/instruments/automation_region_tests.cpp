@@ -12,6 +12,7 @@
 #include "instruments.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "modulation/automation/auto_param.h"
 #include "processing/engines/audio_engine.h"
 #include <array>
@@ -199,12 +200,12 @@ KnobTicks knobTicks() {
 }
 
 // The first gold knob's parameter automated over just the ticks from start up to end, changed at each, and every
-// other tick left as it was.
+// other tick left as it was. An end past the clip's 96 ticks wraps round to its start.
 void checkJustTicks(const KnobTicks& before, int32_t start, int32_t end) {
 	CHECK(HeldNoteClipView::knobAutomated(0));
 	const KnobTicks after = knobTicks();
 	for (int32_t pos = 0; pos < 96; ++pos) {
-		const bool inside = pos >= start && pos < end;
+		const bool inside = (pos >= start && pos < end) || pos + 96 < end;
 		CHECK_TEXT(inside == (after.at(pos) != before.at(pos)),
 		           ("tick " + std::to_string(pos) + (inside ? " left as it was" : " changed")).c_str());
 	}
@@ -403,6 +404,96 @@ TEST(AutomationRegionTests, AHeldNotesKnobAutomatesTheNoteItNudged) {
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
 	checkJustTicks(before, 13, 25);
+}
+
+// A pad showing several notes (a blurred square) held, the note at its start nudged a tick earlier, out of the
+// square, then a gold knob turned: the parameter is automated from the nudged note's new start to the rightmost note's
+// end. A nudge set the region over just the nudged note.
+TEST(AutomationRegionTests, AHeldBlurredSquaresKnobAutomatesItsNotesAfterItsFirstIsNudgedOutOfIt) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	// Made zoomed in, a step a pad of 3 ticks: notes from tick 12 to 15 and from 18 to 21, both in the step from 12
+	world.song->xZoom[NAVIGATION_CLIP] = 3;
+	clip_view.holdNote(4, 5);
+	clip_view.release();
+	clip_view.holdNote(6, 5);
+	clip_view.release();
+	world.song->xZoom[NAVIGATION_CLIP] = 12;
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(1, 5);
+	press(deluge::hid::button::X_ENC);
+	instrumentClipView.horizontalEncoderAction(-1);
+	release(deluge::hid::button::X_ENC);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 11, 21);
+}
+
+// A blurred square held and nudged when no note starts at the square's start, so no note moves, then a gold knob
+// turned: the parameter is still automated from the leftmost note's start to the rightmost note's end. The nudge found
+// no note where it would have moved one to and dropped the region, so the knob set the parameter for the whole clip.
+TEST(AutomationRegionTests, AHeldBlurredSquaresKnobAutomatesItsNotesAfterANudgeMovesNone) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	// Made zoomed in, a step a pad of 3 ticks: notes from tick 15 to 18 and from 18 to 21, both in the step from 12
+	world.song->xZoom[NAVIGATION_CLIP] = 3;
+	clip_view.holdNote(5, 5);
+	clip_view.release();
+	clip_view.holdNote(6, 5);
+	clip_view.release();
+	world.song->xZoom[NAVIGATION_CLIP] = 12;
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(1, 5);
+	press(deluge::hid::button::X_ENC);
+	instrumentClipView.horizontalEncoderAction(1);
+	release(deluge::hid::button::X_ENC);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 15, 21);
+}
+
+// A held note which runs past the loop's end, round to its start, and a gold knob turned: the parameter is automated
+// over all of the note, round to the loop's start too. The region stopped at the loop's end.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesANoteWrappingRoundTheLoop) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	clip_view.holdNote(7, 5);
+	clip_view.release();
+	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
+	CHECK(row != nullptr && row->notes.getNumElements() == 1);
+	row->notes.getElement(0)->setLength(24); // From tick 84, round to tick 12
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(7, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 84, 108);
+}
+
+// A held note on a row longer than its clip, which runs past the clip's end but not round its row, and a gold knob
+// turned: the clip's automation is automated up to the clip's end, and not round to its start, where the clip plays
+// while the row plays on past the note.
+TEST(AutomationRegionTests, AHeldNotesKnobStopsAtTheEndOfAClipShorterThanItsRow) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	instrumentClipView.padAction(kDisplayWidth + 1, 5, 127);
+	instrumentClipView.horizontalEncoderAction(1);
+	instrumentClipView.padAction(kDisplayWidth + 1, 5, 0);
+	finishAnimations();
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	clip_view.holdNote(7, 5);
+	clip_view.release();
+	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
+	CHECK(row != nullptr && row->loopLengthIfIndependent == 108 && row->notes.getNumElements() == 1);
+	row->notes.getElement(0)->setLength(24); // From tick 84 to the row's end, at 108
+	const KnobTicks before = knobTicks();
+	clip_view.holdNote(7, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkJustTicks(before, 84, 96);
 }
 
 // A held note's knob turned in automation which ramps across the note leaves the ramps either side as they were, as a
