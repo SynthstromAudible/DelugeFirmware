@@ -22,6 +22,7 @@
 #include "instruments.h"
 #include "memory/memory_allocator_interface.h"
 #include "model/clip/clip_instance.h"
+#include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -2005,6 +2006,146 @@ TEST(AutomationViewTests, StartingPlaybackShowsTheValuePlaying) {
 	STRCMP_EQUAL("", stopped.c_str());
 	LONGS_EQUAL(0, played);
 	STRCMP_EQUAL("", playing.c_str());
+}
+
+namespace {
+// A clip in the clip view, 96 ticks long and a step a pad, whose first gold knob's parameter a note as long as the
+// clip, held, automates over the whole clip, 20 knob positions above its clip value, as the UI routine then shows.
+class WholeClipAutomationInTheClipView {
+public:
+	WholeClipAutomationInTheClipView(Instruments& world, InstrumentClip* clip) : world_(world) {
+		clip->loopLength = 96;
+		clip->yScroll = 0;
+		world.song->xZoom[NAVIGATION_CLIP] = 12;
+		world.song->xScroll[NAVIGATION_CLIP] = 0;
+		world.song->setCurrentClip(clip);
+		deluge::gui::setRootUILowLevel(&instrumentClipView);
+		view.setActiveModControllableTimelineCounter(clip);
+		instrumentClipView.padAction(0, 5, 127);
+		AudioEngine::audioSampleTimer += kEditPadHoldTime + 1;
+		instrumentClipView.padAction(0, 5, 0);
+		NoteRow* row = clip->getNoteRowOnScreen(5, world.song);
+		CHECK(row != nullptr && row->notes.getNumElements() == 1);
+		row->notes.getElement(0)->setLength(96);
+		instrumentClipView.padAction(0, 5, 127);
+		AudioEngine::audioSampleTimer += kEditPadHoldTime + 1;
+		instrumentClipView.modEncoderAction(0, 20);
+		instrumentClipView.padAction(0, 5, 0);
+		showIndicators();
+	}
+	~WholeClipAutomationInTheClipView() {
+		view.setActiveModControllableTimelineCounter(nullptr);
+		world_.song->setCurrentClip(nullptr);
+		firmware_host::showNoUI();
+	}
+	WholeClipAutomationInTheClipView(const WholeClipAutomationInTheClipView&) = delete;
+	WholeClipAutomationInTheClipView& operator=(const WholeClipAutomationInTheClipView&) = delete;
+	WholeClipAutomationInTheClipView(WholeClipAutomationInTheClipView&&) = delete;
+	WholeClipAutomationInTheClipView& operator=(WholeClipAutomationInTheClipView&&) = delete;
+
+	// The first gold knob's indicator level for its parameter's clip value, and for its automation.
+	[[nodiscard]] static int32_t clipLevel() {
+		ModelStackWithAutoParam* lane = knob();
+		return level(lane, lane->autoParam->getClipValue());
+	}
+	[[nodiscard]] static int32_t automationLevel() {
+		ModelStackWithAutoParam* lane = knob();
+		CHECK(lane->autoParam->isAutomated());
+		return level(lane, lane->autoParam->getValuePossiblyAtPos(0, lane));
+	}
+	[[nodiscard]] static int32_t indicator() { return indicator_leds::knobIndicatorLevels[0]; }
+	// What the UI timer does if it's due, as it is once a parameter of the knobs' has changed: it shows the gold knobs'
+	// values (UITimerManager::routine(), TimerName::DISPLAY_AUTOMATION, View::displayAutomation()).
+	static void showIndicators() {
+		view.handleParamAutomationNotice();
+		if (uiTimerManager.isTimerSet(TimerName::DISPLAY_AUTOMATION)) {
+			uiTimerManager.unsetTimer(TimerName::DISPLAY_AUTOMATION);
+			view.displayAutomation();
+		}
+	}
+
+private:
+	static ModelStackWithAutoParam* knob() {
+		return view.activeModControllableModelStack.modControllable->getParamFromModEncoder(
+		    0, &view.activeModControllableModelStack, false);
+	}
+	static int32_t level(ModelStackWithAutoParam* lane, int32_t value) {
+		return lane->paramCollection->paramValueToKnobPos(value, lane) + kKnobPosOffset;
+	}
+	Instruments& world_;
+};
+
+// A MIDI clip whose first gold knob sends CC 74.
+InstrumentClip* midiClipWithAKnob(Instruments& world) {
+	InstrumentClip* clip = world.addMidiClip();
+	auto* midi = static_cast<MIDIInstrument*>(clip->output);
+	*midi->getModKnobMode() = 0;
+	midi->modKnobCCAssignments.at(0) = 74;
+	return clip;
+}
+
+// Playback in the clip view, its gold knobs' indicators shown while it plays, as anything showing them again does,
+// then stopped: the first's level while playing and once stopped.
+std::array<int32_t, 2> playedThenStopped(Instruments& world, Clip* clip) {
+	std::array<int32_t, 2> levels{};
+	Playback playback(world, clip);
+	playback.play(1);
+	playback.play(kSamplesPerStep);
+	view.setKnobIndicatorLevels();
+	levels[0] = WholeClipAutomationInTheClipView::indicator();
+	playback.stop();
+	WholeClipAutomationInTheClipView::showIndicators();
+	levels[1] = WholeClipAutomationInTheClipView::indicator();
+	return levels;
+}
+} // namespace
+
+// Playback stopped in the clip view: the gold knobs' indicators show the clip value again, as the automation editor's
+// do (StoppingPlaybackShowsTheClipValueAgain), not the value last played. Here a synth's delay, which a held note's
+// knob automated over the whole clip. Nothing showed the indicators again when playback ended, so they kept the value
+// last shown, until something else changed one of the knobs' parameters.
+TEST(AutomationViewTests, StoppingPlaybackInTheClipViewShowsTheClipValueAgain) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	WholeClipAutomationInTheClipView clip_view(world, world.synth_clip);
+	const std::array<int32_t, 2> levels = playedThenStopped(world, world.synth_clip);
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::automationLevel(), levels[0]);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[1]);
+}
+
+// The same for a MIDI clip's CC.
+TEST(AutomationViewTests, StoppingPlaybackInAMidiClipsViewShowsTheClipValueAgain) {
+	Instruments world;
+	InstrumentClip* clip = midiClipWithAKnob(world);
+	WholeClipAutomationInTheClipView clip_view(world, clip);
+	const std::array<int32_t, 2> levels = playedThenStopped(world, clip);
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::automationLevel(), levels[0]);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), levels[1]);
+}
+
+// Playback started in the clip view on automation covering the whole clip: the gold knobs' indicators show the value
+// playing, as the automation editor's do (StartingPlaybackShowsTheValuePlaying), though the value never changes as it
+// plays. Stopped, they showed the clip value, and nothing showed them again when playback began.
+TEST(AutomationViewTests, StartingPlaybackInTheClipViewShowsTheValuePlaying) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	WholeClipAutomationInTheClipView clip_view(world, world.synth_clip);
+	const int32_t stopped = WholeClipAutomationInTheClipView::indicator();
+	int32_t playing = -1;
+	{
+		Playback playback(world);
+		playback.play(1);
+		WholeClipAutomationInTheClipView::showIndicators();
+		playing = WholeClipAutomationInTheClipView::indicator();
+	}
+
+	CHECK(WholeClipAutomationInTheClipView::clipLevel() != WholeClipAutomationInTheClipView::automationLevel());
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::clipLevel(), stopped);
+	LONGS_EQUAL(WholeClipAutomationInTheClipView::automationLevel(), playing);
 }
 
 // Played back, a long press's ramp, drawn with interpolation on, rises smoothly through each step, at each step's start
