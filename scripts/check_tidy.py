@@ -15,7 +15,7 @@ so their sources are not compile-database entries), a header as a C++ header wit
 holds every header to compiling standalone. Any finding, or any compiler error, fails the check.
 
 Needs build/compile_commands.json (`./dbt configure`) and the clang-tidy installed with the compiler it names, at the
-compiler's version and tidy_scope.TIDY_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
+compiler's version and at least tidy_scope.TIDY_MIN_MAJOR ($CLANG_TIDY overrides where it is found; tidy_scope.find_tidy).
 
 Usage:
     scripts/check_tidy.py FILE...           # check the staged lines of FILE...
