@@ -42,6 +42,7 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/waveforms.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -393,6 +394,33 @@ enum class Leg : uint8_t {
 enum class Step : uint8_t { Prepare, Open, Listing, Select, PreviewWait, ResidentWait, Act, Wait };
 
 Leg g_leg = Leg::Synth;
+
+/// The notices the leg so far pushed, a letter each: W working, C working cleared, E<code> an error, P<text> a popup.
+std::string g_noticeSeq;
+
+void recordNotice(const deluge::base::notify::Notice& n, deluge::base::notify::NoticeTurn turn) {
+	using deluge::base::notify::Notice;
+	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
+		return;
+	}
+	switch (n.kind) {
+	case Notice::Kind::Working:
+		g_noticeSeq += 'W';
+		break;
+	case Notice::Kind::ClearWorking:
+		g_noticeSeq += 'C';
+		break;
+	case Notice::Kind::Error:
+		g_noticeSeq += "E" + std::to_string(n.error_code);
+		break;
+	case Notice::Kind::Text:
+		g_noticeSeq += "P" + std::to_string(n.string_id) + n.text;
+		break;
+	default:
+		break;
+	}
+	g_noticeSeq += ' ';
+}
 Step g_step = Step::Prepare;
 bool g_stepDone = false;
 bool g_summaryPrinted = false;
@@ -651,8 +679,8 @@ void armPitchLeg(uint32_t holdMs) {
 	if (AudioFileHolder* holder = firstHolder(*g_synth, 0); holder != nullptr) {
 		static_cast<SampleHolderForVoice*>(holder)->transpose = kTransposeSentinel;
 	}
-	g_pitchTicksBefore = deluge::gui::sampleClaim.pitchScanTicks();
-	g_pitchGiveUpsBefore = deluge::gui::sampleClaim.pitchGiveUps();
+	g_pitchTicksBefore = deluge::storage::browse::sampleClaim.pitchScanTicks();
+	g_pitchGiveUpsBefore = deluge::storage::browse::sampleClaim.pitchGiveUps();
 }
 
 // ── Fixture construction ─────────────────────────────────────────────────────
@@ -1607,11 +1635,11 @@ void tickImportGate() {
 	}
 	// Requests that reached the import: what the gate stops. (A listing count cannot tell -- a second import would not
 	// have listed yet in this window.)
-	const int32_t requestsBefore = deluge::gui::folderImport.requestsReceived();
+	const int32_t requestsBefore = deluge::storage::browse::folderImport.requestsReceived();
 	guestBack();
 	g_imGateBackRefused = guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 	guestSelect();
-	g_imGateSecondRefused = deluge::gui::folderImport.requestsReceived() == requestsBefore;
+	g_imGateSecondRefused = deluge::storage::browse::folderImport.requestsReceived() == requestsBefore;
 }
 
 /// The randomizer's gesture: LOAD held (which the randomizer reads through Buttons::isButtonPressed), AFFECT_ENTIRE
@@ -1642,11 +1670,11 @@ void emptyImportDone(bool success) {
 }
 
 /// The empty import leg's folder import, requested as the browser asked for it with the leg's completion in front.
-void observeEmptyImport(deluge::gui::FolderImportRequest request) {
+void observeEmptyImport(deluge::storage::browse::FolderImportRequest request) {
 	g_imEmptyCompletion = request.completion;
 	request.completion = &emptyImportDone;
 	printf("SC-PROBE leg=import-empty requested folder=%s\n", request.folder.c_str());
-	deluge::gui::folderImport.request(std::move(request));
+	deluge::storage::browse::folderImport.request(std::move(request));
 }
 
 void actShellSlice() {
@@ -1906,7 +1934,7 @@ void actLeg() {
 		// The WaveTable option's claim (definitely a wavetable), then a plain claim of a stereo file on the wavetable
 		// oscillator, which falls back to a sample.
 		Clip* clip = currentSong->getClipWithOutput(g_synth);
-		deluge::gui::sampleClaim.request(
+		deluge::storage::browse::sampleClaim.request(
 		    {.path = legFile(), .mayDoWaveTable = (g_leg == Leg::WaveTableOsc2) ? 2 : 1, .target = osc2Target(*clip)});
 		return;
 	}
@@ -1935,9 +1963,9 @@ void actLeg() {
 	}
 	finishScroll();
 	g_tierMark = markTier();
-	g_giveUpsBefore = deluge::gui::sampleClaim.giveUps();
-	g_cancelsBefore = deluge::gui::sampleClaim.cancels();
-	g_finishesBefore = deluge::gui::sampleClaim.finishes();
+	g_giveUpsBefore = deluge::storage::browse::sampleClaim.giveUps();
+	g_cancelsBefore = deluge::storage::browse::sampleClaim.cancels();
+	g_finishesBefore = deluge::storage::browse::sampleClaim.finishes();
 	if (isSupersede()) {
 		using namespace deluge::hid::button;
 		// Auto-load on (the Load button toggles it as it is released), then the cursor brought onto the file again by
@@ -1959,8 +1987,9 @@ void actLeg() {
 		g_cancelLoadingTicks = 0;
 		// The scenes browser's auto-load request (`ShellBrowserHost::preview`, then `BrowserScene::preview_settled`):
 		// the sound its menu resolved, no completion.
-		deluge::gui::sampleClaim.request(
-		    {.path = legFile(), .origin = deluge::gui::ClaimOrigin::AutoLoad, .target = deluge::gui::ui::menuTarget()});
+		deluge::storage::browse::sampleClaim.request({.path = legFile(),
+		                                              .origin = deluge::storage::browse::ClaimOrigin::AutoLoad,
+		                                              .target = deluge::gui::ui::menuTarget()});
 		return;
 	}
 	if (g_leg == Leg::Gate) {
@@ -1971,7 +2000,7 @@ void actLeg() {
 		guestTick();
 		const std::string after = guestSelectedName();
 		g_gateMoved = (after != before);
-		g_gateClaimOut = deluge::gui::sampleClaim.explicitInFlight();
+		g_gateClaimOut = deluge::storage::browse::sampleClaim.explicitInFlight();
 		printf("SC-PROBE leg=gate before=%s after=%s claimOut=%d\n", before.c_str(), after.c_str(),
 		       g_gateClaimOut ? 1 : 0);
 		return;
@@ -1987,7 +2016,7 @@ void actLeg() {
 		const bool picked = guestPickOption(kImportOption);
 		deluge::gui::ui::setFolderImportDispatch(nullptr);
 		printf("SC-SETUP leg=import-empty menuOnTop=%d picked=%d inFlight=%d\n", menuOnTop ? 1 : 0, picked ? 1 : 0,
-		       deluge::gui::folderImport.inFlight() ? 1 : 0);
+		       deluge::storage::browse::folderImport.inFlight() ? 1 : 0);
 		return;
 	}
 	if (isImport()) {
@@ -2032,7 +2061,7 @@ std::string randomizeStallHeldPath() {
 /// slicer's loads.
 bool legEnded() {
 	if (g_leg == Leg::CancelLoading) {
-		return g_cancelLoadingFired && !deluge::gui::sampleClaim.inFlight();
+		return g_cancelLoadingFired && !deluge::storage::browse::sampleClaim.inFlight();
 	}
 	if (g_leg == Leg::ImportGate) {
 		return g_imGateTried && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
@@ -2062,14 +2091,14 @@ bool legEnded() {
 	}
 	if (isSupersede()) {
 		AudioFileHolder* holder = firstHolder(*g_synth, 0);
-		return g_supersedeFired && !deluge::gui::sampleClaim.inFlight() && holder != nullptr
+		return g_supersedeFired && !deluge::storage::browse::sampleClaim.inFlight() && holder != nullptr
 		       && holder->audioFile != nullptr && holder->filePath == supersedeSecond();
 	}
 	if (isShellSlice()) {
 		return g_shellEnded;
 	}
 	if (isOsc2Claim()) {
-		return !deluge::gui::sampleClaim.inFlight();
+		return !deluge::storage::browse::sampleClaim.inFlight();
 	}
 	if (g_leg == Leg::Stall) {
 		// A claim that gives up leaves the browser open and releases the gate; one that binds closes the browser.
@@ -2227,7 +2256,7 @@ void checkLeg() {
 		const bool bound = holder != nullptr && holder->audioFile != nullptr;
 		const bool browserOpen = browserOnTop();
 		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
-		const int32_t giveUps = deluge::gui::sampleClaim.giveUps() - g_giveUpsBefore;
+		const int32_t giveUps = deluge::storage::browse::sampleClaim.giveUps() - g_giveUpsBefore;
 		printf("SC-STALL bound=%d browserOpen=%d released=%d giveUps=%d ticks=%d\n", bound ? 1 : 0, browserOpen ? 1 : 0,
 		       released ? 1 : 0, giveUps, g_wait.ticks());
 		if (bound || !browserOpen || !released || giveUps != 1) {
@@ -2297,7 +2326,7 @@ void checkLeg() {
 	case Leg::SupersedeLoading: {
 		deluge_audio_load_set_latency_ms(0);
 		deluge_streaming_set_fill_latency_ms(0);
-		const auto& claim = deluge::gui::sampleClaim;
+		const auto& claim = deluge::storage::browse::sampleClaim;
 		const char* supersedeCase = (g_leg == Leg::Supersede) ? "landed" : "loading";
 		AudioFileHolder* holder = firstHolder(*g_synth, 0);
 		const int32_t cancels = claim.cancels() - g_cancelsBefore;
@@ -2374,8 +2403,8 @@ void checkLeg() {
 		AudioFileHolder* holder = firstHolder(*g_synth, 0);
 		const bool bound = holder != nullptr && holder->audioFile != nullptr;
 		const int32_t transpose = holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0;
-		const int32_t scanTicks = deluge::gui::sampleClaim.pitchScanTicks() - g_pitchTicksBefore;
-		const int32_t giveUps = deluge::gui::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
+		const int32_t scanTicks = deluge::storage::browse::sampleClaim.pitchScanTicks() - g_pitchTicksBefore;
+		const int32_t giveUps = deluge::storage::browse::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
 		printf("SC-PITCH bound=%d transpose=%d scanTicks=%d giveUps=%d ticks=%d\n", bound ? 1 : 0, transpose, scanTicks,
 		       giveUps, g_wait.ticks());
 		if (!bound || transpose != kPitchTranspose || scanTicks < 1 || giveUps != 0) {
@@ -2389,8 +2418,8 @@ void checkLeg() {
 		const bool bound = holder != nullptr && holder->audioFile != nullptr;
 		const bool noteError = bound && static_cast<Sample*>(holder->audioFile)->midiNote == MIDI_NOTE_ERROR;
 		const int32_t transpose = holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0;
-		const int32_t giveUps = deluge::gui::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
-		const bool inFlight = deluge::gui::sampleClaim.inFlight();
+		const int32_t giveUps = deluge::storage::browse::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
+		const bool inFlight = deluge::storage::browse::sampleClaim.inFlight();
 		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
 		printf("SC-PITCH-STALL bound=%d noteError=%d transpose=%d giveUps=%d inFlight=%d released=%d ticks=%d\n",
 		       bound ? 1 : 0, noteError ? 1 : 0, transpose, giveUps, inFlight ? 1 : 0, released ? 1 : 0,
@@ -2523,7 +2552,7 @@ void checkLeg() {
 		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		printf("IM-EMPTY succeeded=%d drums=%d browserClosed=%d onClipView=%d released=%d listings=%d\n",
 		       g_imEmptySucceeded ? 1 : 0, drums, browserClosed ? 1 : 0, onClipView ? 1 : 0, released ? 1 : 0,
-		       deluge::gui::folderImport.listingsRun());
+		       deluge::storage::browse::folderImport.listingsRun());
 		if (!g_imEmptySucceeded || drums != 1 || !browserClosed || !onClipView || !released) {
 			g_report.fail("IM-EMPTY Load All on a folder with no audio file of its own did not land as main's: an "
 			              "import of nothing, the kit's one drum kept, the browser closed onto the clip view");
@@ -2547,7 +2576,7 @@ void checkLeg() {
 		const bool browserOpen = browserOnTop();
 		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		// How the import ended: on the async sample load's stall bound, not on some other failure.
-		printf("SC-PROBE leg=import-stall giveUps=%d\n", deluge::gui::folderImport.giveUps());
+		printf("SC-PROBE leg=import-stall giveUps=%d\n", deluge::storage::browse::folderImport.giveUps());
 		printf("IM-STALL rangesKept=%d reasonsKept=%d menuClosed=%d browserOpen=%d released=%d\n", rangesKept ? 1 : 0,
 		       reasonsKept ? 1 : 0, menuClosed ? 1 : 0, browserOpen ? 1 : 0, released ? 1 : 0);
 		if (!rangesKept || !reasonsKept || !menuClosed || !browserOpen || !released) {
@@ -2599,7 +2628,7 @@ void checkLeg() {
 	case Leg::ImportMulti: {
 		const ImportMark now = markImport();
 		const int32_t sampleIo = now.sampleIo - g_importMark.sampleIo;
-		const int32_t listingsRun = deluge::gui::folderImport.listingsRun();
+		const int32_t listingsRun = deluge::storage::browse::folderImport.listingsRun();
 		printf("IM-TIER leg=%s listingsRun=%d sampleIo=%d\n", legName(g_leg), listingsRun, sampleIo);
 		if (sampleIo != 0) {
 			g_report.fail("IM-TIER leg=%s %d sample read(s) went to the card on the interaction tier -- a folder "
@@ -2847,7 +2876,7 @@ void checkLeg() {
 /// One tick of a supersede leg: the browser ticked, and the moment the first auto-load claim's pitch detection is out,
 /// the cursor moved on to the second file, which cancels that claim.
 void tickSupersede() {
-	if (g_supersedeFired || !deluge::gui::sampleClaim.pitchPending()) {
+	if (g_supersedeFired || !deluge::storage::browse::sampleClaim.pitchPending()) {
 		return;
 	}
 	g_supersedeFired = true;
@@ -2869,7 +2898,7 @@ void tickCancelLoading() {
 	if (g_cancelLoadingFired || ++g_cancelLoadingTicks < 3) {
 		return;
 	}
-	g_cancelLoadingInFlight = deluge::gui::sampleClaim.inFlight();
+	g_cancelLoadingInFlight = deluge::storage::browse::sampleClaim.inFlight();
 	guestBack();
 	g_cancelLoadingFired = true;
 }
@@ -2970,6 +2999,15 @@ LandState landStep() {
 void nextLeg() {
 	// Whatever the leg did to a sound, its record, slot and snapshot say what it plays.
 	g_report.count(deluge::harness::expectSongCoherent(*currentSong, legName(g_leg)));
+	// SC-NOTICE: what the leg's claims and imports showed. A "Working" the leg raised is down by its end. What the leg
+	// reported reaches the presenters first, as the shell's next tick would take it.
+	deluge::gui::ui::shellRuntime().shell().drain_outcomes();
+	printf("SC-NOTICE leg=%s seq=%s\n", legName(g_leg), g_noticeSeq.c_str());
+	if (const size_t working = g_noticeSeq.rfind('W');
+	    working != std::string::npos && g_noticeSeq.find('C', working) == std::string::npos) {
+		g_report.fail("SC-NOTICE leg=%s ended with \"Working\" up (%s)", legName(g_leg), g_noticeSeq.c_str());
+	}
+	g_noticeSeq.clear();
 	g_leg = static_cast<Leg>(static_cast<uint8_t>(g_leg) + 1);
 	g_step = Step::Prepare;
 	startWait("a claim from the leg before ending", kMaxLegTicks);
@@ -3014,7 +3052,7 @@ void runTick() {
 		break;
 	case Step::Open:
 		// A claim still in flight from the leg before -- one that timed out -- would act on this leg's clip.
-		switch (g_wait.poll(!deluge::gui::sampleClaim.inFlight())) {
+		switch (g_wait.poll(!deluge::storage::browse::sampleClaim.inFlight())) {
 		case WaitState::Pending:
 			return;
 		case WaitState::Met:
@@ -3171,6 +3209,8 @@ extern "C" {
 
 void deluge_scenario_sample_claim_begin(void) {
 	setvbuf(stdout, nullptr, _IOLBF, 0);
+	g_noticeSeq.clear();
+	deluge::base::notify::set_notice_observer(&recordNotice);
 	g_leg = Leg::Synth;
 	g_step = Step::Prepare;
 	g_stepDone = false;

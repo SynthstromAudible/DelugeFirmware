@@ -8,6 +8,9 @@
 #include "ui/scenes/bind/ports/card_facts.h"
 #include <string>
 
+using deluge::storage::browse::folderImport;
+using deluge::storage::browse::sampleClaim;
+
 using deluge::storage::load::anOutputMayBeReplaced;
 
 namespace deluge::gui::shell_host {

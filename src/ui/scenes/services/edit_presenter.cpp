@@ -113,6 +113,11 @@ void EditPresenter::on_outcome(const base::notify::Outcome& outcome) {
 			(void)base::notify::notice_popup(text, shell::kPopupTypeNone, false);
 		}
 		return;
+	case OutcomeKind::ClaimRefused:
+		// The one refusal a claim raises: its audio clip is recording.
+		(void)base::notify::notice_popup(static_cast<uint16_t>(l10n::String::STRING_FOR_CLIP_IS_RECORDING),
+		                                 shell::kPopupTypeNone, false);
+		return;
 	case OutcomeKind::SessionEditNoted:
 		present_session_note(
 		    static_cast<base::notify::Refusal>(std::get<base::notify::RefusalOutcome>(outcome.payload).why));

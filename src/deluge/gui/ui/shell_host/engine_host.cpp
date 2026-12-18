@@ -1,5 +1,6 @@
 #include "gui/ui/shell_host/engine_host.h"
 
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_follow.h"
 
 #include <cstdint>
@@ -106,10 +107,12 @@ void onGateChanged(const base::notify::GateOutcome& gate) {
 		currentUIMode = gate.closed ? UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES : UI_MODE_NONE;
 		return;
 	case GateOwner::InstrumentLoad:
+	case GateOwner::FolderImport:
+	case GateOwner::SampleClaim:
 		if (gate.closed) {
 			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
 		}
-		// Clear-song and song-load close the same mode: only the load's own is released.
+		// Clear-song and song-load close the same mode: only the load's or import's own is released.
 		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) {
 			currentUIMode = UI_MODE_NONE;
 		}
@@ -201,6 +204,9 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	case FollowUp::ArrangementRecordBegan:
 		// The id carries the scroll the record began at, which the arranger's follow measures from.
 		shared_arrangement_follow().playback_started(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::RefreshKnobIndicators:
+		ui::root_knobs::refresh_indicators();
 		return;
 	case FollowUp::RewriteViewLeds:
 		rewrite_view_leds();

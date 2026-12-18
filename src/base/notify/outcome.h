@@ -112,7 +112,7 @@ enum class Where : uint8_t {
 	SessionEdit,
 	Preview,
 	Cartridge,   ///< detail = the l10n string id the parser chose
-	Multisample, ///< "error creating multisampled instrument"
+	Multisample, ///< a folder import's finish: its error, or with none "error creating multisampled instrument"
 	SliceAudition,
 	Randomize,
 };

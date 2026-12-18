@@ -23,8 +23,9 @@
 ///
 /// The browser hands each request to its `BrowserHost` (`ui/scenes/browser/browser_scene.h`) when it decides, and
 /// `wireShellBrowserHost` installs this file's host there. `SampleBrowser::enterKeyPress`'s file arm requests a claim
-/// from `deluge::gui::sampleClaim` (`storage/browse/sample_claim.h`), whose phases reach the sample browser,
-/// `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`: `gui/` and `hid/` symbols the scenes layer may not name
+/// from `deluge::storage::browse::sampleClaim` (`storage/browse/sample_claim.h`), whose phases reach the sample
+/// browser, `AudioEngine`, `slicer`, `PadLEDs` and `instrumentClipView`: `gui/` and `hid/` symbols the scenes layer may
+/// not name
 /// (`scenes-includes-outside`, `scripts/layers.toml`).
 ///
 /// **How answers reach the browser.** An answer produced before the request returns would reach the scene that asked
@@ -49,10 +50,10 @@
 
 class ParamManagerForTimeline;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 struct ClaimRequest;
 struct FolderImportRequest;
-} // namespace deluge::gui
+} // namespace deluge::storage::browse
 
 namespace deluge::gui::ui {
 
@@ -123,9 +124,9 @@ inline constexpr SampleClaimArgs kShellSampleClaimArgs{
 void shellSampleClaimDone(bool success);
 
 /// @brief What the `Sample` arm hands its claim request to: `SampleClaim::request`'s shape.
-using SampleClaimDispatch = void (*)(const deluge::gui::ClaimRequest& request);
+using SampleClaimDispatch = void (*)(const deluge::storage::browse::ClaimRequest& request);
 
-/// @brief Install a claim dispatcher other than `deluge::gui::sampleClaim`'s `request`.
+/// @brief Install a claim dispatcher other than `deluge::storage::browse::sampleClaim`'s `request`.
 ///
 /// For specs: a spec that presses a real file in the browser scene reaches this dispatcher, and
 /// with the shipped one the claim would load the sample for real. A recording dispatcher lets it
@@ -177,7 +178,8 @@ void setFileDeleteDispatch(FileDeleteDispatch dispatch);
 /// @brief What cancels an auto-load claim: `SampleClaim::cancelAutoLoad`'s shape.
 using SampleClaimCancel = void (*)();
 
-/// @brief Install an auto-load cancel other than `deluge::gui::sampleClaim`'s `cancelAutoLoad`, for specs, which
+/// @brief Install an auto-load cancel other than `deluge::storage::browse::sampleClaim`'s `cancelAutoLoad`, for specs,
+/// which
 ///        cannot run a claim to cancel. Nothing outside a spec calls this.
 /// @param cancel The cancel, or null to put the shipped one back.
 void setSampleClaimCancel(SampleClaimCancel cancel);
@@ -199,9 +201,10 @@ void shellLongPressImportDone(bool success);
 void shellSliceReady(bool opened);
 
 /// @brief What a folder menu's import is handed to: `FolderImport::request`'s shape.
-using FolderImportDispatch = void (*)(deluge::gui::FolderImportRequest request);
+using FolderImportDispatch = void (*)(deluge::storage::browse::FolderImportRequest request);
 
-/// @brief Install a folder-import dispatcher other than `deluge::gui::folderImport`'s `request`: for specs, as
+/// @brief Install a folder-import dispatcher other than `deluge::storage::browse::folderImport`'s `request`: for specs,
+/// as
 ///        `setSampleClaimDispatch` is.
 /// @param dispatch The dispatcher, or null to put the shipped one back.
 void setFolderImportDispatch(FolderImportDispatch dispatch);

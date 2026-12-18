@@ -60,10 +60,6 @@ src/deluge/storage/browse/dx_cartridge_bank.cpp	engines-no-ui	2
 src/deluge/storage/browse/dx_cartridge_bank.cpp	model-includes-ui	1
 src/deluge/storage/browse/dx_cartridge_read.cpp	engines-no-ui	2
 src/deluge/storage/browse/dx_cartridge_read.cpp	model-includes-ui	1
-src/deluge/storage/browse/folder_import.cpp	engines-no-ui	4
-src/deluge/storage/browse/folder_import.cpp	model-includes-ui	3
-src/deluge/storage/browse/sample_claim.cpp	engines-no-ui	5
-src/deluge/storage/browse/sample_claim.cpp	model-includes-ui	4
 src/deluge/storage/browse/sample_preview.cpp	engines-no-ui	2
 src/deluge/storage/browse/sample_preview.cpp	model-includes-ui	2
 src/deluge/storage/browse/timed_lister.h	legacy-includes-port	1

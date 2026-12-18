@@ -33,7 +33,7 @@ class Sample;
 class SoundDrum;
 class SourceResources;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief Which gesture asked for a claim.
 enum class ClaimOrigin : uint8_t {
@@ -54,7 +54,7 @@ struct ClaimRequest {
 	ClaimOrigin origin = ClaimOrigin::Explicit;
 	void (*completion)(bool success) = nullptr; ///< Told how the claim ended. A cancelled claim tells it nothing.
 	/// The sound the claim loads into: the menu's resolved sound, source and range.
-	SoundTarget target{};
+	deluge::gui::SoundTarget target{};
 };
 
 /// @brief The sample browser's claim: loading the file the browser is on into the current synth, kit drum or audio
@@ -189,4 +189,4 @@ extern SampleClaim sampleClaim;
 /// @param fileName The sample's file name or path.
 void autoDetectSideChainSending(SoundDrum* drum, int32_t s, char const* fileName);
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

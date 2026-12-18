@@ -76,7 +76,11 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 		base::notify::notice_text("Loading", Notice::Kind::Working);
 		return;
 	case OutcomeKind::LoadEnded:
+	case OutcomeKind::ImportEnded:
 		present_load_ended(std::get<DocumentOutcome>(outcome.payload));
+		return;
+	case OutcomeKind::ImportBegan:
+		base::notify::notice_text("Working", Notice::Kind::Working);
 		return;
 	case OutcomeKind::SongHeld:
 		base::notify::notice_kind(Notice::Kind::ClearWorking);
@@ -103,6 +107,16 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 		if (failure.where == base::notify::Where::PresetSave || failure.where == base::notify::Where::DocumentSave
 		    || failure.where == base::notify::Where::OutputSwap || failure.where == base::notify::Where::SessionEdit) {
 			base::notify::notice_error_code(failure.error_code);
+		}
+		else if (failure.where == base::notify::Where::Multisample) {
+			// A folder import's finish: its error, or with none the instrument it could not make.
+			if (failure.error_code != 0) {
+				base::notify::notice_error_code(failure.error_code);
+			}
+			else {
+				(void)base::notify::notice_popup(id_of(l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT),
+				                                 shell::kPopupTypeNone, false);
+			}
 		}
 		return;
 	}

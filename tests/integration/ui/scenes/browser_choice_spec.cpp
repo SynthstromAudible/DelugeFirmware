@@ -222,9 +222,9 @@ struct CancelSpy {
 
 struct ClaimSpy {
 	static inline int32_t dispatches = 0;
-	static inline deluge::gui::ClaimRequest last{};
+	static inline deluge::storage::browse::ClaimRequest last{};
 
-	static void record(const deluge::gui::ClaimRequest& request) {
+	static void record(const deluge::storage::browse::ClaimRequest& request) {
 		dispatches++;
 		last = request;
 	}
@@ -257,7 +257,7 @@ struct ClaimSpy {
 struct RefusingClaimSpy {
 	static inline int32_t dispatches = 0;
 
-	static void refuse(const deluge::gui::ClaimRequest& request) {
+	static void refuse(const deluge::storage::browse::ClaimRequest& request) {
 		dispatches++;
 		if (request.completion != nullptr) {
 			request.completion(false);
@@ -621,9 +621,9 @@ std::string split_of(std::string_view path) {
 /// @brief The folder-import seam, swapped for a recorder, as `ClaimSpy` swaps the claim's.
 struct ImportSpy {
 	static inline int32_t dispatches = 0;
-	static inline deluge::gui::FolderImportRequest last{};
+	static inline deluge::storage::browse::FolderImportRequest last{};
 
-	static void record(deluge::gui::FolderImportRequest request) {
+	static void record(deluge::storage::browse::FolderImportRequest request) {
 		dispatches++;
 		last = std::move(request);
 	}
@@ -1404,7 +1404,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::gui::ui::pollShellBrowserHost();
 		expect(spy.dispatches).to_equal(1);
 		expect(ClaimSpy::last.path).to_equal(std::string{kChosenPath});
-		expect(ClaimSpy::last.origin).to_equal(deluge::gui::ClaimOrigin::AutoLoad);
+		expect(ClaimSpy::last.origin).to_equal(deluge::storage::browse::ClaimOrigin::AutoLoad);
 		expect(ClaimSpy::last.completion).to_be_null();
 		r.step();
 		r.step();
@@ -1697,7 +1697,7 @@ describe browser_choice_long_press(
 		        deluge::gui::ui::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(static_cast<int>(ImportSpy::last.kind))
-		            .to_equal(static_cast<int>(deluge::gui::FolderImportKind::Multisamples));
+		            .to_equal(static_cast<int>(deluge::storage::browse::FolderImportKind::Multisamples));
 		        expect(ImportSpy::last.folder).to_equal(std::string{"SAMPLES/OSC_A"});
 		        expect(ImportSpy::last.previouslyViewedFilename).to_equal(std::string{"A1.WAV"});
 	        });
@@ -1921,7 +1921,7 @@ describe browser_choice_long_press(
 		        deluge::gui::ui::pollShellBrowserHost();
 		        expect(spy.dispatches).to_equal(1);
 		        expect(static_cast<int>(ImportSpy::last.kind))
-		            .to_equal(static_cast<int>(deluge::gui::FolderImportKind::Kit));
+		            .to_equal(static_cast<int>(deluge::storage::browse::FolderImportKind::Kit));
 		        expect(ImportSpy::last.folder).to_equal(std::string{"SAMPLES/OSC_A"});
 		        expect(ImportSpy::last.previouslyViewedFilename).to_equal(std::string{});
 	        });
