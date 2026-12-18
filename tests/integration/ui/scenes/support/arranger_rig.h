@@ -434,7 +434,7 @@ struct Rig {
 			deluge::modulation::commitBeforeJob(*f.song);
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::session_model::restart_track_hues();
+		deluge::model::session_model::restart_track_hues();
 		Song* const previous = f.song;
 		// A new audio track's input as a boot with no audio track picks it (left), not the one the last case chose nor
 		// one read off the song being replaced, which is still the current song while this one is built.

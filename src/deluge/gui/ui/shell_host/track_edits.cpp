@@ -167,7 +167,7 @@ public:
 		}
 		// MIDI and CV read no card, so they change at once; a synth or kit acquires its preset first.
 		if (type == OutputType::MIDI_OUT || type == OutputType::CV) {
-			deluge::gui::session_model::complete_change_output_type(type, instrument, nullptr);
+			deluge::model::session_model::complete_change_output_type(type, instrument, nullptr);
 			return {};
 		}
 		storage::PresetRequest request{
@@ -211,7 +211,7 @@ public:
 		Output* old = clip->output;
 		// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 		if (old->type == OutputType::MIDI_OUT || old->type == OutputType::CV) {
-			deluge::gui::session_model::complete_navigate(offset, old, nullptr);
+			deluge::model::session_model::complete_navigate(offset, old, nullptr, sessionClipForLayout());
 			return;
 		}
 		storage::PresetRequest request{

@@ -258,7 +258,7 @@ struct Rig {
 			::session.numRepeatsTilLaunch = 0;
 		}
 		else if (arranged) {
-			deluge::gui::session_model::restart_track_hues();
+			deluge::model::session_model::restart_track_hues();
 			arranger::detail::build_arranged(f);
 			arranger::detail::home_arrangement(*f.song);
 			f.song->persistentView.lastClipInstanceEnteredStartPos = 0; // the view entered from the arranger

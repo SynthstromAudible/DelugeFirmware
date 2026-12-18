@@ -489,7 +489,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::session_model::restart_track_hues();
+		deluge::model::session_model::restart_track_hues();
 		Song* const previous = f.song;
 		const bool kit = kind == SongKind::KIT || kind == SongKind::KIT_AFFECT_ENTIRE;
 		f = kind == SongKind::MIDI ? spec::make_midi_song()

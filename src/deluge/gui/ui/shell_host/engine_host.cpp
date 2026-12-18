@@ -1,5 +1,7 @@
 #include "gui/ui/shell_host/engine_host.h"
 
+#include "gui/ui/shell_guest_follow.h"
+
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -44,6 +46,7 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
+#include "ui/scenes/services/follow.h"
 #include "util/functions.h"
 
 extern void setUIForLoadedSong(Song* song);
@@ -186,6 +189,22 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
 		}
 		return;
+	case FollowUp::KnobsOnSong:
+		focus_knobs_on(currentSong);
+		return;
+	case FollowUp::EndKnobsStutter:
+		// Only a stutter the knobs hold ends.
+		if (isUIModeActive(UI_MODE_STUTTERING)) {
+			end_knobs_stutter();
+		}
+		return;
+	case FollowUp::ArrangementRecordBegan:
+		// The id carries the scroll the record began at, which the arranger's follow measures from.
+		shared_arrangement_follow().playback_started(static_cast<int32_t>(follow.id));
+		return;
+	case FollowUp::RewriteViewLeds:
+		rewrite_view_leds();
+		return;
 	case FollowUp::KnobsOnClip:
 		focus_knobs_on(follow.id == base::notify::kNoId || currentSong == nullptr ? nullptr
 		                                                                          : currentSong->clipForId(follow.id));
@@ -303,6 +322,14 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		    blink.clip == base::notify::kNoId || currentSong == nullptr ? nullptr : currentSong->clipForId(blink.clip));
 		return;
 	}
+	case OutcomeKind::SyncScalingChanged:
+		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
+		return;
+	case OutcomeKind::RecordArmChanged:
+		if (std::get<base::notify::FlagOutcome>(outcome.payload).on) {
+			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
+		}
+		return;
 	case OutcomeKind::ViewFollowUp:
 		onFollowUp(std::get<base::notify::FollowUpOutcome>(outcome.payload));
 		return;

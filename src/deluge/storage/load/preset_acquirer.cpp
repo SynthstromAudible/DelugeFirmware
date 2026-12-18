@@ -211,23 +211,23 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 		                                                                &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
-		deluge::gui::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);
+		deluge::model::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);
 		break;
 	case PresetConsumer::SessionNavigate:
-		deluge::gui::session_model::complete_navigate(request.offset, request.oldInstrument, &acquired);
+		deluge::model::session_model::complete_navigate(request.offset, request.oldInstrument, &acquired);
 		break;
 	case PresetConsumer::SessionNewTrack:
-		deluge::gui::session_model::complete_new_track(request.outputType, request.clipIndex, &acquired);
+		deluge::model::session_model::complete_new_track(request.outputType, request.clipIndex, &acquired);
 		break;
 	case PresetConsumer::SessionNewTrackGrid:
 		// The session scene takes the new track's clip at its next tick, which this wakes; the new track redraws all.
-		if (deluge::gui::session_model::grid_new_track(request.outputType, request.targetSection, &acquired)) {
+		if (deluge::model::session_model::grid_new_track(request.outputType, request.targetSection, &acquired)) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::OutputChanged);
 			deluge::outcome::follow_up(deluge::base::notify::FollowUp::ArmTickSoon);
 		}
 		break;
 	case PresetConsumer::SessionNewTrackClone:
-		deluge::gui::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
+		deluge::model::session_model::complete_new_track_clone(request.targetSection, request.sourceClip, &acquired);
 		break;
 	}
 	raiseReplaced(request, acquired);

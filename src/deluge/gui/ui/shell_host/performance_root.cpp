@@ -123,14 +123,15 @@ public:
 		if (on) {
 			session_used_ = false;
 			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
-			if (record_held && playbackHandler.playbackState == 0 && deluge::gui::session_model::record_arrangement()) {
+			if (record_held && playbackHandler.playbackState == 0
+			    && deluge::model::session_model::record_arrangement()) {
 				session_used_ = true;
 			}
 			return;
 		}
 		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING)) && was_active && !session_used_
 		    && !grid_pad_held) {
-			(void)deluge::gui::session_model::end_arrangement_record();
+			(void)deluge::model::session_model::end_arrangement_record();
 			session_used_ = false;
 		}
 	}

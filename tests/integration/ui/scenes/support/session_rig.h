@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host/knob_focus.h"
 #include "support/differential/differential.h"
 #include "support/mocks/fake_surfaces.h"
+#include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
 #include "support/session_song.h"
@@ -283,7 +284,7 @@ struct Rig {
 			playbackHandler.endPlayback();
 		}
 		actionLogger.deleteAllLogs();
-		deluge::gui::session_model::restart_track_hues(); // a new track's hue the same on either side
+		deluge::model::session_model::restart_track_hues(); // a new track's hue the same on either side
 		Song* const previous = f.song;
 		build_song(f, kind);
 		::session.cancelAllArming();
@@ -480,6 +481,8 @@ public:
 			break;
 		}
 		lowering_->end_tick(at_ms);
+		// What the edits reported reaches the presenters at the tick, as the shell drains it.
+		uitest::present_outcomes();
 		// The root view or UI a press asked for opens after the tick, as the guest's host opens it.
 		deluge::gui::shell_host::dispatchRootViewOpens();
 	}

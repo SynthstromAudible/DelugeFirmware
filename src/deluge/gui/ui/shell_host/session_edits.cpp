@@ -4,6 +4,9 @@
 
 #include "gui/ui/shell_host/session_edits.h"
 
+#include "gui/ui/shell_host/arrangement_edits.h"
+#include "gui/views/arranger_root.h"
+
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -43,7 +46,7 @@ void toggle_affect_entire() {
 
 namespace {
 
-namespace sm = session_model;
+namespace sm = deluge::model::session_model;
 using ::deluge::ui::scenes::bind::ClipPlace;
 using ::deluge::ui::scenes::bind::EditRefusal;
 
@@ -185,7 +188,7 @@ public:
 		if (clip == nullptr) {
 			return std::unexpected{EditRefusal::NothingThere};
 		}
-		return sm::insert_into_arrangement(*clip, pressed_x, pressed_y);
+		return sm::insert_into_arrangement(*clip, arrangerColumnPos(pressed_x), pressed_y, arrangement_edits());
 	}
 
 	void shift_clip_colour(project::ClipAddress address, int8_t offset) override {

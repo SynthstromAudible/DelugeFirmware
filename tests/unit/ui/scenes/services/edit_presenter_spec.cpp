@@ -1,6 +1,7 @@
 // clang-format off
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
+#include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/services/edit_presenter.h"
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -31,6 +32,20 @@ describe edit_presenter("services::EditPresenter", $ {
 		EditPresenter p;
 		p.on_outcome({OutcomeKind::SaveBegan, DocumentOutcome{Document::Song, 0}});
 		expect(g_seen.size()).to_equal(size_t{0});
+		set_notice_observer(nullptr);
+	});
+
+	it("pushes one popup for a session edit's note, and none for a refusal the song shows", _ {
+		reset();
+		EditPresenter p;
+		p.on_outcome({OutcomeKind::SessionEditRefused,
+		              RefusalOutcome{static_cast<uint8_t>(deluge::ui::scenes::bind::EditRefusal::NothingThere)}});
+		expect(g_seen.size()).to_equal(size_t{0});
+		p.on_outcome({OutcomeKind::SessionEditNoted, RefusalOutcome{static_cast<uint8_t>(Refusal::Copied)}});
+		expect(g_seen.size()).to_equal(size_t{1});
+		if (!g_seen.empty()) {
+			expect(g_seen[0].find(":COPIED:")).not_().to_equal(std::string::npos);
+		}
 		set_notice_observer(nullptr);
 	});
 });
