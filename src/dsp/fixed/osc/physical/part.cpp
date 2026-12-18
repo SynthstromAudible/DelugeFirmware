@@ -566,8 +566,13 @@ bool render_source(int32_t* out, int32_t n, const SourceSetup& setup, bool add, 
 		const bool combed =
 		    prepare_string_comb(excitation, n, coeffs, bandwidth, position, excited, setup.line, resonator);
 		const bool input = excited || combed;
-		// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean)
-		clear_unwritten(setup.line, resonator, coeffs.period + 3);
+		// A line handed on from an old note: none of its samples within the taps' reach (state.h's clean), as far as
+		// any glide's run's whole reaches
+		uint32_t reach = coeffs.period + 3;
+		for (uint32_t r = 0; r < glides; r++) {
+			reach = std::max(reach, runs[r].to.period + 3);
+		}
+		clear_unwritten(setup.line, resonator, reach);
 		float loudest = 0.f;
 		with_flags(input, add, [&]<bool kInput, bool kAdd>() {
 			if (glides == 0) {

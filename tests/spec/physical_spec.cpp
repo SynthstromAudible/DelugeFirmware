@@ -282,9 +282,10 @@ ExciterRender render_exciter_blocks(const engine::ExciterCoeffs& coeffs, int sam
 
 /// A string struck into a line holding an old note's samples (all 123, far louder than anything of its own) and into
 /// a zeroed one, alike but for that, from @p start on the ring, in blocks of @p block, its period growing from 100
-/// samples to @p top over its first 30 blocks. Struck at @p shape along it: if that's not 0, combed, and struck again
-/// every 10 blocks, its comb's history going in somewhere new each time. Whether they play the same, and how loud
-std::pair<bool, double> reused_line_unheard(float shape, double top, int block, uint32_t start) {
+/// samples to @p top over its first @p ramp blocks (slowly enough, and it glides: part.cpp's plan_glide()). Struck at
+/// @p shape along it: if that's not 0, combed, and struck again every 10 blocks, its comb's history going in somewhere
+/// new each time. Whether they play the same, and how loud
+std::pair<bool, double> reused_line_unheard(float shape, double top, int block, uint32_t start, int ramp = 30) {
 	Voice fresh{Exciter::STRIKE, Resonator::STRING, kSampleRate / 100., 0.1f, 0.5f, -1.f};
 	fresh.setup.exciter_params.shape = shape;
 	fresh.state.resonator.write = start;
@@ -294,14 +295,15 @@ std::pair<bool, double> reused_line_unheard(float shape, double top, int block, 
 	reused.state.resonator.clean = 0;
 	const auto grow = [&](Voice& voice, int done) {
 		const int b = done / block;
-		const double period = 100. + ((top - 100.) * std::min(b, 29) / 29.);
+		const double period = 100. + ((top - 100.) * std::min(b, ramp - 1) / (ramp - 1.));
 		voice.setup.increment = increment_of(kSampleRate / period);
 		if (shape > 0.f && b > 0 && b % 10 == 0) {
 			voice.state.retrigger();
 		}
 	};
-	const std::vector<double> heard = fresh.render(block * 60, block, 0x1p30f, false, grow);
-	return {reused.render(block * 60, block, 0x1p30f, false, grow) == heard, peak(heard)};
+	const int length = block * (ramp + 30);
+	const std::vector<double> heard = fresh.render(length, block, 0x1p30f, false, grow);
+	return {reused.render(length, block, 0x1p30f, false, grow) == heard, peak(heard)};
 }
 
 } // namespace
@@ -1231,6 +1233,12 @@ describe physical(
 					        expect(loudest).to_be_greater_than(0.01);
 				        }
 			        }
+		        }
+		        // Slowly, a couple of samples a block, so its taps glide from block to block onto each whole in turn
+		        for (const int block : {128, 37}) {
+			        const auto [same, loudest] = reused_line_unheard(0.f, 1500., block, 3u, 560);
+			        expect(same).to_be_true();
+			        expect(loudest).to_be_greater_than(0.01);
 		        }
 	        });
 
