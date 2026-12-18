@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import corpus_gate as cg
 import harness_registry as hr
+import llvm_root
 import scenario_gate as sg
 import test_builds as tb
 import test_selection as ts
@@ -1164,7 +1165,8 @@ class BuildsTest(unittest.TestCase):
         (root / tree).mkdir(parents=True)
         (root / tree / "CMakeCache.txt").write_text(
             f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'src/platform/host'}\n"
-            "CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n" + extra
+            # The compiler the products configure with here: DELUGE_LLVM_ROOT's when that is set.
+            f"CMAKE_CXX_COMPILER:FILEPATH={llvm_root.host_compilers()['CXX']}\n" + extra
         )
 
     def test_test_trees_pass_no_version_define(self):
