@@ -13,7 +13,9 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
+#include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
+#include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include <array>
 #include <cstdint>
@@ -211,6 +213,18 @@ void checkJustTicks(const KnobTicks& before, int32_t start, int32_t end) {
 	}
 }
 
+// The first gold knob's parameter automated over the whole clip, at one value at every tick, changed from what it was
+// at the first, and its clip value left as it was: a region edit sets automation, never the clip value.
+void checkWholeClipAutomated(const KnobTicks& before, int32_t clipValueBefore) {
+	CHECK(HeldNoteClipView::knobAutomated(0));
+	LONGS_EQUAL(clipValueBefore, HeldNoteClipView::knob(0)->autoParam->getClipValue());
+	const KnobTicks after = knobTicks();
+	CHECK(after.at(0) != before.at(0));
+	for (int32_t pos = 0; pos < 96; ++pos) {
+		LONGS_EQUAL(after.at(0), after.at(pos));
+	}
+}
+
 // A button pressed and released on the panel.
 void press(deluge::hid::Button b) {
 	Buttons::buttonAction(b, true, false);
@@ -233,11 +247,12 @@ struct DelayRate {
 
 // A row made a step longer than its clip, its audition pad held and the horizontal encoder turned, then the clip view
 // zoomed out until a pad's step is the row's whole length, a note made there as long as the step and held, and the
-// gold knobs turned: the note is longer than the clip's automation, which loops at the clip's length. It sets the whole
-// clip, as a note of the clip's own length does. AutoParam::setValueForRegion() took only a region of exactly that
-// length for the whole clip, and a longer one wrapped onto itself, putting the nodes out of order: E433. The synth's
-// delay, a parameter a note can't lock, which a held note's knob automates over the note.
-TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip) {
+// gold knobs turned: the note is longer than the clip's automation, which loops at the clip's length. It automates the
+// whole clip, as a note of the clip's own length does, leaving the clip value as it was. AutoParam::setValueForRegion()
+// took only a region of exactly that length for the whole clip, and a longer one wrapped onto itself, putting the nodes
+// out of order: E433. The synth's delay, a parameter a note can't lock, which a held note's knob automates over the
+// note.
+TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipAutomatesTheWholeClip) {
 	Instruments world;
 	*world.synth->getModKnobMode() = 3;
 	HeldNoteClipView clip_view(world, world.synth_clip);
@@ -249,6 +264,7 @@ TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWhol
 	const int32_t row_length = row != nullptr ? row->loopLengthIfIndependent : 0;
 	world.song->xZoom[NAVIGATION_CLIP] = 192;
 	const int32_t before = HeldNoteClipView::knobAt(0, 12);
+	const int32_t clip_value = HeldNoteClipView::knob(0)->autoParam->getClipValue();
 	clip_view.holdNote(0, 5);
 	instrumentClipView.modEncoderAction(0, 2);
 	instrumentClipView.modEncoderAction(1, -2);
@@ -262,6 +278,8 @@ TEST(AutomationRegionTests, AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWhol
 	for (int32_t pos = 0; pos < 96; pos += 12) {
 		LONGS_EQUAL(after, HeldNoteClipView::knobAt(0, pos));
 	}
+	CHECK(HeldNoteClipView::knobAutomated(0));
+	LONGS_EQUAL(clip_value, HeldNoteClipView::knob(0)->autoParam->getClipValue());
 }
 
 // A gold knob turned on a held note, for a synth's parameter a note can't lock (here the delay's, a global parameter),
@@ -494,6 +512,86 @@ TEST(AutomationRegionTests, AHeldNotesKnobStopsAtTheEndOfAClipShorterThanItsRow)
 	instrumentClipView.modEncoderAction(0, 2);
 	clip_view.release();
 	checkJustTicks(before, 84, 96);
+}
+
+// A held note as long as the clip, from its start, and a gold knob turned: the parameter is automated over the whole
+// clip, and its clip value left as it was. A region covering the whole loop set the clip value instead, deleting the
+// automation, as if the knob had been turned with no note held.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesANoteAsLongAsTheClip) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	clip_view.holdNote(0, 5);
+	clip_view.release();
+	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
+	CHECK(row != nullptr && row->notes.getNumElements() == 1);
+	row->notes.getElement(0)->setLength(96);
+	const KnobTicks before = knobTicks();
+	const int32_t clip_value = HeldNoteClipView::knob(0)->autoParam->getClipValue();
+	clip_view.holdNote(0, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkWholeClipAutomated(before, clip_value);
+}
+
+// The same for a note as long as the clip from a later step, running round the loop's end back to where it starts.
+TEST(AutomationRegionTests, AHeldNotesKnobAutomatesANoteAsLongAsTheClipFromALaterStep) {
+	Instruments world;
+	*world.synth->getModKnobMode() = 3;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	clip_view.holdNote(1, 5);
+	clip_view.release();
+	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
+	CHECK(row != nullptr && row->notes.getNumElements() == 1);
+	row->notes.getElement(0)->setLength(96);
+	const KnobTicks before = knobTicks();
+	const int32_t clip_value = HeldNoteClipView::knob(0)->autoParam->getClipValue();
+	clip_view.holdNote(1, 5);
+	instrumentClipView.modEncoderAction(0, 2);
+	clip_view.release();
+	checkWholeClipAutomated(before, clip_value);
+}
+
+// Expression (MPE Y) recorded on a held note as long as the clip: the row's expression is automated over the whole
+// loop. It was set as the row's value, unautomated.
+TEST(AutomationRegionTests, ExpressionRecordedOnAHeldNoteAsLongAsTheClipIsAutomated) {
+	Instruments world;
+	HeldNoteClipView clip_view(world, world.synth_clip);
+	clip_view.holdNote(0, 5);
+	clip_view.release();
+	NoteRow* row = world.synth_clip->getNoteRowOnScreen(5, world.song);
+	CHECK(row != nullptr && row->notes.getNumElements() == 1);
+	row->notes.getElement(0)->setLength(96);
+	clip_view.holdNote(0, 5);
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithNoteRow* stack = currentSong->setupModelStackWithCurrentClip(memory.data())->addNoteRow(row->y, row);
+	constexpr int32_t kValue = 1 << 28;
+	CHECK(row->recordPolyphonicExpressionEvent(stack, kValue, 1, false));
+	ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+	CHECK(expression != nullptr);
+	AutoParam& y = expression->params[1];
+	CHECK(y.isAutomated());
+	ModelStackWithAutoParam* lane = stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParam(
+	    expression, row->paramManager.getExpressionParamSetSummary(), 1, &y);
+	for (int32_t pos = 0; pos < 96; pos += 12) {
+		LONGS_EQUAL(kValue, y.getValuePossiblyAtPos(pos, lane));
+	}
+}
+
+// A note placed alone in a kit's row, whose expression is automated, clears the row's expression, as a note placed
+// clears it up to the next note, leaving it unautomated rather than automated at 0 the whole way round.
+TEST(AutomationRegionTests, ANotePlacedAloneInItsRowClearsItsExpression) {
+	Instruments world;
+	HeldNoteClipView clip_view(world, world.kit_clip);
+	NoteRow* row = world.kit_clip->getNoteRowOnScreen(0, world.song);
+	CHECK(row != nullptr && row->notes.getNumElements() == 0);
+	CHECK(row->paramManager.ensureExpressionParamSetExists(true));
+	AutoParam& y = row->paramManager.getExpressionParamSet()->params[1];
+	CHECK(y.setNodeAtPos(0, 1 << 28, false) >= 0);
+	clip_view.holdNote(1, 0);
+	clip_view.release();
+	LONGS_EQUAL(1, row->notes.getNumElements());
+	CHECK_FALSE(y.isAutomated());
 }
 
 // A held note's knob turned in automation which ramps across the note leaves the ramps either side as they were, as a

@@ -223,6 +223,22 @@ TEST(AutomationViewTests, ALongPressesGoldKnobsTurnItsEnds) {
 
 // A gold knob turned with no pad held, on a parameter without automation, turns every step together, leaving it
 // without automation.
+// A pad whose step is the clip's whole length, as a clip one step long has, sets the step as automation, leaving the
+// clip's value as it was. A step covering the whole loop set the clip's value instead, leaving the parameter
+// unautomated, as a gold knob turned with no pad held does.
+TEST(AutomationViewTests, APadWhoseStepIsTheWholeClipAutomatesIt) {
+	Instruments world;
+	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ, 12);
+	const int32_t clip_value = editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ)->getClipValue();
+	automationView.padAction(0, 7, 127);
+	automationView.padAction(0, 7, 0);
+
+	CHECK(editor.automated());
+	LONGS_EQUAL(kRowValues.at(7), editor.at(0));
+	LONGS_EQUAL(kRowValues.at(7), editor.at(11));
+	LONGS_EQUAL(clip_value, editor.other(params::Kind::PATCHED, params::LOCAL_LPF_FREQ)->getClipValue());
+}
+
 TEST(AutomationViewTests, AGoldKnobTurnsEveryStepOfAParameterWithoutAutomation) {
 	Instruments world;
 	ParamEditor editor(world, world.synth_clip, params::Kind::PATCHED, params::LOCAL_LPF_FREQ);
