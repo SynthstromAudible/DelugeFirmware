@@ -1170,7 +1170,7 @@ class BuildsTest(unittest.TestCase):
                     ["-mcpu=cortex-a9", "-mfpu=neon", "-mfloat-abi=hard"],
                 )
 
-    TEST_TREES = ("host-app", "host-app-asan", "host-app-arm")
+    TEST_TREES = ("host-app", "host-app-asan", "host-app-arm", "host-app-cov")
 
     def _configured_tree(self, root, tree, extra=""):
         (root / tree).mkdir(parents=True)
@@ -1190,6 +1190,28 @@ class BuildsTest(unittest.TestCase):
             self.assertFalse(
                 any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
             )
+
+    def test_the_coverage_products_build_their_own_trees_with_continuous_profiles(self):
+        root = Path(tempfile.mkdtemp())
+        known = tb.products(root)
+        configure = known["host-app-cov"].steps(root)[0]
+        self.assertIn(f"-DCMAKE_CXX_FLAGS={tb.COV_FLAGS}", configure.argv)
+        self.assertIn(f"-DCMAKE_C_FLAGS={tb.COV_FLAGS}", configure.argv)
+        # The harness ends with a bare exit_group: only continuous mode leaves the counters written.
+        self.assertIn("-fprofile-continuous", tb.COV_FLAGS)
+        self.assertIn(str(root / tb.COVERAGE_TREE), configure.argv)
+        render = known["golden-vt-render-cov"]
+        self.assertEqual(render.deps, ["host-app-cov"])
+        self.assertEqual(
+            render.test_env["CARGO_TARGET_DIR"], str(root / tb.COVERAGE_TARGET)
+        )
+        self.assertEqual(render.test_env["BUILD_DIR"], str(root / tb.COVERAGE_TREE))
+        self.assertEqual(
+            render.outputs(root),
+            [root / tb.COVERAGE_TARGET / tb.HARNESS_PROFILE / "golden_vt_render"],
+        )
+        (build,) = render.steps(root)
+        self.assertIn("coverage", build.argv)
 
     def test_a_configured_tree_does_not_reconfigure(self):
         root = Path(tempfile.mkdtemp())

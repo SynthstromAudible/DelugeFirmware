@@ -20,4 +20,10 @@ fn main() {
         println!("cargo:rustc-link-arg=-fsanitize=address,undefined");
         println!("cargo:rustc-link-arg=-fuse-ld=lld");
     }
+    if env::var_os("CARGO_FEATURE_COVERAGE").is_some() {
+        // The host app was compiled with clang source coverage (test_builds.py's COV_FLAGS): the link takes the
+        // profile runtime its objects call, through clang and lld as for asan.
+        println!("cargo:rustc-link-arg=-fprofile-instr-generate");
+        println!("cargo:rustc-link-arg=-fuse-ld=lld");
+    }
 }

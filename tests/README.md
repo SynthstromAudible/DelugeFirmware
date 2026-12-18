@@ -373,17 +373,18 @@ Running `cargo` by hand without the runner's target directory creates a local `t
 up to tens of gigabytes. Prefer `./dbt test <name>`;
 `./dbt test --clean` drops every tree the runner builds.
 
-`scripts/tasks/source_coverage.sh <profile> [out-dir]` is the one build outside the runner: it compiles the host app
-with clang source coverage into its own trees (`build/coverage`, shared by every profile), links its own
-`golden_vt_render`, plays the profile's runs on it, and reports line and branch coverage per function for the profile's
+`scripts/tasks/source_coverage.sh <profile> [out-dir]` builds the products `golden-vt-render-cov` and
+`host-app-cov`: the host app with clang source coverage, in their own trees (`build/coverage`, shared by every profile
+and by `./dbt test --record-reach`), and the `golden_vt_render` that links it. It plays the profile's runs on it, and reports line and branch coverage per function for the profile's
 files, one report per pool the profile names (default out-dir `build/coverage/<profile>`). A profile is a module in
 `scripts/tasks/coverage_profiles/` with `SCOPE` (the files and functions reported), `POOLS` and `run`:
 `stretcher` runs golden-synth and every render-song gate compared with songs.json through their own checks (only
 renders compared with a record count); `instrument_clip_port` plays every scene spec `ui-scenes-spec` plays over
 the instrument clip port's own code.
 Coverage shows what ran, never that its effect was compared with anything: a count is a lead, not a verdict, and a
-function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` must be the version of the
-`clang` on the path. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.
+function nothing reaches is read before it is called dead. `llvm-profdata` and `llvm-cov` come from the same LLVM as
+the compiler: `DELUGE_LLVM_ROOT`'s when that is set, else the ones on the path, which must be the path `clang`'s
+version. Its trees are its own: `./dbt test --clean` does not remove `build/coverage`; delete it by hand.
 
 ## Adding a test
 

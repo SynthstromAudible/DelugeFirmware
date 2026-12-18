@@ -279,25 +279,10 @@ class Builds:
         if missing:
             self.broken[name] = f"could not be built here: needs {', '.join(missing)}"
             return
-        env = _base_environment(self.root)
-        for step in product.steps(self.root):
-            print(f"==> build {name}: {step.what}: {' '.join(step.argv)}", flush=True)
-            result = subprocess.run(
-                step.argv,
-                cwd=step.cwd,
-                env=dict(env, **step.env),
-                check=False,
-                stdout=self.log,
-                stderr=subprocess.STDOUT if self.log is not None else None,
-            )
-            if result.returncode != 0:
-                self.broken[name] = (
-                    f"failed to build ({step.what}, exit {result.returncode})"
-                )
-                print(
-                    f"test: build product '{name}' {self.broken[name]}", file=sys.stderr
-                )
-                return
+        why = tb.run_steps(product, self.root, _base_environment(self.root), self.log)
+        if why:
+            self.broken[name] = why
+            print(f"test: build product '{name}' {why}", file=sys.stderr)
 
     def blocker(self, h: hr.Harness) -> str | None:
         """Why `h` cannot run for want of a product, or None."""
