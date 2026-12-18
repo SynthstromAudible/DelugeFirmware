@@ -22,7 +22,6 @@
 #include <algorithm>
 #include <argon.hpp>
 #include <array>
-#include <cmath>
 #include <cstdint>
 
 /// @file
@@ -202,12 +201,10 @@ template <bool kInput>
 /// it waiting), if every tap of the second is far enough back not to need the first (kWide); four otherwise. @p out
 /// and @p input must have room for the block rounded up to 8. Returns half its swing (highest less lowest), full
 /// scale 1: how loud it is, whatever DC it has. Unless @p cancels_dc, the caller has already taken the excitation's
-/// area back out (cancel_dc()), into @p input: so the comb (comb_excitation()) can treat that as it does the rest.
-/// Its loudest sample, full scale 1, into @p peak if given: up to twice the half swing, for a pulse all one way
+/// area back out (cancel_dc()), into @p input: so the comb (comb_excitation()) can treat that as it does the rest
 template <bool kInput, bool kAdd, bool kWide>
 [[gnu::noinline]] float render_string(int32_t* out, int32_t n, const float* input, const StringCoeffs& coeffs,
-                                      float* line, ResonatorState& state, bool cancels_dc = true,
-                                      float* peak = nullptr) {
+                                      float* line, ResonatorState& state, bool cancels_dc = true) {
 	constexpr uint32_t kMask = kStringLength - 1;
 	constexpr uint32_t kStep = kWide ? 8 : 4;
 	Argon<float> taps = Argon<float>::Load(coeffs.taps.data()); // (not const: GetLane() needs it so)
@@ -284,9 +281,6 @@ template <bool kInput, bool kAdd, bool kWide>
 	top = top.PairwiseMax(top);
 	ArgonHalf<float> bottom = lowest.GetLow().PairwiseMin(lowest.GetHigh());
 	bottom = bottom.PairwiseMin(bottom);
-	if (peak != nullptr) {
-		*peak = std::max(std::abs(top.GetLane<0>()), std::abs(bottom.GetLane<0>()));
-	}
 	return (top.GetLane<0>() - bottom.GetLane<0>()) * 0.5f;
 }
 
