@@ -1,9 +1,8 @@
 module;
 
-export module deluge.music:western.spelling;
+export module deluge.music.western:spelling;
 import std.compat;
-
-import :key;
+import deluge.music.core;
 
 export namespace deluge::music::western {
 

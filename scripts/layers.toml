@@ -285,15 +285,41 @@ may_include = [
 ]
 
 [[library]]
-name = "music"
-root = "src/music"
-prefix = "music/"
+name = "music-core"
+root = "src/music/core"
+prefix = "music/core/"
+clean = true
+may_include = [
+    "base/panic.h",
+]
+
+[[library]]
+name = "music-western"
+root = "src/music/western"
+prefix = "music/western/"
+clean = true
+may_include = [
+    "music/core/",
+]
+
+[[library]]
+name = "music-key-change"
+root = "src/music/key_change"
+prefix = "music/key_change/"
+clean = true
+may_include = [
+    "music/western/",
+]
+
+[[library]]
+name = "music-note-length"
+root = "src/music/note_length"
+prefix = "music/note_length/"
 clean = true
 may_include = [
     # the sync words a note length is named from (header-only vocabulary)
     "plugin/types/sync.h",
     "plugin/types/display_mapping.h",
-    "base/panic.h",
 ]
 
 [[library]]

@@ -19,7 +19,7 @@ stays textual.
 
 Before all of that, and in module units too, the prelude undefines __OPTIMIZE_SIZE__, which -Oz defines and the
 libraries' headers choose by (libc++'s vectorised algorithms, picolibc's ctype tables): CMake builds std once for each
-set of flags its importers compile with, and a file that imports a module built at -Oz (deluge.music) and std at -O2
+set of flags its importers compile with, and a file that imports a module built at -Oz (deluge_music's) and std at -O2
 would load two different stds, which clang (23.1) fails on in ASTDeclReader::UpdateDecl. Every compile then sees the
 library as an -O2 build does; -Oz still applies to the code it generates.
 

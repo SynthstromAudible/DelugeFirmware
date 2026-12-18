@@ -1,6 +1,6 @@
 module;
 
-export module deluge.music:pitch;
+export module deluge.music.core:pitch;
 import std.compat;
 
 /// @file

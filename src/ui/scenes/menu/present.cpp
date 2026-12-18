@@ -41,7 +41,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::menu {
 

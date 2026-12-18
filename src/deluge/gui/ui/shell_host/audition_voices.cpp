@@ -49,7 +49,7 @@
 #include "project/topology/ids.h"
 import std.compat;
 
-import deluge.music;
+import deluge.music.western;
 
 namespace deluge::gui::shell_host {
 

@@ -1,11 +1,11 @@
 module;
 
-export module deluge.music:accidentals;
+export module deluge.music.key_change:accidentals;
 import std.compat;
+import deluge.music.western;
 
 import :anchor_marker;
-import :scale_change;
-import :western.spelling;
+import :change;
 
 /// @file
 /// @brief Where a scale change puts each note of a scale-mode clip.
@@ -53,9 +53,9 @@ struct NoteDestination {
 
 /// @brief Where @p change puts a note at @p pitch with @p marker under @p old_key.
 ///
-/// By letter when @p change has a letter mapping; keeping every pitch when it is an identity (only the scale around
-/// the notes changes); else by scale degree, accidentals as @p handling says.
+/// By letter for a LetterChange; keeping every pitch for an identity ScaleChange (only the scale around the notes
+/// changes); else by scale degree, accidentals as @p handling says.
 [[nodiscard]] NoteDestination destination(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
-                                          const ScaleChange& change, AccidentalHandling handling);
+                                          const KeyChange& change, AccidentalHandling handling);
 
 } // namespace deluge::music

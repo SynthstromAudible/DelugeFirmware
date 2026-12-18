@@ -43,7 +43,7 @@
 #include "util/value_scaling.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false

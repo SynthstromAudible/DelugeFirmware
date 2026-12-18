@@ -11,7 +11,7 @@
 #include <strings.h> // strncasecmp
 
 import std.compat;
-import deluge.music;
+import deluge.music.western;
 
 extern "C" {}
 

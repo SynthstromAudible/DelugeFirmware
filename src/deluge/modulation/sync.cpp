@@ -4,7 +4,7 @@
 import std.compat;
 #include <etl/string.h>
 
-import deluge.music;
+import deluge.music.note_length;
 
 int32_t wrapSwingIntervalSyncLevel(int32_t value) {
 	return deluge::plugin::wrap_swing_interval(value);

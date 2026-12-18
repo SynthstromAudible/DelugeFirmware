@@ -49,7 +49,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.western;
 
 namespace deluge::ui::scenes::menu::nodes {
 

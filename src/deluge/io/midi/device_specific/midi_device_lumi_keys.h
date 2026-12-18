@@ -19,7 +19,7 @@
 
 #include "midi/device.h"
 
-import deluge.music;
+import deluge.music.core;
 import std.compat;
 
 #define MIDI_DEVICE_LUMI_KEYS_VP_COUNT 1

@@ -45,7 +45,7 @@
 #include "util/notify.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 extern void setUIForNewSong(Song* song);
 extern void deleteOldSongBeforeLoadingNew();

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <string_view>
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::test {
 

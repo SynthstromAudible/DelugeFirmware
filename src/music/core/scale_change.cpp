@@ -2,7 +2,7 @@ module;
 
 #include "base/panic.h"
 
-module deluge.music;
+module deluge.music.core;
 import std.compat;
 
 namespace deluge::music {
@@ -41,7 +41,7 @@ PitchClassSet ScaleChange::apply_to(PitchClassSet notes) const {
 }
 
 bool ScaleChange::is_identity() const {
-	return !letter_mapping_ && std::ranges::all_of(offsets_, [](int8_t offset) { return offset == 0; });
+	return std::ranges::all_of(offsets_, [](int8_t offset) { return offset == 0; });
 }
 
 ScaleChange mode_rotation(PitchClassSet mode, int32_t steps) {
@@ -80,22 +80,6 @@ ScaleChange degree_change(PitchClassSet mode, uint8_t degree, int8_t by) {
 	ScaleChange::Offsets offsets{};
 	offsets.at(degree) = by;
 	return ScaleChange::shifting(mode, offsets);
-}
-
-std::optional<ScaleChange> scale_change_to(const Key& key, PitchClassSet target, NotesInUse in_use,
-                                           ScaleMapper& mapper) {
-	target.add(0);
-	if (std::optional<ScaleChange> by_letter = western::letter_change(key, target)) {
-		return by_letter;
-	}
-	// Always count the root as present, so that cycling scales never moves it. The actual notes are used, never the
-	// whole scale, so that changes stay reversible across sizes.
-	in_use.anchors.add(0);
-	const bool nothing_needs_to_move = in_use.pitches.is_subset_of(target) && in_use.pitches.count() > key.mode.count();
-	if (nothing_needs_to_move || in_use.anchors.scale_size() > target.scale_size()) {
-		return ScaleChange{key.mode, target};
-	}
-	return mapper.change(in_use.anchors, key.mode, target);
 }
 
 } // namespace deluge::music

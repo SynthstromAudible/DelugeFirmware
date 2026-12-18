@@ -114,6 +114,13 @@ repos:
   # ---- house rules -----------------------------------------------------------------------------------------------
   - repo: local
     hooks:
+      - id: module-layout
+        name: module layout
+        description: a C++ module unit sits at the path its module's name gives (deluge.a.b is src/a/b.cppm, its partitions under src/a/b/)
+        entry: python3 scripts/check_module_layout.py
+        language: system
+        pass_filenames: false
+        files: ^src/.*\.(cpp|cppm)$
       - id: std-imports
         name: std imports
         description: C++ under src/ includes no C++ standard header textually (scripts/check_std_imports.py --fix rewrites)

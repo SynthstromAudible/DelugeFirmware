@@ -1,13 +1,12 @@
 module;
 
-export module deluge.music:regroup;
+export module deluge.music.key_change:regroup;
 import std.compat;
+import deluge.music.western;
 
 import :accidentals;
 import :anchor_marker;
-import :key;
-import :scale_change;
-import :western.spelling;
+import :change;
 
 /// @file
 /// @brief Planning where a scale change moves a scale-mode clip's rows and notes.
@@ -37,16 +36,16 @@ public:
 	/// @param pending_transpose A uniform shift in steps the caller applies to every row and to the key's root
 	///                          after the change (an in-key transpose does): markers are chosen for the key as it will
 	///                          be then.
-	RegroupPlanner(const Key& old_key, const ScaleChange& change, AccidentalHandling handling,
+	RegroupPlanner(const Key& old_key, const KeyChange& change, AccidentalHandling handling,
 	               int32_t pending_transpose = 0);
 
 	/// @brief Whether every row moves as a whole, with no note leaving its row and no marker changing.
 	///
-	/// So when the change goes by scale degree (no letter mapping), every row is in the old key and lands in the final
-	/// one, no note is marked, and the rows stay in strictly ascending order.
+	/// So when the change goes by scale degree, every row is in the old key and lands in the final one, no note is
+	/// marked, and the rows stay in strictly ascending order.
 	template <row_source R>
 	[[nodiscard]] bool moves_whole_rows(const R& rows) const {
-		if (change_.letter_mapping()) {
+		if (!std::holds_alternative<ScaleChange>(change_)) {
 			return false;
 		}
 		std::optional<int32_t> below;
@@ -97,7 +96,7 @@ private:
 
 	western::SpelledKey old_key_;
 	western::SpelledKey final_key_;
-	ScaleChange change_;
+	KeyChange change_;
 	AccidentalHandling handling_;
 	int32_t pending_transpose_;
 };

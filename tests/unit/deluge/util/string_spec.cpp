@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 
-import deluge.music;
+import deluge.music.western;
 
 #include <cppspec.hpp>
 

@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-import deluge.music;
+import deluge.music.core;
 
 #include <cppspec.hpp>
 

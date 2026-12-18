@@ -50,7 +50,7 @@
 #include "ui/scenes/session/session_scene.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace {
 

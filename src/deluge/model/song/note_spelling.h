@@ -17,7 +17,7 @@
 
 #pragma once
 
-import deluge.music;
+import deluge.music.western;
 
 /// @return How note names are spelled: as the current song's key is (music::western::spelling_of), sharps when there is
 /// no song.

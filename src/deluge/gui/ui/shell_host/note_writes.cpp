@@ -65,7 +65,7 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 import std.compat;
 
-import deluge.music;
+import deluge.music.western;
 
 namespace deluge::gui::shell_host {
 

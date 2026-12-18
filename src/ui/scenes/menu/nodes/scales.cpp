@@ -39,13 +39,13 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-/// @brief The number of rows both items draw: one per built-in preset (`music/scales.cppm`), in menu order, and
+/// @brief The number of rows both items draw: one per built-in preset (`music/core/scales.cppm`), in menu order, and
 ///        nothing after them -- the user scale is not offered here, exactly as `ActiveScaleMenu::selectEncoderAction`'s
 ///        clamp to the last preset (`origin/main:src/deluge/gui/menu_item/active_scales.cpp`) says.
 constexpr size_t kScaleRows = deluge::music::built_in_scales().size();

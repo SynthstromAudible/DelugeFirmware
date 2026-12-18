@@ -34,7 +34,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.western;
 
 namespace deluge::ui::scenes::instrument_clip {
 

@@ -1,7 +1,7 @@
 
 #include <cstdint>
 
-import deluge.music;
+import deluge.music.key_change;
 
 #include <cppspec.hpp>
 

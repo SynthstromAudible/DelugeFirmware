@@ -1,6 +1,6 @@
 module;
 
-module deluge.music;
+module deluge.music.key_change;
 import std.compat;
 
 namespace deluge::music {
@@ -140,14 +140,12 @@ NoteDestination by_degree(int32_t pitch, AnchorMarker marker, const western::Spe
 } // namespace
 
 NoteDestination destination(int32_t pitch, AnchorMarker marker, const western::SpelledKey& old_key,
-                            const ScaleChange& change, AccidentalHandling handling) {
-	if (change.letter_mapping()) {
-		return by_letter(pitch, marker, old_key, *change.letter_mapping());
+                            const KeyChange& change, AccidentalHandling handling) {
+	if (const auto* degrees = std::get_if<ScaleChange>(&change)) {
+		return degrees->is_identity() ? keeping_pitch(pitch, marker, old_key, degrees->target())
+		                              : by_degree(pitch, marker, old_key, *degrees, handling);
 	}
-	if (change.is_identity()) {
-		return keeping_pitch(pitch, marker, old_key, change.target());
-	}
-	return by_degree(pitch, marker, old_key, change, handling);
+	return by_letter(pitch, marker, old_key, std::get<western::LetterChange>(change).mapping());
 }
 
 } // namespace deluge::music

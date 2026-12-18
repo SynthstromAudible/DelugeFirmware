@@ -26,7 +26,7 @@
 #include "util/exceptions.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.key_change;
 
 namespace {
 
@@ -82,7 +82,7 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 
 } // namespace
 
-std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::ScaleChange& change,
+std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange& change,
                                                   deluge::music::AccidentalHandling handling, int32_t pending_transpose,
                                                   std::vector<DetachedRow>* detached) {
 	NoteRowVector& noteRows = clip_.noteRows;

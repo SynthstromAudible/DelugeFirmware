@@ -334,8 +334,25 @@ def relative(repo: Path, path: Path) -> str:
     return path.relative_to(repo).as_posix()
 
 
+def module_home(path: str) -> str:
+    """@p path as the layers judge it: a module file `X.cppm` as the first file of `X/`, the directory beside it that
+    holds its partitions (scripts/check_module_layout.py), so a library rooted at `X/` owns it and a rule over `X/`
+    covers it. Any other path is itself."""
+    if not path.endswith(".cppm"):
+        return path
+    stem = path.removesuffix(".cppm")
+    return f"{stem}/{stem.rpartition('/')[2]}.cppm"
+
+
+def forms(path: str) -> tuple[str, ...]:
+    """@p path as written and as the layers judge it (module_home): an exact name matches the one, a directory the other."""
+    home = module_home(path)
+    return (path,) if home == path else (path, home)
+
+
 def owner(config: Config, rel_path: str) -> Library | None:
-    """The deepest library whose root holds @p rel_path."""
+    """The deepest library whose root holds @p rel_path (a module file `X.cppm` is held by a library rooted at `X/`)."""
+    rel_path = module_home(rel_path)
     best = None
     for library in config.libraries:
         if rel_path.startswith(library.root.rstrip("/") + "/") and (
@@ -350,6 +367,7 @@ def is_clean(config: Config, rel_path: str) -> bool:
     library = owner(config, rel_path)
     if library is not None and library.clean:
         return True
+    rel_path = module_home(rel_path)
     return any(
         rel_path.startswith(f"src/{d.rstrip('/')}/")
         for d in config.tree.clean_directories
@@ -431,19 +449,27 @@ def imported_modules(path: Path) -> tuple[tuple[int, str, str | None], ...]:
 
 
 def library_allows(library: Library, logical: str) -> bool:
-    if logical.startswith(library.prefix):
-        return True
     return any(
-        logical.startswith(dep) if dep.endswith("/") else logical == dep
-        for dep in library.may_include
+        form.startswith(library.prefix)
+        or any(
+            form.startswith(dep) if dep.endswith("/") else form == dep
+            for dep in library.may_include
+        )
+        for form in forms(logical)
     )
+
+
+def library_files(repo: Path, root: str) -> list[Path]:
+    """The source files under @p root, and the module file beside it that its directory holds the partitions of."""
+    beside = repo / f"{root.rstrip('/')}.cppm"
+    return [*source_files(repo, root), *([beside] if beside.is_file() else [])]
 
 
 def library_violations(config: Config, repo: Path) -> list[str]:
     found = []
     index = module_index(config, repo)
     for library in config.libraries:
-        for path in source_files(repo, library.root):
+        for path in library_files(repo, library.root):
             rel_path = relative(repo, path)
             if owner(config, rel_path) is not library:
                 continue
@@ -497,8 +523,18 @@ def glob_match(rel_path: str, pattern: str) -> bool:
 
 
 def covers(rule: Rule, rel_path: str) -> bool:
-    return any(glob_match(rel_path, glob) for glob in rule.files) and not any(
-        glob_match(rel_path, glob) for glob in rule.exclude
+    return any(
+        any(glob_match(form, glob) for glob in rule.files)
+        and not any(glob_match(form, glob) for glob in rule.exclude)
+        for form in forms(rel_path)
+    )
+
+
+def forbidden_by(rule: Rule, pattern: re.Pattern[str], logical: str) -> bool:
+    """Whether @p rule forbids reaching @p logical: its pattern matches it as the layers judge it, and its allow list
+    names it in neither form."""
+    return bool(pattern.search(module_home(logical))) and not any(
+        form in rule.allow for form in forms(logical)
     )
 
 
@@ -510,7 +546,7 @@ def direct_count(
     count = sum(
         1
         for logical, _ in imported_interfaces(config, repo, path)
-        if pattern.search(logical) and logical not in rule.allow
+        if forbidden_by(rule, pattern, logical)
     )
     for line in read_lines(path):
         match = ANY_INCLUDE.match(line)
@@ -569,7 +605,7 @@ def reaches(
     pattern = re.compile(rule.pattern)
 
     def forbidden(logical: str) -> bool:
-        return bool(pattern.search(logical)) and logical not in rule.allow
+        return forbidden_by(rule, pattern, logical)
 
     found: dict[str, list[str]] = {}
     visited = {start.resolve()}
@@ -662,7 +698,11 @@ def tree_violations(config: Config, repo: Path) -> list[str]:
             found.append(
                 f"tree: src/{entry.name}/ is a directory scripts/layers.toml does not list"
             )
-        elif entry.is_file() and entry.name not in config.tree.root_files:
+        elif (
+            entry.is_file()
+            and entry.name not in config.tree.root_files
+            and not (entry.suffix == ".cppm" and entry.stem in config.tree.directories)
+        ):
             found.append(
                 f"tree: src/{entry.name} is a file at the src/ root that scripts/layers.toml does not list"
             )

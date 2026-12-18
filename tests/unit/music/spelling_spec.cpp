@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-import deluge.music;
+import deluge.music.western;
 
 #include <cppspec.hpp>
 
