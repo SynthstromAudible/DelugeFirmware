@@ -36,6 +36,34 @@ import std.compat;
 /// to each other: the independent instructions the core overlaps.
 namespace deluge::dsp {
 
+namespace detail {
+/// @brief @p a if @p take_a, else @p b: the select of a float min or max, keeping the chosen operand's bits.
+/// @details On ARMv7 a float min or max is a compare and a select (vcmp + vmov, or vcgt + vbsl for a pack), so a
+/// denormal operand comes through with its bits even under flush-to-zero. x86's optimiser turns the same compare and
+/// select into maxss/minss (maxps/minps for a pack), which under denormals-are-zero return such an operand flushed to
+/// zero, and only when it optimises: an unoptimised build keeps the select. So on x86 the compare's mask is hidden
+/// from the optimiser and the select is made on the operands' bits, giving the device's result at every
+/// optimisation level.
+/// @param take_a The compare's result.
+/// @param a      The result when @p take_a holds.
+/// @param b      The result otherwise.
+/// @return @p a or @p b.
+template <class T>
+[[nodiscard]] [[gnu::always_inline]] constexpr T select_min_max(bool take_a, T a, T b) {
+#if defined(__i386__) || defined(__x86_64__)
+	if constexpr (std::same_as<T, float> || std::same_as<T, double>) {
+		if !consteval {
+			using Bits = std::conditional_t<sizeof(T) == 8, uint64_t, uint32_t>;
+			Bits mask = Bits{0} - Bits{take_a};
+			asm("" : "+m"(mask));
+			return std::bit_cast<T>((std::bit_cast<Bits>(a) & mask) | (std::bit_cast<Bits>(b) & ~mask));
+		}
+	}
+#endif
+	return take_a ? a : b;
+}
+} // namespace detail
+
 /// @brief N lanes of @p T as one value: each operation is its scalar counterpart applied lane by lane, in lane order.
 /// @details A scalar operand broadcasts to every lane, as a kernel's coefficients, which every lane shares, do; so does
 /// a T initialiser, so `V z{Q<31>{}}` is silence in every lane. `V z{}` is silence too, and is the form a StateT
@@ -226,7 +254,7 @@ struct Pack {
 	{
 		Pack r;
 		for (std::size_t i = 0; i < N; ++i) {
-			r.lane[i] = a.lane[i] < b.lane[i] ? b.lane[i] : a.lane[i];
+			r.lane[i] = detail::select_min_max(a.lane[i] < b.lane[i], b.lane[i], a.lane[i]);
 		}
 		return r;
 	}
@@ -237,7 +265,7 @@ struct Pack {
 	{
 		Pack r;
 		for (std::size_t i = 0; i < N; ++i) {
-			r.lane[i] = a.lane[i] > b.lane[i] ? b.lane[i] : a.lane[i];
+			r.lane[i] = detail::select_min_max(a.lane[i] > b.lane[i], b.lane[i], a.lane[i]);
 		}
 		return r;
 	}
@@ -262,7 +290,7 @@ requires std::is_arithmetic_v<T>
 template <class T>
 requires std::is_arithmetic_v<T>
 [[nodiscard]] [[gnu::always_inline]] constexpr T max(T a, T b) {
-	return a < b ? b : a;
+	return detail::select_min_max(a < b, b, a);
 }
 
 /// @brief The smaller of @p a and @p b, as `a > b ? b : a`: the scalar form of a pack's min.
@@ -272,7 +300,7 @@ requires std::is_arithmetic_v<T>
 template <class T>
 requires std::is_arithmetic_v<T>
 [[nodiscard]] [[gnu::always_inline]] constexpr T min(T a, T b) {
-	return a > b ? b : a;
+	return detail::select_min_max(a > b, b, a);
 }
 
 } // namespace deluge::dsp
