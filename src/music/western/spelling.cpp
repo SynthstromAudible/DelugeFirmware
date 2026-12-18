@@ -1,6 +1,6 @@
 module;
 
-module deluge.music;
+module deluge.music.western;
 import std.compat;
 
 namespace deluge::music::western {

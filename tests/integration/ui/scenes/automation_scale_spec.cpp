@@ -33,7 +33,7 @@
 #include "serialization/value.h"
 #include "ui/scenes/registry.h"
 
-import deluge.music;
+import deluge.music.core;
 
 #include "support/automation_ledger.h"
 

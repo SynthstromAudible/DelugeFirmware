@@ -33,7 +33,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.music;
+import deluge.music.core;
 
 namespace ne = deluge::ui::test::note_edit;
 namespace ic = deluge::ui::test::instrument_clip;

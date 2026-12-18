@@ -29,7 +29,7 @@
 #include "ui/gfx/grid/rgb.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 import deluge.midi.protocol;
 
 using deluge::midi::Device;

@@ -161,7 +161,7 @@ reason = "the C library's standard headers, whose names std.compat exports to ev
 [[ignore]]
 regex = ".*\\.cppm"
 language = "c++"
-reason = "a named module's units: a file imports the module (import deluge.music), which the engine does not see"
+reason = "a named module's units: a file imports the module (import deluge.music.core), which the engine does not see"
 
 [[ignore]]
 regex = "argon(/.*)?\\.hpp"

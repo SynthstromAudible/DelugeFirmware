@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <string>
 
-import deluge.music;
+import deluge.music.core;
 
 #include <cppspec.hpp>
 

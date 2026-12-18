@@ -14,7 +14,7 @@
 #include "project/clip_address.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::model {
 

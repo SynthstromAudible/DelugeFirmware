@@ -17,7 +17,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.key_change;
 
 namespace deluge::project::schema {
 

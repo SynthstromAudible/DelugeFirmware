@@ -455,7 +455,7 @@ Song::~Song() {
 #include "util/played_automation.h"
 #include "util/structural_edit_probe.h"
 
-import deluge.music;
+import deluge.music.key_change;
 
 namespace {
 // Relocate a ParamSet's read-populated own DOM store into the project tree `dest`, then re-bind the engine set to the
@@ -899,7 +899,7 @@ void Song::rotateMusicalMode(int8_t change, int32_t pendingTranspose, DetachedRo
 
 /* Changes the musical mode of all scale mode clips, by
    supplying an array of deltas in semitones */
-Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
+Error Song::replaceMusicalMode(const deluge::music::KeyChange& changes, bool affectMIDITranspose,
                                deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose,
                                DetachedRowsSink* sink) {
 
@@ -922,7 +922,7 @@ Error Song::replaceMusicalMode(const deluge::music::ScaleChange& changes, bool a
 		}
 	}
 
-	project.scale.key.mode = changes.target();
+	project.scale.key.mode = deluge::music::target_scale(changes);
 	if (error != Error::NONE) {
 		deluge::base::notify::notice(error); // a clip whose notes could not move: in the new key they are accidentals
 	}
@@ -3367,7 +3367,7 @@ bool Song::setScaleNotes(deluge::music::PitchClassSet newScaleNotes, DetachedRow
 	// each note as its anchor, so accidentals do not alter the mapping.
 	const deluge::music::NotesInUse inUse{.anchors = anchorsInScaleModeClips(project.scale.key),
 	                                      .pitches = notesInScaleModeClips()};
-	const std::optional<deluge::music::ScaleChange> changes =
+	const std::optional<deluge::music::KeyChange> changes =
 	    deluge::music::scale_change_to(project.scale.key, newScaleNotes, inUse, project.scale.scale_mapper);
 	if (!changes) {
 		return false;

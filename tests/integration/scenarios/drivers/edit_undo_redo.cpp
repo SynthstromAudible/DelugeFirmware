@@ -254,7 +254,7 @@
 
 #include <variant>
 
-import deluge.music;
+import deluge.music.core;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {

@@ -69,7 +69,7 @@
 #include <utility>
 #include <vector>
 
-import deluge.music;
+import deluge.music.core;
 
 /// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
 ///       `isButtonPressed` / `isShiftButtonPressed` read.

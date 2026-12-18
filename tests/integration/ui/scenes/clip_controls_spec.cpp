@@ -31,7 +31,7 @@
 
 #include "support/spec_main.h"
 
-import deluge.music;
+import deluge.music.core;
 
 #include "cppspec.hpp"
 

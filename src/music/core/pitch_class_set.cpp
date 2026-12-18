@@ -2,7 +2,7 @@ module;
 
 #include "base/panic.h"
 
-module deluge.music;
+module deluge.music.core;
 import std.compat;
 
 namespace deluge::music {

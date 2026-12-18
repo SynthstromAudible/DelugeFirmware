@@ -1,6 +1,6 @@
 module;
 
-export module deluge.music:scales;
+export module deluge.music.core:scales;
 import std.compat;
 
 import :pitch;

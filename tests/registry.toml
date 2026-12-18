@@ -2941,7 +2941,7 @@ paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/u
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
 paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
-         "src/deluge/playback/**", "src/deluge/util/**", "src/music.cppm", "src/music/**", "src/midi/**", "src/control/**",
+         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/control/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
          "tests/unit/control/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",

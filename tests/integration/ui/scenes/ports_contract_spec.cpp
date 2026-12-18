@@ -133,7 +133,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.music;
+import deluge.music.core;
 
 import deluge.serialization.display_version;
 import deluge.midi.device_id;

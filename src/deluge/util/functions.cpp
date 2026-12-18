@@ -40,7 +40,8 @@
 #include <strings.h>
 
 import std.compat;
-import deluge.music;
+import deluge.music.western;
+import deluge.music.note_length;
 
 namespace params = deluge::modulation::params;
 using namespace deluge;

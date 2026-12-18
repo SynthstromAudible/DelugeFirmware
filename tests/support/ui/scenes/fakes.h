@@ -80,7 +80,7 @@
 #include <utility>
 #include <vector>
 
-import deluge.music;
+import deluge.music.core;
 import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::test {

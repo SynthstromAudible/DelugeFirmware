@@ -2,7 +2,7 @@ module;
 
 #include "base/panic.h"
 
-export module deluge.music:pitch_class_set;
+export module deluge.music.core:pitch_class_set;
 import std.compat;
 
 import :pitch;

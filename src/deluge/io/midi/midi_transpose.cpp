@@ -17,7 +17,7 @@
 #include "playback/render_requests.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace MIDITranspose {
 

@@ -49,7 +49,7 @@
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.core;
 
 namespace deluge::bridge {
 

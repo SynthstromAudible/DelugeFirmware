@@ -3,7 +3,7 @@ module;
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/sync.h"
 
-module deluge.music;
+module deluge.music.note_length;
 import std.compat;
 
 namespace deluge::music {

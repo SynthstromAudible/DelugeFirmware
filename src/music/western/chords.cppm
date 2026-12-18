@@ -1,9 +1,8 @@
 module;
 
-export module deluge.music:western.chords;
+export module deluge.music.western:chords;
 import std.compat;
-
-import :pitch_class_set;
+import deluge.music.core;
 
 /// @file
 /// @brief The chords the keyboard plays: the chord library's 33 in order, the chord keyboard's ten per quality, each

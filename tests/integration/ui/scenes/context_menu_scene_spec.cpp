@@ -90,7 +90,7 @@
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
 
-import deluge.music;
+import deluge.music.core;
 
 using namespace deluge::ui::scenes;
 using deluge::l10n::String;

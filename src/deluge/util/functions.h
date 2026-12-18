@@ -29,7 +29,7 @@
 #include <etl/string.h>
 
 import std.compat;
-import deluge.music;
+import deluge.music.western;
 
 class UI;
 

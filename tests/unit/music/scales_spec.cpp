@@ -10,7 +10,7 @@
 
 #include <cppspec.hpp>
 
-import deluge.music;
+import deluge.music.core;
 
 using namespace deluge::music;
 

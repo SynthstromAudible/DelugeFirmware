@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-import deluge.music;
+import deluge.music.key_change;
 
 #include <cppspec.hpp>
 
@@ -73,7 +73,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 	});
 
 	it("does not move whole rows for a change by letter", _ {
-		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const KeyChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		expect(planner.moves_whole_rows(rows_of({60, 62}))).to_equal(false);
 	});
@@ -87,7 +87,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 
 	it("moves a row with its unmarked notes, and a marked note by its own destination", _ {
 		// C major to C minor: the D# row (61 + 2 = 63) hangs off D, which stays; A# (70) hangs off A, which goes to Ab
-		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const KeyChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		const RegroupPlanner::RowPlan a_sharp = planner.plan_row(70, std::nullopt);
 		expect(a_sharp.new_pitch).to_equal(69);
@@ -101,7 +101,7 @@ describe regroup("planning where a scale change moves a clip's rows and notes", 
 	});
 
 	it("moves a row whose notes are all marked to its first note's destination", _ {
-		const ScaleChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
+		const KeyChange change = letter_change(c_major(), PitchClassSet{0, 2, 3, 5, 7, 8, 10}).value();
 		const RegroupPlanner planner{c_major(), change, AccidentalHandling::FollowAnchor};
 		const RegroupPlanner::RowPlan plan = planner.plan_row(64, AnchorMarker::offset(-2));
 		expect(plan.new_pitch).to_equal(64);

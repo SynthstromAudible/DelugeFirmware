@@ -39,7 +39,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.music;
+import deluge.music.core;
 
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::MenuState;

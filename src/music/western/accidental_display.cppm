@@ -1,9 +1,9 @@
 module;
 
-export module deluge.music:western.accidental_display;
+export module deluge.music.western:accidental_display;
 import std.compat;
 
-import :western.spelling;
+import :spelling;
 
 /// @file
 /// @brief What a scale-mode clip's grid shows of its accidentals, and what a press on one means.

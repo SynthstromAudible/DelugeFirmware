@@ -4,7 +4,7 @@
 
 #include <cppspec.hpp>
 
-import deluge.music;
+import deluge.music.western;
 
 using namespace deluge::music;
 using namespace deluge::music::western;

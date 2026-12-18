@@ -17,7 +17,7 @@
 
 #pragma once
 
-import deluge.music;
+import deluge.music.core;
 import std.compat;
 import deluge.midi.device;
 

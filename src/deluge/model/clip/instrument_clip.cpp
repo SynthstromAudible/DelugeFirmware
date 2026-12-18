@@ -123,7 +123,7 @@ import std.compat;
 #include "playback/mode/playback_mode.h"
 #include "playback/recording_pass.h"
 
-import deluge.music;
+import deluge.music.key_change;
 import deluge.midi.protocol;
 
 using deluge::project::Iterance;
@@ -1534,7 +1534,7 @@ RGB InstrumentClip::getMainColourFromY(int32_t yNote, int8_t noteRowColourOffset
 	return RGB::fromHue((yNote + colourOffset() + noteRowColourOffset) * -8 / 3);
 }
 
-std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::ScaleChange& changes,
+std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::music::KeyChange& changes,
                                                               ModelStackWithTimelineCounter* modelStack,
                                                               deluge::music::AccidentalHandling accidentalHandling,
                                                               int32_t pendingTranspose,
@@ -1548,8 +1548,8 @@ std::expected<bool, Error> InstrumentClip::replaceMusicalMode(const deluge::musi
 		return restructured; // the clip's notes stay where they were
 	}
 
-	uint8_t oldSize = changes.source().scale_size();
-	uint8_t newSize = changes.target().scale_size();
+	uint8_t oldSize = deluge::music::source_scale(changes).scale_size();
+	uint8_t newSize = deluge::music::target_scale(changes).scale_size();
 
 	// Which octave & scale degree was at the bottom of the view before scale change?
 	int yOctave = yScroll / oldSize;

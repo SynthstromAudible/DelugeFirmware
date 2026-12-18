@@ -19,7 +19,7 @@
 
 import std.compat;
 
-import deluge.music;
+import deluge.music.western;
 
 // The note-name tables are music's (music/western/note_names.cppm), laid out by pitch class under the names the app's
 // callers index. They are apart from lookuptables.h, whose DSP tables the synth reads, so that the synth does not reach

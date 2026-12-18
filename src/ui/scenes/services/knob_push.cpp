@@ -45,7 +45,7 @@
 #include "ui/scenes/services/source_names.h"
 
 import std.compat;
-import deluge.music;
+import deluge.music.note_length;
 
 namespace deluge::ui::scenes::services {
 
