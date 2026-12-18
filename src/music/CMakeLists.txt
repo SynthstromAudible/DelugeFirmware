@@ -4,6 +4,7 @@
 add_library(deluge_music STATIC
     accidentals.cpp
     key.cpp
+    key_change.cpp
     note_length.cpp
     pitch_class_set.cpp
     regroup.cpp
@@ -22,6 +23,7 @@ target_sources(deluge_music PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURREN
     accidentals.cppm
     anchor_marker.cppm
     key.cppm
+    key_change.cppm
     note_length.cppm
     pitch.cppm
     pitch_class_set.cppm

@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 import deluge.music;
@@ -30,7 +31,7 @@ struct SimNote {
 };
 
 /// A clip's notes under a song key, with one persistent ScaleMapper as the song has, changed through the same
-/// functions the song uses (scale_changes.h) and moved by destination().
+/// functions the song uses (scale_change_to and the scale-gesture changes) and moved by destination().
 struct SimSong {
 	Key key;
 	ScaleMapper mapper;
@@ -52,9 +53,9 @@ struct SimSong {
 	}
 
 	/// Markers are chosen against the key as it will be after @p pending_transpose, which the caller applies after.
-	void regroup(const ScaleChange& change, AccidentalHandling handling, int32_t pending_transpose = 0) {
+	void regroup(const KeyChange& change, AccidentalHandling handling, int32_t pending_transpose = 0) {
 		Key new_key = key;
-		new_key.mode = change.target();
+		new_key.mode = target_scale(change);
 		Key final_key = new_key;
 		final_key.root = static_cast<int16_t>(final_key.root + pending_transpose);
 		const SpelledKey old_spelling{key};
@@ -86,11 +87,11 @@ struct SimSong {
 			}
 			in_use.pitches.add(static_cast<int8_t>(key.interval_of(n.pitch)));
 		}
-		const std::optional<ScaleChange> change = scale_change_to(key, scale, in_use, mapper);
+		const std::optional<KeyChange> change = scale_change_to(key, scale, in_use, mapper);
 		if (!change) {
 			return false;
 		}
-		if (change->is_identity()) {
+		if (const auto* degrees = std::get_if<ScaleChange>(&*change); degrees != nullptr && degrees->is_identity()) {
 			pitch_preserving++;
 		}
 		regroup(*change, AccidentalHandling::FollowAnchor);

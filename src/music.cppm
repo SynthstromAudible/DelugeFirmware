@@ -3,6 +3,7 @@ export module deluge.music;
 export import :accidentals;
 export import :anchor_marker;
 export import :key;
+export import :key_change;
 export import :note_length;
 export import :pitch;
 export import :pitch_class_set;

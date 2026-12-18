@@ -90,7 +90,7 @@ public:
 	/// @param detached         Receives the rows a merge takes away, whole; null to free them.
 	/// @return Whether rows were restructured (a note changed row, or rows merged); the error, with the notes as they
 	///         were, when there was no room to plan the moves.
-	std::expected<bool, Error> replaceMusicalMode(const deluge::music::ScaleChange& changes,
+	std::expected<bool, Error> replaceMusicalMode(const deluge::music::KeyChange& changes,
 	                                              ModelStackWithTimelineCounter* modelStack,
 	                                              deluge::music::AccidentalHandling accidentalHandling,
 	                                              int32_t pendingTranspose = 0,

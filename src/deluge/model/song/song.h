@@ -145,7 +145,7 @@ public:
 	void rotateMusicalMode(int8_t change, int32_t pendingTranspose = 0, DetachedRowsSink* sink = nullptr);
 	/// Changes the musical mode of all scale mode clips: their notes move (NoteRegrouper), and the key's scale becomes
 	/// the change's target. @return The first clip's error, whose notes then stay where they were.
-	Error replaceMusicalMode(const deluge::music::ScaleChange& changes, bool affectMIDITranspose,
+	Error replaceMusicalMode(const deluge::music::KeyChange& changes, bool affectMIDITranspose,
 	                         deluge::music::AccidentalHandling accidentalHandling, int32_t pendingTranspose = 0,
 	                         DetachedRowsSink* sink = nullptr);
 	ParamManagerForTimeline* findParamManagerForDrum(Kit* kit, Drum* drum, Clip* stopTraversalAtClip = nullptr);
