@@ -282,8 +282,75 @@ function(_deluge_unity_cxx target)
   endwhile()
 endfunction()
 
+# The targets <item>, one entry of a LINK_LIBRARIES or INTERFACE_LINK_LIBRARIES list, names: itself, or the target a
+# $<LINK_ONLY:…>, $<COMPILE_ONLY:…> or $<BUILD_INTERFACE:…> wraps, aliases resolved. Any other generator expression names
+# none here.
+function(_deluge_link_item_target item out)
+  set(${out} "" PARENT_SCOPE)
+  # target_link_libraries() from another directory marks the items it adds (::@(<directory id>) and a bare ::@).
+  string(REGEX REPLACE "::@(\\([^)]*\\))?$" "" item "${item}")
+  while(item MATCHES "^\\$<(LINK_ONLY|COMPILE_ONLY|BUILD_INTERFACE):(.*)>$")
+    set(item "${CMAKE_MATCH_2}")
+  endwhile()
+  if(item MATCHES "\\$<" OR NOT TARGET "${item}")
+    return()
+  endif()
+  get_target_property(aliased "${item}" ALIASED_TARGET)
+  if(aliased)
+    set(item "${aliased}")
+  endif()
+  set(${out} "${item}" PARENT_SCOPE)
+endfunction()
+
+# Links <target> directly to every module library of the project it reaches only through other targets. CMake 4.5
+# compiles an imported module library's interfaces once per importer's compile options (a synthesized target) only for
+# the libraries an importer links directly: one reached through an INTERFACE library or another target's PUBLIC link is
+# handed over as its own build, whose BMIs import the std built with its options, while the importer's sources get the
+# std built with the importer's. The collator then finds std twice ("Disagreement of the location of the 'std' module"),
+# and clang may crash on a compile given both. A direct link (LINK_LIBRARIES, which leaves the target's usage
+# requirements alone) makes CMake synthesize the library for the importer.
+function(_deluge_link_reached_modules target)
+  get_target_property(direct ${target} LINK_LIBRARIES)
+  if(NOT direct)
+    return()
+  endif()
+  set(linked "")
+  foreach(item IN LISTS direct)
+    _deluge_link_item_target("${item}" name)
+    if(name)
+      list(APPEND linked "${name}")
+    endif()
+  endforeach()
+  set(pending "${linked}")
+  set(seen "${linked}")
+  set(reached "")
+  while(pending)
+    list(POP_FRONT pending dependency)
+    get_target_property(imported ${dependency} IMPORTED)
+    get_target_property(sets ${dependency} CXX_MODULE_SETS)
+    if(sets AND NOT imported AND NOT dependency IN_LIST linked)
+      list(APPEND reached "${dependency}")
+    endif()
+    get_target_property(interface ${dependency} INTERFACE_LINK_LIBRARIES)
+    if(NOT interface)
+      continue()
+    endif()
+    foreach(item IN LISTS interface)
+      _deluge_link_item_target("${item}" name)
+      if(name AND NOT name IN_LIST seen)
+        list(APPEND seen "${name}")
+        list(APPEND pending "${name}")
+      endif()
+    endforeach()
+  endwhile()
+  if(reached)
+    set_property(TARGET ${target} APPEND PROPERTY LINK_LIBRARIES ${reached})
+  endif()
+endfunction()
+
 # Writes the std module sources, the manifest and the prelude, then, for every C++ target of the tree: its unity
-# batches, its module units marked, and a target with precompiled headers given the prelude per source. Deferred to the
+# batches, its module units marked, a direct link to each module library it reaches through others, and a target with
+# precompiled headers given the prelude per source. Deferred to the
 # end of the tree's top-level directory.
 function(deluge_std_module_setup)
   _deluge_std_module_sources("${CMAKE_BINARY_DIR}/std_module")
@@ -306,6 +373,7 @@ function(deluge_std_module_setup)
         _deluge_unity_cxx(${target})
       endif()
       _deluge_mark_module_units(${target})
+      _deluge_link_reached_modules(${target})
       if(pch OR pch_from)
         _deluge_prelude_per_source(${target})
       endif()
