@@ -41,6 +41,7 @@ import golden_records
 import golden_update
 import harness_registry as hr
 import llvm_root
+import reach
 import registry_diff as rd
 import run_scratch
 import scenario_gate
@@ -171,6 +172,12 @@ def argparser() -> argparse.ArgumentParser:
         help="Run up to N tests at once (default: one per CPU). Each "
         "run's card is its own memory disk, so runs share nothing; tests marked `alone` run one at a time after the "
         "rest",
+    )
+    parser.add_argument(
+        "--record-reach",
+        action="store_true",
+        help="Record the C and C++ directories each golden_vt_render gate (the ones named, else every one up to the "
+        "nightly tier) executes, into tests/reach.toml (tests/README.md, Selecting by change)",
     )
     parser.add_argument(
         "--capture",
@@ -1180,6 +1187,94 @@ def cmd_capture(
     return 0 if passed == len(selection) else 1
 
 
+def cmd_record_reach(
+    root: Path, entries: list[hr.Harness], names: list[str], jobs: int
+) -> int:
+    """--record-reach: run each gate once on the coverage build and record what it reaches (reach.py)."""
+    recordable = {h.name: h for h in reach.recordable(entries)}
+    if unknown := [n for n in names if n not in recordable]:
+        print(
+            f"test: --record-reach records golden_vt_render gates up to the nightly tier: {', '.join(unknown)}",
+            file=sys.stderr,
+        )
+        return 2
+    gates = [recordable[n] for n in names] if names else list(recordable.values())
+    # Each gate as it runs, on the coverage build instead of the render build it names.
+    swap = {"golden-vt-render": "golden-vt-render-cov"}
+    covered = [
+        dataclasses.replace(h, builds=[swap.get(b, b) for b in h.builds]) for h in gates
+    ]
+    builds = Builds(root, covered)
+    if blocker := builds.blocker(covered[0]):
+        print(f"test: --record-reach: {blocker}", file=sys.stderr)
+        return 1
+    out = root / tb.COVERAGE_TREE.parent / "reach"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+
+    def run(h: hr.Harness) -> bool:
+        profiles = out / h.name
+        profiles.mkdir()
+        env = {"LLVM_PROFILE_FILE": str(profiles / "cov-%c%8m.profraw")}
+        with (out / f"{h.name}.log").open("w") as log:
+            return _run_one(root, h, [], False, None, log, builds.known, env)
+
+    parallel, alone = schedule(covered)
+    passed: dict[str, bool] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        for h, ok in zip(parallel, pool.map(run, parallel), strict=True):
+            passed[h.name] = ok
+            print(f"reach: {h.name} {'ran' if ok else 'FAILED'}", flush=True)
+    for h in alone:
+        passed[h.name] = run(h)
+        print(f"reach: {h.name} {'ran' if passed[h.name] else 'FAILED'}", flush=True)
+
+    tree = root / tb.COVERAGE_TREE
+    deps = subprocess.run(
+        ["ninja", "-C", str(tree), "-t", "deps"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    objects = reach.read_objects(tree, deps, root)
+    binary = builds.known["golden-vt-render-cov"].outputs(root)[0]
+    profdata, llvm_cov = (
+        llvm_root.host_tool("llvm-profdata"),
+        llvm_root.host_tool("llvm-cov"),
+    )
+
+    def stdout(argv: list[str]) -> str:
+        return subprocess.run(argv, capture_output=True, text=True, check=True).stdout
+
+    old = reach.load(root)
+    recorded = dict(old.gates) if old is not None and names else {}
+    for h in covered:
+        if not passed[h.name]:
+            recorded.pop(h.name, None)
+            continue
+        recorded[h.name] = reach.measure(
+            binary, out / h.name, objects, root, profdata, llvm_cov, stdout
+        )
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    (root / reach.RECORD).write_text(reach.dumps(reach.Reach(head, recorded)))
+    failed = [n for n, ok in passed.items() if not ok]
+    print(
+        f"reach: {len(covered) - len(failed)} gates recorded in {reach.RECORD}"
+        + (
+            f"; {len(failed)} failed and have no record: {', '.join(failed)}"
+            if failed
+            else ""
+        )
+    )
+    return 1 if failed else 0
+
+
 def cmd_list(
     root: Path,
     selection: list[hr.Harness],
@@ -1317,6 +1412,8 @@ def _main(argv: list[str]) -> int:
         return cmd_clean(root)
     if args.doctor:
         return cmd_doctor(root, entries)
+    if args.record_reach:
+        return cmd_record_reach(root, entries, args.names, args.jobs)
     if args.capture:
         return cmd_capture(
             root,

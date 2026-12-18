@@ -1,0 +1,195 @@
+"""Unit tests for reach.py: what a gate's coverage reaches, and tests/reach.toml."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+import reach
+
+ROOT = Path("/r")
+
+EXPORT = {
+    "data": [
+        {
+            "files": [
+                {
+                    "filename": "/r/src/ui/menus/a.cpp",
+                    "summary": {"lines": {"covered": 3}},
+                },
+                {
+                    "filename": "/r/src/ui/menus/b.cpp",
+                    "summary": {"lines": {"covered": 0}},
+                },
+                {
+                    "filename": "/r/build/host-app/gen.cpp",
+                    "summary": {"lines": {"covered": 9}},
+                },
+                {
+                    "filename": "/usr/include/c++/v1/vector",
+                    "summary": {"lines": {"covered": 2}},
+                },
+                {"filename": "/r/src/dsp/x.h", "summary": {"lines": {"covered": 1}}},
+            ]
+        }
+    ]
+}
+
+DEPS = """ui/CMakeFiles/ui.dir/menus/a.cpp.o: #deps 3, deps mtime 1 (VALID)
+    /r/src/ui/menus/a.cpp
+    /r/include/libdeluge/menu.h
+    /usr/include/c++/v1/vector
+
+ui/CMakeFiles/ui.dir/menus/b.cpp.o: #deps 2, deps mtime 1 (VALID)
+    /r/src/ui/menus/b.cpp
+    /r/src/model/song.h
+
+music/CMakeFiles/music.dir/core.cppm.o: #deps 2, deps mtime 1 (VALID)
+    /r/src/music/core.cppm
+    /r/src/music/tables.h
+
+music/CMakeFiles/music.dir/core/pitch.cppm.o: #deps 1, deps mtime 1 (VALID)
+    /r/src/music/core/pitch.cppm
+
+music/CMakeFiles/music@synth_0.dir/e25.bmi: #deps 1, deps mtime 1 (VALID)
+    /r/src/music/core/pitch.cppm
+"""
+
+DDIS = [
+    {
+        "rules": [
+            {
+                "primary-output": "ui/CMakeFiles/ui.dir/menus/a.cpp.o",
+                "requires": [
+                    {"logical-name": "std"},
+                    {"logical-name": "deluge.music.core"},
+                ],
+            }
+        ]
+    },
+    {
+        "rules": [
+            {
+                "primary-output": "music/CMakeFiles/music.dir/core.cppm.o",
+                "provides": [
+                    {
+                        "logical-name": "deluge.music.core",
+                        "source-path": "/r/src/music/core.cppm",
+                    }
+                ],
+                "requires": [{"logical-name": "deluge.music.core:pitch"}],
+            }
+        ]
+    },
+    {
+        "rules": [
+            {
+                "primary-output": "music/CMakeFiles/music.dir/core/pitch.cppm.o",
+                "provides": [
+                    {
+                        "logical-name": "deluge.music.core:pitch",
+                        "source-path": "/r/src/music/core/pitch.cppm",
+                    }
+                ],
+            }
+        ]
+    },
+]
+
+
+class ExecutedTest(unittest.TestCase):
+    def test_the_repository_files_with_a_covered_line(self):
+        self.assertEqual(
+            reach.executed_files(EXPORT, ROOT), {"src/ui/menus/a.cpp", "src/dsp/x.h"}
+        )
+
+
+class ObjectsTest(unittest.TestCase):
+    def setUp(self):
+        self.objects = reach.Objects.parse(DEPS, DDIS, ROOT)
+
+    def test_an_object_s_source_is_its_first_dependency(self):
+        self.assertEqual(
+            self.objects.sources["ui/CMakeFiles/ui.dir/menus/a.cpp.o"],
+            "src/ui/menus/a.cpp",
+        )
+        self.assertNotIn(
+            "music/CMakeFiles/music@synth_0.dir/e25.bmi", self.objects.sources
+        )
+
+    def test_a_unit_reaches_its_headers_and_the_modules_it_imports_transitively(self):
+        self.assertEqual(
+            self.objects.unit_reach("ui/CMakeFiles/ui.dir/menus/a.cpp.o"),
+            {
+                "src/ui/menus/a.cpp",
+                "include/libdeluge/menu.h",
+                "src/music/core.cppm",
+                "src/music/tables.h",
+                "src/music/core/pitch.cppm",
+            },
+        )
+
+    def test_a_gate_reaches_its_executed_units_and_files_only(self):
+        executed = {"src/ui/menus/a.cpp", "src/dsp/x.h"}
+        got = self.objects.gate_reach(executed)
+        self.assertIn("src/dsp/x.h", got)
+        self.assertIn("src/music/core/pitch.cppm", got)
+        self.assertNotIn("src/model/song.h", got)
+
+
+class DirsTest(unittest.TestCase):
+    def test_paths_become_their_directories(self):
+        self.assertEqual(
+            reach.as_dirs({"src/ui/a.cpp", "src/ui/b.h", "top.h"}), ["*", "src/ui/*"]
+        )
+
+    def test_only_c_and_cpp_files_count(self):
+        self.assertTrue(reach.is_cpp("src/a/b.cppm"))
+        self.assertTrue(reach.is_cpp("src/a/b.inc"))
+        self.assertFalse(reach.is_cpp("src/a/lib.rs"))
+
+
+class Stand:
+    def __init__(self, name, builds=("golden-vt-render",), tier="pr", variant_of=""):
+        self.name, self.builds, self.tier, self.variant_of = (
+            name,
+            list(builds),
+            tier,
+            variant_of,
+        )
+
+
+class RecordableTest(unittest.TestCase):
+    def test_the_render_scenario_gates_up_to_nightly_and_not_their_copies(self):
+        entries = [
+            Stand("a"),
+            Stand("b", tier="nightly"),
+            Stand("c", tier="manual"),
+            Stand("d", builds=("host-app",)),
+            Stand("app-asan-a", builds=("golden-vt-render-asan",), variant_of="a"),
+        ]
+        self.assertEqual([h.name for h in reach.recordable(entries)], ["a", "b"])
+
+
+class RecordTest(unittest.TestCase):
+    def test_the_record_round_trips(self):
+        r = reach.Reach("abc", {"z": ["src/a/*"], "m": ["src/b/*", "src/c/*"]})
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "tests").mkdir()
+            (Path(d) / "tests" / "reach.toml").write_text(reach.dumps(r))
+            self.assertEqual(reach.load(Path(d)), r)
+
+    def test_no_record_is_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(reach.load(Path(d)))
+
+    def test_the_text_is_sorted_and_says_it_is_generated(self):
+        text = reach.dumps(reach.Reach("abc", {"z": ["src/a/*"], "m": ["src/b/*"]}))
+        self.assertLess(text.index("[reach.m]"), text.index("[reach.z]"))
+        self.assertIn("--record-reach", text.splitlines()[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
