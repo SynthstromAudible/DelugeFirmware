@@ -17,8 +17,8 @@
 
 // The model's host hooks for the device and the host app: model memory comes from the fast heap, as the app's
 // fast_allocator containers' does; running out throws the app's out-of-memory exception, so the app's handlers catch
-// it; and a structural edit excludes the render exactly as AudioExcludedSection does, reporting to the
-// structural-edit probe.
+// it; and a structural edit of a container the render walks in the model (deluge::bridge::holdsRender()) excludes
+// the render exactly as AudioExcludedSection does. Every structural edit reports to the structural-edit probe.
 
 #include "definitions.h"
 #include "libdeluge/system.h"
@@ -62,14 +62,34 @@ extern "C" void deluge_model_retire(deluge::project::RetireLink* link) noexcept 
 
 namespace deluge::bridge {
 
-/// @brief Whether an edit of @p kind holds the render off. The render reads lanes and param stores only through what is
-/// published to it, so their edits run with it live; it still walks note vectors and rows, and the topology, in the
-/// model.
-constexpr bool holdsRender(project::ModelEdit kind) {
-	return kind == project::ModelEdit::Nodes || kind == project::ModelEdit::Topology;
+/// @brief The probe's container for an edit of @p kind.
+constexpr StructuralContainer containerOf(project::ModelEdit kind) {
+	using project::ModelEdit;
+	switch (kind) {
+	case ModelEdit::ParamStore:
+		return StructuralContainer::PARAM_STORE;
+	case ModelEdit::NodeKernel:
+		return StructuralContainer::NODE_KERNEL;
+	case ModelEdit::NodesAtIndex:
+	case ModelEdit::LaneNodes:
+		return StructuralContainer::LANE_NODES;
+	case ModelEdit::Nodes:
+	case ModelEdit::Topology:
+	case ModelEdit::Records:
+		break;
+	}
+	return StructuralContainer::ORDERED_POS_VECTOR;
 }
 
-static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology));
+/// @brief Whether an edit of @p kind holds the render off: as the probe's rule for its container says. The render reads
+/// lanes and param stores only through what is published to it, so their edits run with it live; it still walks note
+/// vectors and rows, records and the topology in the model.
+constexpr bool holdsRender(project::ModelEdit kind) {
+	return deluge::holdsRender(containerOf(kind));
+}
+
+static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology)
+              && holdsRender(project::ModelEdit::Records));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore));
 
@@ -95,7 +115,14 @@ HeldEdit g_heldEdit{};
 
 /// The span site an outermost held edit of @p kind (one deluge::bridge::holdsRender() holds) is timed under.
 const char* span_site(deluge::project::ModelEdit kind) {
-	return kind == deluge::project::ModelEdit::Topology ? "edit:topology" : "edit:nodes";
+	switch (kind) {
+	case deluge::project::ModelEdit::Topology:
+		return "edit:topology";
+	case deluge::project::ModelEdit::Records:
+		return "edit:records";
+	default:
+		return "edit:nodes";
+	}
 }
 #endif
 
@@ -137,31 +164,25 @@ extern "C" int32_t deluge_model_edit_depth() noexcept {
 
 extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	using deluge::project::ModelEdit;
-	switch (static_cast<ModelEdit>(kind)) {
-	case ModelEdit::ParamStore:
-		deluge::noteStructuralEdit(deluge::StructuralContainer::PARAM_STORE);
-		return;
-	case ModelEdit::NodeKernel:
-		deluge::noteStructuralEdit(deluge::StructuralContainer::NODE_KERNEL);
-		return;
+	const auto edit = static_cast<ModelEdit>(kind);
+	switch (edit) {
 	case ModelEdit::NodesAtIndex:
 		deluge::noteIndexedNodeEdit(g_editDepth);
-		deluge::noteStructuralEdit(deluge::StructuralContainer::LANE_NODES);
-		return;
-	case ModelEdit::LaneNodes:
-		deluge::noteStructuralEdit(deluge::StructuralContainer::LANE_NODES);
-		return;
+		break;
 	case ModelEdit::Topology:
 #ifdef DELUGE_HOST
 		if (deluge::memory::onRenderTier()) {
 			deluge::channel::note_render_instance_write(); // the render writes a take's instances to its copy only
 		}
 #endif
-		deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR);
 		deluge::bridge::mark_topology_dirty();
-		return;
+		break;
 	case ModelEdit::Nodes:
+	case ModelEdit::ParamStore:
+	case ModelEdit::NodeKernel:
+	case ModelEdit::LaneNodes:
+	case ModelEdit::Records:
 		break;
 	}
-	deluge::noteStructuralEdit(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));
 }

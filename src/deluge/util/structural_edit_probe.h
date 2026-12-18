@@ -57,6 +57,18 @@ uint32_t notedStructuralEdits(StructuralContainer kind);
 /// @return The number of noteStructuralEdit() calls for @p kind made on the render tier.
 uint32_t renderStructuralEdits(StructuralContainer kind);
 
+/// @brief [task] Structural edits of @p kind made off the render with the render held off, since boot.
+/// @param kind Which container kind to report.
+/// @return The number of noteStructuralEdit() calls for @p kind made inside an AudioExcludedSection.
+uint32_t heldStructuralEdits(StructuralContainer kind);
+
+/// @brief Whether an edit of @p kind must hold the render off. The render reads lanes and param stores only through
+/// what is published to it, so their edits are noted and never unguarded; it walks the rest in the model.
+constexpr bool holdsRender(StructuralContainer kind) {
+	return kind != StructuralContainer::LANE_NODES && kind != StructuralContainer::PARAM_STORE
+	       && kind != StructuralContainer::NODE_KERNEL;
+}
+
 /// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its LANE_NODES edit is
 /// reported beside it). Counts it if the interaction tier made it outside a compound edit: the index was worked out
 /// before the op, so only an edit around both keeps it good.

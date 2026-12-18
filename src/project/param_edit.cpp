@@ -26,9 +26,9 @@ import std.compat;
 
 namespace deluge::project {
 
-// Every kernel that edits nodes holds one EditGuard (ModelEdit::NodeKernel) across its whole body. The render walks
-// these nodes and, on the device, preempts at any instruction: between two node ops it would see a half-done edit,
-// and an index the kernel computed before it could be stale after a render-side record write.
+// Every kernel that edits nodes holds one EditGuard (ModelEdit::NodeKernel) across its whole body: its node ops and the
+// index arithmetic between them are one compound edit, which the probe checks no indexed op runs outside. The render
+// plays published copies, so a kernel runs with it live.
 
 int32_t setNodeAtPos(LaneFrame frame, DocAutoParam& p, int32_t pos, int32_t value, bool interpolate) {
 	const EditGuard guard{ModelEdit::NodeKernel};

@@ -80,8 +80,8 @@ project::DocParamManager* find_tree_slot(project::Song& project, const ParamOwne
 }
 
 void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager& manager) {
-	// Whatever allocates is done before the render is held off: the slot itself, an engine set's own store, the copies
-	// of the manager's lanes, the cable list's room. The section only moves them in and rebinds.
+	// Whatever allocates is done first: the slot itself, an engine set's own store, the copies of the manager's lanes,
+	// the cable list's room. The store edit only moves them in and rebinds.
 	project::DocParamManager& slot = tree_slot(project, key);
 	struct SetCopy {
 		ParamSet* set;

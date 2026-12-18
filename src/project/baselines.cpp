@@ -289,7 +289,7 @@ void rebase_set(DocParamManager& set, DocBaselines& baselines) {
 template <param_holder Holder>
 void take_baselines_in(Holder& song, const model_map<OwnerId, NamedBaselines>& named, CableDepthOf depth_of,
                        ParamNamed names) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	for (const auto& [owner, sets] : owners_of(song)) {
 		const auto has_param = [&](plugin::ParamId id) {
 			if constexpr (std::same_as<Holder, Song>) {
@@ -418,7 +418,7 @@ void pin_lacking_routes_in(Holder& song, CableDepthOf depth_of, CableWordOf word
 
 template <param_holder Holder>
 void take_song_baselines_in(Holder& song) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	const RecordWriter<DocBaselines> writer = song.baselines.by_owner.write(OwnerId::song());
 	DocBaselines& table = *writer;
 	// Back over baseline 0 first, so a second take (a new song's after its defaults) starts from the values
@@ -511,12 +511,12 @@ bool reset_offsets(DocParamManager& set, const Baselines& baselines, const std::
 }
 
 void set_baseline(Song& song, const OwnerId& owner, plugin::ParamId id, int32_t value) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	song.baselines.by_owner.write(owner)->params[id] = value;
 }
 
 void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth, RouteBaseline route) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
 	auto& routes = table->routes;
 	// A cleared route keeps a polarity other than the default, which a linked edit recreating it gives it
@@ -528,7 +528,7 @@ void set_route_baseline(Song& song, const OwnerId& owner, plugin::ParamId depth,
 }
 
 void set_cc_baseline(Song& song, const OwnerId& owner, uint8_t cc, int32_t value) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	const RecordWriter<DocBaselines> table = song.baselines.by_owner.write(owner);
 	auto& ccs = table->ccs;
 	if (value == 0) {
@@ -655,7 +655,7 @@ void restore_route_cables(Song& song, std::span<const ClearedCable> cleared) {
 }
 
 void replace_baselines(Song& song, const OwnerId& owner, DocBaselines table) {
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	*song.baselines.by_owner.write(owner) = std::move(table);
 }
 

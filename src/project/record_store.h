@@ -128,7 +128,7 @@ public:
 	RecordStore(const RecordStore& other) : records_{other.records_} {}
 	RecordStore& operator=(const RecordStore& other) {
 		if (this != &other) {
-			const EditGuard guard{ModelEdit::ParamStore};
+			const EditGuard guard{ModelEdit::Records};
 			records_ = other.records_;
 		}
 		return *this;
@@ -136,7 +136,7 @@ public:
 	RecordStore(RecordStore&& other) noexcept : records_{std::move(other.records_)} {}
 	RecordStore& operator=(RecordStore&& other) noexcept {
 		if (this != &other) {
-			const EditGuard guard{ModelEdit::ParamStore};
+			const EditGuard guard{ModelEdit::Records};
 			records_ = std::move(other.records_);
 		}
 		return *this;
@@ -169,7 +169,7 @@ public:
 		auto it = records_.find(key);
 		const bool made = it == records_.end();
 		if (made) {
-			const EditGuard guard{ModelEdit::ParamStore};
+			const EditGuard guard{ModelEdit::Records};
 			it = records_.try_emplace(key).first;
 		}
 		try {
@@ -178,7 +178,7 @@ public:
 			return RecordWriter<T>{payload, written_ != nullptr ? &RecordStore::done : nullptr, &it->first, this};
 		} catch (...) {
 			if (made) {
-				const EditGuard guard{ModelEdit::ParamStore};
+				const EditGuard guard{ModelEdit::Records};
 				records_.erase(it);
 			}
 			throw;
@@ -194,7 +194,7 @@ public:
 		auto it = records_.find(key);
 		note(key, it == records_.end() ? Shared<T>{} : it->second.version());
 		if (it == records_.end()) {
-			const EditGuard guard{ModelEdit::ParamStore};
+			const EditGuard guard{ModelEdit::Records};
 			it = records_.try_emplace(key).first;
 		}
 		it->second.restore(std::move(version));
@@ -210,7 +210,7 @@ public:
 		const Key erased = it->first;
 		note(erased, it->second.version());
 		{
-			const EditGuard guard{ModelEdit::ParamStore};
+			const EditGuard guard{ModelEdit::Records};
 			records_.erase(it);
 		}
 		note_record_write();

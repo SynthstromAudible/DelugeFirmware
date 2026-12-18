@@ -1177,7 +1177,7 @@ void checkRepeatPlayed(ParamManager& mine, ParamManager& theirs, int32_t oldLeng
 			const int32_t paramId = entry.key;
 			const std::optional<deluge::project::LaneView> played = playedLane(*collection, paramId);
 			if (!played) {
-				continue; // not published yet: the render reads the model, which RS-SNAPSHOT counts
+				continue; // not published yet: the render plays nothing there, which RS-SNAPSHOT counts
 			}
 			const deluge::project::LaneView source = entry.lane->view(deluge::project::LaneFrame{});
 			int32_t checked = 0;

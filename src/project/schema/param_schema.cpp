@@ -774,7 +774,7 @@ sch::PluginRead read_baselines_node(const Value& node, const CleanContext& clean
 		return failed(cursor, context);
 	}
 	report(cursor, context);
-	const EditGuard guard{ModelEdit::ParamStore};
+	const EditGuard guard{ModelEdit::Records};
 	*baselines.by_owner.write(owner) = std::move(table);
 	return sch::PluginRead::Decoded;
 }

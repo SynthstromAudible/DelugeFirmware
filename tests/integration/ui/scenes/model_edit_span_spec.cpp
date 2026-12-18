@@ -69,7 +69,7 @@ describe model_edit_span("the app's model edit hooks", ${
 		}
 	});
 
-	it("holds the render off through a note or topology edit, timed under its site", _ {
+	it("holds the render off through a note, topology or record edit, timed under its site", _ {
 		const uint32_t nodes = span_count("edit:nodes");
 		const uint32_t topology = span_count("edit:topology");
 		const int32_t depth = deluge_audio_excluded_depth();
@@ -81,8 +81,14 @@ describe model_edit_span("the app's model edit hooks", ${
 			const EditGuard guard{ModelEdit::Topology};
 			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
 		}
+		const uint32_t records = span_count("edit:records");
+		{
+			const EditGuard guard{ModelEdit::Records};
+			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
+		}
 		expect(span_count("edit:nodes")).to_equal(nodes + 1);
 		expect(span_count("edit:topology")).to_equal(topology + 1);
+		expect(span_count("edit:records")).to_equal(records + 1);
 	});
 
 	it("names a nest by its outermost guard", _ {

@@ -41,14 +41,17 @@ namespace deluge::project {
 
 /// @brief What a structural edit was made to, for the host's probe.
 enum class ModelEdit : uint8_t {
-	Nodes,        ///< one op on an OrderedPosVector the render walks (notes, note rows), or a record store or part
-	ParamStore,   ///< a store the render resolves lanes through: the clip and backed-param maps, a manager's lanes
+	Nodes,        ///< one op on an OrderedPosVector the render walks (notes, note rows), or a record's version swap
+	ParamStore,   ///< a param manager's store, which the render reads only as published: the clip and backed-param
+	              ///< maps, a manager's sets, cables and lanes
 	NodeKernel,   ///< a compound automation-node edit (a param_edit.h kernel): its node ops and the index arithmetic
 	              ///< between them
 	NodesAtIndex, ///< an insert or erase at an index on an automation node vector: the index was worked out before
 	              ///< the op, so the op belongs inside a compound edit (NodeKernel) that spans both
 	Topology,     ///< one op on a vector of the song's topology (an output's clip instances)
 	LaneNodes,    ///< one op on an automation lane's node vector
+	Records,      ///< a record store's map (the owners' records, the baselines tables), a baselines table written in
+	              ///< place, or the topology's track list
 };
 
 /// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host

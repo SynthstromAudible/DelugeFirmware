@@ -1,7 +1,6 @@
 /// @file
 /// @brief A recorded write finds its lane's working copy by the handle it was made with, never a later copy's.
 
-#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
@@ -22,6 +21,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
+#include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -145,9 +145,10 @@ describe record_handle("a working copy's handle", ${
 					wc::noteWorkingCopyWritten(*made.copy);
 				}
 				const std::vector<deluge::project::ParamNode> recorded = deluge::test::resolved_nodes(*made.copy);
-				const int32_t depth = deluge_audio_excluded_depth();
+				const uint32_t held = deluge::heldStructuralEdits(deluge::StructuralContainer::LANE_NODES);
 				wc::commitWorkingCopies();
-				expect(deluge_audio_excluded_depth()).to_equal(depth);
+				// The merge lands the copy with the render held off, so it reads no copy the render is writing
+				expect(deluge::heldStructuralEdits(deluge::StructuralContainer::LANE_NODES)).to_be_greater_than(held);
 				const deluge::project::DocAutoParam* model = bridge::doc_of(*lane);
 				expect(model).not_().to_be_null();
 				if (model != nullptr) {

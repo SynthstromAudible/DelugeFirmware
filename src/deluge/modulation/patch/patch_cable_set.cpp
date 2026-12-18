@@ -35,6 +35,7 @@
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_store_handle.h"
 #include "model/project_bridge/patch_cable_words.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/automation/working_copies.h"
 #include "modulation/params/cable_structure.h"
 #include "modulation/params/lane_publication.h"
@@ -385,6 +386,9 @@ void PatchCableSet::permuteCables(std::span<const uint8_t> order) {
 }
 
 deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::synth::CableTarget target) {
+	if (deluge::memory::onRenderTier()) {
+		return *deluge::modulation::renderFaultLane(); // before the set makes a lane of its own
+	}
 	deluge::modulation::markLanesChanged(*this);
 	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(from, target);
 	std::vector<deluge::project::DocCableDepth>& table = depths();
@@ -399,14 +403,12 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 		if (derived != derivedDepths_.end()) {
 			return derived->amount;
 		}
-		AudioExcludedSection section; // the render scans these lanes too
+		const EditGuard guard{ModelEdit::ParamStore};
 		// Room for a lane per route the set derives, in one allocation, not a full set's worth per set
 		derivedDepths_.reserve(std::max(derived_.size(), derivedDepths_.size() + 1));
 		derivedDepths_.push_back({.depth = id, .amount = {}});
 		return derivedDepths_.back().amount;
 	}
-	// The render scans these lanes to resolve a cable's depth: a growth may move them.
-	AudioExcludedSection section;
 	const EditGuard guard{ModelEdit::ParamStore};
 	// A cable the list now holds takes its derived lane with it
 	table.push_back(
@@ -421,7 +423,7 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 void PatchCableSet::eraseLane(PatchSource from, deluge::synth::CableTarget target) {
 	deluge::modulation::markLanesChanged(*this);
 	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(from, target);
-	// The lane's nodes are moved out inside the section and freed after it.
+	// The lane's nodes are moved out inside the store edit and freed after it.
 	deluge::project::DocAutoParam dropped;
 	const EditGuard guard{ModelEdit::ParamStore};
 	std::vector<deluge::project::DocCableDepth>& table = depths();
@@ -432,7 +434,6 @@ void PatchCableSet::eraseLane(PatchSource from, deluge::synth::CableTarget targe
 	}
 	if (auto derived = std::ranges::find(derivedDepths_, id, &deluge::project::DocCableDepth::depth);
 	    derived != derivedDepths_.end()) {
-		AudioExcludedSection section;
 		derivedDepths_.erase(derived);
 	}
 }

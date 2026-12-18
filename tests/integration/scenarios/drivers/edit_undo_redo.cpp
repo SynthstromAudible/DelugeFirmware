@@ -620,7 +620,9 @@ void laneAgreementTarget(Song* song) {
 			ModelStackWithAutoParam* lane = owner->getPatchedAutoParamFromId(0);
 			if (lane != nullptr && lane->autoParam != nullptr) {
 				deluge::memory::RenderBlock block;
+				const uint32_t faults = deluge::modulation::renderModelReads;
 				deluge::project::DocAutoParam* missed = lane->doc();
+				check(deluge::modulation::renderModelReads == faults + 1, "the render's miss is a counted fault");
 				check(missed != nullptr && isUnheldLane(*missed), "the render's miss reads the unheld lane");
 				check(set->findDocParamForKey(0) == nullptr, "the render's miss creates no store");
 #if ALPHA_OR_BETA_VERSION
@@ -631,6 +633,7 @@ void laneAgreementTarget(Song* song) {
 				check(base_value(0, *missed) == 0, "a write to the unheld lane is undone");
 				deluge::modulation::unheldLaneWrites = before;
 #endif
+				deluge::modulation::renderModelReads = faults; // this leg's own faults
 			}
 			else {
 				check(false, "the fresh set's lane is reachable");
@@ -1200,6 +1203,7 @@ void songAutomationOnRenderTarget(Song* song) {
 	namespace players = deluge::players;
 	std::fprintf(io.out, "# target song-automation-on-render\n");
 	const uint32_t lookups = players::addressIndexRenderLookups;
+	const uint32_t modelReads = deluge::modulation::renderModelReads;
 	const bool was = song->runtimeView.paramsInAutomationMode;
 	{
 		AudioExcludedSection section;
@@ -1209,6 +1213,8 @@ void songAutomationOnRenderTarget(Song* song) {
 	}
 	check(players::addressIndexRenderLookups == lookups,
 	      "song-automation-on-render: the song's automation mode reaches no index from the render");
+	check(deluge::modulation::renderModelReads == modelReads,
+	      "song-automation-on-render: the song's automation mode reads no lane in the model from the render");
 	const deluge::project::ParamAddress volume = deluge::project::ParamAddress::of(
 	    deluge::project::OwnerId::song(),
 	    {deluge::project::ParamSpace::ENGINE,
@@ -11836,12 +11842,13 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 	expressionSetJoinsPlayerTarget(song);
 
 #if ALPHA_OR_BETA_VERSION
-	// Only the interaction tier changes a lane store, and each change excludes the render.
+	// Only the interaction tier changes a lane store.
 	check(deluge::renderStructuralEdits(deluge::StructuralContainer::PARAM_STORE) == 0,
 	      "the render changed no lane store");
 	// The interaction tier's lanes are the render's, after every target's mutations too.
 	laneAgreementTarget(song);
 	check(deluge::modulation::laneSplits == 0, "every lane the interaction tier resolved is the render's");
+	check(deluge::modulation::renderModelReads == 0, "the render reached no lane or param store in the model");
 	check(deluge::players::playerStaleBindings == 0, "every change to what a player plays was announced");
 	check(deluge::players::playerOwnerMismatches == 0, "every bound player's owner is its owner's now");
 	check(deluge::players::addressIndexSplits == 0, "every lane's address names the lane's own collection");

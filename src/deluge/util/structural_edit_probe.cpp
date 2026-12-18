@@ -11,14 +11,8 @@ namespace {
 std::array<std::atomic<uint32_t>, static_cast<size_t>(StructuralContainer::COUNT_)> unguarded_{};
 std::array<std::atomic<uint32_t>, static_cast<size_t>(StructuralContainer::COUNT_)> noted_{};
 std::array<std::atomic<uint32_t>, static_cast<size_t>(StructuralContainer::COUNT_)> render_{};
+std::array<std::atomic<uint32_t>, static_cast<size_t>(StructuralContainer::COUNT_)> held_{};
 std::atomic<uint32_t> loneIndexed_{0};
-/// @brief Whether an edit of @p kind must hold the render off: the render reads lanes and param stores only through
-/// what is published to it, so theirs are noted and never unguarded.
-constexpr bool holdsRender(StructuralContainer kind) {
-	return kind != StructuralContainer::LANE_NODES && kind != StructuralContainer::PARAM_STORE
-	       && kind != StructuralContainer::NODE_KERNEL;
-}
-
 } // namespace
 
 void noteStructuralEdit([[maybe_unused]] StructuralContainer kind) {
@@ -29,7 +23,10 @@ void noteStructuralEdit([[maybe_unused]] StructuralContainer kind) {
 	if (deluge::memory::onRenderTier()) {
 		render_[static_cast<size_t>(kind)].fetch_add(1, std::memory_order_relaxed);
 	}
-	else if (holdsRender(kind) && deluge_audio_excluded_depth() == 0) {
+	else if (deluge_audio_excluded_depth() > 0) {
+		held_[static_cast<size_t>(kind)].fetch_add(1, std::memory_order_relaxed);
+	}
+	else if (holdsRender(kind)) {
 		unguarded_[static_cast<size_t>(kind)].fetch_add(1, std::memory_order_relaxed);
 	}
 #endif
@@ -58,6 +55,10 @@ uint32_t notedStructuralEdits(StructuralContainer kind) {
 
 uint32_t renderStructuralEdits(StructuralContainer kind) {
 	return render_[static_cast<size_t>(kind)].load(std::memory_order_relaxed);
+}
+
+uint32_t heldStructuralEdits(StructuralContainer kind) {
+	return held_[static_cast<size_t>(kind)].load(std::memory_order_relaxed);
 }
 
 uint32_t unguardedStructuralEditsTotal() {

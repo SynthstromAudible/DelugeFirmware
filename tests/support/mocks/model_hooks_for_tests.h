@@ -18,6 +18,7 @@ struct HookCounts {
 	int unguarded_edits{0};
 	int lone_node_edits{0};           ///< node-vector ops made with no compound edit's guard around their own
 	int store_edits{0};               ///< ModelEdit::ParamStore edits
+	int record_edits{0};              ///< ModelEdit::Records edits
 	int kernels{0};                   ///< ModelEdit::NodeKernel edits
 	int retires{0};                   ///< payloads handed to deluge_model_retire (freed at once unless held)
 	bool hold_retires{false};         ///< deluge_model_retire holds payloads by their links until free_held()

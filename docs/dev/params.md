@@ -381,10 +381,12 @@ Only the interaction tier changes a collection's lane storage: a cable's or a CC
 created, bound to the tree's or copied out of it. Each change runs inside `EditGuard{ModelEdit::ParamStore}`, and a
 lane's node edits inside `LaneNodes`, `NodesAtIndex` or `NodeKernel`. None of these holds the render off
 (`deluge::bridge::holdsRender()`): the render reads lanes and stores only through what is published to it, so an edit
-in progress is never seen, and a store a change replaces is retired after the render's next two blocks. A recording's
-commit holds the render off for its hand-over (`commitWorkingCopies()`), since the render writes the working copies the
-commit reads. Note vectors and rows (`Nodes`) and the topology (`Topology`) still hold it off: the render walks them in
-the model.
+in progress is never seen, and a store a change replaces is freed at once. A read on the render that reaches one
+anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, getting the unheld lane
+(`deluge::modulation::renderFaultLane()`). A recording's commit holds the render off for its hand-over
+(`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`),
+the topology (`Topology`) and the records (`Records`: the owners' record stores, the baselines tables, the topology's
+track list) still hold it off: the render walks them in the model.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
