@@ -278,7 +278,8 @@ bool instrumentClipCompleteNewInstrument(InstrumentClip* clip, OutputType newOut
 
 bool instrumentClipCompleteChangeOutputType(OutputType newOutputType, InstrumentClip* clip, bool doBlink,
                                             const deluge::storage::AcquireResult* acquired) {
-	const bool success = deluge::gui::shell_host::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
+	const bool success =
+	    deluge::model::output_swaps::complete_change_output_type(newOutputType, *clip, doBlink, acquired);
 	if (success) {
 		g_minder.InstrumentClipMinder::setLedStates();
 		redraw_scene();

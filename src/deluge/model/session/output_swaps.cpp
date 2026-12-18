@@ -1,45 +1,65 @@
 #include "model/session/output_swaps.h"
+
+#include <cstring>
+#include <functional>
+#include <optional>
+#include <string>
+
+#include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host/knob_focus.h"
-#include "gui/ui/shell_host/output_blink.h"
-#include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
-#include "hid/display/display.h"
+#include "base/notify/outcome.h"
+#include "definitions.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_edits.h"
+#include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_edit.h"
+#include "model/instrument/drum_pool.h"
+#include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
 #include "model/model_stack.h"
+#include "model/output.h"
+#include "model/project_bridge/media_pool.h"
 #include "model/project_bridge/param_held.h"
+#include "model/project_bridge/song_live.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/drum_type.h"
 #include "project/lane_write_scope.h"
 #include "project/next_free_channel.h"
+#include "project/topology/ids.h"
+#include "project/track_kind.h"
+#include "serialization/value.h"
 #include "storage/load/preset_acquirer.h"
+#include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
-#include "util/functions.h"
-
-#include <cstring>
-#include <optional>
+#include "util/outcome.h"
 
 using deluge::storage::load::presetAcquirer;
 
-namespace deluge::gui::shell_host {
+namespace deluge::model::output_swaps {
 namespace {
+
+using base::notify::FollowUp;
+using base::notify::kNoId;
+using base::notify::OutcomeKind;
+using base::notify::Refusal;
+using base::notify::RefusalOutcome;
+using base::notify::Where;
+
+/// @brief Tell the UI the swap was refused, and why.
+void refuse(Refusal why) {
+	outcome::raise(OutcomeKind::OutputRefused, RefusalOutcome{static_cast<uint8_t>(why)});
+}
 
 project::ChannelAvailability availability_of(Availability availability) {
 	switch (availability) {
@@ -56,7 +76,7 @@ project::ChannelAvailability availability_of(Availability availability) {
 /// The screen shows the clip's track afresh, and its type blinks when the gesture asked.
 void show_output(OutputType type, const ::Clip& clip, bool do_blink) {
 	if (do_blink) {
-		blink_output_type(type, &clip);
+		outcome::raise(OutcomeKind::OutputTypeBlink, base::notify::BlinkOutcome{static_cast<uint8_t>(type), clip.id()});
 	}
 	base::notify::raise(base::notify::Dirty::OutputChanged);
 }
@@ -108,7 +128,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 
 	const std::optional<project::Channel> next = next_channel_for(song, clip, offset, availability, replaceable);
 	if (!next) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
+		refuse(Refusal::NoUnusedChannels);
 		return nullptr;
 	}
 	const int32_t channel = next->channel;
@@ -142,7 +162,7 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 		if (instrument == nullptr) {
 			instrument = StorageManager::createNewNonAudioInstrument(type, channel, suffix);
 			if (instrument == nullptr) {
-				display->displayError(Error::INSUFFICIENT_RAM);
+				outcome::failed(Error::INSUFFICIENT_RAM, Where::OutputSwap);
 				return nullptr;
 			}
 			// A new MIDI track keeps the old one's knob assignments; either keeps its default velocity.
@@ -162,17 +182,10 @@ std::optional<project::Channel> next_channel_for(Song& song, ::InstrumentClip& c
 
 	// A named MIDI preset's name covers its channel, so the channel shows in a popup.
 	if (type == OutputType::MIDI_OUT && !instrument->name.empty()) {
-		char buffer[12];
-		if (channel < 16) {
-			slotToString(channel + 1, suffix, buffer, 1);
-		}
-		else if (channel == MIDI_CHANNEL_MPE_LOWER_ZONE || channel == MIDI_CHANNEL_MPE_UPPER_ZONE) {
-			strcpy(buffer, (channel == MIDI_CHANNEL_MPE_LOWER_ZONE) ? "Lower" : "Upper");
-		}
-		else {
-			strcpy(buffer, "Transpose");
-		}
-		display->popupTextTemporary(buffer);
+		outcome::raise(OutcomeKind::OutputChannelChanged,
+		               base::notify::ChannelOutcome{.output = instrument->id().value_or(kNoId),
+		                                            .channel = static_cast<int16_t>(channel),
+		                                            .suffix = suffix >= 0 ? static_cast<char>('A' + suffix) : '\0'});
 	}
 	return instrument;
 }
@@ -212,9 +225,9 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
                              const storage::AcquireResult& acquired) {
 	if (acquired.error != Error::NONE) {
 		if (acquired.error != Error::NO_ERROR_BUT_GET_OUT) {
-			display->displayError(acquired.error);
+			outcome::failed(acquired.error, Where::OutputSwap);
 		}
-		display->removeWorkingAnimation();
+		outcome::follow_up(FollowUp::ClearWorkingNow);
 		return nullptr;
 	}
 	Song& song = *stack->song;
@@ -247,32 +260,29 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 		static_cast<Kit*>(instrument)->select_drum(nullptr);
 	}
 
-	RootUI* const root = getRootUI();
-	if (instrumentClipIs(root) || automation_is(root)) {
-		base::notify::raise(base::notify::Dirty::RowColours);
-		uiNeedsRendering(root);
-	}
-	display->removeLoadingAnimation();
+	// A clip or automation screen shows the new instrument's row colours.
+	outcome::follow_up(FollowUp::RowColoursIfClipRoot);
+	outcome::follow_up(FollowUp::ClearLoadingNow);
 	return instrument;
 }
 
 } // namespace
 
-void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, bool do_blink) {
+void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, SwapContext context, bool do_blink) {
 	AudioEngine::logAction("navigateThroughPresets");
-	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+	if (!context.ui_idle) {
 		return;
 	}
 	Availability availability = Availability::ANY;
 	(void)currentSong->shouldOldOutputBeReplaced(&clip, &availability);
 	if (availability == Availability::INSTRUMENT_UNUSED) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_CLIP_HAS_INSTANCES_IN_ARRANGER));
+		refuse(Refusal::ClipInArranger);
 		return;
 	}
 
 	Output* output = currentSong->getNextAudioOutput(offset, clip.output, availability);
 	if (output != clip.output && clip.getCurrentlyRecordingLinearly()) {
-		display->displayPopup(l10n::get(l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		refuse(Refusal::ClipRecording);
 		return; // its track's input feeds it
 	}
 	if (output != clip.output) {
@@ -287,14 +297,14 @@ void navigate_audio_outputs(int32_t offset, ::AudioClip& clip, bool do_blink) {
 	}
 
 	show_output(output->type, clip, do_blink);
-	focus_knobs_on(&clip);
+	outcome::follow_up(FollowUp::KnobsOnClip, clip.id());
 }
 
-void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, bool do_blink) {
+void navigate_presets_for_clip(int32_t offset, ::InstrumentClip& clip, SwapContext context, bool do_blink) {
 	const project::DefaultWriteScope record_scope{project::LaneWrite::Load}; // a preset step: the records take what it
 	                                                                         // reads
 	AudioEngine::logAction("navigateThroughPresets");
-	if (currentUIMode != UI_MODE_NONE && currentUIMode != UI_MODE_CLIP_PRESSED_IN_SONG_VIEW) {
+	if (!context.ui_idle) {
 		return;
 	}
 	actionLogger.deleteAllLogs(); // the swap is not undoable
@@ -371,7 +381,7 @@ bool complete_change_output_type(OutputType type, ::InstrumentClip& clip, bool d
 	if (instrument == nullptr) {
 		return false;
 	}
-	focus_knobs_on(&clip);
+	outcome::follow_up(FollowUp::KnobsOnClip, clip.id());
 	show_output(instrument->type, clip, do_blink);
 	return true;
 }
@@ -385,22 +395,24 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		// The clip screen's minder reached directly: its LEDs only. They read only what is current.
 		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
 		if (success) {
-			instrumentClipMinder().InstrumentClipMinder::setLedStates();
+			outcome::follow_up(FollowUp::MinderLeds);
 		}
 		return success;
 	}
 	case PresetConsumer::KeyboardChangeType: {
 		// The keyboard's type buttons: the clip screen's tail and the keyboard's layout, which is the current clip's,
 		// so only while the gesture's clip is still current.
-		const bool success = instrumentClipCompleteChangeOutputType(type, &clip, do_blink, acquired);
-		if (success && getCurrentInstrumentClip() == &clip) {
-			keyboardLayoutRefresh();
+		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
+		if (success) {
+			outcome::follow_up(FollowUp::MinderLeds);
+			outcome::follow_up(FollowUp::ClipRootRedraw);
+			outcome::follow_up(FollowUp::KeyboardLayout, clip.id());
 		}
 		return success;
 	}
 	case PresetConsumer::SessionRowsChangeType: {
 		const bool success = complete_change_output_type(type, clip, do_blink, acquired);
-		sessionRequestRendering(&sessionView); // the row with the clip, wherever it is now
+		outcome::follow_up(FollowUp::SessionRows); // the row with the clip, wherever it is now
 		return success;
 	}
 	case PresetConsumer::ArrangerNewInstrument:
@@ -440,11 +452,12 @@ project::Channel channel_of(const ::Output& output) {
 }
 
 void instrument_changed(::ModelStackWithTimelineCounter* stack, ::Instrument* instrument) {
-	static_cast<::Clip*>(stack->getTimelineCounter())->outputChanged(stack, instrument);
-	focus_knobs_on(stack->getTimelineCounter());
+	auto* const clip = static_cast<::Clip*>(stack->getTimelineCounter());
+	clip->outputChanged(stack, instrument);
+	outcome::follow_up(FollowUp::KnobsOnClip, clip->id());
 	if (instrument != nullptr) {
-		keyboardInstrumentChanged(instrument);
+		outcome::follow_up(FollowUp::KeyboardInstrument, instrument->id().value_or(kNoId));
 	}
 }
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::model::output_swaps

@@ -203,12 +203,12 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType:
 		// The completion change_output_type's MIDI/CV arm runs too, so each caller's tail runs from one place.
-		(void)deluge::gui::shell_host::complete_change_output_type_for(request.consumer, request.outputType,
-		                                                               *request.clip, request.doBlink, &acquired);
+		(void)deluge::model::output_swaps::complete_change_output_type_for(request.consumer, request.outputType,
+		                                                                   *request.clip, request.doBlink, &acquired);
 		break;
 	case PresetConsumer::ViewNavigateClipPreset:
-		deluge::gui::shell_host::complete_navigate_presets_for_clip(request.offset, *request.clip, request.doBlink,
-		                                                            &acquired);
+		deluge::model::output_swaps::complete_navigate_presets_for_clip(request.offset, *request.clip, request.doBlink,
+		                                                                &acquired);
 		break;
 	case PresetConsumer::SessionChangeType:
 		deluge::gui::session_model::complete_change_output_type(request.outputType, request.oldInstrument, &acquired);

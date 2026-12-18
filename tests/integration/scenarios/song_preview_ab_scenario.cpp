@@ -55,6 +55,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/project_bridge/param_held.h"
@@ -314,7 +315,7 @@ public:
 
 	/// Drives the host's REAL preset-navigation gesture on the boot song's session InstrumentClip,
 	/// rather than calling the navigation walk (PresetNavigation) directly --
-	/// that helper isn't what shell_host::navigate_presets_for_clip() calls for MIDI/CV, so a probe
+	/// that helper isn't what deluge::model::output_swaps::navigate_presets_for_clip() calls for MIDI/CV, so a probe
 	/// built on it would prove nothing about the gesture's own synchronous/dispatch split.
 	static void navigateThroughPresetsForInstrumentClip(InstrumentClip* clip, int32_t offset) {
 		// Unlike changeOutputType(), this gesture gates on currentUIMode (UI_MODE_NONE or
@@ -324,13 +325,14 @@ public:
 		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
 		currentUIMode = UI_MODE_NONE;
-		deluge::gui::shell_host::navigate_presets_for_clip(offset, *clip, true);
+		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::gui::shell_host::swap_context(),
+		                                                       true);
 	}
 	/// Drives the host's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
 	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
 	static bool changeOutputType(InstrumentClip* clip, OutputType newOutputType) {
-		return deluge::gui::shell_host::change_output_type(newOutputType, *clip, true,
-		                                                   deluge::storage::PresetConsumer::ViewChangeTypeMinder);
+		return deluge::model::output_swaps::change_output_type(newOutputType, *clip, true,
+		                                                       deluge::storage::PresetConsumer::ViewChangeTypeMinder);
 	}
 
 	/// Drives InstrumentClipView's REAL shift/FM "create a brand-new instrument" gesture -- the walk
@@ -1521,8 +1523,8 @@ std::string g_acqReferenceName;  // the instrument the reference gesture settled
 int32_t g_acqCoalesceBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before Coalesce's 3 gestures
 int32_t g_acqNonAudioBefore = 0; // PresetAcquirer::acquisitionsRun() sampled before NonAudio's CV switch
 
-// The boot song's session InstrumentClip -- shell_host::change_output_type() and
-// shell_host::navigate_presets_for_clip() act on a Clip, not an Output row,
+// The boot song's session InstrumentClip -- deluge::model::output_swaps::change_output_type() and
+// deluge::model::output_swaps::navigate_presets_for_clip() act on a Clip, not an Output row,
 // so the arranger's rows above cannot drive them at all. setupBlankSong() (deluge.cpp)
 // calls Song::ensureAtLeastOneSessionClip() before this scenario ever runs, so a session Clip -- with
 // a real SYNTH Instrument, dirPath "SYNTHS" -- already exists by the time AcquireStep::ViewNavigate
@@ -1832,8 +1834,8 @@ void runAcquireTick() {
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
 		// navigate -- proves PresetConsumer::ViewChangeTypeMinder's switch arm (preset_acquirer.cpp)
-		// is actually WIRED to shell_host::complete_change_output_type_for(), asserted by the REAL outcome below
-		// (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
+		// is actually WIRED to deluge::model::output_swaps::complete_change_output_type_for(), asserted by the REAL
+		// outcome below (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
 		//
 		// Targets SYNTH, not KIT: SYNTH reuses the SYNTHS fixture the steps above already proved
@@ -1842,9 +1844,8 @@ void runAcquireTick() {
 		// from SoundInstrument's, and writeBlankSynthPresetFile()'s doc above already records ONE
 		// real crash this stage found from getting that shape subtly wrong for Synth) -- building and
 		// proving a second one correct adds risk without adding proof. SYNTH and KIT share the exact
-		// same code path here (shell_host::change_output_type() branches only on MIDI/CV vs everything else),
-		// so this is not a narrower proof, just a safer one. Recorded here rather than silently
-		// substituted.
+		// same code path here (deluge::model::output_swaps::change_output_type() branches only on MIDI/CV vs everything
+		// else), so this is not a narrower proof, just a safer one. Recorded here rather than silently substituted.
 		g_acqViewBefore = acqDispatches();
 		SongPreviewAcquireProbe::changeOutputType(g_viewClip, OutputType::SYNTH);
 		g_acquireStep = AcquireStep::ViewChangeTypeSynthCheck;

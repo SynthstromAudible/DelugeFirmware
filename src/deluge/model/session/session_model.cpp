@@ -550,12 +550,12 @@ void complete_change_output_type(OutputType type, Instrument* old, const storage
 }
 
 void complete_navigate(int32_t offset, Output* old, const storage::AcquireResult* acquired) {
-	const project::Channel before = shell_host::channel_of(*old);
+	const project::Channel before = deluge::model::output_swaps::channel_of(*old);
 	Output* const output = acquired != nullptr
 	                           ? currentSong->applyNavigateThroughPresets(static_cast<Instrument*>(old), *acquired)
 	                           : currentSong->navigateThroughPresetsForInstrument(old, offset);
 	// A MIDI or CV track that moved channel blinks its type, and the screen names its new channel.
-	if (acquired == nullptr && output == old && shell_host::channel_of(*old) != before) {
+	if (acquired == nullptr && output == old && deluge::model::output_swaps::channel_of(*old) != before) {
 		shell_host::blink_output_type(old->type, sessionClipForLayout());
 		redraw_landed();
 	}

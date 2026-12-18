@@ -420,7 +420,7 @@ Error PresetLoadSession::swapInstrument(const InstrumentLoadRequest& /*request*/
 
 	if (clip_ != nullptr) {
 		// The model stack's timeline counter is the clip.
-		deluge::gui::shell_host::instrument_changed(modelStack, newInstrument);
+		deluge::model::output_swaps::instrument_changed(modelStack, newInstrument);
 		deluge::outcome::follow_up(FollowUp::PadsIfClipRoot);
 	}
 	else {

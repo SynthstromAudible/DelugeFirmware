@@ -15,19 +15,25 @@
 #include "gui/ui/shell_host/output_blink.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
+#include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
+#include "model/output.h"
 #include "model/song/song.h"
 #include "project/instrument_slot.h"
 #include "storage/deserializer.h"
@@ -127,6 +133,44 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::UiForNewSong:
 		setUIForNewSong(currentSong);
+		return;
+	case FollowUp::MinderLeds:
+		instrumentClipMinder().InstrumentClipMinder::setLedStates();
+		return;
+	case FollowUp::ClipRootRedraw:
+		// The instrument clip screen's whole redraw.
+		base::notify::raise(base::notify::Dirty::GridMain);
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+		base::notify::raise(base::notify::Dirty::Oled);
+		ui::ShellRuntime::armTickSoon();
+		return;
+	case FollowUp::KeyboardLayout:
+		// The layout is the current clip's: only while the gesture's clip is still current.
+		if (getCurrentInstrumentClip() != nullptr && getCurrentInstrumentClip()->id() == follow.id) {
+			keyboardLayoutRefresh();
+		}
+		return;
+	case FollowUp::KeyboardInstrument:
+		if (currentSong != nullptr && follow.id != base::notify::kNoId) {
+			if (Output* const output = currentSong->outputForId(follow.id); output != nullptr) {
+				keyboardInstrumentChanged(static_cast<Instrument*>(output));
+			}
+		}
+		return;
+	case FollowUp::SessionRows:
+		sessionRequestRendering(&sessionView);
+		return;
+	case FollowUp::RowColoursIfClipRoot:
+		if (RootUI* const root = getRootUI(); instrumentClipIs(root) || automation_is(root)) {
+			base::notify::raise(base::notify::Dirty::RowColours);
+			uiNeedsRendering(root);
+		}
+		return;
+	case FollowUp::ClearWorkingNow:
+		display->removeWorkingAnimation();
+		return;
+	case FollowUp::ClearLoadingNow:
+		display->removeLoadingAnimation();
 		return;
 	case FollowUp::ArmTickSoon:
 		ui::ShellRuntime::armTickSoon();
@@ -265,6 +309,10 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	default:
 		return;
 	}
+}
+
+model::output_swaps::SwapContext swap_context() {
+	return {.ui_idle = currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW};
 }
 
 bool root_shows_audition_pads() {

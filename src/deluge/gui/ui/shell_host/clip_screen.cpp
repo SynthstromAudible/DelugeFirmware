@@ -6,6 +6,7 @@
 #include "gui/ui/shell_host/clip_screen.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/engine_host.h"
 
 #include "base/string_format.h"
 #include "definitions_cxx.hpp"
@@ -174,7 +175,9 @@ public:
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 
-	void navigate_presets(int8_t offset) override { navigate_presets_for_clip(offset, *getCurrentInstrumentClip()); }
+	void navigate_presets(int8_t offset) override {
+		deluge::model::output_swaps::navigate_presets_for_clip(offset, *getCurrentInstrumentClip(), swap_context());
+	}
 
 	[[nodiscard]] bool selecting_midi_cc() const override { return currentUIMode == UI_MODE_SELECTING_MIDI_CC; }
 

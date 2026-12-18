@@ -3,6 +3,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/guest_scenes.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -80,7 +81,8 @@ public:
 	void next_audio_output(int8_t direction) override {
 		::Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::AUDIO) {
-			navigate_audio_outputs(direction, *static_cast<AudioClip*>(clip));
+			deluge::model::output_swaps::navigate_audio_outputs(direction, *static_cast<AudioClip*>(clip),
+			                                                    swap_context());
 		}
 	}
 

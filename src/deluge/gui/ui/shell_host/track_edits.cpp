@@ -7,6 +7,7 @@
 #include "gui/ui/shell_host/track_edits.h"
 #include "gui/ui/shell_host/arrangement_rows.h"
 #include "gui/ui/shell_host/arrangement_scroll.h"
+#include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/track_audition.h"
 #include "project/lane_write_scope.h"
@@ -49,6 +50,8 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+
+using deluge::model::output_swaps::change_output_type;
 
 using deluge::storage::load::presetAcquirer;
 
@@ -201,7 +204,8 @@ public:
 			return;
 		}
 		if (!grid_layout()) {
-			navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip), true);
+			deluge::model::output_swaps::navigate_presets_for_clip(offset, *static_cast<InstrumentClip*>(clip),
+			                                                       swap_context(), true);
 			return;
 		}
 		Output* old = clip->output;
@@ -375,9 +379,9 @@ void step_track_preset(project::TrackId track, int8_t offset) {
 	end_track_audition(track);
 	// A MIDI or CV track re-channels its instrument and reads no card; a synth or kit acquires the next preset.
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		const project::Channel before = channel_of(*output);
+		const project::Channel before = deluge::model::output_swaps::channel_of(*output);
 		::Output* const now = currentSong->navigateThroughPresetsForInstrument(output, offset);
-		if (now == output && channel_of(*output) != before) {
+		if (now == output && deluge::model::output_swaps::channel_of(*output) != before) {
 			blink_output_type(output->type, nullptr);
 		}
 		track_replaced(now);
