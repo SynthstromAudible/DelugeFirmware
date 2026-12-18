@@ -1495,7 +1495,7 @@ bool g_navThirdBehindWalk = false;
 /// AQ-NAV-PILE pile-wrapped-twice: the walk, which of its three moves is out, the ticks it has taken, what each move
 /// landed on and the wraps it carried, and the other kit made kNavWrapInSong for it with what it was called, where,
 /// and the clips of it the act stopped, all put back afterwards.
-deluge::gui::PresetNavigation g_navWrapWalk;
+deluge::storage::browse::PresetNavigation g_navWrapWalk;
 deluge::gui::shell_host::HostLister g_navWrapLister;
 int32_t g_navWrapMove = 0;
 Wait g_navWrapWait{g_report, "the navigate walk finishing", kMaxLegTicks};
@@ -2733,7 +2733,7 @@ bool isBlankLeg(Leg leg) {
 /// presets of its own, lists each parent again on the way back up, reports exhaustion for a folder with nothing usable,
 /// and does all of it on the interaction tier, waiting instead of blocking.
 /// @{
-deluge::gui::PresetWalk g_presetWalk;
+deluge::storage::browse::PresetWalk g_presetWalk;
 /// The search's own lister, as `InstrumentLoad` has one for its walks.
 deluge::gui::shell_host::HostLister g_presetWalkLister;
 

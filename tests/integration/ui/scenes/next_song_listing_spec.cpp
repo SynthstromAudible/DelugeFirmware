@@ -17,10 +17,13 @@
 
 #include "support/spec_main.h"
 
+using deluge::storage::browse::nextSongIn;
+using deluge::storage::browse::NextSongListing;
+
 namespace {
 
-using deluge::gui::shell_host::nextSongIn;
-using deluge::gui::shell_host::NextSongListing;
+using deluge::storage::browse::nextSongIn;
+using deluge::storage::browse::NextSongListing;
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::test::FakeLister;
 

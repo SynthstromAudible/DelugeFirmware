@@ -484,13 +484,13 @@ void InstrumentLoad::beginWalkHere() {
 namespace {
 
 /// @return What @p result says the walk found, or the error it ended with.
-AcquireSnapshot snapshotOf(const std::expected<deluge::gui::shell_host::WalkHit, Error>& result) {
+AcquireSnapshot snapshotOf(const std::expected<deluge::storage::browse::WalkHit, Error>& result) {
 	AcquireSnapshot found{};
 	if (!result.has_value()) {
 		found.error = result.error();
 		return found;
 	}
-	const deluge::gui::shell_host::WalkHit& hit = *result;
+	const deluge::storage::browse::WalkHit& hit = *result;
 	found.existing = hit.instrument;
 	found.alreadyInSong = hit.inSong;
 	found.name =

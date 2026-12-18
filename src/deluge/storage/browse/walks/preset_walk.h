@@ -31,7 +31,7 @@ class FolderListing;
 class Lister;
 } // namespace deluge::ui::scenes::bind
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief Where a preset search has got to.
 enum class WalkPhase : uint8_t {
@@ -64,7 +64,7 @@ public:
 
 	[[nodiscard]] bool running() const { return phase_ == WalkPhase::Read; }
 	/// @brief What the search found. Meaningful once @ref running is false.
-	[[nodiscard]] std::expected<deluge::gui::shell_host::WalkHit, Error> result() const { return result_; }
+	[[nodiscard]] std::expected<WalkHit, Error> result() const { return result_; }
 
 	/// @name Lenses for the `preset-load` gate's PW-WALK legs.
 	/// @{
@@ -99,11 +99,10 @@ private:
 	Availability availability_{Availability::ANY};
 	std::array<Frame, kMaxDepth> frames_{};
 	int32_t depth_{};
-	std::expected<deluge::gui::shell_host::WalkHit, Error> result_{
-	    std::unexpected{Error::NO_FURTHER_FILES_THIS_DIRECTION}};
+	std::expected<WalkHit, Error> result_{std::unexpected{Error::NO_FURTHER_FILES_THIS_DIRECTION}};
 	int32_t maxDepthReached_{};
 	int32_t reReads_{};
 	int32_t depthGiveUps_{};
 };
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

@@ -17,11 +17,11 @@
 
 #include "storage/browse/walks/slot_name_scan.h"
 
-#include "storage/browse/default_name.h"
 #include "storage/browse/walks/walk_listing.h"
 #include "ui/scenes/bind/ports/lister.h"
+#include "ui/scenes/browser/naming.h"
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
@@ -30,7 +30,7 @@ void SlotNameScan::arm(deluge::ui::scenes::bind::Lister& lister, std::string_vie
 	lister_ = &lister;
 	outputType_ = outputType;
 	result_ = std::unexpected{Error::UNSPECIFIED};
-	lister_->request(deluge::gui::shell_host::walk_spec(dir, outputType, /*folders=*/false, /*songInstruments=*/true));
+	lister_->request(walk_spec(dir, outputType, /*folders=*/false, /*songInstruments=*/true));
 	phase_ = ScanPhase::Read;
 }
 
@@ -59,9 +59,9 @@ bool SlotNameScan::tick() {
 		const std::string_view name = listing.at(before - 1)->name;
 		last = std::string{name.substr(0, name.rfind('.'))};
 	}
-	result_ = deluge::gui::browser::nextSlotName(last, thingName);
+	result_ = deluge::ui::scenes::browser::next_slot_name(last, thingName);
 	phase_ = ScanPhase::Done;
 	return false;
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

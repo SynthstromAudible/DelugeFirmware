@@ -17,7 +17,7 @@
 
 #include "storage/browse/walks/preset_navigation.h"
 
-#include "gui/ui/shell_host/lister.h"
+#include "storage/browse/walks/listing_ids.h"
 #include "storage/load/navigation_step.h"
 
 #include "base/error.h"
@@ -37,13 +37,8 @@ using deluge::storage::load::Land;
 using deluge::storage::load::NavigationDecision;
 using deluge::storage::load::NavigationItem;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
-using deluge::gui::shell_host::drop_unavailable;
-using deluge::gui::shell_host::hit_of;
-using deluge::gui::shell_host::instrument_of;
-using deluge::gui::shell_host::walk_spec;
-using deluge::gui::shell_host::WalkHit;
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
 
@@ -131,4 +126,4 @@ void PresetNavigation::decide(FolderListing listing) {
 	finish(std::move(hit));
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

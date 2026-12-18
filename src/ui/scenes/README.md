@@ -610,7 +610,7 @@ only a folder change waits.
 * **The wait.** `FileBrowse::advance()`, first in a browser's `after_render`, polls the lister; `next_timer()` asks for
   a tick every `kListingPollMs` while one is out.
 * A song instrument's entry carries an instrument id (`ListingEntry::instrument`) the host resolves
-  (`shell_host::instrument_of`); a port that reads the browser's list is handed the `FolderListing` itself
+  (`storage::browse::instrument_of`); a port that reads the browser's list is handed the `FolderListing` itself
   (`bind::PresetLoad::show_listing`).
 
 ### The sample marker editor (`marker/`)

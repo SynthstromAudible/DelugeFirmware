@@ -207,7 +207,7 @@ private:
 	TimedLister* lister_ = nullptr;
 	/// The UI's side of the swap; the engine host installs it at boot, before any load can start.
 	SongSwapHost* swapHost_ = nullptr;
-	deluge::gui::shell_host::NextSongListing nextSong_{};
+	deluge::storage::browse::NextSongListing nextSong_{};
 	std::string nextSongDir_;   ///< the folder the listing is of
 	std::string nextSongFrom_;  ///< the song it was asked over, "<folder>/<file>": another at landing drops the load
 	Song* nextSongFromSong_{};  ///< and that song itself

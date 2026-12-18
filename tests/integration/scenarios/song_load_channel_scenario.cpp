@@ -281,7 +281,7 @@ int32_t g_nextSteps = 0;
 uint64_t g_nextStartUs = 0;
 std::string g_nextExpected;
 deluge::gui::shell_host::HostLister g_nextFixtureLister{deluge::gui::shell_host::HostLister::Role::Walk};
-deluge::gui::shell_host::NextSongListing g_nextFixtureListing;
+deluge::storage::browse::NextSongListing g_nextFixtureListing;
 int32_t g_tierBefore = 0;
 /// How long the stall leg holds the listing's open: past the directory open's stall bound.
 constexpr uint32_t kNextStallHoldMs = 30000;

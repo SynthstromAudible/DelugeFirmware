@@ -6,6 +6,7 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host/engine_host.h"
 #include "gui/ui/shell_host/lister.h"
+#include "storage/browse/walks/listing_ids.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -197,7 +198,7 @@ private:
 		    .hasFile = item.has_value(),
 		    .isFolder = item.has_value() && item->folder,
 		    .maybeExistsOnCard = !item.has_value() || item->maybe_on_card,
-		    .existingInstrument = item.has_value() ? instrument_of(item->instrument) : nullptr,
+		    .existingInstrument = item.has_value() ? storage::browse::instrument_of(item->instrument) : nullptr,
 		    .path = item.has_value() ? path_of(target) : std::string{},
 		    .name = target.name,
 		    .dirPath = target.dir,

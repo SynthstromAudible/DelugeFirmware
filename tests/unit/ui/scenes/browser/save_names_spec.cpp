@@ -1,5 +1,5 @@
 /// @file
-/// @brief The save browsers' name variations, against every example legacy's `default_name` holds itself to.
+/// @brief The save browsers' name variations, and the next free preset slot's name.
 
 #include "ui/scenes/browser/naming.h"
 
@@ -223,7 +223,7 @@ describe slot_name_group("next slot name", ${
 	});
 
 	it("non-digit after prefix is slot one", _ {
-		// nextSlotName's parse stops at the first non-digit, having read none: slot 0 + 1, no padding.
+		// The parse stops at the first non-digit, having read none: slot 0 + 1, no padding.
 		expect(next_slot_name("SYNTHY", "SYNT")).to_equal(std::string{"SYNT1"});
 	});
 
@@ -232,7 +232,7 @@ describe slot_name_group("next slot name", ${
 	});
 
 	it("shorter than prefix is slot one", _ {
-		// A plain parse would index past the end of such a name; nextSlotName reads it as "no digits".
+		// A plain parse would index past the end of such a name; this one reads it as "no digits".
 		expect(next_slot_name("SY", "SYNT")).to_equal(std::string{"SYNT1"});
 	});
 

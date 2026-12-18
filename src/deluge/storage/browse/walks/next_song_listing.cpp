@@ -1,6 +1,6 @@
 #include "storage/browse/walks/next_song_listing.h"
 
-namespace deluge::gui::shell_host {
+namespace deluge::storage::browse {
 
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
@@ -57,4 +57,4 @@ void NextSongListing::drop() {
 	running_ = false;
 }
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::browse

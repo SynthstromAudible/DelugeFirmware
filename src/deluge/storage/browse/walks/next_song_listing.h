@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace deluge::gui::shell_host {
+namespace deluge::storage::browse {
 
 /// @return The song @p direction away from @p currentFileName in @p listing (song files, sorted in the browsers'
 ///         order), wrapping at the ends: from a listed name one past it, from an unlisted one the entry where it sorts
@@ -45,4 +45,4 @@ private:
 	std::optional<std::string> result_;
 };
 
-} // namespace deluge::gui::shell_host
+} // namespace deluge::storage::browse

@@ -29,7 +29,7 @@
 
 class Instrument;
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
 /// @brief The preset turn: from an instrument's preset to the next one along its folder, either way.
 ///
@@ -44,7 +44,7 @@ public:
 	/// @return Whether it is still waiting on its listing.
 	bool tick();
 	/// @brief What it landed on, or the error it ended with: NO_ERROR_BUT_GET_OUT when there was nowhere to go.
-	[[nodiscard]] std::expected<deluge::gui::shell_host::WalkHit, Error> result() const { return result_; }
+	[[nodiscard]] std::expected<WalkHit, Error> result() const { return result_; }
 	/// @return Where a turn that landed did: what a pile turned meanwhile moves on from.
 	[[nodiscard]] const std::optional<deluge::storage::NavigationPile>& landing() const { return landing_; }
 
@@ -52,7 +52,7 @@ private:
 	enum class Phase : uint8_t { Idle, Read, Done };
 	/// @brief Decide on the folder's @p listing, and finish.
 	void decide(deluge::ui::scenes::bind::FolderListing listing);
-	void finish(std::expected<deluge::gui::shell_host::WalkHit, Error> result);
+	void finish(std::expected<WalkHit, Error> result);
 
 	Phase phase_{Phase::Idle};
 	deluge::ui::scenes::bind::Lister* lister_{};
@@ -62,7 +62,7 @@ private:
 	bool skipInSong_{};
 	std::optional<deluge::storage::NavigationPile> pile_;
 	std::optional<deluge::storage::NavigationPile> landing_;
-	std::expected<deluge::gui::shell_host::WalkHit, Error> result_{std::unexpected{Error::UNSPECIFIED}};
+	std::expected<WalkHit, Error> result_{std::unexpected{Error::UNSPECIFIED}};
 };
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

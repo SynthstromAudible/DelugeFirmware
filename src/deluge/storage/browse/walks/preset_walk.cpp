@@ -22,11 +22,8 @@
 #include <algorithm>
 #include <utility>
 
-namespace deluge::gui {
+namespace deluge::storage::browse {
 
-using deluge::gui::shell_host::drop_unavailable;
-using deluge::gui::shell_host::hit_of;
-using deluge::gui::shell_host::walk_spec;
 using deluge::ui::scenes::bind::FolderListing;
 using deluge::ui::scenes::bind::ListerPoll;
 
@@ -137,4 +134,4 @@ void PresetWalk::fail(Error error) {
 	phase_ = WalkPhase::Failed;
 }
 
-} // namespace deluge::gui
+} // namespace deluge::storage::browse

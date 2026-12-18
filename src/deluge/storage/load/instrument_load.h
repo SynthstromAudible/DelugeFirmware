@@ -348,17 +348,17 @@ private:
 	/// once.
 	bool walkUnticked_{false};
 	/// The Unlaunched search, a folder at a time.
-	deluge::gui::PresetWalk walk_machine_{};
+	deluge::storage::browse::PresetWalk walk_machine_{};
 	/// The walks' lister, the engine host's. A walk runs only from a view, when no browser is up, so it never lists
 	/// while the browsers' lister does; the host's lister counts a walk's request made while it does, and refuses it
 	/// in alpha and beta builds.
 	deluge::storage::TimedLister* lister_ = nullptr;
 	/// The UnusedSlot walk: one folder listing naming a new instrument's slot.
-	deluge::gui::SlotNameScan slot_scan_{};
+	deluge::storage::browse::SlotNameScan slot_scan_{};
 	/// The Navigate walk: the preset turn.
-	deluge::gui::PresetNavigation navigation_{};
+	deluge::storage::browse::PresetNavigation navigation_{};
 	/// The Confirm walk: the SYNTH/KIT change-type.
-	deluge::gui::ConfirmPreset confirm_{};
+	deluge::storage::browse::ConfirmPreset confirm_{};
 	deluge::storage::AcquireWalkSpec walkOut_{}; ///< What the walk out reads; written only while no walk is out.
 	AcquireSnapshot walked_{};                   ///< What it found; read only once it has ended.
 	bool echoed_ = false;                        ///< A navigation landed on @ref walked_ and the screen names it.
