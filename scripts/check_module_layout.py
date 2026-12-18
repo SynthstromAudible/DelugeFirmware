@@ -135,7 +135,8 @@ def main() -> int:
     if found:
         print(
             f"\n{len(found)} module unit(s) out of place: a module `deluge.a.b` is src/a/b.cppm, its partition "
-            f"`:p` src/a/b/p.cppm (scripts/check_module_layout.py)",
+            f"`:p` src/a/b/p.cppm, an implementation unit src/a/b.cpp or under src/a/b/ "
+            f"(scripts/check_module_layout.py)",
             file=sys.stderr,
         )
         return 1
