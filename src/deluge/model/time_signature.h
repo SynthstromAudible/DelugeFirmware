@@ -48,6 +48,9 @@ struct TimeSignature {
 	[[nodiscard]] uint32_t groupLength(int32_t i, uint32_t fourFourBarLength) const {
 		return groups[i] * fourFourBarLength / unit;
 	}
+	/// A countdown of sixteenths (> 0) in this time signature's bars, rounded up, while more than a bar is left, then
+	/// in its beats, rounded up. Positive for bars, negative for beats.
+	[[nodiscard]] int32_t countdownFromSixteenths(int32_t sixteenths) const;
 
 	/// Writes "7/4" or "7/4:3+4", NUL-terminated if there's room. Returns the characters written, excluding the NUL.
 	size_t toString(char* buffer, size_t size) const;

@@ -79,8 +79,8 @@ public:
 
 	/// The time signature this view lays its grid out by, bar by bar, or nullptr for plain pages.
 	[[nodiscard]] virtual const TimeSignature* getLayoutTimeSignature() const { return nullptr; }
-	/// The grid's bar-aligned page layout at a zoom; inactive (plain pages) without a time signature, in triplets
-	/// view, or where a bar isn't a whole number of columns.
+	/// The grid's bar-aligned page layout at a zoom; inactive (plain pages) without a time signature, or where a bar
+	/// isn't a whole number of columns. Triplets view lays its triplets out within it, from each bar's start.
 	[[nodiscard]] BarPageLayout getBarPageLayout(uint32_t xZoom) const;
 	/// Where a zoom from oldZoom to newZoom scrolls to: the page holding the one shown.
 	[[nodiscard]] int32_t getScrollForZoom(uint32_t oldZoom, uint32_t newZoom) const;

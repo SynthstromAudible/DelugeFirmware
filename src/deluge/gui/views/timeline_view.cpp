@@ -443,32 +443,89 @@ void TimelineView::setTripletsLEDState() {
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, inTripletsView());
 }
 
+namespace {
+
+// Triplets view's pos for a square, zoomed in far enough for triplets (xZoom < tripletsLevel * 2). Blocks of triplets
+// count from pos 0.
+int32_t tripletPosFromSquare(int32_t square, int32_t xScroll, uint32_t xZoom, uint32_t tripletsLevel) {
+	// If zoomed in just a normal amount...
+	if (xZoom < tripletsLevel) {
+		int32_t prevBlockStart = xScroll / (tripletsLevel * 3) * (tripletsLevel * 3);
+		int32_t blockStartRelativeToScroll = (prevBlockStart - xScroll) / 3 * 4; // Negative or 0
+
+		int32_t posRelativeToBlock =
+		    ((int32_t)square) * (xZoom * 4 / 3) - blockStartRelativeToScroll; // Relative to block start pos
+		uint32_t numBlocksIn = posRelativeToBlock / (tripletsLevel * 4);
+
+		// These two lines affect the resulting "pos" of cols which are "undefined" so they can be detected as such
+		uint32_t numTripletsIn = posRelativeToBlock / tripletsLevel;
+		if (numTripletsIn % 4 == 3) {
+			posRelativeToBlock = (numBlocksIn + 1) * tripletsLevel * 3;
+		}
+		else {
+			posRelativeToBlock -= numBlocksIn * tripletsLevel;
+		}
+
+		return posRelativeToBlock + prevBlockStart;
+	}
+	return xScroll + square * xZoom + (square % 2) * tripletsLevel / 2;
+}
+
+// The square holding pos, the inverse of tripletPosFromSquare().
+int32_t tripletSquareFromPos(int32_t pos, bool* rightOnSquare, int32_t xScroll, uint32_t xZoom,
+                             uint32_t tripletsLevel) {
+	int32_t posRelativeToScroll = pos - xScroll;
+
+	if (xZoom < tripletsLevel) {
+		int32_t blockStartPos = xScroll / (tripletsLevel * 3) * (tripletsLevel * 3);
+		int32_t blockStartRelativeToScroll = blockStartPos - xScroll; // Will be negative or 0
+		int32_t posRelativeToBlockStart = pos - blockStartPos;
+
+		if (rightOnSquare) {
+			*rightOnSquare =
+			    (posRelativeToBlockStart % (xZoom * 4 / 3) == 0); // Will the % be ok if it's negative? No! :O
+		}
+
+		int32_t numBlocksIn = divide_round_negative(posRelativeToBlockStart,
+		                                            tripletsLevel * 3); // Keep as separate step, for rounding purposes
+
+		int32_t semiFinal = posRelativeToBlockStart + blockStartRelativeToScroll * 4 / 3 + numBlocksIn * tripletsLevel;
+		int32_t final = divide_round_negative(semiFinal, xZoom * 4 / 3);
+		return final;
+	}
+	int32_t posRelativeToTripletsStart =
+	    posRelativeToScroll % (tripletsLevel * 3); // Will the % be ok if it's negative? No! :O
+	if (rightOnSquare) {
+		*rightOnSquare = (posRelativeToTripletsStart == 0 || posRelativeToTripletsStart == tripletsLevel * 2);
+	}
+
+	if (posRelativeToTripletsStart >= tripletsLevel * 2) {
+		posRelativeToTripletsStart -= tripletsLevel * 2;
+	}
+	return divide_round_negative(posRelativeToScroll - posRelativeToTripletsStart, xZoom);
+}
+
+} // namespace
+
 int32_t TimelineView::getPosFromSquare(int32_t square, int32_t xScroll, uint32_t xZoom) const {
 
-	if (inTripletsView()) {
-		// If zoomed in just a normal amount...
-		if (xZoom < currentSong->tripletsLevel) {
-			int32_t prevBlockStart = xScroll / (currentSong->tripletsLevel * 3) * (currentSong->tripletsLevel * 3);
-			int32_t blockStartRelativeToScroll = (prevBlockStart - xScroll) / 3 * 4; // Negative or 0
-
-			int32_t posRelativeToBlock =
-			    ((int32_t)square) * (xZoom * 4 / 3) - blockStartRelativeToScroll; // Relative to block start pos
-			uint32_t numBlocksIn = posRelativeToBlock / (currentSong->tripletsLevel * 4);
-
-			// These two lines affect the resulting "pos" of cols which are "undefined" so they can be detected as such
-			uint32_t numTripletsIn = posRelativeToBlock / currentSong->tripletsLevel;
-			if (numTripletsIn % 4 == 3) {
-				posRelativeToBlock = (numBlocksIn + 1) * currentSong->tripletsLevel * 3;
+	if (inTripletsView() && xZoom < currentSong->tripletsLevel * 2) {
+		// Bar by bar: the page holding xScroll, its triplets counting from the start of its bar (or group), and its
+		// columns past the bar greyed and all at the bar's end. Squares off the page are the next page's.
+		BarPageLayout layout = getBarPageLayout(xZoom);
+		if (layout.active()) {
+			int32_t pageStart = layout.pageStartContaining(xScroll);
+			bool offPage = square >= kDisplayWidth;
+			if (offPage) {
+				pageStart = layout.pageEnd(pageStart);
+				square -= kDisplayWidth;
 			}
-			else {
-				posRelativeToBlock -= numBlocksIn * currentSong->tripletsLevel;
-			}
-
-			return posRelativeToBlock + prevBlockStart;
+			auto [segmentStart, segmentEnd] = *layout.segmentContaining(pageStart);
+			int32_t pos = segmentStart
+			              + tripletPosFromSquare(square, pageStart - segmentStart, xZoom, currentSong->tripletsLevel);
+			return offPage ? pos : std::min(pos, segmentEnd);
 		}
-		else if (xZoom < currentSong->tripletsLevel * 2) {
-			return xScroll + square * xZoom + (square % 2) * currentSong->tripletsLevel / 2;
-		}
+		return tripletPosFromSquare(square, xScroll, xZoom, currentSong->tripletsLevel);
 	}
 
 	// Bar by bar: the page holding xScroll, its columns past the bar greyed and all at the page's end, and squares
@@ -503,39 +560,22 @@ int32_t TimelineView::getSquareFromPos(int32_t pos, bool* rightOnSquare, int32_t
 
 	int32_t posRelativeToScroll = pos - xScroll;
 
-	if (inTripletsView()) {
-		if (xZoom < currentSong->tripletsLevel) {
-			int32_t blockStartPos = xScroll / (currentSong->tripletsLevel * 3) * (currentSong->tripletsLevel * 3);
-			int32_t blockStartRelativeToScroll = blockStartPos - xScroll; // Will be negative or 0
-			int32_t posRelativeToBlockStart = pos - blockStartPos;
-
-			if (rightOnSquare) {
-				*rightOnSquare =
-				    (posRelativeToBlockStart % (xZoom * 4 / 3) == 0); // Will the % be ok if it's negative? No! :O
+	if (inTripletsView() && xZoom < currentSong->tripletsLevel * 2) {
+		BarPageLayout layout = getBarPageLayout(xZoom);
+		if (layout.active()) {
+			// As getPosFromSquare(): past what the page shows, the next page's squares, from kDisplayWidth.
+			int32_t pageStart = layout.pageStartContaining(xScroll);
+			int32_t firstSquare = 0;
+			if (pos >= getPosFromSquare(kDisplayWidth, pageStart, xZoom)) {
+				pageStart = layout.pageEnd(pageStart);
+				firstSquare = kDisplayWidth;
 			}
-
-			int32_t numBlocksIn =
-			    divide_round_negative(posRelativeToBlockStart,
-			                          currentSong->tripletsLevel * 3); // Keep as separate step, for rounding purposes
-
-			int32_t semiFinal =
-			    posRelativeToBlockStart + blockStartRelativeToScroll * 4 / 3 + numBlocksIn * currentSong->tripletsLevel;
-			int32_t final = divide_round_negative(semiFinal, xZoom * 4 / 3);
-			return final;
+			int32_t segmentStart = std::get<0>(*layout.segmentContaining(pageStart));
+			return firstSquare
+			       + tripletSquareFromPos(pos - segmentStart, rightOnSquare, pageStart - segmentStart, xZoom,
+			                              currentSong->tripletsLevel);
 		}
-		else if (xZoom < currentSong->tripletsLevel * 2) {
-			int32_t posRelativeToTripletsStart =
-			    posRelativeToScroll % (currentSong->tripletsLevel * 3); // Will the % be ok if it's negative? No! :O
-			if (rightOnSquare) {
-				*rightOnSquare =
-				    (posRelativeToTripletsStart == 0 || posRelativeToTripletsStart == currentSong->tripletsLevel * 2);
-			}
-
-			if (posRelativeToTripletsStart >= currentSong->tripletsLevel * 2) {
-				posRelativeToTripletsStart -= currentSong->tripletsLevel * 2;
-			}
-			return divide_round_negative(posRelativeToScroll - posRelativeToTripletsStart, xZoom);
-		}
+		return tripletSquareFromPos(pos, rightOnSquare, xScroll, xZoom, currentSong->tripletsLevel);
 	}
 
 	BarPageLayout layout = getBarPageLayout(xZoom);
@@ -597,7 +637,8 @@ bool TimelineView::isSquareDefined(int32_t square, int32_t xScroll, uint32_t xZo
 		}
 		return true;
 	}
-	if (xZoom > currentSong->tripletsLevel) {
+	// Bar by bar, the columns past the bar are at its end too, so take no time.
+	if (xZoom > currentSong->tripletsLevel && !getBarPageLayout(xZoom).active()) {
 		return true;
 	}
 	return (getPosFromSquare(square + 1, xScroll, xZoom) > getPosFromSquare(square, xScroll, xZoom));
@@ -648,7 +689,7 @@ static_assert(kDisplayWidth == 16, "BarPageLayout assumes 16 columns a page");
 
 BarPageLayout TimelineView::getBarPageLayout(uint32_t xZoom) const {
 	const TimeSignature* signature = getLayoutTimeSignature();
-	if (signature == nullptr || inTripletsView()) {
+	if (signature == nullptr) {
 		return BarPageLayout{PageSegments{}, xZoom};
 	}
 	return BarPageLayout{pageSegmentsFor(*signature, currentSong->getBarLength(), xZoom), xZoom};
