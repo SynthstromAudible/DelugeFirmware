@@ -33,6 +33,14 @@ target_sources(deluge_midi PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT
     device/device_settings.cppm
     device/endpoint.cppm
 )
+# The cold code (configuring devices, endpoints and connections) is defined once here; the per-message code stays in
+# the interfaces, inline.
+target_sources(deluge_midi PRIVATE
+    protocol/expression_config.cpp
+    device/connection.cpp
+    device/device.cpp
+    device/endpoint.cpp
+)
 
 # Self-contained (not via SHARED_INCLUDE) so it builds in both the firmware and the standalone test project.
 target_include_directories(deluge_midi PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)

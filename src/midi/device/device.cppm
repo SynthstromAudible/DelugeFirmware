@@ -57,28 +57,9 @@ public:
 	[[nodiscard]] constexpr std::span<const Route> entries() const { return {routes_.data(), count_}; }
 
 	/// @brief Adds @p route, replacing one with the same port and group. False, adding nothing, when full.
-	constexpr bool add(Route route) {
-		const auto same = [&](const Route& r) { return r.port == route.port && r.group == route.group; };
-		const auto used = std::span{routes_.data(), count_};
-		if (const auto it = std::ranges::find_if(used, same); it != used.end()) {
-			*it = route;
-			return true;
-		}
-		if (count_ == kMaxRoutes) {
-			return false;
-		}
-		routes_[count_++] = route;
-		std::ranges::sort(std::span{routes_.data(), count_}, [](const Route& a, const Route& b) {
-			return std::pair{a.port, a.group} < std::pair{b.port, b.group};
-		});
-		return true;
-	}
+	bool add(Route route);
 	/// @brief Removes every route on @p port (it went away).
-	constexpr void remove_on(uint8_t port) {
-		const std::span used{routes_.data(), count_};
-		const auto removed = std::ranges::remove_if(used, [port](const Route& r) { return r.port == port; });
-		count_ = static_cast<size_t>(removed.begin() - used.begin());
-	}
+	void remove_on(uint8_t port);
 	constexpr void clear() { count_ = 0; }
 
 private:
@@ -101,21 +82,9 @@ public:
 		return Device{DeviceKind::Din, din, 0, thru};
 	}
 	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
-	[[nodiscard]] static constexpr Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
-		Device device{DeviceKind::UsbUpstream, computer, static_cast<uint8_t>(port), thru};
-		device.upstream_port_ = port;
-		if (port == UpstreamPort::Mpe) {
-			device.config_ = ExpressionConfig::mpe_port();
-		}
-		device.settings_.receive_clock = port == UpstreamPort::Midi;
-		return device;
-	}
+	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru);
 	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
-	[[nodiscard]] static constexpr Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
-		Device device{DeviceKind::UsbDownstream, endpoint, port, thru};
-		device.refresh_name();
-		return device;
-	}
+	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru);
 
 	[[nodiscard]] constexpr DeviceKind kind() const { return kind_; }
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
@@ -130,11 +99,7 @@ public:
 	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port.
 	[[nodiscard]] constexpr PortPolicy policy() const { return endpoint_->policy(port_); }
 	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
-	constexpr void refresh_name() {
-		if (endpoint_->kind() == EndpointKind::UsbDownstream) {
-			name_ = endpoint_->port_display_name(port_);
-		}
-	}
+	void refresh_name();
 
 	/// @brief The port's configured MPE zones and bend ranges, both directions: what is saved and what each live group
 	/// (one per connection, held by the connection) starts from and is kept in step with.
@@ -173,13 +138,7 @@ private:
 static_assert(sizeof(Device) < sizeof(GroupProtocol));
 
 /// @brief Renames each of @p endpoint's port devices: a port added or a jack name changed renames its siblings too.
-inline void refresh_port_names(const Endpoint& endpoint) {
-	for (Device* device : endpoint.ports()) {
-		if (device != nullptr) {
-			device->refresh_name();
-		}
-	}
-}
+void refresh_port_names(const Endpoint& endpoint);
 
 /// @brief Whether @p a and @p b are ports of one endpoint (DIN's, the computer's, or one hosted device's).
 [[nodiscard]] constexpr bool same_endpoint(const Device& a, const Device& b) {

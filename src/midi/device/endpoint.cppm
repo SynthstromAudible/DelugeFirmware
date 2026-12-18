@@ -78,35 +78,16 @@ public:
 		}
 	}
 	/// @brief How many ports it is known to have: past the last made, or as many as it named jacks for.
-	[[nodiscard]] constexpr size_t port_count() const {
-		const auto made = std::ranges::find_last_if(ports_, [](const Device* d) { return d != nullptr; });
-		const size_t ports = made.empty() ? 0 : static_cast<size_t>(made.begin() - ports_.begin()) + 1;
-		return std::max(ports, jack_count_);
-	}
+	[[nodiscard]] size_t port_count() const;
 
 	/// @brief The USB descriptor's jack names, one per cable (empty where it gave none).
-	constexpr void set_jack_names(std::span<const std::string_view> names) {
-		jack_count_ = std::min(names.size(), kMaxPorts);
-		for (size_t port = 0; port < kMaxPorts; port++) {
-			jacks_[port] = port < jack_count_ ? std::string{names[port]} : std::string{};
-		}
-	}
+	void set_jack_names(std::span<const std::string_view> names);
 
 	/// @brief What @p port is called: one port, the endpoint's name; several, its jack name when the device named
 	/// every jack, each distinct and non-empty (with the endpoint's name before one that does not start with it), else
 	/// the endpoint's name and the port's 1-based number. A port past the device's jacks (named by a saved reference
 	/// only) is numbered, and leaves the others their jack names.
-	[[nodiscard]] constexpr std::string port_display_name(uint8_t port) const {
-		const size_t count = std::max<size_t>(port_count(), 1);
-		if (count == 1) {
-			return name_;
-		}
-		if (port < jack_count_ && jacks_named(jack_count_)) {
-			const std::string& jack = jacks_[port];
-			return starts_with_name(jack) ? jack : joined(jack);
-		}
-		return joined(std::to_string(port + 1));
-	}
+	[[nodiscard]] std::string port_display_name(uint8_t port) const;
 
 	/// @brief What the Deluge sends to @p port and takes from it (the default past the last port).
 	[[nodiscard]] constexpr PortPolicy policy(uint8_t port) const {
@@ -128,28 +109,11 @@ public:
 
 private:
 	/// The endpoint's name, then @p suffix; @p suffix alone for an endpoint with no name.
-	[[nodiscard]] constexpr std::string joined(const std::string& suffix) const {
-		return name_.empty() ? suffix : name_ + " " + suffix;
-	}
-
-	[[nodiscard]] constexpr bool jacks_named(size_t count) const {
-		if (jack_count_ < count) {
-			return false;
-		}
-		const std::span named{jacks_.data(), count};
-		for (size_t i = 0; i < count; i++) {
-			if (named[i].empty() || std::ranges::count(named, named[i]) > 1) {
-				return false;
-			}
-		}
-		return true;
-	}
-	[[nodiscard]] constexpr bool starts_with_name(std::string_view jack) const {
-		return jack.size() >= name_.size()
-		       && std::ranges::equal(jack.substr(0, name_.size()), name_, [](char a, char b) {
-			          return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-		          });
-	}
+	[[nodiscard]] std::string joined(const std::string& suffix) const;
+	/// Whether the first @p count jacks are each named, and distinctly.
+	[[nodiscard]] bool jacks_named(size_t count) const;
+	/// Whether @p jack starts with the endpoint's name, case ignored.
+	[[nodiscard]] bool starts_with_name(std::string_view jack) const;
 
 	EndpointKind kind_;
 	std::string name_;

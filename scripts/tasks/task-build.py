@@ -43,6 +43,7 @@ CPP_TARGETS = [
     "deluge_base",
     "deluge_serialization",
     "deluge_music",
+    "deluge_midi",
     "deluge_control",
     "deluge_project",
     "deluge_ui_controls",
