@@ -12,6 +12,7 @@ entry, or else of the nearest source's in the same language. C files and the lis
 from __future__ import annotations
 
 import fnmatch
+import functools
 import os
 import re
 from dataclasses import dataclass
@@ -228,25 +229,28 @@ def _library_entry(
     )
 
 
-_UNITY: dict[int, dict[str, dict]] = {}
+@functools.cache
+def _unity_file_members(path: str, mtime_ns: int) -> tuple[str, ...]:
+    """The real paths of the sources unity file @p path (as of @p mtime_ns) includes."""
+    text = Path(path).read_text()
+    return tuple(os.path.realpath(m) for m in UNITY_MEMBER.findall(text))
 
 
 def _unity_members(entries: list[dict]) -> dict[str, dict]:
-    """Each unity-built source of @p entries, by real path, mapped to the unity entry that includes it."""
-    key = id(entries)
-    if key not in _UNITY:
-        members: dict[str, dict] = {}
-        for e in entries:
-            if "/Unity/unity_" not in e["file"]:
-                continue
-            try:
-                text = Path(_absolute(e)).read_text()
-            except OSError:
-                continue
-            for member in UNITY_MEMBER.findall(text):
-                members.setdefault(os.path.realpath(member), e)
-        _UNITY[key] = members
-    return _UNITY[key]
+    """Each unity-built source of @p entries, by real path, mapped to the unity entry that includes it. Each unity
+    file is read once while it is unchanged."""
+    members: dict[str, dict] = {}
+    for e in entries:
+        if "/Unity/unity_" not in e["file"]:
+            continue
+        path = _absolute(e)
+        try:
+            mtime = os.stat(path).st_mtime_ns
+        except OSError:
+            continue
+        for member in _unity_file_members(path, mtime):
+            members.setdefault(member, e)
+    return members
 
 
 def source_entry(

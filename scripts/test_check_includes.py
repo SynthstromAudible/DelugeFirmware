@@ -198,6 +198,22 @@ class Membership(RepoCase):
             sc.source_entry(entries, self.layers, self.repo.root, "src/synth/c.cpp")
         )
 
+    def test_a_unity_entry_list_is_read_for_what_it_holds_now(self):
+        """A list's id outlives what it held (and a freed list's id is reused): the members follow the entries."""
+        first = "build/src/synth/CMakeFiles/synth.dir/Unity/unity_0_cxx.cxx"
+        second = "build/src/synth/CMakeFiles/synth.dir/Unity/unity_1_cxx.cxx"
+        self.repo.plant(first, f'#include "{self.root}/src/synth/a.cpp"\n')
+        self.repo.plant(second, f'#include "{self.root}/src/synth/b.cpp"\n')
+        entries = [entry(f"{self.root}/{first}", "Debug")]
+        self.assertIsNone(
+            sc.source_entry(entries, self.layers, self.repo.root, "src/synth/b.cpp")
+        )
+        entries[:] = [entry(f"{self.root}/{second}", "Debug")]
+        self.assertIs(
+            sc.source_entry(entries, self.layers, self.repo.root, "src/synth/b.cpp"),
+            entries[0],
+        )
+
     def test_a_header_only_c_sources_include_is_c(self):
         includers = {
             "tests/h/s.h": {"tests/h/s.c"},
