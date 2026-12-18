@@ -3394,7 +3394,7 @@ bool Sound::applyTemplate(deluge::SoundTemplate soundTemplate, ModelStackWithThr
 }
 
 bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
-                              int32_t userAmount) {
+                              int32_t userAmount, std::optional<Polarity> polarity) {
 	PatchCableSet* patchCableSet = modelStack->paramManager->getPatchCableSet();
 	ParamDescriptor destination;
 	destination.setToHaveParamOnly(p);
@@ -3406,7 +3406,7 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 	int32_t amount = getParamFromUserValue(params::PATCH_CABLE, static_cast<int8_t>(userAmount));
 	// The amounts are in the old maths: convert them if the new cable comes out unipolar, as a new cable takes its
 	// source's default polarity
-	if (PatchCable::getDefaultPolarity(source) == Polarity::UNIPOLAR && source != PatchSource::X
+	if (!polarity && PatchCable::getDefaultPolarity(source) == Polarity::UNIPOLAR && source != PatchSource::X
 	    && source != PatchSource::Y) {
 		amount = PatchCableSet::convertLegacyUnipolarAmount(p, amount,
 		                                                    modelStack->paramManager->getPatchedValueForRender(p));
@@ -3416,12 +3416,23 @@ bool Sound::addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSo
 	    modelStack->addParamCollectionSummary(modelStack->paramManager->getPatchCableSetSummary())
 	        ->addParamId(static_cast<int32_t>(cable.data));
 	if (Output::linkedEditCreatesRoute(model_stack_with_id, false)) {
+		// The routes it makes in every clip take the polarity asked for
+		std::optional<Output::CreatedRoutePolarity> chosen;
+		if (polarity) {
+			chosen.emplace(*polarity);
+		}
 		patchCableSet->setValueFromControl(amount, model_stack_with_id);
 		return true;
 	}
 	ModelStackWithAutoParam* model_stack_with_param = patchCableSet->getAutoParamFromId(model_stack_with_id, true);
 	if (model_stack_with_param->autoParam == nullptr) {
 		return false;
+	}
+	if (polarity && PatchCable::hasPolarity(source)) {
+		const uint8_t c = patchCableSet->getPatchCableIndex(source, destination);
+		if (c != 255) {
+			patchCableSet->patchCables[c].polarity = *polarity;
+		}
 	}
 	patchCableSet->setValueFromControl(amount, model_stack_with_param);
 	return true;
@@ -3483,7 +3494,7 @@ Error Sound::setupPhysicalPatching(ModelStackWithThreeMainThings* modelStack) {
 	}
 	for (const auto [p, wanted] : cables) {
 		if (wanted) {
-			addCableIfMissing(modelStack, PatchSource::VELOCITY, p, kPhysicalVelocityCable);
+			addCableIfMissing(modelStack, PatchSource::VELOCITY, p, kPhysicalVelocityCable, Polarity::UNIPOLAR);
 		}
 	}
 	return Error::NONE;

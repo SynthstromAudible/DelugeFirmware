@@ -3993,8 +3993,21 @@ TEST(TrackLinkTests, PhysicalRoutesGoInEveryLinkedClip) {
 	for (InstrumentClip* clip : world.clips()) {
 		for (int32_t id : kPhysicalRoutes) {
 			CHECK(LinkedWorld::hasRoute(clip->paramManager, id));
+			// Unipolar whatever the default: velocity only ever adds to how hard and bright it is
+			CHECK(clip->paramManager.getPatchCableSet()->routePolarity(id) == Polarity::UNIPOLAR);
 		}
 		CHECK_FALSE(LinkedWorld::hasRoute(clip->paramManager, kStrikeBrightness));
+	}
+}
+
+// Without Track Link, the edited clip alone gets them, unipolar too.
+TEST(TrackLinkTests, PhysicalRoutesAreUnipolarWithoutTrackLink) {
+	LinkedWorld world;
+	world.output.trackLink = false;
+	CHECK(switchToPhysical(world) == Error::NONE);
+	for (int32_t id : kPhysicalRoutes) {
+		CHECK(LinkedWorld::hasRoute(world.a.paramManager, id));
+		CHECK(world.a.paramManager.getPatchCableSet()->routePolarity(id) == Polarity::UNIPOLAR);
 	}
 }
 
