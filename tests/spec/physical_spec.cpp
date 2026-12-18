@@ -461,6 +461,28 @@ describe physical(
 	        });
 
 	    it(
+	        "lets a church bell's upper modes die away soon, and a glass's ring on", _ {
+		        // Each end's slope: how much faster a mode decays per unit of its ratio above the fundamental, from two
+		        // modes' decays (−log r, minus_a2 = −r²). The church bell's fundamental is its second mode, under its
+		        // hum
+		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
+		        const auto slope = [&](float structure, size_t fundamental, size_t upper, double ratio) {
+			        const engine::ModalCoeffs coeffs =
+			            engine::modal_coeffs<false>(Resonator::BELL, increment, 0.5f, structure, 0.f, 0.f);
+			        std::array<float, 8> minus_r2{};
+			        Argon<float> low = coeffs.minus_a2[0];
+			        Argon<float> high = coeffs.minus_a2[1];
+			        low.StoreTo(&minus_r2[0]);
+			        high.StoreTo(&minus_r2[4]);
+			        const double base = -std::log(-static_cast<double>(minus_r2[fundamental]));
+			        const double top = -std::log(-static_cast<double>(minus_r2[upper]));
+			        return ((top / base) - 1.) / (ratio - 1.);
+		        };
+		        expect(slope(0.f, 1, 7, 3.2)).to_be_greater_than(1.);
+		        expect(slope(1.f, 0, 7, 20.2)).to_be_between(0.25, 0.35);
+	        });
+
+	    it(
 	        "strikes its modes at about the level of its exciter, as the string is", _ {
 		        // A gain small enough that nothing clips: a full-scale waveform at it would peak at it
 		        constexpr float gain = 0x1p22f;
