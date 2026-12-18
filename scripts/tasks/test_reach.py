@@ -185,23 +185,34 @@ class ProblemsTest(unittest.TestCase):
 
 
 class RecordTest(unittest.TestCase):
-    def test_the_core_is_what_every_gate_reaches_and_each_gate_keeps_the_rest(self):
+    def test_a_gate_reaches_the_files_recorded_for_it(self):
         r = reach.Reach.of(
             "abc", {"a": {"x.cpp", "y.h", "a.cpp"}, "b": {"x.cpp", "y.h"}}
         )
         self.assertEqual(
-            (r.core, r.gates), (["x.cpp", "y.h"], {"a": ["a.cpp"], "b": []})
+            (r.gates, r.files("a"), r.files("b")),
+            (["a", "b"], {"x.cpp", "y.h", "a.cpp"}, {"x.cpp", "y.h"}),
         )
-        self.assertEqual(r.files("a"), {"x.cpp", "y.h", "a.cpp"})
 
-    def test_a_partial_record_keeps_the_core_and_replaces_only_its_gates(self):
-        old = reach.Reach.of("abc", {"a": {"x.cpp", "a.cpp"}, "b": {"x.cpp", "b.cpp"}})
-        r = old.updated("def", {"a": {"x.cpp", "a2.cpp"}})
-        self.assertEqual((r.commit, r.core), ("def", ["x.cpp"]))
-        self.assertEqual(r.gates, {"a": ["a2.cpp"], "b": ["b.cpp"]})
+    def test_a_partial_record_replaces_only_its_gates_and_drops_the_failed(self):
+        old = reach.Reach.of(
+            "abc", {"a": {"x.cpp", "a.cpp"}, "b": {"x.cpp", "b.cpp"}, "c": {"x.cpp"}}
+        )
+        r = old.updated("def", {"a": {"x.cpp", "a2.cpp"}}, dropped={"c"})
+        self.assertEqual((r.commit, r.gates), ("def", ["a", "b"]))
+        self.assertEqual(
+            (r.files("a"), r.files("b")), ({"x.cpp", "a2.cpp"}, {"x.cpp", "b.cpp"})
+        )
 
     def test_the_record_round_trips(self):
-        r = reach.Reach.of("abc", {"z": {"src/a.cpp", "src/c.h"}, "m": {"src/a.cpp"}})
+        r = reach.Reach.of(
+            "abc",
+            {
+                "z": {"src/a.cpp", "src/c.h"},
+                "m": {"src/a.cpp", "src/m.h"},
+                "n": {"src/a.cpp", "src/c.h"},
+            },
+        )
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "tests").mkdir()
             (Path(d) / "tests" / "reach.toml").write_text(reach.dumps(r))
@@ -211,10 +222,17 @@ class RecordTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertIsNone(reach.load(Path(d)))
 
-    def test_the_text_is_sorted_and_says_it_is_generated(self):
-        text = reach.dumps(reach.Reach.of("abc", {"z": {"a.cpp"}, "m": {"b.cpp"}}))
-        self.assertLess(text.index("[reach.m]"), text.index("[reach.z]"))
+    def test_each_file_is_one_line_naming_its_gates_or_the_shorter_complement(self):
+        r = reach.Reach.of(
+            "abc",
+            {"m": {"a.cpp", "b.cpp", "c.cpp"}, "n": {"a.cpp", "b.cpp"}, "z": {"a.cpp"}},
+        )
+        text = reach.dumps(r)
         self.assertIn("--record-reach", text.splitlines()[0])
+        self.assertIn('"a.cpp" = "all"', text)
+        self.assertIn('"b.cpp" = { except = ["z"] }', text)
+        self.assertIn('"c.cpp" = ["m"]', text)
+        self.assertLess(text.index('"a.cpp"'), text.index('"c.cpp"'))
 
 
 if __name__ == "__main__":

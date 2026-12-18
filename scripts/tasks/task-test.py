@@ -1299,11 +1299,10 @@ def cmd_record_reach(
     ).stdout.strip()
     old = reach.load(root)
     if names and old is not None:
-        record = old.updated(head, reached)
         # A named gate that failed keeps no stale record.
-        for n in names:
-            if n not in reached:
-                record.gates.pop(n, None)
+        record = old.updated(
+            head, reached, dropped={n for n in names if n not in reached}
+        )
     else:
         record = reach.Reach.of(head, reached)
     (root / reach.RECORD).write_text(reach.dumps(record))
