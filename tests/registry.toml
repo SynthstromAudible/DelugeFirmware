@@ -2626,7 +2626,7 @@ runner = "script"
 kind = "unit"
 status = "gate"
 gates = "every library outside the legacy tree only loses principle-3 findings (house names, C arrays, mutable globals, macros, unscoped enums), over whole files"
-areas = ["all"]
+areas = ["libraries", "tidy"]
 run = ["python3", "scripts/check_shape.py", "--all"]
 tier = "pr"
 job = "tooling"
@@ -2652,7 +2652,7 @@ template = "unittest"
 path = "scripts/tasks"
 gates = "this registry's loader, selection and probes, the .uf2 staging, the staging checks, source checkers, Cargo members, crate-header lists, temp-dir removal"
 areas = ["tooling"]
-run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch"]
+run = ["python3", "-m", "unittest", "test_harness_registry", "test_test_selection", "test_registry_diff", "test_reach", "test_golden_update", "test_zero_sections", "test_memory_routines", "test_check_setting_menus", "test_check_layer_rules", "test_check_test_support_names", "test_cargo_workspace", "test_run_scratch", "test_check_abi_surface", "test_source_coverage", "test_placement", "test_build_identity", "test_release_version_cmake", "test_stage_uf2", "test_debug_load", "test_midi_port", "test_llvm_tools_cmake", "test_llvm_root", "test_runtimes_switch"]
 
 [[harness]]
 name = "render-preset-selftest"
@@ -2930,6 +2930,7 @@ paths = ["src/platform/**", "include/libdeluge/**", "src/base/**", "src/deluge/m
 [area.host-app]
 paths = ["tests/harness/*.*", "tests/harness/golden_vt_render/**", "tests/harness/level3/**",
          "tests/integration/scenarios/*.h", "tests/integration/scenarios/scenario_table.*",
+         "tests/integration/scenarios/CMakeLists.txt",
          "tests/integration/scenarios/support/**", "tests/integration/scenarios/preset_fixture_loader.cpp",
          "tests/integration/scenarios/recorder_readback_probe.cpp", "tests/integration/scenarios/slot_coherence.cpp",
          "tests/integration/scenarios/drum_rebuild.cpp",
@@ -2977,20 +2978,33 @@ paths = ["src/deluge/bench/**"]
 paths = ["tools/deluge-upgrade/**", "tests/golden/upgrade/**"]
 [area.test-support]
 paths = ["tests/support/**", "tests/trees/**"]
+# The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
+# shape gate checks.
+[area.libraries]
+paths = ["src/arp/**", "src/base/**", "src/control/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+
+# What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
+# the scope, the layer table and the baseline.
+[area.tidy]
+paths = [".clang-tidy", "src/.clang-tidy", "scripts/tidy_*.py", "scripts/tidy_baseline.txt", "scripts/check_layers.py",
+         "scripts/layers.toml", "scripts/enumerator_case.py", "scripts/includes_*.py"]
+
 [area.tooling]
 paths = ["scripts/**", "src/.clang-tidy", "src/deluge/.clang-tidy", "tools/*.py", "tools/testdata/**", "tools/audible_window/**", "tools/deluge_trace/**",
          "tools/envelope_records/**"]
 
 [no-gate]
 paths = ["docs/**", "website/**", ".github/**", "**/*.md", "LICENSE*", "contrib/**", "CODEOWNERS", ".editorconfig",
-         ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore", ".clang-tidy",
+         ".git-blame-ignore-revs", ".gitattributes", ".gitignore", ".clang-format", ".clang-format-ignore",
          ".pre-commit-config.yaml", "assets/**", "IDE_Configs/**"]
 
-# A change here can reach any gate: the build system and the runner itself.
+# A change here can reach any gate: the build system and the runner itself. A nested CMakeLists.txt reaches what its
+# directory's area reaches; the two listed here wire the whole app.
 [every-gate]
-paths = ["CMakeLists.txt", "**/CMakeLists.txt", "Cargo.toml", "Cargo.lock", "**/Cargo.toml", "dbt", "dbt.cmd", "dbt.py",
+paths = ["CMakeLists.txt", "src/CMakeLists.txt", "src/deluge/CMakeLists.txt", "Cargo.toml", "Cargo.lock", "**/Cargo.toml", "dbt", "dbt.cmd", "dbt.py",
          "rust-toolchain.toml", "cmake/**", ".cargo/**", ".config/**", "toolchain/**", "lib/**", "third_party/**",
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
          "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
+         "tests/reach.toml",
          "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]

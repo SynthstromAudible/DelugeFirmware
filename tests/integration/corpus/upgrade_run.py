@@ -432,7 +432,15 @@ def main(argv=None) -> int:
                 fail += 1
                 print(f"UPGRADE-FAIL golden: the upgrader failed: {err.strip()[-300:]}")
             else:
-                env = dict(os.environ, RENDER_PRESET_CORPUS=str(upgraded))
+                # The nested run builds and finds its own products: the outer gate's build directories name another
+                # product's trees under a variant or the coverage recorder, and its build would replace them.
+                env = {
+                    k: v
+                    for k, v in os.environ.items()
+                    if k
+                    not in ("CARGO_TARGET_DIR", "BUILD_DIR", "DELUGE_HOSTAPP_BUILD_DIR")
+                }
+                env["RENDER_PRESET_CORPUS"] = str(upgraded)
                 if args.render_filter:
                     env["RENDER_PRESET_FILTER"] = args.render_filter
                 r = subprocess.run(
