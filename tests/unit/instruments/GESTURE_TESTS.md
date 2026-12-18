@@ -232,7 +232,7 @@ upstream in (on this branch already).
 
 | # | What | Builds which stop | Status |
 | --- | --- | --- | --- |
-| 1 | E433: a gold knob turned on a held note of a row longer than its clip writes a region longer than the clip's automation loop (`AutoParam::setValueForRegion()` limits where a region starts, not its length) | Without `NDEBUG` only (confirmed on the device); release builds keep out-of-order nodes | Fixed in #5485: `AutomationRegionTests.AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip`. `AutoParam::setValueForRegion()` sets the whole loop for a region as long as it or longer. Seeds 448, 750, 886, 1188 and 1196 pass. Shrunk: `toggleClipView`, `cvRowLength 3 1`, `double`, `cvTurnOnNote 1 3 -3` |
+| 1 | E433: a gold knob turned on a held note of a row longer than its clip writes a region longer than the clip's automation loop (`AutoParam::setValueForRegion()` limits where a region starts, not its length) | Without `NDEBUG` only (confirmed on the device); release builds keep out-of-order nodes | Fixed in #5485: `AutomationRegionTests.AKnobTurnedOnANoteOfARowLongerThanItsClipAutomatesTheWholeClip` (named `...SetsTheWholeClip` until #5499 made the whole loop's edit set automation rather than the clip value). `AutoParam::setValueForRegion()` takes a region as long as the loop or longer for the whole loop. Seeds 448, 750, 886, 1188 and 1196 pass. Shrunk: `toggleClipView`, `cvRowLength 3 1`, `double`, `cvTurnOnNote 1 3 -3` |
 | 2 | `iiii`: a gold knob recorded within a tick of shortening a playing clip past its playhead (`Clip::getLivePos()` is past the new end until the next tick) | Development builds | Open: `AKnobRecordedJustAfterAPlayingClipIsShortenedPastThePlayheadRecordsWithinTheClip`. Needs `--gap-ticks 0`: out of a person's reach |
 | 3 | `iiii`: automation pasted on a page past the clip's end | Development builds | Fixed in #5425: the paste is refused with "Can't paste automation" (`AutomationViewTests.PastingOnAPagePastTheClipsEndPastesNothing`) |
 | 4 | Division by zero shortening a clip whose automation was shifted (`AutoParam::trimToLength()` interpolates between nodes no distance apart) | None; a wrong value at the clip's start on the device | Fixed on branch `Fix-automation-divisions-by-zero` (not yet in a pull request): `AutomationViewTests.ShorteningAClipWhoseAutomationWasShiftedKeepsItsValueAtTheStart`. The trim reads the value at the clip's start in the length the automation played in, which the length changes pass it. Seed 249 passes too |
@@ -284,7 +284,7 @@ CI's default seeds stop at 200.
 
 ## Status
 
-As of 17 December 2026.
+As of 18 December 2026.
 
 ### What this branch holds
 
@@ -307,10 +307,15 @@ and the fixes of #5470 (findings 9 and 10), #5471 (11), #5484 (16) and #5485 (1)
    needs once the search reaches Grain (see "Harness problems to fix"), and the gesture search generates the
    `affectEntire` gesture again;
 8. finding 18's test and fix, not yet a pull request: a clip the arrangement isn't playing left active;
-9. a held note's knob, for a parameter the note can't lock or a MIDI or CV clip's CC, edits just the pad's step, as
-   the automation view's pad does, the two writing it the same way (`ParamCollection::setStepValue()`). It edited the
-   region up to the next note in the row, so a note alone in its row set the parameter for the whole clip. In a pull
-   request of its own.
+9. #5499: a held note's knob, for a parameter the note can't lock or a MIDI or CV clip's CC, automates the held notes,
+   from the first one's start to the last one's end (a blurred pad's leftmost to its rightmost), written as the
+   automation view's pad writes its step (`ParamCollection::setStepValue()`). It edited the region up to the next note
+   in the row, so a note alone in its row set the parameter for the whole clip. The region follows a lengthened or
+   nudged note, a nudged blurred pad keeping its other notes, and wraps round the loop's end with a note which does.
+   Any region edit covering the whole loop now sets automation, one node holding the value, rather than the clip
+   value, so a route written to zero over it stays; a note placed alone in its row still clears its expression. The
+   clip view's gold knobs' indicators show the values playing when playback starts, and the clip values when it
+   stops, which nothing playing showed them before.
 
 Each fix is a test commit then a fix commit, so each test fails on the commit before its fix. When one of the pull
 requests merges, rebase this branch onto `main`, dropping its commits.
