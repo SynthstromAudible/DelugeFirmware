@@ -82,6 +82,34 @@ inline constexpr float kStringStretchLevel = 0.02f;
 	}
 }
 
+/// What a line's string could read that it hasn't written (ResonatorState::written), zeroed: in @p line, the ring
+/// samples more than written and at most @p reach behind where it writes next, and their copies past the ring's ends.
+/// A line can be handed on from an old note without being cleared, so at first that's as far as the taps reach; once
+/// the string's written that far back, nothing.
+///
+/// @p reach is the block's period + 3 (render_string()'s coefficients), one past the farthest tap: lane 0's of the
+/// block's first four or eight, a period + 2 back (its taps run from a period − 1 to a period + 2 back, every other
+/// lane's are nearer, and each four or eight after reads at most what the block's written since). At most
+/// kMaxStringPeriod + 3, short of the ring, so it never comes round to what the string has written; nor, while a comb
+/// runs (a period of at most kCombMaxPeriod), to its history, kCombOffset ahead
+inline void clear_unwritten(float* line, const ResonatorState& state, uint32_t reach) {
+	static_assert(kMaxStringPeriod + 3 < kStringLength);
+	if (reach <= state.written) [[likely]] {
+		return;
+	}
+	const uint32_t first = ring_back(state.write, reach); // the farthest back, then on round the ring
+	const uint32_t count = reach - state.written;
+	const uint32_t to_end = static_cast<uint32_t>(kStringLength) - first;
+	std::fill_n(line + first, std::min(count, to_end), 0.f);
+	if (count > to_end) {
+		std::fill_n(line, count - to_end, 0.f);
+	}
+	// The copies past the ends, from the ring as it is now: those the taps read (store_ring()) were copies of it
+	// already, so it's just any zeroed that change
+	std::copy_n(line + kStringLength - kStringFront, kStringFront, line - kStringFront);
+	std::copy_n(line, kStringBack, line + kStringLength);
+}
+
 /// A string's coefficients: its loop @p period in samples (fractional, legal), its @p damping (0 to 1) and @p tone (0
 /// dark to 1 bright), with its taps on @p whole: at delays whole − 1 .. whole + 2, so the period must be from whole to
 /// whole + 1, both ends included. At a whole period either whole either side of it gives the same filter, a tap along
