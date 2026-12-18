@@ -2438,6 +2438,13 @@ void View::navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* cl
 	setActiveModControllableTimelineCounter(clip); // Necessary? Does ParamManager get moved over too?
 }
 
+namespace {
+bool isRoutedToTranspose(const Output* output) {
+	return output->type == OutputType::MIDI_OUT
+	       && static_cast<const NonAudioInstrument*>(output)->getChannel() == MIDI_CHANNEL_TRANSPOSE;
+}
+} // namespace
+
 void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
                                                    bool doBlink, TransposeRouting transposeRouting) {
 
@@ -2448,9 +2455,8 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 	}
 
 	// A clip routed to transpose stays there until transpose is turned off in its Actions menu (#5356)
-	Output* clipOutput = ((InstrumentClip*)modelStack->getTimelineCounter())->output;
-	if (transposeRouting == TransposeRouting::KEEP && clipOutput->type == OutputType::MIDI_OUT
-	    && ((NonAudioInstrument*)clipOutput)->getChannel() == MIDI_CHANNEL_TRANSPOSE) {
+	if (transposeRouting == TransposeRouting::KEEP
+	    && isRoutedToTranspose(static_cast<InstrumentClip*>(modelStack->getTimelineCounter())->output)) {
 		display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_TRANSPOSE));
 		return;
 	}
@@ -2537,33 +2543,40 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 			}
 
 			while (true) {
-				// Use ±1 step regardless of encoder acceleration so channel-wrap logic stays correct.
-				int32_t step = (offset > 0) ? 1 : -1;
-				newChannelSuffix += step;
-
-				// Turned left
-				if (offset < 0) {
-					if (newChannelSuffix < -1) {
-						newChannel = MIDIInstrument::navigateChannels(newChannel, step);
-						newChannelSuffix = modelStack->song->getMaxMIDIChannelSuffix(newChannel);
-					}
+				// Routing to transpose (from the Actions menu) goes straight there, if the rules below allow it
+				if (transposeRouting == TransposeRouting::ENTER) {
+					newChannel = MIDI_CHANNEL_TRANSPOSE;
+					newChannelSuffix = -1;
 				}
-
-				// Turned right
 				else {
+					// Use ±1 step regardless of encoder acceleration so channel-wrap logic stays correct.
+					int32_t step = (offset > 0) ? 1 : -1;
+					newChannelSuffix += step;
 
-					if (newChannelSuffix >= 26
-					    || newChannelSuffix > modelStack->song->getMaxMIDIChannelSuffix(newChannel)) {
-						newChannel = MIDIInstrument::navigateChannels(newChannel, step);
-						newChannelSuffix = -1;
+					// Turned left
+					if (offset < 0) {
+						if (newChannelSuffix < -1) {
+							newChannel = MIDIInstrument::navigateChannels(newChannel, step);
+							newChannelSuffix = modelStack->song->getMaxMIDIChannelSuffix(newChannel);
+						}
 					}
-				}
 
-				if (newChannel == oldChannel
-				    && newChannelSuffix == ((MIDIInstrument*)oldNonAudioInstrument)->channelSuffix) {
-					oldNonAudioInstrument->setChannel(oldChannel); // Put it back
-					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
-					return;
+					// Turned right
+					else {
+
+						if (newChannelSuffix >= 26
+						    || newChannelSuffix > modelStack->song->getMaxMIDIChannelSuffix(newChannel)) {
+							newChannel = MIDIInstrument::navigateChannels(newChannel, step);
+							newChannelSuffix = -1;
+						}
+					}
+
+					if (newChannel == oldChannel
+					    && newChannelSuffix == ((MIDIInstrument*)oldNonAudioInstrument)->channelSuffix) {
+						oldNonAudioInstrument->setChannel(oldChannel); // Put it back
+						display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
+						return;
+					}
 				}
 
 				if (availabilityRequirement == Availability::ANY) {
@@ -2580,6 +2593,12 @@ void View::navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWit
 					                                                   nullptr, nullptr, false)) {
 						break;
 					}
+				}
+
+				if (transposeRouting == TransposeRouting::ENTER) {
+					oldNonAudioInstrument->setChannel(oldChannel); // Put it back
+					display->displayPopup(deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
+					return;
 				}
 			}
 
@@ -2777,6 +2796,17 @@ getOut:
 	    "E058",
 	    "H058"); // I got this during limited-RAM testing. Maybe there wasn't enough RAM to create the ParamManager or
 	             // store its backup?
+}
+
+bool View::setClipRoutedToTranspose(ModelStackWithTimelineCounter* modelStack, bool on) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	if (clip->output->type != OutputType::MIDI_OUT || isRoutedToTranspose(clip->output) == on) {
+		return false;
+	}
+	navigateThroughPresetsForInstrumentClip(1, modelStack, true,
+	                                        on ? TransposeRouting::ENTER : TransposeRouting::LEAVE);
+	// In chromatic mode, clip view takes the clip out of scale mode when it regains focus from the menu
+	return isRoutedToTranspose(clip->output) == on;
 }
 
 // Returns whether success

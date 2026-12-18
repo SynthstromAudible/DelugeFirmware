@@ -54,6 +54,7 @@ class RootUI;
 enum class TransposeRouting : uint8_t {
 	KEEP,  ///< SELECT: never route to transpose, and leave a clip that's routed there alone
 	LEAVE, ///< Route the clip back to a MIDI channel, as SELECT turned right would
+	ENTER, ///< Route the clip to transpose, if the same rules as for a channel allow it
 };
 
 class View {
@@ -115,6 +116,8 @@ public:
 	void navigateThroughPresetsForInstrumentClip(int32_t offset, ModelStackWithTimelineCounter* modelStack,
 	                                             bool doBlink = false,
 	                                             TransposeRouting transposeRouting = TransposeRouting::KEEP);
+	/// Routes a MIDI clip to transpose or back to a MIDI channel, for its Actions menu. Returns whether it changed.
+	bool setClipRoutedToTranspose(ModelStackWithTimelineCounter* modelStack, bool on);
 	void navigateThroughAudioOutputsForAudioClip(int32_t offset, AudioClip* clip, bool doBlink = false);
 	bool changeOutputType(OutputType newOutputType, ModelStackWithTimelineCounter* modelStack, bool doBlink = false);
 	void drawOutputNameFromDetails(OutputType outputType, int32_t slot, int32_t subSlot, char const* name,
