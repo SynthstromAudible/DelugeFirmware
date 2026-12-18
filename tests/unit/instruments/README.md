@@ -52,7 +52,7 @@ unnoticed.
 | `EachMidiFollowTrackChannelTurnsOneOutput` | Each Track channel turns one output, no two the same |
 | `AHorizontalMenuLeavesARefusedCableEditsErrorShowing` | Turning Vibrato on a synth with every cable slot used and without that route shows too many patch cables, with Track Link off or on, which the Master menu leaves showing rather than replacing it with a notification; with a free slot, the edit is made and notified |
 | `OneWriteSetsARegionWhoseEndNodeMovesTheNodes` | One write sets a region whose first pad has a node and whose end doesn't, inserting the end's node, also when that moves the nodes (#4615), so the automation editor writes each pad's region once |
-| `AKnobTurnedOnANoteOfARowLongerThanItsClipSetsTheWholeClip` | A gold knob turned on a note held on a row longer than its clip, zoomed out until the note is the row's whole length, sets the whole clip and leaves the nodes in order (E433) |
+| `AKnobTurnedOnANoteOfARowLongerThanItsClipAutomatesTheWholeClip` | A gold knob turned on a note held on a row longer than its clip, zoomed out until the note is the row's whole length, automates the whole clip, leaving its clip value as it was, and leaves the nodes in order (E433) |
 | `AHeldNotesKnobAutomatesJustTheNote` | A gold knob turned on a held note, alone in its row, for a synth's parameter a note can't lock (the delay's), automates it over just the note, from its start to its end, rather than setting it for the whole clip |
 | `AHeldNotesKnobAutomatesJustTheNoteOfAKitWithAffectEntire` | The same for a kit's own parameter with AFFECT ENTIRE on |
 | `AHeldNotesLearnedKnobAutomatesJustTheNote` | The same for a MIDI-learned knob |
@@ -66,6 +66,10 @@ unnoticed.
 | `AHeldBlurredSquaresKnobAutomatesItsNotesAfterANudgeMovesNone` | A blurred square nudged with no note at its start, so none moves: the knob still automates from the leftmost note's start to the rightmost note's end |
 | `AHeldNotesKnobAutomatesANoteWrappingRoundTheLoop` | A held note running past the loop's end, round to its start, is automated over all of it, round to the loop's start too |
 | `AHeldNotesKnobStopsAtTheEndOfAClipShorterThanItsRow` | A held note on a row longer than its clip, running past the clip's end, is automated up to the clip's end and not round to its start |
+| `AHeldNotesKnobAutomatesANoteAsLongAsTheClip` | A held note as long as the clip is automated over the whole clip, its clip value left as it was, rather than the knob setting the clip value |
+| `AHeldNotesKnobAutomatesANoteAsLongAsTheClipFromALaterStep` | The same for such a note from a later step, running round the loop's end |
+| `ExpressionRecordedOnAHeldNoteAsLongAsTheClipIsAutomated` | Expression recorded on a held note as long as the clip automates the row's expression over the whole loop |
+| `ANotePlacedAloneInItsRowClearsItsExpression` | A note placed alone in a kit's row clears the row's expression, leaving it unautomated rather than automated at 0 |
 | `AHeldNotesKnobKeepsTheRampsBesideTheNote` | A held note's knob turned in automation ramping across the note leaves the ramps either side as they were, as the automation view's pad does |
 | `AnErrorShownBeforeTheLoadingAnimationStaysShowing` | An error the OLED shows just before a load, e.g. too many patch cables as a preset is read, stays showing through the load's loading animation, as on the seven-segment display; with nothing showing, the animation shows and goes |
 | `AGoldKnobCreatesARouteTheSoundLacksOnlyWhenTurned` | Naming a gold knob's route and drawing its indicator create nothing; turning it creates the route |
@@ -112,6 +116,7 @@ a MIDI clip's CC and the arrangement.
 | --- | --- |
 | `AParameterWithoutAutomationShowsDimly` | A parameter without automation shows its value on every step, dimly, and "not automated" |
 | `APadSetsItsStepToItsRowsValue` | A pad sets its step to its row's value, from 0 to 128, which the display shows as the menu does, and automates the parameter |
+| `APadWhoseStepIsTheWholeClipAutomatesIt` | A pad whose step is a one-step clip's whole length automates the parameter, leaving its clip value as it was |
 | `TwoPadsInAColumnSetItsStepBetweenThem` | Two pads in one column set its step to the middle of their rows' ranges |
 | `ARoutesPadsRunFromMinusFiftyToFifty` | A route's pads run from -50 to 50, and its two middle pads together set it to 0 |
 | `ALongPressRampsSmoothlyWithInterpolation` | A long press ramps from its first pad to its second, smoothly through each step with interpolation on |

@@ -966,9 +966,10 @@ TEST(TrackLinkTests, ALinkedMidiEditWithoutMemoryKeepsTheRedoHistory) {
 	LinkedWorld::redo();
 	CHECK_EQUAL(5, owner.getPresetMidiValue(1));
 }
-// A full-loop edit of an automated route whose clip value is zero deletes its automation, which leaves the route
-// with no effect. The route is deleted only once the new value is in place, so no other cable is written to.
-TEST(TrackLinkTests, AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes) {
+// A full-loop edit of an automated route whose clip value is zero sets its automation over the whole loop, leaving its
+// clip value as it was, and the route and the other routes with it. It set the clip value and deleted the automation,
+// which left the route with no effect, so it was deleted.
+TEST(TrackLinkTests, AFullLoopEditOfAnAutomatedRouteAutomatesItAndLeavesOtherRoutes) {
 	LinkedWorld world;
 	world.output.trackLink = false;
 	world.a.loopLength = 12;
@@ -980,11 +981,15 @@ TEST(TrackLinkTests, AFullLoopEditOfAnAutomatedRouteLeavesOtherRoutes) {
 	CHECK(automated->setNodeAtPos(6, kStrength * 2, false) >= 0);
 
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-	automated->setValueForRegion(0, 12, kStrength / 2, world.stack(memory, world.a, kRoute)->addAutoParam(automated),
-	                             ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	ModelStackWithAutoParam* lane = world.stack(memory, world.a, kRoute)->addAutoParam(automated);
+	automated->setValueForRegion(0, 12, kStrength / 2, lane, ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE);
+	CHECK(LinkedWorld::hasRoute(world.a.paramManager, kRoute));
+	CHECK(automated->isAutomated());
+	CHECK_EQUAL(kStrength / 2, automated->getValuePossiblyAtPos(0, lane));
+	CHECK_EQUAL(kStrength / 2, automated->getValuePossiblyAtPos(6, lane));
 	ClipParamValue* edited = LinkedWorld::cables(world.a.paramManager).getClipValueStorage(kRoute);
 	CHECK(edited != nullptr);
-	CHECK_EQUAL(kStrength / 2, edited != nullptr ? edited->getValue() : 0);
+	CHECK_EQUAL(0, edited != nullptr ? edited->getValue() : -1);
 	ClipParamValue* other = LinkedWorld::cables(world.a.paramManager).getClipValueStorage(velocity);
 	CHECK(other != nullptr);
 	CHECK_EQUAL(kStrength, other != nullptr ? other->getValue() : 0);
@@ -1831,9 +1836,9 @@ int32_t strengthPosition(LinkedWorld& world, int32_t strength) {
 }
 } // namespace
 
-// Zero written over the whole loop deletes an unautomated route, which can move another cable into its place. The
-// automation editor's write looks the route up again, so it writes no more to a route which is gone.
-TEST(TrackLinkTests, WritingZeroOverTheWholeLoopReportsTheRouteGone) {
+// Zero written over the whole loop of an unautomated route automates it at zero, leaving its clip value as it was, so
+// the route stays. It set the clip value to zero, which left the route with no effect, so it was deleted.
+TEST(TrackLinkTests, WritingZeroOverTheWholeLoopAutomatesTheRoute) {
 	LinkedWorld world;
 	world.output.trackLink = false;
 	world.a.loopLength = 12;
@@ -1843,9 +1848,14 @@ TEST(TrackLinkTests, WritingZeroOverTheWholeLoopReportsTheRouteGone) {
 
 	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
 	auto* lane = routeLane(memory, world, world.a, kRoute);
-	CHECK_FALSE(ParamCollection::setRegionValue(lane, 0, 12, 0));
-	CHECK(lane->autoParam == nullptr);
-	CHECK_FALSE(LinkedWorld::hasRoute(world.a.paramManager, kRoute));
+	CHECK(ParamCollection::setRegionValue(lane, 0, 12, 0));
+	CHECK(lane->autoParam != nullptr);
+	CHECK(LinkedWorld::hasRoute(world.a.paramManager, kRoute));
+	CHECK(lane->autoParam->isAutomated());
+	CHECK_EQUAL(0, lane->autoParam->getValuePossiblyAtPos(6, lane));
+	ClipParamValue* edited = LinkedWorld::cables(world.a.paramManager).getClipValueStorage(kRoute);
+	CHECK(edited != nullptr);
+	CHECK_EQUAL(kStrength, edited != nullptr ? edited->getValue() : 0);
 	ClipParamValue* other = LinkedWorld::cables(world.a.paramManager).getClipValueStorage(velocity);
 	CHECK(other != nullptr);
 	CHECK_EQUAL(kStrength, other != nullptr ? other->getValue() : 0);
