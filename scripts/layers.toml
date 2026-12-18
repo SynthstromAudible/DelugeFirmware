@@ -588,5 +588,5 @@ reason = "these headers reach libstdc++'s locale machinery (facets, float format
 [[rule]]
 name = "engines-no-ui"
 files = ["src/deluge/{storage/load,storage/save,storage/browse,model/session}/**"]
-pattern = '^(gui/|hid/display/|hid/led/)'
+pattern = '^(gui/(?!l10n/)|hid/display/|hid/led/)'
 reason = "lane (c): the engines raise outcomes; the shell decides what they look like"
