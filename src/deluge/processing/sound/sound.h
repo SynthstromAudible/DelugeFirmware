@@ -31,6 +31,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patcher.h"
+#include "modulation/patch/polarity.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_template.h"
@@ -38,6 +39,7 @@
 #include "util/misc.h"
 #include <bitset>
 #include <memory>
+#include <optional>
 
 struct CableGroup;
 class StereoSample;
@@ -439,9 +441,9 @@ private:
 	bool renderingVoicesInStereo(ModelStackWithSoundFlags* modelStack);
 	void setupDefaultExpressionPatching(ParamManager* paramManager);
 	/// A cable from @p source to @p p at @p userAmount (0 to 50), unless there's one already. False if there wasn't
-	/// the slot for it
-	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p,
-	                       int32_t userAmount);
+	/// the slot for it. Changes polarity for all clips if polarity is passed and they're linked.
+	bool addCableIfMissing(ModelStackWithThreeMainThings* modelStack, PatchSource source, int32_t p, int32_t userAmount,
+	                       std::optional<Polarity> polarity = std::nullopt);
 	void pushSwitchActionOnEncoderForParam(int32_t p, bool on, ModelStackWithThreeMainThings* modelStack);
 	ModelStackWithAutoParam* getParamFromModEncoderDeeper(int32_t whichModEncoder,
 	                                                      ModelStackWithThreeMainThings* modelStack,
