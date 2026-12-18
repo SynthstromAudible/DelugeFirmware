@@ -122,9 +122,7 @@ std::array<ParamValue, 7> dxSynthParams() {
 }
 
 // A new synth (setupAsNewSynth)
-constexpr int32_t kNewSynthOscBVolume = 0x47AE1457; // what the old default synth had
-constexpr int8_t kNewSynthLpfFreq = 40;             // user value
-constexpr int8_t kNewSynthVelocityCable = 50;       // user value
+constexpr int8_t kNewSynthVelocityCable = 50; // user value
 
 // Sound templates, as user values (0 to 50)
 constexpr int8_t kDrumTemplateEnv1Hold = 5;
@@ -284,15 +282,14 @@ void Sound::setupAsSample(ParamManagerForTimeline* paramManager) {
 }
 
 void Sound::setupAsNewSynth(ParamManager* paramManager) {
-	// A supersaw with a square an octave down under it
-	sources[0].oscType = OscType::SUPERSAW;
-	sources[1].oscType = OscType::SQUARE;
-	sources[1].transpose = -12;
+	// A plain saw through the ladder filter, fully open
+	sources[0].oscType = OscType::SAW;
 
 	PatchedParamSet* patchedParams = paramManager->getPatchedParamSet();
-	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(kNewSynthOscBVolume);
-	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
-	    getParamFromUserValue(params::LOCAL_LPF_FREQ, kNewSynthLpfFreq));
+	patchedParams->params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::min());
+	patchedParams->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(std::numeric_limits<int32_t>::max());
+	patchedParams->params[params::LOCAL_LPF_RESONANCE].setCurrentValueBasicForSetup(
+	    std::numeric_limits<int32_t>::min());
 
 	// Everything else is the ADSR template: its envelopes and expression cables, plus velocity to volume
 	for (auto [p, value] : kDefaultSynthEnvelopes) {

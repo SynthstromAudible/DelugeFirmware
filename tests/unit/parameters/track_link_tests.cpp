@@ -104,6 +104,9 @@ public:
 		auto& synth =
 		    *static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, params.get()));
 		synth.setupAsBlankSynth(params.get());
+		// The tests move the filter from where it starts, so it starts in range whatever the init patch sets it to
+		params->getPatchedParamSet()->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(
+		    getParamFromUserValue(params::LOCAL_LPF_FREQ, 40));
 		// No routes, as a preset saved without any has: the tests add the ones they need. Cleared as a new DX synth's
 		// are, before any clip takes the parameters (Sound::setupAsBlankSynth()).
 		params->getPatchCableSet()->numPatchCables = 0;
