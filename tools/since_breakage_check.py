@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -112,8 +113,12 @@ def failed(dbt: list[str], jobs: int, log: Path) -> set[str] | None:
     """The pr tier's failing gates, or None when the run printed no summary."""
     with log.open("w") as out:
         subprocess.run(
-            [*dbt, "test", "-j", str(jobs)],
+            [*dbt, "test", *(["-j", str(jobs)] if jobs else [])],
             cwd=ROOT,
+            # Compiling is what runs out of memory: builds at 8 unless the caller set a width; the tests run one per
+            # CPU, dbt test's default.
+            env={"CMAKE_BUILD_PARALLEL_LEVEL": "8", "CARGO_BUILD_JOBS": "8"}
+            | os.environ,
             stdout=out,
             stderr=subprocess.STDOUT,
             check=False,
@@ -130,7 +135,9 @@ def failed(dbt: list[str], jobs: int, log: Path) -> set[str] | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument(
+        "--jobs", type=int, default=0, help="tests at once (default: one per CPU)"
+    )
     parser.add_argument(
         "--only", type=int, nargs="*", help="the BREAKS indexes to run (default: all)"
     )
@@ -152,6 +159,19 @@ def main() -> int:
         return 2
     args.log_dir.mkdir(parents=True, exist_ok=True)
     dbt = [str(ROOT / "dbt")]
+    # A gate that fails on the unbroken tree says nothing about a break: the clean run finds those, and every verdict
+    # leaves them out.
+    already = failed(dbt, args.jobs, args.log_dir / "clean.log")
+    if already is None:
+        print(
+            f"the clean pr tier printed no summary (log: {args.log_dir / 'clean.log'})"
+        )
+        return 1
+    if already:
+        print(
+            f"failing before any break, left out: {', '.join(sorted(already))}",
+            flush=True,
+        )
     bad = 0
     for i, b in enumerate(BREAKS):
         if args.only and i not in args.only:
@@ -166,6 +186,8 @@ def main() -> int:
             path.write_text(text.replace(b.old, b.new))
             chosen = selected(dbt)
             broken = failed(dbt, args.jobs, args.log_dir / f"break-{i}.log")
+            if broken is not None:
+                broken -= already
         finally:
             subprocess.run(["git", "checkout", "--", b.path], cwd=ROOT, check=True)
         if broken is None:
