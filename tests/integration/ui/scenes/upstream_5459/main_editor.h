@@ -78,7 +78,7 @@ inline void main_clip(int32_t length = 192) {
 	// An instrument clip's notes past the new end go with it, as a length edit trims them.
 	if (const int32_t old = clip->loopLength(); clip->type == ClipType::INSTRUMENT && old > length) {
 		alignas(ModelStackWithTimelineCounter) std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-		project::EditGuard guard{project::ModelEdit::NODES};
+		const project::EditGuard guard{project::ModelEdit::Nodes};
 		static_cast<InstrumentClip*>(clip)->clearArea(currentSong->setupModelStackWithCurrentClip(memory.data()),
 		                                              length, old);
 	}

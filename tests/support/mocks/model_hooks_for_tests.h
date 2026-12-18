@@ -1,5 +1,7 @@
 #pragma once
 
+#include "project/edit_guard.h"
+
 // The model's host hooks for spec binaries: model memory from the ordinary heap, and a recording edit guard, so a spec
 // can check that every structural edit was bracketed and every allocation returned.
 
@@ -11,11 +13,12 @@ struct HookCounts {
 	int enters{0};
 	int exits{0};
 	int depth{0};
+	ModelEdit last_kind{ModelEdit::Nodes}; ///< the kind the newest guard passed to deluge_model_edit_enter
 	int edits{0};
 	int unguarded_edits{0};
 	int lone_node_edits{0};           ///< node-vector ops made with no compound edit's guard around their own
-	int store_edits{0};               ///< ModelEdit::PARAM_STORE edits
-	int kernels{0};                   ///< ModelEdit::NODE_KERNEL edits
+	int store_edits{0};               ///< ModelEdit::ParamStore edits
+	int kernels{0};                   ///< ModelEdit::NodeKernel edits
 	int retires{0};                   ///< payloads handed to deluge_model_retire (freed at once unless held)
 	bool hold_retires{false};         ///< deluge_model_retire holds payloads by their links until free_held()
 	bool fail_next_allocation{false}; ///< the next deluge_model_alloc reports exhausted memory

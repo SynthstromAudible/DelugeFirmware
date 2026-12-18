@@ -28,10 +28,10 @@ void noteStructuralEdit([[maybe_unused]] StructuralContainer kind) {
 #endif
 }
 
-void noteIndexedNodeEdit() {
+void noteIndexedNodeEdit(int32_t editDepth) {
 #if ALPHA_OR_BETA_VERSION
 	// Called from inside the op's own guard, which is one level of the depth; a compound edit around it is a second.
-	if (!deluge::memory::onRenderTier() && deluge_audio_excluded_depth() < 2) {
+	if (!deluge::memory::onRenderTier() && editDepth < 2) {
 		loneIndexed_.fetch_add(1, std::memory_order_relaxed);
 	}
 #endif

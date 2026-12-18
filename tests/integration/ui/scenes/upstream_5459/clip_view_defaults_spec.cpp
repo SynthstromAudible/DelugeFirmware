@@ -75,7 +75,7 @@ struct ClipViewWithAutomation {
 private:
 	static void clear_notes() {
 		alignas(ModelStackWithTimelineCounter) std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-		project::EditGuard guard{project::ModelEdit::NODES};
+		const project::EditGuard guard{project::ModelEdit::Nodes};
 		static_cast<InstrumentClip*>(getCurrentClip())
 		    ->clearArea(currentSong->setupModelStackWithCurrentClip(memory.data()), 0, getCurrentClip()->loopLength());
 	}

@@ -138,7 +138,7 @@ void MIDIParamCollection::withdrawPresetValues(std::span<const std::pair<uint8_t
 		return;
 	}
 	{
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		for (const auto& [cc, value] : given) {
 			const auto at = std::ranges::lower_bound(*list, cc, {}, &deluge::project::DocMidiParam::cc);
 			if (at != list->end() && at->cc == cc && at->param.nodes().empty()
@@ -172,7 +172,7 @@ void MIDIParamCollection::followList() {
 
 void MIDIParamCollection::bindTreeMidi(const deluge::bridge::ParamStoreHandle& store) {
 	// The render resolves the CCs' lanes through the handle: it sees the inline lanes or the tree's, never neither.
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	treeMidi_.emplace(store);
 	deluge::modulation::markLanesChanged(*this);
 }

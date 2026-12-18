@@ -295,7 +295,7 @@ void PatchCableSet::truncateCables(uint8_t count) {
 			eraseLane(patchCables[c].from, patchCables[c].destination);
 			if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination);
 			    entry != cables().end()) {
-				EditGuard guard{ModelEdit::PARAM_STORE};
+				const EditGuard guard{ModelEdit::ParamStore};
 				cables().erase(entry); // in place: the rest keep their edit order
 			}
 		}
@@ -326,7 +326,7 @@ PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record)
 		return nullptr;
 	}
 	{
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		std::vector<deluge::project::DocCable>& list = cables();
 		list.reserve(kMaxNumPatchCables);
 		list.push_back(docCableOf(record)); // an add appends: edit order
@@ -346,7 +346,7 @@ PatchCable* PatchCableSet::appendDefaultCable(PatchSource from, uint8_t to, int3
 
 void PatchCableSet::setPolarity(uint8_t c, Polarity polarity) {
 	if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination); entry != cables().end()) {
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		entry->polarity = static_cast<uint8_t>(polarity); // in place
 	}
 	records_.set_polarity(c, static_cast<deluge::synth::CablePolarity>(polarity));
@@ -407,7 +407,7 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 	}
 	// The render scans these lanes to resolve a cable's depth: a growth may move them.
 	AudioExcludedSection section;
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	// A cable the list now holds takes its derived lane with it
 	table.push_back(
 	    {.depth = id,
@@ -423,7 +423,7 @@ void PatchCableSet::eraseLane(PatchSource from, deluge::synth::CableTarget targe
 	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(from, target);
 	// The lane's nodes are moved out inside the section and freed after it.
 	deluge::project::DocAutoParam dropped;
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	std::vector<deluge::project::DocCableDepth>& table = depths();
 	auto lane = std::ranges::find(table, id, &deluge::project::DocCableDepth::depth);
 	if (lane != table.end()) {
@@ -447,7 +447,7 @@ void PatchCableSet::relocateDepthsInto(const deluge::bridge::ParamStoreHandle& s
 		return;
 	}
 	std::vector<deluge::project::DocCableDepth>& current = depths();
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	if (&current != slot) {
 		*slot = std::move(current);
 		current.clear();
@@ -463,7 +463,7 @@ void PatchCableSet::bindCables(const deluge::bridge::ParamStoreHandle& store) {
 	// The set's list is the truth, as its depth lanes are (relocateDepthsInto): the slot takes it, replacing what it
 	// held, and the set's cables stay where the compile put them, so the routing still indexes them.
 	std::vector<deluge::project::DocCable>& current = cables();
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	if (&current != model) {
 		model->reserve(kMaxNumPatchCables);
 		*model = std::move(current);
@@ -558,7 +558,7 @@ bool PatchCableSet::takeListAdditions() {
 }
 
 void PatchCableSet::bindDepthsExternal(const deluge::bridge::ParamStoreHandle& store) {
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	ownDepths_.clear();
 	treeDepths_.emplace(store);
 }
@@ -568,7 +568,7 @@ void PatchCableSet::ownExternalStores() {
 		const std::vector<deluge::project::DocCableDepth>* const external = treeDepthList();
 		std::vector<deluge::project::DocCableDepth> own =
 		    external != nullptr ? *external : std::vector<deluge::project::DocCableDepth>{};
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		ownDepths_ = std::move(own);
 		treeDepths_.reset();
 	}
@@ -827,7 +827,7 @@ void PatchCableSet::deletePatchCable(Sound& sound, ParamManager& paramManager, u
 	// the set is rebuilt from the list and compiled.
 	eraseLane(patchCables[c].from, patchCables[c].destination);
 	if (const auto entry = listEntry(patchCables[c].from, patchCables[c].destination); entry != cables().end()) {
-		EditGuard guard{ModelEdit::PARAM_STORE};
+		const EditGuard guard{ModelEdit::ParamStore};
 		cables().erase(entry);
 	}
 	setupPatching(sound, paramManager);
@@ -895,7 +895,7 @@ bool PatchCableSet::isDormant(const deluge::project::DocCableDepth& lane) const 
 
 template <class Visit>
 void PatchCableSet::forEachDormantDepth(Visit&& visit) {
-	EditGuard guard{ModelEdit::PARAM_STORE};
+	const EditGuard guard{ModelEdit::ParamStore};
 	for (deluge::project::DocCableDepth& lane : depths()) {
 		if (isDormant(lane)) {
 			visit(lane.amount);

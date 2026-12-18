@@ -121,7 +121,7 @@ void bind_to_tree(project::Song& project, const ParamOwnerKey& key, ParamManager
 		}
 	}
 	const ParamStoreHandle handle{.model = &project, .owner = key};
-	project::EditGuard guard{project::ModelEdit::PARAM_STORE};
+	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	for (SetCopy& copy : sets) {
 		*copy.store = std::move(copy.lanes);
 		copy.set->bindTreeStore(handle);

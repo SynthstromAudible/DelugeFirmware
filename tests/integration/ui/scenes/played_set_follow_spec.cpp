@@ -66,7 +66,7 @@ constexpr int32_t kNodeValue = 1 << 28;  ///< the automated lane's node value
 /// automates a lane after its player bound does.
 void automate_after_bind(ParamCollection& collection, int32_t key) {
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 		const deluge::project::LaneWriteScope scope{
 		    deluge::project::LaneWrite::Load}; // the spec's seed: no step holds it
 		const int32_t baseline = collection.baselineOf(key);
@@ -82,7 +82,7 @@ void automate_after_bind(ParamCollection& collection, int32_t key) {
 /// Set @p collection's lane @p key's base to kBase, published.
 void set_base(ParamCollection& collection, int32_t key) {
 	{
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 		const deluge::project::LaneWriteScope scope{
 		    deluge::project::LaneWrite::Load}; // the spec's seed: no step holds it
 		const int32_t baseline = collection.baselineOf(key);
@@ -199,7 +199,7 @@ describe played_set_follow(
 		        expect(before).not_().to_be_null();
 		        // A set held or hibernating while its lanes move: no walk visits it, nothing marked reaches a publish
 		        {
-			        deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+			        const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load};
 			        const int32_t baseline = patched.baselineOf(params::LOCAL_LPF_FREQ);
 			        deluge::project::set_base(*patched.findDocParamForKey(params::LOCAL_LPF_FREQ), baseline, kNewBase);

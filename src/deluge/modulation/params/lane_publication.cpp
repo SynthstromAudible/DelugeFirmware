@@ -235,7 +235,7 @@ void applyLaneRequests() {
 		if (collection == nullptr) {
 			continue;
 		}
-		project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		if (request.kind == LaneRequest::Kind::BASE) {
 			const int32_t baseline = collection->baselineOf(request.paramId);
 			if (project::DocAutoParam* lane = collection->docParamForId(request.paramId);

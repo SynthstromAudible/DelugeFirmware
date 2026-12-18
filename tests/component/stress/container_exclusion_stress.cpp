@@ -78,7 +78,7 @@ void dealloc(void* p) {
 namespace deluge {
 void noteStructuralEdit(StructuralContainer) {
 }
-void noteIndexedNodeEdit() {
+void noteIndexedNodeEdit(int32_t) {
 }
 } // namespace deluge
 

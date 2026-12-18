@@ -91,7 +91,7 @@ void ParamSet::bindTreeStore(const deluge::bridge::ParamStoreHandle& store) {
 	// The render resolves this set's lanes through its own store or its handle: it sees the old store or the model's,
 	// never neither. A lazily-created own store is freed when this returns: after the section, or inside a caller's.
 	std::unique_ptr<deluge::project::DocParamSet> dropped;
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 	dropped = std::move(domStore_);
 	treeStore_.emplace(store);
 	deluge::modulation::markLanesChanged(*this);
@@ -104,7 +104,7 @@ void ParamSet::ownExternalStore() {
 	const deluge::project::DocParamSet* const external = treeStore_->set(getParamKind());
 	auto own = external != nullptr ? std::make_unique<deluge::project::DocParamSet>(*external) : nullptr;
 	// The render resolves this set's lanes through its own store or its handle: it sees the model's or the copy.
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 	domStore_ = std::move(own);
 	treeStore_.reset();
 }
@@ -149,7 +149,7 @@ deluge::project::DocAutoParam* ParamSet::docForParam(int32_t p) {
 		own->first = deluge::bridge::firstParamId(getParamKind());
 		own->params.resize(numParams_);
 		// The render reads an unbound set's lanes as the unheld lane, and a bound one's through its store.
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::PARAM_STORE};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
 		domStore_ = std::move(own);
 		treeStore_.reset();
 		store = domStore_.get();

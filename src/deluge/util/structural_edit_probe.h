@@ -13,7 +13,7 @@ import std.compat;
 namespace deluge {
 
 enum class StructuralContainer : uint8_t {
-	ORDERED_POS_VECTOR, ///< notes, note rows (NoteRowVector delegates to it), automation nodes, clip instances
+	ORDERED_POS_VECTOR, ///< notes, note rows (NoteRowVector delegates to it), clip instances, record stores and parts
 	CLIP_ARRAY,         ///< a song's session and arrangement-only clips
 	OUTPUT_LIST,        ///< a song's output list and hibernating-instrument list
 	DRUM_LIST,          ///< a kit's drum list
@@ -31,6 +31,7 @@ enum class StructuralContainer : uint8_t {
 	                    ///< a manager's cable-depth and CC lanes, and an owner's store moved into them (relocation)
 	NODE_KERNEL,        ///< a compound automation-node edit: a param_edit.h kernel, or the live-record block, whose
 	                    ///< node ops and the index arithmetic between them must all run in one section
+	LANE_NODES,         ///< an automation lane's node vector, or the version it holds swapped
 	COUNT_,
 };
 
@@ -56,10 +57,11 @@ uint32_t notedStructuralEdits(StructuralContainer kind);
 /// @return The number of noteStructuralEdit() calls for @p kind made on the render tier.
 uint32_t renderStructuralEdits(StructuralContainer kind);
 
-/// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its ORDERED_POS_VECTOR
-/// edit is reported by the vector's own guard). Counts it if the interaction tier made it outside a compound edit:
-/// the index was worked out before the op, so only a section around both keeps it good.
-void noteIndexedNodeEdit();
+/// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its LANE_NODES edit is
+/// reported beside it). Counts it if the interaction tier made it outside a compound edit: the index was worked out
+/// before the op, so only an edit around both keeps it good.
+/// @param editDepth The model edits the caller is inside (deluge_model_edit_depth()), the op's own included.
+void noteIndexedNodeEdit(int32_t editDepth);
 
 /// @brief [task] Inserts and erases at an index on automation node vectors the interaction tier made outside a
 /// compound edit, since boot.

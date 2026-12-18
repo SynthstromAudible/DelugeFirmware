@@ -743,7 +743,7 @@ void trim_to_length(const bridge::LaneTarget& lane, uint32_t newLength, int32_t 
 
 	// The trim, the snapshot swap and the node at 0 are one section: the render never sees the nodes stolen but not
 	// replaced, or a node at 0 not yet placed.
-	deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 
 	// To ensure that the effective value at pos 0 remains the same even after earlier nodes deleted, we might need to
 	// add a new, non-interpolating node there.
@@ -794,7 +794,7 @@ void swap_state(const bridge::LaneTarget& lane, AutoParamState* state) {
 	state->value = oldValueHere;
 	{
 		// One edit: the render never plays the lane's nodes at the other's clip offset
-		const project::EditGuard guard{project::ModelEdit::NODE_KERNEL};
+		const project::EditGuard guard{project::ModelEdit::NodeKernel};
 		std::swap(doc.clip_offset, state->clip_offset);
 		// The versions change hands: the lane takes the one held, its id with it, and the state holds the lane's
 		project::LaneVersion held = doc.version();
@@ -839,7 +839,7 @@ void paste(const bridge::LaneTarget& lane, int32_t startPos, int32_t endPos, flo
 	{
 		// The region is cleared, edged and filled at indexes worked out along the way: one section, so the render never
 		// sees a node half placed.
-		deluge::project::EditGuard guard{deluge::project::ModelEdit::NODE_KERNEL};
+		const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
 
 		// Save the current value at the start and end of the region w'ere pasting in to, before we start messing with
 		// it.

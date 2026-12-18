@@ -378,7 +378,7 @@ the base the render replaced. A base the render does not change is not posted. O
 itself, since it owns the copy.
 
 Only the interaction tier changes a collection's lane storage: a cable's or a CC's lane added or erased, a store
-created, bound to the tree's or copied out of it. Each change runs inside `EditGuard{ModelEdit::PARAM_STORE}`, which
+created, bound to the tree's or copied out of it. Each change runs inside `EditGuard{ModelEdit::ParamStore}`, which
 excludes the render, so a lookup sees the storage before or after the change; a store a change replaces is freed when
 the change returns.
 
