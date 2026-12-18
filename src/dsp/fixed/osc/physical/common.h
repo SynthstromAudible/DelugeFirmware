@@ -29,9 +29,9 @@ namespace deluge::dsp::fixed::physical {
 }
 
 /// A resonator's damping (its colour: 0 to 1 across its menu, a square law, as a level's) as log2(1000) / (T60 in
-/// samples). Undamped it rings for 20 s, fully damped for 40 ms: an octave shorter every 50 / 9 of the menu
+/// samples). Undamped it rings for 8 s, fully damped for 0.5 s: an octave shorter every 50 / 4 of the menu
 [[gnu::always_inline]] inline float decay_rate(float damping) {
-	constexpr float kLongest = 9.96578428f / (8.f * 44100.f); // log2(1000) over 20 s
+	constexpr float kLongest = 9.96578428f / (8.f * 44100.f); // log2(1000) over 8 s
 	const Argon<float> level = Argon<float>{damping}.Max(Argon<float>{1e-12f}).Min(Argon<float>{1.f});
 	const Argon<float> menu = level * neon::reciprocal_sqrt<1>(level); // the square law undone: the menu, 0 to 1
 	Argon<float> rate = fast_exp2(menu * 4.f) * kLongest;
