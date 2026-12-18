@@ -378,18 +378,23 @@ the base the render replaced. A base the render does not change is not posted. O
 itself, since it owns the copy.
 
 Only the interaction tier changes a collection's lane storage: a cable's or a CC's lane added or erased, a store
-created, bound to the tree's or copied out of it. Each change runs inside `EditGuard{ModelEdit::ParamStore}`, which
-excludes the render, so a lookup sees the storage before or after the change; a store a change replaces is freed when
-the change returns.
+created, bound to the tree's or copied out of it. Each change runs inside `EditGuard{ModelEdit::ParamStore}`, and a
+lane's node edits inside `LaneNodes`, `NodesAtIndex` or `NodeKernel`. None of these holds the render off
+(`deluge::bridge::holdsRender()`): the render reads lanes and stores only through what is published to it, so an edit
+in progress is never seen, and a store a change replaces is retired after the render's next two blocks. A recording's
+commit holds the render off for its hand-over (`commitWorkingCopies()`), since the render writes the working copies the
+commit reads. Note vectors and rows (`Nodes`) and the topology (`Topology`) still hold it off: the render walks them in
+the model.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
 the offline export loop (its recorded values, ticks and render, as `deluge_app_render`'s block holds them). A storage
 task that preempts an export block is not the render.
 
-Alpha counters: `renderUnpublishedReads` (a lane, base or baseline the render read with nothing published, or in the
-model), `renderModelWrites` (a lane it wrote in the
-model), `staleLanes` and `publishFailures` (a snapshot that differed from its model after
+Alpha counters: `renderUnpublishedReads` (a lane, base or baseline the render read with nothing published),
+`renderModelReads` (a lane or param store the render reached in the model: a fault, which finds nothing; an alpha device
+image freezes with E485, and the golden harness fails a run with `RENDER-MODEL-READ`), `renderModelWrites` (a lane it
+wrote in the model), `staleLanes` and `publishFailures` (a snapshot that differed from its model after
 a publish, or could not be built), `laneRequestOverflows` (a request the full queue dropped), `publishedBytes` (the bytes
 published lanes hold, reported as `LANES-MEM` at each stop), `unheldLaneWrites` (a write found in the unheld lane at the
 render's next miss, undone) and `laneSplits` (a lane the interaction tier resolved that is not the one the render's

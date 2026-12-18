@@ -17,6 +17,7 @@
 // The app's edit hooks: which container an edit reports to the probe, the compound check's depth, and the span each
 // outermost guard that holds the render off is timed under.
 
+#include "libdeluge/system.h"
 #include "model/note/note_vector.h"
 #include "playback/move_section.h"
 #include "project/edit_guard.h"
@@ -56,23 +57,54 @@ using deluge::project::ModelEdit;
 
 // clang-format off
 describe model_edit_span("the app's model edit hooks", ${
-	it("times a held lane kernel under edit:lanes", _ {
-		const uint32_t before = span_count("edit:lanes");
-		{
-			const EditGuard guard{ModelEdit::NodeKernel};
+	it("leaves the render live through a lane or param-store edit", _ {
+		for (const ModelEdit kind : {ModelEdit::NodeKernel, ModelEdit::NodesAtIndex, ModelEdit::LaneNodes, ModelEdit::ParamStore}) {
+			const int32_t depth = deluge_audio_excluded_depth();
+			const uint32_t spans = span_count("edit:nodes") + span_count("edit:topology");
+			{
+				const EditGuard guard{kind};
+				expect(deluge_audio_excluded_depth()).to_equal(depth);
+			}
+			expect(span_count("edit:nodes") + span_count("edit:topology")).to_equal(spans);
 		}
-		expect(span_count("edit:lanes")).to_equal(before + 1);
+	});
+
+	it("holds the render off through a note or topology edit, timed under its site", _ {
+		const uint32_t nodes = span_count("edit:nodes");
+		const uint32_t topology = span_count("edit:topology");
+		const int32_t depth = deluge_audio_excluded_depth();
+		{
+			const EditGuard guard{ModelEdit::Nodes};
+			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
+		}
+		{
+			const EditGuard guard{ModelEdit::Topology};
+			expect(deluge_audio_excluded_depth()).to_equal(depth + 1);
+		}
+		expect(span_count("edit:nodes")).to_equal(nodes + 1);
+		expect(span_count("edit:topology")).to_equal(topology + 1);
 	});
 
 	it("names a nest by its outermost guard", _ {
-		const uint32_t stores = span_count("edit:param-store");
-		const uint32_t lanes = span_count("edit:lanes");
+		const uint32_t nodes = span_count("edit:nodes");
 		{
-			const EditGuard outer{ModelEdit::ParamStore};
+			const EditGuard outer{ModelEdit::Nodes};
 			const EditGuard inner{ModelEdit::LaneNodes};
 		}
-		expect(span_count("edit:param-store")).to_equal(stores + 1);
-		expect(span_count("edit:lanes")).to_equal(lanes);
+		expect(span_count("edit:nodes")).to_equal(nodes + 1);
+	});
+
+	it("never counts an unheld lane or param-store edit as unguarded", _ {
+		const uint32_t lanes = deluge::unguardedStructuralEdits(StructuralContainer::LANE_NODES);
+		const uint32_t stores = deluge::unguardedStructuralEdits(StructuralContainer::PARAM_STORE);
+		const uint32_t kernels = deluge::unguardedStructuralEdits(StructuralContainer::NODE_KERNEL);
+		deluge::project::ParamNodeVector nodes;
+		(void)nodes.insertSorted(5);
+		deluge::noteStructuralEdit(StructuralContainer::PARAM_STORE);
+		deluge::noteStructuralEdit(StructuralContainer::NODE_KERNEL);
+		expect(deluge::unguardedStructuralEdits(StructuralContainer::LANE_NODES)).to_equal(lanes);
+		expect(deluge::unguardedStructuralEdits(StructuralContainer::PARAM_STORE)).to_equal(stores);
+		expect(deluge::unguardedStructuralEdits(StructuralContainer::NODE_KERNEL)).to_equal(kernels);
 	});
 
 	it("reports a note insert and a lane node insert as different containers", _ {

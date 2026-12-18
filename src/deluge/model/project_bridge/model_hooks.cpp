@@ -60,6 +60,21 @@ extern "C" void deluge_model_retire(deluge::project::RetireLink* link) noexcept 
 	AudioEngine::retireModel(link);
 }
 
+namespace deluge::bridge {
+
+/// @brief Whether an edit of @p kind holds the render off. The render reads lanes and param stores only through what is
+/// published to it, so their edits run with it live; it still walks note vectors and rows, and the topology, in the
+/// model.
+constexpr bool holdsRender(project::ModelEdit kind) {
+	return kind == project::ModelEdit::Nodes || kind == project::ModelEdit::Topology;
+}
+
+static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology));
+static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
+              && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore));
+
+} // namespace deluge::bridge
+
 namespace {
 
 /// Edits begun and not yet ended in the calling context, held or not. Per thread on the host (each thread's edits are
@@ -78,22 +93,9 @@ struct HeldEdit {
 };
 HeldEdit g_heldEdit{};
 
-/// The span site an outermost held edit of @p kind is timed under.
+/// The span site an outermost held edit of @p kind (one deluge::bridge::holdsRender() holds) is timed under.
 const char* span_site(deluge::project::ModelEdit kind) {
-	using deluge::project::ModelEdit;
-	switch (kind) {
-	case ModelEdit::LaneNodes:
-	case ModelEdit::NodeKernel:
-	case ModelEdit::NodesAtIndex:
-		return "edit:lanes";
-	case ModelEdit::ParamStore:
-		return "edit:param-store";
-	case ModelEdit::Topology:
-		return "edit:topology";
-	case ModelEdit::Nodes:
-		break;
-	}
-	return "edit:nodes";
+	return kind == deluge::project::ModelEdit::Topology ? "edit:topology" : "edit:nodes";
 }
 #endif
 
@@ -101,6 +103,9 @@ const char* span_site(deluge::project::ModelEdit kind) {
 
 extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
 	g_editDepth++;
+	if (!deluge::bridge::holdsRender(static_cast<deluge::project::ModelEdit>(kind))) {
+		return false;
+	}
 	const bool entered = deluge_audio_exclude_enter();
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	if (entered && deluge_audio_excluded_depth() == 1 && deluge_tier_current() == DELUGE_TIER_INTERACTION) {
