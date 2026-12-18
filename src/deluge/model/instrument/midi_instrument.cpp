@@ -22,12 +22,10 @@
 #include "dsp/core/fixed_point.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/ui.h"
 #include "io/debug/log.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
-#include "midi/protocol/member_channel_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/midi_cc_model.h"
@@ -61,6 +59,7 @@
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.midi.protocol;
 #include <cstring>
 #include <etl/string.h>
 #include <strings.h>

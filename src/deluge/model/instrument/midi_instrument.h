@@ -19,8 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "midi/device.h"
-#include "midi/protocol/member_channel_allocator.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -34,6 +32,8 @@
 #include "storage/storage_manager.h"
 #include "util/containers.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 #include <etl/string.h>
 
 class ModelStack;

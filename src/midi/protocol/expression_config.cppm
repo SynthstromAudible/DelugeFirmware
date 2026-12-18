@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-#include "midi/protocol/expression_input.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-
+export module deluge.midi.protocol:expression_config;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+import :expression_input;
+import :mpe_zones;
+import :rpn;
+
+export namespace deluge::midi {
 
 /// @brief Which way a group's MIDI goes: received by the Deluge, or sent by it.
 enum class Direction : uint8_t { In, Out };

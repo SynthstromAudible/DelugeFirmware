@@ -19,13 +19,10 @@
 
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
-#include "midi/device.h"
 #include "model/project_bridge/midi_command.h"
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
@@ -37,6 +34,7 @@
 #include "util/misc.h"
 
 import std.compat;
+import deluge.midi.device;
 
 namespace project = deluge::project;
 

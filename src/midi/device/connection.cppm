@@ -15,15 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/group_protocol.h"
-
+export module deluge.midi.device:connection;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.protocol;
+
+import :device;
+import :endpoint;
+
+export namespace deluge::midi {
 
 /// @brief One live link to an endpoint: DIN, the computer on one USB controller, or one plugged-in unit. It carries the
 /// endpoint's ports on its cables, each with the live protocol state of this link alone; two identical units share

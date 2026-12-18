@@ -32,7 +32,6 @@
 #include "io/midi/midi_engine.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
-#include "midi/protocol/mpe_zones.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
@@ -125,6 +124,7 @@ import std.compat;
 #include "playback/recording_pass.h"
 
 import deluge.music;
+import deluge.midi.protocol;
 
 using deluge::project::Iterance;
 

@@ -17,9 +17,10 @@
 
 #pragma once
 
-#include "midi/protocol/group_protocol.h"
 #include "model/lane_owner.h"
 import std.compat;
+import deluge.midi.protocol;
+import deluge.midi.device;
 #ifdef __cplusplus
 
 #include "definitions_cxx.hpp"
@@ -28,10 +29,6 @@ import std.compat;
 #include <libdeluge/midi_io.h>
 #include <libdeluge/timed_output.h>
 
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class MIDIDrum;
 class MIDIInstrument;
 class MidiFollow;

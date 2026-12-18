@@ -21,8 +21,6 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "midi/device.h"
-#include "midi/protocol/expression_config.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
@@ -30,6 +28,8 @@
 #include "util/containers.h"
 
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 class Song;
 

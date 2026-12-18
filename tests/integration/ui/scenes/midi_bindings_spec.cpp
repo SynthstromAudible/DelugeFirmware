@@ -10,8 +10,6 @@
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
 #include "project/param_address.h"
@@ -29,6 +27,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device;
 
 namespace project = deluge::project;
 

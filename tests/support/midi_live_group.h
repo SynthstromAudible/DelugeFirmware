@@ -23,13 +23,12 @@
 ///        own, started from the device's configuration and kept until the device goes (`forget_spare`).
 
 #include "io/midi/midi_device_manager.h"
-#include "midi/connection.h"
-#include "midi/device.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
 
 #include <cstdint>
 #include <map>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::test {
 

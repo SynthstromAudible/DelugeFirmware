@@ -23,11 +23,8 @@
 ///        (gui/ui/shell_host/learned_dispatch.cpp).
 
 import std.compat;
+import deluge.midi.device;
 
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class Output;
 
 namespace deluge::midi {

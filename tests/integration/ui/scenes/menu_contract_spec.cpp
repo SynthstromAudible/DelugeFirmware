@@ -7,7 +7,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
-#include "midi/device_id.h"
 #include "model/song/song.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
@@ -68,6 +67,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

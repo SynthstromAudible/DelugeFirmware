@@ -19,7 +19,6 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
-#include "midi/device.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -29,6 +28,7 @@
 #include "util/containers.h"
 
 import std.compat;
+import deluge.midi.device;
 
 class PostArpTriggerable;
 class NoteRow;

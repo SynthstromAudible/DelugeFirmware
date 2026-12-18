@@ -15,10 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/sysex_reassembler.h"
-#include "midi/sysex_sender.h"
-#include "midi/ump.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -29,6 +25,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

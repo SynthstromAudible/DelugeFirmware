@@ -9,7 +9,6 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "io/midi/device_registry.h"
-#include "midi/device_id.h"
 #include "model/edits/attach_recorded_sample.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_engine_setting.h"
@@ -35,12 +34,12 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "midi/device_id.h"
 #include "project/instrument_slot.h"
 #include "storage/browse/dx_cartridge_bank.h"
 #include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::gui::shell_host {
 namespace {

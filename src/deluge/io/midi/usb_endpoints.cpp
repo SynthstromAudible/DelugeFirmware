@@ -25,15 +25,11 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/midi_io.h"
 #include "memory/heaps.h"
-#include "midi/connection.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
 #include "project/midi_device_ref.h"
 #include "util/notify.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace deluge::midi {
 

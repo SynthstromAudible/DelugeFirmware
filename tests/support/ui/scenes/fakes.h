@@ -6,7 +6,6 @@
 #include "effects/state.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
-#include "midi/device_id.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
@@ -82,6 +81,7 @@
 #include <vector>
 
 import deluge.music;
+import deluge.midi.device_id;
 
 namespace deluge::ui::scenes::bind::test {
 

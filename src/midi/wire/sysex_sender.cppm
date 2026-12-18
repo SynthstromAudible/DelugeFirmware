@@ -15,15 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/ump.h"
-
+export module deluge.midi.wire:sysex_sender;
 import std.compat;
+
+import :ump;
 
 /// @file
 /// @brief Whole SysEx messages to UMP SysEx7 packets (type 0x3), and a sender that streams them as room allows.
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief A whole SysEx message, `F0 … F7`, as type-0x3 packets on one group, one packet at a time.
 ///
@@ -33,12 +32,12 @@ class Sysex7Chunker {
 public:
 	/// @param sysex The whole message, framed by `F0` and `F7`; it must outlive the chunker.
 	/// @param group The group, masked to four bits.
-	Sysex7Chunker(std::span<const uint8_t> sysex, uint8_t group)
+	constexpr Sysex7Chunker(std::span<const uint8_t> sysex, uint8_t group)
 	    : payload_{sysex.size() >= 2 ? sysex.subspan(1, sysex.size() - 2) : std::span<const uint8_t>{}},
 	      group_{static_cast<uint8_t>(group & 0x0F)} {}
 
 	/// @brief The next packet; none once the message is done.
-	[[nodiscard]] std::optional<Ump> next() {
+	[[nodiscard]] constexpr std::optional<Ump> next() {
 		if (done()) {
 			return std::nullopt;
 		}
@@ -59,7 +58,7 @@ public:
 	}
 
 	/// @brief Whether every packet has been given.
-	[[nodiscard]] bool done() const { return started_ && position_ == payload_.size(); }
+	[[nodiscard]] constexpr bool done() const { return started_ && position_ == payload_.size(); }
 
 private:
 	enum class Status : uint8_t { Complete = 0, Start = 1, Continue = 2, End = 3 };
@@ -99,7 +98,7 @@ public:
 	/// @brief Takes a message made of @p head followed by @p tail, to go on @p group.
 	/// @return False, taking nothing, while busy, when the message exceeds `kCapacity`, or when it is not framed by
 	///         `F0` and `F7`.
-	[[nodiscard]] bool start(std::span<const uint8_t> head, std::span<const uint8_t> tail, uint8_t group) {
+	[[nodiscard]] constexpr bool start(std::span<const uint8_t> head, std::span<const uint8_t> tail, uint8_t group) {
 		const size_t size = head.size() + tail.size();
 		if (busy_ || size < 2 || size > kCapacity) {
 			return false;
@@ -118,7 +117,9 @@ public:
 	}
 
 	/// @brief Takes the whole message @p sysex, to go on @p group.
-	[[nodiscard]] bool start(std::span<const uint8_t> sysex, uint8_t group) { return start(sysex, {}, group); }
+	[[nodiscard]] constexpr bool start(std::span<const uint8_t> sysex, uint8_t group) {
+		return start(sysex, {}, group);
+	}
 
 	/// @brief Writes the next packets through @p write (`bool(std::span<const Ump>)`), whole batches or none, until the
 	///        End or a refused single packet. A refused batch is tried again at half its size; nothing advances on a
@@ -152,13 +153,13 @@ public:
 	}
 
 	/// @brief Drops the message in progress, sent or not.
-	void abandon() {
+	constexpr void abandon() {
 		busy_ = false;
 		chunker_.reset();
 	}
 
 	/// @brief Whether a message is in progress.
-	[[nodiscard]] bool busy() const { return busy_; }
+	[[nodiscard]] constexpr bool busy() const { return busy_; }
 
 private:
 	std::array<uint8_t, kCapacity> buffer_{};

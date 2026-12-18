@@ -15,11 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
+export module deluge.midi.protocol:member_channel_allocator;
 import std.compat;
 
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief What the caller knows about the notes it is already sending, for one choice of member channel.
 struct ChannelUsage {

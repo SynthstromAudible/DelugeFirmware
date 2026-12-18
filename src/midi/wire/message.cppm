@@ -15,12 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include <cassert>
+
+export module deluge.midi.wire:message;
 import std.compat;
 
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief What a MIDI 1.0 message is, keyed on its wire status byte with the channel bits clear: a voice kind's value
 ///        is its status nibble in the high bits, a system kind's its whole status byte.

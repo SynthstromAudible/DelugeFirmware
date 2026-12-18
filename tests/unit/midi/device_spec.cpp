@@ -15,13 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
-
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -31,6 +24,10 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
+import deluge.midi.wire;
 
 namespace deluge::midi {
 /// A failed comparison prints its routes.

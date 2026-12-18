@@ -8,7 +8,6 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
-#include "midi/device_id.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
@@ -37,6 +36,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.midi.device_id;
 
 using deluge::project::GlobalCommand;
 using deluge::project::MidiCommand;

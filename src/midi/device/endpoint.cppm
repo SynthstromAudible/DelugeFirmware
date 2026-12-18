@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.midi.device:endpoint;
+import std.compat;
+
 /// @file
 /// @brief A hosted USB-MIDI endpoint (L4): what belongs to the whole USB device — its identity, its jack names and the
 ///        Deluge's policy towards it — and its ports, each a `Device` of its own.
 
-import std.compat;
-
-namespace deluge::midi {
+export namespace deluge::midi {
 
 class Device;
 
@@ -55,37 +55,37 @@ public:
 	/// @brief The most ports an endpoint has: USB-MIDI 1.0's cables.
 	static constexpr size_t kMaxPorts = 16;
 
-	Endpoint(EndpointKind kind, std::string name, uint16_t vendor_id, uint16_t product_id)
+	constexpr Endpoint(EndpointKind kind, std::string name, uint16_t vendor_id, uint16_t product_id)
 	    : kind_{kind}, name_{std::move(name)}, vendor_id_{vendor_id}, product_id_{product_id} {}
 
 	[[nodiscard]] constexpr EndpointKind kind() const { return kind_; }
 
-	[[nodiscard]] const std::string& name() const { return name_; }
+	[[nodiscard]] constexpr const std::string& name() const { return name_; }
 	[[nodiscard]] constexpr uint16_t vendor_id() const { return vendor_id_; }
 	[[nodiscard]] constexpr uint16_t product_id() const { return product_id_; }
 	/// @brief The endpoint takes the name and USB ids it is seen with.
-	void set_identity(std::string name, uint16_t vendor_id, uint16_t product_id) {
+	constexpr void set_identity(std::string name, uint16_t vendor_id, uint16_t product_id) {
 		name_ = std::move(name);
 		vendor_id_ = vendor_id;
 		product_id_ = product_id;
 	}
 
 	/// @brief Its ports' devices by index; null where none was made.
-	[[nodiscard]] std::span<Device* const> ports() const { return ports_; }
-	void set_port(uint8_t port, Device* device) {
+	[[nodiscard]] constexpr std::span<Device* const> ports() const { return ports_; }
+	constexpr void set_port(uint8_t port, Device* device) {
 		if (port < kMaxPorts) {
 			ports_[port] = device;
 		}
 	}
 	/// @brief How many ports it is known to have: past the last made, or as many as it named jacks for.
-	[[nodiscard]] size_t port_count() const {
+	[[nodiscard]] constexpr size_t port_count() const {
 		const auto made = std::ranges::find_last_if(ports_, [](const Device* d) { return d != nullptr; });
 		const size_t ports = made.empty() ? 0 : static_cast<size_t>(made.begin() - ports_.begin()) + 1;
 		return std::max(ports, jack_count_);
 	}
 
 	/// @brief The USB descriptor's jack names, one per cable (empty where it gave none).
-	void set_jack_names(std::span<const std::string_view> names) {
+	constexpr void set_jack_names(std::span<const std::string_view> names) {
 		jack_count_ = std::min(names.size(), kMaxPorts);
 		for (size_t port = 0; port < kMaxPorts; port++) {
 			jacks_[port] = port < jack_count_ ? std::string{names[port]} : std::string{};
@@ -96,7 +96,7 @@ public:
 	/// every jack, each distinct and non-empty (with the endpoint's name before one that does not start with it), else
 	/// the endpoint's name and the port's 1-based number. A port past the device's jacks (named by a saved reference
 	/// only) is numbered, and leaves the others their jack names.
-	[[nodiscard]] std::string port_display_name(uint8_t port) const {
+	[[nodiscard]] constexpr std::string port_display_name(uint8_t port) const {
 		const size_t count = std::max<size_t>(port_count(), 1);
 		if (count == 1) {
 			return name_;
@@ -122,17 +122,17 @@ public:
 
 	/// @brief Whether a reference to one of its ports must name the port: it has (or a saved reference said it has)
 	/// more than one.
-	[[nodiscard]] bool multi_port() const { return multi_port_ || port_count() > 1; }
+	[[nodiscard]] constexpr bool multi_port() const { return multi_port_ || port_count() > 1; }
 	/// @brief Records that a saved reference named one of its ports, so it is several-port while unplugged too.
 	constexpr void set_multi_port() { multi_port_ = true; }
 
 private:
 	/// The endpoint's name, then @p suffix; @p suffix alone for an endpoint with no name.
-	[[nodiscard]] std::string joined(const std::string& suffix) const {
+	[[nodiscard]] constexpr std::string joined(const std::string& suffix) const {
 		return name_.empty() ? suffix : name_ + " " + suffix;
 	}
 
-	[[nodiscard]] bool jacks_named(size_t count) const {
+	[[nodiscard]] constexpr bool jacks_named(size_t count) const {
 		if (jack_count_ < count) {
 			return false;
 		}
@@ -144,7 +144,7 @@ private:
 		}
 		return true;
 	}
-	[[nodiscard]] bool starts_with_name(std::string_view jack) const {
+	[[nodiscard]] constexpr bool starts_with_name(std::string_view jack) const {
 		return jack.size() >= name_.size()
 		       && std::ranges::equal(jack.substr(0, name_.size()), name_, [](char a, char b) {
 			          return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));

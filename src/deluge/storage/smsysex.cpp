@@ -1,9 +1,7 @@
 #include "storage/smsysex.h"
 #include "board_config.h"
-#include "gui/ui/ui.h"
 #include "hid/hid_sysex.h"
 #include "io/debug/log.h"
-#include "io/debug/print.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "io/midi/sysex.h"
@@ -14,8 +12,6 @@
 #include "libdeluge/storage_busy.h"
 #include "libdeluge/types.h"
 #include "memory/heaps.h"
-#include "midi/device.h"
-#include "midi/protocol/group_protocol.h"
 #include "runtime/app_loop.h"
 #include "storage/byte_channel.h"
 #include "storage/fs_status.h"
@@ -25,6 +21,8 @@
 #include "util/containers.h"
 #include "util/pack.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 #include <cstring>
 
 #define MAX_DIR_LINES 25

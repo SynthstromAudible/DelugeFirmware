@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/rpn.h"
-
+export module deluge.midi.protocol:expression_input;
 import std.compat;
 
-namespace deluge::midi {
+import :mpe_zones;
+import :rpn;
+
+export namespace deluge::midi {
 
 /// @brief Which of a zone's two pitch bend ranges: its master channel's (Main) or its member channels' (Member).
 enum class BendRangeKind : uint8_t { Main, Member };

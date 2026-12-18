@@ -104,7 +104,6 @@
 #include "definitions_cxx.hpp"
 #include "dsp/core/fixed_point.h"
 #include "memory/heaps.h"
-#include "midi/device_id.h"
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
@@ -137,6 +136,7 @@
 import deluge.music;
 
 import deluge.serialization.display_version;
+import deluge.midi.device_id;
 
 using namespace deluge::ui::scenes;
 

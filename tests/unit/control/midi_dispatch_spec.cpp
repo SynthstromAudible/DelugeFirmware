@@ -16,7 +16,6 @@
  */
 
 #include "control/midi_dispatch.h"
-#include "midi/message.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
@@ -29,6 +28,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::control;
 using deluge::control::test::RecordingReceivers;

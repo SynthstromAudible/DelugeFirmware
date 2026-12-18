@@ -15,22 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.midi.device:device;
+import std.compat;
+
+import deluge.midi.protocol;
+import deluge.midi.wire;
+
+import :device_settings;
+import :endpoint;
+
 /// @file
 /// @brief A MIDI device as a person configures it and a song names it (L4): its kind and identity, its settings, its
 ///        expression configuration (what each live group starts from; the groups are its connections'), its output
 ///        routes, and the output filter over them. Plain data; the engine does the sending.
 
-#include "midi/device_settings.h"
-#include "midi/endpoint.h"
-#include "midi/message.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
-#include "midi/protocol/mpe_zones.h"
-
-import std.compat;
-
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief What a device is attached through, named by the direction from the Deluge as USB hubs say it: DIN; upstream,
 ///        a port of what the Deluge is plugged into over USB (a computer, a tablet); downstream, a USB device plugged
@@ -98,9 +97,11 @@ struct Attachment {
 class Device {
 public:
 	/// @brief The DIN port: @p din's one port.
-	[[nodiscard]] static Device din(const Endpoint& din, bool thru) { return Device{DeviceKind::Din, din, 0, thru}; }
+	[[nodiscard]] static constexpr Device din(const Endpoint& din, bool thru) {
+		return Device{DeviceKind::Din, din, 0, thru};
+	}
 	/// @brief The computer's port @p port: port @p port of @p computer (its index the port's cable).
-	[[nodiscard]] static Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
+	[[nodiscard]] static constexpr Device upstream(const Endpoint& computer, UpstreamPort port, bool thru) {
 		Device device{DeviceKind::UsbUpstream, computer, static_cast<uint8_t>(port), thru};
 		device.upstream_port_ = port;
 		if (port == UpstreamPort::Mpe) {
@@ -110,7 +111,7 @@ public:
 		return device;
 	}
 	/// @brief Port @p port of @p endpoint. Named by the endpoint once it knows its ports (`refresh_port_names`).
-	[[nodiscard]] static Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
+	[[nodiscard]] static constexpr Device hosted(const Endpoint& endpoint, uint8_t port, bool thru) {
 		Device device{DeviceKind::UsbDownstream, endpoint, port, thru};
 		device.refresh_name();
 		return device;
@@ -119,17 +120,17 @@ public:
 	[[nodiscard]] constexpr DeviceKind kind() const { return kind_; }
 	[[nodiscard]] constexpr UpstreamPort upstream_port() const { return upstream_port_; }
 	/// @brief A hosted device's name as shown (its endpoint's name for a one-port endpoint, else per port).
-	[[nodiscard]] const std::string& name() const { return name_; }
+	[[nodiscard]] constexpr const std::string& name() const { return name_; }
 	/// @brief The endpoint (DIN's, the computer's, or a hosted device's) and which of its ports this is (0-based, the
 	/// cable).
 	[[nodiscard]] constexpr const Endpoint& endpoint() const { return *endpoint_; }
 	[[nodiscard]] constexpr uint8_t port() const { return port_; }
-	[[nodiscard]] uint16_t vendor_id() const { return endpoint_->vendor_id(); }
-	[[nodiscard]] uint16_t product_id() const { return endpoint_->product_id(); }
+	[[nodiscard]] constexpr uint16_t vendor_id() const { return endpoint_->vendor_id(); }
+	[[nodiscard]] constexpr uint16_t product_id() const { return endpoint_->product_id(); }
 	/// @brief What the Deluge sends to this device and takes from it: its endpoint's policy for its port.
 	[[nodiscard]] constexpr PortPolicy policy() const { return endpoint_->policy(port_); }
 	/// @brief Takes the name a hosted endpoint gives its port now (the computer's ports keep their own).
-	void refresh_name() {
+	constexpr void refresh_name() {
 		if (endpoint_->kind() == EndpointKind::UsbDownstream) {
 			name_ = endpoint_->port_display_name(port_);
 		}
@@ -148,7 +149,7 @@ public:
 	[[nodiscard]] constexpr const Attachment& attachment() const { return attachment_; }
 
 private:
-	Device(DeviceKind kind, const Endpoint& endpoint, uint8_t port, bool thru)
+	constexpr Device(DeviceKind kind, const Endpoint& endpoint, uint8_t port, bool thru)
 	    : kind_{kind}, endpoint_{&endpoint}, port_{port} {
 		settings_.thru = thru;
 		if (kind == DeviceKind::Din) {

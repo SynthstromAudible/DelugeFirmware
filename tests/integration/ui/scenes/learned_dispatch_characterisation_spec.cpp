@@ -8,12 +8,10 @@
 /// value is read back through the param's address. Nothing here reads an owner's knob list.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "midi/protocol/expression_config.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -77,6 +75,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.midi.protocol;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

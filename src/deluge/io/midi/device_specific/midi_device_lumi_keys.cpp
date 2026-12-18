@@ -21,7 +21,6 @@
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
-#include "midi/protocol/expression_config.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
@@ -31,6 +30,7 @@
 
 import std.compat;
 import deluge.music;
+import deluge.midi.protocol;
 
 using deluge::midi::Device;
 

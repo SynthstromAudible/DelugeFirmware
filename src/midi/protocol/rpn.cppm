@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "midi/message.h"
-
+export module deluge.midi.protocol:rpn;
 import std.compat;
 
-namespace deluge::midi {
+import deluge.midi.wire;
+
+export namespace deluge::midi {
 
 /// @brief Pitch bend sensitivity: the data entry's MSB is the range in semitones.
 inline constexpr uint16_t kRpnPitchBendSensitivity = 0;
@@ -67,7 +66,7 @@ struct Rpn {
 /// non-controller messages leave it.
 class RpnTracker {
 public:
-	[[nodiscard]] std::optional<Rpn> feed(const Message& message) {
+	[[nodiscard]] constexpr std::optional<Rpn> feed(const Message& message) {
 		if (message.kind != Kind::ControlChange || message.channel >= kChannels) {
 			return std::nullopt;
 		}

@@ -32,11 +32,8 @@
 #include "ui/widgets/core/input.h"
 
 import std.compat;
+import deluge.midi.device;
 
-namespace deluge::midi {
-class Device;
-class GroupRef;
-} // namespace deluge::midi
 class UI;
 
 namespace deluge::gui::ui {

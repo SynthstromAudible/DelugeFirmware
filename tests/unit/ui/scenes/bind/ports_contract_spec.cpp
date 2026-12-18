@@ -1,5 +1,4 @@
 #include "fakes.h"
-#include "midi/device_id.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
 #include "port_contracts.h"
@@ -55,6 +54,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.device_id;
 
 using namespace deluge::ui::scenes::bind;
 using device_path = deluge::project::device_path;

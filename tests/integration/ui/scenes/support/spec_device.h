@@ -4,12 +4,12 @@
 
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
 #include "support/midi_live_group.h"
 
 #include <algorithm>
 #include <cstdint>
+
+import deluge.midi.device;
 
 namespace deluge::ui::test {
 

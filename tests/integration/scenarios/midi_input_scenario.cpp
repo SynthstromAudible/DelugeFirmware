@@ -35,10 +35,6 @@
 #include "io/midi/midi_settings_app.h"
 #include "io/midi/sysex.h"
 #include "libdeluge/midi_io.h"
-#include "midi/device.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
-#include "midi/protocol/sysex_router.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "scenarios/support/scenario_declare.h"
@@ -58,6 +54,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 // See staging_release_scenario.cpp: the app's printf alias has no provider in this harness.
 #ifdef printf

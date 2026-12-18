@@ -29,13 +29,13 @@
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 
-#include "midi/device_id.h"
 #include "plugin/types/param.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "ui/scenes/bind/ports/learn_sink.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 import std.compat;
+import deluge.midi.device_id;
 
 namespace deluge::gui::shell_host {
 namespace {

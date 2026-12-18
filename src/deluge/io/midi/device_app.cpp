@@ -20,12 +20,10 @@
 #include "gui/l10n/strings.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_engine.h"
-#include "midi/device.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/mpe_zones.h"
 #include "storage/storage_manager.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 using deluge::midi::Device;
 using deluge::midi::DeviceKind;

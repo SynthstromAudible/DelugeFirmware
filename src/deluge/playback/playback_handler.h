@@ -22,6 +22,8 @@
 #include "definitions_cxx.hpp"
 #include "runtime/app_loop.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.wire;
 #include <etl/string.h>
 
 enum class RecordingMode {
@@ -42,11 +44,6 @@ class Action;
 class Clip;
 class InstrumentClip;
 class Kit;
-namespace deluge::midi {
-class Device;
-class GroupRef;
-struct Message;
-} // namespace deluge::midi
 namespace deluge::project {
 struct ClipMuteTarget;
 struct SectionLaunchTarget;

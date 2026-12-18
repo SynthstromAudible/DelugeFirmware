@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.midi.device:device_settings;
+import std.compat;
+
 /// @file
 /// @brief A MIDI device's saved settings (L4): plain data, kept by the device and, as the seed for ports made later,
 ///        by a hosted endpoint.
 
-import std.compat;
-
-namespace deluge::midi {
+export namespace deluge::midi {
 
 /// @brief A device's settings: plain, saved.
 struct DeviceSettings {

@@ -15,15 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/connection.h"
-#include "midi/device.h"
-#include "midi/endpoint.h"
-#include "midi/protocol/group_protocol.h"
-
 #include <array>
 #include <optional>
 
 #include <cppspec.hpp>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 using namespace deluge::midi;
 

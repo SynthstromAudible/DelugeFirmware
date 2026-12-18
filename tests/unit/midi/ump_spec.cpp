@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midi/message.h"
-#include "midi/ump.h"
 #include "support/printers/midi_message_printer.h"
 
 #include <array>
@@ -30,6 +28,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.midi.wire;
 
 using namespace deluge::midi;
 

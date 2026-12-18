@@ -18,16 +18,13 @@
 #pragma once
 #include "board_config.h"
 #include "libdeluge/midi_io.h" // DelugeMidiPort
-#include "midi/endpoint.h"
-#include "midi/protocol/expression_config.h"
-#include "midi/protocol/group_protocol.h"
 import std.compat;
+import deluge.midi.device;
+import deluge.midi.protocol;
 #ifdef __cplusplus
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 
-#include "midi/connection.h"
-#include "midi/device.h"
 #include "util/containers.h"
 class Serializer;
 class Deserializer;

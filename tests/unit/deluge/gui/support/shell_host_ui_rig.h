@@ -17,8 +17,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
-#include "midi/device.h"
-#include "midi/protocol/group_protocol.h"
 #include "ui/gfx/grid/rect.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -40,6 +38,9 @@
 #include <span>
 #include <utility>
 #include <vector>
+
+import deluge.midi.device;
+import deluge.midi.protocol;
 
 namespace shell_host_ui_rig {
 
