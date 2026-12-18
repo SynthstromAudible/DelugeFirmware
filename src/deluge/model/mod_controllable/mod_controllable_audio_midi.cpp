@@ -136,6 +136,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 
 			int32_t modPos = 0;
 			int32_t modLength = 0;
+			uint32_t modRowLength = 0;
 			bool isStepEditing = false;
 
 			if (modelStack->timelineCounterIsSet()) {
@@ -147,6 +148,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				    && timelineCounter == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 					modPos = view.modPos;
 					modLength = view.modLength;
+					modRowLength = view.modRowLength;
 					isStepEditing = true;
 				}
 
@@ -212,9 +214,13 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForClip(MIDICable& cabl
 				if (noteLock) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength),
+					    modRowLength);
+				}
 				else {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 
 				// if you're in automation view and editing the same parameter that was just updated
@@ -262,6 +268,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 
 			int32_t modPos = 0;
 			int32_t modLength = 0;
+			uint32_t modRowLength = 0;
 			bool isStepEditing = false;
 
 			if (modelStackWithThreeMainThings->timelineCounterIsSet()) {
@@ -273,6 +280,7 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 				    && timelineCounter == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 					modPos = view.modPos;
 					modLength = view.modLength;
+					modRowLength = view.modRowLength;
 					isStepEditing = true;
 				}
 			}
@@ -322,9 +330,13 @@ bool ModControllableAudio::offerReceivedCCToLearnedParamsForSong(
 				if (noteLock) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength),
+					    modRowLength);
+				}
 				else {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 
 				// check if you're currently editing the same learned param in automation view or
@@ -373,6 +385,7 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 			// region.
 			int32_t modPos = 0;
 			int32_t modLength = 0;
+			uint32_t modRowLength = 0;
 
 			if (modelStack->timelineCounterIsSet()) {
 				TimelineCounter* timelineCounter = modelStack->getTimelineCounter();
@@ -380,6 +393,7 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 				    && timelineCounter == view.activeModControllableModelStack.getTimelineCounterAllowNull()) {
 					modPos = view.modPos;
 					modLength = view.modLength;
+					modRowLength = view.modRowLength;
 				}
 
 				timelineCounter->possiblyCloneForArrangementRecording(modelStack);
@@ -408,9 +422,13 @@ bool ModControllableAudio::offerReceivedPitchBendToLearnedParams(MIDICable& cabl
 				if (held == HeldNoteLock::LOCK) {
 					instrumentClipView.noteLocks.setHeldValue(modelStackWithParam, newValue);
 				}
+				else if (held == HeldNoteLock::NONE && modLength != 0) {
+					modelStackWithParam->paramCollection->setStepFromControl(
+					    newValue, modelStackWithParam, static_cast<uint32_t>(modPos), static_cast<uint32_t>(modLength),
+					    modRowLength);
+				}
 				else if (held == HeldNoteLock::NONE) {
-					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam, modPos,
-					                                                          modLength);
+					modelStackWithParam->paramCollection->setValueFromControl(newValue, modelStackWithParam);
 				}
 				return true;
 			}

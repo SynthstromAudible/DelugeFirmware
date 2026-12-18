@@ -86,8 +86,10 @@ public:
 	// a value clamped to the parameter's range would lose.
 	void holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
 	                        RegionInterpolation interpolation = {});
+	// Whether the node either side of pos, the one before it (left) or the one after, ramps: false with no nodes.
+	[[nodiscard]] bool isNodeInterpolatedBeside(int32_t pos, bool left) const;
 	// liveOffset, if given, is the whole offset the live value takes if the write sets it, e.g. when value is it
-	// clamped. interpolation is the region's edges': only the automation editor asks for it.
+	// clamped. interpolation is the region's edges': only a step's write asks for it (ParamCollection::setStepValue()).
 	void setValueForRegion(uint32_t pos, uint32_t length, int32_t value, ModelStackWithAutoParam const* modelStack,
 	                       ActionType actionType = ActionType::NOTE_EDIT, int64_t const* liveOffset = nullptr,
 	                       RegionInterpolation interpolation = {});
@@ -136,6 +138,9 @@ public:
 	void moveRegionHorizontally(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length, int32_t offset,
 	                            int32_t lengthBeforeLoop, Action* action);
 	void deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length);
+	// Clears a region to 0, as a note placed clears its expression up to the next note: a region covering the whole
+	// loop leaves the parameter unautomated, at 0, where setValueForRegion() would automate it.
+	void clearRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack);
 	int32_t homogenizeRegion(ModelStackWithAutoParam const* modelStack, int32_t startPos, int32_t length,
 	                         int32_t startValue, bool interpolateLeftNode, bool interpolateRightNode,
 	                         int32_t effectiveLength, bool reversed, int32_t posAtWhichClipWillCut = 2147483647);

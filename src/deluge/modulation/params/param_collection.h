@@ -59,6 +59,17 @@ public:
 	// As setRegionValue(), setting the region to the parameter's whole value at its start.
 	static bool holdRegionValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t length,
 	                            RegionInterpolation interpolation = {});
+	// The width of a step's edge, which setStepValue() holds either side of a step, and of the node a pad at either end
+	// of the automation editor's line writes.
+	static constexpr int32_t kParamNodeWidth = 3;
+	// Sets one step of the stack's parameter, which must exist, as a pad pressed in the automation editor sets it, and
+	// as notes held in the clip view set their region: the step takes the value, and the automation either side keeps
+	// its shape, the nodes beside the step held at their values with their interpolation. loopLength is the
+	// automation's. False if holding the automation beside the step deleted the parameter (a patch cable or MIDI CC
+	// left without effect), writing nothing; the step's own write can delete it too, so the stack's parameter is looked
+	// up again afterwards.
+	static bool setStepValue(ModelStackWithAutoParam* modelStack, uint32_t pos, uint32_t width, int32_t value,
+	                         int32_t loopLength);
 	static bool controlsEditClipValue(ModelStackWithThreeMainThings const* modelStack);
 	// Whether a control's edit of this timeline's parameters records its automation: playback is recording into it,
 	// and the edit isn't one which waited for a song's write (Output::SongWrite).
@@ -85,6 +96,11 @@ public:
 	// False if the edit was refused, showing why, e.g. a linked edit without a cable slot in another clip.
 	bool setValueFromControl(int32_t value, ModelStackWithParamId const* modelStack, int32_t pos = 0,
 	                         int32_t length = 0, bool mayDeleteNodesInLinearRun = true);
+	// As setValueFromControl() of a region, for the notes held in the clip view, from the first's start to the last's
+	// end: written as setStepValue() writes a step. The region wraps round to the automation's start if the automation
+	// loops with the notes' row, rowLength long, and otherwise stops at its end.
+	bool setStepFromControl(int32_t value, ModelStackWithParamId const* modelStack, uint32_t pos, uint32_t width,
+	                        uint32_t rowLength);
 
 	virtual void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength = 0) = 0;
 	// Storage a collection keeps in a block of its own, which a clone needs a new block for before beenCloned().
@@ -178,6 +194,9 @@ protected:
 	}
 
 private:
+	// The stack's parameter for a control's write, created if the collection lacks it (a route or MIDI CC): nullptr,
+	// showing why, if it can't be.
+	ModelStackWithAutoParam* autoParamToWrite(ModelStackWithParamId const* modelStack);
 	// After a write which may have deleted the stack's parameter, looks it up again, updating the stack's autoParam
 	// to the parameter's current one, or nullptr if it's gone. Returns whether it's still there.
 	static bool findParamAgain(ModelStackWithAutoParam* modelStack);

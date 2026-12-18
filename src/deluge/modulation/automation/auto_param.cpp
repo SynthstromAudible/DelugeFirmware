@@ -1126,6 +1126,29 @@ void AutoParam::setLiveValuePossiblyForRegion(int32_t value, ModelStackWithAutoP
 	}
 }
 
+void AutoParam::clearRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack) {
+	const auto effective_length = static_cast<uint32_t>(modelStack->getLoopLength());
+	if (length < effective_length) {
+		setValueForRegion(pos, length, 0, modelStack);
+		return;
+	}
+	if (pos >= effective_length) {
+		return;
+	}
+	const int32_t old_value = getCurrentValue();
+	const bool automated_before = isAutomated();
+	Action* action = actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
+	if (action) {
+		action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
+	}
+	if (automated_before) {
+		deleteAutomation(action, modelStack, false);
+	}
+	setCurrentValueBasicForSetup(0);
+	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, automated_before, automated_before,
+	                                                          false);
+}
+
 // For MPE when a note gets deleted, and we want to just simply delete nodes and let previous ones' value spill into
 // this area.
 void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStack, int32_t pos, int32_t length) {
@@ -1191,16 +1214,30 @@ void AutoParam::deleteNodesWithinRegion(ModelStackWithAutoParam const* modelStac
 	modelStack->paramCollection->notifyParamModifiedInSomeWay(modelStack, old_value, true, true, isAutomated());
 }
 
+bool AutoParam::isNodeInterpolatedBeside(int32_t pos, bool left) const {
+	if (nodeCount() == 0) {
+		return false;
+	}
+	int32_t right_i = searchNodes(pos + static_cast<int32_t>(!left), GREATER_OR_EQUAL);
+	if (right_i >= nodeCount()) {
+		right_i = 0;
+	}
+	if (!left) {
+		return nodeAt(right_i)->interpolated;
+	}
+	int32_t left_i = right_i - 1;
+	if (left_i < 0) {
+		left_i += nodeCount();
+	}
+	return nodeAt(left_i)->interpolated;
+}
+
 void AutoParam::holdValueForRegion(uint32_t pos, uint32_t length, ModelStackWithAutoParam const* modelStack,
                                    RegionInterpolation interpolation) {
 	int64_t offset = getOffsetAtPos(pos, modelStack);
 	// The live value, if the write sets it, gets the whole offset too, so playback and the stored step agree when the
 	// clip value changes.
 	setValueForRegion(pos, length, resolveOffset(offset), modelStack, ActionType::NOTE_EDIT, &offset, interpolation);
-	// A write over the whole loop leaves no nodes, and can delete a route.
-	if (length >= static_cast<uint32_t>(modelStack->getLoopLength())) {
-		return;
-	}
 	int32_t i = nodes.search(static_cast<int32_t>(pos), GREATER_OR_EQUAL);
 	if (i < nodes.getNumElements() && nodes.getElement(i)->pos == static_cast<int32_t>(pos)) {
 		nodes.getElement(i)->offset = offset;
@@ -1235,20 +1272,27 @@ void AutoParam::setValueForRegion(uint32_t pos, uint32_t length, int32_t value,
 
 	// First, special case if our region covers the whole NoteRow / Clip / TimelineCounter. A longer region covers it
 	// too: a note's region runs round its row's loop, which can be longer than the clip's, and homogenizeRegion()
-	// would wrap it onto itself.
+	// would wrap it onto itself. It's still an edit of the automation, which leaves the clip value as it was: one node
+	// at the region's start holds the value the whole way round.
 	if (length >= static_cast<uint32_t>(effectiveLength)) {
 		if (isAutomated()) {
 			// Notified once the value is in place, below: notifying now could delete a patch cable left with no
 			// effect, moving another cable into this one's place.
 			deleteAutomation(action, modelStack, false);
-			automationChanged = true;
+		}
+		else if (action) {
+			action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
+		}
+		if (setNodeAtPos(static_cast<int32_t>(pos), value, false) < 0) {
+			display->displayError(Error::INSUFFICIENT_RAM);
+		}
+		else if (liveOffset != nullptr) {
+			setCurveValue(*liveOffset);
 		}
 		else {
-			if (action) {
-				action->recordParamChangeIfNotAlreadySnapshotted(modelStack, false);
-			}
+			setCurrentValueBasicForSetup(value);
 		}
-		setCurrentValueBasicForSetup(value);
+		automationChanged = automatedBefore || isAutomated();
 	}
 
 	// Or, normal case

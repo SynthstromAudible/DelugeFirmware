@@ -99,7 +99,9 @@
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
 #include "util/try.h"
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <new>
 #include <string.h>
 #include <vector>
@@ -2586,6 +2588,12 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						editPadPresses[i].intendedLength = newLength;
 					}
 					editPadPresses[i].deleteOnDepress = false;
+					// The knobs edit the held notes, so their region now ends where the lengthened note does
+					if (view.modLength != 0u && view.modNoteRowId == modelStackWithNoteRow->noteRowId
+					    && static_cast<uint32_t>(noteStartPos) >= view.modPos) {
+						view.setModRegion(view.modPos, noteStartPos + newLength - view.modPos,
+						                  modelStackWithNoteRow->noteRowId, view.modRowLength);
+					}
 					if (rootUI == this) {
 						uiNeedsRendering(this, 1 << yDisplay, 0);
 					}
@@ -2766,19 +2774,16 @@ void InstrumentClipView::editPadAction(bool state, uint8_t yDisplay, uint8_t xDi
 						}
 					}
 
-					// Edit mod knob values for this Note's region
-					int32_t distanceToNextNote = clip->getDistanceToNextNote(lastNote, modelStackWithNoteRow);
-
 					if (instrument->type == OutputType::KIT) {
 						setSelectedDrum(noteRow->drum);
 					}
 
-					// Can only set the mod region after setting the selected drum! Otherwise the params' currentValues
-					// don't end up right
-					view.setModRegion(
-					    firstNote->pos,
-					    std::max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos, squareWidth),
-					    modelStackWithNoteRow->noteRowId);
+					// Edit mod knob values for the held notes, from the first one's start to the last one's end: the
+					// square's note, or the leftmost to the rightmost of a blurred square's. Can only set the mod
+					// region after setting the selected drum! Otherwise the params' currentValues don't end up right
+					view.setModRegion(firstNote->pos,
+					                  static_cast<uint32_t>(lastNote->pos + lastNote->getLength() - firstNote->pos),
+					                  modelStackWithNoteRow->noteRowId, modelStackWithNoteRow->getLoopLength());
 
 					// Knob turns while this is held can lock the note's params; arm its slot before the audition
 					// below, so the auditioned voice can be found and updated as they come in
@@ -7574,6 +7579,57 @@ int32_t InstrumentClipView::editNoteRepeat(int32_t offset, bool displayValue) {
 	return newNumNotes;
 }
 
+// Sets the knobs' region over the notes held at a pad after a nudge, which moved the held note (the one at notePos, if
+// any) and none of the pad's others: from the leftmost of the notes starting in the pad's square, and the held note,
+// which the nudge can move out of the square, to the rightmost one's end.
+void InstrumentClipView::setModRegionForNudgedNotes(ModelStackWithNoteRow* modelStack, int32_t xDisplay,
+                                                    int32_t notePos) {
+	NoteRow* noteRow = modelStack->getNoteRow();
+	const int32_t rowLength = modelStack->getLoopLength();
+	const int32_t squareStart = getPosFromSquare(xDisplay);
+	const int32_t squareWidth = getSquareWidth(xDisplay, rowLength);
+
+	// The notes' starts and ends, from the square's start
+	int32_t regionStart = std::numeric_limits<int32_t>::max();
+	int32_t regionEnd = std::numeric_limits<int32_t>::min();
+	auto take = [&](Note* note, int32_t start) {
+		regionStart = std::min(regionStart, start);
+		regionEnd = std::max(regionEnd, start + note->getLength());
+	};
+	for (int32_t i = noteRow->notes.search(squareStart, GREATER_OR_EQUAL); i < noteRow->notes.getNumElements(); i++) {
+		Note* note = noteRow->notes.getElement(i);
+		if (note->pos >= squareStart + squareWidth) {
+			break;
+		}
+		take(note, note->pos - squareStart);
+	}
+	Note* held = noteRow->notes.getElement(noteRow->notes.search(notePos, GREATER_OR_EQUAL));
+	if (held != nullptr && held->pos == notePos) {
+		// Outside the square, on whichever side of it is nearer, round the row
+		int32_t start = notePos - squareStart;
+		if (start < 0) {
+			start += rowLength;
+		}
+		if (start >= squareWidth && start - squareWidth > rowLength - start) {
+			start -= rowLength;
+		}
+		take(held, start);
+	}
+
+	if (regionStart > regionEnd) {
+		view.setModRegion();
+		return;
+	}
+	int32_t pos = squareStart + regionStart;
+	if (pos < 0) {
+		pos += rowLength;
+	}
+	else if (pos >= rowLength) {
+		pos -= rowLength;
+	}
+	view.setModRegion(pos, regionEnd - regionStart, modelStack->noteRowId, rowLength);
+}
+
 // GCC doesn't like the MODEL_STACK_MAX_SIZE on the stack
 #pragma GCC push
 #pragma GCC diagnostic ignored "-Wstack-usage="
@@ -7871,22 +7927,9 @@ abandonModRegion:
 		view.setModRegion();
 	}
 
-	// Otherwise, update it for what they actually intend
+	// Otherwise, the knobs edit the held notes where they are now
 	else {
-
-		int32_t i = noteRow->notes.search(newPos, GREATER_OR_EQUAL);
-		Note* note = noteRow->notes.getElement(i);
-		if (!note || note->pos != newPos) {
-			goto abandonModRegion;
-		}
-
-		// Edit mod knob values for this Note's region
-		ModelStackWithNoteRow* modelStackWithNoteRow = modelStackWithTimelineCounter->addNoteRow(noteRowId, noteRow);
-		int32_t distanceToNextNote = currentClip->getDistanceToNextNote(note, modelStackWithNoteRow);
-		// view.setModRegion(newPos, max((uint32_t)distanceToNextNote + lastNote->pos - firstNote->pos,
-		// squareWidth));
-		// // This is what happens with initial press, kinda different...
-		view.setModRegion(newPos, distanceToNextNote, modelStackWithNoteRow->noteRowId);
+		setModRegionForNudgedNotes(modelStackWithTimelineCounter->addNoteRow(noteRowId, noteRow), xDisplay, newPos);
 	}
 
 	uiNeedsRendering(this, 0xFFFFFFFF, 0);

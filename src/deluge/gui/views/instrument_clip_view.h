@@ -419,6 +419,7 @@ private:
 	std::array<RGB, kDisplayHeight> rowBlurColour;
 
 	// note functions
+	void setModRegionForNudgedNotes(ModelStackWithNoteRow* modelStack, int32_t xDisplay, int32_t notePos);
 	void nudgeNotes(int32_t offset, bool displayValue = true, int32_t* value = nullptr);
 	void moveNotePosition(int32_t offset);
 	void adjustNoteLength(int32_t offset);
