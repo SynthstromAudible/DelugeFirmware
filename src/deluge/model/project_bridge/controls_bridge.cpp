@@ -29,6 +29,7 @@
 #include "instruments/classic/naming.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/route_key.h"
+#include "instruments/classic/schema.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
@@ -57,6 +58,10 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 #include "serialization/firmware_version.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 
@@ -412,6 +417,32 @@ void encodeInstrument(const deluge::plugin::StateHandle& state, deluge::serializ
 	}
 }
 
+/// A sound's node entries, read onto a new sound's state as decodeInstrument reads an element.
+std::expected<deluge::plugin::StateHandle, deluge::serialization::schema::LoadError>
+readInstrumentEntries(deluge::serialization::schema::Reader& in, int32_t tick_magnitude,
+                      deluge::serialization::schema::WalkContext& walk) {
+	auto read = deluge::instruments::classic::read_sound_node(
+	    in,
+	    deluge::instruments::classic::with_song_defaults(deluge::instruments::classic::SoundState{},
+		                                                 deluge::model::songDefaults(tick_magnitude)),
+	    {.input_tick_magnitude = tick_magnitude}, walk);
+	if (!read) {
+		return std::unexpected(std::move(read.error()));
+	}
+	return deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(std::move(*read));
+}
+
+void writeInstrumentEntries(const deluge::plugin::StateHandle& state, deluge::serialization::schema::Writer& out,
+                            int32_t tick_magnitude) {
+	const deluge::instruments::classic::SoundState* sound = state.as<deluge::instruments::classic::DelugeSynth>();
+	if (sound == nullptr) {
+		out.begin_record();
+		out.end_record();
+		return;
+	}
+	deluge::instruments::classic::write_sound_node(*sound, out, {.input_tick_magnitude = tick_magnitude});
+}
+
 } // namespace
 
 deluge::project::CodecPlugins codecPlugins() {
@@ -421,6 +452,8 @@ deluge::project::CodecPlugins codecPlugins() {
 	        .chains = chainCodec(),
 	        .instruments = {.decode = &decodeInstrument,
 	                        .encode = &encodeInstrument,
+	                        .write_entries = &writeInstrumentEntries,
+	                        .read_entries = &readInstrumentEntries,
 	                        .decode_cable_depths = &decodeCableDepths,
 	                        .decode_cable_list = &decodeCableList,
 	                        .depth_of_cable = &depthOfCableWord,

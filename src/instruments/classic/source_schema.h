@@ -105,9 +105,25 @@ inline constexpr sch::FieldDesc kPitchValue = sch::value_record(kPitchDesc);
 static_assert(binds_each_row(kPitchFields, kRows, "dx7"), "every DX7 row is a pitch field");
 static_assert(binds_each_row(kPitchFields, kRows, "modulator1"), "every modulator row is a pitch field");
 
+/// A zone's sample position as the file holds it: a 32-bit word, read sign-extended (a file's -1 reads as the widest
+/// position) and written back as the signed number it was read from, as the element codec does.
+inline void write_sample_pos(const uint64_t& pos, const sch::ScalarRule& /*rule*/, sch::Writer& out) {
+	out.integer(static_cast<int64_t>(pos));
+}
+inline std::expected<void, sch::LoadError::Kind> read_sample_pos(uint64_t& pos, const sch::ScalarRule& /*rule*/,
+                                                                 sch::Reader& in, sch::WalkContext& /*walk*/) {
+	const std::optional<int64_t> number = in.integer();
+	if (!number) {
+		return std::unexpected(sch::LoadError::Kind::WrongType);
+	}
+	pos = static_cast<uint64_t>(*number);
+	return {};
+}
+inline constexpr sch::ScalarCodec kSamplePos = sch::scalar_codec_of<&write_sample_pos, &read_sample_pos>("integer");
+
 inline constexpr std::array kZoneFields{
-    sch::scalar<&synth::SampleZone::start>("start"),
-    sch::scalar<&synth::SampleZone::end>("end"),
+    sch::scalar_with<&synth::SampleZone::start>("start", kSamplePos, {}),
+    sch::scalar_with<&synth::SampleZone::end>("end", kSamplePos, {}),
     sch::scalar<&synth::SampleZone::loop_start>("loopStart"),
     sch::scalar<&synth::SampleZone::loop_end>("loopEnd"),
 };

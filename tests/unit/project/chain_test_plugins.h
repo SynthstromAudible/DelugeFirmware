@@ -5,9 +5,14 @@
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
+#include "effects/schema.h"
 #include "effects/state.h"
 #include "plugin/state_handle.h"
 #include "project/fx_chain.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
+#include "serialization/schema/walk_context.h"
+#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 #include <cstdint>
 #include <string>
@@ -47,12 +52,39 @@ inline void encode_chain(const FxChain& chain, serialization::Value& element, in
 	                     element);
 }
 
+inline std::expected<FxChain, serialization::schema::LoadError>
+read_chain_entries(serialization::schema::Reader& in, ChainHome home, int32_t tick_magnitude,
+                   serialization::schema::WalkContext& walk) {
+	auto read = effects::read_chain_node(in, effects::ChainNode{}, {.input_tick_magnitude = tick_magnitude}, walk);
+	if (!read) {
+		return std::unexpected(std::move(read.error()));
+	}
+	FxChain chain{.reverb_return = effects::reverb_return(home_of(home)),
+	              .effects = plugin::StateHandle::of<effects::DelugeEffects>(std::move(read->states)),
+	              .mod_fx_param = read->view.mod_fx_param,
+	              .filter_type = read->view.filter_type};
+	for (std::string_view effect : effects::chain_effects(home_of(home))) {
+		chain.slots.push_back({.effect = std::string(effect)});
+	}
+	return chain;
+}
+
+inline void write_chain_entries(const FxChain& chain, serialization::schema::Writer& out, int32_t tick_magnitude) {
+	const effects::EffectStates* states = chain.effects.as<effects::DelugeEffects>();
+	effects::write_chain_node({.states = states != nullptr ? *states : effects::EffectStates{},
+	                           .view = {.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}},
+	                          out, {.input_tick_magnitude = tick_magnitude});
+}
+
 } // namespace detail
 
 /// @brief The chain codec built on the effects library.
 /// @return A ChainCodec whose decode and encode go through the effects library's chain codec.
 inline ChainCodec test_chain_codec() {
-	return ChainCodec{.decode = &detail::decode_chain, .encode = &detail::encode_chain};
+	return ChainCodec{.decode = &detail::decode_chain,
+	                  .encode = &detail::encode_chain,
+	                  .write_entries = &detail::write_chain_entries,
+	                  .read_entries = &detail::read_chain_entries};
 }
 
 } // namespace deluge::project::test

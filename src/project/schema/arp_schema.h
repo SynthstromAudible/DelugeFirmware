@@ -5,6 +5,7 @@
 /// none.
 
 #include "plugin/setting_fields.h"
+#include "plugin/sync_codec.h"
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"
 #include "project/arp_record.h"
@@ -12,11 +13,7 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/hex_bytes.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 
 import std.compat;
 
@@ -52,31 +49,7 @@ struct HostValue {
 };
 
 /// The sync type is a choice whose words are the numbers the record stores (0, 10, 19): written as its word.
-inline void write_sync_type(const uint8_t& type, const sch::ScalarRule& rule, sch::Writer& out) {
-	const std::string word = std::to_string(type);
-	if (std::ranges::contains(rule.words, std::string_view{word})) {
-		out.text(word);
-	}
-	else {
-		out.integer(type); // a type with no word: reading it back fails at its path
-	}
-}
-inline std::expected<void, sch::LoadError::Kind> read_sync_type(uint8_t& type, const sch::ScalarRule& rule,
-                                                                sch::Reader& in, sch::WalkContext& context) {
-	const std::optional<std::string> word = in.text();
-	if (!word) {
-		return std::unexpected(sch::LoadError::Kind::WrongType);
-	}
-	if (!std::ranges::contains(rule.words, std::string_view{*word})) {
-		context.note(sch::LoadNote::Kind::UnknownWord);
-		return {};
-	}
-	uint8_t read = 0;
-	std::from_chars(word->data(), word->data() + word->size(), read);
-	type = read;
-	return {};
-}
-inline constexpr sch::ScalarCodec kSyncTypeCodec = sch::scalar_codec_of<&write_sync_type, &read_sync_type>("integer");
+inline constexpr sch::ScalarCodec kSyncTypeCodec = plugin::kSyncTypeCodec<uint8_t>;
 
 inline constexpr sch::FieldDesc kHostNumber = sch::value_scalar<int32_t>();
 

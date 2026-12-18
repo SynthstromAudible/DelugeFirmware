@@ -9,10 +9,11 @@
 #include "project/instrument_slot.h"
 #include "serialization/firmware_version.h"
 #include "serialization/schema/descriptor.h"
+#include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/typed_ops.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/value.h"
 
 import std.compat;
 
@@ -27,13 +28,15 @@ struct CleanContext {
 	int32_t tick_magnitude;
 };
 
-/// The node version the instrument's entries are written in: today's sound element's form.
-inline constexpr uint32_t kInstrumentStateVersion = 1;
-/// The firmware a version-1 node's entries are read as: today's form, which no older file's rule applies to.
+/// The node version the instrument's entries are written in: the classic sound's schema (instruments/classic/schema.h).
+/// Version 1, the sound element's form, is read by the codec's element decode.
+inline constexpr uint32_t kInstrumentStateVersion = 2;
+/// The firmware a version-1 node's entries are read as: that form's, which no older file's rule applies to.
 inline constexpr FirmwareVersion kInstrumentStateFirmware =
     FirmwareVersion::community({.major = 2, .minor = 0, .patch = 0});
-/// The node version a chain's entries are written in: today's element form.
-inline constexpr uint32_t kChainStateVersion = 1;
+/// The node version a chain's entries are written in: the chain node's schema (effects/schema.h). Version 1, the owner
+/// element's form, is read by the codec's element decode.
+inline constexpr uint32_t kChainStateVersion = 2;
 
 /// @brief Whether an instrument slot holds a state of its own.
 /// @param slot The slot.
@@ -45,16 +48,21 @@ inline constexpr uint32_t kChainStateVersion = 1;
 /// @param out     Where to write.
 /// @param context The codecs and the song's tick magnitude.
 void write_instrument_state(const InstrumentSlot& slot, sch::Writer& out, const CleanContext& context);
-/// @brief Read an instrument slot's state from its node: decoded when the slot's plugin is the Deluge instrument
-///        and its codec is registered, kept otherwise. The slot's plugin id is read before its state, whatever the
-///        document's key order, because the walk reads plugin fields last.
+/// @brief Read an instrument slot's state from its node, in stream: decoded when the slot's plugin is the Deluge
+///        instrument and its codec is registered (a version-1 node by the codec's element decode), kept otherwise,
+///        or when its version is newer than this firmware writes. The slot's plugin id is read first: the state waits
+///        for it (instrument_ready).
 /// @param slot    The slot.
-/// @param node    The node, or `null`.
+/// @param in      The reader, on the node or `null`.
 /// @param context The codecs.
 /// @param walk    The walk, which notes a node version that differs.
 /// @return What the read made of the node.
-[[nodiscard]] sch::PluginRead read_instrument_state(InstrumentSlot& slot, const serialization::Value& node,
-                                                    const CleanContext& context, sch::WalkContext& walk);
+[[nodiscard]] std::expected<sch::PluginOutcome, sch::LoadError>
+read_instrument_state(InstrumentSlot& slot, sch::Reader& in, const CleanContext& context, sch::WalkContext& walk);
+/// @brief Whether an instrument slot's state can be read yet: once its plugin id is.
+/// @param slot The slot.
+/// @return True when the slot names its plugin.
+[[nodiscard]] bool instrument_ready(const InstrumentSlot& slot);
 /// @brief Whether a chain holds a state of its own.
 /// @param chain The chain.
 /// @return True when its effects handle holds one. A decoded chain always does; one without is the default chain.
@@ -65,27 +73,28 @@ void write_instrument_state(const InstrumentSlot& slot, sch::Writer& out, const 
 /// @param out     Where to write.
 /// @param context The codecs and the song's tick magnitude.
 void write_chain(const FxChain& chain, sch::Writer& out, const CleanContext& context);
-/// @brief Read a kit's or audio track's chain from its node; `null` reads as the default chain.
+/// @brief Read a kit's or audio track's chain from its node, in stream; `null` reads as the default chain. A version-1
+///        node is read by the codec's element decode; a newer one, or one with no codec registered, is kept.
 /// @param chain   The chain.
-/// @param node    The node, or `null`.
+/// @param in      The reader, on the node or `null`.
 /// @param context The codecs.
 /// @param walk    The walk, which notes a node version that differs.
 /// @return What the read made of the node.
-[[nodiscard]] sch::PluginRead read_track_chain(FxChain& chain, const serialization::Value& node,
-                                               const CleanContext& context, sch::WalkContext& walk);
+[[nodiscard]] std::expected<sch::PluginOutcome, sch::LoadError>
+read_track_chain(FxChain& chain, sch::Reader& in, const CleanContext& context, sch::WalkContext& walk);
 /// @brief Read the song master's chain from its node (as read_track_chain).
 /// @param chain   The chain.
-/// @param node    The node, or `null`.
+/// @param in      The reader, on the node or `null`.
 /// @param context The codecs.
 /// @param walk    The walk, which notes a node version that differs.
 /// @return What the read made of the node.
-[[nodiscard]] sch::PluginRead read_master_chain(FxChain& chain, const serialization::Value& node,
-                                                const CleanContext& context, sch::WalkContext& walk);
+[[nodiscard]] std::expected<sch::PluginOutcome, sch::LoadError>
+read_master_chain(FxChain& chain, sch::Reader& in, const CleanContext& context, sch::WalkContext& walk);
 
 /// @brief An instrument slot's state (the member is the InstrumentSlot).
 inline constexpr sch::PluginOps kInstrumentStateOps =
-    sch::plugin_ops_of<&instrument_has_state, &write_instrument_state, &read_instrument_state>("deluge.instrument",
-	                                                                                           kInstrumentStateVersion);
+    sch::plugin_ops_of<&instrument_has_state, &write_instrument_state, &read_instrument_state, &instrument_ready>(
+        "deluge.instrument", kInstrumentStateVersion);
 /// @brief A kit's or audio track's chain (the member is the FxChain).
 inline constexpr sch::PluginOps kTrackChainOps =
     sch::plugin_ops_of<&chain_has_state, &write_chain, &read_track_chain>("deluge.effects/track", kChainStateVersion);

@@ -205,6 +205,18 @@ describe sound_node("a classic sound's node, by schema", ${
 		}
 	});
 
+	it("writes a sample zone's end of -1 as the file did, and reads it back", _ {
+		SoundState sound = subtractive();
+		SampleState unset = sample();
+		unset.ranges[0].zone.end = std::numeric_limits<uint64_t>::max(); // the file's -1, read sign-extended
+		std::get<SubtractiveState>(sound.plays.engine).oscillators.slots[0] = unset;
+		const Value entries = written(sound, 1);
+		expect(at(entries, "plays/engine/oscillators/slots/0/ranges/0/zone/end")).to_equal(Value::make_integer(-1));
+		const auto read = read_back(entries, SoundState{}, 1);
+		expect(read).to_have_value();
+		expect(*read).to_equal(sound);
+	});
+
 	it("writes a DX7 patch's 156 bytes as hex", _ {
 		const Value params = at(written(dx7(), 1), "plays/engine/patch/params");
 		expect(params.is_text() ? params.str().size() : std::size_t{0}).to_equal(std::size_t{312});
