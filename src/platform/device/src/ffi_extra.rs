@@ -62,6 +62,38 @@ pub unsafe extern "C" fn deluge_runtime_abort(message: *const core::ffi::c_char)
     panic!("libc++: {text}");
 }
 
+/// Reports a failed C or C++ `assert` (live in Debug builds) through the panic handler. picolibc's own
+/// `__assert_func` prints to `stderr`, a stream the application must define and this one doesn't.
+///
+/// # Safety
+///
+/// Each pointer is null or a NUL-terminated string, as picolibc's `assert` passes them.
+#[cfg(all(target_os = "none", deluge_runtimes = "llvm"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn __assert_func(
+    file: *const core::ffi::c_char,
+    line: core::ffi::c_int,
+    function: *const core::ffi::c_char,
+    expression: *const core::ffi::c_char,
+) -> ! {
+    let text = |pointer: *const core::ffi::c_char| {
+        if pointer.is_null() {
+            "?"
+        } else {
+            // SAFETY: the caller passes null or a NUL-terminated string.
+            unsafe { core::ffi::CStr::from_ptr(pointer) }
+                .to_str()
+                .unwrap_or("?")
+        }
+    };
+    panic!(
+        "assert({}) failed: {}:{line} in {}",
+        text(expression),
+        text(file),
+        text(function)
+    );
+}
+
 /// Replaces libstdc++'s default terminate handler, `__gnu_cxx::__verbose_terminate_handler`.
 ///
 /// The stock handler demangles the active exception's type name and writes it to stderr, which
