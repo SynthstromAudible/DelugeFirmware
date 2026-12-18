@@ -3812,6 +3812,28 @@
               "tag": "c1.2"
             },
             {
+              "varName": "menuEnableLoopSong",
+              "token": "STRING_FOR_COMMUNITY_FEATURE_LOOP_SONG",
+              "oled": "Loop Song",
+              "code": "LPSG",
+              "children": [
+                {
+                  "varName": "virtualSelector_menuEnableLoopSong_0",
+                  "token": "LITERAL_virtualSelector_menuEnableLoopSong_0",
+                  "oled": "Off",
+                  "code": "Off",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_menuEnableLoopSong_1",
+                  "token": "LITERAL_virtualSelector_menuEnableLoopSong_1",
+                  "oled": "On",
+                  "code": "On",
+                  "children": []
+                }
+              ]
+            },
+            {
               "varName": "menuAlternativeTapTempoBehaviour",
               "token": "STRING_FOR_COMMUNITY_FEATURE_ALTERNATIVE_TAP_TEMPO_BEHAVIOUR",
               "oled": "Alternative Tap Tempo Behaviour",
@@ -3955,6 +3977,28 @@
                 }
               ],
               "tag": "c1.3"
+            },
+            {
+              "varName": "menu_arp_freeze",
+              "token": "STRING_FOR_COMMUNITY_FEATURE_ARP_FREEZE",
+              "oled": "Arp Freeze",
+              "code": "FREZ",
+              "children": [
+                {
+                  "varName": "virtualSelector_menu_arp_freeze_0",
+                  "token": "LITERAL_virtualSelector_menu_arp_freeze_0",
+                  "oled": "Off",
+                  "code": "Off",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_menu_arp_freeze_1",
+                  "token": "LITERAL_virtualSelector_menu_arp_freeze_1",
+                  "oled": "On",
+                  "code": "On",
+                  "children": []
+                }
+              ]
             }
           ],
           "tag": "c1.0"
@@ -4960,15 +5004,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -5273,6 +5317,57 @@
           "tag": "c1.2"
         },
         {
+          "varName": "songTimeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "songBeatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "songUnitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_songUnitMenu_0",
+                  "token": "LITERAL_songUnitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_songUnitMenu_1",
+                  "token": "LITERAL_songUnitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_songUnitMenu_2",
+                  "token": "LITERAL_songUnitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_songUnitMenu_3",
+                  "token": "LITERAL_songUnitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
           "varName": "activeScaleMenu",
           "token": "STRING_FOR_ACTIVE_SCALES",
           "oled": "Active Scales",
@@ -5437,6 +5532,29 @@
             }
           ],
           "tag": "c1.3"
+        },
+        {
+          "varName": "loopSongMenu",
+          "token": "STRING_FOR_LOOP_SONG",
+          "oled": "Loop song",
+          "code": "LOOP",
+          "children": []
+        },
+        {
+          "varName": "reverbSendUSBMenu",
+          "token": "STRING_FOR_REVERB_SEND_ROUTING",
+          "oled": "Reverb send to",
+          "code": "RSND",
+          "children": [
+            {
+              "varName": "virtualSelector_reverbSendUSBMenu_0",
+              "token": "STRING_FOR_INTERNAL",
+              "oled": "Internal",
+              "code": "INT",
+              "children": []
+            }
+          ],
+          "tag": "c1.4"
         },
         {
           "varName": "configureSongMacrosMenu",
@@ -6514,15 +6632,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -6817,6 +6935,28 @@
           "code": "COMP",
           "children": [
             {
+              "varName": "compMode",
+              "token": "STRING_FOR_MODE",
+              "oled": "Mode",
+              "code": "Mode",
+              "children": [
+                {
+                  "varName": "virtualSelector_compMode_0",
+                  "token": "STRING_FOR_COMPRESSOR_SINGLE_BAND",
+                  "oled": "Single",
+                  "code": "SNGL",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_compMode_1",
+                  "token": "STRING_FOR_DOTT",
+                  "oled": "DOTT",
+                  "code": "DOTT",
+                  "children": []
+                }
+              ]
+            },
+            {
               "varName": "threshold",
               "token": "STRING_FOR_THRESHOLD",
               "oled": "Threshold",
@@ -6863,6 +7003,217 @@
               "code": "Hpf",
               "children": [],
               "tag": "c1.1"
+            },
+            {
+              "varName": "dottCharacter",
+              "token": "STRING_FOR_COMPRESSOR_CHARACTER",
+              "oled": "Character",
+              "code": "CHAR",
+              "children": []
+            },
+            {
+              "varName": "dottVibe",
+              "token": "STRING_FOR_COMPRESSOR_VIBE",
+              "oled": "Vibe",
+              "code": "Vibe",
+              "children": []
+            },
+            {
+              "varName": "dottSkew",
+              "token": "STRING_FOR_COMPRESSOR_UP_DOWN_SKEW",
+              "oled": "Up/Down",
+              "code": "SKEW",
+              "children": []
+            },
+            {
+              "varName": "dottOutputGain",
+              "token": "STRING_FOR_COMPRESSOR_OUTPUT_GAIN",
+              "oled": "Output Gain",
+              "code": "GAIN",
+              "children": []
+            },
+            {
+              "varName": "dottCrossoverType",
+              "token": "STRING_FOR_COMPRESSOR_CROSSOVER_TYPE",
+              "oled": "Crossover",
+              "code": "XOVR",
+              "children": [
+                {
+                  "varName": "virtualSelector_dottCrossoverType_0",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_AP6",
+                  "oled": "AP 6dB",
+                  "code": "AP6",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_1",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_QUIRKY",
+                  "oled": "Quirky",
+                  "code": "QURK",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_2",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWISTED",
+                  "oled": "Twisted",
+                  "code": "TWST",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_3",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_WEIRD",
+                  "oled": "Weird",
+                  "code": "WIRD",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_4",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2_FAST",
+                  "oled": "LR2 Fast",
+                  "code": "LR2F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_5",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2",
+                  "oled": "LR2",
+                  "code": "LR2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_6",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4_FAST",
+                  "oled": "LR4 Fast",
+                  "code": "LR4F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_7",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4",
+                  "oled": "LR4",
+                  "code": "LR4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_8",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_INVERTED",
+                  "oled": "Inverted",
+                  "code": "INVR",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_9",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWIST3",
+                  "oled": "Twist3",
+                  "code": "TWS3",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "dottSoftClip",
+              "token": "STRING_FOR_COMPRESSOR_SOFT_CLIP",
+              "oled": "Soft Clip",
+              "code": "CLIP",
+              "children": []
+            },
+            {
+              "varName": "dottLowCrossover",
+              "token": "STRING_FOR_COMPRESSOR_LOW_CROSSOVER",
+              "oled": "Low Crossover",
+              "code": "LXOV",
+              "children": []
+            },
+            {
+              "varName": "dottHighCrossover",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_CROSSOVER",
+              "oled": "High Crossover",
+              "code": "HXOV",
+              "children": []
+            },
+            {
+              "varName": "dottLowThreshold",
+              "token": "STRING_FOR_COMPRESSOR_LOW_THRESHOLD",
+              "oled": "Low Threshold",
+              "code": "LTHR",
+              "children": []
+            },
+            {
+              "varName": "dottLowRatio",
+              "token": "STRING_FOR_COMPRESSOR_LOW_RATIO",
+              "oled": "Low Ratio",
+              "code": "LRAT",
+              "children": []
+            },
+            {
+              "varName": "dottLowBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_LOW_BANDWIDTH",
+              "oled": "Low Bandwidth",
+              "code": "LBW",
+              "children": []
+            },
+            {
+              "varName": "dottLowLevel",
+              "token": "STRING_FOR_COMPRESSOR_LOW_LEVEL",
+              "oled": "Low Level",
+              "code": "LLVL",
+              "children": []
+            },
+            {
+              "varName": "dottMidThreshold",
+              "token": "STRING_FOR_COMPRESSOR_MID_THRESHOLD",
+              "oled": "Mid Threshold",
+              "code": "MTHR",
+              "children": []
+            },
+            {
+              "varName": "dottMidRatio",
+              "token": "STRING_FOR_COMPRESSOR_MID_RATIO",
+              "oled": "Mid Ratio",
+              "code": "MRAT",
+              "children": []
+            },
+            {
+              "varName": "dottMidBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_MID_BANDWIDTH",
+              "oled": "Mid Bandwidth",
+              "code": "MBW",
+              "children": []
+            },
+            {
+              "varName": "dottMidLevel",
+              "token": "STRING_FOR_COMPRESSOR_MID_LEVEL",
+              "oled": "Mid Level",
+              "code": "MLVL",
+              "children": []
+            },
+            {
+              "varName": "dottHighThreshold",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_THRESHOLD",
+              "oled": "High Threshold",
+              "code": "HTHR",
+              "children": []
+            },
+            {
+              "varName": "dottHighRatio",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_RATIO",
+              "oled": "High Ratio",
+              "code": "HRAT",
+              "children": []
+            },
+            {
+              "varName": "dottHighBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH",
+              "oled": "High Bandwidth",
+              "code": "HBW",
+              "children": []
+            },
+            {
+              "varName": "dottHighLevel",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_LEVEL",
+              "oled": "High Level",
+              "code": "HLVL",
+              "children": []
             }
           ],
           "tag": "c1.1"
@@ -7738,15 +8089,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -8090,27 +8441,6 @@
               "token": "STRING_FOR_MAIN_MIX",
               "oled": "Main mix",
               "code": "MIX",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_1",
-              "token": "STRING_FOR_USB_BUS_1",
-              "oled": "USB 3/4",
-              "code": "U34",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_2",
-              "token": "STRING_FOR_USB_BUS_2",
-              "oled": "USB 5/6",
-              "code": "U56",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_3",
-              "token": "STRING_FOR_USB_BUS_3",
-              "oled": "USB 7/8",
-              "code": "U78",
               "children": []
             }
           ],
@@ -12926,6 +13256,13 @@
                   "code": "LENG",
                   "children": [],
                   "tag": "c1.1"
+                },
+                {
+                  "varName": "arp_freeze_menu",
+                  "token": "STRING_FOR_FREEZE",
+                  "oled": "Freeze",
+                  "code": "FREZ",
+                  "children": []
                 }
               ],
               "tag": "c1.1"
@@ -13106,6 +13443,28 @@
           "code": "COMP",
           "children": [
             {
+              "varName": "compMode",
+              "token": "STRING_FOR_MODE",
+              "oled": "Mode",
+              "code": "Mode",
+              "children": [
+                {
+                  "varName": "virtualSelector_compMode_0",
+                  "token": "STRING_FOR_COMPRESSOR_SINGLE_BAND",
+                  "oled": "Single",
+                  "code": "SNGL",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_compMode_1",
+                  "token": "STRING_FOR_DOTT",
+                  "oled": "DOTT",
+                  "code": "DOTT",
+                  "children": []
+                }
+              ]
+            },
+            {
               "varName": "threshold",
               "token": "STRING_FOR_THRESHOLD",
               "oled": "Threshold",
@@ -13152,6 +13511,217 @@
               "code": "Hpf",
               "children": [],
               "tag": "c1.1"
+            },
+            {
+              "varName": "dottCharacter",
+              "token": "STRING_FOR_COMPRESSOR_CHARACTER",
+              "oled": "Character",
+              "code": "CHAR",
+              "children": []
+            },
+            {
+              "varName": "dottVibe",
+              "token": "STRING_FOR_COMPRESSOR_VIBE",
+              "oled": "Vibe",
+              "code": "Vibe",
+              "children": []
+            },
+            {
+              "varName": "dottSkew",
+              "token": "STRING_FOR_COMPRESSOR_UP_DOWN_SKEW",
+              "oled": "Up/Down",
+              "code": "SKEW",
+              "children": []
+            },
+            {
+              "varName": "dottOutputGain",
+              "token": "STRING_FOR_COMPRESSOR_OUTPUT_GAIN",
+              "oled": "Output Gain",
+              "code": "GAIN",
+              "children": []
+            },
+            {
+              "varName": "dottCrossoverType",
+              "token": "STRING_FOR_COMPRESSOR_CROSSOVER_TYPE",
+              "oled": "Crossover",
+              "code": "XOVR",
+              "children": [
+                {
+                  "varName": "virtualSelector_dottCrossoverType_0",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_AP6",
+                  "oled": "AP 6dB",
+                  "code": "AP6",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_1",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_QUIRKY",
+                  "oled": "Quirky",
+                  "code": "QURK",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_2",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWISTED",
+                  "oled": "Twisted",
+                  "code": "TWST",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_3",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_WEIRD",
+                  "oled": "Weird",
+                  "code": "WIRD",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_4",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2_FAST",
+                  "oled": "LR2 Fast",
+                  "code": "LR2F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_5",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2",
+                  "oled": "LR2",
+                  "code": "LR2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_6",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4_FAST",
+                  "oled": "LR4 Fast",
+                  "code": "LR4F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_7",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4",
+                  "oled": "LR4",
+                  "code": "LR4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_8",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_INVERTED",
+                  "oled": "Inverted",
+                  "code": "INVR",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_9",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWIST3",
+                  "oled": "Twist3",
+                  "code": "TWS3",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "dottSoftClip",
+              "token": "STRING_FOR_COMPRESSOR_SOFT_CLIP",
+              "oled": "Soft Clip",
+              "code": "CLIP",
+              "children": []
+            },
+            {
+              "varName": "dottLowCrossover",
+              "token": "STRING_FOR_COMPRESSOR_LOW_CROSSOVER",
+              "oled": "Low Crossover",
+              "code": "LXOV",
+              "children": []
+            },
+            {
+              "varName": "dottHighCrossover",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_CROSSOVER",
+              "oled": "High Crossover",
+              "code": "HXOV",
+              "children": []
+            },
+            {
+              "varName": "dottLowThreshold",
+              "token": "STRING_FOR_COMPRESSOR_LOW_THRESHOLD",
+              "oled": "Low Threshold",
+              "code": "LTHR",
+              "children": []
+            },
+            {
+              "varName": "dottLowRatio",
+              "token": "STRING_FOR_COMPRESSOR_LOW_RATIO",
+              "oled": "Low Ratio",
+              "code": "LRAT",
+              "children": []
+            },
+            {
+              "varName": "dottLowBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_LOW_BANDWIDTH",
+              "oled": "Low Bandwidth",
+              "code": "LBW",
+              "children": []
+            },
+            {
+              "varName": "dottLowLevel",
+              "token": "STRING_FOR_COMPRESSOR_LOW_LEVEL",
+              "oled": "Low Level",
+              "code": "LLVL",
+              "children": []
+            },
+            {
+              "varName": "dottMidThreshold",
+              "token": "STRING_FOR_COMPRESSOR_MID_THRESHOLD",
+              "oled": "Mid Threshold",
+              "code": "MTHR",
+              "children": []
+            },
+            {
+              "varName": "dottMidRatio",
+              "token": "STRING_FOR_COMPRESSOR_MID_RATIO",
+              "oled": "Mid Ratio",
+              "code": "MRAT",
+              "children": []
+            },
+            {
+              "varName": "dottMidBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_MID_BANDWIDTH",
+              "oled": "Mid Bandwidth",
+              "code": "MBW",
+              "children": []
+            },
+            {
+              "varName": "dottMidLevel",
+              "token": "STRING_FOR_COMPRESSOR_MID_LEVEL",
+              "oled": "Mid Level",
+              "code": "MLVL",
+              "children": []
+            },
+            {
+              "varName": "dottHighThreshold",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_THRESHOLD",
+              "oled": "High Threshold",
+              "code": "HTHR",
+              "children": []
+            },
+            {
+              "varName": "dottHighRatio",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_RATIO",
+              "oled": "High Ratio",
+              "code": "HRAT",
+              "children": []
+            },
+            {
+              "varName": "dottHighBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH",
+              "oled": "High Bandwidth",
+              "code": "HBW",
+              "children": []
+            },
+            {
+              "varName": "dottHighLevel",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_LEVEL",
+              "oled": "High Level",
+              "code": "HLVL",
+              "children": []
             }
           ],
           "tag": "c1.1"
@@ -14035,15 +14605,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -19403,6 +19973,93 @@
           ]
         },
         {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
           "varName": "outputMidiSubmenu",
           "token": "STRING_FOR_MIDI",
           "oled": "MIDI",
@@ -19430,27 +20087,6 @@
               "token": "STRING_FOR_MAIN_MIX",
               "oled": "Main mix",
               "code": "MIX",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_1",
-              "token": "STRING_FOR_USB_BUS_1",
-              "oled": "USB 3/4",
-              "code": "U34",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_2",
-              "token": "STRING_FOR_USB_BUS_2",
-              "oled": "USB 5/6",
-              "code": "U56",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_3",
-              "token": "STRING_FOR_USB_BUS_3",
-              "oled": "USB 7/8",
-              "code": "U78",
               "children": []
             }
           ],
@@ -22290,6 +22926,13 @@
                   "code": "LENG",
                   "children": [],
                   "tag": "c1.1"
+                },
+                {
+                  "varName": "arp_freeze_menu",
+                  "token": "STRING_FOR_FREEZE",
+                  "oled": "Freeze",
+                  "code": "FREZ",
+                  "children": []
                 }
               ],
               "tag": "c1.1"
@@ -22408,6 +23051,28 @@
           "code": "COMP",
           "children": [
             {
+              "varName": "compMode",
+              "token": "STRING_FOR_MODE",
+              "oled": "Mode",
+              "code": "Mode",
+              "children": [
+                {
+                  "varName": "virtualSelector_compMode_0",
+                  "token": "STRING_FOR_COMPRESSOR_SINGLE_BAND",
+                  "oled": "Single",
+                  "code": "SNGL",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_compMode_1",
+                  "token": "STRING_FOR_DOTT",
+                  "oled": "DOTT",
+                  "code": "DOTT",
+                  "children": []
+                }
+              ]
+            },
+            {
               "varName": "threshold",
               "token": "STRING_FOR_THRESHOLD",
               "oled": "Threshold",
@@ -22454,6 +23119,217 @@
               "code": "Hpf",
               "children": [],
               "tag": "c1.1"
+            },
+            {
+              "varName": "dottCharacter",
+              "token": "STRING_FOR_COMPRESSOR_CHARACTER",
+              "oled": "Character",
+              "code": "CHAR",
+              "children": []
+            },
+            {
+              "varName": "dottVibe",
+              "token": "STRING_FOR_COMPRESSOR_VIBE",
+              "oled": "Vibe",
+              "code": "Vibe",
+              "children": []
+            },
+            {
+              "varName": "dottSkew",
+              "token": "STRING_FOR_COMPRESSOR_UP_DOWN_SKEW",
+              "oled": "Up/Down",
+              "code": "SKEW",
+              "children": []
+            },
+            {
+              "varName": "dottOutputGain",
+              "token": "STRING_FOR_COMPRESSOR_OUTPUT_GAIN",
+              "oled": "Output Gain",
+              "code": "GAIN",
+              "children": []
+            },
+            {
+              "varName": "dottCrossoverType",
+              "token": "STRING_FOR_COMPRESSOR_CROSSOVER_TYPE",
+              "oled": "Crossover",
+              "code": "XOVR",
+              "children": [
+                {
+                  "varName": "virtualSelector_dottCrossoverType_0",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_AP6",
+                  "oled": "AP 6dB",
+                  "code": "AP6",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_1",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_QUIRKY",
+                  "oled": "Quirky",
+                  "code": "QURK",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_2",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWISTED",
+                  "oled": "Twisted",
+                  "code": "TWST",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_3",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_WEIRD",
+                  "oled": "Weird",
+                  "code": "WIRD",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_4",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2_FAST",
+                  "oled": "LR2 Fast",
+                  "code": "LR2F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_5",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2",
+                  "oled": "LR2",
+                  "code": "LR2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_6",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4_FAST",
+                  "oled": "LR4 Fast",
+                  "code": "LR4F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_7",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4",
+                  "oled": "LR4",
+                  "code": "LR4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_8",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_INVERTED",
+                  "oled": "Inverted",
+                  "code": "INVR",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_9",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWIST3",
+                  "oled": "Twist3",
+                  "code": "TWS3",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "dottSoftClip",
+              "token": "STRING_FOR_COMPRESSOR_SOFT_CLIP",
+              "oled": "Soft Clip",
+              "code": "CLIP",
+              "children": []
+            },
+            {
+              "varName": "dottLowCrossover",
+              "token": "STRING_FOR_COMPRESSOR_LOW_CROSSOVER",
+              "oled": "Low Crossover",
+              "code": "LXOV",
+              "children": []
+            },
+            {
+              "varName": "dottHighCrossover",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_CROSSOVER",
+              "oled": "High Crossover",
+              "code": "HXOV",
+              "children": []
+            },
+            {
+              "varName": "dottLowThreshold",
+              "token": "STRING_FOR_COMPRESSOR_LOW_THRESHOLD",
+              "oled": "Low Threshold",
+              "code": "LTHR",
+              "children": []
+            },
+            {
+              "varName": "dottLowRatio",
+              "token": "STRING_FOR_COMPRESSOR_LOW_RATIO",
+              "oled": "Low Ratio",
+              "code": "LRAT",
+              "children": []
+            },
+            {
+              "varName": "dottLowBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_LOW_BANDWIDTH",
+              "oled": "Low Bandwidth",
+              "code": "LBW",
+              "children": []
+            },
+            {
+              "varName": "dottLowLevel",
+              "token": "STRING_FOR_COMPRESSOR_LOW_LEVEL",
+              "oled": "Low Level",
+              "code": "LLVL",
+              "children": []
+            },
+            {
+              "varName": "dottMidThreshold",
+              "token": "STRING_FOR_COMPRESSOR_MID_THRESHOLD",
+              "oled": "Mid Threshold",
+              "code": "MTHR",
+              "children": []
+            },
+            {
+              "varName": "dottMidRatio",
+              "token": "STRING_FOR_COMPRESSOR_MID_RATIO",
+              "oled": "Mid Ratio",
+              "code": "MRAT",
+              "children": []
+            },
+            {
+              "varName": "dottMidBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_MID_BANDWIDTH",
+              "oled": "Mid Bandwidth",
+              "code": "MBW",
+              "children": []
+            },
+            {
+              "varName": "dottMidLevel",
+              "token": "STRING_FOR_COMPRESSOR_MID_LEVEL",
+              "oled": "Mid Level",
+              "code": "MLVL",
+              "children": []
+            },
+            {
+              "varName": "dottHighThreshold",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_THRESHOLD",
+              "oled": "High Threshold",
+              "code": "HTHR",
+              "children": []
+            },
+            {
+              "varName": "dottHighRatio",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_RATIO",
+              "oled": "High Ratio",
+              "code": "HRAT",
+              "children": []
+            },
+            {
+              "varName": "dottHighBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH",
+              "oled": "High Bandwidth",
+              "code": "HBW",
+              "children": []
+            },
+            {
+              "varName": "dottHighLevel",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_LEVEL",
+              "oled": "High Level",
+              "code": "HLVL",
+              "children": []
             }
           ],
           "tag": "c1.1"
@@ -23329,15 +24205,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -23544,30 +24420,96 @@
               "oled": "Main mix",
               "code": "MIX",
               "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_1",
-              "token": "STRING_FOR_USB_BUS_1",
-              "oled": "USB 3/4",
-              "code": "U34",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_2",
-              "token": "STRING_FOR_USB_BUS_2",
-              "oled": "USB 5/6",
-              "code": "U56",
-              "children": []
-            },
-            {
-              "varName": "virtualSelector_usbTrackBusMenu_3",
-              "token": "STRING_FOR_USB_BUS_3",
-              "oled": "USB 7/8",
-              "code": "U78",
-              "children": []
             }
           ],
           "tag": "c1.4"
+        },
+        {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
         }
       ],
       "tag": "c1.1"
@@ -28600,6 +29542,28 @@
           "code": "COMP",
           "children": [
             {
+              "varName": "compMode",
+              "token": "STRING_FOR_MODE",
+              "oled": "Mode",
+              "code": "Mode",
+              "children": [
+                {
+                  "varName": "virtualSelector_compMode_0",
+                  "token": "STRING_FOR_COMPRESSOR_SINGLE_BAND",
+                  "oled": "Single",
+                  "code": "SNGL",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_compMode_1",
+                  "token": "STRING_FOR_DOTT",
+                  "oled": "DOTT",
+                  "code": "DOTT",
+                  "children": []
+                }
+              ]
+            },
+            {
               "varName": "threshold",
               "token": "STRING_FOR_THRESHOLD",
               "oled": "Threshold",
@@ -28646,6 +29610,217 @@
               "code": "Hpf",
               "children": [],
               "tag": "c1.1"
+            },
+            {
+              "varName": "dottCharacter",
+              "token": "STRING_FOR_COMPRESSOR_CHARACTER",
+              "oled": "Character",
+              "code": "CHAR",
+              "children": []
+            },
+            {
+              "varName": "dottVibe",
+              "token": "STRING_FOR_COMPRESSOR_VIBE",
+              "oled": "Vibe",
+              "code": "Vibe",
+              "children": []
+            },
+            {
+              "varName": "dottSkew",
+              "token": "STRING_FOR_COMPRESSOR_UP_DOWN_SKEW",
+              "oled": "Up/Down",
+              "code": "SKEW",
+              "children": []
+            },
+            {
+              "varName": "dottOutputGain",
+              "token": "STRING_FOR_COMPRESSOR_OUTPUT_GAIN",
+              "oled": "Output Gain",
+              "code": "GAIN",
+              "children": []
+            },
+            {
+              "varName": "dottCrossoverType",
+              "token": "STRING_FOR_COMPRESSOR_CROSSOVER_TYPE",
+              "oled": "Crossover",
+              "code": "XOVR",
+              "children": [
+                {
+                  "varName": "virtualSelector_dottCrossoverType_0",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_AP6",
+                  "oled": "AP 6dB",
+                  "code": "AP6",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_1",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_QUIRKY",
+                  "oled": "Quirky",
+                  "code": "QURK",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_2",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWISTED",
+                  "oled": "Twisted",
+                  "code": "TWST",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_3",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_WEIRD",
+                  "oled": "Weird",
+                  "code": "WIRD",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_4",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2_FAST",
+                  "oled": "LR2 Fast",
+                  "code": "LR2F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_5",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR2",
+                  "oled": "LR2",
+                  "code": "LR2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_6",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4_FAST",
+                  "oled": "LR4 Fast",
+                  "code": "LR4F",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_7",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_LR4",
+                  "oled": "LR4",
+                  "code": "LR4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_8",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_INVERTED",
+                  "oled": "Inverted",
+                  "code": "INVR",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_dottCrossoverType_9",
+                  "token": "STRING_FOR_DOTT_CROSSOVER_TWIST3",
+                  "oled": "Twist3",
+                  "code": "TWS3",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "dottSoftClip",
+              "token": "STRING_FOR_COMPRESSOR_SOFT_CLIP",
+              "oled": "Soft Clip",
+              "code": "CLIP",
+              "children": []
+            },
+            {
+              "varName": "dottLowCrossover",
+              "token": "STRING_FOR_COMPRESSOR_LOW_CROSSOVER",
+              "oled": "Low Crossover",
+              "code": "LXOV",
+              "children": []
+            },
+            {
+              "varName": "dottHighCrossover",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_CROSSOVER",
+              "oled": "High Crossover",
+              "code": "HXOV",
+              "children": []
+            },
+            {
+              "varName": "dottLowThreshold",
+              "token": "STRING_FOR_COMPRESSOR_LOW_THRESHOLD",
+              "oled": "Low Threshold",
+              "code": "LTHR",
+              "children": []
+            },
+            {
+              "varName": "dottLowRatio",
+              "token": "STRING_FOR_COMPRESSOR_LOW_RATIO",
+              "oled": "Low Ratio",
+              "code": "LRAT",
+              "children": []
+            },
+            {
+              "varName": "dottLowBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_LOW_BANDWIDTH",
+              "oled": "Low Bandwidth",
+              "code": "LBW",
+              "children": []
+            },
+            {
+              "varName": "dottLowLevel",
+              "token": "STRING_FOR_COMPRESSOR_LOW_LEVEL",
+              "oled": "Low Level",
+              "code": "LLVL",
+              "children": []
+            },
+            {
+              "varName": "dottMidThreshold",
+              "token": "STRING_FOR_COMPRESSOR_MID_THRESHOLD",
+              "oled": "Mid Threshold",
+              "code": "MTHR",
+              "children": []
+            },
+            {
+              "varName": "dottMidRatio",
+              "token": "STRING_FOR_COMPRESSOR_MID_RATIO",
+              "oled": "Mid Ratio",
+              "code": "MRAT",
+              "children": []
+            },
+            {
+              "varName": "dottMidBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_MID_BANDWIDTH",
+              "oled": "Mid Bandwidth",
+              "code": "MBW",
+              "children": []
+            },
+            {
+              "varName": "dottMidLevel",
+              "token": "STRING_FOR_COMPRESSOR_MID_LEVEL",
+              "oled": "Mid Level",
+              "code": "MLVL",
+              "children": []
+            },
+            {
+              "varName": "dottHighThreshold",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_THRESHOLD",
+              "oled": "High Threshold",
+              "code": "HTHR",
+              "children": []
+            },
+            {
+              "varName": "dottHighRatio",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_RATIO",
+              "oled": "High Ratio",
+              "code": "HRAT",
+              "children": []
+            },
+            {
+              "varName": "dottHighBandwidth",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_BANDWIDTH",
+              "oled": "High Bandwidth",
+              "code": "HBW",
+              "children": []
+            },
+            {
+              "varName": "dottHighLevel",
+              "token": "STRING_FOR_COMPRESSOR_HIGH_LEVEL",
+              "oled": "High Level",
+              "code": "HLVL",
+              "children": []
             }
           ],
           "tag": "c1.1"
@@ -29529,15 +30704,15 @@
                       "oled": "Grain",
                       "code": "Grain",
                       "children": [],
-                      "tag": "c1.0"
+                      "tag": "c1.3"
                     },
                     {
-                      "varName": "virtualSelector_modFXTypeMenu_8",
+                      "varName": "virtualSelector_modFXTypeMenu_7",
                       "token": "STRING_FOR_TRIO",
                       "oled": "Trio",
                       "code": "TRIO",
                       "children": [],
-                      "tag": "c1.4"
+                      "tag": "c1.0"
                     }
                   ]
                 },
@@ -34926,6 +36101,93 @@
           ]
         },
         {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
           "varName": "outputMidiSubmenu",
           "token": "STRING_FOR_MIDI",
           "oled": "MIDI",
@@ -37829,6 +39091,93 @@
             }
           ],
           "tag": "c1.3"
+        },
+        {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
         }
       ],
       "tag": "c1.3"
@@ -40437,6 +41786,93 @@
             }
           ],
           "tag": "c1.3"
+        },
+        {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
+            }
+          ]
         }
       ],
       "tag": "c1.3"
@@ -40609,6 +42045,58 @@
             }
           ],
           "tag": "c1.3"
+        },
+        {
+          "varName": "midiAdditionalChannelsMenu",
+          "token": "STRING_FOR_ADDITIONAL_CHANNEL",
+          "oled": "Additional Channel",
+          "code": "ADDL",
+          "children": [
+            {
+              "varName": "additionalChannelsAllMenu",
+              "token": "STRING_FOR_ADDITIONAL_CHANNELS_ALL",
+              "oled": "All",
+              "code": "ALL",
+              "children": [
+                {
+                  "varName": "virtualToggle_additionalChannelsAllMenu_0",
+                  "token": "STRING_FOR_DISABLED",
+                  "oled": "Disabled",
+                  "code": "OFF",
+                  "children": []
+                },
+                {
+                  "varName": "virtualToggle_additionalChannelsAllMenu_1",
+                  "token": "STRING_FOR_ENABLED",
+                  "oled": "Enabled",
+                  "code": "ON",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "additionalChannel1Menu",
+              "token": "STRING_FOR_CHANNEL",
+              "oled": "Channel",
+              "code": "CHAN",
+              "children": [
+                {
+                  "varName": "virtualToggle_additionalChannel1Menu_0",
+                  "token": "STRING_FOR_DISABLED",
+                  "oled": "Disabled",
+                  "code": "OFF",
+                  "children": []
+                },
+                {
+                  "varName": "virtualToggle_additionalChannel1Menu_1",
+                  "token": "STRING_FOR_ENABLED",
+                  "oled": "Enabled",
+                  "code": "ON",
+                  "children": []
+                }
+              ]
+            }
+          ]
         },
         {
           "varName": "arpMenuMIDIOrCV",
@@ -43245,6 +44733,13 @@
                   "code": "LENG",
                   "children": [],
                   "tag": "c1.1"
+                },
+                {
+                  "varName": "arp_freeze_menu",
+                  "token": "STRING_FOR_FREEZE",
+                  "oled": "Freeze",
+                  "code": "FREZ",
+                  "children": []
                 }
               ],
               "tag": "c1.1"
@@ -43536,6 +45031,93 @@
               "oled": "Ping-Pong",
               "code": "Ping-Pong",
               "children": []
+            }
+          ]
+        },
+        {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
             }
           ]
         }
@@ -46214,6 +47796,13 @@
                   "code": "LENG",
                   "children": [],
                   "tag": "c1.1"
+                },
+                {
+                  "varName": "arp_freeze_menu",
+                  "token": "STRING_FOR_FREEZE",
+                  "oled": "Freeze",
+                  "code": "FREZ",
+                  "children": []
                 }
               ],
               "tag": "c1.1"
@@ -46464,6 +48053,93 @@
               "oled": "Ping-Pong",
               "code": "Ping-Pong",
               "children": []
+            }
+          ]
+        },
+        {
+          "varName": "timeSignatureMenu",
+          "token": "STRING_FOR_TIME_SIGNATURE",
+          "oled": "Time signature",
+          "code": "TIME SIG",
+          "children": [
+            {
+              "varName": "followsMenu",
+              "token": "STRING_FOR_FOLLOWS",
+              "oled": "Follows",
+              "code": "FOLLOWS",
+              "children": [
+                {
+                  "varName": "virtualSelector_followsMenu_0",
+                  "token": "STRING_FOR_SONG",
+                  "oled": "Song",
+                  "code": "Song",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_1",
+                  "token": "STRING_FOR_THIS_CLIP",
+                  "oled": "This clip",
+                  "code": "CLIP",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelector_followsMenu_2",
+                  "token": "STRING_FOR_SECTION",
+                  "oled": "Section",
+                  "code": "SECT",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_followsMenu_0",
+                  "token": "LITERAL_followsMenu_0",
+                  "oled": "%s %d",
+                  "code": "%s %d",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "varName": "beatsMenu",
+              "token": "STRING_FOR_BEATS",
+              "oled": "Beats",
+              "code": "BEATS",
+              "children": []
+            },
+            {
+              "varName": "unitMenu",
+              "token": "STRING_FOR_BEAT_UNIT",
+              "oled": "Beat unit",
+              "code": "UNIT",
+              "children": [
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_0",
+                  "token": "LITERAL_unitMenu_0",
+                  "oled": "2",
+                  "code": "2",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_1",
+                  "token": "LITERAL_unitMenu_1",
+                  "oled": "4",
+                  "code": "4",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_2",
+                  "token": "LITERAL_unitMenu_2",
+                  "oled": "8",
+                  "code": "8",
+                  "children": []
+                },
+                {
+                  "varName": "virtualSelectorLiteral_unitMenu_3",
+                  "token": "LITERAL_unitMenu_3",
+                  "oled": "16",
+                  "code": "16",
+                  "children": []
+                }
+              ]
             }
           ]
         }
@@ -46989,12 +48665,82 @@
           "tag": "c1.3"
         },
         {
+          "varName": "notePitchMenu",
+          "token": "STRING_FOR_NOTE_PITCH",
+          "oled": "Pitch",
+          "code": "Pitch",
+          "children": []
+        },
+        {
           "varName": "noteParamLocksMenu",
           "token": "STRING_FOR_NOTE_EDITOR_PARAM_LOCKS",
           "oled": "Param locks",
           "code": "LOCK",
           "children": [],
           "tag": "c1.4"
+        },
+        {
+          "varName": "notePositionMenu",
+          "token": "STRING_FOR_NOTE_POSITION",
+          "oled": "Position",
+          "code": "Position",
+          "children": []
+        },
+        {
+          "varName": "noteNudgeMenu",
+          "token": "STRING_FOR_NOTE_NUDGE",
+          "oled": "Nudge",
+          "code": "Nudge",
+          "children": []
+        },
+        {
+          "varName": "noteRepeatsMenu",
+          "token": "STRING_FOR_NOTE_REPEATS",
+          "oled": "Repeats",
+          "code": "Repeats",
+          "children": []
+        },
+        {
+          "varName": "noteLengthMenu",
+          "token": "STRING_FOR_NOTE_LENGTH",
+          "oled": "Length",
+          "code": "Length",
+          "children": []
+        },
+        {
+          "varName": "noteCutMenu",
+          "token": "STRING_FOR_CUT",
+          "oled": "Cut",
+          "code": "Cut",
+          "children": []
+        },
+        {
+          "varName": "noteCopyMenu",
+          "token": "STRING_FOR_NOTE_COPY",
+          "oled": "Copy",
+          "code": "Copy",
+          "children": []
+        },
+        {
+          "varName": "notePasteFirmlyMenu",
+          "token": "STRING_FOR_NOTE_PASTE_FIRMLY",
+          "oled": "Paste Firmly",
+          "code": "Paste Firmly",
+          "children": []
+        },
+        {
+          "varName": "notePasteGentlyMenu",
+          "token": "STRING_FOR_NOTE_PASTE_GENTLY",
+          "oled": "Paste Gently",
+          "code": "Paste Gently",
+          "children": []
+        },
+        {
+          "varName": "noteDeleteMenu",
+          "token": "STRING_FOR_DELETE",
+          "oled": "Delete",
+          "code": "DELETE",
+          "children": []
         }
       ],
       "tag": "c1.3"
@@ -47623,5 +49369,5 @@
     "noteRowEditorMenu": "noteRowEditorRootMenu",
     "songClipSettingsMenu": "songClipSettingsMenu"
   },
-  "generatedAt": "2026-12-15T17:10:38.453Z"
+  "generatedAt": "2026-12-18T21:59:52.462Z"
 }

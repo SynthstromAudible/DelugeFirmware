@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "deluge/dsp/granular/GranularProcessor.h"
 #include "deluge/model/settings/runtime_feature_settings.h"
+#include "dsp/compressor/multiband.h"
 #include "dsp/stereo_sample.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/ui.h"
@@ -51,6 +52,8 @@
 #include <arm_neon.h>
 #include <array>
 #include <charconv>
+#include <optional>
+#include <string_view>
 #include <utility>
 
 namespace params = deluge::modulation::params;
@@ -96,6 +99,11 @@ ModControllableAudio::~ModControllableAudio() {
 	// delay.discardBuffers(); // No! The DelayBuffers will themselves destruct and do this
 	delete grainFX;
 	delete trioFX;
+	if (multibandCompressor != nullptr) {
+		// Given back to the allocator it came from (getOrCreateMultibandCompressor())
+		multibandCompressor->~MultibandCompressor();
+		delugeDealloc(multibandCompressor);
+	}
 	// Clip values point into these baselines, but nothing here points back to them, so this can't find or detach
 	// them. The song removes everything it keeps bound to an owner before deleting it: Song::deleteOutput(),
 	// Song::deleteSoundsWhichWontSound() and InstrumentClipView::deleteDrum() delete its backed-up parameters, and
@@ -119,6 +127,13 @@ PLACE_SDRAM_TEXT void ModControllableAudio::cloneFrom(ModControllableAudio* othe
 	midi_knobs = other->midi_knobs; // Could fail if no RAM... not too big a concern
 	delay = other->delay;
 	stutterConfig = other->stutterConfig;
+	// DOTT's settings live on its processor, so the clone gets a processor of its own with them
+	if (other->multibandCompressor != nullptr && getOrCreateMultibandCompressor() != nullptr) {
+		*multibandCompressor = *other->multibandCompressor;
+		multibandCompressor->reset();
+	}
+	compressorMode = (multibandCompressor != nullptr) ? other->compressorMode : CompressorMode::SINGLE;
+	multibandCompressorRanLastTime_ = false;
 }
 
 PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManager) {
@@ -641,7 +656,15 @@ void ModControllableAudio::writeTagsToFile(Serializer& writer, bool savingSong) 
 	writer.writeAttribute("ratio", compressor.getRatio());
 	writer.writeAttribute("compHPF", compressor.getSidechain());
 	writer.writeAttribute("compBlend", compressor.getBlend());
+	if (compressorMode == CompressorMode::MULTIBAND) {
+		writer.writeAttribute("mode", "dott");
+	}
 	writer.closeTag();
+
+	// DOTT's settings, kept while it's not the mode too
+	if (multibandCompressor != nullptr) {
+		writeMultibandCompressorToFile(writer);
+	}
 
 	// Stutter
 	writer.writeOpeningTagBeginning("stutter");
@@ -1148,11 +1171,21 @@ doReadPatchedParam:
 				compressor.setBlend(masterCompressorBlend);
 				reader.exitTag("compBlend");
 			}
+			else if (!strcmp(tagName, "mode")) {
+				// Without the memory for DOTT this stays single-band, as the threshold still works there
+				setCompressorMode(std::string_view{reader.readTagOrAttributeValue()} == "dott"
+				                      ? CompressorMode::MULTIBAND
+				                      : CompressorMode::SINGLE);
+				reader.exitTag("mode");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("audioCompressor", true);
+	}
+	else if (!strcmp(tagName, "multibandCompressor")) {
+		readMultibandCompressorFromFile(reader);
 	}
 	// this is actually the sidechain but pre c1.1 songs save it as compressor
 	else if (!strcmp(tagName, "compressor") || !strcmp(tagName, "sidechain")) { // Remember, Song doesn't use this
@@ -1726,6 +1759,205 @@ bool ModControllableAudio::enableGrain() {
 	}
 	return false;
 }
+deluge::dsp::MultibandCompressor* ModControllableAudio::getOrCreateMultibandCompressor() {
+	if (multibandCompressor == nullptr) {
+		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(deluge::dsp::MultibandCompressor));
+		if (memory == nullptr) {
+			return nullptr;
+		}
+		multibandCompressor = new (memory) deluge::dsp::MultibandCompressor;
+	}
+	return multibandCompressor;
+}
+
+bool ModControllableAudio::setCompressorMode(CompressorMode mode) {
+	if (mode == CompressorMode::MULTIBAND && getOrCreateMultibandCompressor() == nullptr) {
+		return false;
+	}
+	if (mode != compressorMode) {
+		// Neither picks up where it left off
+		compressor.reset();
+		if (multibandCompressor != nullptr) {
+			multibandCompressor->reset();
+		}
+		multibandCompressorRanLastTime_ = false;
+		compressorMode = mode;
+	}
+	return true;
+}
+
+void ModControllableAudio::processMultibandCompressor(std::span<StereoSample> buffer, q31_t threshold) {
+	if (!multibandCompressorOn()) {
+		return;
+	}
+	if (threshold <= 0) {
+		if (multibandCompressorRanLastTime_) {
+			multibandCompressor->reset();
+			multibandCompressorRanLastTime_ = false;
+		}
+		return;
+	}
+	// The compressor threshold compresses more as it goes up, DOTT's band thresholds less
+	multibandCompressor->setAllThresholds(ONE_Q31 - threshold);
+	multibandCompressor->render(buffer);
+	multibandCompressorRanLastTime_ = true;
+}
+
+namespace {
+// DOTT's phase offsets are fractional, and saved in thousandths
+constexpr float kPhaseOffsetFileScale = 1000.f;
+// The bands' prefixes in the names of their own settings, e.g. "lowLevel" or "midThresholdOffset"
+constexpr std::array<std::string_view, deluge::dsp::MultibandCompressor::kNumBands> kBandNames{"low", "mid", "high"};
+constexpr std::array<char const*, deluge::dsp::MultibandCompressor::kNumBands> kLevelNames{"lowLevel", "midLevel",
+                                                                                           "highLevel"};
+constexpr std::array<char const*, deluge::dsp::MultibandCompressor::kNumBands> kThresholdNames{
+    "lowThresholdOffset", "midThresholdOffset", "highThresholdOffset"};
+constexpr std::array<char const*, deluge::dsp::MultibandCompressor::kNumBands> kRatioNames{
+    "lowRatioOffset", "midRatioOffset", "highRatioOffset"};
+constexpr std::array<char const*, deluge::dsp::MultibandCompressor::kNumBands> kBandwidthNames{
+    "lowBandwidthOffset", "midBandwidthOffset", "highBandwidthOffset"};
+
+/// A band's own setting, from a tag name such as "midRatioOffset": the band and the rest of the name ("RatioOffset")
+struct BandSetting {
+	size_t band;
+	std::string_view setting;
+};
+std::optional<BandSetting> bandSetting(std::string_view tag) {
+	for (size_t band = 0; band < kBandNames.size(); band++) {
+		if (tag.starts_with(kBandNames[band])) {
+			return BandSetting{.band = band, .setting = tag.substr(kBandNames[band].size())};
+		}
+	}
+	return std::nullopt;
+}
+} // namespace
+
+void ModControllableAudio::writeMultibandCompressorToFile(Serializer& writer) const {
+	const deluge::dsp::MultibandCompressor& dott = *multibandCompressor;
+	writer.writeOpeningTagBeginning("multibandCompressor");
+	writer.writeAttribute("crossoverType", dott.getCrossoverType());
+	writer.writeAttribute("softClip", dott.isSoftClipEnabled() ? 1 : 0);
+	writer.writeAttribute("ratio", dott.getLinkedRatio());
+	writer.writeAttribute("blend", dott.getBlend());
+	writer.writeAttribute("attack", dott.getLinkedAttack());
+	writer.writeAttribute("release", dott.getLinkedRelease());
+	writer.writeAttribute("skew", dott.getUpDownSkew());
+	writer.writeAttribute("character", dott.getCharacter());
+	writer.writeAttribute("vibe", dott.getVibe());
+	writer.writeAttribute("lowCrossover", dott.getLowCrossoverKnob());
+	writer.writeAttribute("highCrossover", dott.getHighCrossoverKnob());
+	for (size_t band = 0; band < deluge::dsp::MultibandCompressor::kNumBands; band++) {
+		writer.writeAttribute(kLevelNames[band], dott.getBand(band).getOutputLevel());
+	}
+	writer.writeAttribute("outputGain", dott.getOutputGain());
+	if (dott.getVibePhaseOffset() != 0.f) {
+		writer.writeAttribute("vibePhase",
+		                      static_cast<int32_t>(std::lround(dott.getVibePhaseOffset() * kPhaseOffsetFileScale)));
+	}
+	if (dott.getFeelPhaseOffset() != 0.f) {
+		writer.writeAttribute("characterPhase",
+		                      static_cast<int32_t>(std::lround(dott.getFeelPhaseOffset() * kPhaseOffsetFileScale)));
+	}
+	// Each band's own threshold, ratio and bandwidth, as offsets from the linked ones
+	for (size_t band = 0; band < deluge::dsp::MultibandCompressor::kNumBands; band++) {
+		if (dott.getThresholdOffset(band) != 0) {
+			writer.writeAttribute(kThresholdNames[band], dott.getThresholdOffset(band));
+		}
+		if (dott.getRatioOffset(band) != 0) {
+			writer.writeAttribute(kRatioNames[band], dott.getRatioOffset(band));
+		}
+		if (dott.getBandwidthOffset(band) != 0) {
+			writer.writeAttribute(kBandwidthNames[band], dott.getBandwidthOffset(band));
+		}
+	}
+	writer.closeTag();
+}
+
+void ModControllableAudio::readMultibandCompressorFromFile(Deserializer& reader) {
+	// Without the memory for DOTT its settings are skipped, and the compressor stays single-band
+	deluge::dsp::MultibandCompressor* dott = getOrCreateMultibandCompressor();
+	// The per-band offsets are from the linked values, so they go in after those
+	std::array<std::optional<q31_t>, deluge::dsp::MultibandCompressor::kNumBands> threshold_offsets{};
+	std::array<std::optional<q31_t>, deluge::dsp::MultibandCompressor::kNumBands> ratio_offsets{};
+	std::array<std::optional<q31_t>, deluge::dsp::MultibandCompressor::kNumBands> bandwidth_offsets{};
+
+	reader.match('{');
+	for (char const* tag_name = reader.readNextTagOrAttributeName(); *tag_name != '\0';
+	     tag_name = reader.readNextTagOrAttributeName()) {
+		if (dott != nullptr) {
+			const std::string_view tag{tag_name};
+			const std::optional<BandSetting> band_setting = bandSetting(tag);
+			if (tag == "crossoverType") {
+				dott->setCrossoverType(static_cast<uint8_t>(std::clamp<int32_t>(
+				    reader.readTagOrAttributeValueInt(), 0, deluge::dsp::MultibandCompressor::kNumCrossoverTypes - 1)));
+			}
+			else if (tag == "softClip") {
+				dott->setSoftClipEnabled(reader.readTagOrAttributeValueInt() != 0);
+			}
+			else if (tag == "ratio") {
+				dott->setAllRatios(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (tag == "blend") {
+				dott->setBlend(reader.readTagOrAttributeValueInt());
+			}
+			else if (tag == "attack") {
+				dott->setAllAttacks(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (tag == "release") {
+				dott->setAllReleases(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (tag == "skew") {
+				dott->setUpDownSkew(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (tag == "character") {
+				dott->setCharacter(reader.readTagOrAttributeValueInt());
+			}
+			else if (tag == "vibe") {
+				dott->setVibe(reader.readTagOrAttributeValueInt());
+			}
+			else if (tag == "lowCrossover") {
+				dott->setLowCrossoverKnob(reader.readTagOrAttributeValueInt());
+			}
+			else if (tag == "highCrossover") {
+				dott->setHighCrossoverKnob(reader.readTagOrAttributeValueInt());
+			}
+			else if (tag == "outputGain") {
+				dott->setOutputGain(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (tag == "vibePhase") {
+				dott->setVibePhaseOffset(static_cast<float>(reader.readTagOrAttributeValueInt())
+				                         / kPhaseOffsetFileScale);
+			}
+			else if (tag == "characterPhase") {
+				dott->setFeelPhaseOffset(static_cast<float>(reader.readTagOrAttributeValueInt())
+				                         / kPhaseOffsetFileScale);
+			}
+			else if (band_setting && band_setting->setting == "Level") {
+				dott->getBand(band_setting->band).setOutputLevel(std::max(reader.readTagOrAttributeValueInt(), 0));
+			}
+			else if (band_setting && band_setting->setting == "ThresholdOffset") {
+				threshold_offsets[band_setting->band] = reader.readTagOrAttributeValueInt();
+			}
+			else if (band_setting && band_setting->setting == "RatioOffset") {
+				ratio_offsets[band_setting->band] = reader.readTagOrAttributeValueInt();
+			}
+			else if (band_setting && band_setting->setting == "BandwidthOffset") {
+				bandwidth_offsets[band_setting->band] = reader.readTagOrAttributeValueInt();
+			}
+		}
+		reader.exitTag(tag_name);
+	}
+	reader.exitTag("multibandCompressor", true);
+
+	if (dott != nullptr) {
+		for (size_t i = 0; i < deluge::dsp::MultibandCompressor::kNumBands; i++) {
+			dott->setThresholdOffset(i, threshold_offsets[i].value_or(0));
+			dott->setRatioOffset(i, ratio_offsets[i].value_or(0));
+			dott->setBandwidthOffset(i, bandwidth_offsets[i].value_or(0));
+		}
+	}
+}
+
 bool ModControllableAudio::enableTrio() {
 	if (trioFX != nullptr) {
 		trioFX->reset();

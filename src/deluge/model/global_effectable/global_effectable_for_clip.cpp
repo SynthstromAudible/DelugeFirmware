@@ -174,11 +174,14 @@ GlobalEffectableForClip::GlobalEffectableForClip() {
 		// Self-overdubs compensate for sample playback's 1/8 scaling. Standalone sampling retains its existing gain.
 		recorder->feedAudio(global_effectable_audio, true, recorder->recordingOwnClip ? 3 : 2);
 	}
+	// DOTT's thresholds are absolute levels, so it runs before the volume (the single-band compressor runs after it,
+	// compensating for it)
+	processMultibandCompressor(global_effectable_audio, comp_threshold);
 
 	processReverbSendAndVolume(global_effectable_audio, reverbBuffer, volumePostFX, postReverbVolume, reverbSendAmount,
 	                           pan, true);
 
-	if (comp_threshold > 0) {
+	if (comp_threshold > 0 && !multibandCompressorOn()) {
 		compressor.renderVolNeutral(global_effectable_audio, volumePostFX);
 	}
 	else {

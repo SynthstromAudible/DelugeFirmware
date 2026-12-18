@@ -52,6 +52,11 @@ class CompressorValue : public DecimalWithoutScrolling {
 	[[nodiscard]] int32_t getNumDecimalPlaces() const override { return 2; }
 	const char* getUnit() override { return "MS"; }
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return KNOB; }
+	// The single-band compressor's settings, which disappear in DOTT mode
+	bool isRelevant(ModControllableAudio* modControllable, int32_t /*whichThing*/) const override {
+		return modControllable == nullptr || !modControllable->multibandCompressorOn();
+	}
+	[[nodiscard]] bool hideWhenIrrelevant() const override { return true; }
 };
 
 class Attack final : public CompressorValue {
