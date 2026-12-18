@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 AREA_ALL = "all"
+REGISTRY = "tests/registry.toml"
 
 
 @dataclass
@@ -89,24 +90,40 @@ def consistency_problems(
     return problems
 
 
+def _git(root: Path, ref: str, *args: str) -> str:
+    """git's output for `args` in `root`; a failure is a ValueError naming --since `ref`."""
+    done = subprocess.run(
+        ["git", *args], cwd=root, capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise ValueError(
+            f"--since {ref}: {done.stderr.strip() or 'git ' + ' '.join(args) + ' failed'}"
+        )
+    return done.stdout
+
+
 def changed_files(root: Path, ref: str) -> list[str]:
     """The repository paths changed since the merge base of `ref` and HEAD, the working tree included (staged,
     unstaged, untracked and not ignored); a rename gives both paths. Sorted, each once."""
-
-    def git(*args: str) -> str:
-        done = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, check=False
-        )
-        if done.returncode != 0:
-            raise ValueError(
-                f"--since {ref}: {done.stderr.strip() or 'git ' + ' '.join(args) + ' failed'}"
-            )
-        return done.stdout
-
-    base = git("merge-base", ref, "HEAD").strip()
-    diffed = git("diff", "--name-only", "--no-renames", base).split("\n")
-    untracked = git("ls-files", "--others", "--exclude-standard").split("\n")
+    base = _git(root, ref, "merge-base", ref, "HEAD").strip()
+    diffed = _git(root, ref, "diff", "--name-only", "--no-renames", base).split("\n")
+    untracked = _git(root, ref, "ls-files", "--others", "--exclude-standard").split(
+        "\n"
+    )
     return sorted({p for p in diffed + untracked if p})
+
+
+def file_at_merge_base(root: Path, ref: str, path: str) -> str | None:
+    """Repository file `path` as it is at the merge base of `ref` and HEAD, or None when it is not there."""
+    base = _git(root, ref, "merge-base", ref, "HEAD").strip()
+    done = subprocess.run(
+        ["git", "show", f"{base}:{path}"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.stdout if done.returncode == 0 else None
 
 
 def own_files(h) -> list[str]:
@@ -149,10 +166,13 @@ def since(
     changed: list[str],
     tier: str = "",
     registry: list | None = None,
+    registry_changes=None,
 ) -> SinceResult:
     """The gates of `selection` the `changed` files reach, each with the first area or own file that reached it. An
     every-gate file, or a file in no area and in the own files of no gate of `registry` (default: `selection`), selects
-    the whole `selection`, with a message: a gate outside the selection owning the file means it reaches nothing here."""
+    the whole `selection`, with a message: a gate outside the selection owning the file means it reaches nothing here.
+    `registry_changes`, a registry_diff.RegistryDiff, stands for tests/registry.toml when it changed: the entries it
+    names are selected, or it widens with its message."""
     owned = {h.name: own_files(h) for h in selection}
     anyone = (
         [own_files(h) for h in registry]
@@ -160,6 +180,10 @@ def since(
         else list(owned.values())
     )
     messages = []
+    if registry_changes is not None:
+        changed = [p for p in changed if p != REGISTRY]
+        if registry_changes.widen:
+            messages.append(registry_changes.widen)
     for path in changed:
         if any_match(areas.every_gate, path):
             messages.append(f"--since: {path} reaches every gate")
@@ -190,6 +214,12 @@ def since(
                 why = f"own file: {path}"
             if why:
                 break
+        if (
+            not why
+            and registry_changes is not None
+            and h.name in registry_changes.changed
+        ):
+            why = f"registry: {h.name}"
         if why:
             selected.append(h)
             reasons[h.name] = why

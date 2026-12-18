@@ -9,6 +9,7 @@ from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import registry_diff as rd
 import test_selection as ts
 
 
@@ -187,6 +188,26 @@ class SinceTest(unittest.TestCase):
         result = ts.since(self.GATES, self.AREAS, changed, "pr", [*self.GATES, nightly])
         self.assertEqual(
             ([h.name for h in result.selected], result.messages), (["app"], [])
+        )
+
+    def test_a_registry_change_selects_the_changed_entries_only(self):
+        diff = rd.RegistryDiff(changed={"codec"}, widen=None)
+        result = ts.since(
+            self.GATES, self.AREAS, ["tests/registry.toml"], registry_changes=diff
+        )
+        self.assertEqual(
+            (result.reasons, result.messages), ({"codec": "registry: codec"}, [])
+        )
+
+    def test_a_registry_change_that_widens_says_so(self):
+        message = "--since: tests/registry.toml changes the selection tables: running the whole selection"
+        diff = rd.RegistryDiff(changed=set(), widen=message)
+        result = ts.since(
+            self.GATES, self.AREAS, ["tests/registry.toml"], registry_changes=diff
+        )
+        self.assertEqual(
+            ([h.name for h in result.selected], result.messages),
+            (["menu", "codec", "app", "sweep"], [message]),
         )
 
     def test_each_gate_says_what_reached_it(self):

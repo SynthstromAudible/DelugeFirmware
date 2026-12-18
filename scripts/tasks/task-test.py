@@ -41,6 +41,7 @@ import golden_records
 import golden_update
 import harness_registry as hr
 import llvm_root
+import registry_diff as rd
 import run_scratch
 import scenario_gate
 import test_builds as tb
@@ -1350,12 +1351,22 @@ def _main(argv: list[str]) -> int:
     reasons: dict[str, str] = {}
     if args.since and not args.names:
         try:
+            changed = ts.changed_files(root, args.since)
+            registry_changes = (
+                rd.diff(
+                    ts.file_at_merge_base(root, args.since, ts.REGISTRY),
+                    (root / ts.REGISTRY).read_text(),
+                )
+                if ts.REGISTRY in changed
+                else None
+            )
             result = ts.since(
                 selection,
                 hr.load_areas(root),
-                ts.changed_files(root, args.since),
+                changed,
                 tier,
                 entries,
+                registry_changes,
             )
         except ValueError as exc:
             print(f"test: {exc}", file=sys.stderr)
