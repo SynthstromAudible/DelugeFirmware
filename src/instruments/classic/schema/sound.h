@@ -19,12 +19,12 @@
 
 /// @file
 /// @brief A classic sound's node by schema: what it plays (its voicing, engine, LFOs, envelopes and effects) and what
-/// it recalls of the engines and slots it does not play now. Its synth records are source_schema.h's.
+/// it recalls of the engines and slots it does not play now. Its synth records are sources.h's.
 
-#include "effects/schema.h"
+#include "effects/schema/chain_node.h"
 #include "instruments/classic/composed_state.h"
+#include "instruments/classic/schema/sources.h"
 #include "instruments/classic/sound_state.h"
-#include "instruments/classic/source_schema.h"
 #include "plugin/plugin.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
@@ -35,8 +35,8 @@
 
 import std.compat;
 
-namespace deluge::instruments::classic {
-namespace schema_detail {
+namespace deluge::instruments::classic::schema {
+namespace detail {
 
 inline constexpr sch::FieldDesc kLfoValue = sch::value_record(kLfoDesc);
 inline constexpr sch::FieldDesc kEnvelopeValue = sch::value_record(kEnvelopeDesc);
@@ -47,7 +47,7 @@ inline constexpr std::array kComposedFields{
     sch::list<&ComposedState::instrument_lfos>("instrumentLfos", kLfoValue),
     sch::list<&ComposedState::voice_lfos>("voiceLfos", kLfoValue),
     sch::list<&ComposedState::envelopes>("envelopes", kEnvelopeValue),
-    sch::record<&ComposedState::fx>("effects", effects::kEffectStatesDesc),
+    sch::record<&ComposedState::fx>("effects", effects::schema::kEffectStatesDesc),
 };
 inline constexpr sch::RecordDesc kComposedDesc = sch::closed_record<kComposedFields>("composed");
 
@@ -75,11 +75,11 @@ inline constexpr std::array kSoundFields{
     sch::record<&SoundState::recall>("recall", kRecallDesc),
 };
 
-} // namespace schema_detail
+} // namespace detail
 
 /// @brief A classic sound's node entries: what it plays, then what it recalls.
 inline constexpr serialization::schema::RecordDesc kSoundStateDesc =
-    serialization::schema::closed_record<schema_detail::kSoundFields>("sound");
+    serialization::schema::closed_record<detail::kSoundFields>("sound");
 inline constexpr serialization::schema::Schema<SoundState> kSoundStateSchema{&kSoundStateDesc};
 
 /// @brief Write @p sound's entries.
@@ -98,4 +98,4 @@ void write_sound_node(const SoundState& sound, serialization::schema::Writer& ou
 read_sound_node(serialization::schema::Reader& in, SoundState onto, const plugin::CodecContext& context,
                 serialization::schema::WalkContext& walk);
 
-} // namespace deluge::instruments::classic
+} // namespace deluge::instruments::classic::schema

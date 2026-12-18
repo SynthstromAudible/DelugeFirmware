@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "effects/schema.h"
+#include "effects/schema/chain_node.h"
 
 #include "effect_test_states.h"
 #include "effects/chain.h"
@@ -54,15 +54,15 @@ using deluge::serialization::Value;
 
 Value written(const ChainNode& node, int32_t tick_magnitude) {
 	sch::ValueWriter out;
-	deluge::effects::write_chain_node(node, out, CodecContext{.input_tick_magnitude = tick_magnitude});
+	deluge::effects::schema::write_chain_node(node, out, CodecContext{.input_tick_magnitude = tick_magnitude});
 	return std::move(out).take();
 }
 
 std::expected<ChainNode, sch::LoadError> read_back(const Value& entries, ChainNode onto, int32_t tick_magnitude) {
 	sch::WalkContext walk;
 	sch::ValueReader in{entries};
-	return deluge::effects::read_chain_node(in, std::move(onto), CodecContext{.input_tick_magnitude = tick_magnitude},
-	                                        walk);
+	return deluge::effects::schema::read_chain_node(in, std::move(onto),
+	                                                CodecContext{.input_tick_magnitude = tick_magnitude}, walk);
 }
 
 /// The value at @p path (keys joined by `/`) in @p root.

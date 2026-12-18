@@ -1,7 +1,7 @@
 // schema_lock — prints the clean format's schema, every record a song or a preset reaches, as JSON: what
 // tests/golden/schema/schema.lock.json records.
-#include "effects/schema.h"
-#include "instruments/classic/schema.h"
+#include "effects/schema/chain_node.h"
+#include "instruments/classic/schema/sound.h"
 #include "project/clean_header.h"
 #include "project/schema/midi_settings_schema.h"
 #include "project/schema/song_schema.h"
@@ -21,8 +21,8 @@ int main() {
 	    &schema::kMidiDeviceSettingsDesc,
 	    &schema::kMidiMappingsDesc,
 	    &schema::kMidiFollowDesc,
-	    &deluge::effects::kChainNodeDesc,
-	    &deluge::instruments::classic::kSoundStateDesc};
+	    &deluge::effects::schema::kChainNodeDesc,
+	    &deluge::instruments::classic::schema::kSoundStateDesc};
 	const auto dump = deluge::serialization::schema::dump_schema(roots, deluge::project::kSchemaRevision);
 	std::fputs(deluge::serialization::write_json(dump).c_str(), stdout);
 	std::fputc('\n', stdout);

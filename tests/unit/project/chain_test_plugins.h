@@ -5,7 +5,7 @@
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
-#include "effects/schema.h"
+#include "effects/schema/chain_node.h"
 #include "effects/state.h"
 #include "plugin/state_handle.h"
 #include "project/fx_chain.h"
@@ -55,7 +55,8 @@ inline void encode_chain(const FxChain& chain, serialization::Value& element, in
 inline std::expected<FxChain, serialization::schema::LoadError>
 read_chain_entries(serialization::schema::Reader& in, ChainHome home, int32_t tick_magnitude,
                    serialization::schema::WalkContext& walk) {
-	auto read = effects::read_chain_node(in, effects::ChainNode{}, {.input_tick_magnitude = tick_magnitude}, walk);
+	auto read =
+	    effects::schema::read_chain_node(in, effects::ChainNode{}, {.input_tick_magnitude = tick_magnitude}, walk);
 	if (!read) {
 		return std::unexpected(std::move(read.error()));
 	}
@@ -71,9 +72,9 @@ read_chain_entries(serialization::schema::Reader& in, ChainHome home, int32_t ti
 
 inline void write_chain_entries(const FxChain& chain, serialization::schema::Writer& out, int32_t tick_magnitude) {
 	const effects::EffectStates* states = chain.effects.as<effects::DelugeEffects>();
-	effects::write_chain_node({.states = states != nullptr ? *states : effects::EffectStates{},
-	                           .view = {.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}},
-	                          out, {.input_tick_magnitude = tick_magnitude});
+	effects::schema::write_chain_node({.states = states != nullptr ? *states : effects::EffectStates{},
+	                                   .view = {.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}},
+	                                  out, {.input_tick_magnitude = tick_magnitude});
 }
 
 } // namespace detail

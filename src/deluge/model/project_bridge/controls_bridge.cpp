@@ -29,7 +29,6 @@
 #include "instruments/classic/naming.h"
 #include "instruments/classic/pages.h"
 #include "instruments/classic/route_key.h"
-#include "instruments/classic/schema.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
@@ -44,6 +43,7 @@
 #include "model/output.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
+#include "model/project_bridge/clean_entries.h"
 #include "model/project_bridge/owner_plugin.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -58,10 +58,6 @@
 #include "project/controller_mapping.h"
 #include "project/param_address.h"
 #include "serialization/firmware_version.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 #include "serialization/value.h"
 #include "synth/modulation/cable.h"
 
@@ -415,32 +411,6 @@ void encodeInstrument(const deluge::plugin::StateHandle& state, deluge::serializ
 	for (const auto& [key, value] : state.encode({.input_tick_magnitude = tick_magnitude}).entries()) {
 		element.set(key, value);
 	}
-}
-
-/// A sound's node entries, read onto a new sound's state as decodeInstrument reads an element.
-std::expected<deluge::plugin::StateHandle, deluge::serialization::schema::LoadError>
-readInstrumentEntries(deluge::serialization::schema::Reader& in, int32_t tick_magnitude,
-                      deluge::serialization::schema::WalkContext& walk) {
-	auto read = deluge::instruments::classic::read_sound_node(
-	    in,
-	    deluge::instruments::classic::with_song_defaults(deluge::instruments::classic::SoundState{},
-		                                                 deluge::model::songDefaults(tick_magnitude)),
-	    {.input_tick_magnitude = tick_magnitude}, walk);
-	if (!read) {
-		return std::unexpected(std::move(read.error()));
-	}
-	return deluge::plugin::StateHandle::of<deluge::instruments::classic::DelugeSynth>(std::move(*read));
-}
-
-void writeInstrumentEntries(const deluge::plugin::StateHandle& state, deluge::serialization::schema::Writer& out,
-                            int32_t tick_magnitude) {
-	const deluge::instruments::classic::SoundState* sound = state.as<deluge::instruments::classic::DelugeSynth>();
-	if (sound == nullptr) {
-		out.begin_record();
-		out.end_record();
-		return;
-	}
-	deluge::instruments::classic::write_sound_node(*sound, out, {.input_tick_magnitude = tick_magnitude});
 }
 
 } // namespace

@@ -28,14 +28,14 @@ struct CleanContext {
 	int32_t tick_magnitude;
 };
 
-/// The node version the instrument's entries are written in: the classic sound's schema (instruments/classic/schema.h).
-/// Version 1, the sound element's form, is read by the codec's element decode.
+/// The node version the instrument's entries are written in: the classic sound's schema
+/// (instruments/classic/schema/sound.h). Version 1, the sound element's form, is read by the codec's element decode.
 inline constexpr uint32_t kInstrumentStateVersion = 2;
 /// The firmware a version-1 node's entries are read as: that form's, which no older file's rule applies to.
 inline constexpr FirmwareVersion kInstrumentStateFirmware =
     FirmwareVersion::community({.major = 2, .minor = 0, .patch = 0});
-/// The node version a chain's entries are written in: the chain node's schema (effects/schema.h). Version 1, the owner
-/// element's form, is read by the codec's element decode.
+/// The node version a chain's entries are written in: the chain node's schema (effects/schema/chain_node.h). Version 1,
+/// the owner element's form, is read by the codec's element decode.
 inline constexpr uint32_t kChainStateVersion = 2;
 
 /// @brief Whether an instrument slot holds a state of its own.

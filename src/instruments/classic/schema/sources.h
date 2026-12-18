@@ -50,7 +50,7 @@
 
 import std.compat;
 
-namespace deluge::instruments::classic::schema_detail {
+namespace deluge::instruments::classic::schema::detail {
 
 namespace sch = serialization::schema;
 using plugin::binds_each_row;
@@ -297,4 +297,4 @@ inline constexpr sch::RecordDesc kVoicingDesc = sch::closed_record<kVoicingField
 inline constexpr std::array<std::string_view, 1> kVoicingDerived{"mode"};
 static_assert(binds_each_row(kVoicingFields, kRows, "", kVoicingDerived), "every row with no prefix is a field");
 
-} // namespace deluge::instruments::classic::schema_detail
+} // namespace deluge::instruments::classic::schema::detail

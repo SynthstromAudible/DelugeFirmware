@@ -617,7 +617,9 @@ reason = "the synth's words are its own (synth/types, synth/modulation/patch_sou
 # scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
 # src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when
 # the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
-# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link.
+# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link. match =
+# "defined" takes only what the namespace defines, not the templates instantiated over its types elsewhere (std::'s
+# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them.
 
 [[placement]]
 path = "src/arp"
@@ -633,6 +635,30 @@ min_text = 153600
 # The scenes' menu node and cell tables alone are about 119 KB, the scenes' statics about 13 KB.
 min_data = 65536
 min_bss = 8192
+
+[[placement]]
+path = "src/serialization"
+memory = "sdram"
+match = "defined"
+reason = "the documents' parse, write and schema walk, run when a song, preset or setting is loaded or saved"
+
+[[placement]]
+path = "src/project/schema"
+memory = "sdram"
+match = "defined"
+reason = "the clean format's and the settings documents' descriptors, read by the schema walk alone"
+
+[[placement]]
+path = "src/effects/schema"
+memory = "sdram"
+match = "defined"
+reason = "an effect chain's node descriptors, read by the schema walk alone"
+
+[[placement]]
+path = "src/instruments/classic/schema"
+memory = "sdram"
+match = "defined"
+reason = "a classic sound's node descriptors, read by the schema walk alone"
 
 [[rule]]
 name = "no-locale-headers"

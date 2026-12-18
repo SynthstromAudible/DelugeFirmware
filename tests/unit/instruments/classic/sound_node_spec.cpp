@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/schema.h"
+#include "instruments/classic/schema/sound.h"
 
 #include "dsp/core/fixed_point.h"
 #include "instruments/classic/composed_state.h"
@@ -68,15 +68,16 @@ using Phase = deluge::dsp::UQ<32>;
 
 Value written(const SoundState& sound, int32_t tick_magnitude) {
 	sch::ValueWriter out;
-	deluge::instruments::classic::write_sound_node(sound, out, CodecContext{.input_tick_magnitude = tick_magnitude});
+	deluge::instruments::classic::schema::write_sound_node(sound, out,
+	                                                       CodecContext{.input_tick_magnitude = tick_magnitude});
 	return std::move(out).take();
 }
 
 std::expected<SoundState, sch::LoadError> read_back(const Value& entries, SoundState onto, int32_t tick_magnitude) {
 	sch::WalkContext walk;
 	sch::ValueReader in{entries};
-	return deluge::instruments::classic::read_sound_node(in, std::move(onto),
-	                                                     CodecContext{.input_tick_magnitude = tick_magnitude}, walk);
+	return deluge::instruments::classic::schema::read_sound_node(
+	    in, std::move(onto), CodecContext{.input_tick_magnitude = tick_magnitude}, walk);
 }
 
 /// The value at @p path (keys and list indices joined by `/`) in @p root.

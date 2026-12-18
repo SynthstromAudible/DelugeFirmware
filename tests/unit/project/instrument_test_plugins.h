@@ -6,7 +6,7 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/route_key.h"
-#include "instruments/classic/schema.h"
+#include "instruments/classic/schema/sound.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/state_handle.h"
 #include "project/automation_codec.h"
@@ -46,8 +46,8 @@ inline void encode_instrument(const plugin::StateHandle& state, serialization::V
 inline std::expected<plugin::StateHandle, serialization::schema::LoadError>
 read_instrument_entries(serialization::schema::Reader& in, int32_t tick_magnitude,
                         serialization::schema::WalkContext& walk) {
-	auto read = instruments::classic::read_sound_node(in, instruments::classic::SoundState{},
-	                                                  {.input_tick_magnitude = tick_magnitude}, walk);
+	auto read = instruments::classic::schema::read_sound_node(in, instruments::classic::SoundState{},
+	                                                          {.input_tick_magnitude = tick_magnitude}, walk);
 	if (!read) {
 		return std::unexpected(std::move(read.error()));
 	}
@@ -57,8 +57,8 @@ read_instrument_entries(serialization::schema::Reader& in, int32_t tick_magnitud
 inline void write_instrument_entries(const plugin::StateHandle& state, serialization::schema::Writer& out,
                                      int32_t tick_magnitude) {
 	const instruments::classic::SoundState* sound = state.as<instruments::classic::DelugeSynth>();
-	instruments::classic::write_sound_node(sound != nullptr ? *sound : instruments::classic::SoundState{}, out,
-	                                       {.input_tick_magnitude = tick_magnitude});
+	instruments::classic::schema::write_sound_node(sound != nullptr ? *sound : instruments::classic::SoundState{}, out,
+	                                               {.input_tick_magnitude = tick_magnitude});
 }
 
 /// A cable's amount, as the app's bridge reads it (cable_bridge's amountOf): a layered lane (our JSON), #5425's layered

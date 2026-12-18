@@ -15,9 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/schema.h"
+#include "effects/schema/chain_node.h"
 
-#include "instruments/classic/sound_state.h"
+#include "effects/chain.h"
 #include "plugin/plugin.h"
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
@@ -27,23 +27,22 @@
 
 import std.compat;
 
-namespace deluge::instruments::classic {
+namespace deluge::effects::schema {
 
-void write_sound_node(const SoundState& sound, serialization::schema::Writer& out,
-                      const plugin::CodecContext& context) {
+void write_chain_node(const ChainNode& node, serialization::schema::Writer& out, const plugin::CodecContext& context) {
 	const serialization::schema::WalkContext walk{context};
-	serialization::schema::encode_record(kSoundStateDesc, &sound, out, walk);
+	serialization::schema::encode_record(kChainNodeDesc, &node, out, walk);
 }
 
-std::expected<SoundState, serialization::schema::LoadError> read_sound_node(serialization::schema::Reader& in,
-                                                                            SoundState onto,
-                                                                            const plugin::CodecContext& context,
-                                                                            serialization::schema::WalkContext& walk) {
+std::expected<ChainNode, serialization::schema::LoadError> read_chain_node(serialization::schema::Reader& in,
+                                                                           ChainNode onto,
+                                                                           const plugin::CodecContext& context,
+                                                                           serialization::schema::WalkContext& walk) {
 	const serialization::schema::WalkContext::CallerScope scope{walk, context};
-	if (auto read = serialization::schema::decode_record(kSoundStateDesc, &onto, in, walk); !read) {
+	if (auto read = serialization::schema::decode_record(kChainNodeDesc, &onto, in, walk); !read) {
 		return std::unexpected(std::move(read.error()));
 	}
 	return onto;
 }
 
-} // namespace deluge::instruments::classic
+} // namespace deluge::effects::schema

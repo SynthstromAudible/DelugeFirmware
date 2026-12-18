@@ -87,7 +87,7 @@ struct ChainNode {
 };
 
 // Transitional, removed by B: read_view, view_value and write_chain read and write an owner element's view and slots,
-// which version-1 chain nodes hold; a version-2 node writes ChainNode through effects/schema.h.
+// which version-1 chain nodes hold; a version-2 node writes ChainNode through effects/schema/chain_node.h.
 
 /// @brief The view a host owner's element holds. An entry it does not hold keeps @p view's; a word no index names
 /// reads as the app's parse reads it (the mod-FX offset, the low-pass filter).

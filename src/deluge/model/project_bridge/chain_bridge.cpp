@@ -17,6 +17,8 @@
 
 #include "model/project_bridge/chain_bridge.h"
 
+#include "model/project_bridge/clean_entries.h"
+
 #include "base/panic.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -28,7 +30,6 @@
 #include "effects/chain.h"
 #include "effects/codec.h"
 #include "effects/plugin.h"
-#include "effects/schema.h"
 #include "model/fx/effects_binding.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
@@ -40,10 +41,6 @@
 #include "processing/audio_output.h"
 #include "project/chain_writer.h"
 #include "project/fx_chain.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "util/misc.h"
@@ -67,18 +64,6 @@ static_assert(util::to_underlying(ModFXParam::Depth) == 0 && util::to_underlying
               && util::to_underlying(ModFXParam::Offset) == 2 && kNumModFXParams == 3);
 static_assert(util::to_underlying(FilterType::Lpf) == 0 && util::to_underlying(FilterType::Hpf) == 1
               && util::to_underlying(FilterType::Eq) == 2 && kNumFilterTypes == 3);
-
-/// A chain of @p home whose effects are @p states and whose knobs edit @p view.
-FxChain chainFrom(deluge::effects::EffectStates states, ChainHome home, deluge::effects::ChainView view) {
-	FxChain chain{.reverb_return = deluge::effects::reverb_return(homeOf(home)),
-	              .effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(std::move(states)),
-	              .mod_fx_param = view.mod_fx_param,
-	              .filter_type = view.filter_type};
-	for (std::string_view effect : deluge::effects::chain_effects(homeOf(home))) {
-		chain.slots.push_back(FxSlot{.effect = std::string(effect)});
-	}
-	return chain;
-}
 
 /// An owner element's effects, read onto a new owner's as a load reads them: they follow the song of @p tick_magnitude
 /// (the delay's and sidechain's sync), and a file that leaves those out keeps them.
@@ -106,37 +91,6 @@ void encodeChain(const FxChain& chain, deluge::serialization::Value& element, in
 	    deluge::effects::view_value({.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}), element);
 }
 
-/// A chain's node entries, read onto a new owner's effects as decodeChain reads an element.
-std::expected<FxChain, deluge::serialization::schema::LoadError>
-readChainEntries(deluge::serialization::schema::Reader& in, ChainHome home, int32_t tick_magnitude,
-                 deluge::serialization::schema::WalkContext& walk) {
-	const deluge::effects::ChainNode onto{
-	    .states = deluge::effects::with_song_defaults(deluge::effects::EffectStates{},
-		                                              deluge::model::songDefaults(tick_magnitude)),
-	    .view = {}};
-	auto read = deluge::effects::read_chain_node(in, onto, {.input_tick_magnitude = tick_magnitude}, walk);
-	if (!read) {
-		return std::unexpected(std::move(read.error()));
-	}
-	return chainFrom(std::move(read->states), home, read->view);
-}
-
-void writeChainEntries(const FxChain& chain, deluge::serialization::schema::Writer& out, int32_t tick_magnitude) {
-	const deluge::effects::EffectStates* states = chain.effects.as<deluge::effects::DelugeEffects>();
-	if (states == nullptr) {
-		// As encodeChain: every chain record holds its owner's effects.
-		if constexpr (ALPHA_OR_BETA_VERSION) {
-			FREEZE_WITH_ERROR("E470");
-		}
-		out.begin_record();
-		out.end_record();
-		return;
-	}
-	deluge::effects::write_chain_node(
-	    {.states = *states, .view = {.mod_fx_param = chain.mod_fx_param, .filter_type = chain.filter_type}}, out,
-	    {.input_tick_magnitude = tick_magnitude});
-}
-
 /// The output's own effects, when it runs a host chain (a kit, an audio track).
 [[nodiscard]] std::optional<deluge::model::EffectsOwner> ownerOf(::Output& output) {
 	switch (output.type) {
@@ -161,6 +115,17 @@ void forEachOutput(::Song& song, F&& f) {
 }
 
 } // namespace
+
+FxChain chainFrom(deluge::effects::EffectStates states, ChainHome home, deluge::effects::ChainView view) {
+	FxChain chain{.reverb_return = deluge::effects::reverb_return(homeOf(home)),
+	              .effects = deluge::plugin::StateHandle::of<deluge::effects::DelugeEffects>(std::move(states)),
+	              .mod_fx_param = view.mod_fx_param,
+	              .filter_type = view.filter_type};
+	for (std::string_view effect : deluge::effects::chain_effects(homeOf(home))) {
+		chain.slots.push_back(FxSlot{.effect = std::string(effect)});
+	}
+	return chain;
+}
 
 const deluge::project::ChainCodec& chainCodec() {
 	static const deluge::project::ChainCodec codec{.decode = &decodeChain,

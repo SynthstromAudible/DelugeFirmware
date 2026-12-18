@@ -36,6 +36,15 @@ namespace deluge::bridge {
 /// @return The codec.
 [[nodiscard]] const deluge::project::ChainCodec& chainCodec();
 
+/// @brief A chain of @p home whose effects are @p states and whose knobs edit @p view: its home's slots, its reverb
+/// return the master's alone.
+/// @param states The chain's effects.
+/// @param home   Whether the chain is a clip's or the master's.
+/// @param view   What its mod FX and filter knobs edit.
+/// @return The chain.
+[[nodiscard]] deluge::project::FxChain chainFrom(deluge::effects::EffectStates states, deluge::project::ChainHome home,
+                                                 deluge::effects::ChainView view);
+
 /// @brief The effects of the chain @p address names (a kit's, an audio output's, or the song master's).
 /// @param address Which chain.
 /// @param song    The song to look in.

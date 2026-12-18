@@ -41,8 +41,8 @@
 
 import std.compat;
 
-namespace deluge::effects {
-namespace schema_detail {
+namespace deluge::effects::schema {
+namespace detail {
 
 namespace sch = serialization::schema;
 using plugin::binds_each_row;
@@ -109,13 +109,13 @@ inline constexpr std::array kEffectFields{
 };
 static_assert(binds_each_row(kEffectFields, kEffectSettings, ""), "every effect row with no prefix is one field");
 
-} // namespace schema_detail
+} // namespace detail
 
 /// @brief An owner's effects' settings: every kEffectSettings row, under its path.
 inline constexpr serialization::schema::RecordDesc kEffectStatesDesc =
-    serialization::schema::closed_record<schema_detail::kEffectFields>("effects");
+    serialization::schema::closed_record<detail::kEffectFields>("effects");
 
-namespace schema_detail {
+namespace detail {
 
 inline constexpr std::array kChainNodeFields{
     sch::record<&ChainNode::states>("effects", kEffectStatesDesc),
@@ -125,11 +125,11 @@ inline constexpr std::array kChainNodeFields{
         "currentFilterType", {.words = kFilterTypeWords}),
 };
 
-} // namespace schema_detail
+} // namespace detail
 
 /// @brief A host chain's node entries: its effects, then its view.
 inline constexpr serialization::schema::RecordDesc kChainNodeDesc =
-    serialization::schema::closed_record<schema_detail::kChainNodeFields>("chainNode");
+    serialization::schema::closed_record<detail::kChainNodeFields>("chainNode");
 inline constexpr serialization::schema::Schema<ChainNode> kChainNodeSchema{&kChainNodeDesc};
 
 /// @brief Write @p node's entries.
@@ -148,4 +148,4 @@ void write_chain_node(const ChainNode& node, serialization::schema::Writer& out,
 read_chain_node(serialization::schema::Reader& in, ChainNode onto, const plugin::CodecContext& context,
                 serialization::schema::WalkContext& walk);
 
-} // namespace deluge::effects
+} // namespace deluge::effects::schema
