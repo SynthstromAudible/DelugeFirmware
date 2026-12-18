@@ -87,7 +87,8 @@ inline constexpr float kStringStretchLevel = 0.02f;
 /// then they're clean too. A line can be handed on from an old note without being cleared, so at first that's as far
 /// as the taps reach; after, only as far as the period's grown by since. Every sample's cleared once at most.
 ///
-/// @p reach is the block's period + 3 (render_string()'s coefficients), one past the farthest tap: lane 0's of the
+/// @p reach is the block's whole period + 3 (render_string()'s coefficients, or the largest whole of a glide's runs:
+/// the taps sit on it whatever the fraction, string_coeffs_on()), one past the farthest tap: lane 0's of the
 /// block's first four or eight, a period + 2 back (its taps run from a period − 1 to a period + 2 back, every other
 /// lane's are nearer, and each four or eight after reads at most what the block's written since). At most
 /// kMaxStringPeriod + 3, short of the ring, so it never comes round to what the string has written; nor, while a comb
